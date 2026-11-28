@@ -78,7 +78,7 @@ function GuestTrialPolishControls({ session, question, text, onUse, onSave, disa
     } finally { setBusy(false); }
   };
 
-  return <div className={`${reviewMode ? '' : 'mt-5'} space-y-3`}>
+  return <div className={`${reviewMode ? '' : 'answer-text-fields-container'} space-y-3`}>
     {candidate ? <AnswerTextCandidate candidate={candidate} light
       onUse={() => { onUse(candidate.text); setCandidate(null); }}
       onDiscard={() => { setCandidate(null); setSelectedStyle('clean'); }} /> : <>

@@ -64,6 +64,46 @@
 .answer-light-recorder .question-flow-content .text-white\/42{color:var(--book-muted, #64716b)}
 
 /* The BOOK writing editor keeps its draft controller and AI actions. */
+.answer-text-layout:has(.answer-text-fields) {
+  top: var(--answer-viewport-top, 0px);
+  bottom: auto;
+  height: var(--answer-viewport-height, 100dvh);
+  container: answer-writing / size;
+}
+.answer-text-fields-container:has(.answer-text-fields),
+.answer-text-fields {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.answer-text-fields__input {
+  flex: 1 1 9rem;
+  min-height: 4.5rem;
+  max-height: 18rem;
+  overflow-y: auto;
+  resize: none;
+}
+.answer-text-fields__actions { flex: none; }
+.answer-text-fields__input:focus-visible {
+  outline: 2px solid var(--book-focus, #ad5a41);
+  outline-offset: -2px;
+}
+@container answer-writing (max-height: 430px) {
+  .answer-text-layout__prompt {
+    flex: 0 1 auto;
+    min-height: 44px;
+    overflow-y: auto;
+  }
+  .answer-text-layout .answer-text-question { margin: 6px 0 8px; }
+  .answer-text-layout .answer-text-guidance { margin-bottom: 8px; }
+  .answer-text-fields-container:has(.answer-text-fields),
+  .answer-text-fields { flex-shrink: 0; }
+  .answer-text-fields__input {
+    flex-basis: 4.5rem;
+    padding-block: .625rem;
+  }
+}
 .answer-text-layout--light{--answer-paper:var(--book-page, #f5f2ea);--answer-surface:var(--book-surface, #fffdf8);--answer-ink:var(--book-ink, #26352f);--answer-muted:var(--book-muted, #53665b);--answer-green:var(--book-primary, #284c40)}
 .answer-text-layout--light .question-flow-top-bar{color:var(--book-primary, #3c584b)}
 .answer-text-layout--light .question-flow-top-bar button,.answer-text-layout--light .question-flow-top-bar span,.answer-text-layout--light .question-flow-top-bar p{color:var(--book-primary, #3c584b)}
