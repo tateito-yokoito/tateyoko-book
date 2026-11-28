@@ -253,6 +253,10 @@ body:has(:is(.app-container--book-light, .book-user-light)) {
 .question-inline-mic p { margin: 12px 0 4px; color: var(--book-muted); }
 .question-mic-secondary { min-height: 44px; margin-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
 
+/* Match the canvas surrounding the centered family recording controls. */
+.family-recording-flow { background: #0f172a; }
+:is(.app-container--book-light, .book-user-light) .family-recording-flow { background: var(--book-page); }
+
 /* Family-assisted production shares the BOOK home and its return dialog. */
 .app-container--book-light :is(.family-home, .family-supporter-frame) {
   background: var(--book-page);

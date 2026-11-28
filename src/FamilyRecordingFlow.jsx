@@ -65,7 +65,7 @@ export default function FamilyRecordingFlow({client,api,workspace,question,conti
     catch{if(live.current)setError('次の問いへ進めませんでした。もう一度お試しください。');}
     finally{lock.current=false;}
   };
-  return <div className="fixed inset-0 bg-[#0f172a] text-white overflow-y-auto"><div className="max-w-[600px] mx-auto min-h-[100dvh] p-6 flex flex-col">
+  return <div className="family-recording-flow fixed inset-0 text-white overflow-y-auto"><div className="max-w-[600px] mx-auto min-h-[100dvh] p-6 flex flex-col">
     {error && <p role="alert" className="text-rose-200 text-sm py-3">{error}</p>}
     <div className="flex-1 min-h-0">
       {phase==='question' && <Scene1_MyPage question={current} progress={progress} userName={workspace.name}
