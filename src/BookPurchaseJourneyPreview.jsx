@@ -142,7 +142,7 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
       </div>
       <p className="book-journey-note">最初の操作担当を選ぶだけです。家族の参加を制限しません。本人への案内は後から行えます。</p>
       {livePurchase && <label className="book-journey-note"><input type="checkbox" checked={setupConsent}
-        onChange={event => setSetupConsent(event.target.checked)}/>ご本人がBOOK制作に同意していることを確認しました。</label>}
+        onChange={event => setSetupConsent(event.target.checked)}/>ご本人が録音を含むBOOK制作に同意していることを確認しました。</label>}
       {chooseError && <p role="alert" className="book-journey-note">{chooseError}</p>}
       <button type="button" className="book-journey-primary" disabled={!startingPhone}
         onClick={async () => {

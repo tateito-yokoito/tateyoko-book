@@ -12,7 +12,6 @@ export default function FamilyPhotoStoryFlow({client,api,workspace,onBack,onSave
     lock.current=true;setError('');
     try {
       if(!canProduce(workspace))throw Error('Production access required');
-      if(workspace.role==='supporter' && !window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？'))return;
       let request=pending.current.get(photo.file);
       if(!request){request=crypto.randomUUID();pending.current.set(photo.file,request);}
       const {data:id,error:failure}=await client.rpc('family_photo_question',{p:workspace.project_id,request_id:request});

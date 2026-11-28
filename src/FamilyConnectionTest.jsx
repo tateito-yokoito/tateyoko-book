@@ -124,7 +124,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     await reload(project); setMessage('接続できました。同じ物語の続きを、このスマートフォンで語れます。');
   };
   const startRecording = async () => {
-    if (!question || (workspace.role === 'supporter' && !together)) return;
+    if (!question || (needsRecordingConsent && !together)) return;
     stream.current = await navigator.mediaDevices.getUserMedia({audio: true});
     const mime = ['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t => MediaRecorder.isTypeSupported(t));
     if (!mime) {stream.current.getTracks().forEach(t=>t.stop()); throw Error('録音に対応していません');}
@@ -157,6 +157,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setScene('home');
   });
   const producer=canProduce(workspace);
+  const needsRecordingConsent = workspace?.role === 'supporter' && !producer;
   const loadVideoStories=async()=>{
     if(!workspace?.project_id)return;
     const {data,error}=await client.from('video_stories').select('*')
@@ -208,7 +209,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording) return withSupporterContext(renderRecording({
       key:`${session.user.id}:${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,userId:session.user.id,
       question:recordingQuestion,continuation,
-      confirmVoiceStart:workspace.role==='supporter'
+      confirmVoiceStart:needsRecordingConsent
         ? () => window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？') : undefined,
       onSaved:async()=>{
         const userId=identity.current;
@@ -362,7 +363,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       {onOwnStory && <details><summary>ご家族の物語を始める</summary>
         <label>語る方のお名前<input value={subjectName} maxLength={80} onChange={e=>setSubjectName(e.target.value)}/></label>
         <p>制作サポーターとして、すべての語り・音声・写真を見て、編集・家族への共有設定・本の仕上げをお手伝いします。ご本人のスマホは必須ではありません。</p>
-        <label className="check"><input type="checkbox" checked={createConsent} onChange={e=>setCreateConsent(e.target.checked)}/>記録と制作をおまかせで進めることを、ご本人に確認しました</label>
+        <label className="check"><input type="checkbox" checked={createConsent} onChange={e=>setCreateConsent(e.target.checked)}/>録音を含む記録とBOOK制作をおまかせで進めることを、ご本人に確認しました</label>
         <button disabled={busy || !createConsent || !subjectName.trim()} onClick={()=>run(async()=>{
           const p=await api.create(subjectName.trim(),true,creationKey.current);
           await api.confirmProduction(p,session.user.id,true);await reload(p);creationKey.current=crypto.randomUUID();setScene('home');
@@ -374,7 +375,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         {scene==='delegation' && <section><h2>サポーターにおまかせする</h2>
           <p>{workspace.name}さんのすべての語り・音声・写真を確認し、文章編集、共有設定、本への収録、仕上げ・注文をお手伝いします。一般の家族への共有とは別の制作アクセスです。</p>
           <p>ご本人のスマホなしでも進められます。あとから同じ物語にご本人のスマホをつなげられます。</p>
-          <label className="check"><input type="checkbox" checked={intent} onChange={e=>setIntent(e.target.checked)}/>この範囲の制作をおまかせで進めることを、ご本人に確認しました</label>
+          <label className="check"><input type="checkbox" checked={intent} onChange={e=>setIntent(e.target.checked)}/>録音を含むこの範囲の制作をおまかせで進めることを、ご本人に確認しました</label>
           <button disabled={busy || !intent} onClick={()=>run(async()=>{await api.confirmProduction(workspace.project_id,session.user.id,true);await open(workspace.project_id);setScene('home');})}>確認して進める</button>
         </section>}
         {scene==='questions' && <section><h2>問いを選ぶ</h2>{journey.pool.map(q=><button key={q.id} className="secondary" disabled={!q.available} onClick={()=>selectRecording(q.id)}>{q.text}</button>)}</section>}
@@ -397,10 +398,10 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         <details><summary>ほかの問いを選ぶ</summary>
         <label>問い<select value={question} disabled={recording || Boolean(blob)} onChange={e=>setQuestion(e.target.value)}>{workspace.questions.map(q=><option key={q.id} value={q.id} disabled={!q.available}>{q.text}{!q.available?'（続きの利用開始後）':''}</option>)}</select></label>
         </details>
-        {workspace.role==='supporter' && <label className="check"><input type="checkbox" checked={together} onChange={e=>setTogether(e.target.checked)} disabled={recording}/>ご本人と一緒にいて、録音の同意を確認しました</label>}
+        {needsRecordingConsent && <label className="check"><input type="checkbox" checked={together} onChange={e=>setTogether(e.target.checked)} disabled={recording}/>ご本人と一緒にいて、録音の同意を確認しました</label>}
         {guideActive && guidePending && !recording && !blob && <p className="first-record-help">マイクを押してから、お話しください。</p>}
-        {recording ? <><p role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</p><button onClick={()=>recorder.current?.stop()}>録音を終える</button></> : <button disabled={busy || !question || Boolean(blob) || (workspace.role==='supporter' && !together)} onClick={()=>run(startRecording)}>マイクを押して話す</button>}
-        {fixtureUpload && <label className="file">検証用音声を選ぶ（録音の代用）<input type="file" accept="audio/mp4,audio/webm,audio/aac,.m4a" disabled={busy || recording || !question || (workspace.role==='supporter' && !together)} onChange={e=>{
+        {recording ? <><p role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</p><button onClick={()=>recorder.current?.stop()}>録音を終える</button></> : <button disabled={busy || !question || Boolean(blob) || (needsRecordingConsent && !together)} onClick={()=>run(startRecording)}>マイクを押して話す</button>}
+        {fixtureUpload && <label className="file">検証用音声を選ぶ（録音の代用）<input type="file" accept="audio/mp4,audio/webm,audio/aac,.m4a" disabled={busy || recording || !question || (needsRecordingConsent && !together)} onChange={e=>{
           const file=e.target.files[0];e.target.value='';
           if(file){setBlob(file);uploaded.current=null;setMessage('検証用音声を選びました。保存ボタンを押すまでは送信されません。');}
         }}/></label>}

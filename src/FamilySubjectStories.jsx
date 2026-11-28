@@ -19,7 +19,6 @@ export default function FamilySubjectStories({client,api,workspace,session,onBac
     try{
       const current=await api.workspace(workspace.project_id);
       if(!canProduce(current) || current.project_id!==workspace.project_id)throw Error('denied');
-      if(current.role==='supporter' && !window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？'))return;
       const {data,error}=await client.rpc('family_voice_edit_context',{p:workspace.project_id,target:answer.id});
       if(error || data?.answerId!==answer.id)throw Error('denied');
       const question=current.questions.find(q=>q.id===data.questionId && q.available);
