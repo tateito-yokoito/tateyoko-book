@@ -18,7 +18,7 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
   const subject = selectedPerson?.display_name || '';
   const trialPersonId = selectedPerson?.id || selfPersonId;
   const canTryFree = onTryFree && trialPersonId && trialPersonId === selfPersonId;
-  const steps = { intro: 'BOOK紹介', choose: '主人公を選ぶ', selection: '商品選択', review: '注文内容確認',
+  const steps = { choose: '主人公を選ぶ', selection: '商品選択', review: '注文内容確認',
     payment: '模擬決済', setup: '制作セットアップ', home: '制作ホーム' };
   const back = () => {
     if (step === 'intro' || (livePurchase && step === 'setup')) onBack();
@@ -70,7 +70,7 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
   return <main className={`book-journey-preview ${step === 'review' ? 'book-journey-review' : ''}`}>
     <div className="book-journey-top">
       <button type="button" onClick={back}><ChevronLeft aria-hidden="true"/>戻る</button>
-      <span>{steps[step]}</span>
+      {steps[step] && <span>{steps[step]}</span>}
     </div>
     {!livePurchase && <div className="book-journey-banner" role="status">
       <strong>画面プレビュー</strong>　注文・決済・作品作成・回答保存は行いません。
@@ -78,8 +78,8 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
     {subject && <p className="book-journey-subject">BOOKの主人公：<strong>{subject}さん</strong></p>}
 
     {step === 'intro' && <section className="book-journey-content">
-      <p className="book-journey-kicker">たて糸♾️よこ糸｜人生のBOOK</p>
-      <h1>{subject ? `${subject}さんの人生を、家族に残せる一冊に。` : '家族の人生を、一冊のBOOKに。'}</h1>
+      <p className="book-journey-kicker">たて糸♾️よこ糸 BOOK</p>
+      <h1>{subject ? <>{subject}さんの人生を、<br />家族に残せる一冊に。</> : '家族の人生を、一冊のBOOKに。'}</h1>
       <div className="book-journey-value">
         <p>家族でも知らない、人生がある。</p>
         <p>声で答えるだけで、一冊の本に。</p>
