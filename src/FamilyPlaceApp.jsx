@@ -1,3 +1,4 @@
+import { BirthDateFields, LifeDateFields, YearSelect } from './PersonDateFields.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
@@ -28,8 +29,8 @@ import { createFamilyStoryAccess } from './lib/familyStories.js';
 import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './lib/storyPhotoLimit.js';
 import './family-place.css';
 import { preparePortraitSource } from './lib/portraitSource.js';
-import { hasKanji, kanaFieldForName, normalizeKanaReading,
-  suggestNameReading, dictionaryNameReading } from './lib/nameReading.js';
+import PersonGenderField from './PersonGenderField.jsx';
+import PersonNameFields from './PersonNameFields.jsx';
 import { publicDemoClient, publicDemoUser, publicDemoSessionId, publicDemoMemories,
   savePublicDemoMemory } from './lib/familyPlacePublicDemo.js';
 
@@ -40,136 +41,6 @@ const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.j
 
 const emptyPersonDraft = () => ({ family_name: '', given_name: '', family_name_kana: '', given_name_kana: '',
   maiden_name: '', maiden_name_kana: '', birth_year: '', birth_month: '', birth_day: '', gender: '' });
-
-function PersonNameFields({ value, onChange, people = [], firstRegistration = false }) {
-  const valueRef = useRef(value);
-  valueRef.current = value;
-  const readingRef = useRef({});
-  const imeEligibleRef = useRef({});
-  const composingRef = useRef({});
-  const [autoFields, setAutoFields] = useState(() => new Set());
-  const rememberReading = (key, text) => {
-    const reading = normalizeKanaReading(text);
-    if (reading) readingRef.current[key] = reading;
-  };
-  const markAuto = (key, enabled) => setAutoFields(previous => {
-    const next = new Set(previous);
-    if (enabled) next.add(key); else next.delete(key);
-    return next;
-  });
-  const changeName = (key, name) => {
-    const kanaKey = kanaFieldForName(key);
-    if (!composingRef.current[key] && hasKanji(value?.[key]) && value[key] !== name
-      && !(autoFields.has(kanaKey) && name.startsWith(value[key])))
-      readingRef.current[key] = '';
-    rememberReading(key, name);
-    const candidate = suggestNameReading(people,key,name,readingRef.current[key]);
-    const next = { ...value, [key]:name };
-    if (candidate && (!value?.[kanaKey]?.trim() || autoFields.has(kanaKey))) {
-      next[kanaKey] = candidate;
-      markAuto(kanaKey,true);
-    } else if (hasKanji(name) && autoFields.has(kanaKey) && !candidate) {
-      next[kanaKey] = '';
-      markAuto(kanaKey,false);
-    }
-    onChange(next);
-    if (!candidate && hasKanji(name)) {
-      void dictionaryNameReading(key,name).then(reading => {
-        if (!reading || valueRef.current[key] !== name || valueRef.current[kanaKey]?.trim()) return;
-        markAuto(kanaKey,true);
-        onChange(current => current[key] === name && !current[kanaKey]?.trim()
-          ? { ...current, [kanaKey]:reading } : current);
-      }).catch(() => {}); // A missing suggestion must never block name entry.
-    }
-  };
-  const field = (label, key, autoComplete, required = false) => {
-    const nameField = Boolean(kanaFieldForName(key));
-    return <label>{label}<input maxLength={100} required={required} autoComplete={autoComplete}
-      value={value?.[key] || ''} onChange={event => {
-        if (nameField) changeName(key,event.target.value);
-        else { markAuto(key,false); onChange({ ...value, [key]:event.target.value }); }
-      }} onCompositionStart={nameField ? () => {
-        composingRef.current[key] = true;
-        imeEligibleRef.current[key] = !hasKanji(value?.[key]);
-        readingRef.current[key] = normalizeKanaReading(value?.[key]);
-      } : undefined}
-      onBeforeInput={nameField ? event => {
-        if (imeEligibleRef.current[key]) rememberReading(key, event.nativeEvent?.data);
-      } : undefined}
-      onInput={nameField ? event => {
-        if (!composingRef.current[key] || !imeEligibleRef.current[key]) return;
-        rememberReading(key, event.nativeEvent?.data);
-        rememberReading(key, event.currentTarget.value);
-      } : undefined}
-      onCompositionUpdate={nameField ? event => {
-        if (imeEligibleRef.current[key]) rememberReading(key, event.data);
-      } : undefined}
-      onCompositionEnd={nameField ? event => {
-        if (imeEligibleRef.current[key]) changeName(key,event.currentTarget.value);
-        composingRef.current[key] = false;
-        imeEligibleRef.current[key] = false;
-      } : undefined}
-      onBlur={nameField ? () => { readingRef.current[key] = ''; } : undefined}/>
-    </label>;
-  };
-  const readingNote = <small className="fp-reading-note">※ふりがな候補は修正可能。</small>;
-  return <>
-    <div className="fp-name-fields">
-      {field(firstRegistration ? '姓（任意）' : '姓', 'family_name', 'family-name',
-        !firstRegistration && !value?.given_name?.trim())}
-      {field(firstRegistration ? '名' : '名', 'given_name', 'given-name',
-        firstRegistration || !value?.family_name?.trim())}
-    </div>
-    {firstRegistration && <p className="fp-note fp-onboarding-name-note">名はニックネームでも大丈夫です。</p>}
-    <div className="fp-name-group">
-      <div className="fp-name-fields">
-        {field('姓のふりがな', 'family_name_kana')}
-        {field('名のふりがな', 'given_name_kana')}
-      </div>
-      {(autoFields.has('family_name_kana') || autoFields.has('given_name_kana')) && readingNote}
-    </div>
-    {!firstRegistration && <div className="fp-name-group">
-      <div className="fp-name-fields">
-        {field('旧姓', 'maiden_name')}
-        {field('旧姓のふりがな', 'maiden_name_kana')}
-      </div>
-      {autoFields.has('maiden_name_kana') && readingNote}
-    </div>}
-  </>;
-}
-
-function YearSelect({ value, onChange, allowFuture = false }) {
-  const currentYear = new Date().getFullYear();
-  const latestYear = Math.max(allowFuture ? 2200 : currentYear, Number(value) || 0);
-  return <select value={value || ''} onChange={event => onChange(event.target.value)}>
-    <option value="">未登録</option>
-    {Array.from({ length: latestYear - 1799 }, (_, index) => latestYear - index)
-      .map(year => <option value={year} key={year}>{year}年</option>)}
-  </select>;
-}
-
-function BirthDateFields({ value, onChange }) {
-  const year = Number(value.birth_year) || 0;
-  const month = Number(value.birth_month) || 0;
-  const days = year && month ? new Date(year, month, 0).getDate() : 0;
-  return <fieldset className="fp-birth-date">
-    <legend>生年月日（分かる範囲で）</legend>
-    <div className="fp-date">
-      <label>年<YearSelect value={value.birth_year} onChange={next => onChange({
-        ...value, birth_year: next, birth_month: '', birth_day: '',
-      })}/></label>
-      <label>月<select value={value.birth_month || ''} disabled={!year} onChange={event => onChange({
-        ...value, birth_month: event.target.value, birth_day: '',
-      })}><option value="">未登録</option>{Array.from({length:12},(_,index) =>
-        <option value={index+1} key={index+1}>{index+1}月</option>)}</select></label>
-      <label>日<select value={value.birth_day || ''} disabled={!month} onChange={event => onChange({
-        ...value, birth_day: event.target.value,
-      })}><option value="">未登録</option>{Array.from({length:days},(_,index) =>
-        <option value={index+1} key={index+1}>{index+1}日</option>)}</select></label>
-    </div>
-    <p className="fp-note">年だけ、または年月だけでも登録できます。</p>
-  </fieldset>;
-}
 
 function EventDateFields({ value, onChange }) {
   const year = Number(value.event_year) || 2000;
@@ -1154,14 +1025,12 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     {error && <p className="fp-error" role="alert">{error}</p>}
     <form className="fp-form" onSubmit={finishOnboarding}>
       <PersonNameFields value={onboarding} onChange={setOnboarding} people={people} firstRegistration/>
+        <PersonGenderField value={onboarding?.gender} onChange={gender => setOnboarding({...onboarding,gender})}/>
       <BirthDateFields value={onboarding} onChange={setOnboarding}/>
       <p className="fp-note">生まれた年を入力すると、あなたの年表が始まります。</p>
       <label>生まれた場所（任意）<input maxLength={120} value={birthPlace}
         placeholder="例：岩手県奥州市" onChange={event => setBirthPlace(event.target.value)}/></label>
-      <label>性別（任意）<select value={onboarding.gender || ''}
-        onChange={event => setOnboarding({...onboarding,gender:event.target.value})}>
-        <option value="">未登録</option><option value="female">女性</option><option value="male">男性</option>
-      </select></label>
+
       <p className="fp-note">あとからいつでも追加・変更できます。</p>
       <button className="fp-primary" disabled={busy || !onboarding.given_name.trim()}>
         {busy ? '登録しています…' : '家族の物語をはじめる →'}</button>
@@ -1252,12 +1121,9 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         </div>}
         {unlinkedPeople.length > 0 && <p className="fp-note">新しく登録する場合は、下に入力してください。</p>}
         <PersonNameFields value={newPerson} onChange={setNewPerson} people={people}/>
+        <PersonGenderField value={newPerson?.gender} disabled={newPersonRelation === 'father' || newPersonRelation === 'mother'} onChange={gender => setNewPerson({...newPerson,gender})}/>
         <BirthDateFields value={newPerson} onChange={setNewPerson}/>
-        <label>性別<select value={newPerson.gender || ''}
-          disabled={newPersonRelation === 'father' || newPersonRelation === 'mother'}
-          onChange={event => setNewPerson({...newPerson,gender:event.target.value})}>
-          <option value="">未登録</option><option value="female">女性</option><option value="male">男性</option>
-        </select></label>
+
         <p className="fp-note">詳しいプロフィールは後から追加できます。</p>
         <button className="fp-primary" disabled={busy}>{newPersonAnchorId ? '登録して家系図を見る' : '登録して人物ページを見る'}</button>
       </form>
@@ -1376,15 +1242,11 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
             setPortraitCandidate(null);
           }}/>}
         <PersonNameFields value={profile} onChange={setProfile} people={people}/>
-        <BirthDateFields value={profile || emptyPersonDraft()} onChange={setProfile}/>
-        <label>没年（分かる場合）<YearSelect value={profile?.death_year} onChange={next =>
-          setProfile({...profile,death_year:next})}/></label>
+        <PersonGenderField value={profile?.gender} onChange={gender => setProfile({...profile,gender})}/>
+        <LifeDateFields value={profile || emptyPersonDraft()} onChange={setProfile}/>
         <label>紹介（任意）<textarea value={profile?.notes || ''}
           onChange={event => setProfile({...profile,notes:event.target.value})}/></label>
-        <label>性別<select value={profile?.gender || ''}
-          onChange={event => setProfile({...profile,gender:event.target.value})}>
-          <option value="">未登録</option><option value="female">女性</option><option value="male">男性</option>
-        </select></label>
+
         <button className="fp-primary" disabled={busy}>プロフィールを保存する</button>
       </form>
       <FamilyRelationshipEditor person={person} people={people} relations={relations}

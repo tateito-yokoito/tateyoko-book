@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, ChevronRight, Pencil, Plus, RotateCcw, Share2, Use
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
 import { nextMatchingRelationSuggestion, spouseParentsOfChild, treeNeighbors } from './lib/familyTreeModel.js';
-import { layoutWholeFamily, roundedTreePath } from './lib/familyTreeLayout.js';
+import { coupleRoutes, layoutWholeFamily, orderCoupleRow, roundedTreePath } from './lib/familyTreeLayout.js';
 import './family-tree.css';
 
 export { treeNeighbors };
@@ -31,7 +31,7 @@ function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center =
 
 export default function FamilyTree({ people, relations, selfId, centerId, onCenter, onAdd,
   onOpenPerson, onEditProfile, onHome, onScrollLeft, restoreScrollLeft, restoreScrollTop,
-  suggestions = [], promptPersonId = null, onAnswerSuggestion, busy = false }) {
+  previewTools = null, suggestions = [], promptPersonId = null, onAnswerSuggestion, busy = false }) {
   const [editTargetId, setEditTargetId] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [suggestionToConfirm, setSuggestionToConfirm] = useState(null);
@@ -39,6 +39,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const [paths, setPaths] = useState([]);
   const [zoom, setZoom] = useState(1);
   const [viewMode, setViewMode] = useState('focus');
+  const [printDetails, setPrintDetails] = useState(false);
   const [printMenuOpen, setPrintMenuOpen] = useState(false);
   const [boardSize, setBoardSize] = useState({ width:0,height:0 });
   const pointers = useRef(new Map());
@@ -49,6 +50,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const firstLayout = useRef(true);
   const center = people.find(item => item.id === centerId) || null;
   const { parents, spouses, siblings, children } = treeNeighbors(centerId, people, relations);
+  const middle = orderCoupleRow([{person:center}, ...spouses], item => item.person);
   const whole = useMemo(() => layoutWholeFamily(people, relations), [people, relations]);
   const printScale = Math.min(1, 1000 / (whole.width || 1), 575 / (whole.height || 1));
   const familyName = people.find(item => item.id === selfId)?.family_name || center?.family_name || '';
@@ -87,6 +89,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           rowTop:(rowRect.top-origin.top)/zoom, rowBottom:(rowRect.bottom-origin.top)/zoom,
         }];
       }));
+      const routes = coupleRoutes(nodes, relations);
       const parentEdges = relations.filter(row => row.relation_type === 'parent_child')
         .map(row => ({ row, start: nodes.get(row.person_a_id), end: nodes.get(row.person_b_id) }))
         .filter(edge => edge.start && edge.end && edge.start.bottom < edge.end.top);
@@ -140,11 +143,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         const [left,right] = parents[0].x < parents[1].x ? parents : [...parents].reverse();
         const gapStart = left.x+left.radius;
         const gapEnd = right.x-right.radius;
-        const singleChildInGap = coupleChildCounts.get(pairKey) === 1
+        const route = routes.get(pairKey);
+        const singleChildInGap = !route?.detour && coupleChildCounts.get(pairKey) === 1
           && child.x >= gapStart+6 && child.x <= gapEnd-6;
-        const jointX = singleChildInGap ? child.x : (gapStart+gapEnd)/2;
-        const jointY = jointX > (gapStart+gapEnd)/2 ? right.middle : left.middle;
-        const laneY = (Math.max(left.rowBottom,right.rowBottom)+child.rowTop)/2;
+        const jointX = route?.detour ? route.x : singleChildInGap ? child.x : (gapStart+gapEnd)/2;
+        const jointY = route?.detour ? route.y : jointX > (gapStart+gapEnd)/2 ? right.middle : left.middle;
+        const laneY = (Math.max(left.rowBottom,right.rowBottom,jointY)+child.rowTop)/2;
         const targetY = child.nameTop-7;
         next.push({ id:`couple-child-${childId}`, kind:'parent_child', d:singleChildInGap
           ? `M ${jointX} ${jointY} V ${targetY}`
@@ -153,15 +157,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
             { x:child.x,y:laneY }, { x:child.x,y:targetY },
           ]) });
       });
-      relations.filter(row => row.relation_type === 'spouse').forEach(row => {
-        const a = nodes.get(row.person_a_id); const b = nodes.get(row.person_b_id);
-        if (!a || !b || a.row !== b.row) return;
-        const [left,right] = a.x < b.x ? [a,b] : [b,a];
-        const x1 = left.x+left.radius; const x2 = right.x-right.radius;
-        if (x2 <= x1) return;
-        const mid = (x1+x2)/2;
-        next.push({ id:row.id, kind:'spouse', d:`M ${x1} ${left.middle} H ${mid} V ${right.middle} H ${x2}` });
-      });
+      next.push(...routes.values());
       setPaths(next);
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
@@ -246,8 +242,9 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <div className="ft-view-controls">
         <button type="button" aria-pressed={viewMode === 'focus'} onClick={() => { setViewMode('focus'); setZoom(1); }}>中心を見る</button>
         <button type="button" aria-pressed={viewMode === 'whole'} onClick={() => setViewMode('whole')}>全体を見る</button>
-        <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>共有・印刷</button>
+        <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
       </div>
+      {previewTools && <div className="tree-tools"><button onClick={previewTools.search}>人物を探す</button><div><button aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button><button aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button></div></div>}
       <section ref={graphRef} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
@@ -256,7 +253,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         {viewMode === 'whole' ? <div className="ft-board-scale" style={{ width:whole.width*zoom, height:whole.height*zoom }}>
           <div className="ft-full-board" style={{ width:whole.width, height:whole.height, transform:`scale(${zoom})` }}>
             <svg className="ft-connections" viewBox={`0 0 ${whole.width} ${whole.height}`} aria-hidden="true">
-              {whole.paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} d={path.d}/>)}
+              {whole.paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} strokeDasharray={previewTools?.pastIds?.has(path.id) ? "5 5" : undefined} d={path.d}/>)}
             </svg>
             {whole.nodes.map(node => <div className="ft-full-node" key={node.person.id}
               style={{ left:node.x, top:node.y }}>
@@ -269,27 +266,28 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         } : undefined}>
         <div ref={boardRef} className="ft-board" style={{ transform:`scale(${zoom})` }}>
           <svg className="ft-connections" aria-hidden="true">
-            {paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} d={path.d}/>)}
+            {paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} strokeDasharray={previewTools?.pastIds?.has(path.id) ? "5 5" : undefined} d={path.d}/>)}
           </svg>
-          {parents.length > 0 && <div className="ft-generation ft-parents">
-            {parents.map(item => <PersonNode key={item.relation.id} item={item} label={roleName(item)} onCenter={selectPerson}/>)}
+          {(parents.length > 0 || previewTools) && <div className="ft-generation ft-parents">
+            {orderCoupleRow(parents, item => item.person).map(item => <PersonNode key={item.relation.id} item={item} label={previewTools?.label(item.relation,centerId) || roleName(item)} onCenter={selectPerson}/>)}
+            {previewTools && parents.length < 2 && <button className="tree-parent-slot" onClick={() => onAdd(centerId,'parent')} aria-label={center.display_name+'さんの親を追加'}><span>＋</span>親を追加</button>}
           </div>}
           <div className="ft-generation ft-middle">
-            <PersonNode item={center} label={centerId === selfId ? '自分' : '中心の人物'} center
-              onCenter={selectPerson} onEditProfile={setEditTargetId}
-              onOpenPage={onOpenPerson}/>
-            {spouses.map(item => <PersonNode key={item.relation.id} item={item} label="配偶者" onCenter={selectPerson}/>)}
+            {middle.map(item => item.person.id === centerId
+              ? <PersonNode key={centerId} item={center} label={centerId === selfId ? '自分' : '中心の人物'} center
+                  onCenter={selectPerson} onEditProfile={setEditTargetId} onOpenPage={onOpenPerson}/>
+              : <PersonNode key={item.person.id} item={item} label={previewTools?.label(item.relation,centerId) || '配偶者'} onCenter={selectPerson}/>)}
             {siblings.map(item => <PersonNode key={item.person.id} item={item} label="兄弟姉妹" onCenter={selectPerson}/>)}
           </div>
           {children.length > 0 && <div className="ft-generation ft-children">
-            {children.map(item => <PersonNode key={item.relation.id} item={item} label="子ども" onCenter={selectPerson}/>)}
+            {children.map(item => <PersonNode key={item.relation.id} item={item} label={previewTools?.label(item.relation,centerId) || '子ども'} onCenter={selectPerson}/>)}
           </div>}
         </div>
         </div>}
       </section>
       <p className="ft-gesture-hint">指で移動・二本指で拡大できます。</p>
       <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
-        onClick={() => setAddOpen(true)}><Plus aria-hidden="true"/><span>家族を追加</span></button>
+        onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}><Plus aria-hidden="true"/><span>家族を追加</span></button>
       {!selfId && <p className="ft-hint">自分が未登録です。通常の人物登録から「自分」を登録できます。</p>}
     </>}
     {center && <section className="ft-print-sheet" aria-label="印刷用の家系図">
@@ -298,7 +296,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <div className="ft-print-board-wrap" style={{ width:whole.width*printScale, height:whole.height*printScale }}>
         <div className="ft-full-board" style={{ width:whole.width, height:whole.height, transform:`scale(${printScale})` }}>
           <svg className="ft-connections" viewBox={`0 0 ${whole.width} ${whole.height}`} aria-hidden="true">
-            {whole.paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} d={path.d}/>)}
+            {whole.paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} strokeDasharray={previewTools?.pastIds?.has(path.id) ? "5 5" : undefined} d={path.d}/>)}
           </svg>
           {whole.nodes.map(node => <div className="ft-print-person" key={node.person.id}
             style={{ left:node.x, top:node.y }}>
@@ -306,12 +304,14 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           </div>)}
         </div>
       </div>
+      {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
       <footer><span>家族のことを、もっと教えてください。</span><span>縦糸∞横糸</span></footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
         <h2>家系図を持ち出す</h2>
         <p>登録済みの家族をA4横向きにまとめます。</p>
+        {previewTools && <label><input type="checkbox" checked={printDetails} onChange={e => setPrintDetails(e.target.checked)}/> 関係の詳細を印刷する</label>}
         <button type="button" onClick={() => { setPrintMenuOpen(false); window.print(); }}>
           家系図をPDFで保存・印刷<ChevronRight/>
         </button>

@@ -16,18 +16,28 @@ export function suggestionQuestion(item) {
   return `${item.personA.display_name}さんは、${item.personB.display_name}さんの${role}ですか？`;
 }
 
-export function FamilyRelationQuestion({ item, busy, onAnswer }) {
+export function FamilyRelationQuestion({ item, busy, onAnswer, partnerKinds }) {
+  const [kind,setKind] = useState('');
+
   return <div className="fr-question" role="group" aria-label="家族関係の確認">
     <div className="fr-question-people">
       {[item.personA,item.personB].map(person => <div key={person.id}>
         <FamilyAvatar person={person}/><strong>{person.display_name}</strong></div>)}
     </div>
-    <p>{suggestionQuestion(item)}</p>
+    {partnerKinds ? <>
+      <label>お二人の関係<select value={kind} onChange={e=>setKind(e.target.value)}>
+        <option value="">選んでください</option>
+        {partnerKinds.map(k=><option key={k}>{k}</option>)}
+        <option value="none">親子関係のみ</option>
+      </select></label>
+      <button type="button" className="primary" disabled={!kind} onClick={()=>onAnswer(item,kind)}>関係を確定する</button>
+      <button type="button" onClick={()=>onAnswer(item,'later')}>あとで確認する</button>
+    </> : <><p>{suggestionQuestion(item)}</p>
     <div className="fr-answers">
       <button type="button" disabled={busy} onClick={() => onAnswer(item,'yes')}>はい</button>
       <button type="button" disabled={busy} onClick={() => onAnswer(item,'no')}>いいえ</button>
       <button type="button" disabled={busy} onClick={() => onAnswer(item,'later')}>あとで</button>
-    </div>
+    </div></>}
   </div>;
 }
 

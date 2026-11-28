@@ -1,5 +1,14 @@
 import { spouseParentsOfChild } from './familyTreeModel.js';
 
+// Keep unrecorded genders in place and preserve the order within each gender.
+export function orderCoupleRow(items, personOf = item => item) {
+  const known = items.filter(item => ['male','female'].includes(personOf(item)?.gender));
+  const ordered = [...known.filter(item => personOf(item).gender === 'male'),
+    ...known.filter(item => personOf(item).gender === 'female')];
+  let index = 0;
+  return items.map(item => ['male','female'].includes(personOf(item)?.gender) ? ordered[index++] : item);
+}
+
 export const TREE_NODE_WIDTH = 112;
 export const TREE_NODE_HEIGHT = 158;
 const ROW_HEIGHT = 216;
@@ -20,6 +29,36 @@ export function roundedTreePath(points) {
     path += ` Q ${corner.x} ${corner.y} ${corner.x + (next.x - corner.x) * radius / after} ${corner.y + (next.y - corner.y) * radius / after}`;
   }
   return `${path} L ${points.at(-1).x} ${points.at(-1).y}`;
+}
+
+// Route a non-adjacent couple below the intervening portraits. Its child
+// junction sits in the first gap, clear of the intervening person's trunk.
+export function coupleRoutes(nodes, relations) {
+  const routes = new Map();
+  const laneCounts = new Map();
+  for (const link of relations.filter(r => r.relation_type === 'spouse')) {
+    const a = nodes.get(link.person_a_id), b = nodes.get(link.person_b_id);
+    if (!a || !b || a.row !== b.row) continue;
+    const [left,right] = a.x < b.x ? [a,b] : [b,a];
+    const row = [...nodes.values()].filter(n => n.row === left.row);
+    const between = row.filter(n => n.x > left.x && n.x < right.x).sort((a,b) => a.x-b.x);
+    const x1 = left.x+left.radius, x2 = right.x-right.radius;
+    if (x1 >= x2) continue;
+    let x = (x1+x2)/2, y = left.middle;
+    let d = `M ${x1} ${y} H ${x} V ${right.middle} H ${x2}`;
+    if (between.length) {
+      const lane = laneCounts.get(left.row) || 0;
+      laneCounts.set(left.row,lane+1);
+      y = Math.max(...row.map(n => n.bottom))+10+lane*8;
+      x = (x1+between[0].x-between[0].radius)/2;
+      const start = left.x+left.radius*.6, end = right.x-right.radius*.6;
+      d = roundedTreePath([{x:start,y:left.middle+left.radius*.8},{x:start,y},
+        {x:end,y},{x:end,y:right.middle+right.radius*.8}]);
+    }
+    const key = [link.person_a_id,link.person_b_id].sort().join(':');
+    routes.set(key,{ id:link.id,kind:'spouse',d,x,y,detour:Boolean(between.length) });
+  }
+  return routes;
 }
 
 // A single, deterministic geometry plan drives the full view and its A4 print.
@@ -44,6 +83,7 @@ export function layoutWholeFamily(people, relations) {
     if (!groups.has(id)) groups.set(id, []);
     groups.get(id).push(person);
   });
+  for (const [id,members] of groups) groups.set(id, orderCoupleRow(members));
   const parents = relations.filter(row => row.relation_type === 'parent_child'
     && known.has(row.person_a_id) && known.has(row.person_b_id));
   const groupEdges = new Map([...groups].map(([id]) => [id, new Set()]));
@@ -103,15 +143,10 @@ export function layoutWholeFamily(people, relations) {
   const avatarBottom = node => node.y + 145;
   const nameTop = node => node.y - 8;
   const paths = [];
-  relations.filter(row => row.relation_type === 'spouse').forEach(link => {
-    const a = byId.get(link.person_a_id); const b = byId.get(link.person_b_id);
-    if (!a || !b || a.generation !== b.generation) return;
-    const [left, right] = a.x < b.x ? [a,b] : [b,a];
-    paths.push({ id:link.id, kind:'spouse', d:roundedTreePath([
-      { x:mid(left) + 47, y:avatarMid(left) },
-      { x:mid(right) - 47, y:avatarMid(right) },
-    ]) });
-  });
+  const ports = new Map(nodes.map(n => [n.person.id,{x:mid(n),middle:avatarMid(n),
+    bottom:avatarBottom(n),radius:47,row:n.generation}]));
+  const routes = coupleRoutes(ports, relations);
+  paths.push(...routes.values());
   const branches = new Map();
   parents.forEach(link => {
     const couple = spouseParentsOfChild(relations, link.person_b_id);
@@ -124,9 +159,9 @@ export function layoutWholeFamily(people, relations) {
     const upper = parentIds.map(id => byId.get(id)).filter(Boolean);
     const lower = [...childIds].map(id => byId.get(id)).filter(Boolean);
     if (!upper.length || !lower.length) return;
-    const paired = upper.length === 2 && upper[0].generation === upper[1].generation;
-    const originX = paired ? (mid(upper[0]) + mid(upper[1])) / 2 : mid(upper[0]);
-    const originY = paired ? avatarMid(upper[0]) : avatarBottom(upper[0]);
+    const route = parentIds.length === 2 && routes.get(parentIds.join(':'));
+    const originX = route ? route.x : mid(upper[0]);
+    const originY = route ? route.y : avatarBottom(upper[0]);
     const junctionY = Math.min(...lower.map(nameTop)) - 28;
     if (junctionY <= originY) return;
     const xs = lower.map(mid);
