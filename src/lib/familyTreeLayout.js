@@ -70,7 +70,8 @@ export function coupleRoutes(nodes, relations) {
   const portUses = new Map();
   const lanes = new Map();
   const gapUses = new Map();
-  for (const link of relations.filter(r => r.relation_type === 'spouse')) {
+  const marriages=relations.filter(r=>r.relation_type==='spouse');
+  for (const link of marriages) {
     const a = nodes.get(link.person_a_id), b = nodes.get(link.person_b_id);
     if (!a || !b || a.row !== b.row) continue;
     const [left,right] = a.x < b.x ? [a,b] : [b,a];
@@ -98,7 +99,19 @@ export function coupleRoutes(nodes, relations) {
       const preferred=degree(link.person_a_id)<degree(link.person_b_id)?a:
         degree(link.person_a_id)>degree(link.person_b_id)?b:null;
       const desired=preferred?.x ?? x;
-      const gap=gaps.reduce((best,v)=>Math.abs(v-desired)<Math.abs(best-desired)?v:best);
+      // Count other marriage spans below this lane before choosing where
+      // to descend. A clear gap takes priority over the shortest route.
+      const crossings=gap=>marriages.filter(other=>{
+        if(other===link)return false;
+        const u=nodes.get(other.person_a_id), v=nodes.get(other.person_b_id);
+        if(!u || !v || u.row!==left.row || v.row!==left.row)return false;
+        if(gap<=Math.min(u.x,v.x) || gap>=Math.max(u.x,v.x))return false;
+        const adjacent=!rowPeople.some(n=>n.x>Math.min(u.x,v.x) && n.x<Math.max(u.x,v.x));
+        return adjacent || routes.has(pairKey(other.person_a_id,other.person_b_id));
+      }).length;
+      const rowPeople=[...nodes.values()].filter(n=>n.row===left.row);
+      const gap=gaps.map(v=>({v,count:crossings(v)})).sort((a,b)=>
+        a.count-b.count || Math.abs(a.v-desired)-Math.abs(b.v-desired))[0].v;
       const gapKey=left.row+':'+gap;
       const use=gapUses.get(gapKey)||0;
       gapUses.set(gapKey,use+1);
@@ -292,7 +305,8 @@ export function layoutWholeFamily(people, relations) {
       return mid(child)+(index-(incoming.length-1)/2)*Math.min(10,60/incoming.length);
     };
     const xs = lower.map(childPort);
-    paths.push({ id:`trunk:${key}`, kind:'parent_child', d:trunk });
+    paths.push({ id:`trunk:${key}`, kind:'parent_child', d:trunk,
+      junction:route?.detour ? {x:originX,y:originY} : null });
     if (Math.min(branchOrigin, ...xs) !== Math.max(branchOrigin, ...xs))
       paths.push({ id:`branch:${key}`, kind:'parent_child',
         d:`M ${Math.min(branchOrigin, ...xs)} ${branchY} H ${Math.max(branchOrigin, ...xs)}` });

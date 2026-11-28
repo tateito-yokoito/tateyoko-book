@@ -9,3 +9,5 @@
 .review-dialog .fp-date label{min-width:0;margin:4px 0}
 .review-dialog .fp-date select{min-width:0}
 .review-dialog .fp-birth-date p{margin:4px 0;color:#566958;font-size:13px}
+
+@media screen{#root:has(.ft-graph-whole){max-width:1200px}}

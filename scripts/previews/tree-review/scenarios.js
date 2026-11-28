@@ -40,4 +40,8 @@ scenarios.past={...extended,title:'過去の婚姻だけ',relations:extended.rel
 scenarios.network={title:'配偶者側の再婚と複数世代',people:[...extended.people,grandmother,
   person('partner','小川 澄',1960,'female'),person('grandchild','紡木 結',2010,'female')],
   relations:[...extended.relations,edge('step','partner','元配偶者'),edge('grandmother','mother','実親'),edge('self','grandchild','実親')]};
+scenarios.extendedFour={title:'四つの婚姻・祖父母・孫・配偶者側の再婚',
+  people:[...scenarios.four.people,grandmother,person('newPartner','山田 恵',1962,'female'),person('grandchild','山田 結',2010,'female')],
+  relations:[...scenarios.four.relations,edge('grandmother','mother','実親'),
+    edge('fourth','newPartner','配偶者'),edge('thirdChild','grandchild','実親')]};
 export { scenarios, parentKinds, partnerKinds, person, edge };

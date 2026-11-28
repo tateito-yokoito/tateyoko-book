@@ -20,7 +20,7 @@ function TreeLegend() {
 function RelationLine({path}) {
   return <g>{path.kind==='parent_child' && <path d={path.d} className="ft-crossing-gap"/>}
     <path data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
-      strokeDasharray={path.past?'5 5':undefined} d={path.d}/></g>;
+      strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
 }
 
 function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center = false }) {
@@ -98,15 +98,20 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     if (viewMode !== 'whole' || !graphRef.current || !whole.width) return undefined;
     const fit = () => {
       const graph = graphRef.current;
-      const scale = Math.min(1, (graph.clientWidth - 28) / whole.width,
-        (graph.clientHeight - 28) / whole.height);
-      setZoom(Math.max(.12, scale));
-      graph.scrollTo(0, 0);
+      const scale = Math.max(.88,Math.min(1.18,(graph.clientWidth-8)/whole.width,
+        (graph.clientHeight-8)/whole.height));
+      setZoom(scale);
+      // Wait until the board has its new dimensions before centering it.
+      frame=requestAnimationFrame(()=>{
+        const selected=whole.nodes.find(n=>n.person.id===centerId);
+        graph.scrollTo(Math.max(0,(selected ? selected.x+56 : whole.width/2)*scale-graph.clientWidth/2),0);
+      });
     };
+    let frame;
     fit();
     window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, [viewMode, whole.width, whole.height]);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fit); };
+  }, [viewMode, whole, centerId]);
   const pointerDistance = () => {
     const [a, b] = [...pointers.current.values()];
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -152,6 +157,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <button type="button" className="ft-primary" onClick={() => onAdd(null, 'self')}>自分を登録する</button>
     </section> : <>
       <div className="ft-context"><span>{viewMode === 'whole' ? '登録した家族全員を表示' : `${center.display_name}さんを中心に表示`}</span>
+        {viewMode==='whole' && <button type="button" onClick={()=>{
+          const graph=graphRef.current;
+          if (!graph) return;
+          setZoom(Math.min(1.18,(graph.clientWidth-8)/whole.width,(graph.clientHeight-8)/whole.height));
+          graph.scrollTo(0,0);
+        }}>全員を収める</button>}
         {selfId && centerId !== selfId && viewMode === 'focus' && <button type="button" onClick={() => onCenter(selfId)}><RotateCcw/>自分を中心に戻る</button>}</div>
       <div className="ft-view-controls">
         <button type="button" aria-pressed={viewMode === 'focus'} onClick={() => { setViewMode('focus'); setZoom(1); }}>中心を見る</button>
@@ -159,7 +170,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
       </div>
       {previewTools && <div className="tree-tools"><button onClick={previewTools.search}>人物を探す</button><div><button aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button><button aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button></div></div>}
-      <section ref={graphRef} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
+      <section ref={graphRef} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerUp}

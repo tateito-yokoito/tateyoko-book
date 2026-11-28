@@ -78,3 +78,29 @@ test('three marriages prioritize child and current partner with clear overhead l
     }
   }
 });
+
+test('four marriages across four generations keep the overhead child junction clear',async()=>{
+  const {scenarios}=await import('../previews/tree-review/scenarios.js');
+  const {people,relations}=scenarios.extendedFour;
+  const {nodes,paths}=layoutWholeFamily(people,relations);
+  const byId=new Map(nodes.map(n=>[n.person.id,n]));
+  const edges=new Map(paths.map(p=>[p.id,p]));
+  const couple=edges.get('mother-fourth-元配偶者');
+  const child=byId.get('thirdChild');
+  assert.ok(couple.detour);
+  assert.deepEqual(edges.get('trunk:couple:fourth:mother|2').junction,{x:couple.x,y:couple.y});
+  assert.equal(child.x+56,couple.x);
+  assert.equal(byId.get('grandchild').x,child.x);
+  for(const node of nodes.filter(n=>n.generation===1)){
+    assert.ok(couple.x<node.x || couple.x>node.x+112);
+  }
+  for(const link of relations.filter(r=>r.relation_type==='spouse')){
+    const route=edges.get(link.id);
+    if(route!==couple && !route.detour){
+      const [a,b]=[byId.get(link.person_a_id).x+56,byId.get(link.person_b_id).x+56].sort((x,y)=>x-y);
+      assert.ok(couple.x<a || couple.x>b);
+    }
+  }
+  assert.ok(edges.has('child:parent:grandmother|1:mother'));
+  assert.ok(edges.has('child:parent:thirdChild|3:grandchild'));
+});

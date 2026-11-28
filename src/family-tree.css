@@ -110,3 +110,9 @@
 .ft-legend span:nth-child(2)::before{border-top-style:dashed}
 .ft-legend span:last-child::before{width:8px;height:10px;border:solid #788875;border-width:0 0 2px 2px}
 @media print{.ft-crossing-gap{stroke:white}}
+
+.ft-page .ft-graph-whole{width:100%;max-width:none;padding:4px;height:min(var(--ft-fit-height),68svh,760px);min-height:0}
+.ft-page .ft-add-family{position:static;margin:12px max(16px,calc((100% - 900px)/2)) 0 auto;min-height:48px}
+.ft-page{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.ft-legend span:last-child::before{width:0;height:15px;border:0;border-left:2px solid #788875}
+.ft-graph .ft-board-scale{overflow:clip}
