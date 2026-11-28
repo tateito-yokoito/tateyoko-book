@@ -1,8 +1,9 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
 import { nextMatchingRelationSuggestion, treeNeighbors } from './lib/familyTreeModel.js';
+import { personBirthCaption } from './lib/personAge.js';
 import { layoutWholeFamily, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import './family-tree.css';
 
@@ -19,12 +20,19 @@ function RelationLine({path}) {
       strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
 }
 
+function PersonBirthCaption({ caption, id }) {
+  return caption ? <span className="ft-person-birth" id={id}>{caption}</span> : null;
+}
+
 function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center = false }) {
   const person = item.person || item;
+  const birthCaption = personBirthCaption(person);
+  const birthCaptionId = useId();
   return <div className={`ft-node ${center ? 'is-center' : ''}`} data-person-id={person.id}>
     <button type="button" className="ft-node-main" onClick={() => onCenter(person.id)}
-      aria-label={`${person.display_name}さんを中心にする`}>
+      aria-label={`${person.display_name}さんを中心にする`} aria-describedby={birthCaption ? birthCaptionId : undefined}>
       <strong className="ft-person-name">{person.display_name}</strong>
+      <PersonBirthCaption caption={birthCaption} id={birthCaptionId}/>
       {label && <small>{label}</small>}
       <span className="ft-avatar-ring"><FamilyAvatar person={person}/></span>
     </button>
@@ -228,7 +236,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           </svg>
           {whole.nodes.map(node => <div className="ft-print-person" data-direct-parent={node.directParentStem || undefined} key={node.person.id}
             style={{ left:node.x, top:node.y }}>
-            <strong>{node.person.display_name}</strong><span className="ft-print-avatar"><FamilyAvatar person={node.person}/></span>
+            <strong>{node.person.display_name}</strong><PersonBirthCaption caption={personBirthCaption(node.person)}/>
+            <span className="ft-print-avatar"><FamilyAvatar person={node.person}/></span>
           </div>)}
         </div>
       </div>

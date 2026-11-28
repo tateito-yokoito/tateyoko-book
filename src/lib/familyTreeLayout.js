@@ -38,9 +38,9 @@ function arrangePartners(members, marriages, sharedPairs) {
 }
 
 export const TREE_NODE_WIDTH = 112;
-export const TREE_NODE_HEIGHT = 158;
-export const TREE_STEM_JOIN = 180;
-const ROW_HEIGHT = 216;
+export const TREE_NODE_HEIGHT = 178;
+export const TREE_STEM_JOIN = 196;
+const ROW_HEIGHT = 232;
 const PERSON_GAP = 34;
 const FAMILY_GAP = 56;
 

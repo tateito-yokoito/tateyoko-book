@@ -44,4 +44,15 @@ scenarios.extendedFour={title:'四つの婚姻・祖父母・孫・配偶者側�
   people:[...scenarios.four.people,grandmother,person('newPartner','山田 恵',1962,'female'),person('grandchild','山田 結',2010,'female')],
   relations:[...scenarios.four.relations,edge('grandmother','mother','実親'),
     edge('fourth','newPartner','配偶者'),edge('thirdChild','grandchild','実親')]};
+scenarios.dates = {
+  title: '生年月日と年齢',
+  people: [
+    { ...self, birth_year: 1983, birth_month: 4, birth_day: 28 },
+    { ...grandmother, birth_year: 1910, birth_month: 1, birth_day: 17,
+      death_year: 1987, death_month: 3, death_day: 9 },
+    { ...mother, birth_month: 6 },
+    { ...sister, birth_year: 1998 },
+  ],
+  relations: [edge('grandmother','mother','実親'), edge('mother','self','実親'), edge('mother','sister','実親')],
+};
 export { scenarios, parentKinds, partnerKinds, person, edge };
