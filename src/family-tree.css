@@ -12,6 +12,13 @@
 .ft-node-main small{min-height:18px;color:#a48724;font-size:13px;font-weight:700}
 .ft-node-main .ft-avatar-ring{display:block;flex:none;width:92px;height:92px;min-width:92px;border:3px solid #c9ccc8;border-radius:50%;padding:4px;background:#f1eee7;box-shadow:0 3px 12px #3d3b2c12}
 .ft-node.is-center .ft-avatar-ring{width:106px;height:106px;border:6px solid #bc900d;background:#fff;box-shadow:0 4px 17px #a0781d45}
+@media screen and (prefers-reduced-motion:no-preference){
+  .ft-node.is-center .ft-avatar-ring{animation:ft-center-ring-pulse 4.8s ease-in-out infinite}
+}
+@keyframes ft-center-ring-pulse{
+  0%,100%{border-color:#bc900d;box-shadow:0 4px 17px #a0781d45}
+  50%{border-color:#d3a829;box-shadow:0 0 0 3px #d3a82936,0 4px 20px #a0781d66}
+}
 .ft-node-main .ft-avatar-ring .family-avatar{width:100%;height:100%;border-radius:50%}
 .ft-edit{display:block;margin:5px auto 0;font-size:12px}
 .ft-line{height:34px;width:2px;background:#798277}
@@ -47,9 +54,11 @@
 .ft-edit-choice>button{width:100%;min-height:56px;display:flex;align-items:center;justify-content:space-between;margin-top:9px;padding:0 18px;border:1px solid #d9dfca;border-radius:14px;background:#fff;color:#365d20;font-size:17px;font-weight:700;text-align:left}
 .ft-edit-choice>button svg{width:19px;height:19px}
 .ft-edit-choice>button.ft-edit-choice-close{justify-content:center;min-height:44px;border:0;background:transparent;color:#6e7665;font-size:14px}
-.ft-page{padding-bottom:110px}
-.ft-add-family{position:fixed;right:max(18px,calc((100vw - 600px)/2 + 18px));bottom:calc(20px + env(safe-area-inset-bottom));z-index:10;display:flex;align-items:center;gap:8px;min-height:60px;padding:0 20px 0 16px;border:0;border-radius:999px;background:#507a2b;color:#fff;box-shadow:0 6px 18px #26301f40;font-size:17px;font-weight:700;cursor:pointer}
-.ft-add-family svg{width:29px;height:29px;stroke-width:2.5}
+
+/* Keep editing above the scrollable tree and clear of the browser toolbar. */
+.ft-focus-actions{display:flex;justify-content:flex-end;max-width:600px;margin:8px auto 0;padding:0 16px}
+.ft-add-family{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#507a2b;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.ft-add-family svg{width:19px;height:19px;stroke-width:2.5}
 .ft-add-family:focus-visible,.ft-add-choice button:focus-visible{outline:3px solid #a48724;outline-offset:3px}
 .ft-add-choice{width:min(100%,580px);padding:24px 20px calc(24px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:#fffdf8;box-shadow:0 -8px 35px #0003}
 .ft-add-choice h2{margin:0 0 18px;font:700 21px/1.4 'Yu Mincho',serif;text-align:center}
@@ -104,17 +113,10 @@
 @media print{.ft-print-person[data-direct-parent]{height:auto}}
 
 .ft-crossing-gap{fill:none;stroke:#faf9f5;stroke-width:5;stroke-linecap:butt}
-.ft-legend{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:10px auto 4px;color:#526350;font-size:13px}
-.ft-legend span{display:inline-flex;align-items:center;gap:5px}
-.ft-legend span::before{content:"";width:20px;border-top:2px solid #a48724}
-.ft-legend span:nth-child(2)::before{border-top-style:dashed}
-.ft-legend span:last-child::before{width:8px;height:10px;border:solid #788875;border-width:0 0 2px 2px}
 @media print{.ft-crossing-gap{stroke:white}}
 
 .ft-page .ft-graph-whole{width:100%;max-width:none;padding:4px;height:min(var(--ft-fit-height),68svh,760px);min-height:0}
-.ft-page .ft-add-family{position:static;margin:12px max(16px,calc((100% - 900px)/2)) 0 auto;min-height:48px}
 .ft-page{padding-bottom:max(16px,env(safe-area-inset-bottom))}
-.ft-legend span:last-child::before{width:0;height:15px;border:0;border-left:2px solid #788875}
 .ft-graph .ft-board-scale{overflow:clip}
 
 .ft-scale-controls{max-width:900px;margin:0 auto;padding:2px 12px;display:flex;align-items:center;flex-wrap:wrap}
@@ -122,7 +124,7 @@
 .ft-scale-controls button{background:transparent;color:#365738;border:0;min-height:44px;min-width:44px;padding:0 8px;font:inherit;cursor:pointer}
 @media print{
  .ft-print-sheet{padding:8mm;gap:2mm}
- .ft-print-sheet>header,.ft-print-sheet>footer,.ft-print-sheet>.ft-legend,.ft-print-sheet>p{flex:none;margin:0}
+ .ft-print-sheet>header,.ft-print-sheet>footer,.ft-print-sheet>p{flex:none;margin:0}
  .ft-print-sheet .ft-print-board-wrap{flex:1 1 0;min-height:0;width:100%;margin:0}
  .ft-print-board-wrap>.ft-full-board{position:absolute;left:50%;top:50%;transform-origin:center}
  .ft-print-sheet>footer{justify-content:flex-end;font-weight:600}

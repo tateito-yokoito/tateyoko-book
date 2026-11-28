@@ -13,10 +13,6 @@ function roleName(item) {
   return item.person.gender === 'female' ? '母' : item.person.gender === 'male' ? '父' : '親';
 }
 
-function TreeLegend() {
-  return <div className="ft-legend" aria-label="関係線の凡例"><span>現在の夫婦</span><span>過去の夫婦</span><span>親子</span></div>;
-}
-
 function RelationLine({path}) {
   return <g>{path.kind==='parent_child' && <path d={path.d} className="ft-crossing-gap"/>}
     <path data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
@@ -181,6 +177,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <button type="button" aria-pressed={viewMode === 'whole'} onClick={() => setViewMode('whole')}>家族全員</button>
         <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
       </div>
+      {viewMode === 'focus' && <div className="ft-focus-actions">
+        <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
+          onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}>
+          <Plus aria-hidden="true"/><span>家族を追加</span>
+        </button>
+      </div>}
       <div className="ft-scale-controls">
         <button onClick={()=>{setSearchName('');searchDialog.current?.showModal();}}>人物を探す</button>
         <div role="group" aria-label="表示倍率">
@@ -213,9 +215,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         </div>
       </section>
       {viewMode==='focus' && previewTools && parents.length<2 && <button className="tree-parent-slot ft-parent-action" onClick={()=>onAdd(centerId,'parent')} aria-label={center.display_name+'さんの親を追加'}>＋ {center.display_name}さんの親を追加</button>}
-      <TreeLegend/><p className="ft-gesture-hint">指で移動・二本指で拡大できます。</p>
-      <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
-        onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}><Plus aria-hidden="true"/><span>家族を追加</span></button>
+      <p className="ft-gesture-hint">指で移動・二本指で拡大できます。</p>
       {!selfId && <p className="ft-hint">自分が未登録です。通常の人物登録から「自分」を登録できます。</p>}
     </>}
     {center && <section className="ft-print-sheet" aria-label="印刷用の家系図">
@@ -232,7 +232,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           </div>)}
         </div>
       </div>
-      <TreeLegend/>{previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
+      {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
       <footer>たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
     <dialog className="ft-person-search" ref={searchDialog} aria-label="人物を探す">
