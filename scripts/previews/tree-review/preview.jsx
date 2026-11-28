@@ -29,6 +29,17 @@ const scenarios={
     edge('mother','self','実親'),edge('father','self','実親'),edge('mother','sister','実親'),
     edge('father','mother','元配偶者'),edge('mother','step','配偶者')]}
 };
+const parentsAndChildren=[edge('father','self','実親'),edge('mother','self','実親'),
+  edge('father','sister','実親'),edge('mother','sister','実親')];
+Object.assign(scenarios,{
+  siblings:{title:'夫婦ときょうだい',people:[father,mother,self,sister],relations:[edge('father','mother','配偶者'),...parentsAndChildren]},
+  single:{title:'片親と子ども',people:[mother,self,sister],relations:[edge('mother','self','親'),edge('mother','sister','親')]},
+  separate:{title:'婚姻未登録の両親',people:[father,mother,self],relations:parentsAndChildren.slice(0,2)},
+  divorced:{title:'元夫婦と子ども',people:[father,mother,self],relations:[edge('father','mother','元配偶者'),...parentsAndChildren.slice(0,2)]},
+  half:{title:'片方の親を共有するきょうだい',people:scenarios.blended.people,relations:[...scenarios.blended.relations,edge('step','sister','実親')]},
+  multiple:{title:'三つの婚姻関係',people:[...scenarios.blended.people,person('other','森 健',1957,'male')],relations:[...scenarios.blended.relations,edge('other','mother','元配偶者')]},
+  generations:{title:'祖父母を含む三世代',people:[grandmother,father,mother,self,sister],relations:[edge('grandmother','mother','親'),edge('father','mother','配偶者'),...parentsAndChildren]},
+});
 function Preview({scenario,onScenario}){
   const initial=scenarios[scenario];
   const [people,setPeople]=useState(initial.people),[relations,setRelations]=useState(initial.relations);
@@ -147,7 +158,7 @@ function Preview({scenario,onScenario}){
   <FamilyTree people={people} relations={relations} centerId={center} selfId="self" onCenter={focusPerson}
     onHome={()=>setPanel('home')} onAdd={(id,r)=>r?chooseRole(r):setPanel('roles')}
     onOpenPerson={()=>{setTab('ring');setPanel('records')}} onEditProfile={(id,section)=>section==='relations'?setPanel('relations'):openProfile('tree')}
-    previewTools={{label,details,pastIds:new Set(relations.filter(r=>r.kind.startsWith('元')).map(r=>r.id)),search:()=>{setQuery('');setPanel('search')}}}/>
+    previewTools={{initialView:new URLSearchParams(location.search).get('view'),label,details,pastIds:new Set(relations.filter(r=>r.kind.startsWith('元')).map(r=>r.id)),search:()=>{setQuery('');setPanel('search')}}}/>
   </div>
   {panel==='records' && <FamilyPersonPage key={center} person={current} activeTab={tab} onTabChange={setTab}
     entryOrigin="tree" backLabel="家系図" onBack={()=>setPanel('')} onProfile={()=>openProfile('records')}

@@ -39,14 +39,17 @@ test('a shared child without a spouse link retains two separate parent trunks', 
   assert.ok(!plan.paths.some(path => path.kind === 'spouse' && path.id === 's1'));
 });
 
-test('a former couple routes around the intervening partner and its child branches in the gap', () => {
+test('the shared partner sits between both partners and a child branches from its registered parents', () => {
   const family = ['former','partner','mother','child'].map(id=>({id}));
   const plan = layoutWholeFamily(family,[link('old','spouse','former','mother'),
     link('current','spouse','partner','mother'),link('p1','parent_child','former','child'),
     link('p2','parent_child','mother','child')]);
   const old = plan.paths.find(p=>p.id==='old');
   const middle = plan.nodes.find(n=>n.person.id==='partner');
-  assert.ok(old.detour && old.y > middle.y+145 && old.x < middle.x);
+  assert.equal(old.detour,false);
+  const common=plan.nodes.find(n=>n.person.id==='mother');
+  const former=plan.nodes.find(n=>n.person.id==='former');
+  assert.ok(former.x < common.x && common.x < middle.x);
   assert.ok(!plan.paths.find(p=>p.id==='current').detour);
   assert.ok(plan.paths.find(p=>p.id.startsWith('trunk:couple:')).d.startsWith(`M ${old.x} ${old.y} V`));
 });

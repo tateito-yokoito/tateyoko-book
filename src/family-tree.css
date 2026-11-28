@@ -78,3 +78,17 @@
   .ft-print-avatar .family-avatar{width:100%;height:100%;border-radius:50%}
   .ft-print-sheet>footer{width:100%;display:flex;justify-content:space-between;padding:10px 8px 0;border-top:1px solid #bac6b5;color:#566956;font-size:12px}
 }
+
+/* Geometry shared by the interactive board and the print sheet. */
+.ft-full-board .ft-node-main{display:grid;grid-template-rows:106px auto auto;justify-items:center;align-content:start;gap:0;width:100%}
+.ft-full-board .ft-node-main .ft-avatar-ring{grid-row:1;align-self:center;width:92px;height:92px}
+.ft-full-board .ft-node.is-center .ft-avatar-ring{width:106px;height:106px}
+.ft-full-board .ft-person-name,.ft-print-person strong{grid-row:2;line-height:20px;font-size:16px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;white-space:normal}
+.ft-full-board .ft-node-main small{grid-row:3;line-height:17px;font-size:13px}
+.ft-full-board .ft-page-open{top:0;bottom:auto}.ft-full-board .ft-profile-edit{top:66px;bottom:auto}
+.ft-page .ft-parent-action{width:auto;margin:8px auto;display:block;min-height:44px}
+@media print{
+ .ft-print-person{display:grid;grid-template-rows:106px auto;align-content:start;justify-items:center}
+ .ft-print-avatar{grid-row:1;align-self:center;margin:0;width:92px;height:92px}
+ .ft-print-person strong{white-space:normal}
+}
