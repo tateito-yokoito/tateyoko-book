@@ -53,3 +53,28 @@ test('the shared partner sits between both partners and a child branches from it
   assert.ok(!plan.paths.find(p=>p.id==='current').detour);
   assert.ok(plan.paths.find(p=>p.id.startsWith('trunk:couple:')).d.startsWith(`M ${old.x} ${old.y} V`));
 });
+
+test('three marriages prioritize child and current partner with clear overhead lanes', async()=>{
+  const {scenarios}=await import('../previews/tree-review/scenarios.js');
+  for(const key of ['multiple','four','past','network']){
+    const {people,relations}=scenarios[key];
+    const {nodes,paths}=layoutWholeFamily(people,relations);
+    const positions=new Map(nodes.map(n=>[n.person.id,n]));
+    const spouses=paths.filter(p=>p.kind==='spouse');
+    assert.equal(spouses.length,relations.filter(r=>r.relation_type==='spouse').length);
+    for(const route of spouses){
+      const link=relations.find(r=>r.id===route.id);
+      assert.equal(route.past,link.kind==='元配偶者');
+      if(route.detour)assert.ok(route.y>0 && route.y<positions.get(link.person_a_id).y);
+    }
+    for(const node of nodes)for(const other of nodes){
+      if(node!==other && node.generation===other.generation)assert.ok(Math.abs(node.x-other.x)>=146);
+    }
+    if(key==='multiple'){
+      assert.equal(spouses.find(s=>s.id.startsWith('father-')).detour,false);
+      assert.equal(spouses.find(s=>s.id.startsWith('mother-step')).detour,false);
+      assert.equal(positions.get('self').x,(positions.get('mother').x+positions.get('father').x)/2);
+      assert.equal(positions.get('sister').x,positions.get('mother').x);
+    }
+  }
+});

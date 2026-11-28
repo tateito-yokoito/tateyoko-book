@@ -28,4 +28,16 @@ Object.assign(scenarios,{
   multiple:{title:'三つの婚姻関係',people:[...scenarios.blended.people,person('other','森 健',1957,'male')],relations:[...scenarios.blended.relations,edge('other','mother','元配偶者')]},
   generations:{title:'祖父母を含む三世代',people:[grandmother,father,mother,self,sister],relations:[edge('grandmother','mother','親'),edge('father','mother','配偶者'),...parentsAndChildren]},
 });
+const extended=scenarios.multiple;
+const fourthPartner=person('fourth','山田 淳',1955,'male');
+const secondChild=person('secondChild','森 花',1983,'female');
+const thirdChild=person('thirdChild','山田 直',1984,'male');
+scenarios.four={title:'四つの婚姻・複数の組に子ども',people:[...extended.people,fourthPartner,secondChild,thirdChild],
+  relations:[...extended.relations,edge('mother','fourth','元配偶者'),edge('mother','secondChild','実親'),
+    edge('other','secondChild','実親'),edge('mother','thirdChild','実親'),edge('fourth','thirdChild','実親')]};
+scenarios.past={...extended,title:'過去の婚姻だけ',relations:extended.relations.map(r=>r.kind==='配偶者'
+  ? edge(r.person_a_id,r.person_b_id,'元配偶者'):r)};
+scenarios.network={title:'配偶者側の再婚と複数世代',people:[...extended.people,grandmother,
+  person('partner','小川 澄',1960,'female'),person('grandchild','紡木 結',2010,'female')],
+  relations:[...extended.relations,edge('step','partner','元配偶者'),edge('grandmother','mother','実親'),edge('self','grandchild','実親')]};
 export { scenarios, parentKinds, partnerKinds, person, edge };

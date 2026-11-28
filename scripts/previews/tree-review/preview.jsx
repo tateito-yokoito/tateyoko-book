@@ -129,7 +129,7 @@ function Preview({scenario,onScenario}){
   <FamilyTree people={people} relations={relations} centerId={center} selfId="self" onCenter={focusPerson}
     onHome={()=>setPanel('home')} onAdd={(id,r)=>r?chooseRole(r):setPanel('roles')}
     onOpenPerson={()=>{setTab('ring');setPanel('records')}} onEditProfile={(id,section)=>section==='relations'?setPanel('relations'):openProfile('tree')}
-    previewTools={{initialView:new URLSearchParams(location.search).get('view'),label,details,pastIds:new Set(relations.filter(r=>r.kind.startsWith('元')).map(r=>r.id)),search:()=>{setQuery('');setPanel('search')}}}/>
+    previewTools={{initialView:new URLSearchParams(location.search).get('view'),label,details,search:()=>{setQuery('');setPanel('search')}}}/>
   </div>
   {panel==='records' && <FamilyPersonPage key={center} person={current} activeTab={tab} onTabChange={setTab}
     entryOrigin="tree" backLabel="家系図" onBack={()=>setPanel('')} onProfile={()=>openProfile('records')}

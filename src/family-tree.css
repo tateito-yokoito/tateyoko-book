@@ -102,3 +102,11 @@
   border-radius:1px;background:#788875
 }
 @media print{.ft-print-person[data-direct-parent]{height:auto}}
+
+.ft-crossing-gap{fill:none;stroke:#faf9f5;stroke-width:5;stroke-linecap:butt}
+.ft-legend{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:10px auto 4px;color:#526350;font-size:13px}
+.ft-legend span{display:inline-flex;align-items:center;gap:5px}
+.ft-legend span::before{content:"";width:20px;border-top:2px solid #a48724}
+.ft-legend span:nth-child(2)::before{border-top-style:dashed}
+.ft-legend span:last-child::before{width:8px;height:10px;border:solid #788875;border-width:0 0 2px 2px}
+@media print{.ft-crossing-gap{stroke:white}}

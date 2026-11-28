@@ -10,16 +10,17 @@ export function orderCoupleRow(items, personOf = item => item) {
 }
 
 // Improve the order only when doing so brings saved partners closer together.
-function arrangePartners(members, marriages) {
+function arrangePartners(members, marriages, sharedPairs) {
   let row = orderCoupleRow(members);
   if (row.length < 3) return row;
   const ids = new Set(row.map(p => p.id));
   const edges = marriages.filter(r => ids.has(r.person_a_id) && ids.has(r.person_b_id));
+  const priorities = edges.map(r => sharedPairs.has(pairKey(r.person_a_id,r.person_b_id)) ? 8 : isPast(r) ? 1 : 4);
   const initial = new Map(row.map((p,i)=>[p.id,i]));
   const cost = sequence => {
     const positions = new Map(sequence.map((p,i) => [p.id,i]));
     const displacement=sequence.reduce((sum,p,i)=>sum+Math.abs(initial.get(p.id)-i),0);
-    return displacement/(row.length**2+1) + edges.reduce((sum,r) => sum + (positions.get(r.person_a_id)-positions.get(r.person_b_id))**2,0);
+    return displacement/(row.length**2+1) + edges.reduce((sum,r,i) => sum + priorities[i] * (positions.get(r.person_a_id)-positions.get(r.person_b_id))**2,0);
   };
   let score = cost(row);
   for (;;) {
@@ -59,32 +60,53 @@ export function roundedTreePath(points) {
   return `${path} L ${points.at(-1).x} ${points.at(-1).y}`;
 }
 
-// Route a non-adjacent couple below the intervening portraits. Its child
-// junction sits in the first gap, clear of the intervening person's trunk.
+const pairKey = (a,b) => [a,b].sort().join(':');
+const isPast = link => ['元配偶者','元パートナー'].includes(link.kind);
+
+// Allocate a separate overhead lane and portrait port for each distant pair.
+// Both ends enter from above at matching angles whenever the port is free.
 export function coupleRoutes(nodes, relations) {
   const routes = new Map();
-  const laneCounts = new Map();
+  const portUses = new Map();
+  const lanes = new Map();
+  const gapUses = new Map();
   for (const link of relations.filter(r => r.relation_type === 'spouse')) {
     const a = nodes.get(link.person_a_id), b = nodes.get(link.person_b_id);
     if (!a || !b || a.row !== b.row) continue;
     const [left,right] = a.x < b.x ? [a,b] : [b,a];
-    const row = [...nodes.values()].filter(n => n.row === left.row);
-    const between = row.filter(n => n.x > left.x && n.x < right.x).sort((a,b) => a.x-b.x);
-    const x1 = left.x+left.radius, x2 = right.x-right.radius;
-    if (x1 >= x2) continue;
-    let x = (x1+x2)/2, y = left.middle;
-    let d = `M ${x1} ${y} H ${x} V ${right.middle} H ${x2}`;
-    if (between.length) {
-      const lane = laneCounts.get(left.row) || 0;
-      laneCounts.set(left.row,lane+1);
-      y = Math.max(...row.map(n => n.bottom))+10+lane*8;
-      x = (x1+between[0].x-between[0].radius)/2;
-      const start = x1+12, end = x2-12;
-      d = roundedTreePath([{x:x1,y:left.middle},{x:start,y:left.middle},{x:start,y},
-        {x:end,y},{x:end,y:right.middle},{x:x2,y:right.middle}]);
+    const interior = [...nodes.values()].filter(n => n.row===left.row && n.x>left.x && n.x<right.x)
+      .sort((u,v)=>u.x-v.x);
+    let x=(left.x+right.x)/2, y=left.middle;
+    let d=`M ${left.x+left.radius} ${y} H ${right.x-right.radius}`;
+    if (interior.length) {
+      const lane=lanes.get(left.row)||0;
+      lanes.set(left.row,lane+1);
+      y=left.middle-72-lane*14;
+      const port=(node,side)=>{
+        const key=node.x+':'+node.row+':'+side;
+        const used=portUses.get(key)||0;
+        portUses.set(key,used+1);
+        const dx=side*node.radius*0.62/(1+used*0.45);
+        return {x:node.x+dx,y:node.middle-Math.sqrt(node.radius**2-dx**2)};
+      };
+      const start=port(left,1), end=port(right,-1);
+      d=roundedTreePath([start,{x:start.x,y},{x:end.x,y},end]);
+      // Drop the trunk through a gap, never through an intervening portrait.
+      const row=[left,...interior,right];
+      const gaps=row.slice(1).map((n,i)=>(n.x+row[i].x)/2);
+      const degree=id=>relations.filter(r=>r.relation_type==='spouse' && (r.person_a_id===id || r.person_b_id===id)).length;
+      const preferred=degree(link.person_a_id)<degree(link.person_b_id)?a:
+        degree(link.person_a_id)>degree(link.person_b_id)?b:null;
+      const desired=preferred?.x ?? x;
+      const gap=gaps.reduce((best,v)=>Math.abs(v-desired)<Math.abs(best-desired)?v:best);
+      const gapKey=left.row+':'+gap;
+      const use=gapUses.get(gapKey)||0;
+      gapUses.set(gapKey,use+1);
+      // Keep the exact midpoint available for an adjacent marriage.
+      x=gap+(use%2 ? -1 : 1)*(8+12*(1-1/(1+Math.floor(use/2))));
     }
-    const key = [link.person_a_id,link.person_b_id].sort().join(':');
-    routes.set(key,{ id:link.id,kind:'spouse',d,x,y,detour:Boolean(between.length) });
+    routes.set(pairKey(link.person_a_id,link.person_b_id),
+      {id:link.id,kind:'spouse',past:isPast(link),d,x,y,detour:!!interior.length});
   }
   return routes;
 }
@@ -112,7 +134,13 @@ export function layoutWholeFamily(people, relations) {
     groups.get(id).push(person);
   });
   const marriages = relations.filter(r => r.relation_type === 'spouse');
-  for (const [id,members] of groups) groups.set(id, arrangePartners(members, marriages));
+  const childPairs = new Map();
+  for (const child of people) {
+    const pair=spouseParentsOfChild(relations,child.id);
+    if (pair) childPairs.set(child.id,pairKey(...pair));
+  }
+  const sharedPairs=new Set(childPairs.values());
+  for (const [id,members] of groups) groups.set(id, arrangePartners(members, marriages, sharedPairs));
   const parents = relations.filter(row => row.relation_type === 'parent_child'
     && known.has(row.person_a_id) && known.has(row.person_b_id));
   const groupEdges = new Map([...groups].map(([id]) => [id, new Set()]));
@@ -138,17 +166,36 @@ export function layoutWholeFamily(people, relations) {
   });
   const nodes = [];
   const placed = new Map();
-  const stride = TREE_NODE_WIDTH + PERSON_GAP;
+  const soloParents=new Set(parents.filter(r=>!childPairs.has(r.person_b_id)).map(r=>r.person_a_id));
+  const degrees=new Map();
+  for(const link of marriages) for(const id of [link.person_a_id,link.person_b_id])
+    degrees.set(id,(degrees.get(id)||0)+1);
+  const anchors=new Map();
+  const topClearance=new Map();
+  let rowY=24;
   for (const [generation,ids] of [...rows].sort(([a],[b]) => a-b)) {
     const blocks = ids.map(id => {
       const members = groups.get(id);
+      const baseStride=TREE_NODE_WIDTH+PERSON_GAP;
+      // Widen only the interval where two child anchors need room:
+      // one at the couple midpoint and one beneath a parent.
+      const offsets=[0];
+      for (let i=1;i<members.length;i++) {
+        const left=members[i-1].id, right=members[i].id;
+        const needsRoom=(degrees.get(left)>=3 || degrees.get(right)>=3)
+          && sharedPairs.has(pairKey(left,right)) && (soloParents.has(left)||soloParents.has(right));
+        offsets.push(offsets[i-1]+baseStride*(needsRoom?2:1));
+      }
       const targets = [];
       members.forEach((p,i) => {
         const xs = parents.filter(r => r.person_b_id===p.id && placed.has(r.person_a_id))
           .map(r => placed.get(r.person_a_id).x);
-        if (xs.length) targets.push(xs.reduce((a,b)=>a+b,0)/xs.length-i*stride);
+        if (xs.length) {
+          const target=anchors.get(childPairs.get(p.id)) ?? xs.reduce((a,b)=>a+b,0)/xs.length;
+          targets.push(target-offsets[i]);
+        }
       });
-      return {members, width:members.length*stride-PERSON_GAP,
+      return {members,offsets,width:offsets.at(-1)+TREE_NODE_WIDTH,
         ideal:targets.length ? targets.reduce((a,b)=>a+b,0)/targets.length : Infinity};
     }).sort((a,b) => a.ideal-b.ideal || order.get(a.members[0].id)-order.get(b.members[0].id));
     // Pool overlapping blocks and distribute the displacement on both sides
@@ -167,14 +214,25 @@ export function layoutWholeFamily(people, relations) {
       // Reserve the larger gap only between independent root families.
       offset += block.width + (generation === 0 ? FAMILY_GAP : PERSON_GAP);
     }
+    const rowNodes=[];
     let poolIndex=0;
     for (const block of blocks) {
       block.members.forEach((person,i) => {
-        const node={person,x:block.offset+pools[poolIndex].shift+i*stride,y:24+generation*ROW_HEIGHT,generation};
-        nodes.push(node); placed.set(person.id,node);
+        const node={person,x:block.offset+pools[poolIndex].shift+block.offsets[i],y:rowY,generation};
+        rowNodes.push(node); nodes.push(node); placed.set(person.id,node);
       });
       if(block===pools[poolIndex].end)poolIndex++;
     }
+    const rowPorts=new Map(rowNodes.map(n=>[n.person.id,{x:n.x,middle:0,radius:46,row:generation}]));
+    const rowRoutes=coupleRoutes(rowPorts,marriages);
+    let clearance=0;
+    for (const [key,route] of rowRoutes) {
+      anchors.set(key,route.x);
+      if(route.detour) clearance=Math.max(clearance,-route.y-53+12);
+    }
+    for(const n of rowNodes)n.y+=clearance;
+    topClearance.set(generation,clearance);
+    rowY+=clearance+ROW_HEIGHT;
   }
   const minX=Math.min(...nodes.map(n=>n.x)), maxX=Math.max(...nodes.map(n=>n.x));
   const width=maxX-minX+TREE_NODE_WIDTH+48;
@@ -215,7 +273,7 @@ export function layoutWholeFamily(people, relations) {
     if (!route) upper[0].directParentStem = true;
     const originY = route ? route.y : upper[0].y + TREE_STEM_JOIN;
     const laneKeys = byGeneration.get(key.split('|').at(-1));
-    const junctionY = Math.min(...lower.map(nameTop)) - 12 - 26*(laneKeys.indexOf(key)+1)/(laneKeys.length+1);
+    const junctionY = Math.min(...lower.map(nameTop)) - topClearance.get(lower[0].generation) - 12 - 26*(laneKeys.indexOf(key)+1)/(laneKeys.length+1);
     // A parent can be several ranks away when the other parent has a
     // longer ancestry. Route outside intermediate rows in that case.
     const adjacent = lower[0].generation === upper[0].generation + 1;

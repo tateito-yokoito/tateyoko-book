@@ -13,6 +13,16 @@ function roleName(item) {
   return item.person.gender === 'female' ? '母' : item.person.gender === 'male' ? '父' : '親';
 }
 
+function TreeLegend() {
+  return <div className="ft-legend" aria-label="関係線の凡例"><span>現在の夫婦</span><span>過去の夫婦</span><span>親子</span></div>;
+}
+
+function RelationLine({path}) {
+  return <g>{path.kind==='parent_child' && <path d={path.d} className="ft-crossing-gap"/>}
+    <path data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
+      strokeDasharray={path.past?'5 5':undefined} d={path.d}/></g>;
+}
+
 function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center = false }) {
   const person = item.person || item;
   return <div className={`ft-node ${center ? 'is-center' : ''}`} data-person-id={person.id}>
@@ -157,7 +167,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <div className="ft-board-scale" style={{width:plan.width*zoom,height:plan.height*zoom}}>
           <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px',width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
             <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
-              {plan.paths.map(path=><path key={path.id} data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`} strokeDasharray={previewTools?.pastIds?.has(path.id)?'5 5':undefined} d={path.d}/>)}
+              {plan.paths.map(path=><RelationLine key={path.id} path={path}/>)}
             </svg>
             {plan.nodes.map(node=><div className="ft-full-node" data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
               <PersonNode item={node.person} center={viewMode==='focus' && node.person.id===centerId}
@@ -168,7 +178,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         </div>
       </section>
       {viewMode==='focus' && previewTools && parents.length<2 && <button className="tree-parent-slot ft-parent-action" onClick={()=>onAdd(centerId,'parent')} aria-label={center.display_name+'さんの親を追加'}>＋ {center.display_name}さんの親を追加</button>}
-      <p className="ft-gesture-hint">指で移動・二本指で拡大できます。</p>
+      <TreeLegend/><p className="ft-gesture-hint">指で移動・二本指で拡大できます。</p>
       <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
         onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}><Plus aria-hidden="true"/><span>家族を追加</span></button>
       {!selfId && <p className="ft-hint">自分が未登録です。通常の人物登録から「自分」を登録できます。</p>}
@@ -179,7 +189,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <div className="ft-print-board-wrap" style={{ width:whole.width*printScale, height:whole.height*printScale }}>
         <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px', width:whole.width, height:whole.height, transform:`scale(${printScale})` }}>
           <svg className="ft-connections" viewBox={`0 0 ${whole.width} ${whole.height}`} aria-hidden="true">
-            {whole.paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} strokeDasharray={previewTools?.pastIds?.has(path.id) ? "5 5" : undefined} d={path.d}/>)}
+            {whole.paths.map(path=><RelationLine key={path.id} path={path}/>)}
           </svg>
           {whole.nodes.map(node => <div className="ft-print-person" data-direct-parent={node.directParentStem || undefined} key={node.person.id}
             style={{ left:node.x, top:node.y }}>
@@ -187,7 +197,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           </div>)}
         </div>
       </div>
-      {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
+      <TreeLegend/>{previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
       <footer><span>家族のことを、もっと教えてください。</span><span>縦糸∞横糸</span></footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
