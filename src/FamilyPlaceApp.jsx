@@ -1004,7 +1004,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     }
   };
 
-  if (!user) return <div className="fp-auth">{demoLoginOpen
+  if (!user) return <div className="fp-auth book-user-light">{demoLoginOpen
     ? <FamilyPlaceDemoLogin client={dataClient} onBack={() => setDemoLoginOpen(false)}
         onAuthenticated={setUser}/>
     : <><Scene_Login familyPlaceLogin familyTrialSave={new URLSearchParams(window.location.search).get("return_trial") === "1"} onLogin={() =>
@@ -1036,6 +1036,11 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         {busy ? '登録しています…' : '家族の物語をはじめる →'}</button>
     </form>
   </section></main>;
+  if (screen === 'book-production') return <div className="app-container--book-light">
+    <React.Suspense fallback={<p>制作ホームを読み込んでいます…</p>}>
+      <FamilyProductionEntry client={dataClient} projectId={productionProjectId}/>
+    </React.Suspense>
+  </div>;
   if (screen === 'recording' && activeStory) return <div className="fp-recorder">
     {publicDemo && <div className="fp-public-demo-banner" role="note">
       <span>体験デモ・入力はこのブラウザ内だけ。今度は、あなたの家族で。</span>
@@ -1063,7 +1068,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       <span>体験デモ・入力はこのブラウザ内だけ。今度は、あなたの家族で。</span>
       <a href="/login">無料で始める</a>
     </div>}
-    {screen !== 'home' && screen !== 'person' && screen !== 'tree' && screen !== 'book-preview' && screen !== 'book-production' &&
+    {screen !== 'home' && screen !== 'person' && screen !== 'tree' && screen !== 'book-preview' &&
       <header className={`fp-header ${screen === 'profile' && profileReturnToTree ? 'fp-header-from-tree' : ''}`}>
       <button onClick={() => screen === 'story' ? leaveStory()
           : screen === 'profile' ? (profileReturnToTree ? returnToTree() : setScreen('person'))
@@ -1200,9 +1205,6 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       onOpenProduction={openProduction}
       onBack={leaveBookIntroduction}
       onTryFree={id => { if (bookEntry === 'home') setPersonEntry('home'); setSelectedId(id); setActiveTab('ring'); setScreen('person'); }}/></React.Suspense>}
-    {screen === 'book-production' && <React.Suspense fallback={<p>制作ホームを読み込んでいます…</p>}>
-      <FamilyProductionEntry client={dataClient} projectId={productionProjectId}/>
-    </React.Suspense>}
     {screen === 'profile' && person && <main className="fp-section"><h1>プロフィール</h1>
       <form className="fp-form" onSubmit={saveProfile}>
         <div className="fp-profile-photo"><span>プロフィール画像（任意）</span>

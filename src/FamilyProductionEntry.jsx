@@ -15,7 +15,7 @@ import FamilyDeliverySettings from './FamilyDeliverySettings.jsx';
 // still uses the existing BOOK RPC and RLS checks for its selected project.
 export default function FamilyProductionEntry({ client, projectId }) {
   if (!projectId) return <p>作品を確認できませんでした。</p>;
-  return <FamilyConnectionTest client={client} allowProduction
+  return <FamilyConnectionTest client={client} allowProduction returnDestination="家族アプリ"
     onOwnStory={() => location.assign('/?app=family_place')}
     renderBook={props => <FamilyBookFlow {...props} client={client}/>}
     renderRecording={({key,...props}) => <FamilyRecordingFlow key={key} {...props}/>}

@@ -252,3 +252,33 @@ body:has(:is(.app-container--book-light, .book-user-light)) {
 .question-paired-actions > .recording-countdown-slot { align-items: center; }
 .question-inline-mic p { margin: 12px 0 4px; color: var(--book-muted); }
 .question-mic-secondary { min-height: 44px; margin-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Family-assisted production shares the BOOK home and its return dialog. */
+.app-container--book-light :is(.family-home, .family-supporter-frame) {
+  background: var(--book-page);
+  color: var(--book-ink);
+}
+.app-container--book-light :is(.family-supporter-context, .family-supporter-return-dialog) {
+  background: var(--book-surface);
+  color: var(--book-ink);
+  border-color: var(--book-line);
+}
+.app-container--book-light .family-supporter-context-return {
+  border-color: var(--book-line);
+  color: var(--book-primary);
+}
+.app-container--book-light .family-supporter-context-name { color: var(--book-ink); }
+.app-container--book-light .family-supporter-context-badge {
+  background: var(--book-question-surface);
+  color: var(--book-primary);
+}
+.app-container--book-light .family-supporter-return-dialog p { color: var(--book-muted); }
+.app-container--book-light .family-supporter-return-stay {
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+}
+.app-container--book-light .family-supporter-return-confirm {
+  border-color: var(--book-line);
+  color: var(--book-primary);
+}
+.fp-auth.book-user-light :is(.ui-small, .ui-label, .ui-help) { color: var(--book-muted); }

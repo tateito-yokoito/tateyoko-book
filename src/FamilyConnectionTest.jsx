@@ -12,7 +12,7 @@ import {firstStoryGuideState, finishFirstStoryGuide, firstStoryDestination} from
 import VideoStoryFlow from './VideoStoryFlow.jsx';
 
 // TEST-only adapter. Do not mount App's legacy Person/Project bootstrap here.
-export default function FamilyConnectionTest({client, onOwnStory, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
+export default function FamilyConnectionTest({client, onOwnStory, returnDestination, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
   const api = useMemo(() => createFamilyApi(client,{allowProduction}), [client,allowProduction]);
   const [session, setSession] = useState(undefined);
   const [list, setList] = useState([]), [workspace, setWorkspace] = useState(null);
@@ -198,7 +198,7 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
     else setScene(action);
   };
   const withSupporterContext = content => workspace?.role==='supporter' && session && !inviteToken && !install
-    ? <SupporterContextFrame name={workspace.name} returnDisabled={scene==='record' || recording || busy || Boolean(blob)} onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
+    ? <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} returnDisabled={scene==='record' || recording || busy || Boolean(blob)} onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
     : content;
   const home=Boolean(session && !inviteToken && workspace && scene==='home' && !install && !guideWelcome);
   const recordingQuestion=workspace?.questions.find(q=>q.id===question && q.available);
