@@ -178,18 +178,10 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     if(['purchase','startingConsent','mainConsent','inactive'].includes(journey.stage)){setScene(journey.stage);return;}
     if(producer && workspace.theme_navigation && renderTheme){setScene('theme');return;}
     if(!question){setScene('questions');return;}
-    if(renderRecording && workspace.role==='supporter'){
-      if(!window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？'))return;
-      setTogether(true);
-    }
     setScene('record');
   };
   const selectRecording=(id,answerId=null)=>{
     if(!workspace?.questions.some(q=>q.id===id && q.available))return;
-    if(renderRecording && workspace.role==='supporter'){
-      if(!window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？'))return;
-      setTogether(true);
-    }
     setQuestion(id);setContinuation(answerId);setScene('record');
   };
   const homeAction=action=>{
@@ -211,12 +203,13 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     const following=refreshed.questions.find(q=>q.available && !q.answered && !q.skipped && q.id!==question && q.group===recordingQuestion.group
       && (!recordingQuestion.theme_code || q.theme_code===recordingQuestion.theme_code));
     if(!following){setScene('home');return;}
-    setQuestion(following.id);setTogether(workspace.role==='supporter');setScene('record');
+    setQuestion(following.id);setTogether(false);setScene('record');
   };
-  if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording &&
-    (workspace.role==='subject' || together)) return withSupporterContext(renderRecording({
-      key:`${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,
+  if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording) return withSupporterContext(renderRecording({
+      key:`${session.user.id}:${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,userId:session.user.id,
       question:recordingQuestion,continuation,
+      confirmVoiceStart:workspace.role==='supporter'
+        ? () => window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？') : undefined,
       onSaved:async()=>{
         const userId=identity.current;
         const refreshed=await api.workspace(workspace.project_id);
@@ -239,8 +232,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       setWorkspace(fresh);setContinuation(null);
       const next=familyJourney(fresh).next;
       if(destination==='question' && next){
-        if(fresh.role==='supporter' && !window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？')){setScene('home');return;}
-        setTogether(fresh.role==='supporter');setQuestion(next.id);setScene('record');
+        setTogether(false);setQuestion(next.id);setScene('record');
       }
       else setScene(destination==='question'?'stories':destination);
     },
@@ -269,8 +261,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   if(session && !inviteToken && !install && producer && scene==='startingConsent' && renderStarting) return withSupporterContext(renderStarting({workspace,api,onReady:async(next,questionId)=>{
     if(identity.current!==session.user.id)return;
     setWorkspace(next);setQuestion(questionId);setContinuation(null);
-    if(next.role==='supporter' && !window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？')){setScene('home');return;}
-    setTogether(next.role==='supporter');setScene('record');
+    setTogether(false);setScene('record');
   }}));
   if(session && !inviteToken && !install && producer && scene==='photo' && renderSubjectPhoto) return withSupporterContext(renderSubjectPhoto({workspace,api,client,
     onSaved:async()=>{const next=await api.workspace(workspace.project_id);if(identity.current===session.user.id)setWorkspace(next);},
