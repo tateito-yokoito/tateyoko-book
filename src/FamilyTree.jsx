@@ -44,6 +44,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   previewTools = null, suggestions = [], promptPersonId = null, onAnswerSuggestion, busy = false }) {
   const [editTargetId, setEditTargetId] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
+  const searchDialog=useRef(null);
+  const [searchName,setSearchName]=useState('');
   const [suggestionToConfirm, setSuggestionToConfirm] = useState(null);
   const suggestionShown = useRef(false);
   const [zoom, setZoom] = useState(1);
@@ -180,7 +182,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
       </div>
       <div className="ft-scale-controls">
-        {previewTools && <button onClick={previewTools.search}>人物を探す</button>}
+        <button onClick={()=>{setSearchName('');searchDialog.current?.showModal();}}>人物を探す</button>
         <div role="group" aria-label="表示倍率">
           <button aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button>
           <button aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button>
@@ -233,6 +235,15 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <TreeLegend/>{previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
       <footer>たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
+    <dialog className="ft-person-search" ref={searchDialog} aria-label="人物を探す">
+      <h2>人物を探す</h2>
+      <input aria-label="名前で検索" placeholder="名前で検索" value={searchName} onChange={e=>setSearchName(e.target.value)}/>
+      {people.filter(p=>p.display_name?.replace(/\s/g,'').includes(searchName.replace(/\s/g,''))).map(p=>
+        <button key={p.id} onClick={()=>{searchDialog.current.close();selectPerson(p.id);}}>
+          {p.display_name}{p.birth_year ? '　'+p.birth_year+'年生まれ' : ''}
+        </button>)}
+      <button onClick={()=>searchDialog.current.close()}>閉じる</button>
+    </dialog>
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
         <h2>家系図を持ち出す</h2>

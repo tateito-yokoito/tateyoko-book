@@ -128,3 +128,9 @@
  .ft-print-sheet>footer{justify-content:flex-end;font-weight:600}
  .ft-print-sheet>p{font-size:11px;line-height:1.4}
 }
+
+.ft-person-search{width:min(420px,90vw);max-height:80svh;border:1px solid #cdd8be;border-radius:16px;padding:18px;background:#fffdf8;color:#263b2e}
+.ft-person-search::backdrop{background:#18231880}
+.ft-person-search input,.ft-person-search button{display:block;width:100%;min-height:44px;font:inherit}
+.ft-person-search button{background:transparent;color:inherit;border:0;border-bottom:1px solid #dde4d9;text-align:left}
+@media screen{.fp-app.is-tree:has(.ft-graph-whole){max-width:1200px}}
