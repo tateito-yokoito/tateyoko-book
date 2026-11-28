@@ -10,4 +10,5 @@
 .family-test:not(.family-home) button.entry-card{display:grid;grid-template-columns:1fr auto;gap:10px;text-align:left;padding:24px 20px;background:#19283c;color:#f2efe9;margin:20px 0}
 .family-entry small{grid-column:1/-1;font-size:14px;color:#b7c1ce;line-height:1.6}
 .family-test:not(.family-home) button.entry-back,.family-test a.entry-back{background:transparent;color:#b7c1ce;border:0;font-size:14px;min-height:44px;padding:10px 0;margin:8px 0}
+.family-test:not(.family-home) button.family-settings-back{width:auto;margin:0 0 8px;padding:0 12px 0 0;color:inherit;font-size:16px}
 .first-story-guide{padding:24px 0}.family-test .first-story-guide h2{font-size:26px;font-weight:400;line-height:1.6;margin:24px 0}.first-story-guide p{font-size:17px;line-height:1.9;margin:24px 0}.first-record-help{font-size:17px;line-height:1.8;margin:24px 0 12px}

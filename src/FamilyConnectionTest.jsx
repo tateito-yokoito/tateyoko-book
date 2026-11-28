@@ -12,7 +12,7 @@ import {firstStoryGuideState, finishFirstStoryGuide, firstStoryDestination} from
 import VideoStoryFlow from './VideoStoryFlow.jsx';
 
 // TEST-only adapter. Do not mount App's legacy Person/Project bootstrap here.
-export default function FamilyConnectionTest({client, onOwnStory, returnDestination, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
+export default function FamilyConnectionTest({client, onOwnStory, returnDestination, familyAppEntry = false, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
   const api = useMemo(() => createFamilyApi(client,{allowProduction}), [client,allowProduction]);
   const [session, setSession] = useState(undefined);
   const [list, setList] = useState([]), [workspace, setWorkspace] = useState(null);
@@ -194,6 +194,13 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     ? <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} returnDisabled={scene==='record' || recording || busy || Boolean(blob)} onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
     : content;
   const home=Boolean(session && !inviteToken && workspace && scene==='home' && !install && !guideWelcome);
+  const familySupporterSettings = familyAppEntry && workspace?.role === 'supporter'
+    && scene === 'settings' && !install && !inviteToken;
+  const returnToProductionHome = () => {
+    setScene('home');
+    setGuideActive(false);
+    setPlayback(null);
+  };
   const recordingQuestion=workspace?.questions.find(q=>q.id===question && q.available);
   const advanceRecording=async()=>{
     const refreshed=await open(workspace.project_id);
@@ -283,9 +290,11 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     onOpenSupportedProject={openSupportedHomeProject}
   /></>;
   return withSupporterContext(<main className={`family-test${home?' family-home':''}`}>
+    {familySupporterSettings && <button type="button" className="entry-back family-settings-back"
+      disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>← 戻る</button>}
     {!home && <h1>{workspace ? `${workspace.name}さんの物語` : '縦糸横糸'}</h1>}
     <p role="status" aria-live="polite">{message}</p>
-    {session && workspace && !inviteToken && !home && !install && !guideWelcome && scene!=='firstSaved' && <button className="secondary" disabled={recording || busy || Boolean(blob)} onClick={()=>{setScene('home');setGuideActive(false);setPlayback(null);}}>ホームへ</button>}
+    {session && workspace && !inviteToken && !home && !install && !guideWelcome && scene!=='firstSaved' && !familySupporterSettings && <button className="secondary" disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>ホームへ</button>}
     {install && session && workspace && <HomeInstall userId={session.user.id} onDone={()=>{setInstall(false);setScene('home');}}/>}
     {guideWelcome && <section className="first-story-guide" aria-labelledby="first-story-title">
       <h2 id="first-story-title">まずは、ひとつ<br/>話してみましょう。</h2>
@@ -357,7 +366,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     {session && !inviteToken && !install && <>
       {(!workspace || scene==='switch' || scene==='settings') && <>
       <nav aria-label="物語を切り替える">
-        {onOwnStory && <button className="secondary" onClick={onOwnStory}>わたしの物語</button>}
+        {onOwnStory && !familySupporterSettings && <button className="secondary" onClick={onOwnStory}>わたしの物語</button>}
         {list.map(item=><button key={item.project_id} className="secondary" disabled={busy || recording} onClick={()=>run(async()=>{await open(item.project_id);setScene('home');})}>{item.role==='supporter'?'支えている物語：':''}{item.name}</button>)}
       </nav>
       {onOwnStory && <details><summary>ご家族の物語を始める</summary>
