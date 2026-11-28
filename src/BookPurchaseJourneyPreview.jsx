@@ -9,7 +9,6 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
   selfPersonId = null }) {
   const [step, setStep] = useState(checkoutProjectId ? 'setup' : initialProjectId ? 'selection' : 'intro');
   const [selectedPerson, setSelectedPerson] = useState(person || null);
-  const [chooseFor, setChooseFor] = useState('selection');
   const [selection, setSelection] = useState(null);
   const [startingPhone, setStartingPhone] = useState(null);
   const [chooseError, setChooseError] = useState('');
@@ -17,6 +16,8 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
   const [projectId, setProjectId] = useState(checkoutProjectId || initialProjectId);
   const [setupConsent, setSetupConsent] = useState(false);
   const subject = selectedPerson?.display_name || '';
+  const trialPersonId = selectedPerson?.id || selfPersonId;
+  const canTryFree = onTryFree && trialPersonId && trialPersonId === selfPersonId;
   const steps = { intro: 'BOOK紹介', choose: '主人公を選ぶ', selection: '商品選択', review: '注文内容確認',
     payment: '模擬決済', setup: '制作セットアップ', home: '制作ホーム' };
   const back = () => {
@@ -24,12 +25,11 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
     else setStep(({ choose: 'intro', selection: person ? 'intro' : 'choose', review: 'selection', payment: 'review',
       setup: 'payment', home: 'setup' })[step]);
   };
-  const proceed = target => {
-    if (selectedPerson) { if (target === 'free') onTryFree(selectedPerson.id); else void choosePerson(selectedPerson); }
-    else { setChooseFor(target); setStep('choose'); }
+  const proceed = () => {
+    if (selectedPerson) void choosePerson(selectedPerson);
+    else setStep('choose');
   };
   const choosePerson = async item => {
-    if (chooseFor === 'free') { setSelectedPerson(item); onTryFree(item.id); return; }
     setChoosing(true); setChooseError('');
     try {
       if (livePurchase) {
@@ -78,16 +78,18 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
     {subject && <p className="book-journey-subject">BOOKの主人公：<strong>{subject}さん</strong></p>}
 
     {step === 'intro' && <section className="book-journey-content">
-      <p className="book-journey-kicker">縦糸∞横糸｜人生のBOOK</p>
+      <p className="book-journey-kicker">たて糸♾️よこ糸｜人生のBOOK</p>
       <h1>{subject ? `${subject}さんの人生を、家族に残せる一冊に。` : '家族の人生を、一冊のBOOKに。'}</h1>
       <div className="book-journey-value">
         <p>家族でも知らない、人生がある。</p>
         <p>声で答えるだけで、一冊の本に。</p>
         <p>声も残り、家族の中で物語が生き続ける。</p>
       </div>
-      <button type="button" className="book-journey-primary" onClick={() => proceed('selection')}>BOOKを作る<ChevronRight aria-hidden="true"/></button>
-      <button type="button" className="book-journey-secondary" onClick={() => proceed('free')}>まずは無料3問を試す</button>
-      <p className="book-journey-note">無料3問は購入の必須条件ではありません。</p>
+      <button type="button" className="book-journey-primary" onClick={proceed}>BOOKを作る<ChevronRight aria-hidden="true"/></button>
+      {canTryFree && <>
+        <button type="button" className="book-journey-secondary" onClick={() => onTryFree(trialPersonId)}>まずは無料3問を試す</button>
+        <p className="book-journey-note">無料3問は購入の必須条件ではありません。</p>
+      </>}
     </section>}
 
     {step === 'choose' && <section className="book-journey-content">

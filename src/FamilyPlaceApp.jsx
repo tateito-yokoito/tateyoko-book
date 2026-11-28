@@ -453,6 +453,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     setError(''); setSelectedId(id); setActiveTab('ring');
     setPublishedBooks([]); setVisibleBookProjects([]); setBookStories([]); setBooksStatus('loading'); setProjectsStatus('loading'); setScreen('person');
   };
+  const openFreeTrial = publicDemo ? null : id => window.location.assign(trialPersonUrl(id));
   const openBookIntroduction = (entry = 'home') => {
     if (consultationProjectId) {
       const clean = new URL(window.location.href);
@@ -1169,7 +1170,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
       onProfile={() => startProfile()}
       onOpenBook={publicDemo ? null : openBookIntroduction}
-      onTryFreeTrial={publicDemo ? null : id => window.location.assign(trialPersonUrl(id))}
+      onTryFreeTrial={openFreeTrial}
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
       onAddFact={() => {setFactDraft({fact_type:'education',label:'',event_year:'',event_month:'',event_day:'',detail:''});setScreen('profile');}}/>}
@@ -1204,7 +1205,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       initialProjectId={consultationProjectId}
       onOpenProduction={openProduction}
       onBack={leaveBookIntroduction}
-      onTryFree={id => { if (bookEntry === 'home') setPersonEntry('home'); setSelectedId(id); setActiveTab('ring'); setScreen('person'); }}/></React.Suspense>}
+      onTryFree={accountBookStarted === false ? openFreeTrial : null}/></React.Suspense>}
     {screen === 'profile' && person && <main className="fp-section"><h1>プロフィール</h1>
       <form className="fp-form" onSubmit={saveProfile}>
         <div className="fp-profile-photo"><span>プロフィール画像（任意）</span>
