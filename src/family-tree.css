@@ -92,3 +92,13 @@
  .ft-print-avatar{grid-row:1;align-self:center;margin:0;width:92px;height:92px}
  .ft-print-person strong{white-space:normal}
 }
+
+/* Connect the last visible caption to the SVG at its shared board coordinate. */
+.ft-full-node[data-direct-parent] .ft-node-main{position:relative}
+.ft-full-node[data-direct-parent] .ft-node-main::after,
+.ft-print-person[data-direct-parent]::after{
+  content:"";position:absolute;pointer-events:none;left:calc(50% - 1px);
+  top:calc(100% + 12px);width:2px;height:max(0px,calc(var(--ft-stem-join) - 100% - 12px));
+  border-radius:1px;background:#788875
+}
+@media print{.ft-print-person[data-direct-parent]{height:auto}}

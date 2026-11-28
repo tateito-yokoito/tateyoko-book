@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, ChevronRight, Pencil, Plus, RotateCcw, Share2, Use
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
 import { nextMatchingRelationSuggestion, treeNeighbors } from './lib/familyTreeModel.js';
-import { layoutWholeFamily } from './lib/familyTreeLayout.js';
+import { layoutWholeFamily, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import './family-tree.css';
 
 export { treeNeighbors };
@@ -19,7 +19,7 @@ function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center =
     <button type="button" className="ft-node-main" onClick={() => onCenter(person.id)}
       aria-label={`${person.display_name}さんを中心にする`}>
       <strong className="ft-person-name">{person.display_name}</strong>
-      <small>{label}</small>
+      {label && <small>{label}</small>}
       <span className="ft-avatar-ring"><FamilyAvatar person={person}/></span>
     </button>
     {center && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
@@ -155,11 +155,11 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onClickCapture={event => { if (dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; } }}>
         <div className="ft-board-scale" style={{width:plan.width*zoom,height:plan.height*zoom}}>
-          <div className="ft-full-board" style={{width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
+          <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px',width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
             <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
               {plan.paths.map(path=><path key={path.id} data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`} strokeDasharray={previewTools?.pastIds?.has(path.id)?'5 5':undefined} d={path.d}/>)}
             </svg>
-            {plan.nodes.map(node=><div className="ft-full-node" key={node.person.id} style={{left:node.x,top:node.y}}>
+            {plan.nodes.map(node=><div className="ft-full-node" data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
               <PersonNode item={node.person} center={viewMode==='focus' && node.person.id===centerId}
                 label={viewMode==='focus'?labels.get(node.person.id):node.person.id===selfId?'自分':''}
                 onCenter={selectPerson} onEditProfile={setEditTargetId} onOpenPage={onOpenPerson}/>
@@ -177,11 +177,11 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <header><h1>{familyName ? `${familyName}家の家系図` : '家族の家系図'}</h1>
         <time>{new Intl.DateTimeFormat('ja-JP', { year:'numeric', month:'long', day:'numeric' }).format(new Date())}</time></header>
       <div className="ft-print-board-wrap" style={{ width:whole.width*printScale, height:whole.height*printScale }}>
-        <div className="ft-full-board" style={{ width:whole.width, height:whole.height, transform:`scale(${printScale})` }}>
+        <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px', width:whole.width, height:whole.height, transform:`scale(${printScale})` }}>
           <svg className="ft-connections" viewBox={`0 0 ${whole.width} ${whole.height}`} aria-hidden="true">
             {whole.paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} strokeDasharray={previewTools?.pastIds?.has(path.id) ? "5 5" : undefined} d={path.d}/>)}
           </svg>
-          {whole.nodes.map(node => <div className="ft-print-person" key={node.person.id}
+          {whole.nodes.map(node => <div className="ft-print-person" data-direct-parent={node.directParentStem || undefined} key={node.person.id}
             style={{ left:node.x, top:node.y }}>
             <strong>{node.person.display_name}</strong><span className="ft-print-avatar"><FamilyAvatar person={node.person}/></span>
           </div>)}

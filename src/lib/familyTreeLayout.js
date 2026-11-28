@@ -38,6 +38,7 @@ function arrangePartners(members, marriages) {
 
 export const TREE_NODE_WIDTH = 112;
 export const TREE_NODE_HEIGHT = 158;
+export const TREE_STEM_JOIN = 180;
 const ROW_HEIGHT = 216;
 const PERSON_GAP = 34;
 const FAMILY_GAP = 56;
@@ -162,7 +163,9 @@ export function layoutWholeFamily(people, relations) {
         const b=pools.pop(), a=pools.pop(), count=a.count+b.count;
         pools.push({start:a.start,end:b.end,count,shift:(a.shift*a.count+b.shift*b.count)/count});
       }
-      offset += block.width+FAMILY_GAP;
+      // Children of neighboring couples can sit directly below each midpoint.
+      // Reserve the larger gap only between independent root families.
+      offset += block.width + (generation === 0 ? FAMILY_GAP : PERSON_GAP);
     }
     let poolIndex=0;
     for (const block of blocks) {
@@ -207,7 +210,10 @@ export function layoutWholeFamily(people, relations) {
     if (!upper.length || !lower.length) return;
     const route = parentIds.length === 2 && routes.get(parentIds.join(':'));
     const originX = route ? route.x : mid(upper[0]);
-    const originY = route ? route.y : avatarBottom(upper[0]);
+    // The short segment below a person's caption starts at its rendered
+    // height (including wrapped names and labels) and meets this SVG trunk.
+    if (!route) upper[0].directParentStem = true;
+    const originY = route ? route.y : upper[0].y + TREE_STEM_JOIN;
     const laneKeys = byGeneration.get(key.split('|').at(-1));
     const junctionY = Math.min(...lower.map(nameTop)) - 12 - 26*(laneKeys.indexOf(key)+1)/(laneKeys.length+1);
     // A parent can be several ranks away when the other parent has a
@@ -215,7 +221,7 @@ export function layoutWholeFamily(people, relations) {
     const adjacent = lower[0].generation === upper[0].generation + 1;
     const laneFraction = (laneKeys.indexOf(key)+1)/(laneKeys.length+1);
     const sideX = originX < width/2 ? 4+16*laneFraction : width-4-16*laneFraction;
-    const departureY = avatarBottom(upper[0])+8+8*laneFraction;
+    const departureY = Math.max(originY, avatarBottom(upper[0]))+8+8*laneFraction;
     const trunk = adjacent && junctionY > originY
       ? `M ${originX} ${originY} V ${junctionY}`
       : `M ${originX} ${originY} V ${departureY} H ${sideX} V ${Math.max(2,junctionY)}`;
