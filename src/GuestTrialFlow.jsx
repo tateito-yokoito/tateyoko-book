@@ -13,7 +13,7 @@ import { hasLineIdentity, linkLineToCurrentAccount, startLineSignIn } from './li
 import {
   guestTrialRequest, guestTrialStorageKey,
   ensureGuestTrialStorage, readGuestTrialSession, storeGuestTrialSession,
-  guestTrialResumeUrl, guestTrialCanonicalUrl, takeGuestTrialResumeToken,
+  guestTrialResumeUrl, guestTrialCanonicalUrl, takeGuestTrialResumeToken, guestTrialRingLoginUrl,
 } from './lib/guestTrialApi.js';
 import { clearGuestTrialPending, guestTrialPurchaseUrl } from './lib/guestTrialClaim.js';
 import { guestTrialBookStarted, saveGuestTrialToRing, selfTrialPeople } from './lib/guestTrialRing.js';
@@ -344,8 +344,6 @@ function GuestTrialExperience() {
           ? { ...row, transcript: saved.transcript, transcription_state: 'complete' } : row));
         setEditing(false);
       }
-      if (trialPersonId) await saveGuestTrialToRing(supabaseClient, TRIAL_API,
-        session, trialPersonId, index + 1);
       if (index < 2) {
         setIndex(index + 1); setPendingBlob(null); setPendingAudioUrl('');
         setTranscript(''); setScreen('choice');
@@ -411,15 +409,19 @@ function GuestTrialExperience() {
     try {
       const { data: auth } = await supabaseClient.auth.getSession();
       if (!auth?.session) {
-        window.location.assign('/login?return_trial=1');
+        window.location.assign(guestTrialRingLoginUrl(trialPersonId));
         return;
       }
       const people = await selfTrialPeople(supabaseClient);
       if (!people.length) {
-        window.location.assign('/login?return_trial=1');
+        window.location.assign(guestTrialRingLoginUrl(trialPersonId));
         return;
       }
-      setSavePeople(people);
+      if (trialPersonId && !people.some(item => item.id === trialPersonId)) {
+        setError('無料3問を始めた家族アプリのアカウントでログインしてください。');
+        return;
+      }
+      setSavePeople(trialPersonId ? people.filter(item => item.id === trialPersonId) : people);
       setSelectedSavePerson(trialPersonId || (people.length === 1 ? people[0].id : ''));
       if (await guestTrialBookStarted(supabaseClient)) {
         setError('このアカウントではBOOK制作を始めているため、無料３問を年輪に保存できません。');
@@ -656,25 +658,21 @@ function GuestTrialExperience() {
       {screen === 'finished' && <main className="guest-trial-finished">
         <h1>３問の体験が終わりました。</h1>
         {!giftToken && <>
-          {trialPersonId
-            ? <a className="guest-trial-finished-primary flex items-center justify-center" href={`/app?person=${encodeURIComponent(trialPersonId)}&tab=ring`}>年輪に戻る</a>
-            : <>
-              <section className="guest-trial-finished-section">
-                <strong className="guest-trial-finished-brand">たて糸♾️よこ糸BOOK</strong>
-                <h2>一つの語りは、二つの作品に。</h2>
-                <img className="guest-trial-finished-products" src="/site/hp-renewal/book-web-pair-mobile.jpg"
-                  alt="紙のBOOKと、声や写真に触れられるWebブック" width="1536" height="1024" loading="eager" />
-                <p>今回の語りを引き継ぐこともできます。</p>
-                <a className="guest-trial-finished-primary flex items-center justify-center" href={guestTrialPurchaseUrl()}>この語りを引き継いでBOOKを始める</a>
-                <a className="guest-trial-finished-site-link" href="https://www.tateito-yokoito.jp/" target="_blank" rel="noopener noreferrer">たて糸♾️よこ糸BOOKについて詳しく見る ↗</a>
-              </section>
-              <section className="guest-trial-finished-section guest-trial-finished-family">
-                <h2>語りを保存して終了する</h2>
-                <p>無料の家族アプリに保存できます。<br/>スマホで家系図とともに、<br/><strong>家族のチカラ</strong>を育んでいける場所です。</p>
-                <button type="button" disabled={busy} onClick={prepareRingSave} className="guest-trial-finished-secondary">この語りを保存する</button>
-                <button type="button" disabled={busy} onClick={openExit} className="guest-trial-finished-skip">保存せず終了する</button>
-              </section>
-            </>}
+          <section className="guest-trial-finished-section">
+            <strong className="guest-trial-finished-brand">たて糸♾️よこ糸BOOK</strong>
+            <h2>一つの語りは、二つの作品に。</h2>
+            <img className="guest-trial-finished-products" src="/site/hp-renewal/book-web-pair-mobile.jpg"
+              alt="紙のBOOKと、声や写真に触れられるWebブック" width="1536" height="1024" loading="eager" />
+            <p>今回の語りを引き継ぐこともできます。</p>
+            <a className="guest-trial-finished-primary flex items-center justify-center" href={guestTrialPurchaseUrl(window.location, trialPersonId)}>この語りを引き継いでBOOKを始める</a>
+            <a className="guest-trial-finished-site-link" href="https://www.tateito-yokoito.jp/" target="_blank" rel="noopener noreferrer">たて糸♾️よこ糸BOOKについて詳しく見る ↗</a>
+          </section>
+          <section className="guest-trial-finished-section guest-trial-finished-family">
+            <h2>語りを保存して終了する</h2>
+            <p>無料の家族アプリに保存できます。<br/>スマホで家系図とともに、<br/><strong>家族のチカラ</strong>を育んでいける場所です。</p>
+            <button type="button" disabled={busy} onClick={prepareRingSave} className="guest-trial-finished-secondary">この語りを保存する</button>
+            <button type="button" disabled={busy} onClick={openExit} className="guest-trial-finished-skip">保存せず終了する</button>
+          </section>
         </>}
         {giftToken && <p className="mt-9 text-sm leading-loose text-white/55">語りは贈り主へ自動で共有されません。</p>}
         <details className="mt-12 text-left text-sm text-white/75"><summary>今回の３つの語りを読み返す</summary>

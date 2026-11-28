@@ -500,6 +500,12 @@ function getAuthReturnUrlFromCurrentLocation() {
     url.searchParams.set("beta", betaMode);
   }
 
+  if (url.pathname === '/login' && params.get('return_trial') === '1') {
+    url.searchParams.set('return_trial', '1');
+    const personId = params.get('person');
+    if (personId) url.searchParams.set('person', personId);
+  }
+
   const sharingInvite = params.get("sharing_invite");
   if (sharingInvite) url.searchParams.set("sharing_invite", sharingInvite);
 

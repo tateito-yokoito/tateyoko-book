@@ -1,6 +1,7 @@
 import { CHILDHOOD_TRIAL_QUESTIONS } from './childhoodTrial.js';
 
 const ids = new Set(CHILDHOOD_TRIAL_QUESTIONS.map(question => question.id));
+const personIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tenDays = 10 * 24 * 60 * 60 * 1000;
 
 export function guestTrialEndpoint(supabaseUrl) {
@@ -10,12 +11,27 @@ export function guestTrialEndpoint(supabaseUrl) {
 }
 
 export async function guestTrialStorageKey(giftToken = null, personId = null) {
-  if (!giftToken) return personId
-    ? `tateyoko:guest-trial:person:${personId}:v1`
-    : 'tateyoko:guest-trial:self:v1';
+  if (!giftToken) return guestTrialSelfStorageKey(personId);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(giftToken));
   const fingerprint = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
   return `tateyoko:guest-trial:gift:${fingerprint}:v1`;
+}
+
+export function guestTrialSelfStorageKey(personId = null) {
+  return personId ? `tateyoko:guest-trial:person:${personId}:v1` : 'tateyoko:guest-trial:self:v1';
+}
+
+export function guestTrialRingLoginUrl(personId) {
+  const params = new URLSearchParams({ return_trial: '1' });
+  if (personIdPattern.test(personId || '')) params.set('person', personId);
+  return `/login?${params}`;
+}
+
+export function guestTrialRingReturnUrl(search) {
+  const personId = new URLSearchParams(search).get('person');
+  const params = new URLSearchParams({ guest_trial: '1', save: '1' });
+  if (personIdPattern.test(personId || '')) params.set('person', personId);
+  return `/?${params}`;
 }
 
 export function readGuestTrialSession(storage, key) {

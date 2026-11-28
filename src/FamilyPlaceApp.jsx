@@ -4,6 +4,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerReview, AnswerSaveStatus } from './AnswerInputUI.jsx';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
+import { guestTrialRingReturnUrl } from './lib/guestTrialApi.js';
 import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
 import FamilyHome, { FamilyHomeNav } from './FamilyHome.jsx';
 import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
@@ -205,7 +206,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     setSelfId(links.data?.find(link => persons.some(item => item.id === link.person_id))?.person_id || null);
     if (!publicDemo && new URLSearchParams(window.location.search).get('return_trial') === '1'
       && links.data?.some(link => persons.some(item => item.id === link.person_id))) {
-      window.location.replace('/?guest_trial=1&save=1');
+      window.location.replace(guestTrialRingReturnUrl(window.location.search));
       return;
     }
     if (!publicDemo && window.location.pathname === '/login') {
@@ -654,7 +655,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       await loadHome(user);
       setTreeCenterId(id);
       if (new URLSearchParams(window.location.search).get('return_trial') === '1') {
-        window.location.replace('/?guest_trial=1&save=1');
+        window.location.replace(guestTrialRingReturnUrl(window.location.search));
         return;
       }
       setScreen('home');

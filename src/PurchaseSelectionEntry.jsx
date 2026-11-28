@@ -14,7 +14,8 @@ export default function PurchaseSelectionEntry({ client, projectId, projectAcces
     onProceed={async selection => {
       const url = new URL(window.location.href);
       const handoffToken = await createPurchaseHandoff(client, selection,
-        url.searchParams.get('guest_trial_claim') === '1');
+        url.searchParams.get('guest_trial_claim') === '1', window.localStorage, url.searchParams.get('trial_person'));
+      url.searchParams.delete('trial_person');
       saveCommercePurchaseIntent(window.localStorage, selection);
       url.searchParams.set('app', '1');
       url.searchParams.set('entry', 'purchase');

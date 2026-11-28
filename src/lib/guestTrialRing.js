@@ -1,5 +1,5 @@
 import { CHILDHOOD_TRIAL_QUESTIONS } from './childhoodTrial.js';
-import { guestTrialRequest } from './guestTrialApi.js';
+import { guestTrialRequest, guestTrialSelfStorageKey } from './guestTrialApi.js';
 
 const tokenPattern = /^[a-f0-9]{64}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -107,7 +107,7 @@ export function trialPersonUrl(personId, location = window.location) {
 }
 
 export function trialPersonStorageKey(personId) {
-  return `tateyoko:guest-trial:person:${personId}:v1`;
+  return guestTrialSelfStorageKey(personId);
 }
 
 export function trialQuestionCount() { return CHILDHOOD_TRIAL_QUESTIONS.length; }
