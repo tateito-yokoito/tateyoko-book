@@ -318,7 +318,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
             ? '/?guest_trial=1' : '/');
         })} className="mb-6 flex min-h-11 items-center text-sm text-[#284c40]">← 戻る</button>
         {isPreview && <p role="status" className="rounded-lg border border-amber-600 bg-amber-50 p-3 text-sm font-bold text-amber-900">画面プレビュー：注文・決済・作品作成は行いません。対象：{previewSubjectName}さん</p>}
-        <p className="text-xs tracking-[0.18em] text-[#65756b]">縦糸横糸｜年輪 nenrin</p>
+        <p className="text-xs tracking-[0.18em] text-[#65756b]">たて糸♾️よこ糸 BOOK</p>
         <h1 className="mt-3 font-serif text-3xl leading-relaxed">あなたに合う一冊をお選びください。</h1>
         <product-comparison-media class="mt-6" />
 
