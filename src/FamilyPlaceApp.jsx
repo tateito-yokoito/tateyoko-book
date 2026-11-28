@@ -100,8 +100,12 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const [profileReturnToTree, setProfileReturnToTree] = useState(false);
   const [profileSection, setProfileSection] = useState('profile');
   const relationSectionRef = useRef(null);
-  const [profilePhotoFile, setProfilePhotoFile] = useState(null);
-  const [profilePhotoPreview, setProfilePhotoPreview] = useState(null);
+  const [profileSaveStatus, setProfileSaveStatus] = useState('idle');
+  const profileDraft = useRef(null);
+  const savedProfile = useRef(null);
+  const profileSaveTimer = useRef(null);
+  const profileSaveOperation = useRef(null);
+  const composingProfile = useRef(false);
   const [portraitCandidate, setPortraitCandidate] = useState(null);
   const [portraitCandidateIsNew, setPortraitCandidateIsNew] = useState(false);
   const [portraitSourceFile, setPortraitSourceFile] = useState(null);
@@ -167,7 +171,17 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       relationSectionRef.current?.scrollIntoView({ block:'start' });
   }, [screen,profileSection]);
 
-  useEffect(() => () => { if (profilePhotoPreview) URL.revokeObjectURL(profilePhotoPreview); }, [profilePhotoPreview]);
+  useEffect(() => {
+    if (screen !== 'profile') return;
+    const protectProfile = event => {
+      if (profileDraft.current === savedProfile.current && !profileSaveOperation.current && !busy) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', protectProfile);
+    return () => window.removeEventListener('beforeunload', protectProfile);
+  }, [screen, busy]);
+  useEffect(() => () => clearTimeout(profileSaveTimer.current), []);
   useEffect(() => () => { if (memoryPhotoPreview) URL.revokeObjectURL(memoryPhotoPreview); }, [memoryPhotoPreview]);
   useEffect(() => () => { portraitUrlsRef.current.forEach(url => URL.revokeObjectURL(url)); }, []);
 
@@ -665,18 +679,23 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const startProfile = (target = person, fromTree = false, section = 'profile') => {
     if (!target) return;
     if (fromTree && screen === 'tree') rememberTreeView();
-    if (profilePhotoPreview) URL.revokeObjectURL(profilePhotoPreview);
-    setProfilePhotoFile(null); setProfilePhotoPreview(null); setPortraitCandidate(null);
+    setPortraitCandidate(null);
+    setProfileSaveStatus('idle');
     setPortraitCandidateIsNew(false); setPortraitSourceFile(null); setPortraitSourceIsNew(false);
     setSelectedId(target.id);
     setProfileReturnToTree(fromTree);
     setProfileSection(section);
-    setProfile({ ...personNameParts(target), family_name_kana: target.family_name_kana || '',
+    const fields = { ...personNameParts(target), family_name_kana: target.family_name_kana || '',
       given_name_kana: target.given_name_kana || '', birth_year: target.birth_year || '',
       birth_month: target.birth_month || '', birth_day: target.birth_day || '',
-      death_year: target.death_year || '', maiden_name: target.maiden_name || '',
+      death_year: target.death_year || '', death_month: target.death_month || '',
+      death_day: target.death_day || '', maiden_name: target.maiden_name || '',
       maiden_name_kana: target.maiden_name_kana || '',
-      notes: target.notes || '', gender: target.gender || '' });
+      notes: target.notes || '', gender: target.gender || '' };
+    profileDraft.current = fields;
+    savedProfile.current = fields;
+    composingProfile.current = false;
+    setProfile(fields);
     setScreen('profile');
   };
   const adjustPortrait = async () => {
@@ -697,37 +716,79 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     } catch (cause) { setError(cause.message || '写真を読み込めませんでした'); }
     finally { setBusy(false); }
   };
-  const saveProfile = async event => {
-    event.preventDefault(); setBusy(true); setError('');
+  const persistProfile = () => {
+    clearTimeout(profileSaveTimer.current);
+    if (profileSaveOperation.current) return profileSaveOperation.current;
+    if (profileDraft.current === savedProfile.current) return Promise.resolve(true);
+    const personId = person.id;
+    // Only one write at a time. Edits made during a write are saved next.
+    const operation = (async () => {
+      setProfileSaveStatus('saving');
+      while (profileDraft.current !== savedProfile.current) {
+        const fields = profileDraft.current;
+        if (!fields.family_name.trim() && !fields.given_name.trim()) {
+          setProfileSaveStatus('invalid');
+          return false;
+        }
+        const patch = await updateFamilyPlacePerson(dataClient, personId, fields,
+          undefined, undefined, savedProfile.current);
+        setPeople(previous => previous.map(item => item.id === personId ? { ...item, ...patch } : item));
+        savedProfile.current = fields;
+      }
+      setProfileSaveStatus('saved');
+      return true;
+    })().catch(() => {
+      setProfileSaveStatus('failed');
+      return false;
+    }).finally(() => { profileSaveOperation.current = null; });
+    profileSaveOperation.current = operation;
+    return operation;
+  };
+  const scheduleProfileSave = () => {
+    clearTimeout(profileSaveTimer.current);
+    if (!composingProfile.current) profileSaveTimer.current = setTimeout(persistProfile, 600);
+  };
+  const editProfileFields = change => {
+    const current = profileDraft.current;
+    const next = typeof change === 'function' ? change(current) : change;
+    if (next === current) return;
+    profileDraft.current = next;
+    setProfile(next);
+    setProfileSaveStatus('pending');
+    scheduleProfileSave();
+  };
+  const leaveProfile = async destination => {
+    if (busy || composingProfile.current || !await persistProfile()) return;
+    destination();
+  };
+  const savePortrait = async file => {
+    setBusy(true);
+    setError('');
     const uploadedPaths = [];
     let committed = false;
     try {
-      let sourcePath;
-      let newPortraitPath;
-      if (profilePhotoFile) {
-        sourcePath = person.portrait_source_storage_path || person.portrait_storage_path || null;
-        if (portraitSourceIsNew) {
-          const preparedSource = await preparePortraitSource(portraitSourceFile);
-          sourcePath = await uploadFamilyPlacePortrait(dataClient, user.id, person.id, preparedSource);
-          uploadedPaths.push(sourcePath);
-        }
-        newPortraitPath = await uploadFamilyPlacePortrait(dataClient, user.id, person.id, profilePhotoFile);
-        uploadedPaths.push(newPortraitPath);
+      let sourcePath = person.portrait_source_storage_path || person.portrait_storage_path || null;
+      if (portraitCandidateIsNew) {
+        const preparedSource = await preparePortraitSource(portraitCandidate);
+        sourcePath = await uploadFamilyPlacePortrait(dataClient, user.id, person.id, preparedSource);
+        uploadedPaths.push(sourcePath);
       }
-      await updateFamilyPlacePerson(dataClient, person.id, profile,
-        newPortraitPath || undefined, profilePhotoFile ? sourcePath : undefined);
+      const portraitPath = await uploadFamilyPlacePortrait(dataClient, user.id, person.id, file);
+      uploadedPaths.push(portraitPath);
+      const patch = await updateFamilyPlacePerson(dataClient, person.id, null, portraitPath, sourcePath);
       committed = true;
-      await loadHome(user);
-      if (profilePhotoPreview) URL.revokeObjectURL(profilePhotoPreview);
-      setProfilePhotoFile(null); setProfilePhotoPreview(null); setPortraitSourceFile(null);
-      if (profileReturnToTree) returnToTree();
-      else setScreen('person');
-    } catch (cause) {
+      const portraitUrl = URL.createObjectURL(file);
+      portraitUrlsRef.current.set(portraitPath, portraitUrl);
+      setPeople(previous => previous.map(item => item.id === person.id
+        ? { ...item, ...patch, portrait_url: portraitUrl } : item));
+      setPortraitSourceFile(portraitCandidate);
+      setPortraitSourceIsNew(false);
+      setPortraitCandidate(null);
+    } catch {
       if (!committed && uploadedPaths.length) await dataClient.storage.from('family-person-portraits')
         .remove(uploadedPaths).catch(() => {});
-      setError(cause.message || '保存できませんでした');
-    }
-    finally { setBusy(false); }
+      throw new Error('写真を保存できませんでした。もう一度お試しください。');
+    } finally { setBusy(false); }
   };
   const saveFact = async event => {
     event.preventDefault(); setBusy(true); setError('');
@@ -1073,12 +1134,12 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     {screen !== 'home' && screen !== 'person' && screen !== 'tree' && screen !== 'book-preview' &&
       <header className={`fp-header ${screen === 'profile' && profileReturnToTree ? 'fp-header-from-tree' : ''}`}>
       <button onClick={() => screen === 'story' ? leaveStory()
-          : screen === 'profile' ? (profileReturnToTree ? returnToTree() : setScreen('person'))
+          : screen === 'profile' ? leaveProfile(profileReturnToTree ? returnToTree : () => setScreen('person'))
           : screen === 'add-person' && newPersonAnchorId ? setScreen('tree')
           : screen === 'memory' ? setScreen('person')
           : screen === 'person' ? goHome() : setScreen('home')}><ChevronLeft/>{screen === 'profile' && profileReturnToTree ? '家系図に戻る' : '戻る'}</button>
       {screen === 'profile' && profileReturnToTree
-        ? <button className="fp-header-person-link" onClick={() => openPerson(person.id, 'tree')}>
+        ? <button className="fp-header-person-link" onClick={() => leaveProfile(() => openPerson(person.id, 'tree'))}>
           この人の個人ページを開く<ChevronRight/></button>
         : <span>{person?.display_name || '家族の場所'}</span>}
     </header>}
@@ -1208,16 +1269,18 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       onBack={leaveBookIntroduction}
       onTryFree={accountBookStarted === false ? openFreeTrial : null}/></React.Suspense>}
     {screen === 'profile' && person && <main className="fp-section"><h1>プロフィール</h1>
-      <form className="fp-form" onSubmit={saveProfile}>
+      <form className="fp-form" onSubmit={event => { event.preventDefault(); if (!composingProfile.current) void persistProfile(); }}
+        onCompositionStart={() => { composingProfile.current = true; clearTimeout(profileSaveTimer.current); }}
+        onCompositionEnd={() => { composingProfile.current = false; scheduleProfileSave(); }}>
         <div className="fp-profile-photo"><span>プロフィール画像（任意）</span>
           <div className="fp-profile-photo-controls">
             <span className="fp-profile-photo-picker">
-            {(profilePhotoPreview || person.portrait_url) ? <img
-              src={profilePhotoPreview || person.portrait_url} alt="選択中のプロフィール画像"/>
+            {person.portrait_url ? <img
+              src={person.portrait_url} alt="選択中のプロフィール画像"/>
               : <span className="fp-profile-photo-empty" aria-hidden="true">写真</span>}
             </span>
             <div className="fp-profile-photo-actions">
-              <button type="button" className="fp-portrait-action" disabled={busy || !(profilePhotoFile || person.portrait_storage_path)}
+              <button type="button" className="fp-portrait-action" disabled={busy || !person.portrait_storage_path}
                 onClick={adjustPortrait}>位置などを調整</button>
               <label className="fp-portrait-action fp-portrait-choose">写真を選ぶ
                 <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
@@ -1237,21 +1300,20 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
           <small>JPEG・PNG・WebP（20MB以下）。丸のガイドで位置と大きさを調整できます。</small>
         </div>
         {portraitCandidate && <PortraitCropEditor file={portraitCandidate}
-          onCancel={() => setPortraitCandidate(null)} onConfirm={file => {
-            if (profilePhotoPreview) URL.revokeObjectURL(profilePhotoPreview);
-            setProfilePhotoFile(file);
-            setProfilePhotoPreview(URL.createObjectURL(file));
-            setPortraitSourceFile(portraitCandidate);
-            setPortraitSourceIsNew(portraitCandidateIsNew);
-            setPortraitCandidate(null);
-          }}/>}
-        <PersonNameFields value={profile} onChange={setProfile} people={people}/>
-        <PersonGenderField value={profile?.gender} onChange={gender => setProfile({...profile,gender})}/>
-        <LifeDateFields value={profile || emptyPersonDraft()} onChange={setProfile}/>
-        <label>紹介（任意）<textarea value={profile?.notes || ''}
-          onChange={event => setProfile({...profile,notes:event.target.value})}/></label>
-
-        <button className="fp-primary" disabled={busy}>プロフィールを保存する</button>
+          onCancel={() => setPortraitCandidate(null)} onConfirm={savePortrait}/>}
+        <PersonNameFields value={profile} onChange={editProfileFields} people={people}/>
+        <PersonGenderField value={profile?.gender} onChange={gender => editProfileFields({ ...profile, gender })}/>
+        <LifeDateFields value={profile || emptyPersonDraft()} onChange={editProfileFields}/>
+        <label>人物紹介（任意）<textarea value={profile?.notes || ''}
+          onChange={event => editProfileFields({ ...profile, notes: event.target.value })}/></label>
+        <p className="fp-note" role="status">{{
+          idle: '入力した内容は自動で保存されます。',
+          pending: '保存待ち…', saving: '保存中…', saved: '保存しました。',
+          invalid: '姓または名を入力してください。',
+          failed: 'プロフィールを保存できませんでした。',
+        }[profileSaveStatus]}</p>
+        {profileSaveStatus === 'failed' && <button type="button" className="fp-outline"
+          onClick={persistProfile}>自動保存を再試行する</button>}
       </form>
       <FamilyRelationshipEditor person={person} people={people} relations={relations}
         sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}
@@ -1315,9 +1377,13 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         onClose={() => setPhotoOpen(false)} onComplete={addPhoto}/>
     </main>}
     {screen === 'home' ? <FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/> : screen === 'person' || screen === 'tree' || screen === 'book-preview' ? null : <nav className="fp-bottom">
-      <button onClick={goHome}><Home/>ホーム</button>
-      <button onClick={() => {setScreen('home');setSelectedId(null);}}><BookOpen/>人生の物語</button>
-      <button onClick={openTree}><Users/>家族</button>
+      <button onClick={() => screen === 'profile' ? leaveProfile(goHome) : goHome()}><Home/>ホーム</button>
+      <button onClick={() => {
+        const showStories = () => { setScreen('home'); setSelectedId(null); };
+        if (screen === 'profile') void leaveProfile(showStories);
+        else showStories();
+      }}><BookOpen/>人生の物語</button>
+      <button onClick={() => screen === 'profile' ? leaveProfile(openTree) : openTree()}><Users/>家族</button>
       <button disabled><Image/>思い出</button>
     </nav>}
   </div></FamilyAvatarProvider>;

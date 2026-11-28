@@ -65,7 +65,7 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
         関係を編集</button>
     </div>)}</div> : <p className="fr-empty">家族との関係は、まだ登録されていません。</p>}
     {!editing && <button type="button" className="fr-add" onClick={() => setEditing('new')}>
-      ＋ 家族との関係を追加</button>}
+      ＋ 家族を追加</button>}
     {review.length > 0 && <div className="fr-review"><h3>確認したい家族関係</h3>
       {review.map(item => <div className="fr-review-row" key={item.key}>
         <p>{suggestionQuestion(item)}</p>
@@ -81,7 +81,7 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
       event.preventDefault();
       if (await onSave(otherId,role,editing === 'new' ? null : editing.id)) close();
     }}>
-      <label>この人から見た関係性<select required value={role} onChange={event => {
+      <label>関係性<select required value={role} onChange={event => {
         setRole(event.target.value);
         if (editing === 'new') setOtherId('');
       }}>
@@ -94,7 +94,8 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
           <option value={item.id} key={item.id}>{item.display_name}</option>)}</select></label>
       {editing === 'new' && role && !available.length &&
         <p className="fr-empty">この関係で追加できる登録済みの人物はいません。</p>}
-      <button className="fr-save" disabled={busy || !otherId}>関係を保存する</button>
+      <button className="fr-save" disabled={busy || !otherId}>家族情報を保存する</button>
+      <p className="fr-empty">つながっている方に問いに答えてもらいたい場合は、その方との関係を入力してください。</p>
       {editing !== 'new' && <button type="button" className="fr-remove" disabled={busy}
         onClick={async () => {
           if (!window.confirm('関係だけを解除します。人物は残ります。よろしいですか？')) return;

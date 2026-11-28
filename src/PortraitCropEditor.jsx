@@ -64,8 +64,11 @@ export default function PortraitCropEditor({ file, onCancel, onConfirm }) {
     pointers.current.delete(event.pointerId);
     pinch.current = null;
   };
+  const [saving, setSaving] = useState(false);
   const confirm = async () => {
-    if (!size || !image.current) return;
+    if (!size || !image.current || saving) return;
+    setSaving(true);
+    setError('');
     try {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 512;
@@ -80,8 +83,9 @@ export default function PortraitCropEditor({ file, onCancel, onConfirm }) {
         width * outputScale, height * outputScale);
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
       if (!blob) throw new Error('画像を処理できませんでした');
-      onConfirm(new File([blob], 'profile-portrait.jpg', { type: 'image/jpeg' }));
+      await onConfirm(new File([blob], 'profile-portrait.jpg', { type: 'image/jpeg' }));
     } catch (cause) { setError(cause.message || '画像を処理できませんでした'); }
+    finally { setSaving(false); }
   };
   return <div className="portrait-crop-backdrop" role="presentation">
     <div className="portrait-crop-dialog" role="dialog" aria-modal="true" aria-label="プロフィール写真を調整する">
@@ -101,8 +105,8 @@ export default function PortraitCropEditor({ file, onCancel, onConfirm }) {
       <label className="portrait-crop-zoom">拡大 <input type="range" min="1" max={MAX_ZOOM}
         step="0.01" value={zoom} onChange={event => setSafeZoom(Number(event.target.value))}/></label>
       {error && <p role="alert">{error}</p>}
-      <div className="portrait-crop-actions"><button type="button" onClick={onCancel}>戻る</button>
-        <button type="button" onClick={confirm} disabled={!size}>この写真にする</button></div>
+      <div className="portrait-crop-actions"><button type="button" onClick={onCancel} disabled={saving}>戻る</button>
+        <button type="button" onClick={confirm} disabled={!size || saving}>{saving ? '保存中…' : 'この写真にする'}</button></div>
     </div>
   </div>;
 }

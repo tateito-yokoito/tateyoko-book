@@ -11,7 +11,7 @@ export async function ensureFamilyPlace(client, user, label) {
 
 export async function familyPlacePeople(client, familyId) {
   const { data, error } = await client.from('persons')
-    .select('id,family_id,display_name,family_name,given_name,family_name_kana,given_name_kana,birth_year,birth_month,birth_day,death_year,gender,notes,maiden_name,maiden_name_kana,portrait_storage_path,portrait_source_storage_path,created_at')
+    .select('id,family_id,display_name,family_name,given_name,family_name_kana,given_name_kana,birth_year,birth_month,birth_day,death_year,death_month,death_day,gender,notes,maiden_name,maiden_name_kana,portrait_storage_path,portrait_source_storage_path,created_at')
     .eq('family_id', familyId).order('created_at');
   if (error) throw error;
   return data || [];
@@ -70,11 +70,10 @@ export async function addFamilyPlacePerson(client, familyId, fields, isSelf, anc
   return data;
 }
 
-export async function updateFamilyPlacePerson(client, personId, fields,
-  portraitStoragePath = undefined, portraitSourceStoragePath = undefined) {
+function familyPlaceProfileFields(fields) {
   const familyName = fields.family_name.trim();
   const givenName = fields.given_name.trim();
-  const payload = {
+  return {
     family_name: familyName || null,
     given_name: givenName || null,
     family_name_kana: fields.family_name_kana?.trim() || null,
@@ -84,16 +83,41 @@ export async function updateFamilyPlacePerson(client, personId, fields,
     birth_month: fields.birth_month ? Number(fields.birth_month) : null,
     birth_day: fields.birth_day ? Number(fields.birth_day) : null,
     death_year: fields.death_year ? Number(fields.death_year) : null,
+    death_month: fields.death_month ? Number(fields.death_month) : null,
+    death_day: fields.death_day ? Number(fields.death_day) : null,
     maiden_name: fields.maiden_name?.trim() || null,
     maiden_name_kana: fields.maiden_name_kana?.trim() || null,
     notes: fields.notes?.trim() || null,
     gender: fields.gender || null,
   };
+}
+
+export async function updateFamilyPlacePerson(client, personId, fields,
+  portraitStoragePath = undefined, portraitSourceStoragePath = undefined,
+  previousFields = null) {
+  const payload = fields ? familyPlaceProfileFields(fields) : {};
+  if (previousFields) {
+    const previous = familyPlaceProfileFields(previousFields);
+    const changed = new Set(Object.keys(payload).filter(key => payload[key] !== previous[key]));
+    // Names and parts of a date must stay consistent in one update.
+    for (const group of [
+      ['family_name', 'given_name', 'display_name'],
+      ['birth_year', 'birth_month', 'birth_day'],
+      ['death_year', 'death_month', 'death_day'],
+    ]) {
+      if (group.some(key => changed.has(key))) group.forEach(key => changed.add(key));
+    }
+    for (const key of Object.keys(payload)) {
+      if (!changed.has(key)) delete payload[key];
+    }
+  }
   if (portraitStoragePath !== undefined) payload.portrait_storage_path = portraitStoragePath;
   if (portraitSourceStoragePath !== undefined) payload.portrait_source_storage_path = portraitSourceStoragePath;
+  if (!Object.keys(payload).length) return payload;
   const { data, error } = await client.from('persons').update(payload)
     .eq('id', personId).select('id').single();
   if (error || !data) throw error || new Error('プロフィールを保存できませんでした');
+  return payload;
 }
 
 export async function familyPlaceRelations(client, familyId) {
@@ -207,7 +231,8 @@ export function familyPlaceTimeline(person, facts) {
     label: birthPlace ? `${birthPlace}で生まれる` : '誕生', detail: '',
   });
   if (person?.death_year) events.push({
-    id: 'death-year', year: person.death_year, label: '逝去', detail: '',
+    id: 'death-year', year: person.death_year, month: person.death_month, day: person.death_day,
+    label: '逝去', detail: '',
   });
   for (const fact of facts || []) {
     // Birth/death years on Person are the canonical profile fields.
