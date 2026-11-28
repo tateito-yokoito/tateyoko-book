@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from 'react-dom/client';
+import { Menu, X } from 'lucide-react';
 import "./landing-parity.css";
 import "./monitor-launch.css";
 import "./hp-nov8-hero-preview.css";
@@ -8,6 +9,7 @@ import StoryIntro from './landing/StoryIntro.jsx';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
 import { startHpAnalytics } from './lib/hpAnalytics.js';
 import { publicPurchaseHref, publicPurchaseLabel, publicPurchaseNote } from './lib/publicPurchaseCta.js';
+import FamilyPowerHero, { FamilyPowerWordmark } from './landing/FamilyPowerHero.jsx';
 
 // Both HP entrances share the family app's existing Supabase/BOOK identity.
 // The family-app allowlist continues to decide who can open the app.
@@ -17,6 +19,7 @@ const TRIAL = import.meta.env.VITE_GUEST_TRIAL_ENABLED === 'true'
 const PURCHASE = publicPurchaseHref;
 const GIFT_PURCHASE = PURCHASE;
 const COMPANY_SITE = "https://saltlight.co.jp/";
+const PRODUCT_DESCRIPTION = '声も残る、スマホで育つ人生史・家系図';
 const EMAIL = "sugawara@saltlight.co.jp";
 const GA4_MEASUREMENT_ID = import.meta.env.VITE_GA4_MEASUREMENT_ID;
 const GA4_CONFIGURED = /^G-[A-Z0-9]+$/.test(GA4_MEASUREMENT_ID || '');
@@ -140,7 +143,7 @@ function ProductImageDialog({ product, close }) {
   </dialog>;
 }
 
-export default function LandingPage({ reviewOnly = false, heroLayout = 'integrated' }) {
+export default function LandingPage({ reviewOnly = false }) {
   const nov8Preview = true;
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState(null);
@@ -179,19 +182,37 @@ export default function LandingPage({ reviewOnly = false, heroLayout = 'integrat
       <p><strong>正式リリース前</strong><span aria-hidden="true">｜</span>現在はモニター利用をご案内しています。</p>
       <button type="button" onClick={() => setMonitorApplicationOpen(true)}>モニター利用を申し込む <span aria-hidden="true">↗</span></button>
     </div>}
-    <header className="hp-header">
-      <a href="#top" aria-label="縦糸横糸 トップへ"><img src="/brand-logo-official.svg" alt="縦糸横糸" width="200" height="48" /></a>
-      <div className="hp-header-actions"><a href={reviewOnly ? "#hp-review-notice" : LOGIN}>無料で始める</a><a href={reviewOnly ? "#hp-review-notice" : LOGIN}>ログイン</a><button id="hp-menu-toggle" aria-label={menu ? "メニューを閉じる" : "メニューを開く"} aria-expanded={menu} aria-controls="hp-nav" onClick={() => setMenu(!menu)}>{menu ? "閉じる ×" : "メニュー ☰"}</button></div>
-      {menu && <nav id="hp-nav" aria-label="メインメニュー">{[["#experience", "縦糸横糸とは"], ["#works", "二つの作品"], ["#price", "料金"], ["#support", "制作のお手伝い"], ["#faq", "よくある質問"]].map(([href,label]) => <a key={href} href={href} onClick={() => setMenu(false)}>{label}<span aria-hidden="true">↗</span></a>)}<a className="hp-company-link" href={COMPANY_SITE}>運営会社<span aria-hidden="true">↗</span></a></nav>}
+    <header className="hp-header hp-family-power-header">
+      <div className="hp-family-power-brand">
+        <a href="#top"><FamilyPowerWordmark /></a>
+        <p>{PRODUCT_DESCRIPTION}</p>
+      </div>
+      <div className="hp-header-actions">
+        <a href={reviewOnly ? "#hp-review-notice" : LOGIN}>無料で始める</a>
+        <a href={reviewOnly ? "#hp-review-notice" : LOGIN}>ログイン</a>
+        <button id="hp-menu-toggle" type="button" aria-label={menu ? "メニューを閉じる" : "メニューを開く"}
+          aria-expanded={menu} aria-controls="hp-nav" onClick={() => setMenu(!menu)}>
+          <span className="hp-menu-label">{menu ? "閉じる ×" : "メニュー ☰"}</span>
+          <span className="hp-mobile-menu-icon" aria-hidden="true">{menu ? <X size={26} /> : <Menu size={26} />}</span>
+        </button>
+      </div>
+      <nav id="hp-nav" aria-label="メインメニュー" hidden={!menu}>
+        <div className="hp-mobile-menu-actions">
+          <a href={reviewOnly ? "#hp-review-notice" : LOGIN} onClick={() => setMenu(false)}>無料で始める</a>
+          <a href={reviewOnly ? "#hp-review-notice" : LOGIN} onClick={() => setMenu(false)}>ログイン</a>
+        </div>
+        {[["#experience", "縦糸横糸とは"], ["#works", "二つの作品"], ["#price", "料金"], ["#support", "制作のお手伝い"], ["#faq", "よくある質問"]].map(([href,label]) => <a key={href} href={href} onClick={() => setMenu(false)}>{label}<span aria-hidden="true">↗</span></a>)}
+        <a className="hp-company-link" href={COMPANY_SITE}>運営会社<span aria-hidden="true">↗</span></a>
+      </nav>
     </header>
 
     <main id="hp-main">
-      <section className={`hp-hero hp-shell${heroLayout === 'integrated' ? ' hp-hero-integrated' : ''}${nov8Preview ? ' hp-hero-nov8' : ''}`} id="top" aria-labelledby="hp-title">
-        <div className="hp-hero-title">{nov8Preview ? <>
-          <h1 id="hp-title">誰にだって、<br />まだ語られていない<br />人生がある。</h1>
-          <p className="hp-hero-category">声も残せる。季節とともに育つ。<br />自分史づくりの新しいかたち。</p>
-        </> : <h1 id="hp-title">人生を、<br />声でのこす。</h1>}</div>
-        <figure className="hp-hero-art hp-hero-photo"><img src="/site/hp-renewal/hero-woman-remembering.png" alt="窓辺でスマートフォンを手に、アルバムを前に思い出を辿る女性" width="1536" height="1024" fetchPriority="high" /></figure>
+      <FamilyPowerHero />
+      <section className="hp-hero hp-shell hp-hero-integrated hp-hero-nov8 hp-family-power-followup" aria-labelledby="hp-product-name">
+        <header className="hp-family-power-product">
+          <h2 id="hp-product-name">たて糸♾️よこ糸BOOK</h2>
+          <p>{PRODUCT_DESCRIPTION}</p>
+        </header>
         <div className="hp-hero-body">{nov8Preview ? <div className="hp-hero-offer">
           <p className="hp-hero-ease">スマホに届く質問に、つぶやくだけ。<br />人生の物語を、一冊の本とWebブックに。</p>
           <figure className="hp-hero-products" id="experience"><img src="/site/hp-renewal/book-web-pair-mobile.jpg" alt="一冊の縦糸横糸ブックと、声や写真に触れられるWebブックを並べたイメージ" width="1536" height="1024" loading="eager" /></figure>
@@ -199,7 +220,7 @@ export default function LandingPage({ reviewOnly = false, heroLayout = 'integrat
             <div className="hp-hero-benefits" aria-label="縦糸横糸でできること">
               <div className="hp-hero-benefit"><span className="hp-hero-benefit-icons" aria-hidden="true"><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><path d="M13 22c-4-2-6-5-6-9a9 9 0 0 1 15-7m-9 16-2 5 6-2m7-15c3 2 3 9 0 12m4-16c4 5 4 15 0 20"/></svg></span><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="5" width="26" height="22" rx="2"/><circle cx="11" cy="12" r="2"/><path d="m5 23 7-7 5 5 4-4 6 6"/></svg></span><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="m13 11 8 5-8 5z"/></svg></span></span><p><strong>声も、写真も、動画も。</strong><span>思い出を、そのまま残せる。</span></p></div>
               <div className="hp-hero-benefit"><span className="hp-hero-benefit-icons" aria-hidden="true"><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><rect x="6" y="13" width="20" height="16" rx="3"/><path d="M10 13V9a6 6 0 0 1 12 0v4"/><circle cx="16" cy="21" r="1.5"/><path d="M16 22.5v2"/></svg></span><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><circle cx="12" cy="10" r="4"/><path d="M4 26v-2a8 8 0 0 1 13-6m4-9h7m-3-3 3 3-3 3m-6 7h9m-3-3 3 3-3 3"/></svg></span></span><p><strong>自分だけの記録にも。</strong><span>いつか、大切な人と分かち合うことも。</span></p></div>
-              <div className="hp-hero-benefit"><span className="hp-hero-benefit-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 42V24m0 9c-10 0-16-7-16-18 9 0 16 5 16 14m0 2c0-11 6-18 16-18 0 11-6 18-16 18"/></svg></span><p><strong>完成後も、育っていく。</strong><span>季節ごとに、新しい語りを重ねられる。</span></p></div>
+              <div className="hp-hero-benefit"><span className="hp-hero-benefit-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 42V24m0 9c-10 0-16-7-16-18 9 0 16 5 16 14m0 2c0-11 6-18 16-18 0 11-6 18-16 18"/></svg></span><p><strong>完成後も、家系図とともに育つ。</strong><span>無料の家族アプリで、語りや思い出を追加。</span></p></div>
             </div>
             <div className="hp-hero-start-actions">
               <p className="hp-hero-free-note">どちらも無料・登録不要。まずは気軽にお試しください。</p>
@@ -351,7 +372,7 @@ export default function LandingPage({ reviewOnly = false, heroLayout = 'integrat
       </section>
       <section className="hp-final hp-dark hp-section"><div className="hp-shell"><img src="/brand-logo-symbol.svg" alt="" width="52" height="52" /><h2>まずは、三つだけ。</h2><p>幼い頃のことを、<br />少し話してみませんか。</p><TrialLink reviewOnly={reviewOnly} /><p className="hp-note">約10分・カード登録不要・自動課金なし。</p></div></section>
     </main>
-    <footer className="hp-footer hp-shell"><a href="#top"><img src="/brand-logo-official.svg" alt="縦糸横糸" width="200" height="48" /></a><div><a className="hp-company-footer-link" href={COMPANY_SITE}>運営会社</a><a href="/contact/?source=hp">お問い合わせ</a><button onClick={() => setPanel("privacy")}>プライバシー</button><button onClick={() => setPanel("commerce")}>特定商取引法に基づく表記</button></div><p>© 縦糸横糸</p></footer>
+    <footer className="hp-footer hp-shell"><a href="#top"><FamilyPowerWordmark /></a><div><a className="hp-company-footer-link" href={COMPANY_SITE}>運営会社</a><a href="/contact/?source=hp">お問い合わせ</a><button onClick={() => setPanel("privacy")}>プライバシー</button><button onClick={() => setPanel("commerce")}>特定商取引法に基づく表記</button></div><p>© たて糸 ∞ よこ糸</p></footer>
     {panel && <InformationDialog reviewOnly={reviewOnly} panel={panel} close={() => setPanel(null)} />}
     {monitorApplicationOpen && <MonitorApplicationDialog reviewOnly={reviewOnly} close={() => setMonitorApplicationOpen(false)} />}
     {zoomedProduct && <ProductImageDialog product={zoomedProduct} close={() => setZoomedProduct(null)} />}
