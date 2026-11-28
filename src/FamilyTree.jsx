@@ -68,7 +68,23 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     return layoutWholeFamily(people.filter(p=>visible.has(p.id)),relations.filter(r=>visible.has(r.person_a_id)&&visible.has(r.person_b_id)));
   },[centerId,people,relations]);
   const plan=viewMode==='whole'?whole:focus;
-  const printScale = Math.min(1, 1000 / (whole.width || 1), 575 / (whole.height || 1));
+  const printArea = useRef(null);
+  useLayoutEffect(() => {
+    const area = printArea.current;
+    if (!area) return;
+    const fitPaper = () => {
+      if (area.clientWidth && area.clientHeight) {
+        const scale = Math.min(area.clientWidth / whole.width, area.clientHeight / whole.height);
+        area.style.setProperty('--ft-paper-scale', String(scale));
+      }
+    };
+    const observer = new ResizeObserver(fitPaper);
+    observer.observe(area);
+    window.addEventListener('beforeprint', fitPaper);
+    return () => { observer.disconnect(); window.removeEventListener('beforeprint', fitPaper); };
+  }, [whole,center,printDetails]);
+  // A4 landscape with 8 mm margins; used before the print viewport is measured.
+  const paperFallback = Math.min(1060 / (whole.width || 1), (printDetails ? 540 : 630) / (whole.height || 1));
   const familyName = people.find(item => item.id === selfId)?.family_name || center?.family_name || '';
   const selectPerson = id => {
     if (viewMode === 'whole') { setViewMode('focus'); setZoom(1); }
@@ -157,19 +173,25 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <button type="button" className="ft-primary" onClick={() => onAdd(null, 'self')}>自分を登録する</button>
     </section> : <>
       <div className="ft-context"><span>{viewMode === 'whole' ? '登録した家族全員を表示' : `${center.display_name}さんを中心に表示`}</span>
+        {selfId && centerId !== selfId && viewMode === 'focus' && <button type="button" onClick={() => onCenter(selfId)}><RotateCcw/>自分を中心に戻る</button>}</div>
+      <div className="ft-view-controls" role="group" aria-label="表示する人物">
+        <button type="button" aria-pressed={viewMode === 'focus'} onClick={() => { setViewMode('focus'); setZoom(1); }}>選んだ人の周り</button>
+        <button type="button" aria-pressed={viewMode === 'whole'} onClick={() => setViewMode('whole')}>家族全員</button>
+        <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
+      </div>
+      <div className="ft-scale-controls">
+        {previewTools && <button onClick={previewTools.search}>人物を探す</button>}
+        <div role="group" aria-label="表示倍率">
+          <button aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button>
+          <button aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button>
         {viewMode==='whole' && <button type="button" onClick={()=>{
           const graph=graphRef.current;
           if (!graph) return;
           setZoom(Math.min(1.18,(graph.clientWidth-8)/whole.width,(graph.clientHeight-8)/whole.height));
           graph.scrollTo(0,0);
-        }}>全員を収める</button>}
-        {selfId && centerId !== selfId && viewMode === 'focus' && <button type="button" onClick={() => onCenter(selfId)}><RotateCcw/>自分を中心に戻る</button>}</div>
-      <div className="ft-view-controls">
-        <button type="button" aria-pressed={viewMode === 'focus'} onClick={() => { setViewMode('focus'); setZoom(1); }}>中心を見る</button>
-        <button type="button" aria-pressed={viewMode === 'whole'} onClick={() => setViewMode('whole')}>全体を見る</button>
-        <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
+        }}>画面に合わせる</button>}
+        </div>
       </div>
-      {previewTools && <div className="tree-tools"><button onClick={previewTools.search}>人物を探す</button><div><button aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button><button aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button></div></div>}
       <section ref={graphRef} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
@@ -197,8 +219,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     {center && <section className="ft-print-sheet" aria-label="印刷用の家系図">
       <header><h1>{familyName ? `${familyName}家の家系図` : '家族の家系図'}</h1>
         <time>{new Intl.DateTimeFormat('ja-JP', { year:'numeric', month:'long', day:'numeric' }).format(new Date())}</time></header>
-      <div className="ft-print-board-wrap" style={{ width:whole.width*printScale, height:whole.height*printScale }}>
-        <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px', width:whole.width, height:whole.height, transform:`scale(${printScale})` }}>
+      <div className="ft-print-board-wrap" ref={printArea} style={{'--ft-paper-default':paperFallback}}>
+        <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px', width:whole.width, height:whole.height, transform:'translate(-50%, -50%) scale(var(--ft-paper-scale,var(--ft-paper-default)))' }}>
           <svg className="ft-connections" viewBox={`0 0 ${whole.width} ${whole.height}`} aria-hidden="true">
             {whole.paths.map(path=><RelationLine key={path.id} path={path}/>)}
           </svg>
@@ -209,7 +231,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         </div>
       </div>
       <TreeLegend/>{previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
-      <footer><span>家族のことを、もっと教えてください。</span><span>縦糸∞横糸</span></footer>
+      <footer>たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">

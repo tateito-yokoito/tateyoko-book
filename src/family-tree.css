@@ -116,3 +116,15 @@
 .ft-page{padding-bottom:max(16px,env(safe-area-inset-bottom))}
 .ft-legend span:last-child::before{width:0;height:15px;border:0;border-left:2px solid #788875}
 .ft-graph .ft-board-scale{overflow:clip}
+
+.ft-scale-controls{max-width:900px;margin:0 auto;padding:2px 12px;display:flex;align-items:center;flex-wrap:wrap}
+.ft-scale-controls>div{margin-inline-start:auto;display:flex}
+.ft-scale-controls button{background:transparent;color:#365738;border:0;min-height:44px;min-width:44px;padding:0 8px;font:inherit;cursor:pointer}
+@media print{
+ .ft-print-sheet{padding:8mm;gap:2mm}
+ .ft-print-sheet>header,.ft-print-sheet>footer,.ft-print-sheet>.ft-legend,.ft-print-sheet>p{flex:none;margin:0}
+ .ft-print-sheet .ft-print-board-wrap{flex:1 1 0;min-height:0;width:100%;margin:0}
+ .ft-print-board-wrap>.ft-full-board{position:absolute;left:50%;top:50%;transform-origin:center}
+ .ft-print-sheet>footer{justify-content:flex-end;font-weight:600}
+ .ft-print-sheet>p{font-size:11px;line-height:1.4}
+}
