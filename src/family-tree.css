@@ -134,3 +134,7 @@
 .ft-person-search input,.ft-person-search button{display:block;width:100%;min-height:44px;font:inherit}
 .ft-person-search button{background:transparent;color:inherit;border:0;border-bottom:1px solid #dde4d9;text-align:left}
 @media screen{.fp-app.is-tree:has(.ft-graph-whole){max-width:1200px}}
+@media print{
+ body:has(.ft-print-sheet) :is(#root,.fp-app.is-tree){min-height:0!important;height:0!important;padding:0!important;margin:0!important}
+ .fp-app.is-tree>:not(.ft-page),.ft-page:has(.ft-print-sheet)>:not(.ft-print-sheet){display:none!important}
+}
