@@ -48,8 +48,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   previewTools = null, suggestions = [], promptPersonId = null, onAnswerSuggestion, busy = false }) {
   const [editTargetId, setEditTargetId] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
-  const searchDialog=useRef(null);
-  const [searchName,setSearchName]=useState('');
   const [suggestionToConfirm, setSuggestionToConfirm] = useState(null);
   const suggestionShown = useRef(false);
   const [zoom, setZoom] = useState(1);
@@ -186,7 +184,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
       </div>
       <div className="ft-scale-controls">
-        <button onClick={()=>{setSearchName('');searchDialog.current?.showModal();}}>人物を探す</button>
+        <p className="ft-gesture-hint">二本指で拡大</p>
         <div role="group" aria-label="表示倍率">
           <button aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button>
           <button aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button>
@@ -198,13 +196,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         }}>画面に合わせる</button>}
         </div>
       </div>
-      <div className="ft-graph-actions">
-        <p className="ft-gesture-hint">指で移動・二本指で拡大できます。</p>
-        {viewMode === 'focus' && <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
+      {viewMode === 'focus' && <div className="ft-graph-actions">
+        <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
           onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}>
           <Plus aria-hidden="true"/><span>家族を追加</span>
-        </button>}
-      </div>
+        </button>
+      </div>}
       <section ref={graphRef} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
@@ -244,15 +241,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
       <footer>たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
-    <dialog className="ft-person-search" ref={searchDialog} aria-label="人物を探す">
-      <h2>人物を探す</h2>
-      <input aria-label="名前で検索" placeholder="名前で検索" value={searchName} onChange={e=>setSearchName(e.target.value)}/>
-      {people.filter(p=>p.display_name?.replace(/\s/g,'').includes(searchName.replace(/\s/g,''))).map(p=>
-        <button key={p.id} onClick={()=>{searchDialog.current.close();selectPerson(p.id);}}>
-          {p.display_name}{p.birth_year ? '　'+p.birth_year+'年生まれ' : ''}
-        </button>)}
-      <button onClick={()=>searchDialog.current.close()}>閉じる</button>
-    </dialog>
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
         <h2>家系図を持ち出す</h2>

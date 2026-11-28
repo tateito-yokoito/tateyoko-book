@@ -16,7 +16,7 @@ function Preview({scenario,onScenario}){
   const [people,setPeople]=useState(initial.people),[relations,setRelations]=useState(initial.relations);
   const [center,setCenter]=useState('self'),[panel,setPanel]=useState(''),[role,setRole]=useState('parent');
   const [kind,setKind]=useState('親'),[mode,setMode]=useState('new'),[name,setName]=useState({}),[chosen,setChosen]=useState('');
-  const [editing,setEditing]=useState(null),[parent,setParent]=useState(''),[query,setQuery]=useState('');
+  const [editing,setEditing]=useState(null),[parent,setParent]=useState('');
   const [tab,setTab]=useState('ring');
   const [parentQueue,setParentQueue]=useState([]);
   const [facts,setFacts]=useState({});
@@ -129,7 +129,7 @@ function Preview({scenario,onScenario}){
   <FamilyTree people={people} relations={relations} centerId={center} selfId="self" onCenter={focusPerson}
     onHome={()=>setPanel('home')} onAdd={(id,r)=>r?chooseRole(r):setPanel('roles')}
     onOpenPerson={()=>{setTab('ring');setPanel('records')}} onEditProfile={(id,section)=>section==='relations'?setPanel('relations'):openProfile('tree')}
-    previewTools={{initialView:new URLSearchParams(location.search).get('view'),label,details,search:()=>{setQuery('');setPanel('search')}}}/>
+    previewTools={{initialView:new URLSearchParams(location.search).get('view'),label,details}}/>
   </div>
   {panel==='records' && <FamilyPersonPage key={center} person={current} activeTab={tab} onTabChange={setTab}
     entryOrigin="tree" backLabel="家系図" onBack={()=>setPanel('')} onProfile={()=>openProfile('records')}
@@ -151,7 +151,6 @@ function Preview({scenario,onScenario}){
     {panel==='fact' && <form onSubmit={e=>{e.preventDefault();setFacts({...facts,[center]:[...(facts[center]||[]),{id:crypto.randomUUID(),label:factLabel}]});setPanel('records')}}><h2>出来事を登録する</h2><label>出来事<input required value={factLabel} onChange={e=>setFactLabel(e.target.value)}/></label><button>保存する</button></form>}
     {panel==='relations' && <><h2>{current.display_name}さんの家族関係</h2>{reviews.filter(item=>[item.person_a_id,item.person_b_id].includes(center)).map(item=><button key={item.key} onClick={()=>{setReviewKey(item.key);setPanel('review')}}>確認中　{(item.person_a_id===center?item.personB:item.personA).display_name}さんとの関係 ›</button>)}{relations.filter(r=>[r.person_a_id,r.person_b_id].includes(center)).map(r=><button key={r.id} onClick={()=>{setEditing(r);setKind(r.kind);setPanel('edit')}}>{find(r.person_a_id===center?r.person_b_id:r.person_a_id).display_name}　{label(r,center)} ›</button>)}</>}
     {panel==='edit' && <><h2>関係を編集</h2><p>{find(editing.person_a_id).display_name}さんは、{find(editing.person_b_id).display_name}さんの</p><select aria-label="関係" value={kind} onChange={e=>setKind(e.target.value)}>{(editing.relation_type==='spouse'?partnerKinds:parentKinds).map(k=><option key={k}>{k}</option>)}</select><button className="primary" onClick={()=>{setRelations(relations.map(r=>r.id===editing.id?{...r,kind}:r));setPanel('relations')}}>変更を保存</button></>}
-    {panel==='search' && <><h2>人物を探す</h2><input aria-label="名前で検索" placeholder="名前で検索" value={query} onChange={e=>setQuery(e.target.value)}/>{people.filter(p=>p.display_name.replaceAll(' ','').includes(query.trim().replaceAll(' ',''))).map(p=><button key={p.id} onClick={()=>{setPanel('');focusPerson(p.id);document.querySelector('.ft-view-controls button')?.click()}}>{p.display_name}　{p.birth_year||''}</button>)}</>}
   </dialog>}
   </FamilyAvatarProvider>
 }
