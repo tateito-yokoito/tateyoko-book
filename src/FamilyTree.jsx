@@ -177,12 +177,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <button type="button" aria-pressed={viewMode === 'whole'} onClick={() => setViewMode('whole')}>家族全員</button>
         <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
       </div>
-      {viewMode === 'focus' && <div className="ft-focus-actions">
-        <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
-          onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}>
-          <Plus aria-hidden="true"/><span>家族を追加</span>
-        </button>
-      </div>}
       <div className="ft-scale-controls">
         <button onClick={()=>{setSearchName('');searchDialog.current?.showModal();}}>人物を探す</button>
         <div role="group" aria-label="表示倍率">
@@ -195,6 +189,13 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           graph.scrollTo(0,0);
         }}>画面に合わせる</button>}
         </div>
+      </div>
+      <div className="ft-graph-actions">
+        <p className="ft-gesture-hint">指で移動・二本指で拡大できます。</p>
+        {viewMode === 'focus' && <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
+          onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}>
+          <Plus aria-hidden="true"/><span>家族を追加</span>
+        </button>}
       </div>
       <section ref={graphRef} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
@@ -215,7 +216,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         </div>
       </section>
       {viewMode==='focus' && previewTools && parents.length<2 && <button className="tree-parent-slot ft-parent-action" onClick={()=>onAdd(centerId,'parent')} aria-label={center.display_name+'さんの親を追加'}>＋ {center.display_name}さんの親を追加</button>}
-      <p className="ft-gesture-hint">指で移動・二本指で拡大できます。</p>
       {!selfId && <p className="ft-hint">自分が未登録です。通常の人物登録から「自分」を登録できます。</p>}
     </>}
     {center && <section className="ft-print-sheet" aria-label="印刷用の家系図">

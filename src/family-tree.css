@@ -56,8 +56,8 @@
 .ft-edit-choice>button.ft-edit-choice-close{justify-content:center;min-height:44px;border:0;background:transparent;color:#6e7665;font-size:14px}
 
 /* Keep editing above the scrollable tree and clear of the browser toolbar. */
-.ft-focus-actions{display:flex;justify-content:flex-end;max-width:600px;margin:8px auto 0;padding:0 16px}
-.ft-add-family{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#507a2b;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.ft-graph-actions{display:flex;align-items:center;gap:8px 12px;max-width:900px;margin:4px auto 8px;padding:0 16px}
+.ft-add-family{display:inline-flex;flex:none;margin-inline-start:auto;align-items:center;gap:7px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#507a2b;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 .ft-add-family svg{width:19px;height:19px;stroke-width:2.5}
 .ft-add-family:focus-visible,.ft-add-choice button:focus-visible{outline:3px solid #a48724;outline-offset:3px}
 .ft-add-choice{width:min(100%,580px);padding:24px 20px calc(24px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:#fffdf8;box-shadow:0 -8px 35px #0003}
@@ -68,7 +68,7 @@
 .ft-add-choice-options svg{width:18px;height:18px}
 .ft-add-choice-close{width:100%;min-height:44px;margin-top:12px;border:0;background:transparent;color:#6e7665;font-size:15px}
 .ft-header h1,.ft-empty h2,.ft-editor h2,.ft-edit-choice h2,.ft-add-choice h2{font-family:inherit}
-.ft-view-controls{max-width:600px;margin:2px auto 0;padding:0 16px;display:flex;gap:7px}.ft-view-controls button{min-height:42px;display:flex;align-items:center;justify-content:center;gap:4px;flex:1;border:1px solid #cdd8be;border-radius:999px;background:#fffdf8;color:#42662d;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}.ft-view-controls button[aria-pressed=true]{background:#e6eedb;border-color:#91aa77}.ft-view-controls svg{width:16px;height:16px}.ft-graph{height:min(68vh,680px);min-height:360px;overflow:auto;touch-action:none;overscroll-behavior:contain;cursor:grab}.ft-graph:active{cursor:grabbing}.ft-graph-whole{display:block}.ft-full-board{position:relative;transform-origin:top left}.ft-full-node{position:absolute;width:112px;height:158px;z-index:1}.ft-full-node .ft-node{margin:auto}.ft-full-node .ft-node-main small{color:#a48724}.ft-gesture-hint{margin:8px 18px 0;text-align:center;color:#63725c;font-size:12px}.ft-print-sheet{display:none}.ft-edit-choice p{margin:4px 0;color:#5b6756;font-size:14px;line-height:1.6}
+.ft-view-controls{max-width:600px;margin:2px auto 0;padding:0 16px;display:flex;gap:7px}.ft-view-controls button{min-height:42px;display:flex;align-items:center;justify-content:center;gap:4px;flex:1;border:1px solid #cdd8be;border-radius:999px;background:#fffdf8;color:#42662d;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}.ft-view-controls button[aria-pressed=true]{background:#e6eedb;border-color:#91aa77}.ft-view-controls svg{width:16px;height:16px}.ft-graph{height:min(68vh,680px);min-height:360px;overflow:auto;touch-action:none;overscroll-behavior:contain;cursor:grab}.ft-graph:active{cursor:grabbing}.ft-graph-whole{display:block}.ft-full-board{position:relative;transform-origin:top left}.ft-full-node{position:absolute;width:112px;height:158px;z-index:1}.ft-full-node .ft-node{margin:auto}.ft-full-node .ft-node-main small{color:#a48724}.ft-gesture-hint{min-width:0;margin:0;color:#63725c;font-size:12px}.ft-print-sheet{display:none}.ft-edit-choice p{margin:4px 0;color:#5b6756;font-size:14px;line-height:1.6}
 @page{size:A4 landscape;margin:0}
 @media print{
   body,html,#root{margin:0!important;padding:0!important;background:white!important}
