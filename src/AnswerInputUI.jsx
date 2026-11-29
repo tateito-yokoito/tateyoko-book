@@ -1,5 +1,5 @@
-import React from 'react';
-import { Camera, Mic, Pencil } from 'lucide-react';
+import React, { useId } from 'react';
+import { Camera, LockKeyhole, Mic, Pencil } from 'lucide-react';
 export { canCompleteSavedAnswer, bookTextSaveState } from './lib/answerSaveState.js';
 import './answer-input-ui.css';
 
@@ -27,15 +27,30 @@ export function AnswerPhotoStrip({ photos = [], onOpen, onRemove, label = '添�
   </div>;
 }
 
-export function AnswerReview({ body = '', photos = [], audio = [], onOpenPhoto,
-  onVoice, onWrite, onPhoto, saveState = 'idle', onRetry,
-  onFinish, finishLabel = 'この問いを終える', canFinish = false, showChoices = true, children }) {
+export function AnswerPrivacyControl({ locked, onChange, disabled = false }) {
+  const helpId = useId();
+  return <div className="answer-privacy-control">
+    <label>
+      <LockKeyhole size={18} aria-hidden="true" />
+      <span>自分だけが見れるようにする</span>
+      <input type="checkbox" checked={locked} disabled={disabled}
+        onChange={event => onChange(event.target.checked)}
+        aria-describedby={locked ? helpId : undefined} />
+    </label>
+    {locked && <p id={helpId}><strong>BOOK</strong>、<strong>Web BOOK</strong>の完成時にも収録されません。家族アプリの<strong>年輪</strong>で、自分だけ閲覧できます。設定はあとで変えられます。</p>}
+  </div>;
+}
+
+export function AnswerReview({ body = '', photos = [], audio = [], onOpenPhoto, onRemovePhoto,
+  onVoice, onWrite, onPhoto, photoDisabled, saveState = 'idle', onRetry,
+  onFinish, finishLabel = 'この問いを終える', canFinish = false, showChoices = true, beforeFinish, children }) {
   return <div className="answer-review">
     {children}
-    <AnswerPhotoStrip photos={photos} onOpen={onOpenPhoto} />
+    <AnswerPhotoStrip photos={photos} onOpen={onOpenPhoto} onRemove={onRemovePhoto} />
     <AnswerSummary body={body} audio={audio} />
-    {showChoices && <AnswerEntryChoices onVoice={onVoice} onWrite={onWrite} onPhoto={onPhoto} />}
+    {showChoices && <AnswerEntryChoices onVoice={onVoice} onWrite={onWrite} onPhoto={onPhoto} photoDisabled={photoDisabled} />}
     <AnswerSaveStatus state={saveState} onRetry={onRetry} hasContent={Boolean(body.trim() || photos.length || audio.length)} />
+    {beforeFinish}
     <button type="button" className="answer-review__finish" disabled={!canFinish} onClick={onFinish} aria-label={finishLabel}>
       <span style={{ color: '#fff', WebkitTextFillColor: '#fff' }}>{finishLabel}</span>
     </button>

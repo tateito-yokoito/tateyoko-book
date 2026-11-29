@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Scene1_MyPage, Scene_Recording, ensureUserFoundation, ensureUserQuestions, supabaseClient } from './App.jsx';
+import { PhotoCorrectionFlow, Scene1_MyPage, Scene_Recording, ensureUserFoundation, ensureUserQuestions, supabaseClient } from './App.jsx';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
 import TrialCompletionExperience, { StoryCard } from './TrialCompletionExperience.jsx';
 import ChildhoodTrialIntro from './ChildhoodTrialIntro.jsx';
-import { AnswerBodyEditor, AnswerSummary } from './AnswerInputUI.jsx';
+import { AnswerBodyEditor, AnswerPrivacyControl, AnswerReview } from './AnswerInputUI.jsx';
 import { AnswerStyleChoices, AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
-import { QuestionCopy } from './QuestionCopy.jsx';
+import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './lib/storyPhotoLimit.js';
 import './guest-trial-finished.css';
 import './guest-trial-navigation.css';
 import { guestCheckout, guestPurchaseStatus, claimGuestPurchase } from './lib/guestPurchaseApi.js';
@@ -120,8 +120,11 @@ function GuestTrialExperience() {
   const [error, setError] = useState('');
   const [pendingBlob, setPendingBlob] = useState(null);
   const [pendingAudioUrl, setPendingAudioUrl] = useState('');
-  const [audioPlaying, setAudioPlaying] = useState(false);
-  const reviewAudioRef = useRef(null);
+  const [photos, setPhotos] = useState([]);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const photoUploadIds = useRef(new WeakMap());
+  const [locked, setLocked] = useState(false);
   const [uploadDone, setUploadDone] = useState(false);
   const [canRetryTranscription, setCanRetryTranscription] = useState(true);
   const [transcript, setTranscript] = useState('');
@@ -144,11 +147,22 @@ function GuestTrialExperience() {
     if (confirmDiscard) discardDialogRef.current?.showModal();
   }, [confirmDiscard]);
 
+  const trialToken = session?.token;
+  const currentQuestionId = questions[index].id;
   useEffect(() => {
-    if (!reviewBlocked) return;
-    reviewAudioRef.current?.pause();
-    setAudioPlaying(false);
-  }, [reviewBlocked]);
+    setPhotos([]);
+    if (!trialToken || !['choice', 'review'].includes(screen)) {
+      setPhotoLoading(false);
+      return;
+    }
+    let active = true;
+    setPhotoLoading(true);
+    guestTrialRequest(TRIAL_API, 'photos', { sessionToken: trialToken, questionId: currentQuestionId })
+      .then(result => { if (active) setPhotos(result.photos); })
+      .catch(cause => { if (active) setError(cause.message); })
+      .finally(() => { if (active) setPhotoLoading(false); });
+    return () => { active = false; };
+  }, [trialToken, currentQuestionId, screen]);
 
   useEffect(() => {
     const openResume = () => {
@@ -207,7 +221,11 @@ function GuestTrialExperience() {
         && Number(savedRow?.transcription_attempts || 0) < 3);
       if (savedAudio) setError('声は保存されています。文字起こしをやり直すか、文章を入力してください。');
       setScreen(next < 0 ? 'review' : savedAudio ? 'save_error' : 'choice');
-      if (next < 0) setTranscript(rows.find(row => row.question_id === questions[2].id)?.transcript || '');
+      if (next < 0) {
+        const lastAnswer = rows.find(row => row.question_id === questions[2].id);
+        setTranscript(lastAnswer?.transcript || '');
+        setLocked(lastAnswer?.private_requested === true);
+      }
       return next < 0 ? 'review' : savedAudio ? 'save_error' : 'choice';
     }
   }, []);
@@ -297,7 +315,6 @@ function GuestTrialExperience() {
 
   async function saveRecording(_text, _duration, audioUrl, blob) {
     setScreen('saving'); setError(''); setBusy(true);
-    setAudioPlaying(false);
     setPendingBlob(blob);
     setPendingAudioUrl(audioUrl);
     setUploadDone(false);
@@ -332,26 +349,44 @@ function GuestTrialExperience() {
   async function next() {
     setBusy(true); setError('');
     try {
-      reviewAudioRef.current?.pause();
-      setAudioPlaying(false);
-      const savedText = answers.find(row => row.question_id === questions[index].id)?.transcript || '';
-      if (editing || transcript.trim() !== savedText.trim()) {
-        const saved = await guestTrialRequest(TRIAL_API, 'edit', {
-          sessionToken: session.token, questionId: questions[index].id, text: transcript,
-        });
-        setTranscript(saved.transcript);
-        setAnswers(previous => previous.map(row => row.question_id === questions[index].id
-          ? { ...row, transcript: saved.transcript, transcription_state: 'complete' } : row));
-        setEditing(false);
-      }
+      const saved = await guestTrialRequest(TRIAL_API, 'confirm-answer', {
+        sessionToken: session.token, questionId: currentQuestionId, text: transcript, locked,
+      });
+      const previousAnswer = answers.find(row => row.question_id === currentQuestionId);
+      setAnswers(previous => [...previous.filter(row => row.question_id !== currentQuestionId), {
+        ...previousAnswer, question_id: currentQuestionId, transcript: saved.transcript,
+        transcription_state: 'complete', private_requested: saved.privateRequested,
+        photo_ids: photos.map(photo => photo.id),
+      }]);
+      setTranscript(saved.transcript);
+      setEditing(false);
       if (index < 2) {
         setIndex(index + 1); setPendingBlob(null); setPendingAudioUrl('');
-        setTranscript(''); setScreen('choice');
+        setTranscript(''); setLocked(false); setScreen('choice');
       } else {
         await guestTrialRequest(TRIAL_API, 'complete', { sessionToken: session.token });
         setScreen('finished');
       }
     } catch (cause) { setError(cause.message || '進めませんでした'); }
+    finally { setBusy(false); }
+  }
+
+  async function attachPhoto(photo) {
+    if (!photoUploadIds.current.has(photo)) photoUploadIds.current.set(photo, crypto.randomUUID());
+    const result = await guestTrialRequest(TRIAL_API, 'add-photo', {
+      sessionToken: trialToken, questionId: currentQuestionId, photo, photoId: photoUploadIds.current.get(photo),
+    });
+    setPhotos(previous => [...previous.filter(item => item.id !== result.photo.id), result.photo]);
+  }
+
+  async function removePhoto(photo) {
+    setBusy(true); setError('');
+    try {
+      await guestTrialRequest(TRIAL_API, 'remove-photo', {
+        sessionToken: trialToken, questionId: currentQuestionId, photoId: photo.id,
+      });
+      setPhotos(previous => previous.filter(item => item.id !== photo.id));
+    } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   }
 
@@ -554,7 +589,8 @@ function GuestTrialExperience() {
       id: question.id, question: question.content, title: '',
       text: answer?.transcript || '',
       audio: answer?.audio_path ? [{ id: question.id, asset_type: 'audio', storage_path: 'private' }] : [],
-      photos: [], state: answer?.transcription_state === 'complete' ? 'ready' : 'missing_audio',
+      photos: (answer?.photo_ids || []).map(id => ({id, questionId: question.id, asset_type: 'photo'})),
+      state: answer?.transcription_state === 'complete' ? 'ready' : 'missing_audio',
     };
   });
 
@@ -583,6 +619,12 @@ function GuestTrialExperience() {
         onBack={() => setScreen(index === 0 ? 'theme_intro' : 'intro')}
         onNext={() => setScreen('record')}
         onWrite={() => { setTranscript(''); setScreen('write'); }}
+        onPhoto={() => setPhotoOpen(true)}
+        photoDisabled={photos.length >= STORY_PHOTO_LIMIT || photoLoading || busy}
+        photos={photos} onPhotoRemove={busy ? null : removePhoto}
+        photoSaveState={photos.length ? 'saved' : 'idle'} photoFinishing={busy || photoLoading}
+        beforePhotoFinish={<AnswerPrivacyControl locked={locked} onChange={setLocked} disabled={busy} />}
+        onPhotoFinish={next}
         onEndToday={openExit}
       />}
       {screen === 'write' && <AnswerTextLayout question={questions[index]}
@@ -616,45 +658,32 @@ function GuestTrialExperience() {
           className="mt-4 w-full rounded-full border border-white/35 px-6 py-4 disabled:opacity-40">入力した文章で進む</button>
         <button type="button" onClick={() => setScreen('record')} className="mt-6 block w-full text-white/60 underline">録音し直す</button>
       </main>}
-      {screen === 'review' && <main className="guest-trial-question-screen">
-        <header className="guest-trial-question-nav">
-          <button type="button" onClick={() => setScreen(pendingAudioUrl ? 'record' : 'write')} className="min-h-11 text-white/65">← 戻る</button>
-          <p className="flex min-h-11 shrink-0 items-center text-[1rem] text-white/75">{index + 1} / 3</p>
-        </header>
-        <h1 className="mt-8 text-center text-[1.35rem] leading-[1.8]"><QuestionCopy text={questions[index].content} /></h1>
-        <div className="mt-10">
-          <GuestTrialPolishControls key={questions[index].id} session={session} question={questions[index]}
-            text={transcript} originalText={answers.find(row => row.question_id === questions[index].id)?.transcript || ''}
-            onUse={setTranscript} onBlockedChange={setReviewBlocked} disabled={busy || editing || !transcript.trim()} reviewMode>
-            {editing ? <AnswerBodyEditor value={transcript} onChange={setTranscript}
-              className="mt-5 w-full min-h-[30dvh] rounded-xl border p-4 leading-loose" />
-              : <AnswerSummary body={transcript} previewLength={Infinity} />}
-            <div className="mt-4 flex items-center justify-between gap-3">
-              {pendingAudioUrl && <>
-                <audio ref={reviewAudioRef} className="hidden" src={pendingAudioUrl} onEnded={() => setAudioPlaying(false)} />
-                <button type="button" onClick={async () => {
-                  const audio = reviewAudioRef.current;
-                  if (!audio) return;
-                  if (!audio.paused) { audio.pause(); setAudioPlaying(false); return; }
-                  try { await audio.play(); setAudioPlaying(true); }
-                  catch { setError('録音を再生できませんでした'); }
-                }} aria-label={audioPlaying ? '録音の再生を止める' : '録音を再生する'}
-                  className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-white/20 text-white/70">
-                  {audioPlaying ? 'Ⅱ' : '▶'}
-                </button>
-              </>}
-              {!editing && <button type="button" onClick={() => setEditing(true)} aria-label="本文を修正する"
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-white/20 text-white/70">✎</button>}
-            </div>
-          </GuestTrialPolishControls>
-        </div>
-        {editing && <button type="button" onClick={() => {
-          setTranscript(answers.find(row => row.question_id === questions[index].id)?.transcript || '');
-          setEditing(false);
-        }} className="mt-5 w-full text-sm text-white/60 underline">編集をやめる</button>}
-        <button type="button" disabled={busy || reviewBlocked || (editing && !transcript.trim())} onClick={next} className="btn-quiet mt-9 w-full rounded-full bg-[#e9e5d9] px-7 py-4 text-[#15243a] disabled:opacity-50">{busy ? '保存しています…' : index === 2 ? '三つの問いを終える' : '次の問いへ'}</button>
+      {screen === 'review' && <AnswerTextLayout question={questions[index]}
+        progress={`${index + 1} / 3`} onBack={() => setScreen('choice')} light>
+        <GuestTrialPolishControls key={currentQuestionId} session={session} question={questions[index]}
+          text={transcript} originalText={answers.find(row => row.question_id === currentQuestionId)?.transcript || ''}
+          onUse={setTranscript} onBlockedChange={setReviewBlocked}
+          disabled={busy || editing || !transcript.trim()} reviewMode>
+          <AnswerReview body={editing ? '' : transcript} photos={photos}
+            audio={pendingAudioUrl ? [{url: pendingAudioUrl}] : []}
+            onOpenPhoto={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')}
+            onRemovePhoto={busy ? null : removePhoto}
+            onVoice={() => setScreen('record')} onWrite={() => setEditing(value => !value)}
+            onPhoto={() => setPhotoOpen(true)} photoDisabled={busy || photoLoading || photos.length >= STORY_PHOTO_LIMIT}
+            beforeFinish={<>
+              {photos.length >= STORY_PHOTO_LIMIT && <p className="answer-save-status">{storyPhotoLimitMessage}</p>}
+              <AnswerPrivacyControl locked={locked} onChange={setLocked} disabled={busy} />
+            </>}
+            onFinish={next} canFinish={!busy && !photoLoading && !reviewBlocked && Boolean(transcript.trim() || photos.length)}
+            finishLabel={index === 2 ? '三つの問いを終える' : '次の問いへ'}>
+            {editing && <AnswerBodyEditor value={transcript} onChange={setTranscript}
+              className="w-full min-h-24 rounded-xl border p-4 leading-loose" />}
+          </AnswerReview>
+        </GuestTrialPolishControls>
         {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
-      </main>}
+      </AnswerTextLayout>}
+      <PhotoCorrectionFlow open={photoOpen} lightMode awaitCompletion
+        onClose={() => setPhotoOpen(false)} onComplete={attachPhoto} />
       {screen === 'finished' && <main className="guest-trial-finished">
         <h1>３問の体験が終わりました。</h1>
         {!giftToken && <>
@@ -678,6 +707,14 @@ function GuestTrialExperience() {
         <details className="mt-12 text-left text-sm text-white/75"><summary>今回の３つの語りを読み返す</summary>
           <div className="guest-trial-finished-answers">{stories.map((story, storyIndex) => <StoryCard key={story.id} story={story} index={storyIndex}
             resolveMedia={async asset => {
+              if (asset.asset_type === 'photo') {
+                const {photos} = await guestTrialRequest(TRIAL_API, 'photos', {
+                  sessionToken: session.token, questionId: asset.questionId,
+                });
+                const photo = photos.find(item => item.id === asset.id);
+                if (!photo) throw new Error('写真が見つかりません');
+                return photo.url;
+              }
               const response = await guestTrialRequest(TRIAL_API, 'audio', { sessionToken: session.token, questionId: asset.id });
               return response.url;
             }} />)}</div>

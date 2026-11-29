@@ -153,6 +153,31 @@ serve(async request => {
       }
       audioPaths[answer.question_id] = path;
     }
+    const { data: photos, error: photosError } = await admin.from('guest_trial_answer_photos')
+      .select('id,question_id,storage_path').eq('session_id', trial.id);
+    if (photosError) throw photosError;
+    const { data: ringLinks, error: ringLinksError } = await admin.from('guest_trial_ring_links')
+      .select('question_id,story_id').eq('session_id', trial.id);
+    if (ringLinksError) throw ringLinksError;
+    for (const photo of photos || []) {
+      const extension = photo.storage_path.match(/\.(jpg|png|webp)$/)?.[1];
+      if (!extension) throw new Error('Invalid photo type');
+      const ringStoryId = ringLinks?.find(link => link.question_id === photo.question_id)?.story_id;
+      const path = ringStoryId
+        ? `${userId}/${ringStoryId}/guest-trial-${photo.id}.${extension}`
+        : `${userId}/guest-trial-photo/${photo.id}.${extension}`;
+      const { data: source, error: sourceError } = await admin.storage
+        .from('guest-trial-photos').download(photo.storage_path);
+      if (sourceError || !source) throw sourceError || new Error('Guest photo missing');
+      const photosBucket = admin.storage.from('photos');
+      const { error: uploadError } = await photosBucket.upload(path, source, { contentType: source.type, upsert: false });
+      if (uploadError) {
+        const { data: existing, error: existingError } = await photosBucket.download(path);
+        if (existingError || !existing ||
+          await sha256(await existing.arrayBuffer()) !== await sha256(await source.arrayBuffer()))
+          throw uploadError;
+      }
+    }
     const { data: claimed, error: claimError } = await admin.rpc(
       'claim_guest_trial_before_purchase', {
         input_token_hash: tokenHash, input_user_id: userId,

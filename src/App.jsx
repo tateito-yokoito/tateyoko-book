@@ -35,7 +35,8 @@ import VideoStoryFlow from "./VideoStoryFlow.jsx";
 import WrittenAnswerEditor from "./WrittenAnswerEditor.jsx";
 import { AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from "./AnswerTextShared.jsx";
 import { QuestionCopy, QuestionGuidanceLine, questionGuidance } from './QuestionCopy.jsx';
-import { AnswerEntryChoices, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus } from './AnswerInputUI.jsx';
+import { AnswerEntryChoices, AnswerPrivacyControl, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus } from './AnswerInputUI.jsx';
+import { saveBookAnswerWithPrivacy } from './lib/bookAnswerPrivacy.js';
 import { BookAnswerPhotoDraft } from './lib/bookAnswerPhotoDraft.js';
 import { draftStorageKey } from './lib/answerTextDraft.js';
 import QuestionFlowTopBar from "./QuestionFlowTopBar.jsx";
@@ -3268,6 +3269,19 @@ function App() {
   const [foundation, setFoundation] = useState(null);
   const bookQuestionId = questionsDB[progress.currentIndex]?.user_question_id;
   const bookProjectId = foundation?.project?.id;
+  const [privacyProjectId, setPrivacyProjectId] = useState(null);
+  const [privateQuestion, setPrivateQuestion] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setPrivacyProjectId(null);
+    if (!user?.id || !bookProjectId || !hasFullProjectAccess(foundation?.project)) return;
+    supabaseClient.rpc('can_choose_book_answer_privacy', { input_project_id: bookProjectId })
+      .then(({ data }) => { if (active && data === true) setPrivacyProjectId(bookProjectId); });
+    return () => { active = false; };
+  }, [user?.id, bookProjectId, foundation?.project?.access_status]);
+  const mayChooseAnswerPrivacy = Boolean(bookQuestionId && bookProjectId && privacyProjectId === bookProjectId);
+  const privateBookAnswer = mayChooseAnswerPrivacy && privateQuestion === bookQuestionId;
+  const chooseBookAnswerPrivacy = locked => setPrivateQuestion(locked ? bookQuestionId : null);
   const bookPhotoEnabled = Boolean(user?.id && bookProjectId && bookQuestionId
     && hasFullProjectAccess(foundation?.project)
     && canWriteStoryQuestion(questionsDB[progress.currentIndex]));
@@ -7062,12 +7076,12 @@ const handleSaveAnswer = async (tag = null) => {
       if (stagedBookPhotoIds.length && bookPhotoSaveState !== 'saved') {
         throw new Error('写真の保存が完了していません。保存を確認してから進んでください。');
       }
-      if ((stagedBookPhotoIds.length || bookVoiceCarryText) && !isInitialStagedRecording) {
+      if ((stagedBookPhotoIds.length || bookVoiceCarryText || privateBookAnswer) && !isInitialStagedRecording) {
         throw new Error('録音と写真を一緒に確定する準備ができていません。録音を確認してください。');
       }
       let stagedAnswerId = null;
       if (isInitialStagedRecording) {
-        const { data: committed, error: commitError } = await supabaseClient.rpc(stagedBookPhotoIds.length || bookVoiceCarryText
+        const { data: committed, error: commitError } = await saveBookAnswerWithPrivacy(supabaseClient, stagedBookPhotoIds.length || bookVoiceCarryText
           ? 'complete_book_recording_with_photos' : 'commit_answer_recording_with_segments', {
           input_attempt_id: voiceData.recordingAttemptId,
           input_base_text_revision: 0,
@@ -7087,7 +7101,7 @@ const handleSaveAnswer = async (tag = null) => {
             input_carry_generation: bookVoiceCarryText.generation,
             input_carry_edit_number: bookVoiceCarryText.editNumber,
           } : {}),
-        });
+        }, privateBookAnswer);
         if (commitError || committed?.status !== 'saved') {
           throw commitError || new Error(committed?.status || '音声を確定できませんでした');
         }
@@ -7868,7 +7882,7 @@ setScene(1);
     setBookPhotoFinishing(true);
     try {
       await bookPhotoDraftRef.current.completePhotoOnly(Number(currentQ.sequence_order),
-        bookAnswerPhotos.map(photo => photo.id));
+        bookAnswerPhotos.map(photo => photo.id), privateBookAnswer);
       await advanceAfterBookAnswer(currentQ);
     } catch (error) {
       setBookPhotoSaveState('failed');
@@ -9704,6 +9718,8 @@ if (getProjectRoleInviteTokenFromUrl()) {
           onPhotoRemove={removeBookAnswerPhoto}
           onPhotoFinish={finishPhotoOnlyBookAnswer}
           photoFinishing={bookPhotoFinishing}
+          beforePhotoFinish={mayChooseAnswerPrivacy && <AnswerPrivacyControl locked={privateBookAnswer}
+            onChange={chooseBookAnswerPrivacy} disabled={bookPhotoFinishing} />}
           onSkip={handleSkipQuestion}
           onEndToday={() => {
             setEndTodayHasSavedAnswer(false);
@@ -9727,6 +9743,8 @@ if (getProjectRoleInviteTokenFromUrl()) {
           client={supabaseClient}
           photos={scene === 'carried_answer' ? carriedReview.review.photos : bookPhotoEnabled ? bookAnswerPhotos : []}
           photoSaveState={bookPhotoSaveState}
+          privacyChoice={mayChooseAnswerPrivacy && scene !== 'carried_answer' && !bookSavedAnswerReview ? privateBookAnswer : null}
+          onPrivacyChange={chooseBookAnswerPrivacy}
           onPhotoRetry={retryBookAnswerPhoto}
           onPhoto={bookPhotoEnabled && scene !== 'carried_answer' ? () => setBookPhotoCorrectionOpen(true) : null}
           onClose={() => setWritingQuestion(null)}
@@ -9768,6 +9786,8 @@ onComplete={handleRecordComplete}
   canCommitMedia={!bookPhotoEnabled || (bookPhotoSaveState !== 'failed' && bookPhotoSaveState !== 'saving')}
   photoSaveState={bookPhotoSaveState}
   onPhotoRetry={retryBookAnswerPhoto}
+  beforeProceed={mayChooseAnswerPrivacy && voiceData.recordingAttemptId && !voiceData.editRecordingMode &&
+    <AnswerPrivacyControl locked={privateBookAnswer} onChange={chooseBookAnswerPrivacy} />}
   light
   isLifeOutline={currentQ?.onboarding_group === "life_outline"}
   isLastLifeOutline={
@@ -17429,7 +17449,7 @@ export function Scene_BookBuilder({
     }
   };
   const toggleWorkStory = async answer => {
-    if(readOnly || completedBook || workSaveLock.current)return;
+    if(readOnly || completedBook || answer.answer_personal_only || workSaveLock.current)return;
     workSaveLock.current=true;setWorkSaving(true);setWorkError("");
     try {
       await saveSelection(includedStoryIds.includes(answer.id)
@@ -18453,7 +18473,7 @@ export function Scene_BookBuilder({
                         <button
                           type="button"
                           aria-pressed={included}
-                          disabled={workSaving || completedBook || (!productionContext && answer.access_override === "private_forever")}
+                          disabled={workSaving || completedBook || answer.answer_personal_only || (!productionContext && answer.access_override === "private_forever")}
                           onClick={() => toggleWorkStory(answer)}
                           className={`relative w-14 h-8 rounded-full transition ${
                             included
@@ -19137,12 +19157,14 @@ export function Scene1_MyPage({
   onNext,
   onWrite,
   onPhoto,
+  photoDisabled = false,
   photos = [],
   photoSaveState = 'idle',
   onPhotoRetry,
   onPhotoRemove,
   onPhotoFinish,
   photoFinishing = false,
+  beforePhotoFinish,
   savedAnswer = null,
   savedFinishLabel = "次の問いへ",
   sectionLabel,
@@ -19182,8 +19204,9 @@ export function Scene1_MyPage({
           {onWrite && <button type="button" onClick={onWrite} className="answer-light-secondary">文章を編集する</button>}
         </AnswerReview>
       </div> : brightAnswer ? <div className="recording-control-dock recording-control-dock--start recording-control-dock--choice">
-        <AnswerEntryChoices onVoice={onNext} onWrite={onWrite} onPhoto={onPhoto} />
+        <AnswerEntryChoices onVoice={onNext} onWrite={onWrite} onPhoto={onPhoto} photoDisabled={photoDisabled} />
         <AnswerSaveStatus state={photoSaveState} hasContent={photos.length > 0 || photoSaveState === 'failed'} onRetry={onPhotoRetry} />
+        {photos.length > 0 && beforePhotoFinish}
         {photos.length > 0 && <button type="button" className="answer-review__finish" onClick={onPhotoFinish}
           disabled={photoSaveState !== 'saved' || photoFinishing}>この問いを終える</button>}
       </div> : <div className="recording-control-dock recording-control-dock--start recording-control-dock--choice mt-5">
@@ -20263,6 +20286,7 @@ export function Scene3_5_VoiceCheck({
   onPolishWhole,
   onUseWholeCandidate,
   onDiscardWholeCandidate,
+  beforeProceed,
   onProceed
 }) {
   const [isEditingTranscript, setIsEditingTranscript] = useState(false);
@@ -20617,6 +20641,7 @@ return (
          </button>
        )}
 
+        {beforeProceed}
         <button
           onClick={onProceed}
           disabled={!canCommitMedia || hasUploadError || isProcessing || isPolishing || (!displayText && !allowEmptyTranscript)

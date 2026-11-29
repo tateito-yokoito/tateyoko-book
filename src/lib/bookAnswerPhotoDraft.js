@@ -1,3 +1,4 @@
+import { saveBookAnswerWithPrivacy } from './bookAnswerPrivacy.js';
 import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './storyPhotoLimit.js';
 
 // A BOOK photo is uploaded to the existing private photos bucket, then
@@ -82,12 +83,12 @@ export class BookAnswerPhotoDraft {
     return { removed: !removed.error, path };
   }
 
-  async completePhotoOnly(sequenceOrder, photoIds) {
+  async completePhotoOnly(sequenceOrder, photoIds, locked = false) {
     if (!photoIds?.length || this.pending) throw new Error('写真の保存を確認してください');
-    const { data, error } = await this.client.rpc('complete_book_answer_with_photos', {
+    const { data, error } = await saveBookAnswerWithPrivacy(this.client, 'complete_book_answer_with_photos', {
       input_project_id: this.projectId, input_sequence_order: sequenceOrder,
       input_photo_ids: photoIds,
-    });
+    }, locked);
     if (error || data?.status !== 'saved') throw error || new Error('回答を確定できませんでした');
     return data;
   }

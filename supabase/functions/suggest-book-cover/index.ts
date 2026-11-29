@@ -59,11 +59,12 @@ serve(async (req) => {
       return jsonResponse({ success: true, suggestions: cached, cached: true });
     }
 
-    let answerQuery = serviceClient
+    const answerQuery = serviceClient
       .from("answers")
       .select("sequence_order, access_override, transcript_edited, transcript_readable, transcript_clean, transcript_raw, ai_mirror, snippet")
-      .eq("book_project_id", bookProjectId);
-    if (helper) answerQuery = answerQuery.or("access_override.is.null,access_override.neq.private_forever");
+      .eq("book_project_id", bookProjectId)
+      .eq("answer_personal_only", false)
+      .or("access_override.is.null,access_override.neq.private_forever");
     const { data: answers, error: answersError } = await answerQuery
       .order("sequence_order", { ascending: true })
       .limit(24);

@@ -97,7 +97,8 @@ export function takeGuestTrialResumeToken(location = window.location) {
   return /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
 
-export async function guestTrialRequest(supabaseUrl, action, { sessionToken, giftToken, questionId, audio, text, style, discountCode, eventName } = {}) {
+export async function guestTrialRequest(supabaseUrl, action, { sessionToken, giftToken, questionId, audio,
+  text, style, discountCode, eventName, photo, photoId, locked } = {}) {
   const endpoint = guestTrialEndpoint(supabaseUrl);
   const url = `${endpoint}?action=${encodeURIComponent(action)}`;
   let body;
@@ -117,6 +118,9 @@ export async function guestTrialRequest(supabaseUrl, action, { sessionToken, gif
       body.set('questionId', questionId);
     }
     if (audio) body.set('audio', audio, audio.name || 'recording.m4a');
+    if (photo) body.set('photo', photo, photo.name || 'photo.jpg');
+    if (photoId) body.set('photoId', photoId);
+    if (typeof locked === 'boolean') body.set('locked', String(locked));
     if (typeof text === 'string') body.set('text', text);
     if (action === 'polish') {
       if (typeof style === 'string') body.set('style', style);

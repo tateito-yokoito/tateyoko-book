@@ -5,6 +5,7 @@ const tokenPattern = /^[a-f0-9]{64}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const mimeExtensions = { 'audio/mp4':'m4a', 'audio/aac':'aac', 'audio/webm':'webm',
   'audio/ogg':'ogg', 'audio/mpeg':'mp3' };
+const photoExtensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 async function tokenHash(token) {
   if (!tokenPattern.test(token || '')) throw new Error('体験を確認できません。');
@@ -43,6 +44,33 @@ export async function saveGuestTrialToRing(client, supabaseUrl, session, personI
   }
   const stories = data?.stories || [];
   for (const story of stories) {
+    const { photos } = await guestTrialRequest(supabaseUrl, 'photos', {
+      sessionToken:session.token, questionId:story.questionId,
+    });
+    if (photos.length) {
+      const { data: attached, error: attachmentError } = await client.from('family_free_story_media')
+        .select('storage_path').eq('story_id', story.storyId).eq('asset_type', 'photo');
+      if (attachmentError) throw attachmentError;
+      for (const photo of photos) {
+        if (!uuidPattern.test(photo?.id)) throw new Error('写真を確認できません。');
+        const prefix = `${identity.user.id}/${story.storyId}/guest-trial-${photo.id}.`;
+        if (attached?.some(item => item.storage_path.startsWith(prefix))) continue;
+        const response = await fetch(photo.url, { cache: 'no-store' });
+        if (!response.ok) throw new Error('写真を保存先へコピーできませんでした。');
+        const blob = await response.blob();
+        const extension = photoExtensions[blob.type];
+        if (!extension) throw new Error('写真の形式を確認できませんでした。');
+        const path = prefix + extension;
+        const { error: uploadError } = await client.storage.from('photos')
+          .upload(path, blob, { contentType: blob.type, upsert: false });
+        if (uploadError && String(uploadError.statusCode) !== '409') throw uploadError;
+        const { error: insertError } = await client.from('family_free_story_media').insert({
+          story_id: story.storyId, asset_type: 'photo', storage_bucket: 'photos',
+          storage_path: path, uploaded_by: identity.user.id,
+        });
+        if (insertError && insertError.code !== '23505') throw insertError;
+      }
+    }
     if (!story.hasAudio) continue;
     const { data: existing, error: mediaError } = await client.from('family_free_story_media')
       .select('id').eq('story_id',story.storyId).eq('asset_type','audio').limit(1);

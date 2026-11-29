@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnswerTextDraft } from './lib/answerTextDraft.js';
 import { AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
-import { AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, bookTextSaveState, canCompleteSavedAnswer } from './AnswerInputUI.jsx';
+import { AnswerPrivacyControl, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, bookTextSaveState, canCompleteSavedAnswer } from './AnswerInputUI.jsx';
 
 const trialStatusLabels = {
   unknown: '下書きを確認中', saved: '保存済み', device_only: '端末に保存・同期待ち',
@@ -11,7 +11,7 @@ const trialStatusLabels = {
 
 export default function WrittenAnswerEditor({ userId, projectId, question,
   answer = null, client, onClose, onSaved, onVoice, onPhoto, photos = [], photoSaveState = 'idle',
-  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false }) {
+  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, onPrivacyChange }) {
   const [snapshot, setSnapshot] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -117,7 +117,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
       if (!snapshot?.dirty && !changed && photos.length === 0) { await leave(); return; }
       if (snapshot?.editNumber === 0) draft.change(body);
       const result = await draft.save(restoreReason ? 'restore' : answer ? 'edit' : 'initial',
-        photos.map(photo => photo.id));
+        photos.map(photo => photo.id), privacyChoice === true);
       // The controller retains any input made after the save request began.
       if (draft.record.dirty) {
         setError('保存中に書き足した文章が下書きとして残っています。もう一度保存してください。');
@@ -191,6 +191,8 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
           onVoice={onVoice && !answer ? continueWithVoice : null} onWrite={() => setReview(false)}
           onPhoto={onPhoto ? () => void leave(onPhoto) : null}
           onRetry={() => void draft.flush().catch(() => {})}
+          beforeFinish={privacyChoice !== null && <AnswerPrivacyControl locked={privacyChoice}
+            onChange={onPrivacyChange} disabled={busy} />}
           onFinish={save} canFinish={canCompleteSavedAnswer({hasContent: Boolean(body.trim()),
             saveState, pendingMedia: photoSaveState === 'saving' || photoSaveState === 'failed' ? 1 : 0,
             dirty: snapshot?.dirty, busy})} /> :
