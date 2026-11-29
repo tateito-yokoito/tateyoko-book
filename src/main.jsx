@@ -19,6 +19,7 @@ import "./book-production-tokens.css";
 import "./book-user-light.css";
 import "./hp-pc-balance.css";
 import FamilyConnectionTest from './FamilyConnectionTest.jsx';
+import FamilyProductionEntry from './FamilyProductionEntry.jsx';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
 import FamilySharedStories from './FamilySharedStories.jsx';
 import FamilyPhotoUpload from './FamilyPhotoUpload.jsx';
@@ -111,6 +112,9 @@ function PurchaseHandoffGate({ token }) {
 
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
+  if (params.has('book_participation')) return <div className="app-container--book-light">
+    <FamilyProductionEntry client={adminSupabaseClient} projectId={params.get('book_participation')}/>
+  </div>;
   if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {
     return <React.Suspense fallback={<p>年輪を準備しています…</p>}><FamilyRingPreview /></React.Suspense>;
   }

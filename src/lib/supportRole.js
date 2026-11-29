@@ -5,5 +5,9 @@ export function supportRoleLabel(role) {
 }
 
 export function canFinalizeBookAsSupportRole(role) {
+  return canPayForBookAsSupportRole(role) || role === 'helper' || role === 'supporter';
+}
+
+export function canPayForBookAsSupportRole(role) {
   return role === 'facilitator' || role === 'co_manager';
 }

@@ -7,7 +7,7 @@ import ApprovedHome from './home/ApprovedHome.jsx';
 import SeasonalMemoryFlow from './SeasonalMemoryFlow.jsx';
 import LineNotificationConnection from './LineNotificationConnection.jsx';
 import SupporterContextFrame from './SupporterContextFrame.jsx';
-import { canFinalizeBookAsSupportRole, supportRoleLabel } from './lib/supportRole.js';
+import { canFinalizeBookAsSupportRole, canPayForBookAsSupportRole, supportRoleLabel } from './lib/supportRole.js';
 import { photoStoryAccess } from './lib/photoStoryAccess.js';
 import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './lib/storyPhotoLimit.js';
 import StorySkySurface, { PersistentStorySkyBackdrop } from './home/StorySkySurface.jsx';
@@ -67,6 +67,8 @@ import PurchaseSelectionEntry from "./PurchaseSelectionEntry.jsx";
 import { claimedManagedGiftProject, giftPurchaseMode } from './lib/giftPurchaseMode.js';
 import { preserveCheckoutReturnForAuth, purchasedSupportProjectUrl } from './lib/checkoutReturnNavigation.js';
 import ProjectRoleInvitePanel from './ProjectRoleInvitePanel.jsx';
+import FamilyInvitation from './FamilyInvitation.jsx';
+import BookPrivateDelegation from './BookPrivateDelegation.jsx';
 import CoManagerSharingPanel from './CoManagerSharingPanel.jsx';
 import { clearCommercePurchaseIntent, commercePurchaseReviewRequested, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { bindPurchaseHandoffEmail, purchaseHandoffToken } from './lib/commercePurchaseHandoff.js';
@@ -531,6 +533,9 @@ function getAuthReturnUrlFromCurrentLocation() {
 
   const familyInvite = params.get("family_invite");
   if (familyInvite) url.searchParams.set("family_invite", familyInvite);
+  for (const name of ['invite_setup','invite_person','invite_project','family_group']) {
+    if (params.has(name)) url.searchParams.set(name, params.get(name));
+  }
 
   const giftThree = params.get("gift_three");
   if (giftThree) url.searchParams.set("gift_three", giftThree);
@@ -8904,9 +8909,10 @@ if (getProjectRoleInviteTokenFromUrl()) {
         />
       )}
 
-      {scene === 'project_role_invite_issue' && <ProjectRoleInvitePanel
-        client={supabaseClient} projectId={roleInviteProjectId}
-        onBack={() => setScene(roleInviteReturnScene)} />}
+      {scene === 'project_role_invite_issue' && <main className="fp-app">
+        <header className="fp-header"><button type="button" onClick={() => setScene(roleInviteReturnScene)}>← 戻る</button></header>
+        <FamilyInvitation client={supabaseClient} projectId={roleInviteProjectId} kind="collaborator"/>
+      </main>}
 
       {scene === 'support_co_manager_sharing' && supportContext && <CoManagerSharingPanel
         client={supabaseClient} projectId={supportContext.project.book_project_id}
@@ -9602,6 +9608,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
           initialBookStories={supportContext.storyRows}
           initialBookMediaByAnswerId={supportContext.mediaByAnswerId}
           mayFinalize={canFinalizeBookAsSupportRole(supportContext.project.support_role)}
+          mayPay={canPayForBookAsSupportRole(supportContext.project.support_role)}
           orderCompletedAt={bookBuilderOrderCompletedAt}
           initialStepIndex={getCheckoutReturnFromUrl().status === 'cancelled' ? 4 : bookBuilderResumeStep}
           checkoutWasCancelled={getCheckoutReturnFromUrl().status === 'cancelled'}
@@ -16061,7 +16068,8 @@ export function Scene_PrivateStorySettings({ user, projectId = null, questionSet
         <p className="text-white/86 text-lg text-narrative">{privateCount}件</p>
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-8">
-        {productionContext && <p className="text-white/65 text-sm">制作サポーターにはすべての語りが表示されます。ここでは、それ以外の共有先へ見せない語りを選びます。</p>}
+        {productionContext && <p className="text-white/65 text-sm">非公開の語りは本人が閲覧できます。制作担当者への許可は語りごとに設定できます。</p>}
+        {projectId && <BookPrivateDelegation client={supabaseClient} projectId={projectId} key={projectId + ':' + privateCount}/>}
         {loading && <p className="text-center text-white/38 text-sm py-10">読み込んでいます...</p>}
         {!loading && visibleStories.length === 0 && <p className="text-center text-white/42 text-sm py-10">設定できる語りはまだありません。</p>}
         {visibleStories.map(story => {
@@ -17260,6 +17268,7 @@ export function Scene_BookBuilder({
   onOpenStories = null,
   readOnly = false,
   mayFinalize = true,
+  mayPay = true,
   purchaseStatus = "idle",
   purchaseError = "",
   orderCompletedAt = null,
@@ -17339,7 +17348,8 @@ export function Scene_BookBuilder({
   const viewerOnly = readOnly || completedBook || (Boolean(bookProjectId) && !bookWork);
   const steps = viewerOnly
     ? ["表紙", "収録", "紙面"]
-    : ["表紙", "収録内容", "紙面確認", "オプション", "注文"];
+    : mayPay ? ["表紙", "収録内容", "紙面確認", "オプション", "注文"]
+      : ["表紙", "収録内容", "紙面確認"];
   useEffect(() => {
     if (bookWork && viewerOnly && stepIndex > 2) setStepIndex(2);
   }, [bookWork, viewerOnly, stepIndex]);
@@ -17425,7 +17435,7 @@ export function Scene_BookBuilder({
     v2AdditionalOpen, v2AdditionalCounts.standard, v2AdditionalCounts.premium]);
 
   const checkoutCommerceV2Additional = async () => {
-    if (!mayFinalize || !v2AdditionalQuote || !shippingAddressComplete || v2AdditionalBusy) return;
+    if (!mayPay || !v2AdditionalQuote || !shippingAddressComplete || v2AdditionalBusy) return;
     const checkoutWindow = prepareCheckoutWindow();
     setV2AdditionalBusy(true);
     setV2AdditionalError("");
@@ -17744,7 +17754,7 @@ export function Scene_BookBuilder({
   ]);
 
   useEffect(() => {
-    if (readOnly || (!onPurchase && !commerceV2Project) || !bookProjectId || bookWork?.confirmed_at) return undefined;
+    if (readOnly || !mayPay || (!onPurchase && !commerceV2Project) || !bookProjectId || bookWork?.confirmed_at) return undefined;
     let cancelled = false;
     const loadQuote = async () => {
       try {
@@ -17788,7 +17798,7 @@ export function Scene_BookBuilder({
     };
     loadQuote();
     return () => { cancelled = true; };
-  }, [readOnly, onPurchase, commerceV2Project, bookProjectId, bookWork?.confirmed_at,
+  }, [readOnly, mayPay, onPurchase, commerceV2Project, bookProjectId, bookWork?.confirmed_at,
     orderDiscountCode, standardExtraCopyCount, premiumCopyCount, includeGiftPackage, completionReleaseKey]);
 
   const baseBookPurchased = commerceV2Project ||
@@ -17957,7 +17967,7 @@ export function Scene_BookBuilder({
   ].every(value => String(value || "").trim());
 
   const submitBookOrder = async () => {
-    if (!shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
+    if (!mayPay || !shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
       || (commerceV2Project && !mayFinalize) || workSaving || workError || !bookWork) return;
     if (commerceV2Project) {
       if (!previewEdition || bookWork.confirmed_at || !window.confirm(
@@ -18094,6 +18104,25 @@ export function Scene_BookBuilder({
   [includedStories, bookContributions, bookTitle, bookSubtitle, bookFooterText, includeWebBookQr,
     project?.subject_name, project?.person_name, bookMediaByAnswerId, bookWork?.snapshot, questionSet]);
   const previewPages = useMemo(() => previewEdition ? buildBookPages(previewEdition) : [], [previewEdition]);
+  const completeWithoutPayment = async () => {
+    if (!commerceV2Project || !mayFinalize || mayPay || viewerOnly || !previewEdition || workSaving
+      || !window.confirm("確認した紙面でBOOKを完成確定します。よろしいですか？")) return;
+    setWorkSaving(true);
+    setCoverSettingsSaveError("");
+    try {
+      const selection = await saveSelection(includedStoryIds);
+      const { data, error } = await supabaseClient.functions.invoke("create-commerce-v2-additional-checkout", {
+        body: { action: "completion_without_payment", projectId: bookProjectId,
+          expectedRevision: selection.revision, requestKey: crypto.randomUUID() }
+      });
+      if (error || !data?.completed) throw error || new Error("BOOKを完成確定できませんでした");
+      setOrderCompleted(true);
+    } catch (error) {
+      setCoverSettingsSaveError(await getFunctionInvokeErrorMessage(error, "BOOKを完成確定できませんでした"));
+    } finally {
+      setWorkSaving(false);
+    }
+  };
   // Page count stays live in the header. Build the heavier full-page HTML only
   // while a paper preview is actually visible, then follow edits automatically.
   const previewPrintHtml = useMemo(() =>
@@ -18512,7 +18541,7 @@ export function Scene_BookBuilder({
 
         {stepIndex === 2 && (
           <div className="space-y-5">
-            {!viewerOnly && (
+            {!viewerOnly && mayPay && (
               <label className="glass-card flex gap-3 p-5 text-left cursor-pointer">
                 <input type="checkbox" checked={includeWebBookQr}
                   onChange={event => setIncludeWebBookQr(event.target.checked)} className="mt-1" />
@@ -18549,6 +18578,18 @@ export function Scene_BookBuilder({
               )}
               {draftPdfError && <p role="alert" className="mt-3 text-sm text-rose-200">{draftPdfError}</p>}
             </div>
+            {!mayPay && commerceV2Project && (orderCompleted || (!viewerOnly && mayFinalize && previewEdition)) && (
+              <div className="glass-card p-5 text-center">
+                {orderCompleted ? <p role="status">BOOKの完成を確定しました。</p> : <>
+                  <p className="text-sm leading-relaxed">追加料金なしで完成確定できます。追加の冊子やお届け先の変更は制作管理者か共同管理者にご相談ください。</p>
+                  <button type="button" className="btn-quiet mt-4 w-full rounded-full py-4"
+                    onClick={completeWithoutPayment} disabled={workSaving || Boolean(workError)}>
+                    {workSaving ? "完成を確定しています…" : "BOOKを完成確定する"}
+                  </button>
+                </>}
+                {coverSettingsSaveError && <p role="alert" className="mt-3 text-sm text-rose-200">{coverSettingsSaveError}</p>}
+              </div>
+            )}
 
             {!previewEdition ? (
               <div className="glass-card p-6 text-center">
@@ -18578,13 +18619,13 @@ export function Scene_BookBuilder({
                         校正用PDFを開く
                       </a>
                     )}
-                    {mayFinalize && <button type="button" onClick={() => setV2AdditionalOpen(value => !value)}
+                    {mayPay && <button type="button" onClick={() => setV2AdditionalOpen(value => !value)}
                       className="btn-quiet w-full rounded-full bg-white/10 py-3 text-sm text-white">
                       {v2AdditionalOpen ? "追加冊子の注文を閉じる" : "完成した作品の追加冊子を注文する"}
                     </button>}
                   </>
                 ) : null}
-                {mayFinalize && v2AdditionalOpen && bookWork?.confirmed_at && (
+                {mayPay && v2AdditionalOpen && bookWork?.confirmed_at && (
                   <div className="space-y-4 border-t border-white/10 pt-4">
                     <p className="text-sm text-white/80">追加冊子（税込・複数冊割引なし）</p>
                     {[

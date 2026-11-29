@@ -6,7 +6,7 @@ import './book-purchase-journey-preview.css';
 // TEST-only visual journey. No project, order, payment, or auth handoff is created.
 export default function BookPurchaseJourneyPreview({ person, people = [], client, onBack, onTryFree,
   livePurchase = false, checkoutProjectId = null, initialProjectId = null, onOpenProduction = null,
-  selfPersonId = null }) {
+  selfPersonId = null, subjectAddress = null }) {
   const [step, setStep] = useState(checkoutProjectId ? 'setup' : initialProjectId ? 'selection' : 'intro');
   const [selectedPerson, setSelectedPerson] = useState(person || null);
   const [selection, setSelection] = useState(null);
@@ -15,14 +15,18 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
   const [choosing, setChoosing] = useState(false);
   const [projectId, setProjectId] = useState(checkoutProjectId || initialProjectId);
   const [setupConsent, setSetupConsent] = useState(false);
+  const [joinSubject, setJoinSubject] = useState(true);
+  const [consentLink, setConsentLink] = useState('');
   const subject = selectedPerson?.display_name || '';
   const trialPersonId = selectedPerson?.id || selfPersonId;
+  const subjectLabel = subjectAddress?.(selectedPerson) || (subject ? subject + 'さん' : 'ご本人');
   const canTryFree = onTryFree && trialPersonId && trialPersonId === selfPersonId;
   const steps = { choose: '主人公を選ぶ', selection: '商品選択', review: '注文内容確認',
-    payment: '模擬決済', setup: '制作セットアップ', home: '制作ホーム' };
+    payment: '模擬決済', setup: '制作セットアップ', home: '制作ホーム', 'subject-consent': 'ご本人の確認' };
   const back = () => {
     if (step === 'intro' || (livePurchase && step === 'setup')) onBack();
-    else setStep(({ choose: 'intro', selection: person ? 'intro' : 'choose', review: 'selection', payment: 'review',
+    else setStep(({ choose: 'intro', 'subject-consent': person ? 'intro' : 'choose',
+      selection: person ? 'intro' : 'choose', review: 'selection', payment: 'review',
       setup: 'payment', home: 'setup' })[step]);
   };
   const proceed = () => {
@@ -37,10 +41,15 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
           input_person_id:item.id,
         });
         if (error) throw error;
+        if (state?.state === 'subject_consent_required') {
+          setSelectedPerson(item);
+          if (step !== 'subject-consent') { setJoinSubject(true); setConsentLink(''); }
+          else if (consentLink) setChooseError('ご本人の承諾がまだ確認できません。');
+          setStep('subject-consent');
+          return;
+        }
         if (state?.state !== 'available' && state?.state !== 'reserved') {
-          setChooseError(state?.state === 'subject_consent_required'
-            ? 'ご本人のアカウントによる同意が必要です。現在、この人物の購入は開始できません。'
-            : `${item.display_name}さんのBOOKは本棚から確認してください。`);
+          setChooseError(`${item.display_name}さんのBOOKは本棚から確認してください。`);
           return;
         }
         const { data: reservedId, error: reserveError } = await client.rpc(
@@ -65,6 +74,17 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
       setSelectedPerson(item);
       setStep('selection');
     } catch (error) { setChooseError(error.message || 'BOOKの状態を確認できませんでした。'); }
+    finally { setChoosing(false); }
+  };
+  const requestConsent = async () => {
+    setChoosing(true); setChooseError('');
+    try {
+      const { data, error } = await client.rpc('request_family_book_start', {
+        input_person: selectedPerson.id, input_join: joinSubject,
+      });
+      if (error || !data?.token) throw error || new Error('ご本人への確認リンクを作成できませんでした');
+      setConsentLink(new URL('/?app=family_place&family_invite=1#invite=' + data.token, location.origin).href);
+    } catch (error) { setChooseError(error.message); }
     finally { setChoosing(false); }
   };
   return <main className={`book-journey-preview ${step === 'review' ? 'book-journey-review' : ''}`}>
@@ -101,6 +121,28 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
       {chooseError && <p role="alert" className="book-journey-note">{chooseError}</p>}
     </section>}
 
+    {step === 'subject-consent' && <section className="book-journey-content">
+      <h1>{subjectLabel}と一緒に制作しますか？</h1>
+      <label className="fp-invite-choice">
+        <input type="checkbox" checked={joinSubject} disabled={choosing || Boolean(consentLink)}
+          onChange={event => setJoinSubject(event.target.checked)}/>
+        {subjectLabel}もご自身の端末からBOOKを制作できるようにする
+      </label>
+      <p>ご本人の承諾が済むと、購入手続きに進めます。</p>
+      {consentLink ? <>
+        <a className="book-journey-primary" href={'https://line.me/R/msg/text/?' + encodeURIComponent(consentLink)}
+          target="_blank" rel="noreferrer">LINEで送る</a>
+        <button type="button" className="book-journey-secondary" onClick={async () => {
+          try { await navigator.clipboard.writeText(consentLink); }
+          catch { setChooseError('下のリンクを選んでコピーしてください。'); }
+        }}>確認リンクをコピー</button>
+        <input readOnly aria-label="本人確認リンク" value={consentLink} onFocus={event => event.target.select()}/>
+        <button type="button" className="book-journey-primary" disabled={choosing}
+          onClick={() => choosePerson(selectedPerson)}>承諾を確認して進む</button>
+      </> : <button type="button" className="book-journey-primary" disabled={choosing}
+        onClick={requestConsent}>ご本人への確認リンクを作る</button>}
+      {chooseError && <p role="alert">{chooseError}</p>}
+    </section>}
     {step === 'selection' && <CommerceV2Purchase key="preview-selection" client={client}
       phase="selection" projectId={projectId} previewSubjectName={livePurchase ? null : subject}
       onSelectionBack={back}

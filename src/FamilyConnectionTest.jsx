@@ -10,6 +10,7 @@ import {familyApprovedHomeData} from './home/familyApprovedHomeData.js';
 import {configureSkyClient,subscribeDailySky,refreshDailySky} from './home/liveSkies.js';
 import {firstStoryGuideState, finishFirstStoryGuide, firstStoryDestination} from './home/firstStoryGuide.js';
 import VideoStoryFlow from './VideoStoryFlow.jsx';
+import { familyInvitationEntry } from './FamilyInvitation.jsx';
 
 // TEST-only adapter. Do not mount App's legacy Person/Project bootstrap here.
 export default function FamilyConnectionTest({client, onOwnStory, returnDestination, familyAppEntry = false, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
@@ -71,7 +72,8 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const reload = async selected => {
     const userId=identity.current;
     const items = await api.list();if(identity.current!==userId)return;setList(items);
-    const requested=selected || new URLSearchParams(location.search).get('family_project');
+    const requested=selected || new URLSearchParams(location.search).get('family_project')
+      || new URLSearchParams(location.search).get('book_participation');
     if (requested && items.some(i=>i.project_id===requested)) await open(requested);
     else if(items.length === 1 && items[0].role === 'subject') await open(items[0].project_id);
     else setWorkspace(null);
@@ -308,6 +310,10 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       <button onClick={()=>setScene('home')}>ホームへ</button>
     </section>}
     {home && <ApprovedHome {...approvedHomeData}
+      invitationCards={workspace.role === 'supporter' && workspace.can_invite && <section className="ah-group">
+        <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'self' })}>本人を招待</a>
+        <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'collaborator' })}>共同制作に招待</a>
+      </section>}
       supportedProjects={workspace.role==='subject'?supportedHomeProjects:[]}
       supportedActions={workspace.role==='supporter'?{record:producer,photo:producer,video:producer,questionList:true,stories:true,book:producer}:null}
       onOpenSupportedProject={openSupportedHomeProject}

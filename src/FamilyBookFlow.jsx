@@ -40,6 +40,7 @@ export default function FamilyBookFlow({workspace,session,client,onBack}) {
       : <Scene_BookBuilder key={workspace.project_id} user={session.user} bookProjectId={workspace.project_id}
           project={{...bookContext,subject_name:workspace.name}}
           questionSet={workspace.questions||[]}
+          mayPay={bookContext.may_pay_for_book !== false}
           productionContext onPurchase={purchase} onBack={onBack} adminPreviewClient={client}/>}
   </div>;
 }

@@ -12,6 +12,7 @@ import FamilyPersonPage from './FamilyPersonPage.jsx';
 import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
 import FamilyTree from './FamilyTree.jsx';
+import FamilyInvitation, { FamilyInvitationAcceptance } from './FamilyInvitation.jsx';
 import FamilyRelationshipEditor from './FamilyRelationshipEditor.jsx';
 import { familyRelationSuggestions } from './lib/familyTreeModel.js';
 import PortraitCropEditor from './PortraitCropEditor.jsx';
@@ -75,6 +76,21 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const [accessState, setAccessState] = useState('checking');
   const [verifiedUserId, setVerifiedUserId] = useState(null);
   const [familyId, setFamilyId] = useState(null);
+  const [households, setHouseholds] = useState([]);
+  const entryParams = new URLSearchParams(window.location.search);
+  const [invitationToken] = useState(() => {
+    if (publicDemo || entryParams.get('family_invite') !== '1') return '';
+    const token = new URLSearchParams(window.location.hash.slice(1)).get('invite');
+    if (/^[a-f0-9]{64}$/.test(token || '')) {
+      sessionStorage.setItem('family-invitation-link', token);
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
+    return sessionStorage.getItem('family-invitation-link') || '';
+  });
+  const showingInviteSetup = !publicDemo && entryParams.has('invite_setup');
+  const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
+  const canManageFamily = publicDemo || households.length === 0
+    || households.some(row => row.id === familyId && row.can_manage);
   const [onboarding, setOnboarding] = useState(emptyPersonDraft);
   const [birthPlace, setBirthPlace] = useState('');
   const [people, setPeople] = useState([]);
@@ -195,7 +211,13 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     // session can exist before Scene_Login mounts, so finish the same profile
     // initialization here without creating a legacy BOOK project.
     if (!publicDemo) await ensureProfileExists(currentUser);
-    const id = await ensureFamilyPlace(dataClient, currentUser,
+    const { data: groups, error: groupsError } = publicDemo ? { data: [] }
+      : await dataClient.rpc('list_family_place_households');
+    if (groupsError) throw groupsError;
+    setHouseholds(groups || []);
+    const requested = new URLSearchParams(window.location.search).get('family_group');
+    const selected = groups?.find(group => group.id === requested) || groups?.[0];
+    const id = selected?.id || await ensureFamilyPlace(dataClient, currentUser,
       currentUser.user_metadata?.display_name
         ? `${currentUser.user_metadata.display_name}さんの家族` : null);
     const [persons, links, nextRelations, nextDecisions] = await Promise.all([
@@ -307,6 +329,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     return () => { live = false; };
   }, [publicDemo, user?.id]);
   useEffect(() => {
+    if (showingInviteSetup || acceptingInvite) return;
     if (!user) {
       setVerifiedUserId(null);
       setFamilyId(null);
@@ -344,7 +367,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       if (live) { setAccessState('error'); setError(cause.message || '家族の場所を開けませんでした'); }
     });
     return () => { live = false; };
-  }, [user?.id, loadHome, publicDemo]);
+  }, [user?.id, loadHome, publicDemo, showingInviteSetup, acceptingInvite]);
   useEffect(() => {
     if (!selectedId) return;
     loadPerson(selectedId).catch(cause => setError(cause.message || '人物を開けませんでした'));
@@ -511,10 +534,17 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       const { data: project, error } = await dataClient.from('book_projects')
         .select('id,owner_user_id,subject_person_id,access_status,status')
         .eq('id', id).maybeSingle();
-      if (error || project?.owner_user_id !== user?.id ||
-        project?.subject_person_id !== selectedId || project?.status !== 'active' ||
-        !['paid','gifted','legacy'].includes(project?.access_status))
+      if (error || project?.subject_person_id !== selectedId || project?.status !== 'active' ||
+          !['paid','zero_paid','gifted','legacy'].includes(project?.access_status))
         throw new Error('購入済みのBOOKを確認できませんでした');
+      if (project.owner_user_id !== user.id) {
+        const { data: supported, error: supportError } = await dataClient.rpc('list_supported_story_projects');
+        if (supportError || !supported?.some(item => item.book_project_id === id)) {
+          throw new Error('このBOOKの制作権限を確認できませんでした');
+        }
+        opened.location.replace(new URL('/?app=1&support_project=' + encodeURIComponent(id), window.location.origin).href);
+        return;
+      }
       window.localStorage.setItem(`tateyoko:active-book-project:${user.id}`, id);
       opened.location.replace(new URL('/?app=1', window.location.origin).href);
     } catch (cause) {
@@ -1099,9 +1129,35 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         onAuthenticated={setUser}/>
     : <><Scene_Login familyPlaceLogin familyTrialSave={new URLSearchParams(window.location.search).get("return_trial") === "1"} onLogin={() =>
       dataClient.auth.getUser().then(({ data }) => setUser(data.user))} />
-      <button type="button" className="fp-demo-login-entry" onClick={() => setDemoLoginOpen(true)}>
+      {!acceptingInvite && !showingInviteSetup && <button type="button" className="fp-demo-login-entry" onClick={() => setDemoLoginOpen(true)}>
         デモアカウントで開く
-      </button></>}</div>;
+      </button>}</>}</div>;
+  if (acceptingInvite) return invitationToken
+    ? <FamilyInvitationAcceptance client={dataClient} token={invitationToken} onAccepted={result => {
+      sessionStorage.removeItem('family-invitation-link');
+      if (typeof result.start_join === 'boolean') {
+        window.location.replace('/?app=family_place&book_start_approved=1');
+        return;
+      }
+      const project = result.books?.[0];
+      if (!result.include_family && project) {
+        window.location.replace(project.role === 'subject'
+          ? '/?app=1&book_participation=' + encodeURIComponent(project.project_id)
+          : '/?app=1&support_project=' + encodeURIComponent(project.project_id));
+      } else {
+        const params = new URLSearchParams({ app: 'family_place', family_group: result.family_id,
+          person: result.person_id, tab: project ? 'books' : 'ring' });
+        window.location.replace('/?' + params);
+      }
+    }}/>
+    : <main className="fp-app fp-section"><p>元の招待リンクを開き直してください。</p></main>;
+  if (showingInviteSetup) return <main className="fp-app">
+    <header className="fp-header"><button onClick={() => window.history.length > 1
+      ? window.history.back() : window.location.assign('/app')}><ChevronLeft/>戻る</button></header>
+    <FamilyInvitation client={dataClient} familyId={entryParams.get('family_group')}
+      projectId={entryParams.get('invite_project')} initialPersonId={entryParams.get('invite_person')}
+      kind={entryParams.get('invite_setup')}/>
+  </main>;
   if (accessState === 'denied') return <main className="fp-app fp-access-message"><h1>家族の場所</h1>
     <p>このアカウントは先行利用の対象ではありません。</p>
     <button type="button" onClick={() => dataClient.auth.signOut()}>別のアカウントで開く</button></main>;
@@ -1164,6 +1220,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
           : screen === 'profile' ? leaveProfile(profileReturnToTree ? returnToTree : () => setScreen('person'))
           : addingFamily ? leaveProfile(newPersonAnchorId ? returnToTree : goHome)
           : screen === 'memory' ? setScreen('person')
+          : screen === 'family-invitation' ? setScreen(selectedId ? 'person' : 'settings')
           : screen === 'person' ? goHome() : setScreen('home')}><ChevronLeft/>{(screen === 'profile' && profileReturnToTree) || (addingFamily && newPersonAnchorId) ? '家系図に戻る' : '戻る'}</button>
       {screen === 'profile' && profileReturnToTree
         ? <button className="fp-header-person-link" onClick={() => leaveProfile(() => openPerson(person.id, 'tree'))}>
@@ -1171,16 +1228,34 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         : <span>{person?.display_name || '家族の場所'}</span>}
     </header>}
     {error && <p className="fp-error" role="alert">{error}</p>}
+    {screen === 'settings' && <section className="fp-section fp-form">
+      <h1>設定</h1>
+      {canManageFamily && <button className="fp-primary" type="button" onClick={() => {
+        setSelectedId(null); setScreen('family-invitation');
+      }}>家族の招待</button>}
+      {households.length > 1 && <label>表示する家族
+        <select value={familyId} onChange={event => window.location.assign('/?app=family_place&family_group=' + encodeURIComponent(event.target.value))}>
+          {households.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+        </select>
+      </label>}
+      <button className="fp-secondary" type="button" onClick={() => dataClient.auth.signOut()}>別のアカウントで開く</button>
+    </section>}
+    {screen === 'family-invitation' && <FamilyInvitation client={dataClient} familyId={familyId}
+      initialPersonId={selectedId === selfId ? null : selectedId}
+      kind={selectedId && selectedId !== selfId ? 'person' : 'family'}/>}
     {screen === 'home' && <FamilyHome people={people} storyCounts={homeStoryCounts}
-      onAddPerson={() => startAddPerson()} onOpenPerson={openPerson} onTree={openTree}
-      onOpenBook={publicDemo ? null : () => openBookIntroduction('home')}
+      onAddPerson={canManageFamily ? () => startAddPerson() : null} onOpenPerson={openPerson} onTree={openTree}
+      onSettings={publicDemo ? null : () => setScreen('settings')}
+      onOpenBook={publicDemo || !canManageFamily ? null : () => openBookIntroduction('home')}
       sampleBookHref={publicDemo ? `/?voice=${SAMPLE_WEB_BOOK_ID}&demo_return=1` : null}
       onSwitchAccount={publicDemo ? null : () => dataClient.auth.signOut()}/>}
+    {screen === 'home' && entryParams.get('book_start_approved') === '1' &&
+      <p className="fp-section" role="status">BOOK制作への同意を受け付けました。</p>}
     {screen === 'tree' && <FamilyTree people={people} relations={relations} selfId={selfId}
       centerId={treeCenterId || selfId || people[0]?.id} onCenter={setTreeCenterId}
-      onAdd={startAddPerson} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={(id,section) => {
+      onAdd={canManageFamily ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily ? (id,section) => {
         startProfile(people.find(item => item.id === id), true, section);
-      }} onHome={goHome} restoreScrollLeft={treeViewRef.current.centerId === treeCenterId
+      } : null} onHome={goHome} restoreScrollLeft={treeViewRef.current.centerId === treeCenterId
         ? treeViewRef.current.scrollLeft : null}
       restoreScrollTop={treeViewRef.current.centerId === treeCenterId
         ? treeViewRef.current.scrollTop : null}
@@ -1326,8 +1401,9 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       facts={familyPlaceTimeline(person,facts)} questions={personTrialQuestions} activeTab={activeTab}
       onTabChange={tab => { setTrialSavedNotice(false); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
-      onProfile={() => startProfile()}
-      onOpenBook={publicDemo ? null : openBookIntroduction}
+      onProfile={canManageFamily ? () => startProfile() : null}
+      onInvitePerson={publicDemo || !canManageFamily || person.id === selfId ? null : () => setScreen('family-invitation')}
+      onOpenBook={publicDemo || !canManageFamily ? null : openBookIntroduction}
       onTryFreeTrial={openFreeTrial}
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
@@ -1358,6 +1434,13 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       key={`${bookEntry}:${bookEntry === 'home' ? '' : person?.id || ''}`}
       person={bookEntry === 'home' ? null : person} people={people} client={dataClient}
       selfPersonId={selfId}
+      subjectAddress={target => {
+        if (!target) return null;
+        const relation = relations.find(row => row.person_a_id === target.id && row.person_b_id === selfId
+          && row.relation_type === 'parent_child');
+        return relation && target.gender === 'male' ? 'お父様'
+          : relation && target.gender === 'female' ? 'お母様' : null;
+      }}
       livePurchase={import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true'
         || import.meta.env.VITE_FAMILY_PURCHASE_TEST_MODE === 'true'} checkoutProjectId={checkoutProjectId}
       initialProjectId={consultationProjectId}

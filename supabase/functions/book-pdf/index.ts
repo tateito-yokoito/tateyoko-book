@@ -46,7 +46,62 @@ serve(async request => {
       return json(400, "Draft content is not part of the selected work");
     }
 
+    // A caller may edit the owner's draft copy, but must not invent or alter
+    // another person's reviewed contribution in a downloadable proof.
+    const requestedContributions = Array.isArray(edition.contributions) ? edition.contributions : [];
+    if (requestedContributions.length > 100) return json(400, "Too many contributions");
     const admin = createClient(supabaseUrl, serviceKey);
+    let included: any[] = [];
+    const relationshipByRequest = new Map<string, string>();
+    if (work.confirmed_at) {
+      // A confirmed edition is checked against its paid snapshot, never against
+      // later review edits or a subsequently revoked request link.
+      included = (work.snapshot?.contributions || []).map((item: any) => ({
+        id: item.id, request_id: item.request_id,
+        source_question_id: item.source_question_id,
+        prompt_snapshot: item.question, current_text: item.body,
+        responder_name: item.responder_name, photo_paths: item.photo_paths || []
+      }));
+      for (const item of work.snapshot?.contributions || [])
+        relationshipByRequest.set(item.request_id, item.relationship || "");
+    } else {
+      const { data: requestRows, error: requestError } = await admin.from("theme_memory_requests")
+        .select("id,relationship_label")
+        .eq("book_project_id", body.projectId).not("link_token_hash", "is", null);
+      if (requestError) throw requestError;
+      const requestIds = (requestRows || []).map((row: { id: string }) => row.id);
+      if (requestIds.length) {
+        const { data, error } = await admin.from("theme_memory_answer_records")
+          .select("id,request_id,source_question_id,prompt_snapshot,current_text,responder_name,photo_paths")
+          .in("request_id", requestIds).eq("publication_status", "included")
+          .not("consent_at", "is", null);
+        if (error) throw error;
+        included = data || [];
+      }
+      for (const row of requestRows || [])
+        relationshipByRequest.set(row.id, row.relationship_label || "");
+    }
+    const approved = new Map(included.map((row: any) => [row.id, row]));
+    if (requestedContributions.length !== approved.size || requestedContributions.some((item: any) => {
+      const row: any = approved.get(item.id);
+      return !row || item.responderName !== row.responder_name
+        || item.relationship !== relationshipByRequest.get(row.request_id)
+        || (item.sourceUserQuestionId || "") !== (row.source_question_id || "")
+        || item.question !== row.prompt_snapshot || item.body !== row.current_text;
+    })) return json(400, "Contributions differ from the reviewed work");
+    for (const item of requestedContributions) {
+      const row: any = approved.get(item.id);
+      item.photos = [];
+      for (const path of (row.photo_paths || []).slice(0, 10)) {
+        if (typeof path !== "string" || !path.startsWith(`${row.request_id}/`))
+          return json(400, "Invalid contribution photo");
+        const { data: signed, error } = await admin.storage.from("memory-contributions")
+          .createSignedUrl(path, 600);
+        if (error || !signed?.signedUrl) throw error || new Error("Photo signing failed");
+        item.photos.push({ url: signed.signedUrl });
+      }
+    }
+
     // Browser previews can stay open longer than their signed Storage URLs.
     // Authorize each photo against this work, then sign it again immediately
     // before rendering. Never trust a client-supplied URL as proof of access.

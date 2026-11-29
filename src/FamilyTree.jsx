@@ -36,7 +36,7 @@ function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center =
       {label && <small>{label}</small>}
       <span className="ft-avatar-ring"><FamilyAvatar person={person}/></span>
     </button>
-    {center && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
+    {center && onEditProfile && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
       aria-label={`${person.display_name}さんの編集先を選ぶ`} title="編集先を選ぶ"><Pencil/></button>}
     {center && <button type="button" className="ft-page-open" onClick={() => onOpenPage(person.id)}
       aria-label={`${person.display_name}さんの個人ページを開く`} title="個人ページを開く"><BookOpen/></button>}
@@ -207,7 +207,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <h1>家系図</h1><span/></header>
     {!center ? <section className="ft-empty"><Users/><h2>家族を一人ずつ、ここから</h2>
       <p>最初に自分を登録すると、家族のつながりを広げられます。</p>
-      <button type="button" className="ft-primary" onClick={() => onAdd(null, 'self')}>自分を登録する</button>
+      {onAdd && <button type="button" className="ft-primary" onClick={() => onAdd(null, 'self')}>自分を登録する</button>}
     </section> : <>
       <div className="ft-context"><span>{viewMode === 'whole' ? '登録した家族全員を表示' : `${center.display_name}さんを中心に表示`}</span>
         {selfId && centerId !== selfId && viewMode === 'focus' && <button type="button" onClick={() => onCenter(selfId)}><RotateCcw/>自分を中心に戻る</button>}</div>
@@ -229,7 +229,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         }}>画面に合わせる</button>}
         </div>
       </div>
-      {viewMode === 'focus' && <div className="ft-graph-actions">
+      {viewMode === 'focus' && onAdd && <div className="ft-graph-actions">
         <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
           onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}>
           <Plus aria-hidden="true"/><span>家族を追加</span>
@@ -250,7 +250,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
             {plan.nodes.map(node=><div className="ft-full-node" data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
               <PersonNode item={node.person} center={viewMode==='focus' && node.person.id===centerId}
                 label={viewMode==='focus'?labels.get(node.person.id):node.person.id===selfId?'自分':''}
-                onCenter={selectPerson} onEditProfile={setEditTargetId} onOpenPage={onOpenPerson}/>
+                onCenter={selectPerson} onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={onOpenPerson}/>
             </div>)}
           </div>
         </div>

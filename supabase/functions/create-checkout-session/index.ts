@@ -335,6 +335,11 @@ serve(async request => {
     }
     if (orderType === "self") {
       if (!projectId) return json({ success: false, error: "物語が見つかりません" }, 400);
+      const {data: completionOnly, error: roleError} = await admin.rpc('book_completion_supporter_only', {
+        input_project_id: projectId, input_actor_id: authData.user.id,
+      });
+      if (roleError) throw roleError;
+      if (completionOnly) return json({ success: false, error: "追加決済は制作管理者か共同管理者が行ってください" }, 403);
       const result = await admin.from("book_projects")
         .select("id, owner_user_id, access_status, product_code, purchased_edition_v2, premium_hardcover_status, premium_hardcover_purchased_at")
         .eq("id", projectId).maybeSingle();

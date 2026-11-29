@@ -40,13 +40,17 @@ serve(async (request) => {
   if (request.method !== "POST") return json({ success: false, error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SERVICE_ROLE_KEY");
-  const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-  if (!url || !key || !stripeKey) return json({ success: false, error: "決済の準備が完了していません" }, 503);
+  const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") || "";
+  if (!url || !key) return json({ success: false, error: "制作の準備が完了していません" }, 503);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return json({ success: false, error: "操作が正しくありません" }, 400);
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   try {
-    requireCommerceV2CheckoutEnabled();
-    requireStripeEnvironment(stripeKey);
-    requireCheckoutEnabled();
+    if (body.action !== "completion_without_payment") {
+      requireCommerceV2CheckoutEnabled();
+      requireStripeEnvironment(stripeKey);
+      requireCheckoutEnabled();
+    }
     const { error } = await admin.rpc("require_commerce_mode", { input_mode: commerceMode() });
     if (error) throw error;
   } catch {
@@ -58,8 +62,22 @@ serve(async (request) => {
   if (authError || !auth.user) return json({ success: false, error: "ログインが必要です" }, 401);
 
   try {
-    const body = await request.json();
     const projectId = String(body.projectId || "");
+    if (body.action === "completion_without_payment") {
+      const requestKey = String(body.requestKey || "");
+      if (!uuid.test(projectId) || !uuid.test(requestKey)
+        || !Number.isInteger(body.expectedRevision) || body.expectedRevision < 0) {
+        return json({ success: false, error: "収録内容を確認してください" }, 400);
+      }
+      const { data: orderId, error } = await admin.rpc("complete_book_without_additional_payment", {
+        input_project_id: projectId, input_actor_id: auth.user.id,
+        input_expected_revision: body.expectedRevision, input_request_key: requestKey,
+        input_commerce_mode: commerceMode(),
+      });
+      if (error) return json({ success: false, error: error.message }, error.code === '42501' ? 403 : 409);
+      kickBookProduction(url, key, orderId);
+      return json({ success: true, completed: true, orderId });
+    }
     if (body.action === "completion_release") {
       if (!uuid.test(projectId)) return json({ success: false, error: "作品を確認できません" }, 400);
       const { data: pending, error: pendingError } = await admin.from("commerce_orders")

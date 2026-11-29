@@ -31,3 +31,29 @@
 .fp-demo-login [role=alert]{margin:0;color:#8a2e22}
 .fp-demo-login-back,.fp-demo-login-entry{display:block;margin:24px auto;padding:10px 16px;border:1px solid #96ab6b;border-radius:999px;background:#fffdf2;color:#385d23;font:inherit}
 .fp-memory-editor .fp-memory-preview{display:block;width:100%;max-height:340px;object-fit:contain;border-radius:12px;background:#eee9db}
+
+.fp-invite-choice {
+  display: flex !important;
+  align-items: flex-start;
+  gap: .65rem;
+}
+.fp-invite-choice input[type='checkbox'],
+.fp-invite-choice input[type='radio'] {
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: .2rem 0 0;
+  accent-color: #526e33;
+}
+.fp-invite-choice small {
+  display: block;
+  margin-top: .25rem;
+}
+.fp-invite-book {
+  display: grid;
+  gap: .55rem;
+  padding: .75rem;
+  border: 1px solid #d4dcce;
+  border-radius: .65rem;
+  min-width: 0;
+}

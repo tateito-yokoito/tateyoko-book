@@ -53,7 +53,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
   trialSavedNotice = false,
   facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile,
   onOpenStory, onTryFreeTrial = null, onAddFact, onRetryBooks, supabaseClient, busy = false,
-  backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null,
+  backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
   ringPreviewContent = null, ringStories = null, ringCanEdit = false,
   onSaveRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
   onLoadRingListPhotos = null,
@@ -72,7 +72,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
   const timeline = [...facts];
   const age = currentPersonAge(person);
   const purchasedProject = visibleBookProjects.find(project =>
-    ['paid','gifted','legacy'].includes(project.access_status));
+    ['paid','zero_paid','gifted','legacy'].includes(project.access_status));
   const resume = purchasedProject && onResumeBook
     ? () => onResumeBook(purchasedProject.id) : null;
   return <main className={`fp-person-page${ringDetailOpen && activeTab === 'ring' ? ' fp-person-page-detail' : ''}`}>
@@ -92,8 +92,11 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
           {person.death_year ? `・${person.death_year}年逝去` : ''}</p>}
         {person.notes && <p className="fp-person-bio">{person.notes}</p>}
       </div>
-      <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="プロフィールを見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>
+      {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="プロフィールを見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
     </section>
+    {onInvitePerson && <div className="fp-book-preview-entry">
+      <button type="button" onClick={onInvitePerson}>本人を招待<ChevronRight aria-hidden="true"/></button>
+    </div>}
     {booksStatus === 'ready' && books.length > 1 && <div className="fp-book-preview-entry">
       <button type="button" onClick={() => onTabChange('books')}>本棚でBOOKを選ぶ<ChevronRight aria-hidden="true"/></button>
     </div>}

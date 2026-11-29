@@ -4,12 +4,14 @@ import FamilyAvatar from './FamilyAvatar.jsx';
 import './family-place-home.css';
 
 /** The same home is used by the authenticated app and its isolated visual review. */
-export default function FamilyHome({ people = [], storyCounts = {}, onAddPerson, onOpenPerson, onTree, onOpenBook, onSwitchAccount, sampleBookHref = null }) {
+export default function FamilyHome({ people = [], storyCounts = {}, onAddPerson, onOpenPerson, onTree, onOpenBook, onSwitchAccount, onSettings, sampleBookHref = null }) {
   const hasStories = people.some(person => Number(storyCounts[person.id]) > 0);
   return <div className="fp-home-shell">
     <header className="fp-home-header">
       <span className="fp-home-brand"><Home aria-hidden="true"/>縦糸∞横糸</span>
-      <span className="fp-home-header-icons" aria-hidden="true"><Bell/><Settings/></span>
+      <span className="fp-home-header-icons"><Bell aria-hidden="true"/>{onSettings
+        ? <button type="button" aria-label="設定" onClick={onSettings}><Settings aria-hidden="true"/></button>
+        : <Settings aria-hidden="true"/>}</span>
     </header>
     <main className="fp-home-main">
       <section className="fp-home-hero" aria-label="家族のチカラは、人生を照らす。">
@@ -28,7 +30,7 @@ export default function FamilyHome({ people = [], storyCounts = {}, onAddPerson,
         {sampleBookHref && <a className="fp-home-book-link fp-home-sample-book" href={sampleBookHref}>
           完成BOOKのサンプルを見る<span>紡木 誠さんの人生の物語</span><ChevronRight aria-hidden="true"/>
         </a>}
-        <button type="button" className="fp-home-primary" onClick={onAddPerson}><Plus aria-hidden="true"/>自分・家族を登録する</button>
+        {onAddPerson && <button type="button" className="fp-home-primary" onClick={onAddPerson}><Plus aria-hidden="true"/>自分・家族を登録する</button>}
         <div className="fp-home-shortcuts" aria-label="家族の機能">
           <button type="button" onClick={onTree}><Network aria-hidden="true"/><strong>家系図</strong></button>
           <div><BookOpen aria-hidden="true"/><strong>家族年表</strong></div>
