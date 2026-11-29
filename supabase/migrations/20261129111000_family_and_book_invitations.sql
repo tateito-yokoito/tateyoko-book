@@ -118,7 +118,6 @@ begin
         where l.user_id=b.owner_user_id and l.role='self' and p.family_id=b.family_id order by l.created_at,l.id limit 1)
     ) order by b.created_at,b.id),'[]'::jsonb)
     from public.book_projects b where b.family_id=household.id
-      and (family_manager or b.id=input_project)
       and family_private.can_invite_to_book(b.id,actor)));
 end;
 $$;
