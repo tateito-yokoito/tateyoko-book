@@ -20,22 +20,6 @@
   padding-block: 8px;
 }
 
-.hp-family-power-wordmark {
-  display: block;
-  width: 176px;
-  aspect-ratio: 298 / 49;
-  overflow: hidden;
-  mix-blend-mode: multiply;
-}
-
-.landing-site .hp-family-power-wordmark img {
-  /* The supplied artwork has a white border around the visible lockup. */
-  width: 121.48%;
-  max-width: none;
-  height: auto;
-  transform: translate(-7.73%, -25%);
-}
-
 .hp-family-power-brand p {
   font: 500 .875rem/1.4 "Noto Sans JP", sans-serif;
   color: #303830;
@@ -242,10 +226,6 @@
     max-height: 68dvh;
     overflow-y: auto;
     padding-block: 8px;
-  }
-
-  .hp-family-power-wordmark {
-    width: 152px;
   }
 
   .hp-family-power {

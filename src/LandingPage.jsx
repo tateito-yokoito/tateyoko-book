@@ -9,7 +9,8 @@ import StoryIntro from './landing/StoryIntro.jsx';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
 import { startHpAnalytics } from './lib/hpAnalytics.js';
 import { publicPurchaseHref, publicPurchaseLabel, publicPurchaseNote } from './lib/publicPurchaseCta.js';
-import FamilyPowerHero, { FamilyPowerWordmark } from './landing/FamilyPowerHero.jsx';
+import FamilyPowerHero from './landing/FamilyPowerHero.jsx';
+import HpWordmark from './HpWordmark.jsx';
 
 // Both HP entrances share the family app's existing Supabase/BOOK identity.
 // The family-app allowlist continues to decide who can open the app.
@@ -184,7 +185,7 @@ export default function LandingPage({ reviewOnly = false }) {
     </div>}
     <header className="hp-header hp-family-power-header">
       <div className="hp-family-power-brand">
-        <a href="#top"><FamilyPowerWordmark /></a>
+        <a href="#top"><HpWordmark /></a>
         <p>{PRODUCT_DESCRIPTION}</p>
       </div>
       <div className="hp-header-actions">
@@ -372,7 +373,7 @@ export default function LandingPage({ reviewOnly = false }) {
       </section>
       <section className="hp-final hp-dark hp-section"><div className="hp-shell"><img src="/brand-logo-symbol.svg" alt="" width="52" height="52" /><h2>まずは、三つだけ。</h2><p>幼い頃のことを、<br />少し話してみませんか。</p><TrialLink reviewOnly={reviewOnly} /><p className="hp-note">約10分・カード登録不要・自動課金なし。</p></div></section>
     </main>
-    <footer className="hp-footer hp-shell"><a href="#top"><FamilyPowerWordmark /></a><div><a className="hp-company-footer-link" href={COMPANY_SITE}>運営会社</a><a href="/contact/?source=hp">お問い合わせ</a><button onClick={() => setPanel("privacy")}>プライバシー</button><button onClick={() => setPanel("commerce")}>特定商取引法に基づく表記</button></div><p>© たて糸 ∞ よこ糸</p></footer>
+    <footer className="hp-footer hp-shell"><a href="#top"><HpWordmark /></a><div><a className="hp-company-footer-link" href={COMPANY_SITE}>運営会社</a><a href="/contact/?source=hp">お問い合わせ</a><button onClick={() => setPanel("privacy")}>プライバシー</button><button onClick={() => setPanel("commerce")}>特定商取引法に基づく表記</button></div><p>© たて糸 ∞ よこ糸</p></footer>
     {panel && <InformationDialog reviewOnly={reviewOnly} panel={panel} close={() => setPanel(null)} />}
     {monitorApplicationOpen && <MonitorApplicationDialog reviewOnly={reviewOnly} close={() => setMonitorApplicationOpen(false)} />}
     {zoomedProduct && <ProductImageDialog product={zoomedProduct} close={() => setZoomedProduct(null)} />}
