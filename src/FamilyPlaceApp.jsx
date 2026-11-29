@@ -1,6 +1,6 @@
 import { BirthDateFields, LifeDateFields, YearSelect } from './PersonDateFields.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerReview, AnswerSaveStatus } from './AnswerInputUI.jsx';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
@@ -33,6 +33,7 @@ import './family-place.css';
 import { preparePortraitSource } from './lib/portraitSource.js';
 import PersonGenderField from './PersonGenderField.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
+import { isPersonDeceased } from './lib/personAge.js';
 import { publicDemoClient, publicDemoUser, publicDemoSessionId, publicDemoMemories,
   savePublicDemoMemory } from './lib/familyPlacePublicDemo.js';
 
@@ -42,7 +43,8 @@ const BookPurchaseJourney = React.lazy(() => import('./BookPurchaseJourneyPrevie
 const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.jsx'));
 
 const emptyPersonDraft = () => ({ family_name: '', given_name: '', family_name_kana: '', given_name_kana: '',
-  maiden_name: '', maiden_name_kana: '', birth_year: '', birth_month: '', birth_day: '', gender: '' });
+  maiden_name: '', maiden_name_kana: '', birth_year: '', birth_month: '', birth_day: '', gender: '',
+  is_deceased: false });
 
 function EventDateFields({ value, onChange }) {
   const year = Number(value.event_year) || 2000;
@@ -207,6 +209,11 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     return () => window.removeEventListener('beforeunload', protectProfile);
   }, [editingProfile, busy]);
   useEffect(() => () => clearTimeout(profileSaveTimer.current), []);
+  useEffect(() => {
+    if (profileSaveStatus !== 'saved') return;
+    const timer = setTimeout(() => setProfileSaveStatus(current => current === 'saved' ? 'idle' : current), 2400);
+    return () => clearTimeout(timer);
+  }, [profileSaveStatus]);
   useEffect(() => () => { if (memoryPhotoPreview) URL.revokeObjectURL(memoryPhotoPreview); }, [memoryPhotoPreview]);
   useEffect(() => () => { portraitUrlsRef.current.forEach(url => URL.revokeObjectURL(url)); }, []);
 
@@ -732,6 +739,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     beginProfile({ ...personNameParts(target), family_name_kana: target.family_name_kana || '',
       given_name_kana: target.given_name_kana || '', birth_year: target.birth_year || '',
       birth_month: target.birth_month || '', birth_day: target.birth_day || '',
+      is_deceased: isPersonDeceased(target),
       death_year: target.death_year || '', death_month: target.death_month || '',
       death_day: target.death_day || '', maiden_name: target.maiden_name || '',
       maiden_name_kana: target.maiden_name_kana || '',
@@ -786,7 +794,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         profilePersonId.current = id;
         link.savedSpouseEndReason = endReason;
         newProfileNeedsReload.current = true;
-        savedProfile.current = { ...fields, death_year: '', death_month: '', death_day: '', notes: '' };
+        savedProfile.current = { ...fields, is_deceased: false, death_year: '', death_month: '', death_day: '', notes: '' };
       }
       const personId = profilePersonId.current;
       if (newProfileNeedsReload.current) {
@@ -1306,6 +1314,17 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       suggestions={relationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
     {editingProfile && <main className="fp-section"><h1>{addingFamily ? '家族を登録する' : 'プロフィール'}</h1>
+      {canEnterFamilyProfile && <div className="fp-profile-save" data-status={profileSaveStatus}>
+        <span role="status">
+          {['idle', 'saved'].includes(profileSaveStatus) && <Check aria-hidden="true"/>}
+          {{
+            idle: addingFamily && !profilePersonId.current ? '姓か名を入力すると自動保存されます' : '変更は自動保存されます',
+            pending: '保存中…', saving: '保存中…', saved: '保存しました',
+            invalid: '姓または名を入力してください', failed: '保存できませんでした',
+          }[profileSaveStatus]}
+        </span>
+        {profileSaveStatus === 'failed' && <button type="button" onClick={persistProfile}>再試行</button>}
+      </div>}
       {addingFamily && <div className="fp-form">
         {!newIsSelf && selfId && !newPersonAnchorId && <label>自分との関係（任意）<select
           disabled={Boolean(profilePersonId.current) || profileSaveStatus === 'saving'}
@@ -1402,14 +1421,6 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         <LifeDateFields value={profile || emptyPersonDraft()} onChange={editProfileFields}/>
         <label>人物紹介（任意）<textarea value={profile?.notes || ''}
           onChange={event => editProfileFields({ ...profile, notes: event.target.value })}/></label>
-        <p className="fp-note" role="status">{{
-          idle: addingFamily ? '姓か名を入力すると、家族とプロフィールが自動で保存されます。' : '入力した内容は自動で保存されます。',
-          pending: '保存待ち…', saving: '保存中…', saved: '保存しました。',
-          invalid: '姓または名を入力してください。',
-          failed: 'プロフィールを保存できませんでした。',
-        }[profileSaveStatus]}</p>
-        {profileSaveStatus === 'failed' && <button type="button" className="fp-outline"
-          onClick={persistProfile}>自動保存を再試行する</button>}
       </form>}
       {!addingFamily && person && <>
       <FamilyRelationshipEditor person={person} people={people} relations={relations}

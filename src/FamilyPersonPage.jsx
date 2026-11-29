@@ -4,7 +4,7 @@ import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { publicationCoverImageUrl } from './WebBookCover.jsx';
-import { currentPersonAge, personDateCaption } from './lib/personAge.js';
+import { personLifeCaption, personDateCaption } from './lib/personAge.js';
 import './family-person-page.css';
 
 const hasAnswer = row => Boolean(row.body || row.transcript_raw || row.media_count);
@@ -70,7 +70,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
     publishedChapters.get(title).push(item);
   }
   const timeline = [...facts];
-  const age = currentPersonAge(person);
+  const { age, status } = personLifeCaption(person);
   const birthDate = personDateCaption(person, 'birth', 'long');
   const deathDate = personDateCaption(person, 'death', 'long');
   const purchasedProject = visibleBookProjects.find(project =>
@@ -88,7 +88,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
       </div>
       <div className="fp-person-intro-copy">
         <div className="fp-person-name-line"><h1>{person.display_name}</h1>
-          {age !== null && <span className="fp-person-age">{age}歳</span>}</div>
+          {(age || status) && <span className="fp-person-age">{age || status}</span>}</div>
         {(birthDate || deathDate) && <p className="fp-person-dates">
           {birthDate ? `${birthDate} 生まれ` : '生年未登録'}
           {deathDate ? `・${deathDate} 逝去` : ''}</p>}

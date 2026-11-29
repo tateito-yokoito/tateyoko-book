@@ -11,7 +11,7 @@ export async function ensureFamilyPlace(client, user, label) {
 
 export async function familyPlacePeople(client, familyId) {
   const { data, error } = await client.from('persons')
-    .select('id,family_id,display_name,family_name,given_name,family_name_kana,given_name_kana,birth_year,birth_month,birth_day,death_year,death_month,death_day,gender,notes,maiden_name,maiden_name_kana,portrait_storage_path,portrait_source_storage_path,created_at')
+    .select('id,family_id,display_name,family_name,given_name,family_name_kana,given_name_kana,birth_year,birth_month,birth_day,is_deceased,death_year,death_month,death_day,gender,notes,maiden_name,maiden_name_kana,portrait_storage_path,portrait_source_storage_path,created_at')
     .eq('family_id', familyId).order('created_at');
   if (error) throw error;
   return data || [];
@@ -85,6 +85,7 @@ function familyPlaceProfileFields(fields) {
     birth_year: fields.birth_year ? Number(fields.birth_year) : null,
     birth_month: fields.birth_month ? Number(fields.birth_month) : null,
     birth_day: fields.birth_day ? Number(fields.birth_day) : null,
+    is_deceased: fields.is_deceased === true,
     death_year: fields.death_year ? Number(fields.death_year) : null,
     death_month: fields.death_month ? Number(fields.death_month) : null,
     death_day: fields.death_day ? Number(fields.death_day) : null,
@@ -106,7 +107,7 @@ export async function updateFamilyPlacePerson(client, personId, fields,
     for (const group of [
       ['family_name', 'given_name', 'display_name'],
       ['birth_year', 'birth_month', 'birth_day'],
-      ['death_year', 'death_month', 'death_day'],
+      ['is_deceased', 'death_year', 'death_month', 'death_day'],
     ]) {
       if (group.some(key => changed.has(key))) group.forEach(key => changed.add(key));
     }

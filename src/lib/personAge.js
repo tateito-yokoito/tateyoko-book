@@ -4,6 +4,7 @@ const tokyoDate = new Intl.DateTimeFormat('en-US', {
 const japaneseEra = new Intl.DateTimeFormat('ja-JP-u-ca-japanese', {
   timeZone: 'UTC', era: 'long', year: 'numeric',
 });
+export const japaneseInputEras = { 令和:2019, 平成:1989, 昭和:1926, 大正:1912, 明治:1868 };
 
 function dateParts(person, prefix) {
   return {
@@ -37,12 +38,25 @@ export function personDateCaption(person, prefix, style = 'compact') {
     : `${year}年${month ? `${month}月` : ''}${day ? `${day}日` : ''}`;
 }
 
-export function yearWithEra(year) {
+export function yearWithEra(year, month = 0, day = 0) {
   if (!Number.isInteger(year) || year < 1 || year > 9999) return '';
-  const firstEra = japaneseEra.format(calendarDate(year, 1, 1));
-  const lastEra = japaneseEra.format(calendarDate(year, 12, 31));
-  const era = firstEra === lastEra ? firstEra : `${firstEra}・${lastEra}`;
-  return `${year}年/${era}`;
+  return `${year}年/${japaneseYearLabels(year,month,day).join('・')}`;
+}
+
+// Partial dates can cover two eras. Use the first and last possible days.
+export function japaneseYearLabels(year, month = 0, day = 0) {
+  const first = japaneseEra.format(calendarDate(year, month || 1, day || 1));
+  if (day) return [first];
+  const last = japaneseEra.format(calendarDate(year, (month || 12) + 1, 0));
+  return first === last ? [first] : [first,last];
+}
+
+export function yearFromJapaneseEra(era, eraYear, latestYear) {
+  if (!Object.hasOwn(japaneseInputEras, era) || !Number.isInteger(eraYear) || eraYear < 1) return null;
+  const year = japaneseInputEras[era] + eraYear - 1;
+  if (year > latestYear) return null;
+  const label = `${era}${eraYear === 1 ? '元' : eraYear}年`;
+  return japaneseYearLabels(year).includes(label) ? year : null;
 }
 
 function ageAtDate(birth, asOf) {
@@ -52,9 +66,13 @@ function ageAtDate(birth, asOf) {
   return age >= 0 ? age : null;
 }
 
+export function isPersonDeceased(person) {
+  return person?.is_deceased === true || Boolean(person?.death_year);
+}
+
 export function currentPersonAge(person, now = new Date()) {
   const birth = dateParts(person, 'birth');
-  if (person?.death_year || !isCalendarDate(birth)) return null;
+  if (isPersonDeceased(person) || !isCalendarDate(birth)) return null;
   const today = Object.fromEntries(tokyoDate.formatToParts(now)
     .filter(part => ['year','month','day'].includes(part.type))
     .map(part => [part.type, Number(part.value)]));
@@ -75,11 +93,13 @@ function ageAtDeath(person) {
 }
 
 export function personLifeCaption(person, now = new Date()) {
-  const deceased = Boolean(person?.death_year);
-  const years = deceased ? ageAtDeath(person) : currentPersonAge(person, now);
+  const deceased = isPersonDeceased(person);
+  const death = personDateCaption(person, 'death');
+  const years = deceased ? (death ? ageAtDeath(person) : null) : currentPersonAge(person, now);
   return {
     birth: personDateCaption(person, 'birth'),
-    death: personDateCaption(person, 'death'),
+    death,
     age: years === null ? '' : `${deceased ? '享年' : ''}${years}歳`,
+    status: deceased && !death ? '故人' : '',
   };
 }

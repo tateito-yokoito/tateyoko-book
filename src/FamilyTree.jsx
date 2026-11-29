@@ -41,16 +41,17 @@ function PersonLifeDates({ birth, death, id }) {
 function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center = false }) {
   const person = item.person || item;
   const caption = personLifeCaption(person);
+  const ageOrStatus = caption.age || caption.status;
   const dateId = useId();
   const metaId = useId();
-  const description = [caption.birth || caption.death ? dateId : '', caption.age || label ? metaId : ''].filter(Boolean);
+  const description = [caption.birth || caption.death ? dateId : '', ageOrStatus || label ? metaId : ''].filter(Boolean);
   return <div className={`ft-node ${center ? 'is-center' : ''}`} data-person-id={person.id}>
     <button type="button" className="ft-node-main" onClick={() => onCenter(person.id)}
       aria-label={`${person.display_name}さんを中心にする`} aria-describedby={description.join(' ') || undefined}>
       <strong className="ft-person-name">{person.display_name}</strong>
       <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
-      {(caption.age || label) && <span className="ft-node-meta" id={metaId}>
-        {caption.age && <span>{caption.age}</span>}
+      {(ageOrStatus || label) && <span className="ft-node-meta" id={metaId}>
+        {ageOrStatus && <span>{ageOrStatus}</span>}
         {label && <small>{label}</small>}
       </span>}
       <span className="ft-avatar-ring"><FamilyAvatar person={person}/></span>
@@ -298,12 +299,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px', width:whole.width, height:whole.height, transform:'translate(-50%, -50%) scale(var(--ft-paper-scale,var(--ft-paper-default)))' }}>
           <TreeConnections plan={whole}/>
           {whole.nodes.map(node => {
-            const { birth, death, age } = personLifeCaption(node.person);
+            const { birth, death, age, status } = personLifeCaption(node.person);
             return <div className="ft-print-person" data-direct-parent={node.directParentStem || undefined} key={node.person.id}
               style={{ left:node.x, top:node.y }}>
               <strong>{node.person.display_name}</strong>
               <PersonLifeDates birth={birth} death={death}/>
-              {age && <span className="ft-node-meta">{age}</span>}
+              {(age || status) && <span className="ft-node-meta">{age || status}</span>}
               <span className="ft-print-avatar"><FamilyAvatar person={node.person}/></span>
             </div>;
           })}
