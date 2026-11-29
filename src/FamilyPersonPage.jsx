@@ -91,7 +91,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
       {ringDetailOpen && activeTab === 'ring' ? <span className="fp-person-compact-identity"><span className="fp-person-compact-avatar"><FamilyAvatar person={person}/></span><strong>{person.display_name}</strong></span> : <strong>人物ページ</strong>}<span aria-hidden="true"/>
     </header>
     <section className="fp-person-intro">
-      <div className="fp-person-portrait" aria-label={person.portrait_url ? undefined : 'プロフィール写真未登録'}>
+      <div className="fp-person-portrait" aria-label={person.portrait_url ? undefined : '人物写真未登録'}>
         <FamilyAvatar person={person}/>
       </div>
       <div className="fp-person-intro-copy">
@@ -102,7 +102,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
           {deathDate ? `・${deathDate} 逝去` : ''}</p>}
         {person.notes && <p className="fp-person-bio">{person.notes}</p>}
       </div>
-      {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="プロフィールを見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
+      {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="本人情報を見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
     </section>
     {onInvitePerson && <div className="fp-book-preview-entry">
       <button type="button" onClick={onInvitePerson}>本人を招待<ChevronRight aria-hidden="true"/></button>

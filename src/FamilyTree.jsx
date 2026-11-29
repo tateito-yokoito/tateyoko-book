@@ -342,7 +342,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="編集する内容を選ぶ">
         <h2>編集する内容を選ぶ</h2>
         <button type="button" onClick={() => { const id=editTargetId; setEditTargetId(null); onEditProfile(id,'profile'); }}>
-          プロフィール<ChevronRight/></button>
+          本人情報<ChevronRight/></button>
         <button type="button" onClick={() => { const id=editTargetId; setEditTargetId(null); onEditProfile(id,'relations'); }}>
           家族関係<ChevronRight/></button>
         <button type="button" className="ft-edit-choice-close" onClick={() => setEditTargetId(null)}>閉じる</button>

@@ -904,7 +904,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     const uploadedPaths = [];
     let committed = false;
     try {
-      if (!await persistProfile() || !profilePersonId.current) throw new Error('プロフィールが未保存です');
+      if (!await persistProfile() || !profilePersonId.current) throw new Error('本人情報が未保存です');
       const personId = profilePersonId.current;
       let sourcePath = person?.portrait_source_storage_path || person?.portrait_storage_path || null;
       if (portraitCandidateIsNew) {
@@ -1399,18 +1399,21 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         treeViewRef.current.centerId = treeCenterId; }}
       suggestions={relationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
-    {editingProfile && <main className="fp-section"><h1>{addingFamily ? '家族を登録する' : 'プロフィール'}</h1>
-      {canEnterFamilyProfile && <div className="fp-profile-save" data-status={profileSaveStatus}>
-        <span role="status">
-          {['idle', 'saved'].includes(profileSaveStatus) && <Check aria-hidden="true"/>}
-          {{
-            idle: addingFamily && !profilePersonId.current ? '姓か名を入力すると自動保存されます' : '変更は自動保存されます',
-            pending: '保存中…', saving: '保存中…', saved: '保存しました',
-            invalid: '姓または名を入力してください', failed: '保存できませんでした',
-          }[profileSaveStatus]}
-        </span>
-        {profileSaveStatus === 'failed' && <button type="button" onClick={persistProfile}>再試行</button>}
-      </div>}
+    {editingProfile && <main className="fp-section">
+      <header className={addingFamily ? undefined : 'fp-profile-title-row'}>
+        <h1>{addingFamily ? '家族を登録する' : '本人情報'}</h1>
+        {canEnterFamilyProfile && <div className="fp-profile-save" data-status={profileSaveStatus}>
+          <span role="status">
+            {['idle', 'saved'].includes(profileSaveStatus) && <Check aria-hidden="true"/>}
+            {{
+              idle: addingFamily && !profilePersonId.current ? '姓か名を入力すると自動保存されます' : '変更は自動保存されます',
+              pending: '保存中…', saving: '保存中…', saved: '保存しました',
+              invalid: '姓または名を入力してください', failed: '保存できませんでした',
+            }[profileSaveStatus]}
+          </span>
+          {profileSaveStatus === 'failed' && <button type="button" onClick={persistProfile}>再試行</button>}
+        </div>}
+      </header>
       {addingFamily && <div className="fp-form">
         {!newIsSelf && selfId && !newPersonAnchorId && <label>自分との関係（任意）<select
           disabled={Boolean(profilePersonId.current) || profileSaveStatus === 'saving'}
@@ -1472,11 +1475,11 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       {canEnterFamilyProfile && <form className="fp-form" onSubmit={event => { event.preventDefault(); if (!composingProfile.current) void persistProfile(); }}
         onCompositionStart={() => { composingProfile.current = true; clearTimeout(profileSaveTimer.current); }}
         onCompositionEnd={() => { composingProfile.current = false; scheduleProfileSave(); }}>
-        <div className="fp-profile-photo"><span>プロフィール画像（任意）</span>
+        <div className="fp-profile-photo"><span>人物写真（任意）</span>
           <div className="fp-profile-photo-controls">
             <span className="fp-profile-photo-picker">
             {person?.portrait_url ? <img
-              src={person.portrait_url} alt="選択中のプロフィール画像"/>
+              src={person.portrait_url} alt="選択中の人物写真"/>
               : <span className="fp-profile-photo-empty" aria-hidden="true">写真</span>}
             </span>
             <div className="fp-profile-photo-actions">
