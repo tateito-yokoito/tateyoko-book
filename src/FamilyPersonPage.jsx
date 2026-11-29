@@ -52,6 +52,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false,
   visibleBookProjects = [], projectsStatus = 'ready',
+  reprintNotice, onReprintBook,
   accountBookStarted = null,
   trialSavedNotice = false,
   facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile,
@@ -83,8 +84,10 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
   const deathDate = personDateCaption(person, 'death', 'long');
   const purchasedProject = visibleBookProjects.find(project =>
     ['paid','zero_paid','gifted','legacy'].includes(project.access_status));
-  const resume = purchasedProject && onResumeBook
-    ? () => onResumeBook(purchasedProject.id) : null;
+  const producingProject = visibleBookProjects.find(project => project.productionPhase === 'producing');
+  const confirmedProject = visibleBookProjects.find(project => project.productionPhase === 'confirmed');
+  const resume = producingProject && onResumeBook
+    ? () => onResumeBook(producingProject.id) : null;
   return <main className={`fp-person-page${ringDetailOpen && activeTab === 'ring' ? ' fp-person-page-detail' : ''}`}>
     <header className="fp-person-topbar">
       <button type="button" onClick={onBack} aria-label={`${backLabel}へ戻る`}><ChevronLeft/><span>{backLabel}</span></button>
@@ -113,7 +116,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
     {booksStatus === 'ready' && books.length === 1 && <div className="fp-book-preview-entry">
       <button type="button" onClick={() => onTabChange('books')}>完成したBOOKを見る<ChevronRight aria-hidden="true"/></button>
     </div>}
-    {booksStatus === 'ready' && projectsStatus === 'ready' && !books.length && resume && <div className="fp-book-preview-entry">
+    {booksStatus === 'ready' && projectsStatus === 'ready' && resume && <div className="fp-book-preview-entry">
       <button className="fp-book-preview-button" type="button" onClick={() => setShowResumeDialog(true)}>BOOK制作を再開する<ChevronRight aria-hidden="true"/></button>
     </div>}
     {onOpenBook && booksStatus === 'ready' && projectsStatus === 'ready' && !books.length && !purchasedProject && <div className="fp-book-preview-entry">
@@ -177,6 +180,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
     </section>}
     {activeTab === 'books' && <section className="fp-person-content" role="tabpanel">
       <h2>この人のBOOK</h2>
+      {reprintNotice && <p className="fp-note" role="status">{reprintNotice}</p>}
       {booksStatus === 'loading' ? <p className="fp-person-story-empty" role="status">本棚を読み込んでいます。</p>
         : booksStatus === 'error' ? <div className="fp-person-story-empty" role="alert">本棚を読み込めませんでした。<button type="button" onClick={onRetryBooks}>もう一度試す</button></div>
         : books.length ? <div className="fp-person-books">{books.map(book =>
@@ -190,11 +194,16 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
                 ? `/?voice=${encodeURIComponent(book.public_id)}&demo_return=books`
                 : `/?voice=${encodeURIComponent(book.public_id)}`}>
                 Webブックを読む<ChevronRight aria-hidden="true"/></a>
+              {onReprintBook && visibleBookProjects.some(project => project.id === book.book_project_id && project.mayReprint) &&
+                <button type="button" className="fp-person-add-story" onClick={() => onReprintBook(book)}>増刷する</button>}
             </div>
           </article>)}</div>
-          : <div className="fp-person-story-empty">{purchasedProject ? '制作中のBOOKがあります。上の「BOOK制作を再開する」から続きを開けます。' : '完成したBOOKはまだありません。これから、この人の物語を一冊にしていけます。'}
+          : <div className="fp-person-story-empty">{confirmedProject ? 'BOOKの仕上がりを確認しています。完成すると、ここで読めるようになります。'
+            : resume ? '制作中のBOOKがあります。上の「BOOK制作を再開する」から続きを開けます。'
+              : purchasedProject ? '購入済みのBOOKの状況を確認しています。' : '完成したBOOKはまだありません。これから、この人の物語を一冊にしていけます。'}
               {!purchasedProject && projectsStatus === 'ready' && onOpenBook && <button type="button" className="fp-person-add-story" onClick={() => onOpenBook('books')}>人生のBOOKについて見る<ChevronRight aria-hidden="true"/></button>}
             </div>}
+      {books.length > 0 && onOpenBook && <a className="fp-person-add-story" href="/contact/">別のBOOK制作を相談する</a>}
     </section>}
     {activeTab === 'memories' && <section className="fp-person-content" role="tabpanel">
       <h2>写真と思い出</h2>

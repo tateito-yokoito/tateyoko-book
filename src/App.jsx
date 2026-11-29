@@ -54,6 +54,7 @@ import { bindGuestTrialToPurchase, claimGuestTrialForProject, clearGuestTrialCla
 import {loadPublishedQuestionCopy,withPublishedQuestionCopy} from './lib/questionCopy.js';
 import { isFreeTrialExpired, freeTrialRetentionDays, freeTrialExpiryLabel } from './lib/freeTrialRetention.js';
 import { ownProjectHasStarted, ownStoryEntryUrl } from './lib/ownStoryEntry.js';
+import { familyBookShelfHref, getBookProductionPhase, isOwnBookResumeEntry, ownBookResumeDestination } from './lib/bookProductionEntry.js';
 import { questionForStory, buildStorySections, isTrialStoryQuestion } from './lib/storyPages.js';
 import { experienceRollout } from "./lib/experienceRollout.js";
 import { answerEntryScene } from "./lib/answerEntryScene.js";
@@ -291,7 +292,17 @@ function getCheckoutReturnFromUrl() {
 }
 
 function hasFullProjectAccess(project) {
-  return ["paid", "gifted", "legacy"].includes(project?.access_status);
+  return ["paid", "zero_paid", "gifted", "legacy"].includes(project?.access_status);
+}
+
+async function checkOwnBookResume(userId) {
+  if (!isOwnBookResumeEntry(new URLSearchParams(window.location.search)) || pendingGuestTrialProject()) return null;
+  const key = `tateyoko:active-book-project:${userId}`;
+  let selected = null;
+  try { selected = window.localStorage.getItem(key); } catch { /* the server can still select an eligible project */ }
+  const destination = await ownBookResumeDestination(supabaseClient,userId,selected);
+  if (destination.href) window.location.replace(destination.href);
+  return destination;
 }
 
 async function connectGuestTrialPurchase(project) {
@@ -533,7 +544,7 @@ function getAuthReturnUrlFromCurrentLocation() {
 
   const familyInvite = params.get("family_invite");
   if (familyInvite) url.searchParams.set("family_invite", familyInvite);
-  for (const name of ['invite_setup','invite_person','invite_project','family_group','invite_method']) {
+  for (const name of ['invite_setup','invite_person','invite_project','family_group','invite_method','support_project']) {
     if (params.has(name)) url.searchParams.set(name, params.get(name));
   }
 
@@ -3652,6 +3663,10 @@ if (!session) {
           const projects = await loadSupportedStoryProjects();
           const project = projects.find(p => p.book_project_id === supportEntryId);
           if (!project) throw Error('Supporter access unavailable');
+          if (await getBookProductionPhase(supabaseClient,supportEntryId) !== 'producing') {
+            window.location.replace(familyBookShelfHref(project.subject_person_id));
+            return;
+          }
           const [bookData, preference] = await Promise.all([
             loadSupporterBookData(project), loadNotificationPreference(session.user.id, project.book_project_id)
           ]);
@@ -3748,7 +3763,10 @@ if (!session) {
           if (!oldGiftError) window.localStorage.removeItem(pendingManagedGiftKey);
         }
 
-const unstartedConnections = await loadUnstartedConnections(session.user.id);
+const resumeSelection = await checkOwnBookResume(session.user.id).catch(() => ({ failed:true }));
+if (resumeSelection?.failed) { setScene('book_resume_unavailable'); return; }
+if (resumeSelection?.href) return;
+const unstartedConnections = resumeSelection ? null : await loadUnstartedConnections(session.user.id);
 if (unstartedConnections && checkoutReturn.status !== 'success' && !purchaseSelection && !guestTrialClaimRequested() && !pendingGuestTrialProject()) {
   enterUnstartedConnections(currentUser, unstartedConnections);
   return;
@@ -3756,7 +3774,8 @@ if (unstartedConnections && checkoutReturn.status !== 'success' && !purchaseSele
 
 const foundationData = await ensureUserFoundation(
   session.user.id,
-  currentUser
+  currentUser,
+  resumeSelection?.projectId
 );
 
 let questionSet = await loadUserQuestionSet(
@@ -3783,7 +3802,8 @@ if (guestTrialClaimRequested() || pendingGuestTrialProject()) {
  */
 let refreshedFoundationData = await ensureUserFoundation(
   session.user.id,
-  currentUser
+  currentUser,
+  resumeSelection?.projectId
 );
 
 const initialGiftClaimToken = getGiftClaimTokenFromUrl();
@@ -7659,6 +7679,11 @@ setScene(1);
   };
 
   if (scene === 'support_entry_error') return <main className="p-8 text-white space-y-6"><p>お手伝いする物語を開けませんでした。</p><button onClick={()=>location.reload()}>もう一度開く</button></main>;
+  if (scene === 'book_resume_unavailable') return <main className="mx-auto max-w-lg space-y-6 p-8 text-white">
+    <h1>BOOKの制作状況を確認できませんでした</h1>
+    <button className="block" type="button" onClick={() => location.reload()}>もう一度確認する</button>
+    <a className="block" href="/app">家族アプリへ</a>
+  </main>;
   if (isInitializing) {
     return (
       <div className="bg-[#0f172a] h-screen w-screen flex items-center justify-center">
@@ -8037,14 +8062,22 @@ setScene(1);
             setIsInitializing(true);
             try {
               setUser(u);
+              if (new URLSearchParams(location.search).get('support_project')) {
+                // Reopen the exact shared project with the authenticated session.
+                window.location.reload();
+                return;
+              }
 
-const unstartedConnections = await loadUnstartedConnections(u.id);
+const resumeSelection = await checkOwnBookResume(u.id).catch(() => ({ failed:true }));
+if (resumeSelection?.failed) { setScene('book_resume_unavailable'); return; }
+if (resumeSelection?.href) return;
+const unstartedConnections = resumeSelection ? null : await loadUnstartedConnections(u.id);
 if (unstartedConnections && getCheckoutReturnFromUrl().status !== 'success' && !purchaseSelection && !guestTrialClaimRequested() && !pendingGuestTrialProject()) {
   enterUnstartedConnections(u, unstartedConnections);
   return;
 }
 
-const foundationData = await ensureUserFoundation(u.id, u);
+const foundationData = await ensureUserFoundation(u.id, u, resumeSelection?.projectId);
 
 let questionSet = await loadUserQuestionSet(
   u.id,
@@ -8064,7 +8097,8 @@ if (guestTrialClaimRequested() || pendingGuestTrialProject()) {
 
 let refreshedFoundationData = await ensureUserFoundation(
   u.id,
-  u
+  u,
+  resumeSelection?.projectId
 );
 
 const loginGiftClaimToken = getGiftClaimTokenFromUrl();
@@ -9134,9 +9168,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
          questionSet={questionsDB}
          trialCarryDecision={foundation?.project?.trial_carry_decision}
          currentIndex={progress.currentIndex}
-         supportedProjects={supportedProjects}
-         receivedProjects={receivedProjects}
-         sentFamilyInvitations={sentFamilyInvitations}
+         returnToFamilyHref={familyBookShelfHref(foundation?.person?.id,foundation?.family?.id)}
          onStartTalking={() => {
            const activeRitualScene = getActiveOnboardingRitualScene(foundation?.project);
            if (activeRitualScene) {
@@ -9168,8 +9200,6 @@ if (getProjectRoleInviteTokenFromUrl()) {
            setNotificationSetupReturnScene('home');
            setScene('notification_setup');
          } : null}
-         onOpenSupportedProject={openSupportedProject}
-         onOpenReceivedProject={openReceivedProject}
          onContinueFamilyTrial={async invitation => {
            if (!invitation?.invitation_id) return;
            try {
@@ -9333,17 +9363,10 @@ if (getProjectRoleInviteTokenFromUrl()) {
       )}
 
       {scene === "connections_home" && (
-        <Scene_Home
-          questionSet={[]}
-          receivedProjects={receivedProjects}
-          supportedProjects={supportedProjects}
-          onOpenReceivedProject={openReceivedProject}
-          onOpenSupportedProject={openSupportedProject}
-          ownStoryEntry={{
-            onTryFree: () => openOwnStoryEntry("trial"),
-            onStart: () => openOwnStoryEntry("purchase")
-          }}
-        />
+        <main className="fp-section"><h1>家族アプリ</h1>
+          <p>家族のBOOKは、家族アプリの人物ページから開けます。</p>
+          <a className="fp-primary" href="/app">家族アプリを開く</a>
+        </main>
       )}
 
       {scene === "own_story_entry" && (
@@ -9516,7 +9539,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
           onSharing={() => setScene('support_co_manager_sharing')}
           onBack={() => {
             setSupportContext(null);
-            setScene(foundation?.project ? "home" : "connections_home");
+            window.location.assign('/app');
           }}
         />
       )}
@@ -9602,6 +9625,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
       {scene === "support_book_builder" && supportContext && (
         <Scene_BookBuilder
           user={user}
+          finishedBookHref={familyBookShelfHref(supportContext.project.subject_person_id)}
           bookProjectId={supportContext.project.book_project_id || supportContext.project.id}
           project={supportContext.project}
           questionSet={supportContext.questionSet}
@@ -9633,6 +9657,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
       {scene === "book_builder" && (
         <Scene_BookBuilder
           user={user}
+          finishedBookHref={familyBookShelfHref(foundation?.person?.id,foundation?.family?.id)}
           bookProjectId={foundation?.project?.id}
           project={foundation?.project}
           questionSet={questionsDB}
@@ -15188,6 +15213,10 @@ export function Scene_Home(props) {
           setBookPhase("loading");
           return;
         }
+        if ((statusResult.data?.job?.webBookPublished || workResult.data.confirmed_at) && props.returnToFamilyHref) {
+          window.location.replace(props.returnToFamilyHref);
+          return;
+        }
         setBookPhase(statusResult.data?.job?.webBookPublished ? "published"
           : workResult.data.confirmed_at ? "review" : "editing");
       } catch {
@@ -15198,7 +15227,7 @@ export function Scene_Home(props) {
     refreshBookPhase();
     window.addEventListener("focus", refreshBookPhase);
     return () => { active = false; window.removeEventListener("focus", refreshBookPhase); };
-  }, [props.bookProjectId, props.supabaseClient]);
+  }, [props.bookProjectId, props.supabaseClient, props.returnToFamilyHref]);
   if (seasonalPage && bookPhase === 'published' && props.bookProjectId) {
     return <SeasonalMemoryFlow
       client={props.supabaseClient || applicationSupabaseClient}
@@ -17281,6 +17310,7 @@ export function Scene_BookBuilder({
   questionSet = [],
   initialBookStories = null,
   initialBookMediaByAnswerId = null,
+  finishedBookHref = null,
   onOpenStories = null,
   readOnly = false,
   mayFinalize = true,
@@ -17361,6 +17391,11 @@ export function Scene_BookBuilder({
   const [includedStoryIds, setIncludedStoryIds] = useState([]);
   const [bookWork, setBookWork] = useState(null);
   const completedBook = Boolean(bookWork?.confirmed_at || orderCompleted || orderCompletedAt);
+  useEffect(() => {
+    if (finishedBookHref && (bookWork?.confirmed_at || orderCompleted)) {
+      window.location.replace(finishedBookHref);
+    }
+  }, [finishedBookHref,bookWork?.confirmed_at,orderCompleted]);
   const viewerOnly = readOnly || completedBook || (Boolean(bookProjectId) && !bookWork);
   const steps = viewerOnly
     ? ["表紙", "収録", "紙面"]

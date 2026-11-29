@@ -1,6 +1,7 @@
 import React, {useEffect,useState} from 'react';
 import {Scene_BookBuilder} from './App.jsx';
 import {canProduce} from './lib/familyConnection.js';
+import {familyBookShelfHref} from './lib/bookProductionEntry.js';
 
 // Reuse production book selection, immutable proof, shipping and order screens.
 export default function FamilyBookFlow({workspace,session,client,onBack}) {
@@ -38,6 +39,7 @@ export default function FamilyBookFlow({workspace,session,client,onBack}) {
     {contextError ? <p role="alert">{contextError}</p> : !bookContext
       ? <p>BOOKを読み込んでいます…</p>
       : <Scene_BookBuilder key={workspace.project_id} user={session.user} bookProjectId={workspace.project_id}
+          finishedBookHref={familyBookShelfHref(workspace.person_id)}
           project={{...bookContext,subject_name:workspace.name}}
           questionSet={workspace.questions||[]}
           mayPay={bookContext.may_pay_for_book !== false}

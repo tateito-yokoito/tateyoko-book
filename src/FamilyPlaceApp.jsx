@@ -10,6 +10,8 @@ import FamilyHome, { FamilyHomeNav } from './FamilyHome.jsx';
 import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
 import { formatTimelinePhotoUsage, TimelineAttachmentPicker, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
+import { familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook } from './lib/bookProductionEntry.js';
+import FamilyBookReprint from './FamilyBookReprint.jsx';
 import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
 import FamilyTree from './FamilyTree.jsx';
@@ -166,6 +168,9 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const [checkoutProjectId, setCheckoutProjectId] = useState(null);
   const [consultationProjectId, setConsultationProjectId] = useState(null);
   const [productionProjectId, setProductionProjectId] = useState(null);
+  const [reprintBook, setReprintBook] = useState(null);
+  const [reprintNotice, setReprintNotice] = useState('');
+  const reprintReturnRef = useRef(false);
   const [newIsSelf, setNewIsSelf] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -336,7 +341,16 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     else { setPublishedBooks(bookResult.data); setDemoPublishedBook(bookResult.publication || null); setBooksStatus('ready'); }
     if (projectResult.error) { setVisibleBookProjects([]); setBookStories([]); setProjectsStatus('error'); }
     else {
-      setVisibleBookProjects(projectResult.data);
+      const projects = await Promise.all(projectResult.data.map(async project => {
+        const productionPhase = bookResult.data?.some(book => book.book_project_id === project.id) ? 'published'
+          : isActivePurchasedBook(project) ? await getBookProductionPhase(dataClient,project.id).catch(() => 'unknown') : null;
+        const context = productionPhase === 'published'
+          ? await dataClient.rpc('get_supported_book_purchase_context',{ input_book_project_id:project.id }) : null;
+        return { ...project, productionPhase,
+          mayReprint:Boolean(!context?.error && context?.data?.may_pay_for_book && context.data.purchased_edition_v2) };
+      }));
+      if (epoch !== personLoadEpoch.current) return;
+      setVisibleBookProjects(projects);
       let nextBookStories = [];
       try {
         if (!publicDemo) nextBookStories = await familyPlaceBookStories(dataClient, personId,
@@ -442,6 +456,32 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     if (publicDemo) return undefined;
     if (!familyId || !user || !people.length) return;
     const params = new URLSearchParams(window.location.search);
+    const reprintProject = params.get('reprint_project');
+    if (reprintProject && !reprintReturnRef.current) {
+      reprintReturnRef.current = true;
+      void (async () => {
+        const { data:project,error } = await dataClient.from('book_projects')
+          .select('subject_person_id').eq('id',reprintProject).maybeSingle();
+        if (error || !people.some(item => item.id === project?.subject_person_id)) throw new Error('BOOKを確認できませんでした。');
+        setSelectedId(project.subject_person_id);
+        setActiveTab('books');
+        setScreen('person');
+        if (params.get('checkout') === 'cancelled') setReprintNotice('増刷のお支払いを中止しました。');
+        else if (params.get('checkout') === 'success' && params.get('session_id')) {
+          const { data,error } = await dataClient.functions.invoke('sync-checkout-session',{
+            body:{ sessionId:params.get('session_id') },
+          });
+          if (error || !data?.paid || data.order?.book_project_id !== reprintProject)
+            throw new Error('増刷のお支払いを確認できませんでした。');
+          setReprintNotice('増刷のご注文を受け付けました。');
+        }
+      })().catch(cause => setError(cause.message)).finally(() => {
+        const clean = new URL(window.location.href);
+        ['reprint_project','checkout','session_id'].forEach(key => clean.searchParams.delete(key));
+        window.history.replaceState({},'',clean);
+      });
+      return;
+    }
     const consultationProject = params.get('family_purchase_project');
     const consultationPerson = params.get('family_person');
     if (params.get('consultation') && consultationProject && consultationPerson
@@ -539,7 +579,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     personLoadEpoch.current++;
     setProfileReturnToTree(false);
     setPersonEntry(entry);
-    setError(''); setSelectedId(id); setActiveTab('ring');
+    setError(''); setReprintNotice(''); setSelectedId(id); setActiveTab('ring');
     setPublishedBooks([]); setVisibleBookProjects([]); setBookStories([]); setBooksStatus('loading'); setProjectsStatus('loading'); setScreen('person');
   };
   const openFreeTrial = publicDemo ? null : id => window.location.assign(trialPersonUrl(id));
@@ -568,21 +608,23 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     if (!opened) throw new Error('別ウィンドウを開けませんでした');
     opened.opener = null;
     try {
-      const { data, error: journeyError } = await dataClient.rpc('family_journey',{p:id});
-      if (!journeyError && data?.project_id && data?.can_produce) {
-        const destination = new URL('/app', window.location.origin);
-        destination.searchParams.set('family_project', id);
-        opened.location.replace(destination.href);
-        return;
-      }
-      // Older self-produced BOOKs use the existing BOOK application. Confirm
-      // the selected person's paid work before handing it to that application.
       const { data: project, error } = await dataClient.from('book_projects')
         .select('id,owner_user_id,subject_person_id,access_status,status')
         .eq('id', id).maybeSingle();
-      if (error || project?.subject_person_id !== selectedId || project?.status !== 'active' ||
-          !['paid','zero_paid','gifted','legacy'].includes(project?.access_status))
+      if (error || project?.subject_person_id !== selectedId || !isActivePurchasedBook(project))
         throw new Error('購入済みのBOOKを確認できませんでした');
+      if (await getBookProductionPhase(dataClient,id) !== 'producing') {
+        opened.location.replace(familyBookShelfHref(project.subject_person_id));
+        return;
+      }
+      const { data, error: journeyError } = await dataClient.rpc('family_journey',{p:id});
+      if (!journeyError && data?.project_id && (data.role === 'subject' || data.can_produce)) {
+        const destination = new URL('/app', window.location.origin);
+        destination.searchParams.set('family_project', id);
+        if (familyId) destination.searchParams.set('family_group',familyId);
+        opened.location.replace(destination.href);
+        return;
+      }
       if (project.owner_user_id !== user.id) {
         const { data: supported, error: supportError } = await dataClient.rpc('list_supported_story_projects');
         if (supportError || !supported?.some(item => item.book_project_id === id)) {
@@ -1310,6 +1352,10 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       <FamilyProductionEntry client={dataClient} projectId={productionProjectId}/>
     </React.Suspense>
   </div>;
+  if (screen === 'book-reprint' && reprintBook) return <div className="fp-app">
+    <FamilyBookReprint client={dataClient} book={reprintBook}
+      onBack={() => { setReprintBook(null); setActiveTab('books'); setScreen('person'); }}/>
+  </div>;
   if (screen === 'recording' && activeStory) return <div className="fp-recorder">
     {publicDemo && <div className="fp-public-demo-banner" role="note">
       <span>体験デモ・入力はこのブラウザ内だけ。今度は、あなたの家族で。</span>
@@ -1572,6 +1618,8 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       books={publishedBooks} booksStatus={booksStatus} onRetryBooks={() => loadPerson(person.id)}
       publishedPublication={demoPublishedBook} publicDemo={publicDemo}
       visibleBookProjects={visibleBookProjects} projectsStatus={projectsStatus}
+      reprintNotice={reprintNotice}
+      onReprintBook={publicDemo ? null : book => { setReprintBook(book); setScreen('book-reprint'); }}
       accountBookStarted={accountBookStarted}
       trialSavedNotice={trialSavedNotice}
       facts={familyPlaceTimeline(person,facts,currentTimelinePhotos)} questions={personTrialQuestions} activeTab={activeTab}

@@ -13,7 +13,7 @@ import VideoStoryFlow from './VideoStoryFlow.jsx';
 import { familyInvitationEntry } from './FamilyInvitation.jsx';
 
 // TEST-only adapter. Do not mount App's legacy Person/Project bootstrap here.
-export default function FamilyConnectionTest({client, onOwnStory, returnDestination, familyAppEntry = false, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
+export default function FamilyConnectionTest({client, onOwnStory, returnDestination, familyAppEntry = false, selectedProjectId, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
   const api = useMemo(() => createFamilyApi(client,{allowProduction}), [client,allowProduction]);
   const [session, setSession] = useState(undefined);
   const [list, setList] = useState([]), [workspace, setWorkspace] = useState(null);
@@ -72,10 +72,10 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const reload = async selected => {
     const userId=identity.current;
     const items = await api.list();if(identity.current!==userId)return;setList(items);
-    const requested=selected || new URLSearchParams(location.search).get('family_project')
+    const requested=selectedProjectId || selected || new URLSearchParams(location.search).get('family_project')
       || new URLSearchParams(location.search).get('book_participation');
     if (requested && items.some(i=>i.project_id===requested)) await open(requested);
-    else if(items.length === 1 && items[0].role === 'subject') await open(items[0].project_id);
+    else if(!selectedProjectId && items.length === 1 && items[0].role === 'subject') await open(items[0].project_id);
     else setWorkspace(null);
   };
   useEffect(() => {
@@ -196,7 +196,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     ? <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} returnDisabled={scene==='record' || recording || busy || Boolean(blob)} onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
     : content;
   const home=Boolean(session && !inviteToken && workspace && scene==='home' && !install && !guideWelcome);
-  const familySupporterSettings = familyAppEntry && workspace?.role === 'supporter'
+  const familySupporterSettings = familyAppEntry && workspace
     && scene === 'settings' && !install && !inviteToken;
   const returnToProductionHome = () => {
     setScene('home');
@@ -314,7 +314,8 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'self' })}>本人を招待</a>
         <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'collaborator' })}>共同制作に招待</a>
       </section>}
-      supportedProjects={workspace.role==='subject'?supportedHomeProjects:[]}
+      supportedProjects={!familyAppEntry && workspace.role==='subject'?supportedHomeProjects:[]}
+      returnToFamilyHref={familyAppEntry && workspace.role==='subject'?'/app':undefined}
       supportedActions={workspace.role==='supporter'?{record:producer,photo:producer,video:producer,questionList:true,stories:true,book:producer}:null}
       onOpenSupportedProject={openSupportedHomeProject}
       onStartTalking={goQuestion}
@@ -370,7 +371,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       <button className="secondary" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>同じ携帯番号でSMS確認をする</button>
     </section>}
     {session && !inviteToken && !install && <>
-      {(!workspace || scene==='switch' || scene==='settings') && <>
+      {!familyAppEntry && (!workspace || scene==='switch' || scene==='settings') && <>
       <nav aria-label="物語を切り替える">
         {onOwnStory && !familySupporterSettings && <button className="secondary" onClick={onOwnStory}>わたしの物語</button>}
         {list.map(item=><button key={item.project_id} className="secondary" disabled={busy || recording} onClick={()=>run(async()=>{await open(item.project_id);setScene('home');})}>{item.role==='supporter'?'支えている物語：':''}{item.name}</button>)}
@@ -385,7 +386,8 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         })}>一緒に始める</button>
       </details>}
       </>}
-      {!workspace && <p>{busy?'物語を開いています…':'接続済みの物語がありません。ご家族から届いた接続リンクを開いてください。'}</p>}
+      {!workspace && <p>{busy?'物語を開いています…':'接続済みの物語がありません。ご家族から届いた接続リンクを開いてください。'}
+        {familyAppEntry && !busy && <a href="/app">家族アプリへ</a>}</p>}
       {workspace && <>
         {scene==='delegation' && <section><h2>サポーターにおまかせする</h2>
           <p>{workspace.name}さんのすべての語り・音声・写真を確認し、文章編集、共有設定、本への収録、仕上げ・注文をお手伝いします。一般の家族への共有とは別の制作アクセスです。</p>

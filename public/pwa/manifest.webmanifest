@@ -3,7 +3,7 @@
   "name": "縦糸横糸",
   "short_name": "縦糸横糸",
   "lang": "ja",
-  "start_url": "/?app=1",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "background_color": "#101c2c",
