@@ -5,6 +5,14 @@
   background: var(--paper);
 }
 
+.landing-site .hp-family-power-header #hp-nav a {
+  font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-weight: 500;
+  line-height: 1.55;
+  min-height: 44px;
+  align-items: center;
+}
+
 .hp-family-power-brand {
   display: grid;
   justify-items: start;
