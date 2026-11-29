@@ -78,8 +78,10 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const [familyId, setFamilyId] = useState(null);
   const [households, setHouseholds] = useState([]);
   const entryParams = new URLSearchParams(window.location.search);
+  const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
+  const lineVerificationInvite = acceptingInvite && entryParams.get('invite_method') === 'line';
   const [invitationToken] = useState(() => {
-    if (publicDemo || entryParams.get('family_invite') !== '1') return '';
+    if (!acceptingInvite) return '';
     const token = new URLSearchParams(window.location.hash.slice(1)).get('invite');
     if (/^[a-f0-9]{64}$/.test(token || '')) {
       sessionStorage.setItem('family-invitation-link', token);
@@ -88,7 +90,6 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     return sessionStorage.getItem('family-invitation-link') || '';
   });
   const showingInviteSetup = !publicDemo && entryParams.has('invite_setup');
-  const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
   const canManageFamily = publicDemo || households.length === 0
     || households.some(row => row.id === familyId && row.can_manage);
   const [onboarding, setOnboarding] = useState(emptyPersonDraft);
@@ -1127,13 +1128,14 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   if (!user) return <div className="fp-auth book-user-light">{demoLoginOpen
     ? <FamilyPlaceDemoLogin client={dataClient} onBack={() => setDemoLoginOpen(false)}
         onAuthenticated={setUser}/>
-    : <><Scene_Login familyPlaceLogin familyTrialSave={new URLSearchParams(window.location.search).get("return_trial") === "1"} onLogin={() =>
+    : <><Scene_Login familyPlaceLogin familyLineInvite={lineVerificationInvite}
+      familyTrialSave={entryParams.get("return_trial") === "1"} onLogin={() =>
       dataClient.auth.getUser().then(({ data }) => setUser(data.user))} />
       {!acceptingInvite && !showingInviteSetup && <button type="button" className="fp-demo-login-entry" onClick={() => setDemoLoginOpen(true)}>
         デモアカウントで開く
       </button>}</>}</div>;
   if (acceptingInvite) return invitationToken
-    ? <FamilyInvitationAcceptance client={dataClient} token={invitationToken} onAccepted={result => {
+    ? <FamilyInvitationAcceptance client={dataClient} token={invitationToken} lineVerification={lineVerificationInvite} onAccepted={result => {
       sessionStorage.removeItem('family-invitation-link');
       if (typeof result.start_join === 'boolean') {
         window.location.replace('/?app=family_place&book_start_approved=1');

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { linkLineToCurrentAccount } from './lib/lineAuth.js';
 
 const roleLabels = { subject: '本人', co_manager: '共同管理者', supporter: 'サポーター' };
 const styles = 'fp-section fp-form';
+const lineEnabled = import.meta.env.VITE_LINE_AUTH_ENABLED === 'true';
 
 async function inviteRpc(client, name, params) {
   const { data, error } = await client.rpc(name, params);
@@ -23,8 +25,10 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
   const [selected, setSelected] = useState({});
   const [showOther, setShowOther] = useState(kind === 'collaborator');
   const [email, setEmail] = useState('');
+  const [sendWithLine, setSendWithLine] = useState(lineEnabled);
   const [link, setLink] = useState('');
   const [notices, setNotices] = useState([]);
+  const [lineCode, setLineCode] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,6 +58,7 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
   }, [client, familyId, projectId, initialPersonId, kind]);
 
   const person = options?.people.find(item => item.id === personId);
+  const usesLineVerification = lineEnabled && sendWithLine && person && !person.linked;
   const own = options?.books.filter(book => book.subject_person_id === personId) || [];
   const others = options?.books.filter(book => book.subject_person_id !== personId) || [];
   const choosePerson = id => {
@@ -79,12 +84,18 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
     setError('');
     setMessage('');
     try {
-      const issued = await inviteRpc(client, 'issue_family_invitation', {
+      const input = {
         input_person: personId, input_include_family: family,
         input_books: Object.entries(selected).map(([project_id, role]) => ({ project_id, role })),
-        input_email: person.linked ? null : email,
-      });
-      setLink(new URL('/?app=family_place&family_invite=1#invite=' + issued.token, location.origin).href);
+      };
+      const issued = usesLineVerification
+        ? await inviteRpc(client, 'issue_line_family_invitation', input)
+        : await inviteRpc(client, 'issue_family_invitation', { ...input, input_email: person.linked ? null : email });
+      const url = new URL('/?app=family_place&family_invite=1', location.origin);
+      if (usesLineVerification) url.searchParams.set('invite_method', 'line');
+      url.hash = 'invite=' + issued.token;
+      setLink(url.href);
+      setLineCode(issued.line_code || '');
       setNotices(rows => [{ id: issued.id, person_name: person.name, expires_at: issued.expires_at }, ...rows]);
     } catch (cause) {
       setError(cause.message || '招待リンクを作れませんでした');
@@ -143,7 +154,18 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
             </>}
           </fieldset>;
         })}
-        {!person.linked && <label>招待する方のメールアドレス
+        {!person.linked && lineEnabled && <fieldset className="fp-invite-book">
+          <legend>招待を受け取る方法</legend>
+          <label className="fp-invite-choice">
+            <input type="radio" name="invite-method" checked={sendWithLine} onChange={() => setSendWithLine(true)}/>
+            <span>LINEで本人確認<small>LINEでログインし、生年月日または招待コードで確認します。</small></span>
+          </label>
+          <label className="fp-invite-choice">
+            <input type="radio" name="invite-method" checked={!sendWithLine} onChange={() => setSendWithLine(false)}/>
+            メールアドレスで本人確認
+          </label>
+        </fieldset>}
+        {!person.linked && !usesLineVerification && <label>招待する方のメールアドレス
           <input type="email" autoComplete="off" required value={email} onChange={event => setEmail(event.target.value)}/>
           <small>招待を受け取る方は、このアドレスでログインします。</small>
         </label>}
@@ -153,7 +175,19 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
     </form>}
     {link && <>
       <p>招待リンクは発行後14日間使えます。</p>
-      <a className="fp-primary" href={'https://line.me/R/msg/text/?' + encodeURIComponent(link)} target="_blank" rel="noreferrer">LINEで送る</a>
+      {usesLineVerification && <p>招待する本人とのLINEトークに送ってください。</p>}
+      {lineCode && <>
+        <p>生年月日がそろっていないため、「LINEで送る」には招待コードも含まれます。</p>
+        <input className="fp-invite-code" aria-label="招待コード" readOnly value={lineCode}
+          onFocus={event => event.target.select()}/>
+        <button type="button" className="fp-secondary" onClick={async () => {
+          try { await navigator.clipboard.writeText(lineCode); setMessage('招待コードをコピーしました。'); }
+          catch { setMessage('招待コードを選んでコピーしてください。'); }
+        }}>招待コードをコピー</button>
+      </>}
+      <a className="fp-primary" href={'https://line.me/R/share?text=' + encodeURIComponent(
+        lineCode ? link + '\n招待コード ' + lineCode : link
+      )} target="_blank" rel="noreferrer">LINEで送る</a>
       <button type="button" className="fp-secondary" onClick={async () => {
         try { await navigator.clipboard.writeText(link); setMessage('リンクをコピーしました。'); }
         catch { setMessage('下のリンクを選んでコピーしてください。'); }
@@ -172,19 +206,67 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
   </section>;
 }
 
-export function FamilyInvitationAcceptance({ client, token, onAccepted }) {
+async function loadInvitation(client, token, lineVerification) {
+  if (lineVerification) {
+    const status = await inviteRpc(client, 'line_family_invitation_status', { input_token: token });
+    if (status.state !== 'verified') return { status };
+  }
+  const invite = await inviteRpc(client, 'preview_family_invitation', { input_token: token });
+  return { invite };
+}
+
+export function FamilyInvitationAcceptance({ client, token, lineVerification, onAccepted }) {
   const [invite, setInvite] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [answer, setAnswer] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const update = ({ invite: details, status: nextStatus }) => {
+    setInvite(details || null);
+    setStatus(nextStatus || null);
+    if (!details && !nextStatus) setError(lineVerification
+      ? 'この招待は確認できません。'
+      : 'このアカウントで招待を確認できません。招待されたメールアドレスか、家系図に紐づくアカウントで開いてください。');
+  };
   useEffect(() => {
     let active = true;
-    inviteRpc(client, 'preview_family_invitation', { input_token: token }).then(result => {
-      if (!active) return;
-      if (result) setInvite(result);
-      else setError('このアカウントで招待を確認できません。招待されたメールアドレスか、家系図に紐づくアカウントで開いてください。');
+    loadInvitation(client, token, lineVerification).then(result => {
+      if (active) update(result);
     }).catch(cause => { if (active) setError(cause.message); });
     return () => { active = false; };
-  }, [client, token]);
+  }, [client, token, lineVerification]);
+  const verify = async event => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const result = await inviteRpc(client, 'verify_line_family_invitation', {
+        input_token: token, input_answer: answer,
+      });
+      if (result === 'verified') {
+        setAnswer('');
+        update(await loadInvitation(client, token, true));
+      } else {
+        const messages = {
+          limited: '確認を繰り返したため、15分ほどおいてからお試しください。',
+          mismatch: status?.state === 'birth_date' ? '生年月日が一致しません。' : '招待コードが一致しません。',
+        };
+        setError(messages[result] || 'この招待は確認できません。招待を送った方にご確認ください。');
+      }
+    } catch (cause) { setError(cause.message); }
+    finally { setBusy(false); }
+  };
+  const connect = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const { error: connectError } = await linkLineToCurrentAccount(client, location.origin + location.pathname + location.search);
+      if (connectError) throw connectError;
+    } catch {
+      setError('LINEを連携できませんでした。すでにLINEで登録している方は、そのアカウントで開き直してください。');
+      setBusy(false);
+    }
+  };
   const accept = async () => {
     setError('');
     setBusy(true);
@@ -194,10 +276,28 @@ export function FamilyInvitationAcceptance({ client, token, onAccepted }) {
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   };
-  return <main className="fp-app"><section className={styles}>
+  return <main className="fp-app"><section className={lineVerification ? styles + ' fp-invite-entry' : styles}>
     <h1>家族からの招待</h1>
     {error && <p className="fp-error" role="alert">{error}</p>}
-    {!invite && !error && <p>招待を確認しています…</p>}
+    {!invite && !status && !error && <p>招待を確認しています…</p>}
+    {status?.state === 'line_required' && <>
+      <p>今使っているアカウントにLINEを連携して、この招待を受け取れます。</p>
+      <button type="button" className="fp-primary" disabled={busy} onClick={connect}>LINEを連携する</button>
+    </>}
+    {status?.state === 'unavailable' && <p>この招待は確認できません。招待を送った方にご確認ください。</p>}
+    {['birth_date', 'code'].includes(status?.state) && <form className="fp-form" onSubmit={verify}>
+      <label>{status.state === 'birth_date' ? '生年月日（西暦8桁）' : '招待コード（8桁）'}
+        <input className="fp-invite-code" type="text" inputMode="numeric" pattern="[0-9]{8}"
+          maxLength={8} autoComplete="off" value={answer} required
+          onChange={event => setAnswer(event.target.value.normalize('NFKC').replace(/[^0-9]/g, ''))}/>
+      </label>
+      <p className="fp-note">{status.state === 'birth_date'
+        ? '例　1950年4月7日生まれなら 19500407'
+        : '招待を送った方から届いた8桁のコードを入力してください。'}</p>
+      <button type="submit" className="fp-primary" disabled={busy || answer.length !== 8}>
+        {busy ? '確認しています…' : '招待内容を確認する'}
+      </button>
+    </form>}
     {invite && <>
       <p>{invite.person_name}さんとして、招待された内容を確認してください。</p>
       <ul>

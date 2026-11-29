@@ -57,3 +57,15 @@
   border-radius: .65rem;
   min-width: 0;
 }
+
+.fp-invite-entry {
+  max-width: 460px;
+  margin-inline: auto;
+  padding-top: clamp(28px, 8vh, 64px);
+}
+
+.fp-form .fp-invite-code {
+  text-align: center;
+  font: 600 1.1rem ui-monospace, monospace;
+  letter-spacing: .07em;
+}

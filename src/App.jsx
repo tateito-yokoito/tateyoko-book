@@ -533,7 +533,7 @@ function getAuthReturnUrlFromCurrentLocation() {
 
   const familyInvite = params.get("family_invite");
   if (familyInvite) url.searchParams.set("family_invite", familyInvite);
-  for (const name of ['invite_setup','invite_person','invite_project','family_group']) {
+  for (const name of ['invite_setup','invite_person','invite_project','family_group','invite_method']) {
     if (params.has(name)) url.searchParams.set(name, params.get(name));
   }
 
@@ -10330,7 +10330,8 @@ function Scene_TokenInvalid({ onBack, issue = "invalid", onRetry }) {
 
 
 export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
-  existingAccountOnly = false, familyPlaceLogin = false, familyTrialSave = false }) {
+  existingAccountOnly = false, familyPlaceLogin = false, familyTrialSave = false,
+  familyLineInvite = false }) {
   const supporterInvitationUrl = getSupporterInvitationUrlFromCurrentLocation();
   const authReturnUrl = getAuthReturnUrlFromCurrentLocation();
   const isSupporterInviteLogin = Boolean(supporterInvitationUrl);
@@ -10661,6 +10662,21 @@ if (isNewMode) {
     setAuthMode(null);
     setPin("");
   };
+
+  if (familyLineInvite && lineAuthEnabled && mode === 'entry') {
+    return <main className="fp-app">
+      <section className="fp-section fp-form fp-invite-entry">
+        <h1>家族からの招待</h1>
+        <p>LINEでログインして、招待を受け取ります。</p>
+        <button type="button" className="fp-primary" onClick={handleReturningLineLogin} disabled={loading}>
+          {loading ? 'LINEを開いています…' : 'LINEで続ける'}
+        </button>
+        <button type="button" className="fp-secondary" onClick={() => setMode('returning')} disabled={loading}>
+          既存アカウントでログイン
+        </button>
+      </section>
+    </main>;
+  }
 
   return (
     <div className={`h-full flex flex-col items-center justify-center fade-enter px-4 text-center overflow-y-auto ${mode === 'entry' && !isFamilyInviteEntry && !isGiftEntry && !isTrialEntry && !familyPlaceLogin ? 'book-auth-entry' : ''}`}>
