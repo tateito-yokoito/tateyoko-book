@@ -88,8 +88,9 @@ function relationFromRole(anchorId, otherId, role) {
 }
 
 class Query {
-  constructor(table, action = 'select', payload = null) {
+  constructor(table, action = 'select', payload = null, options = {}) {
     this.table = table; this.action = action; this.payload = payload;
+    this.options = options;
     this.filters = []; this.sorts = []; this.maximum = null;
   }
   select() { return this; }
@@ -122,7 +123,12 @@ class Query {
             item.transcript_essay ||= '';
             item.updated_at ||= new Date().toISOString();
           }
-          if (this.table === 'family_person_relations') validateRelation(item);
+          if (this.table === 'family_person_relations') {
+            if (this.options.ignoreDuplicates && source.some(row => row.family_id === item.family_id
+              && row.relation_type === item.relation_type && row.person_a_id === item.person_a_id
+              && row.person_b_id === item.person_b_id)) continue;
+            validateRelation(item);
+          }
           if (this.table === 'family_relation_suggestions') {
             const existing = source.find(row => row.family_id === item.family_id && row.kind === item.kind
               && row.person_a_id === item.person_a_id && row.person_b_id === item.person_b_id);
@@ -166,7 +172,7 @@ export function publicDemoSessionId() {
 export const publicDemoClient = {
   from(table) { return {
     select:() => new Query(table), insert:payload => new Query(table,'insert',payload),
-    upsert:payload => new Query(table,'upsert',payload),
+    upsert:(payload,options) => new Query(table,'upsert',payload,options),
     update:payload => new Query(table,'update',payload),
     delete:() => new Query(table,'delete'),
   }; },

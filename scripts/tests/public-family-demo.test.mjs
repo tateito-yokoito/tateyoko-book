@@ -4,7 +4,7 @@ import { webcrypto } from 'node:crypto';
 import { publicDemoClient as client, publicDemoUser, resetPublicDemo,
   publicDemoMemories, savePublicDemoMemory } from '../../src/lib/familyPlacePublicDemo.js';
 import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations,
-  saveFamilyPlaceRelation, updateFamilyPlacePerson, getOrCreateFamilyPlaceStory,
+  saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, updateFamilyPlacePerson, getOrCreateFamilyPlaceStory,
   saveFamilyPlaceStory, familyPlaceStories, addFamilyPlaceMedia, familyPlaceMedia,
   revokeFamilyPlaceMediaUrls } from '../../src/lib/familyPlaceData.js';
 
@@ -64,4 +64,18 @@ test('public demo uses the production person and relation operations with local 
   resetPublicDemo();
   assert.equal((await familyPlaceStories(client,'self')).length,0);
   assert.equal(publicDemoMemories('self').length,0);
+});
+
+test('siblings use only their selected parent links and a repeated save adds no duplicate', async () => {
+  resetPublicDemo();
+  const fields = { family_name:'紡木', given_name:'検証' };
+  const full = await addFamilyPlacePerson(client,'demo-family',fields,false,'father','child');
+  await saveFamilyPlaceSharedParents(client,'demo-family',full,['mother']);
+  await saveFamilyPlaceSharedParents(client,'demo-family',full,['father','mother']);
+  const half = await addFamilyPlacePerson(client,'demo-family',fields,false,'mother','child');
+  const relations = await familyPlaceRelations(client,'demo-family');
+  const parents = id => relations.filter(row => row.relation_type === 'parent_child' && row.person_b_id === id)
+    .map(row => row.person_a_id).sort();
+  assert.deepEqual(parents(full), ['father','mother']);
+  assert.deepEqual(parents(half), ['mother']);
 });

@@ -1,12 +1,13 @@
 import React from 'react';
+import { yearWithEra } from './lib/personAge.js';
 
-export function YearSelect({ value, onChange, allowFuture = false }) {
+export function YearSelect({ value, onChange, allowFuture = false, showEra = false }) {
   const currentYear = new Date().getFullYear();
   const latestYear = Math.max(allowFuture ? 2200 : currentYear, Number(value) || 0);
   return <select value={value || ''} onChange={event => onChange(event.target.value)}>
     <option value="">未登録</option>
     {Array.from({ length: latestYear - 1799 }, (_, index) => latestYear - index)
-      .map(year => <option value={year} key={year}>{year}年</option>)}
+      .map(year => <option value={year} key={year}>{showEra ? yearWithEra(year) : `${year}年`}</option>)}
   </select>;
 }
 
@@ -20,7 +21,7 @@ function PartialDateFields({ label, prefix, value, onChange }) {
   return <fieldset className="fp-birth-date">
     <legend>{label}</legend>
     <div className="fp-date">
-      <label>年<YearSelect value={value[yearKey]} onChange={next => onChange({
+      <label>年<YearSelect showEra value={value[yearKey]} onChange={next => onChange({
         ...value, [yearKey]: next, [monthKey]: '', [dayKey]: '',
       })}/></label>
       <label>月<select value={value[monthKey] || ''} disabled={!year} onChange={event => onChange({

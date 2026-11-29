@@ -4,7 +4,7 @@ import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { publicationCoverImageUrl } from './WebBookCover.jsx';
-import { currentPersonAge } from './lib/personAge.js';
+import { currentPersonAge, personDateCaption } from './lib/personAge.js';
 import './family-person-page.css';
 
 const hasAnswer = row => Boolean(row.body || row.transcript_raw || row.media_count);
@@ -71,6 +71,8 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
   }
   const timeline = [...facts];
   const age = currentPersonAge(person);
+  const birthDate = personDateCaption(person, 'birth', 'long');
+  const deathDate = personDateCaption(person, 'death', 'long');
   const purchasedProject = visibleBookProjects.find(project =>
     ['paid','zero_paid','gifted','legacy'].includes(project.access_status));
   const resume = purchasedProject && onResumeBook
@@ -87,9 +89,9 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
       <div className="fp-person-intro-copy">
         <div className="fp-person-name-line"><h1>{person.display_name}</h1>
           {age !== null && <span className="fp-person-age">{age}歳</span>}</div>
-        {(person.birth_year || person.death_year) && <p className="fp-person-dates">
-          {person.birth_year ? `${person.birth_year}年${person.birth_month ? `${person.birth_month}月${person.birth_day ? `${person.birth_day}日` : ''}` : ''}生まれ` : '生年未登録'}
-          {person.death_year ? `・${person.death_year}年逝去` : ''}</p>}
+        {(birthDate || deathDate) && <p className="fp-person-dates">
+          {birthDate ? `${birthDate} 生まれ` : '生年未登録'}
+          {deathDate ? `・${deathDate} 逝去` : ''}</p>}
         {person.notes && <p className="fp-person-bio">{person.notes}</p>}
       </div>
       {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="プロフィールを見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}

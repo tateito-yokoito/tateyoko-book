@@ -3,8 +3,8 @@ import { ArrowLeft, BookOpen, ChevronRight, Pencil, Plus, RotateCcw, Share2, Use
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
 import { nextMatchingRelationSuggestion, treeNeighbors } from './lib/familyTreeModel.js';
-import { personBirthCaption } from './lib/personAge.js';
-import { layoutWholeFamily, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
+import { personLifeCaption } from './lib/personAge.js';
+import { layoutWholeFamily, TREE_NODE_HEIGHT, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import './family-tree.css';
 
 export { treeNeighbors };
@@ -20,20 +20,29 @@ function RelationLine({path}) {
       strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
 }
 
-function PersonBirthCaption({ caption, id }) {
-  return caption ? <span className="ft-person-birth" id={id}>{caption}</span> : null;
+function PersonLifeDates({ birth, death, id }) {
+  if (!birth && !death) return null;
+  return <span className="ft-life-dates" id={id}>
+    {birth && <span>{birth}</span>}
+    {death && <span>没 {death}</span>}
+  </span>;
 }
 
 function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center = false }) {
   const person = item.person || item;
-  const birthCaption = personBirthCaption(person);
-  const birthCaptionId = useId();
+  const caption = personLifeCaption(person);
+  const dateId = useId();
+  const metaId = useId();
+  const description = [caption.birth || caption.death ? dateId : '', caption.age || label ? metaId : ''].filter(Boolean);
   return <div className={`ft-node ${center ? 'is-center' : ''}`} data-person-id={person.id}>
     <button type="button" className="ft-node-main" onClick={() => onCenter(person.id)}
-      aria-label={`${person.display_name}さんを中心にする`} aria-describedby={birthCaption ? birthCaptionId : undefined}>
+      aria-label={`${person.display_name}さんを中心にする`} aria-describedby={description.join(' ') || undefined}>
       <strong className="ft-person-name">{person.display_name}</strong>
-      <PersonBirthCaption caption={birthCaption} id={birthCaptionId}/>
-      {label && <small>{label}</small>}
+      <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
+      {(caption.age || label) && <span className="ft-node-meta" id={metaId}>
+        {caption.age && <span>{caption.age}</span>}
+        {label && <small>{label}</small>}
+      </span>}
       <span className="ft-avatar-ring"><FamilyAvatar person={person}/></span>
     </button>
     {center && onEditProfile && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
@@ -121,7 +130,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       graph.scrollLeft=restoreScrollLeft; graph.scrollTop=restoreScrollTop||0;
     } else if(node){
       graph.scrollLeft=(node.x+56)*zoom-graph.clientWidth/2;
-      graph.scrollTop=Math.max(0,(node.y+53)*zoom-graph.clientHeight/2);
+      const centeredTop = (node.y + 53) * zoom - graph.clientHeight / 2;
+      // On first open, keep upper generations in sight when the selected
+      // person still fits. Later zooms and person changes keep centering.
+      const captionHeight = TREE_NODE_HEIGHT + (node.person.death_year ? 14 : 0);
+      const firstViewTop = (node.y + captionHeight) * zoom + 8 - graph.clientHeight;
+      graph.scrollTop = Math.max(0, firstLayout.current ? Math.min(centeredTop, firstViewTop) : centeredTop);
     }
     firstLayout.current=false;
   },[centerId,plan,zoom,viewMode]);
@@ -203,38 +217,31 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     gesture.current = remaining ? startPan(remaining, event.currentTarget) : null;
   };
   return <main className="ft-page">
-    <header className="ft-header"><button type="button" onClick={onHome} aria-label="家族ホームへ戻る"><ArrowLeft/></button>
-      <h1>家系図</h1><span/></header>
+    <header className="ft-header">
+      <button type="button" onClick={onHome} aria-label="家族ホームへ戻る"><ArrowLeft aria-hidden="true"/></button>
+      <div className="ft-heading">
+        <h1>家系図</h1>
+        {center && viewMode === 'focus' && <p className="ft-center-name" aria-live="polite">{center.display_name}</p>}
+      </div>
+      {center && <button type="button" className="ft-share" onClick={() => setPrintMenuOpen(true)}
+        aria-label={previewTools ? 'PDF・印刷' : '共有・印刷'} aria-haspopup="dialog">
+        <Share2 aria-hidden="true"/><span>{previewTools ? 'PDF・印刷' : '共有・印刷'}</span>
+      </button>}
+    </header>
     {!center ? <section className="ft-empty"><Users/><h2>家族を一人ずつ、ここから</h2>
       <p>最初に自分を登録すると、家族のつながりを広げられます。</p>
       {onAdd && <button type="button" className="ft-primary" onClick={() => onAdd(null, 'self')}>自分を登録する</button>}
     </section> : <>
-      <div className="ft-context"><span>{viewMode === 'whole' ? '登録した家族全員を表示' : `${center.display_name}さんを中心に表示`}</span>
-        {selfId && centerId !== selfId && viewMode === 'focus' && <button type="button" onClick={() => onCenter(selfId)}><RotateCcw/>自分を中心に戻る</button>}</div>
-      <div className="ft-view-controls" role="group" aria-label="表示する人物">
-        <button type="button" aria-pressed={viewMode === 'focus'} onClick={() => { setViewMode('focus'); setZoom(1); }}>選んだ人の周り</button>
-        <button type="button" aria-pressed={viewMode === 'whole'} onClick={() => setViewMode('whole')}>家族全員</button>
-        <button type="button" onClick={() => setPrintMenuOpen(true)}><Share2 aria-hidden="true"/>{previewTools ? 'PDF・印刷' : '共有・印刷'}</button>
-      </div>
-      <div className="ft-scale-controls">
-        <p className="ft-gesture-hint">二本指で拡大</p>
-        <div role="group" aria-label="表示倍率">
-          <button aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button>
-          <button aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button>
-        {viewMode==='whole' && <button type="button" onClick={()=>{
-          const graph=graphRef.current;
-          if (!graph) return;
-          setZoom(Math.min(1.18,(graph.clientWidth-8)/whole.width,(graph.clientHeight-8)/whole.height));
-          graph.scrollTo(0,0);
-        }}>画面に合わせる</button>}
+      <div className="ft-toolbar">
+        <div className="ft-view-controls" role="group" aria-label="表示する人物">
+          <button type="button" aria-pressed={viewMode === 'focus'} onClick={() => { setViewMode('focus'); setZoom(1); }}>選んだ人中心</button>
+          <button type="button" aria-pressed={viewMode === 'whole'} onClick={() => setViewMode('whole')}>家族全員</button>
         </div>
-      </div>
-      {viewMode === 'focus' && onAdd && <div className="ft-graph-actions">
-        <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
+        {viewMode === 'focus' && onAdd && <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
           onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}>
           <Plus aria-hidden="true"/><span>家族を追加</span>
-        </button>
-      </div>}
+        </button>}
+      </div>
       <section ref={graphRef} tabIndex={0} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
@@ -255,6 +262,23 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           </div>
         </div>
       </section>
+      <div className="ft-scale-controls">
+        {selfId && center.id !== selfId && viewMode === 'focus'
+          ? <button type="button" className="ft-reset-center" onClick={() => onCenter(selfId)}>
+            <RotateCcw aria-hidden="true"/>自分を中心に戻る
+          </button>
+          : <p className="ft-gesture-hint">二本指で拡大</p>}
+        <div role="group" aria-label="表示倍率">
+          <button type="button" aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button>
+          <button type="button" aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button>
+          {viewMode === 'whole' && <button type="button" onClick={() => {
+            const graph=graphRef.current;
+            if (!graph) return;
+            setZoom(Math.min(1.18,(graph.clientWidth-8)/whole.width,(graph.clientHeight-8)/whole.height));
+            graph.scrollTo(0,0);
+          }}>画面に合わせる</button>}
+        </div>
+      </div>
       {viewMode==='focus' && previewTools && parents.length<2 && <button className="tree-parent-slot ft-parent-action" onClick={()=>onAdd(centerId,'parent')} aria-label={center.display_name+'さんの親を追加'}>＋ {center.display_name}さんの親を追加</button>}
       {!selfId && <p className="ft-hint">自分が未登録です。通常の人物登録から「自分」を登録できます。</p>}
     </>}
@@ -266,11 +290,16 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           <svg className="ft-connections" viewBox={`0 0 ${whole.width} ${whole.height}`} aria-hidden="true">
             {whole.paths.map(path=><RelationLine key={path.id} path={path}/>)}
           </svg>
-          {whole.nodes.map(node => <div className="ft-print-person" data-direct-parent={node.directParentStem || undefined} key={node.person.id}
-            style={{ left:node.x, top:node.y }}>
-            <strong>{node.person.display_name}</strong><PersonBirthCaption caption={personBirthCaption(node.person)}/>
-            <span className="ft-print-avatar"><FamilyAvatar person={node.person}/></span>
-          </div>)}
+          {whole.nodes.map(node => {
+            const { birth, death, age } = personLifeCaption(node.person);
+            return <div className="ft-print-person" data-direct-parent={node.directParentStem || undefined} key={node.person.id}
+              style={{ left:node.x, top:node.y }}>
+              <strong>{node.person.display_name}</strong>
+              <PersonLifeDates birth={birth} death={death}/>
+              {age && <span className="ft-node-meta">{age}</span>}
+              <span className="ft-print-avatar"><FamilyAvatar person={node.person}/></span>
+            </div>;
+          })}
         </div>
       </div>
       {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
@@ -294,7 +323,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         onKeyDown={event => { if (event.key === 'Escape') setAddOpen(false); }}>
         <h2 id="ft-add-choice-title">{center.display_name}さんの家族を追加しますか？</h2>
         <div className="ft-add-choice-options">
-          {[['father','父'],['mother','母'],['spouse','配偶者'],['child','子ども']].map(([role,label]) =>
+          {[['father','父'],['mother','母'],['spouse','配偶者'],['child','子ども'],['sibling','兄弟姉妹']].map(([role,label]) =>
             <button type="button" key={role} onClick={() => { setAddOpen(false); onAdd(centerId,role); }}>
               {label}<ChevronRight aria-hidden="true"/></button>)}
         </div>

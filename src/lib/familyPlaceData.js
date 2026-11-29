@@ -169,6 +169,17 @@ export async function removeFamilyPlaceRelation(client, relationId) {
   if (error || !data) throw error || new Error('関係を解除できませんでした');
 }
 
+export async function saveFamilyPlaceSharedParents(client, familyId, childId, parentIds) {
+  if (!parentIds.length) return;
+  const links = [...new Set(parentIds)].map(parentId => ({
+    family_id: familyId, person_a_id: parentId, person_b_id: childId, relation_type: 'parent_child',
+  }));
+  const { error } = await client.from('family_person_relations').upsert(links, {
+    onConflict: 'family_id,relation_type,person_a_id,person_b_id', ignoreDuplicates: true,
+  });
+  if (error) throw error;
+}
+
 export async function uploadFamilyPlacePortrait(client, userId, personId, file) {
   const extension = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp' }[file?.type];
   if (!extension || !file.size || file.size > 5_000_000) {

@@ -14,6 +14,13 @@
 .fp-birth-date legend{padding:0;margin-bottom:7px;font-size:15px}
 .fp-birth-date .fp-note{margin:7px 0 0}
 .fp-birth-date select{min-width:0}
+.fp-birth-date .fp-date{grid-template-columns:minmax(0,2.4fr) repeat(2,minmax(0,1fr));gap:6px}
+.fp-birth-date .fp-date label{min-width:0}
+.fp-birth-date .fp-date select{padding-inline:6px}
+.fp-sibling-parents{min-width:0;margin:0;padding:8px 12px;border:1px solid #d9dfca;border-radius:10px}
+.fp-sibling-parents legend{padding:0 4px;font-weight:650}
+.fp-sibling-parents label{display:flex;align-items:center;gap:8px;min-height:44px}
+.fp-sibling-parents input[type=checkbox]{width:18px;height:18px;padding:0;accent-color:#507a2b}
 .fp-existing-link{margin-top:24px}.fp-existing-link button{width:100%;min-height:44px;margin:5px 0;border:1px solid #cbd9b7;border-radius:12px;background:#fffdf7;color:#3d6429;font-size:15px;text-align:left;padding:8px 13px}
 
 .fp-app.is-tree{padding-bottom:0}
