@@ -56,6 +56,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const [printMenuOpen, setPrintMenuOpen] = useState(false);
   const pointers = useRef(new Map());
   const gesture = useRef(null);
+  const pinchAnchor = useRef(null);
   const dragged = useRef(false);
   const graphRef = useRef(null);
   const firstLayout = useRef(true);
@@ -104,7 +105,17 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   }, [promptPersonId,suggestions]);
   useLayoutEffect(() => {
     const graph=graphRef.current;
-    if(!graph || viewMode==='whole')return;
+    if (!graph) return;
+    const anchor = pinchAnchor.current;
+    pinchAnchor.current = null;
+    if (anchor) {
+      const bounds = graph.getBoundingClientRect();
+      const board = graph.firstElementChild.getBoundingClientRect();
+      graph.scrollBy(board.left - bounds.left + anchor.boardX * zoom - anchor.x,
+        board.top - bounds.top + anchor.boardY * zoom - anchor.y);
+      return;
+    }
+    if (viewMode === 'whole') return;
     const node=plan.nodes.find(n=>n.person.id===centerId);
     if(firstLayout.current && restoreScrollLeft!=null){
       graph.scrollLeft=restoreScrollLeft; graph.scrollTop=restoreScrollTop||0;
@@ -132,42 +143,64 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     window.addEventListener('resize', fit);
     return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fit); };
   }, [viewMode, whole, centerId]);
-  const pointerDistance = () => {
+  const pinchPosition = graph => {
     const [a, b] = [...pointers.current.values()];
-    return Math.hypot(a.x - b.x, a.y - b.y);
+    const bounds = graph.getBoundingClientRect();
+    const board = graph.firstElementChild.getBoundingClientRect();
+    const x = (a.x + b.x) / 2;
+    const y = (a.y + b.y) / 2;
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y),
+      x: x - bounds.left, y: y - bounds.top,
+      boardX: (x - board.left) / zoom, boardY: (y - board.top) / zoom };
+  };
+  const startPan = (point, graph) => ({
+    ...point, left: graph.scrollLeft, top: graph.scrollTop,
+  });
+  const capturePointer = (graph, id) => {
+    try { graph.setPointerCapture(id); } catch { /* The pointer already ended. */ }
   };
   const onPointerDown = event => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (pointers.current.size >= 2) return;
+    const graph = event.currentTarget;
     if (pointers.current.size === 0) dragged.current = false;
-    pointers.current.set(event.pointerId, { x:event.clientX, y:event.clientY });
-    if (pointers.current.size === 1) gesture.current = { x:event.clientX, y:event.clientY };
-    else if (pointers.current.size === 2) gesture.current = { distance:pointerDistance(), zoom };
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.current.set(event.pointerId, point);
+    if (pointers.current.size === 1) gesture.current = startPan(point, graph);
+    else {
+      dragged.current = true;
+      gesture.current = { ...pinchPosition(graph), zoom };
+      for (const id of pointers.current.keys()) capturePointer(graph, id);
+    }
   };
   const onPointerMove = event => {
-    const previous = pointers.current.get(event.pointerId);
-    if (!previous) return;
-    pointers.current.set(event.pointerId, { x:event.clientX, y:event.clientY });
-    if (pointers.current.size === 2 && gesture.current?.distance) {
-      dragged.current = true;
+    const start = gesture.current;
+    if (!start || !pointers.current.has(event.pointerId)) return;
+    const graph = event.currentTarget;
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.current.set(event.pointerId, point);
+    if (pointers.current.size === 2 && start.distance) {
+      const position = pinchPosition(graph);
       const fit = viewMode === 'whole' ? .12 : Math.min(.55,
-        (graphRef.current?.clientWidth || 320) / (plan.width || 320));
-      setZoom(Math.max(fit, Math.min(2.2, gesture.current.zoom * pointerDistance() / gesture.current.distance)));
+        (graph.clientWidth || 320) / (plan.width || 320));
+      const nextZoom = Math.max(fit, Math.min(2.2, start.zoom * position.distance / start.distance));
+      if (nextZoom === zoom) return;
+      pinchAnchor.current = { boardX: start.boardX, boardY: start.boardY, x: position.x, y: position.y };
+      setZoom(nextZoom);
     } else if (pointers.current.size === 1) {
-      if (Math.hypot(event.clientX - (gesture.current?.x ?? event.clientX),
-        event.clientY - (gesture.current?.y ?? event.clientY)) > 6 && !dragged.current) {
+      const dx = point.x - start.x;
+      const dy = point.y - start.y;
+      if (Math.hypot(dx, dy) > 6 && !dragged.current) {
         dragged.current = true;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        capturePointer(graph, event.pointerId);
       }
-      if (dragged.current && graphRef.current) {
-        graphRef.current.scrollLeft -= event.clientX - previous.x;
-        graphRef.current.scrollTop -= event.clientY - previous.y;
-      }
+      if (dragged.current) graph.scrollTo(start.left - dx, start.top - dy);
     }
   };
   const onPointerUp = event => {
-    pointers.current.delete(event.pointerId);
-    const remaining = [...pointers.current.values()][0];
-    gesture.current = remaining ? { x:remaining.x, y:remaining.y } : null;
+    if (!pointers.current.delete(event.pointerId)) return;
+    const [remaining] = pointers.current.values();
+    gesture.current = remaining ? startPan(remaining, event.currentTarget) : null;
   };
   return <main className="ft-page">
     <header className="ft-header"><button type="button" onClick={onHome} aria-label="家族ホームへ戻る"><ArrowLeft/></button>
@@ -202,11 +235,13 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           <Plus aria-hidden="true"/><span>家族を追加</span>
         </button>
       </div>}
-      <section ref={graphRef} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
+      <section ref={graphRef} tabIndex={0} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-        onClickCapture={event => { if (dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; } }}>
+        onLostPointerCapture={event => { if (event.target === event.currentTarget) onPointerUp(event); }}
+        onPointerLeave={event => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) onPointerUp(event); }}
+        onClickCapture={event => { if (event.detail && dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; } }}>
         <div className="ft-board-scale" style={{width:plan.width*zoom,height:plan.height*zoom}}>
           <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px',width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
             <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
