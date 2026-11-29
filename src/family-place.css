@@ -91,3 +91,9 @@
   font: 600 1.1rem ui-monospace, monospace;
   letter-spacing: .07em;
 }
+
+.fp-form .fp-birth-time{justify-self:start;min-width:150px;font-size:15px}
+.fp-form .fp-birth-time input{box-sizing:border-box;min-height:44px;font-size:16px}
+.fp-timeline-usage h2{margin:0 0 3px}
+.fp-timeline-usage p{margin:5px 0 0}
+.fp-timeline-usage strong{font-size:22px;color:#315e45;font-variant-numeric:tabular-nums}

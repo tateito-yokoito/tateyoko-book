@@ -5,9 +5,11 @@ import { publicDemoClient as client, publicDemoUser, resetPublicDemo,
   publicDemoMemories, savePublicDemoMemory } from '../../src/lib/familyPlacePublicDemo.js';
 import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations,
   saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, updateFamilyPlaceSpouseEndReason,
-  updateFamilyPlacePerson, getOrCreateFamilyPlaceStory,
+  updateFamilyPlacePerson, familyPlaceTimeline, saveFamilyPlaceFact, getOrCreateFamilyPlaceStory,
   saveFamilyPlaceStory, familyPlaceStories, addFamilyPlaceMedia, familyPlaceMedia,
   revokeFamilyPlaceMediaUrls } from '../../src/lib/familyPlaceData.js';
+import { familyTimelinePhotos, familyTimelinePhotoUsage, saveFamilyTimelinePhoto,
+  editFamilyTimelinePhotoCaption, removeFamilyTimelinePhoto } from '../../src/lib/familyTimelinePhotos.js';
 
 globalThis.crypto ||= webcrypto;
 const values = new Map();
@@ -23,6 +25,27 @@ globalThis.FileReader = class {
     }).catch(error => { this.error = error; this.onerror(); });
   }
 };
+
+test('the same timeline attachment survives a retry and birth-date consolidation', async () => {
+  resetPublicDemo();
+  const [person] = await familyPlacePeople(client,'demo-family');
+  const birthFact = { fact_type:'birth', label:'誕生', event_year:'1981', detail:'' };
+  birthFact.id = await saveFamilyPlaceFact(client, publicDemoUser.id, person, birthFact);
+  const file = new File(['fictional-photo'],'birth.png',{ type:'image/png' });
+  const draft = { id:crypto.randomUUID(), file, caption:'母子手帳の出生記録' };
+  const saved = await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact, draft);
+  await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact, draft);
+  const photos = await familyTimelinePhotos(client, person.id);
+  assert.equal(photos.length,1);
+  const [birth] = familyPlaceTimeline({ ...person, birth_time:'00:00:00' }, [birthFact], photos);
+  assert.equal(birth.time,'00:00');
+  assert.deepEqual(birth.mergedFactIds,[photos[0].fact_id]);
+  assert.deepEqual(await familyTimelinePhotoUsage(client,'demo-family'),{ count:1,bytes:file.size });
+  await editFamilyTimelinePhotoCaption(client, saved.id, '1ページ目');
+  assert.equal((await familyTimelinePhotos(client,person.id))[0].caption,'1ページ目');
+  await removeFamilyTimelinePhoto(client,saved);
+  assert.deepEqual(await familyTimelinePhotoUsage(client,'demo-family'),{ count:0,bytes:0 });
+});
 
 test('public demo uses the production person and relation operations with local state', async () => {
   resetPublicDemo();

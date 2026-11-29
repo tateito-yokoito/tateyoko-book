@@ -32,7 +32,7 @@ function seed() {
     relation('r4','self','spouse','spouse'),
     relation('r5','self','child','parent_child'),
     relation('r6','spouse','child','parent_child'),
-  ], decisions:[], facts:[], stories:[], mediaRows:[], memories:[], media:{}, sessionId:uid() };
+  ], decisions:[], facts:[], stories:[], mediaRows:[], memories:[], timelinePhotos:[], media:{}, sessionId:uid() };
 }
 
 let memory = null;
@@ -44,6 +44,7 @@ function read() {
     memory.stories ||= [];
     memory.mediaRows ||= [];
     memory.memories ||= [];
+    memory.timelinePhotos ||= [];
   } catch { memory = seed(); }
   return memory;
 }
@@ -55,7 +56,7 @@ function rows(table) {
   const state = read();
   const name = { persons:'people', family_person_relations:'relations',
     family_relation_suggestions:'decisions', family_person_profile_facts:'facts',
-    family_free_stories:'stories', family_free_story_media:'mediaRows' }[table];
+    family_free_stories:'stories', family_free_story_media:'mediaRows', family_timeline_photos:'timelinePhotos' }[table];
   if (name) return state[name];
   if (['user_person_links','book_projects','profiles'].includes(table))
     return table === 'user_person_links' ? [{ user_id:USER_ID, person_id:'self', role:'self' }] : [];
@@ -117,6 +118,10 @@ class Query {
       } else if (this.action === 'insert' || this.action === 'upsert') {
         const incoming = (Array.isArray(this.payload) ? this.payload : [this.payload]).map(item => ({ ...item }));
         for (const item of incoming) {
+          if (this.table === 'family_timeline_photos') {
+            item.ready = false;
+            item.storage_path = item.created_by + '/' + item.id;
+          }
           if (this.table === 'family_free_stories') {
             item.revision ||= 1;
             item.body ||= '';
@@ -184,6 +189,11 @@ export const publicDemoClient = {
       const state = read();
       if (name === 'ensure_family_place_home') return { data:FAMILY_ID, error:null };
       if (name === 'list_family_place_person_books') return { data:[], error:null };
+      if (name === 'family_timeline_photo_usage') {
+        const photos = state.timelinePhotos.filter(photo => photo.ready && photo.family_id === args.input_family_id
+          && state.media[photo.storage_path]);
+        return { data:[{ photo_count:photos.length, used_bytes:photos.reduce((sum, photo) => sum+photo.size_bytes, 0) }], error:null };
+      }
       const withEndReason = name === 'create_family_tree_person_with_spouse_end_reason';
       if (name !== 'create_family_tree_person_with_name_details' && !withEndReason)
         throw new Error(`公開デモでは ${name} を利用できません`);

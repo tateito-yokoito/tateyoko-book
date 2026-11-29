@@ -145,6 +145,10 @@ export function LifeDateFields({ value, onChange }) {
   const deceased = isPersonDeceased(value);
   return <>
     <BirthDateFields value={value} onChange={onChange}/>
+    <label className="fp-birth-time">出生時刻（任意）
+      <input type="time" step="60" value={value.birth_time || ''}
+        onChange={event => onChange({ ...value, birth_time: event.target.value })}/>
+    </label>
     <label className="fp-deceased-toggle"><input type="checkbox" checked={deceased} onChange={event => {
       if (event.target.checked) {
         onChange({ ...value, is_deceased: true });

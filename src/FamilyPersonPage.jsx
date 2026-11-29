@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Plus, UserRound } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
+import { FamilyEventPhotoEditor, FamilyTimelineGallery } from './FamilyTimelinePhotos.jsx';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { publicationCoverImageUrl } from './WebBookCover.jsx';
 import { personLifeCaption, personDateCaption } from './lib/personAge.js';
@@ -47,6 +48,8 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
 
 export default function FamilyPersonPage({ person, stories = [], bookStories = [], books = [], booksStatus = 'ready',
   memories = [], onAddMemory = null,
+  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false,
+  onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false,
   visibleBookProjects = [], projectsStatus = 'ready',
   accountBookStarted = null,
@@ -61,6 +64,8 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
   const [showQuestions, setShowQuestions] = useState(false);
   const [ringDetailOpen, setRingDetailOpen] = useState(false);
   const [showResumeDialog, setShowResumeDialog] = useState(false);
+  const [photoEventId, setPhotoEventId] = useState(null);
+  const [expandedPhotoEvents, setExpandedPhotoEvents] = useState({});
   const saved = stories.filter(hasAnswer);
   const savedCount = saved.length + bookStories.length;
   const publishedChapters = new Map();
@@ -69,7 +74,10 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
     if (!publishedChapters.has(title)) publishedChapters.set(title, []);
     publishedChapters.get(title).push(item);
   }
-  const timeline = [...facts];
+  const timeline = facts.map(event => ({ ...event, photos: timelinePhotos.filter(photo =>
+    photo.profile_event === event.id || photo.fact_id === event.id || event.mergedFactIds?.includes(photo.fact_id)) }));
+  const photoEvents = timeline.filter(event => event.photos.length);
+  const photoEvent = timeline.find(event => event.id === photoEventId);
   const { age, status } = personLifeCaption(person);
   const birthDate = personDateCaption(person, 'birth', 'long');
   const deathDate = personDateCaption(person, 'death', 'long');
@@ -190,6 +198,12 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
     </section>}
     {activeTab === 'memories' && <section className="fp-person-content" role="tabpanel">
       <h2>写真と思い出</h2>
+      {timelinePhotosError && <p className="fp-note" role="status">年表の写真を読み込めませんでした。</p>}
+      {photoEvents.length > 0 && <div className="fp-person-memories">{photoEvents.map(event =>
+        <article className="fp-person-memory fp-event-memories" key={event.id}>
+          <strong>{event.label}</strong>
+          <FamilyTimelineGallery client={timelinePhotoClient} photos={event.photos}/>
+        </article>)}</div>}
       {memories.length ? <div className="fp-person-memories">{memories.map(item =>
         <article className="fp-person-memory" key={item.id}>
           <img src={item.photo_url} alt={item.title || '思い出の写真'}/>
@@ -197,19 +211,32 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
             {item.title && <strong>{item.title}</strong>}
             {item.comment && <p>{item.comment}</p>}</div>
         </article>)}</div>
-        : <div className="fp-person-story-empty">これからの思い出を、写真と一緒に残せます。<br/>一枚の写真から、家族の会話が始まります。</div>}
+        : !photoEvents.length && !timelinePhotosError && <div className="fp-person-story-empty">年表に添えた写真を、ここからも見返せます。</div>}
       {onAddMemory && <button type="button" className="fp-person-add-story" onClick={onAddMemory}>
         <Plus aria-hidden="true"/>写真と思い出を残す</button>}
     </section>}
     {activeTab === 'timeline' && <section className="fp-person-content" role="tabpanel">
       <h2>人生の年表</h2>
+      {timelinePhotosError && <p className="fp-note" role="status">年表の写真を読み込めませんでした。</p>}
       {timeline.length ? <div className="fp-person-timeline">{timeline.map(item =>
         <article key={item.id} className="fp-person-event">
-          <time>{item.year ? `${item.year}年${item.month ? item.month+'月' : ''}${item.day ? item.day+'日' : ''}` : '時期未登録'}</time>
+          <time>{item.year ? `${item.year}年${item.month ? item.month+'月' : ''}${item.day ? item.day+'日' : ''}` : '時期未登録'}
+            {item.time && ` ${item.time}`}</time>
           <strong>{item.label}</strong>{item.detail && <p>{item.detail}</p>}
+          {item.photos.length > 0 && <details className="fp-event-gallery-details" onToggle={event => {
+            const open = event.currentTarget.open;
+            setExpandedPhotoEvents(previous => ({ ...previous, [item.id]: open }));
+          }}>
+            <summary>写真 {item.photos.length}枚</summary>
+            {expandedPhotoEvents[item.id] && <FamilyTimelineGallery client={timelinePhotoClient} photos={item.photos}/>}
+          </details>}
+          {onSaveTimelinePhoto && <button type="button" className="fp-event-photo-action" onClick={() => setPhotoEventId(item.id)}>
+            {item.photos.length ? '写真を管理する' : '写真を添える'}</button>}
         </article>)}</div> : <div className="fp-person-story-empty">生まれた年や家族との出来事から、年表が育っていきます。<br/>思い出したことから少しずつ残せます。</div>}
-      <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>
+      {onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
+    {photoEvent && <FamilyEventPhotoEditor client={timelinePhotoClient} event={photoEvent} onSavePhoto={onSaveTimelinePhoto}
+      onEditCaption={onEditTimelineCaption} onRemovePhoto={onRemoveTimelinePhoto} onClose={() => setPhotoEventId(null)}/>}
     {showResumeDialog && <div className="fp-resume-dialog-backdrop" onClick={() => setShowResumeDialog(false)}>
       <section className="fp-resume-dialog" role="dialog" aria-modal="true" aria-labelledby="fp-resume-dialog-title"
         onClick={event => event.stopPropagation()}>

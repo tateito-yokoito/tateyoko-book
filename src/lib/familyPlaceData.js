@@ -11,7 +11,7 @@ export async function ensureFamilyPlace(client, user, label) {
 
 export async function familyPlacePeople(client, familyId) {
   const { data, error } = await client.from('persons')
-    .select('id,family_id,display_name,family_name,given_name,family_name_kana,given_name_kana,birth_year,birth_month,birth_day,is_deceased,death_year,death_month,death_day,gender,notes,maiden_name,maiden_name_kana,portrait_storage_path,portrait_source_storage_path,created_at')
+    .select('id,family_id,display_name,family_name,given_name,family_name_kana,given_name_kana,birth_year,birth_month,birth_day,birth_time,is_deceased,death_year,death_month,death_day,gender,notes,maiden_name,maiden_name_kana,portrait_storage_path,portrait_source_storage_path,created_at')
     .eq('family_id', familyId).order('created_at');
   if (error) throw error;
   return data || [];
@@ -85,6 +85,7 @@ function familyPlaceProfileFields(fields) {
     birth_year: fields.birth_year ? Number(fields.birth_year) : null,
     birth_month: fields.birth_month ? Number(fields.birth_month) : null,
     birth_day: fields.birth_day ? Number(fields.birth_day) : null,
+    birth_time: fields.birth_time || null,
     is_deceased: fields.is_deceased === true,
     death_year: fields.death_year ? Number(fields.death_year) : null,
     death_month: fields.death_month ? Number(fields.death_month) : null,
@@ -246,23 +247,35 @@ export async function saveFamilyPlaceFact(client, userId, person, fact) {
   return data.id;
 }
 
-export function familyPlaceTimeline(person, facts) {
+export function familyPlaceTimeline(person, facts, photos = []) {
   const events = [];
-  const birthPlace = (facts || []).find(fact =>
+  const entries = facts || [];
+  const birthPlace = entries.find(fact =>
     fact.fact_type === 'birth' && fact.label === '生まれた場所')?.detail || '';
-  if (person?.birth_year) events.push({
+  const hasProfileBirth = Boolean(person?.birth_year || person?.birth_time
+    || photos.some(photo => photo.profile_event === 'birth-year'));
+  const hasProfileDeath = Boolean(person?.death_year || photos.some(photo => photo.profile_event === 'death-year'));
+  const birthFact = entries.find(fact => fact.fact_type === 'birth' && fact.event_year);
+  const deathFact = entries.find(fact => fact.fact_type === 'death' && fact.event_year);
+  if (hasProfileBirth) events.push({
     id: 'birth-year', year: person.birth_year,
     month: person.birth_month, day: person.birth_day,
+    time: person.birth_time?.slice(0,5), profileEvent: 'birth-year',
+    ...(!person.birth_year && birthFact ? { year: birthFact.event_year, month: birthFact.event_month, day: birthFact.event_day } : {}),
+    mergedFactIds: entries.filter(fact => fact.fact_type === 'birth').map(fact => fact.id),
     label: birthPlace ? `${birthPlace}で生まれる` : '誕生', detail: '',
   });
-  if (person?.death_year) events.push({
+  if (hasProfileDeath) events.push({
     id: 'death-year', year: person.death_year, month: person.death_month, day: person.death_day,
+    profileEvent: 'death-year',
+    ...(!person.death_year && deathFact ? { year: deathFact.event_year, month: deathFact.event_month, day: deathFact.event_day } : {}),
+    mergedFactIds: entries.filter(fact => fact.fact_type === 'death').map(fact => fact.id),
     label: '逝去', detail: '',
   });
-  for (const fact of facts || []) {
+  for (const fact of entries) {
     // Birth/death years on Person are the canonical profile fields.
-    if (fact.fact_type === 'birth' && person?.birth_year) continue;
-    if (fact.fact_type === 'death' && person?.death_year) continue;
+    if (fact.fact_type === 'birth' && hasProfileBirth) continue;
+    if (fact.fact_type === 'death' && hasProfileDeath) continue;
     events.push({ id: fact.id, year: fact.event_year,
       month: fact.event_month, day: fact.event_day,
       label: fact.label, detail: fact.detail || '' });
