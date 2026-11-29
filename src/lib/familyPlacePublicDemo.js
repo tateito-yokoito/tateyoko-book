@@ -165,7 +165,12 @@ const fileToDataUrl = file => new Promise((resolve,reject) => {
   const reader = new FileReader(); reader.onload = () => resolve(reader.result);
   reader.onerror = () => reject(reader.error); reader.readAsDataURL(file);
 });
-const dataUrlToBlob = async url => (await fetch(url)).blob();
+function dataUrlToBlob(url) {
+  const [metadata, payload] = url.split(',');
+  const type = metadata.slice(5).split(';')[0];
+  const bytes = Uint8Array.from(atob(payload), character => character.charCodeAt(0));
+  return new Blob([bytes], { type });
+}
 
 export const publicDemoUser = { id:USER_ID, email:null, user_metadata:{} };
 export function publicDemoSessionId() {
@@ -227,7 +232,7 @@ export const publicDemoClient = {
     async upload(path,file) { try { read().media[path] = await fileToDataUrl(file); write(); return { error:null }; }
       catch (error) { delete read().media[path]; return { error }; } },
     async download(path) { const value = read().media[path];
-      return value ? { data:await dataUrlToBlob(value), error:null }
+      return value ? { data:dataUrlToBlob(value), error:null }
         : { data:null,error:new Error('写真がありません') }; },
     async remove(paths) { paths.forEach(path => { delete read().media[path]; }); write(); return { error:null }; },
   }) },

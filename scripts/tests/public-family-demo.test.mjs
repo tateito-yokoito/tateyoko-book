@@ -9,7 +9,7 @@ import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations,
   saveFamilyPlaceStory, familyPlaceStories, addFamilyPlaceMedia, familyPlaceMedia,
   revokeFamilyPlaceMediaUrls } from '../../src/lib/familyPlaceData.js';
 import { familyTimelinePhotos, familyTimelinePhotoUsage, saveFamilyTimelinePhoto,
-  editFamilyTimelinePhotoCaption, removeFamilyTimelinePhoto } from '../../src/lib/familyTimelinePhotos.js';
+  downloadFamilyTimelinePhoto, editFamilyTimelinePhotoCaption, removeFamilyTimelinePhoto } from '../../src/lib/familyTimelinePhotos.js';
 
 globalThis.crypto ||= webcrypto;
 const values = new Map();
@@ -37,6 +37,9 @@ test('the same timeline attachment survives a retry and birth-date consolidation
   await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact, draft);
   const photos = await familyTimelinePhotos(client, person.id);
   assert.equal(photos.length,1);
+  const blob = await downloadFamilyTimelinePhoto(client, photos[0].storage_path);
+  assert.equal(blob.type, file.type);
+  assert.equal(await blob.text(), await file.text());
   const [birth] = familyPlaceTimeline({ ...person, birth_time:'00:00:00' }, [birthFact], photos);
   assert.equal(birth.time,'00:00');
   assert.deepEqual(birth.mergedFactIds,[photos[0].fact_id]);
