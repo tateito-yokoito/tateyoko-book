@@ -26,28 +26,36 @@ globalThis.FileReader = class {
   }
 };
 
-test('the same timeline attachment survives a retry and birth-date consolidation', async () => {
+test('mixed timeline attachments and a new event keep the same IDs on retry', async () => {
   resetPublicDemo();
   const [person] = await familyPlacePeople(client,'demo-family');
   const birthFact = { fact_type:'birth', label:'誕生', event_year:'1981', detail:'' };
+  birthFact.draft_id = crypto.randomUUID();
+  const factId = await saveFamilyPlaceFact(client, publicDemoUser.id, person, birthFact);
   birthFact.id = await saveFamilyPlaceFact(client, publicDemoUser.id, person, birthFact);
+  assert.equal(birthFact.id,factId);
+  assert.equal((await client.from('family_person_profile_facts').select().eq('person_id',person.id)).data.length,1);
   const file = new File(['fictional-photo'],'birth.png',{ type:'image/png' });
   const draft = { id:crypto.randomUUID(), file, caption:'母子手帳の出生記録' };
   const saved = await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact, draft);
   await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact, draft);
+  const clip = new File(['fictional-video'],'birth.webm',{ type:'video/webm' });
+  const video = await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact,
+    {id:crypto.randomUUID(),file:clip,caption:'動画'});
+  assert.equal(video.asset_type,'video');
   const photos = await familyTimelinePhotos(client, person.id);
-  assert.equal(photos.length,1);
-  const blob = await downloadFamilyTimelinePhoto(client, photos[0].storage_path);
+  assert.equal(photos.length,2);
+  const blob = await downloadFamilyTimelinePhoto(client, saved.storage_path);
   assert.equal(blob.type, file.type);
   assert.equal(await blob.text(), await file.text());
   const [birth] = familyPlaceTimeline({ ...person, birth_time:'00:00:00' }, [birthFact], photos);
   assert.equal(birth.time,'00:00');
   assert.deepEqual(birth.mergedFactIds,[photos[0].fact_id]);
-  assert.deepEqual(await familyTimelinePhotoUsage(client,'demo-family'),{ count:1,bytes:file.size });
+  assert.deepEqual(await familyTimelinePhotoUsage(client,'demo-family'),{ count:1,videos:1,bytes:file.size+clip.size });
   await editFamilyTimelinePhotoCaption(client, saved.id, '1ページ目');
-  assert.equal((await familyTimelinePhotos(client,person.id))[0].caption,'1ページ目');
+  assert.equal((await familyTimelinePhotos(client,person.id)).find(item=>item.id===saved.id).caption,'1ページ目');
   await removeFamilyTimelinePhoto(client,saved);
-  assert.deepEqual(await familyTimelinePhotoUsage(client,'demo-family'),{ count:0,bytes:0 });
+  assert.deepEqual(await familyTimelinePhotoUsage(client,'demo-family'),{ count:0,videos:1,bytes:clip.size });
 });
 
 test('public demo uses the production person and relation operations with local state', async () => {

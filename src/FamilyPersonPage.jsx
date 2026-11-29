@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Plus, UserRound } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
-import { FamilyEventPhotoEditor, FamilyTimelineGallery } from './FamilyTimelinePhotos.jsx';
+import { FamilyEventPhotoEditor, FamilyTimelineGallery, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { publicationCoverImageUrl } from './WebBookCover.jsx';
 import { personLifeCaption, personDateCaption } from './lib/personAge.js';
@@ -198,7 +198,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
     </section>}
     {activeTab === 'memories' && <section className="fp-person-content" role="tabpanel">
       <h2>写真と思い出</h2>
-      {timelinePhotosError && <p className="fp-note" role="status">年表の写真を読み込めませんでした。</p>}
+      {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {photoEvents.length > 0 && <div className="fp-person-memories">{photoEvents.map(event =>
         <article className="fp-person-memory fp-event-memories" key={event.id}>
           <strong>{event.label}</strong>
@@ -211,13 +211,13 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
             {item.title && <strong>{item.title}</strong>}
             {item.comment && <p>{item.comment}</p>}</div>
         </article>)}</div>
-        : !photoEvents.length && !timelinePhotosError && <div className="fp-person-story-empty">年表に添えた写真を、ここからも見返せます。</div>}
+        : !photoEvents.length && !timelinePhotosError && <div className="fp-person-story-empty">年表に添えた写真や動画を、ここからも見返せます。</div>}
       {onAddMemory && <button type="button" className="fp-person-add-story" onClick={onAddMemory}>
         <Plus aria-hidden="true"/>写真と思い出を残す</button>}
     </section>}
     {activeTab === 'timeline' && <section className="fp-person-content" role="tabpanel">
       <h2>人生の年表</h2>
-      {timelinePhotosError && <p className="fp-note" role="status">年表の写真を読み込めませんでした。</p>}
+      {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {timeline.length ? <div className="fp-person-timeline">{timeline.map(item =>
         <article key={item.id} className="fp-person-event">
           <time>{item.year ? `${item.year}年${item.month ? item.month+'月' : ''}${item.day ? item.day+'日' : ''}` : '時期未登録'}
@@ -227,11 +227,12 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
             const open = event.currentTarget.open;
             setExpandedPhotoEvents(previous => ({ ...previous, [item.id]: open }));
           }}>
-            <summary>写真 {item.photos.length}枚</summary>
+            <summary>{timelineMediaSummary(item.photos.filter(photo => photo.asset_type !== 'video').length,
+              item.photos.filter(photo => photo.asset_type === 'video').length)}</summary>
             {expandedPhotoEvents[item.id] && <FamilyTimelineGallery client={timelinePhotoClient} photos={item.photos}/>}
           </details>}
           {onSaveTimelinePhoto && <button type="button" className="fp-event-photo-action" onClick={() => setPhotoEventId(item.id)}>
-            {item.photos.length ? '写真を管理する' : '写真を添える'}</button>}
+            {item.photos.length ? '添付を管理する' : '写真・動画を添える'}</button>}
         </article>)}</div> : <div className="fp-person-story-empty">生まれた年や家族との出来事から、年表が育っていきます。<br/>思い出したことから少しずつ残せます。</div>}
       {onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}

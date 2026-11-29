@@ -98,3 +98,8 @@
 .fp-event-photo-edit-row label input{box-sizing:border-box;min-width:0;width:100%;min-height:42px;padding:8px;border:1px solid #dce4d9;border-radius:8px;background:#fff;color:inherit;font-size:16px}
 .fp-event-photo-edit-row button{font-size:12px}
 .fp-event-photo-edit-row button+button{margin-left:8px}
+
+.fp-timeline-video-open,.fp-timeline-video>video{display:block;width:100%;min-width:0;aspect-ratio:4/3;border:0;border-radius:9px;background:#edf1e8;color:#315e45;object-fit:contain}
+.fp-timeline-video-open{min-height:44px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.fp-timeline-video>a{font-size:11px;line-height:1.4;margin-top:4px}
+.fp-event-photo-edit-row .fp-timeline-video-open{height:68px}

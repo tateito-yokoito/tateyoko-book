@@ -1,17 +1,19 @@
 const table = 'family_timeline_photos';
 const bucket = 'family-timeline-photos';
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
-export const timelinePhotoAccept = photoTypes.join(',');
-export const timelinePhotoMaxBytes = 20_000_000;
+const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
+export const timelinePhotoAccept = [...photoTypes, ...videoTypes].join(',');
+const timelineMediaMaxBytes = 20_000_000;
+export const timelineAssetType = file => videoTypes.includes(file.type) ? 'video' : 'photo';
 
 export function validateTimelinePhotos(files) {
-  if (files.some(file => !photoTypes.includes(file.type) || !file.size || file.size > timelinePhotoMaxBytes))
-    throw new Error('JPEG・PNG・WebPの写真を、1枚20 MB以下で選んでください。');
+  if (files.some(file => ![...photoTypes, ...videoTypes].includes(file.type) || !file.size || file.size > timelineMediaMaxBytes))
+    throw new Error('JPEG・PNG・WebPの写真、またはMP4・MOV・WebMの動画を1ファイル20 MB以下で選んでください。');
 }
 
 export async function familyTimelinePhotos(client, personId) {
   const { data, error } = await client.from(table)
-    .select('id,fact_id,profile_event,caption,storage_path')
+    .select('id,fact_id,profile_event,caption,storage_path,asset_type')
     .eq('person_id', personId).eq('ready', true).order('created_at').order('id');
   if (error) throw error;
   return data;
@@ -26,6 +28,7 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
       id: photo.id, family_id: person.family_id, person_id: person.id,
       fact_id: event.profileEvent ? null : event.id, profile_event: event.profileEvent || null,
       created_by: userId, caption: photo.caption.trim(), size_bytes: photo.file.size,
+      asset_type: timelineAssetType(photo.file),
     });
     if (created.error) throw created.error;
   }
@@ -36,7 +39,7 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
     if (upload.error) throw upload.error;
   }
   const updated = await client.from(table).update({ ready: true, caption: photo.caption.trim() })
-    .eq('id', photo.id).select('id,fact_id,profile_event,caption,storage_path').single();
+    .eq('id', photo.id).select('id,fact_id,profile_event,caption,storage_path,asset_type').single();
   if (updated.error) throw updated.error;
   return updated.data;
 }
@@ -60,7 +63,7 @@ export async function removeFamilyTimelinePhoto(client, photo) {
 }
 
 export async function familyTimelinePhotoUsage(client, familyId) {
-  const { data, error } = await client.rpc('family_timeline_photo_usage', { input_family_id: familyId });
+  const { data, error } = await client.rpc('family_timeline_media_usage', { input_family_id: familyId });
   if (error) throw error;
-  return { count: Number(data[0]?.photo_count || 0), bytes: Number(data[0]?.used_bytes || 0) };
+  return { count: Number(data[0]?.photo_count || 0), videos: Number(data[0]?.video_count || 0), bytes: Number(data[0]?.used_bytes || 0) };
 }

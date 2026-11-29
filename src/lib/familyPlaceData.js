@@ -241,7 +241,8 @@ export async function saveFamilyPlaceFact(client, userId, person, fact) {
   };
   const query = fact.id
     ? client.from('family_person_profile_facts').update(payload).eq('id', fact.id)
-    : client.from('family_person_profile_facts').insert(payload);
+    : fact.draft_id ? client.from('family_person_profile_facts').upsert({ ...payload, id: fact.draft_id })
+      : client.from('family_person_profile_facts').insert(payload);
   const { data, error } = await query.select('id').single();
   if (error || !data) throw error || new Error('出来事を保存できませんでした');
   return data.id;

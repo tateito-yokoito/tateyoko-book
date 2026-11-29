@@ -9,7 +9,7 @@ import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
 import FamilyHome, { FamilyHomeNav } from './FamilyHome.jsx';
 import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
-import { formatTimelinePhotoUsage } from './FamilyTimelinePhotos.jsx';
+import { formatTimelinePhotoUsage, TimelineAttachmentPicker, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
 import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
 import FamilyTree from './FamilyTree.jsx';
@@ -50,6 +50,8 @@ const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.j
 const emptyPersonDraft = () => ({ family_name: '', given_name: '', family_name_kana: '', given_name_kana: '',
   maiden_name: '', maiden_name_kana: '', birth_year: '', birth_month: '', birth_day: '', gender: '',
   is_deceased: false, birth_time: '' });
+const emptyFactDraft = () => ({ draft_id:crypto.randomUUID(), fact_type:'education', label:'',
+  event_year:'', event_month:'', event_day:'', detail:'', attachments:[] });
 
 function EventDateFields({ value, onChange }) {
   const year = Number(value.event_year) || 2000;
@@ -142,6 +144,9 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const [portraitSourceIsNew, setPortraitSourceIsNew] = useState(false);
   const portraitUrlsRef = useRef(new Map());
   const [factDraft, setFactDraft] = useState(null);
+  const [factError, setFactError] = useState('');
+  const factForm = useRef(null);
+  const factSaveLock = useRef(false);
   const [timelinePhotos, setTimelinePhotos] = useState(null);
   const [timelinePhotoUsage, setTimelinePhotoUsage] = useState(null);
   const [factData, setFacts] = useState(null);
@@ -206,18 +211,19 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     } else if (editingProfile || screen === 'person' || screen === 'tree') window.scrollTo(0, 0);
     if (screen === 'profile' && profileSection === 'relations')
       relationSectionRef.current?.scrollIntoView({ block:'start' });
+    if (screen === 'profile' && profileSection === 'facts') factForm.current?.scrollIntoView({ block:'start' });
   }, [screen,profileSection]);
 
   useEffect(() => {
     if (!editingProfile) return;
     const protectProfile = event => {
-      if (profileDraft.current === savedProfile.current && !profileSaveOperation.current && !busy) return;
+      if (profileDraft.current === savedProfile.current && !profileSaveOperation.current && !busy && !factDraft?.attachments?.length) return;
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', protectProfile);
     return () => window.removeEventListener('beforeunload', protectProfile);
-  }, [editingProfile, busy]);
+  }, [editingProfile, busy, factDraft?.attachments?.length]);
   useEffect(() => () => clearTimeout(profileSaveTimer.current), []);
   useEffect(() => {
     if (!timelinePhotoScope || screen !== 'person') return;
@@ -763,6 +769,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const startProfile = (target = person, fromTree = false, section = 'profile') => {
     if (!target) return;
     setFactDraft(null);
+    setFactError('');
     if (fromTree && screen === 'tree') rememberTreeView();
     setProfileReturnToTree(fromTree);
     setProfileSection(section);
@@ -878,6 +885,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   };
   const leaveProfile = async destination => {
     if (busy || composingProfile.current) return;
+    if (!canDiscardFactAttachments()) return;
     const noSiblingParents = newProfileLink.current?.relation === 'sibling'
       && !newProfileLink.current.siblingParents.length;
     if (addingFamily && !profilePersonId.current && !profileSaveOperation.current
@@ -921,14 +929,38 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       throw new Error('写真を保存できませんでした。もう一度お試しください。');
     } finally { setBusy(false); }
   };
+  const canDiscardFactAttachments = () => !factDraft?.attachments?.length
+    || window.confirm('保存していない添付があります。閉じますか？');
+  const openFact = item => {
+    if (busy || !canDiscardFactAttachments()) return;
+    setFactError('');
+    setFactDraft(item ? { ...item, attachments:[] } : emptyFactDraft());
+  };
   const saveFact = async event => {
-    event.preventDefault(); setBusy(true); setError('');
+    event.preventDefault();
+    if (factSaveLock.current || busy) return;
+    factSaveLock.current = true;
+    setBusy(true); setFactError('');
+    let factId;
+    let remaining = factDraft.attachments.length;
     try {
-      await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
+      factId = await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
+      setFactDraft(current => ({ ...current, id:factId }));
+      for (const attachment of factDraft.attachments) {
+        await saveFamilyTimelinePhoto(dataClient, user.id, person, { id:factId }, attachment);
+        remaining--;
+        setFactDraft(current => ({ ...current,
+          attachments:current.attachments.filter(item => item.id !== attachment.id) }));
+      }
       await loadPerson(person.id);
       setFactDraft(null);
-    } catch (cause) { setError(cause.message || '出来事を保存できませんでした'); }
-    finally { setBusy(false); }
+      if (profileSection === 'facts') setScreen('person');
+    } catch {
+      const message = !factId ? '出来事を保存できませんでした。入力を残したまま再試行できます。'
+        : remaining ? '出来事は保存済みです。残りの添付の保存をもう一度お試しください。'
+          : '保存しましたが、年表を更新できませんでした。もう一度お試しください。';
+      setFactError(message);
+    } finally { factSaveLock.current = false; setBusy(false); }
   };
   const updateTimelinePhotos = change => setTimelinePhotos(previous => ({
     scope: timelinePhotoScope,
@@ -1328,9 +1360,9 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       <h1>設定</h1>
       <section className="fp-card fp-timeline-usage" aria-labelledby="fp-timeline-usage-title">
         <h2 id="fp-timeline-usage-title">保存容量</h2>
-        <p className="fp-note">この家族の年表に自分が添付した写真</p>
+        <p className="fp-note">この家族の年表に自分が添付した写真・動画</p>
         <p role="status">{timelinePhotoUsage?.error ? '使用量を取得できませんでした。'
-          : timelinePhotoUsage ? <><strong>{formatTimelinePhotoUsage(timelinePhotoUsage.bytes)}</strong> / {timelinePhotoUsage.count}枚</>
+          : timelinePhotoUsage ? <><strong>{formatTimelinePhotoUsage(timelinePhotoUsage.bytes)}</strong> / {timelineMediaSummary(timelinePhotoUsage.count,timelinePhotoUsage.videos) || '0件'}</>
             : '使用量を読み込み中…'}</p>
       </section>
       {!publicDemo && canManageFamily && <button className="fp-primary" type="button" onClick={() => {
@@ -1483,12 +1515,12 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         onSave={(otherId,role,relationId,endReason) => saveRelationship(person.id,otherId,role,relationId,endReason)}
         onRemove={unlinkRelation} onAnswer={answerRelationshipSuggestion}/>
       <h2>人生の出来事</h2>
-      {facts.map(item => <button className="fp-card fp-fact" key={item.id} onClick={() => setFactDraft(item)}>
+      {facts.map(item => <button className="fp-card fp-fact" key={item.id} disabled={busy} onClick={() => openFact(item)}>
         {item.event_year || '年未登録'}　{item.label}　›</button>)}
-      <button className="fp-outline" onClick={() => setFactDraft({
-        fact_type:'education',label:'',event_year:'',event_month:'',event_day:'',detail:'',
-      })}>出来事を追加する</button>
-      {factDraft && <form className="fp-form fp-card" onSubmit={saveFact}>
+      <button className="fp-outline" disabled={busy} onClick={() => openFact()}>出来事を追加する</button>
+      {factDraft && <form className="fp-form fp-card fp-event-form" onSubmit={saveFact} ref={factForm}>
+        <fieldset className="fp-form fp-event-fields" disabled={busy}>
+        <legend>{factDraft.id ? '出来事を編集' : '出来事を登録'}</legend>
         <label>種類<select value={factDraft.fact_type}
           onChange={event => setFactDraft({...factDraft,fact_type:event.target.value})}>
           <option value="education">学歴</option><option value="employment">職歴</option>
@@ -1500,7 +1532,11 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         <EventDateFields value={factDraft} onChange={setFactDraft}/>
         <label>補足（任意）<textarea value={factDraft.detail || ''}
           onChange={event => setFactDraft({...factDraft,detail:event.target.value})}/></label>
-        <button className="fp-primary" disabled={busy}>出来事を保存する</button>
+        <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
+          onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>
+        {factError && <p className="fp-error" role="alert">{factError}</p>}
+        <button className="fp-primary" disabled={busy}>{busy ? '保存中…' : '出来事を保存する'}</button>
+        </fieldset>
       </form>}
       </>}
     </main>}
@@ -1549,8 +1585,8 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
       onAddFact={canManageFamily ? () => {
-        startProfile(person);
-        setFactDraft({fact_type:'education',label:'',event_year:'',event_month:'',event_day:'',detail:''});
+        startProfile(person, false, 'facts');
+        setFactDraft(emptyFactDraft());
       } : null}/>}
     {screen === 'memory' && publicDemo && person && <main className="fp-section fp-memory-editor">
       <h1>{person.display_name}さんの思い出</h1>

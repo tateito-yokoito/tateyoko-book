@@ -118,6 +118,10 @@ class Query {
       } else if (this.action === 'insert' || this.action === 'upsert') {
         const incoming = (Array.isArray(this.payload) ? this.payload : [this.payload]).map(item => ({ ...item }));
         for (const item of incoming) {
+          if (this.table === 'family_person_profile_facts' && this.action === 'upsert') {
+            const existing = source.find(row => row.id === item.id);
+            if (existing) { Object.assign(existing,item); continue; }
+          }
           if (this.table === 'family_timeline_photos') {
             item.ready = false;
             item.storage_path = item.created_by + '/' + item.id;
@@ -194,10 +198,12 @@ export const publicDemoClient = {
       const state = read();
       if (name === 'ensure_family_place_home') return { data:FAMILY_ID, error:null };
       if (name === 'list_family_place_person_books') return { data:[], error:null };
-      if (name === 'family_timeline_photo_usage') {
+      if (name === 'family_timeline_media_usage') {
         const photos = state.timelinePhotos.filter(photo => photo.ready && photo.family_id === args.input_family_id
           && state.media[photo.storage_path]);
-        return { data:[{ photo_count:photos.length, used_bytes:photos.reduce((sum, photo) => sum+photo.size_bytes, 0) }], error:null };
+        const videos = photos.filter(photo => photo.asset_type === 'video').length;
+        return { data:[{ photo_count:photos.length-videos, video_count:videos,
+          used_bytes:photos.reduce((sum, photo) => sum+photo.size_bytes, 0) }], error:null };
       }
       const withEndReason = name === 'create_family_tree_person_with_spouse_end_reason';
       if (name !== 'create_family_tree_person_with_name_details' && !withEndReason)
