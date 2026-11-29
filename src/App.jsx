@@ -19927,8 +19927,9 @@ mediaRef.current.onstop = () => {
   }
 
   const finalMimeType =
-    mimeTypeRef.current ||
+    chunksRef.current.find(chunk => chunk.type)?.type ||
     mediaRef.current?.mimeType ||
+    mimeTypeRef.current ||
     "audio/mp4";
 
         const blob = new Blob(chunksRef.current, {
@@ -20021,9 +20022,9 @@ console.log("[recording-debug] recorder-only: wave monitor not used while record
   isIOSLikeBrowser: isIOSLikeBrowser()
 });
 
-      // This is only a fallback transcript for now.
-      // It is not shown during recording, to keep the user immersed in speaking.
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      // On iOS, starting SpeechRecognition can mute MediaRecorder's mic
+      // track. Capture with one mic session and transcribe the saved clip.
+      const SpeechRec = isIOSLikeBrowser() ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
 
       if (SpeechRec) {
         speechRef.current = new SpeechRec();
@@ -20176,9 +20177,8 @@ const stop = (reason = "manual") => {
 
     }
   };
-  // Stop immediately at the limit; retain the existing manual-stop settling delay.
-  if (stopReasonRef.current === "limit") finishRecording();
-  else if (reason === 'exit') finishRecording();
+  // Only allow a settling delay when the fallback speech recognizer can run.
+  if (isIOSLikeBrowser() || stopReasonRef.current === "limit" || reason === 'exit') finishRecording();
   else setTimeout(finishRecording, 1200);
 };
 
