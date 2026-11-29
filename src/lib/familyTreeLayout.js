@@ -61,7 +61,9 @@ export function roundedTreePath(points) {
 }
 
 const pairKey = (a,b) => [a,b].sort().join(':');
-const isPast = link => ['元配偶者','元パートナー'].includes(link.kind);
+const isDivorced = link => link.spouse_end_reason === 'divorced'
+  || (!link.spouse_end_reason && ['元配偶者','元パートナー'].includes(link.kind));
+const isPast = link => isDivorced(link) || link.spouse_end_reason === 'widowed';
 
 // Allocate a separate overhead lane and portrait port for each distant pair.
 // Both ends enter from above at matching angles whenever the port is free.
@@ -119,7 +121,7 @@ export function coupleRoutes(nodes, relations) {
       x=gap+(use%2 ? -1 : 1)*(8+12*(1-1/(1+Math.floor(use/2))));
     }
     routes.set(pairKey(link.person_a_id,link.person_b_id),
-      {id:link.id,kind:'spouse',past:isPast(link),d,x,y,detour:!!interior.length});
+      {id:link.id,kind:'spouse',past:isDivorced(link),endReason:link.spouse_end_reason || null,d,x,y,detour:!!interior.length});
   }
   return routes;
 }

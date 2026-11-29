@@ -39,6 +39,19 @@ test('a shared child without a spouse link retains two separate parent trunks', 
   assert.ok(!plan.paths.some(path => path.kind === 'spouse' && path.id === 's1'));
 });
 
+test('both endings keep the parent branch, while only divorce uses a dashed line', () => {
+  const baseline = layoutWholeFamily(people, relations);
+  const parentBranch = paths => paths.find(path => path.id.startsWith('trunk:couple:partner:self')).d;
+  for (const reason of ['divorced','widowed']) {
+    const edited = relations.map(row => row.id === 's1' ? { ...row, spouse_end_reason:reason } : row);
+    const { paths } = layoutWholeFamily(people, edited);
+    const spouse = paths.find(path => path.id === 's1');
+    assert.equal(spouse.endReason, reason);
+    assert.equal(spouse.past, reason === 'divorced');
+    assert.equal(parentBranch(paths), parentBranch(baseline.paths));
+  }
+});
+
 test('the shared partner sits between both partners and a child branches from its registered parents', () => {
   const family = ['former','partner','mother','child'].map(id=>({id}));
   const plan = layoutWholeFamily(family,[link('old','spouse','former','mother'),

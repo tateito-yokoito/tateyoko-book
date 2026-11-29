@@ -4,7 +4,8 @@ import { webcrypto } from 'node:crypto';
 import { publicDemoClient as client, publicDemoUser, resetPublicDemo,
   publicDemoMemories, savePublicDemoMemory } from '../../src/lib/familyPlacePublicDemo.js';
 import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations,
-  saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, updateFamilyPlacePerson, getOrCreateFamilyPlaceStory,
+  saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, updateFamilyPlaceSpouseEndReason,
+  updateFamilyPlacePerson, getOrCreateFamilyPlaceStory,
   saveFamilyPlaceStory, familyPlaceStories, addFamilyPlaceMedia, familyPlaceMedia,
   revokeFamilyPlaceMediaUrls } from '../../src/lib/familyPlaceData.js';
 
@@ -78,4 +79,23 @@ test('siblings use only their selected parent links and a repeated save adds no 
     .map(row => row.person_a_id).sort();
   assert.deepEqual(parents(full), ['father','mother']);
   assert.deepEqual(parents(half), ['mother']);
+});
+
+test('spouse end reasons belong to each pair and can be edited after registration', async () => {
+  resetPublicDemo();
+  const family = 'demo-family';
+  const fields = { family_name:'紡木', given_name:'検証' };
+  const added = await addFamilyPlacePerson(client,family,fields,false,'self','spouse','widowed');
+  const pair = rows => rows.find(row => row.relation_type === 'spouse'
+    && [row.person_a_id,row.person_b_id].includes(added));
+  let relations = await familyPlaceRelations(client,family);
+  assert.equal(pair(relations).spouse_end_reason,'widowed');
+  assert.equal(relations.find(row => row.id === 'r4').spouse_end_reason,undefined);
+  await updateFamilyPlaceSpouseEndReason(client,family,'self',added,'divorced');
+  relations = await familyPlaceRelations(client,family);
+  assert.equal(pair(relations).spouse_end_reason,'divorced');
+  await saveFamilyPlaceRelation(client,family,'self',added,'spouse',pair(relations).id);
+  assert.equal(pair(await familyPlaceRelations(client,family)).spouse_end_reason,null);
+  await assert.rejects(() => addFamilyPlacePerson(client,family,fields,false,'self','spouse','invalid'),/配偶者/);
+  assert.equal((await familyPlacePeople(client,family)).length,6);
 });

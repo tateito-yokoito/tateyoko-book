@@ -64,6 +64,8 @@ function rows(table) {
 function validateRelation(candidate, oldId = null) {
   const state = read();
   const { person_a_id:a, person_b_id:b, relation_type:type } = candidate;
+  if (candidate.spouse_end_reason != null && (type !== 'spouse'
+    || !['divorced','widowed'].includes(candidate.spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
   if (!state.people.some(p => p.id === a) || !state.people.some(p => p.id === b) || a === b)
     throw new Error('異なる登録済み人物を選んでください');
   const others = state.relations.filter(r => r.id !== oldId);
@@ -139,7 +141,7 @@ class Query {
         result = incoming;
       } else if (this.action === 'update') {
         for (const row of matched) {
-          if (this.table === 'family_person_relations') validateRelation(this.payload,row.id);
+          if (this.table === 'family_person_relations') validateRelation({ ...row, ...this.payload },row.id);
           Object.assign(row,this.payload);
         }
         result = matched;
@@ -182,8 +184,11 @@ export const publicDemoClient = {
       const state = read();
       if (name === 'ensure_family_place_home') return { data:FAMILY_ID, error:null };
       if (name === 'list_family_place_person_books') return { data:[], error:null };
-      if (name !== 'create_family_tree_person_with_name_details')
+      const withEndReason = name === 'create_family_tree_person_with_spouse_end_reason';
+      if (name !== 'create_family_tree_person_with_name_details' && !withEndReason)
         throw new Error(`公開デモでは ${name} を利用できません`);
+      if (withEndReason && (args.input_is_self !== false || args.input_relation !== 'spouse'
+        || !['divorced','widowed'].includes(args.input_spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
       if (args.input_is_self) return { data:'self', error:null };
       const family_name = args.input_family_name || null;
       const given_name = args.input_given_name || null;
@@ -200,6 +205,7 @@ export const publicDemoClient = {
       state.people.push(person);
       if (args.input_anchor_id && args.input_relation) {
         const relation = relationFromRole(args.input_anchor_id,person.id,args.input_relation);
+        if (withEndReason) relation.spouse_end_reason = args.input_spouse_end_reason;
         validateRelation(relation);
         state.relations.push({ ...relation, id:uid(), created_at:new Date().toISOString() });
       }

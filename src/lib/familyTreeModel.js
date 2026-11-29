@@ -1,3 +1,5 @@
+export const spouseEndReasonLabels = { divorced:'離婚', widowed:'死別' };
+
 // The visible tree is always relative to its center. Siblings are derived only
 // from a parent-child link to a parent that is also linked to the center.
 export function treeNeighbors(centerId, people, relations) {
@@ -93,7 +95,9 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
       if (!spousePairs.has(`${list[i]}:${list[j]}`)) add('shared_child_spouse',list[i],list[j],childId);
     }
   });
-  relations.filter(row => row.relation_type === 'spouse').forEach(row => {
+  const spouses = relations.filter(row => row.relation_type === 'spouse')
+    .sort((a,b) => Number(Boolean(a.spouse_end_reason)) - Number(Boolean(b.spouse_end_reason)));
+  spouses.forEach(row => {
     for (const [parent,other] of [[row.person_a_id,row.person_b_id],[row.person_b_id,row.person_a_id]]) {
       parentsByChild.forEach((parents,childId) => {
         if (parents.size >= 2 || !parents.has(parent) || parents.has(other) || childId === other) return;
@@ -104,8 +108,11 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
   return [...suggestions.values()].filter(item => item.status !== 'declined' && item.status !== 'accepted');
 }
 
-export function nextMatchingRelationSuggestion(suggestions, answered) {
+export function nextMatchingRelationSuggestion(suggestions, answered, answer) {
   if (answered.kind !== 'spouse_child_parent') return null;
   return suggestions.find(item => !item.status && item.key !== answered.key
-    && item.kind === answered.kind && item.person_a_id === answered.person_a_id) || null;
+    && item.kind === answered.kind && (answer === 'no'
+      ? item.child_id === answered.child_id && item.anchor_parent_id === answered.anchor_parent_id
+        && item.person_a_id !== answered.person_a_id
+      : item.person_a_id === answered.person_a_id)) || null;
 }

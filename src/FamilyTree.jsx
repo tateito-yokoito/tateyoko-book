@@ -2,7 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { ArrowLeft, BookOpen, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
-import { nextMatchingRelationSuggestion, treeNeighbors } from './lib/familyTreeModel.js';
+import { nextMatchingRelationSuggestion, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption } from './lib/personAge.js';
 import { layoutWholeFamily, TREE_NODE_HEIGHT, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import './family-tree.css';
@@ -18,6 +18,16 @@ function RelationLine({path}) {
   return <g>{path.kind==='parent_child' && <path d={path.d} className="ft-crossing-gap"/>}
     <path data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
       strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
+}
+
+function TreeConnections({ plan }) {
+  return <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
+    {plan.paths.map(path => <RelationLine key={path.id} path={path}/>)}
+    {plan.paths.filter(path => path.endReason === 'widowed').map(path =>
+      <text key={path.id} className="ft-spouse-end-label" data-edge-label={path.id} x={path.x} y={path.y-6}>
+        {spouseEndReasonLabels.widowed}
+      </text>)}
+  </svg>;
 }
 
 function PersonLifeDates({ birth, death, id }) {
@@ -74,7 +84,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const whole = useMemo(() => layoutWholeFamily(people, relations), [people, relations]);
   const labels = new Map([[centerId,centerId===selfId?'自分':'中心の人物']]);
   for (const item of parents) labels.set(item.person.id,previewTools?.label(item.relation,centerId)||roleName(item));
-  for (const item of spouses) labels.set(item.person.id,previewTools?.label(item.relation,centerId)||'配偶者');
+  for (const item of spouses) labels.set(item.person.id,previewTools?.label(item.relation,centerId)
+    || (item.relation.spouse_end_reason === 'divorced' ? '元配偶者' : '配偶者'));
   for (const item of siblings) labels.set(item.person.id,'兄弟姉妹');
   for (const item of children) labels.set(item.person.id,'子ども');
   const focus = useMemo(()=>{
@@ -251,9 +262,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         onClickCapture={event => { if (event.detail && dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; } }}>
         <div className="ft-board-scale" style={{width:plan.width*zoom,height:plan.height*zoom}}>
           <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px',width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
-            <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
-              {plan.paths.map(path=><RelationLine key={path.id} path={path}/>)}
-            </svg>
+            <TreeConnections plan={plan}/>
             {plan.nodes.map(node=><div className="ft-full-node" data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
               <PersonNode item={node.person} center={viewMode==='focus' && node.person.id===centerId}
                 label={viewMode==='focus'?labels.get(node.person.id):node.person.id===selfId?'自分':''}
@@ -287,9 +296,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <time>{new Intl.DateTimeFormat('ja-JP', { year:'numeric', month:'long', day:'numeric' }).format(new Date())}</time></header>
       <div className="ft-print-board-wrap" ref={printArea} style={{'--ft-paper-default':paperFallback}}>
         <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px', width:whole.width, height:whole.height, transform:'translate(-50%, -50%) scale(var(--ft-paper-scale,var(--ft-paper-default)))' }}>
-          <svg className="ft-connections" viewBox={`0 0 ${whole.width} ${whole.height}`} aria-hidden="true">
-            {whole.paths.map(path=><RelationLine key={path.id} path={path}/>)}
-          </svg>
+          <TreeConnections plan={whole}/>
           {whole.nodes.map(node => {
             const { birth, death, age } = personLifeCaption(node.person);
             return <div className="ft-print-person" data-direct-parent={node.directParentStem || undefined} key={node.person.id}
@@ -344,7 +351,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <div className="ft-suggestion-sheet" role="dialog" aria-modal="true" aria-label="家族関係の確認">
         <FamilyRelationQuestion item={suggestionToConfirm} busy={busy} onAnswer={async (item,answer) => {
           if (await onAnswerSuggestion(item,answer))
-            setSuggestionToConfirm(nextMatchingRelationSuggestion(suggestions,item));
+            setSuggestionToConfirm(nextMatchingRelationSuggestion(suggestions,item,answer));
         }}/>
       </div>
     </div>}

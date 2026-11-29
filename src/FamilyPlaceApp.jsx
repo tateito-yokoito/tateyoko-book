@@ -13,13 +13,13 @@ import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
 import FamilyTree from './FamilyTree.jsx';
 import FamilyInvitation, { FamilyInvitationAcceptance } from './FamilyInvitation.jsx';
-import FamilyRelationshipEditor from './FamilyRelationshipEditor.jsx';
+import FamilyRelationshipEditor, { SpouseRelationshipField } from './FamilyRelationshipEditor.jsx';
 import { familyRelationSuggestions, treeNeighbors } from './lib/familyTreeModel.js';
 import PortraitCropEditor from './PortraitCropEditor.jsx';
 import {
   ensureFamilyPlace, familyPlacePeople, familyPlacePublishedBooks, familyPlaceVisibleBookProjects, addFamilyPlacePerson, updateFamilyPlacePerson,
   familyPlaceRelations, familyRelationDecisions, saveFamilyRelationDecision,
-  saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, removeFamilyPlaceRelation,
+  saveFamilyPlaceRelation, updateFamilyPlaceSpouseEndReason, saveFamilyPlaceSharedParents, removeFamilyPlaceRelation,
   personNameParts, uploadFamilyPlacePortrait, downloadFamilyPlacePortrait, familyPlacePortraitUrl,
   familyPlaceFacts, saveFamilyPlaceFact, familyPlaceTimeline, familyPlaceStories, familyPlaceBookStories,
   getOrCreateFamilyPlaceStory, saveFamilyPlaceStory, familyPlaceMedia, familyPlaceBookMedia,
@@ -106,6 +106,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const restoreTreeScrollRef = useRef(false);
   const [newPersonAnchorId, setNewPersonAnchorId] = useState(null);
   const [newPersonRelation, setNewPersonRelation] = useState('');
+  const [spouseEndReason, setSpouseEndReason] = useState(null);
   const [siblingParentIds, setSiblingParentIds] = useState([]);
   const [existingPersonId, setExistingPersonId] = useState('');
   const [homeStoryCounts, setHomeStoryCounts] = useState({});
@@ -600,9 +601,11 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     const isSelf = relation === 'self' || (!selfId && !anchorId);
     setNewPersonAnchorId(anchorId);
     setNewPersonRelation(kind);
+    setSpouseEndReason(null);
     setSiblingParentIds([]);
     setNewIsSelf(isSelf);
-    newProfileLink.current = { anchorId: anchorId || selfId, relation: kind, isSelf, siblingParents: [] };
+    newProfileLink.current = { anchorId: anchorId || selfId, relation: kind, isSelf, siblingParents: [],
+      spouseEndReason: null, savedSpouseEndReason: null };
     setExistingPersonId('');
     beginProfile({ ...emptyPersonDraft(), gender: relation === 'father' ? 'male'
       : relation === 'mother' ? 'female' : '' });
@@ -616,7 +619,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       if (newPersonRelation === 'sibling') {
         if (!siblingParentIds.length) throw new Error('共通の親を選んでください');
         await saveFamilyPlaceSharedParents(dataClient,familyId,otherId,siblingParentIds);
-      } else await saveFamilyPlaceRelation(dataClient,familyId,anchorId,otherId,newPersonRelation);
+      } else await saveFamilyPlaceRelation(dataClient,familyId,anchorId,otherId,newPersonRelation,null,spouseEndReason);
       await loadHome(user);
       setPromptAfterChange(otherId);
       setTreeCenterId(anchorId);
@@ -624,9 +627,9 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     } catch (cause) { setError(cause.message || '関係を保存できませんでした'); }
     finally { setBusy(false); }
   };
-  const saveRelationship = async (anchorId, otherId, role, relationId = null) => {
+  const saveRelationship = async (anchorId, otherId, role, relationId, endReason) => {
     setBusy(true); setError('');
-    try { await saveFamilyPlaceRelation(dataClient,familyId,anchorId,otherId,role,relationId);
+    try { await saveFamilyPlaceRelation(dataClient,familyId,anchorId,otherId,role,relationId,endReason);
       await loadHome(user); setPromptAfterChange(anchorId); return true;
     } catch (cause) { setError(cause.message || '関係を保存できませんでした'); return false; }
     finally { setBusy(false); }
@@ -756,19 +759,21 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const persistProfile = () => {
     clearTimeout(profileSaveTimer.current);
     if (profileSaveOperation.current) return profileSaveOperation.current;
-    if (profileDraft.current === savedProfile.current && !newProfileNeedsReload.current)
+    const link = addingFamily ? newProfileLink.current : null;
+    const hasSpouseChange = () => link?.relation === 'spouse' && link.spouseEndReason !== link.savedSpouseEndReason;
+    if (profileDraft.current === savedProfile.current && !newProfileNeedsReload.current
+      && (!profilePersonId.current || !hasSpouseChange()))
       return Promise.resolve(true);
     // Only one write at a time. Edits made during a write are saved next.
     const operation = (async () => {
       setProfileSaveStatus('saving');
-      const link = newProfileLink.current;
       if (!profilePersonId.current) {
         const fields = profileDraft.current;
         if (!fields.family_name.trim() && !fields.given_name.trim()) {
           setProfileSaveStatus('invalid');
           return false;
         }
-        const { anchorId, relation, isSelf, siblingParents } = link;
+        const { anchorId, relation, isSelf, siblingParents, spouseEndReason: endReason } = link;
         const sibling = relation === 'sibling';
         if (sibling && !siblingParents.length) {
           setProfileSaveStatus('idle');
@@ -777,8 +782,9 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
         // Register with one confirmed common parent in the existing create transaction.
         // If another link needs a retry, keep the created person's ID.
         const id = await addFamilyPlacePerson(dataClient, familyId, fields, isSelf,
-          sibling ? siblingParents[0] : relation ? anchorId : null, sibling ? 'child' : relation || null);
+          sibling ? siblingParents[0] : relation ? anchorId : null, sibling ? 'child' : relation || null, endReason);
         profilePersonId.current = id;
+        link.savedSpouseEndReason = endReason;
         newProfileNeedsReload.current = true;
         savedProfile.current = { ...fields, death_year: '', death_month: '', death_day: '', notes: '' };
       }
@@ -802,6 +808,12 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
           undefined, undefined, savedProfile.current);
         setPeople(previous => previous.map(item => item.id === personId ? { ...item, ...patch } : item));
         savedProfile.current = fields;
+      }
+      while (hasSpouseChange()) {
+        const reason = link.spouseEndReason;
+        const relationId = await updateFamilyPlaceSpouseEndReason(dataClient, familyId, link.anchorId, personId, reason);
+        link.savedSpouseEndReason = reason;
+        setRelations(previous => previous.map(row => row.id === relationId ? { ...row, spouse_end_reason: reason } : row));
       }
       setProfileSaveStatus('saved');
       return true;
@@ -1231,6 +1243,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       }}>音声保存を再試行する</button>}</div>}
   </div>;
   const relationAnchorId = newPersonAnchorId || selfId;
+  const relationAnchor = people.find(item => item.id === relationAnchorId);
   const addingSibling = addingFamily && newPersonRelation === 'sibling';
   const siblingParents = addingSibling
     ? treeNeighbors(relationAnchorId,people,relations).parents.map(item => item.person) : [];
@@ -1300,6 +1313,8 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
             const relation = event.target.value;
             setNewPersonRelation(relation);
             newProfileLink.current.relation = relation;
+            setSpouseEndReason(null);
+            newProfileLink.current.spouseEndReason = null;
             setSiblingParentIds([]);
             newProfileLink.current.siblingParents = [];
             if (relation === 'father' || relation === 'mother') editProfileFields(current => ({
@@ -1311,8 +1326,18 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
           <option value="mother">母</option><option value="spouse">配偶者</option>
           <option value="child">子</option><option value="sibling">兄弟姉妹</option>
         </select></label>}
-        {newPersonAnchorId && <p className="fp-note">{people.find(item => item.id===newPersonAnchorId)?.display_name}さんの
+        {newPersonAnchorId && newPersonRelation !== 'spouse' && <p className="fp-note">{relationAnchor?.display_name}さんの
           {({father:'父',mother:'母',spouse:'配偶者',child:'子ども',sibling:'兄弟姉妹'})[newPersonRelation]}として追加します。</p>}
+        {newPersonRelation === 'spouse' && relationAnchor && <SpouseRelationshipField
+          personName={relationAnchor.display_name} value={spouseEndReason} disabled={busy || profileSaveStatus === 'saving'}
+          onChange={reason => {
+            setSpouseEndReason(reason);
+            newProfileLink.current.spouseEndReason = reason;
+            if (hasProfileName || profilePersonId.current) {
+              setProfileSaveStatus('pending');
+              scheduleProfileSave();
+            }
+          }}/>}
         {addingSibling && (siblingParents.length ? <fieldset className="fp-sibling-parents"
           disabled={Boolean(profilePersonId.current) || profileSaveStatus === 'saving'}>
           <legend>共通の親を選ぶ</legend>
@@ -1390,7 +1415,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       <FamilyRelationshipEditor person={person} people={people} relations={relations}
         sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}
         suggestions={relationshipSuggestions} busy={busy}
-        onSave={(otherId,role,relationId) => saveRelationship(person.id,otherId,role,relationId)}
+        onSave={(otherId,role,relationId,endReason) => saveRelationship(person.id,otherId,role,relationId,endReason)}
         onRemove={unlinkRelation} onAnswer={answerRelationshipSuggestion}/>
       <h2>人生の出来事</h2>
       {facts.map(item => <button className="fp-card fp-fact" key={item.id} onClick={() => setFactDraft(item)}>

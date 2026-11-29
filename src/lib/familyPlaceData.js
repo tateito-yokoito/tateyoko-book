@@ -49,8 +49,8 @@ export function personNameParts(person) {
     : { family_name: parts[0] || '', given_name: '' };
 }
 
-export async function addFamilyPlacePerson(client, familyId, fields, isSelf, anchorId = null, relation = null) {
-  const { data, error } = await client.rpc('create_family_tree_person_with_name_details', {
+export async function addFamilyPlacePerson(client, familyId, fields, isSelf, anchorId = null, relation = null, spouseEndReason = null) {
+  const input = {
     input_family_id: familyId,
     input_family_name: fields.family_name.trim(),
     input_given_name: fields.given_name.trim(),
@@ -65,7 +65,10 @@ export async function addFamilyPlacePerson(client, familyId, fields, isSelf, anc
     input_given_name_kana: fields.given_name_kana?.trim() || null,
     input_maiden_name: fields.maiden_name?.trim() || null,
     input_maiden_name_kana: fields.maiden_name_kana?.trim() || null,
-  });
+  };
+  const { data, error } = relation === 'spouse' && spouseEndReason
+    ? await client.rpc('create_family_tree_person_with_spouse_end_reason', { ...input, input_spouse_end_reason: spouseEndReason })
+    : await client.rpc('create_family_tree_person_with_name_details', input);
   if (error || !data) throw error || new Error('人物を登録できませんでした');
   return data;
 }
@@ -122,7 +125,7 @@ export async function updateFamilyPlacePerson(client, personId, fields,
 
 export async function familyPlaceRelations(client, familyId) {
   const { data, error } = await client.from('family_person_relations')
-    .select('id,family_id,person_a_id,person_b_id,relation_type')
+    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason')
     .eq('family_id', familyId).order('created_at');
   if (error) throw error;
   return data || [];
@@ -143,7 +146,7 @@ export async function saveFamilyRelationDecision(client, familyId, suggestion, s
   if (error || !data) throw error || new Error('関係の確認を保存できませんでした');
 }
 
-export async function saveFamilyPlaceRelation(client, familyId, anchorId, otherId, role, existingId = null) {
+export async function saveFamilyPlaceRelation(client, familyId, anchorId, otherId, role, existingId = null, spouseEndReason = null) {
   if (!anchorId || !otherId || anchorId === otherId) throw new Error('異なる人物を選んでください');
   let personA = anchorId; let personB = otherId;
   let relationType = 'parent_child';
@@ -154,12 +157,22 @@ export async function saveFamilyPlaceRelation(client, familyId, anchorId, otherI
     [personA, personB] = [anchorId, otherId].sort();
   } else if (role !== 'child') throw new Error('関係を選んでください');
   const payload = { family_id: familyId, person_a_id: personA,
-    person_b_id: personB, relation_type: relationType };
+    person_b_id: personB, relation_type: relationType,
+    spouse_end_reason: relationType === 'spouse' ? spouseEndReason : null };
   const query = existingId
     ? client.from('family_person_relations').update(payload).eq('id', existingId)
     : client.from('family_person_relations').insert(payload);
   const { data, error } = await query.select('id').single();
   if (error || !data) throw error || new Error('関係を保存できませんでした');
+  return data.id;
+}
+
+export async function updateFamilyPlaceSpouseEndReason(client, familyId, anchorId, otherId, reason) {
+  const [first, second] = [anchorId, otherId].sort();
+  const { data, error } = await client.from('family_person_relations').update({ spouse_end_reason: reason })
+    .eq('family_id',familyId).eq('relation_type','spouse').eq('person_a_id',first).eq('person_b_id',second)
+    .select('id').single();
+  if (error || !data) throw error || new Error('配偶者との関係を保存できませんでした');
   return data.id;
 }
 

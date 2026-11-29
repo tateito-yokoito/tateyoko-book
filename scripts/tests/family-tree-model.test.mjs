@@ -93,3 +93,25 @@ test('relationship picker narrows people after choosing a role without guessing 
   assert.ok(!spouses.includes('father'));
   assert.ok(!spouses.includes('spouse'));
 });
+
+test('declining a parent continues through the same child’s other possible parents', () => {
+  const members = ['anchor','first','second','third','child','other-child'].map(id => ({ id, display_name:id }));
+  const links = [
+    { relation_type:'spouse', person_a_id:'anchor', person_b_id:'second', spouse_end_reason:'divorced' },
+    { relation_type:'spouse', person_a_id:'anchor', person_b_id:'first' },
+    { relation_type:'spouse', person_a_id:'anchor', person_b_id:'third', spouse_end_reason:'widowed' },
+    { relation_type:'parent_child', person_a_id:'anchor', person_b_id:'other-child' },
+    { relation_type:'parent_child', person_a_id:'anchor', person_b_id:'child' },
+  ];
+  const suggestions = familyRelationSuggestions(members,links);
+  const forChild = suggestions.filter(item => item.child_id === 'child');
+  assert.deepEqual(forChild.map(item => item.person_a_id),['first','second','third']);
+  const [first,second,third] = forChild;
+  assert.equal(nextMatchingRelationSuggestion(suggestions,first,'no'),second);
+  const decisions = [{...first,status:'declined'}];
+  const remaining = familyRelationSuggestions(members,links,decisions);
+  assert.equal(nextMatchingRelationSuggestion(remaining,second,'no')?.key,third.key);
+  assert.equal(nextMatchingRelationSuggestion(familyRelationSuggestions(members,links,[
+    ...decisions,{...second,status:'declined'},
+  ]),third,'no'),null);
+});
