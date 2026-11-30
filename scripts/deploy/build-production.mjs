@@ -12,6 +12,7 @@ execFileSync('node',['--test',
  'scripts/tests/story-request-composer-progress.test.mjs',
  'scripts/tests/story-request-book.test.mjs',
  'scripts/tests/theme-extra-selection.test.mjs'],{stdio:'inherit'});
+execFileSync('npm',['run','test:family-demo'],{stdio:'inherit'});
 const ref='wquxjeqkumossjxehdop';
 assert.equal(process.env.RELEASE_PRODUCTION_REF,ref);
 const enableBookProduction=process.env.RELEASE_ENABLE_BOOK_V2==='true';
@@ -99,6 +100,10 @@ for(const compiled of filesUnder(outDir).filter(p=>/\.(?:html|js|css)$/.test(p))
 }
 const config=JSON.parse(fs.readFileSync('scripts/deploy/public-test.vercel.json','utf8').replaceAll('zpswxefgfabzvxdbtyvq',ref));
 config.rewrites=JSON.parse(fs.readFileSync('vercel.json','utf8')).rewrites;
+assert.equal(config.rewrites.find(route=>route.source==='/demo')?.destination,'/index.html',
+ 'The public demo must use the production app entrypoint');
+assert.ok(['demo.html','demo/index.html'].every(file=>!fs.existsSync(path.join(outDir,file))),
+ 'A static demo page would shadow the shared app entrypoint');
 for(const route of config.headers||[])for(const header of route.headers||[]){
  if(header.key==='X-Tateyoko-Environment')header.value=webBookPreview?'preview':'production';
  if(header.key==='Content-Security-Policy')header.value=header.value.replace("frame-ancestors 'none'","frame-ancestors 'self'");

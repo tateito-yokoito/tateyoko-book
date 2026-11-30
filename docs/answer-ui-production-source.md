@@ -10,6 +10,8 @@ Vercel の Production 環境は `main` を追跡している。したがって `
 
 回答 UI の機能テストは `node --test scripts/tests/answer-text-draft.test.mjs scripts/tests/story-request-composer-progress.test.mjs scripts/tests/story-request-book.test.mjs scripts/tests/theme-extra-selection.test.mjs scripts/tests/trial-written-retention.test.mjs`、成果物テストは `node scripts/tests/answer-experience-release.mjs dist` です。実録音・LINE 送信・本番保存を伴う動作は、ビルド検査とは別に TEST または承認済み本番操作で確認します。
 
+公開デモ（`/demo`）は、本番アプリと同じ成果物で毎回更新します。本番ビルドでは家系図とデモの回帰テストを行い、`/demo` が共通の入口を使うことを検査します。本番公開後は `node scripts/deploy/check-production-demo.mjs` で、トップ・家族アプリ・デモが今回のビルドを配信していることを確認し、デモから今回の変更箇所を開いて確認します。家系図・BOOKのデモデータを変更したリリースでは、再訪時のブラウザ内の編集データも確認対象に含めます。
+
 当時のローカルDB定義は `docs/answer-ui-applied-db-snapshot/` に参照用として追跡します。実環境のマイグレーション履歴番号と元ファイル名が異なるため、通常の `supabase/migrations/` へは置きません。
 
 

@@ -79,9 +79,9 @@ function parentChildEntry(fork,child,forks) {
 }
 
 function collectParentPaths() {
-  const paths = [], seen = [];
+  const paths = [], segments = [];
   const add = (key,id,d,points,junction) => {
-    const crossings = [];
+    const lines = [];
     for (let i=1;i<points.length;i++) {
       const a = points[i-1], b = points[i];
       if (a.x === b.x && a.y === b.y) continue;
@@ -89,18 +89,57 @@ function collectParentPaths() {
       const at = vertical ? a.x : a.y;
       const from = Math.min(vertical ? a.y : a.x,vertical ? b.y : b.x);
       const to = Math.max(vertical ? a.y : a.x,vertical ? b.y : b.x);
-      for (const line of seen) {
+      const segment = { key,vertical,at,from,to,end:b,crossings:[] };
+      for (const line of segments) {
         if (line.key === key || line.vertical === vertical || line.at <= from+3 || line.at >= to-3
           || at <= line.from+3 || at >= line.to-3) continue;
-        const start = Math.max(from,line.at-6), end = Math.min(to,line.at+6);
-        crossings.push(vertical ? `M ${at} ${start} V ${end}` : `M ${start} ${at} H ${end}`);
+        // Vertical lines go over horizontal lines, regardless of draw order.
+        if (vertical) segment.crossings.push(line);
+        else line.crossings.push(segment);
       }
-      seen.push({ key,vertical,at,from,to });
+      segments.push(segment);
+      lines.push(segment);
     }
-    paths.push({ id,kind:'parent_child',d,...(junction !== undefined && { junction }),
-      ...(crossings.length && { crossings:crossings.join(' ') }) });
+    paths.push({ id,kind:'parent_child',d,points,lines,...(junction !== undefined && { junction }) });
   };
-  return { paths,add };
+  const finish = () => paths.map(({ points,lines,...path }) => {
+    if (!lines.some(line => line.crossings.length)) return path;
+    const bridges = [];
+    let d = `M ${points[0].x} ${points[0].y}`;
+    let previous = points[0];
+    for (const line of lines) {
+      const { at:x,end,from,to,crossings } = line;
+      if (line.vertical) {
+        const direction = end.y > previous.y ? 1 : -1;
+        const ordered = [...new Map(crossings.map(crossing => [crossing.at,crossing])).values()]
+          .sort((a,b) => (a.at-b.at)*direction);
+        ordered.forEach(({ at:y,from:left,to:right },index) => {
+          // A bridge must leave room to reach a nearby branch junction and
+          // must not overlap the next bridge on the same line.
+          const radius = Math.min(8,y-from-1,to-y-1,
+            ...ordered.slice(Math.max(0,index-1),index+2).filter(other => other.at !== y)
+              .map(other => Math.abs(y-other.at)*.4));
+          const sides = [1,-1].map(side => {
+            const nearest = segments.filter(other => other !== line && other.vertical
+              && (other.at-x)*side > 0 && y >= other.from-radius && y <= other.to+radius)
+              .reduce((distance,other) => Math.min(distance,Math.abs(other.at-x)-3),8);
+            return { side,width:Math.min(8,nearest,(side===1 ? right-x : x-left)-1) };
+          });
+          const { side,width } = sides[0].width >= sides[1].width ? sides[0] : sides[1];
+          const bulge = Math.max(1.5,width);
+          const start = y-radius*direction, finish = y+radius*direction;
+          const arc = `A ${bulge} ${radius} 0 0 ${side===direction ? 1 : 0} ${x} ${finish}`;
+          d += ` V ${start} ${arc}`;
+          const tip = x+bulge*side;
+          bridges.push({ d:`M ${x} ${start} ${arc}`,gap:`M ${tip-3.5} ${y} H ${tip+3.5}` });
+        });
+        d += ` V ${end.y}`;
+      } else d += ` H ${end.x}`;
+      previous = end;
+    }
+    return { ...path,d,bridges };
+  });
+  return { add,finish };
 }
 
 export function roundedTreePath(points) {
@@ -452,6 +491,6 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
       parentLines.add(key,`child:${key}:${node.person.id}`,`M ${entry} ${y} V ${end}`,[{x:entry,y},{x:entry,y:end}]);
     }
   }
-  paths.push(...parentLines.paths);
+  paths.push(...parentLines.finish());
   return { width, height, nodes, paths, childJunctions };
 }

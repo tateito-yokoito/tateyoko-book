@@ -247,8 +247,8 @@
 }
 @media print{.ft-print-person[data-direct-parent]{height:auto}}
 
-.ft-crossing-gap{fill:none;stroke:#faf9f5;stroke-width:5;stroke-linecap:butt}
-.ft-crossing-clearance{stroke-width:12}
+.ft-crossing-gap{fill:none;stroke:#faf9f6;stroke-width:5;stroke-linecap:butt}
+.ft-bridge-clearance{stroke-width:4}
 @media print{.ft-crossing-gap{stroke:white}}
 
 .ft-page .ft-graph-whole{width:100%;max-width:none;padding:4px;height:min(var(--ft-fit-height),68svh,760px);min-height:0}

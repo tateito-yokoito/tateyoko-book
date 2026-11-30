@@ -39,15 +39,21 @@ function roleName(item) {
 }
 
 function RelationLine({path}) {
-  return <g>{path.kind==='parent_child' && <path d={path.d} className="ft-crossing-gap"/>}
-    {path.crossings && <path d={path.crossings} className="ft-crossing-gap ft-crossing-clearance"/>}
+  return <g>
     <path data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
       strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
 }
 
 function TreeConnections({ plan }) {
+  const parentPaths = plan.paths.filter(path => path.kind === 'parent_child');
   return <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
-    {plan.paths.map(path => <RelationLine key={path.id} path={path}/>)}
+    {plan.paths.filter(path => path.kind === 'spouse').map(path => <RelationLine key={path.id} path={path}/>)}
+    {parentPaths.map(path => <path key={path.id} d={path.d} className="ft-crossing-gap"/>)}
+    {parentPaths.map(path => <RelationLine key={path.id} path={path}/>)}
+    {parentPaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
+      <path d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance"/>
+      <path d={bridge.d} className="ft-connection"/>
+    </g>) || [])}
     {plan.paths.filter(path => path.endReason === 'widowed').map(path =>
       <text key={path.id} className="ft-spouse-end-label" data-edge-label={path.id} x={path.x} y={path.y-6}>
         {spouseEndReasonLabels.widowed}

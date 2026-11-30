@@ -156,8 +156,20 @@ test('crossing parent branches stay distinct even when a child sits directly und
   assert.equal(joinY,mizuno.y);
   assert.ok(Math.abs(entry-tsumugi.x)>=12);
   assert.ok(Math.abs(entry-(portrait.x+TREE_NODE_WIDTH/2))<=30);
-  const crossing = byEdge.get('branch:couple:spouse-father:spouse-mother|0').crossings;
-  assert.equal(crossing,`M ${tsumugi.x-6} ${mizuno.y} H ${tsumugi.x+6}`);
+  const horizontal = byEdge.get('branch:couple:spouse-father:spouse-mother|0');
+  const vertical = byEdge.get('trunk:couple:cousins-partner:fathers-cousin|0');
+  assert.equal(horizontal.bridges,undefined);
+  assert.equal(vertical.bridges.length,1);
+  const [{d:arc,gap}] = vertical.bridges;
+  const arcTokens = arc.split(' ');
+  const [x,start,endX,endY] = [1,2,9,10].map(index => Number(arcTokens[index]));
+  assert.equal(x,tsumugi.x);
+  assert.equal(endX,x);
+  assert.ok(start < mizuno.y && mizuno.y < endY && endY < tsumugi.y);
+  assert.equal(Number(gap.split(' ')[2]),mizuno.y);
+  assert.ok(vertical.d.includes(arc.slice(arc.indexOf('A '))));
+  assert.ok(vertical.d.endsWith(`V ${tsumugi.y}`));
+  assert.equal(byEdge.get('child:couple:cousins-partner:fathers-cousin|0:cousins-child').bridges,undefined);
 });
 
 test('both endings keep the parent branch, while only divorce uses a dashed line', () => {
