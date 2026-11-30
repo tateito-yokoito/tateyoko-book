@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutWholeFamily } from '../../src/lib/familyTreeLayout.js';
+import { layoutWholeFamily, TREE_NODE_WIDTH } from '../../src/lib/familyTreeLayout.js';
 import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { createFamilyTreeBranches } from '../../src/lib/familyTreeBranches.js';
+import { familyTreeBranchMarks } from '../../src/lib/familyTreeBranchMarks.js';
 
 const people = ['grandfather','grandmother','father','mother','self','sister','partner','child','unlinked']
   .map(id => ({ id, display_name:id }));
@@ -57,6 +58,35 @@ test('both sides align to the selected person, even when one branch is much olde
   const shifted = layoutWholeFamily(people,relations,{ centerId:'father' });
   assert.equal(shifted.nodes.find(node => node.person.id === 'father').generation,0);
   assert.equal(shifted.nodes.find(node => node.person.id === 'edo').generation,-6);
+});
+
+test('nearby ancestor and sibling controls stay distinct at normal and reduced zoom', () => {
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const tree = createFamilyTreeBranches(people,relations);
+  const center = 'self', mode = 'lineage';
+  const full = layoutWholeFamily(people,relations,{ centerId:center });
+  const generations = new Map(full.nodes.map(node => [node.person.id,node.generation]));
+  let changes = {};
+  for (const [direction,anchor] of [['side','self'],['up','spouse'],['down','spouse-father']]) {
+    const controls = tree.controls(mode,center,changes,tree.resolve(mode,center,changes));
+    const control = controls.find(({ group }) => group.direction === direction && group.anchors.includes(anchor));
+    changes = tree.toggle(changes,control);
+  }
+  const visible = tree.resolve(mode,center,changes);
+  const scope = tree.scope(visible);
+  const plan = layoutWholeFamily(scope.people,scope.relations,{ generations });
+  const controls = tree.controls(mode,center,changes,visible);
+  const portrait = plan.nodes.find(node => node.person.id === 'spouse-father');
+  const junction = plan.childJunctions.find(group => group.childIds.has('mother'));
+  for (const zoom of [1,.74,.58,.42]) {
+    const marks = familyTreeBranchMarks(plan,controls,center,zoom);
+    const parents = marks.find(mark => mark.group.direction === 'up' && mark.anchor === 'spouse-father');
+    const sibling = marks.find(mark => mark.targets?.includes('mother-brother'));
+    assert.equal(parents.x,portrait.x+TREE_NODE_WIDTH/2);
+    assert.ok(parents.y < portrait.y);
+    assert.deepEqual(sibling.guide,{ x:junction.x,y:junction.y });
+    assert.ok(Math.hypot(parents.x-sibling.x,parents.y-sibling.y)*zoom >= 47.9);
+  }
 });
 
 test('a cross-generation marriage keeps the existing link and the parent ranks', () => {

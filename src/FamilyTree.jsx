@@ -6,6 +6,7 @@ import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, spous
 import { personLifeCaption } from './lib/personAge.js';
 import { layoutWholeFamily, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
+import { familyTreeBranchMarks } from './lib/familyTreeBranchMarks.js';
 import './family-tree.css';
 
 export { treeNeighbors };
@@ -85,59 +86,6 @@ function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, cent
   </div>;
 }
 
-function branchMarks(plan, controls, centerId) {
-  const nodes = new Map(plan.nodes.map(node => [node.person.id,node]));
-  const marks = [];
-  const positionX = node => node.x + TREE_NODE_WIDTH / 2;
-  const addMark = (control,anchor,point,subject = anchor,relationship = control.group.label) => {
-    marks.push({ ...control,anchor:anchor.person.id, ...point,
-      label:`${subject.person.display_name}さんの${relationship}の枝を${control.expanded ? '折り畳む' : '一段開く'}` });
-  };
-  for (const control of controls.filter(({ group }) => group.direction === 'down')) {
-    const { group,expanded } = control;
-    const parents = group.anchors.map(id => nodes.get(id)).filter(Boolean);
-    const { children } = group.family;
-    const junctions = plan.childJunctions.filter(junction => junction.parentIds.every(id => group.anchors.includes(id))
-      && children.some(id => junction.childIds.has(id)));
-    junctions.sort((a,b) => b.parentIds.length-a.parentIds.length);
-    const junction = junctions.find(({ x,y }) => !marks.some(mark => mark.x === x && mark.y === y));
-    const anchor = parents.find(node => node.person.id === centerId)
-      || (junction && nodes.get(junction.parentIds[0])) || parents[0];
-    if (junction) {
-      const onlyChild = junction.childIds.size === 1 && nodes.get(junction.childIds.values().next().value);
-      if (!expanded && onlyChild) {
-        // Indicate the hidden sibling with a short branch off the line to
-        // the visible child, away from that child's own parent control.
-        const { x,y } = junction;
-        const offset = positionX(onlyChild) > x + 1 ? -54 : 54;
-        const end = x + offset;
-        const markX = end >= 16 && end <= plan.width-16 ? end : x - offset;
-        addMark(control,anchor,{ x:markX,y,guide:{ x,y } },onlyChild,'きょうだい');
-      } else addMark(control,anchor,{ x:junction.x,y:junction.y });
-      continue;
-    }
-    const x = positionX(anchor);
-    const y = Math.min(anchor.y + TREE_STEM_JOIN + 4,plan.height-14);
-    const stagger = marks.filter(mark => mark.stub && mark.anchor === anchor.person.id).length;
-    const offset = Math.ceil(stagger/2) * (stagger%2 ? 30 : -30);
-    addMark(control,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true });
-  }
-  for (const control of controls.filter(({ group }) => group.direction !== 'down')) {
-    const { group } = control;
-    const anchor = (group.anchors.includes(centerId) && nodes.get(centerId))
-      || group.anchors.map(id => nodes.get(id)).find(Boolean);
-    if (!anchor) continue;
-    if (group.direction === 'up') {
-      const x = positionX(anchor), y = anchor.y - 14;
-      const nearJunction = marks.some(mark => Math.abs(mark.x-x)<22 && Math.abs(mark.y-y)<22);
-      addMark(control,anchor,{ x:nearJunction ? x-33 : x,y });
-    } else {
-      addMark(control,anchor,{ x:anchor.x-2,y:anchor.y+53 });
-    }
-  }
-  return marks;
-}
-
 export default function FamilyTree({ people, relations, selfId, centerId, onCenter, onAdd,
   onOpenPerson, onEditProfile, onHome, onScrollLeft, restoreScrollLeft, restoreScrollTop,
   initialView, initialZoom, initialBranches, initialGutters, onViewChange,
@@ -187,8 +135,10 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     const scope = branchModel.scope(visible);
     return layoutWholeFamily(scope.people,scope.relations,{ generations });
   },[visible,people.length,whole,branchModel,generations]);
-  const branches = useMemo(() => branchMarks(plan,branchModel.controls(viewMode,centerId,branchChanges,visible,base),centerId),
-    [plan,branchModel,branchChanges,centerId,viewMode,visible,base]);
+  const branchControls = useMemo(() => branchModel.controls(viewMode,centerId,branchChanges,visible,base),
+    [branchModel,viewMode,centerId,branchChanges,visible,base]);
+  const branches = useMemo(() => familyTreeBranchMarks(plan,branchControls,centerId,zoom),
+    [plan,branchControls,centerId,zoom]);
   const printPlan = printScope === 'current' ? plan : whole;
   const printArea = useRef(null);
   useLayoutEffect(() => {
