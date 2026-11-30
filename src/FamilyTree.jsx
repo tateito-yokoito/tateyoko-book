@@ -39,6 +39,7 @@ function roleName(item) {
 
 function RelationLine({path}) {
   return <g>{path.kind==='parent_child' && <path d={path.d} className="ft-crossing-gap"/>}
+    {path.crossings && <path d={path.crossings} className="ft-crossing-gap ft-crossing-clearance"/>}
     <path data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
       strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
 }

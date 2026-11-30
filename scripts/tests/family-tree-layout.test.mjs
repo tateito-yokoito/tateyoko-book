@@ -106,6 +106,26 @@ test('a shared child without a spouse link retains two separate parent trunks', 
   assert.ok(!plan.paths.some(path => path.kind === 'spouse' && path.id === 's1'));
 });
 
+test('crossing parent branches stay distinct even when a child sits directly under another couple', () => {
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const { paths,childJunctions,nodes } = layoutWholeFamily(people,relations,{ centerId:'self' });
+  const mizuno = childJunctions.find(fork => fork.childIds.has('spouse'));
+  const tsumugi = childJunctions.find(fork => fork.childIds.has('cousins-child'));
+  assert.deepEqual(mizuno.parentIds,['spouse-father','spouse-mother']);
+  assert.deepEqual([...mizuno.childIds],['spouse','spouse-sibling']);
+  assert.deepEqual(tsumugi.parentIds,['cousins-partner','fathers-cousin']);
+  assert.deepEqual([...tsumugi.childIds],['cousins-child']);
+  assert.ok(Math.abs(tsumugi.y-mizuno.y)>=16);
+  const byEdge = new Map(paths.map(path => [path.id,path]));
+  const [entry,joinY] = byEdge.get('child:couple:spouse-father:spouse-mother|0:spouse').d.split(' ').slice(1,3).map(Number);
+  const portrait = nodes.find(node => node.person.id === 'spouse');
+  assert.equal(joinY,mizuno.y);
+  assert.ok(Math.abs(entry-tsumugi.x)>=12);
+  assert.ok(Math.abs(entry-(portrait.x+TREE_NODE_WIDTH/2))<=30);
+  const crossing = byEdge.get('branch:couple:spouse-father:spouse-mother|0').crossings;
+  assert.equal(crossing,`M ${tsumugi.x-6} ${mizuno.y} H ${tsumugi.x+6}`);
+});
+
 test('both endings keep the parent branch, while only divorce uses a dashed line', () => {
   const baseline = layoutWholeFamily(people, relations);
   const parentBranch = paths => paths.find(path => path.id.startsWith('trunk:couple:partner:self')).d;

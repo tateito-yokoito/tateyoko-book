@@ -43,6 +43,65 @@ export const TREE_STEM_JOIN = 196;
 const ROW_HEIGHT = 232;
 const PERSON_GAP = 34;
 const FAMILY_GAP = 56;
+const PARENT_LANE_GAP = 16;
+
+function separateParentLanes(forks) {
+  // Only branches whose horizontal spans overlap need separate lanes.
+  const used = [];
+  for (const fork of forks) {
+    const { left,right,generation,minY,maxY } = fork;
+    if (right > left && minY <= maxY) {
+      const nearby = used.filter(other => other.generation === generation && other.right > other.left
+        && left < other.right+4 && right > other.left-4);
+      const candidates = [fork.y,...nearby.flatMap(other => [other.y-PARENT_LANE_GAP,other.y+PARENT_LANE_GAP])];
+      const nearest = candidates.filter(y => y >= minY && y <= maxY
+        && nearby.every(other => Math.abs(other.y-y) >= PARENT_LANE_GAP-.001))
+        .sort((a,b) => Math.abs(a-fork.y)-Math.abs(b-fork.y))[0];
+      if (nearest !== undefined) fork.y = nearest;
+    }
+    used.push(fork);
+  }
+}
+
+function parentChildEntry(fork,child,forks) {
+  const { x,mid,top } = child;
+  const foreignTrunks = forks.filter(other => other !== fork
+    && Math.min(other.trunkTop,other.y) < top && Math.max(other.trunkTop,other.y) >= fork.y-2);
+  if (!foreignTrunks.some(other => Math.abs(other.x-x)<6)) return x;
+  // Keep the child's line off another family's vertical trunk. A nearby
+  // port on the same portrait preserves who the line connects to.
+  const away = x > fork.x ? 1 : -1;
+  const offsets = [away*18,-away*18,away*26,-away*26];
+  return offsets.map(offset => x+offset).find(entry => Math.abs(entry-mid)<=30
+    && foreignTrunks.every(other => Math.abs(other.x-entry)>=12)
+    && forks.every(other => other === fork || other.children.every(port =>
+      port.node !== child.node || Math.abs((port.entry ?? port.x)-entry)>=8))) ?? x;
+}
+
+function collectParentPaths() {
+  const paths = [], seen = [];
+  const add = (key,id,d,points,junction) => {
+    const crossings = [];
+    for (let i=1;i<points.length;i++) {
+      const a = points[i-1], b = points[i];
+      if (a.x === b.x && a.y === b.y) continue;
+      const vertical = a.x === b.x;
+      const at = vertical ? a.x : a.y;
+      const from = Math.min(vertical ? a.y : a.x,vertical ? b.y : b.x);
+      const to = Math.max(vertical ? a.y : a.x,vertical ? b.y : b.x);
+      for (const line of seen) {
+        if (line.key === key || line.vertical === vertical || line.at <= from+3 || line.at >= to-3
+          || at <= line.from+3 || at >= line.to-3) continue;
+        const start = Math.max(from,line.at-6), end = Math.min(to,line.at+6);
+        crossings.push(vertical ? `M ${at} ${start} V ${end}` : `M ${start} ${at} H ${end}`);
+      }
+      seen.push({ key,vertical,at,from,to });
+    }
+    paths.push({ id,kind:'parent_child',d,...(junction !== undefined && { junction }),
+      ...(crossings.length && { crossings:crossings.join(' ') }) });
+  };
+  return { paths,add };
+}
 
 export function roundedTreePath(points) {
   let path = `M ${points[0].x} ${points[0].y}`;
@@ -341,6 +400,7 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
     if (!byGeneration.has(gen)) byGeneration.set(gen,[]);
     byGeneration.get(gen).push(key);
   }
+  const forks = [];
   branches.forEach(({ parentIds, childIds }, key) => {
     const upper = parentIds.map(id => byId.get(id)).filter(Boolean);
     const lower = [...childIds].map(id => byId.get(id)).filter(Boolean);
@@ -359,26 +419,39 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
     const laneFraction = (laneKeys.indexOf(key)+1)/(laneKeys.length+1);
     const sideX = originX < width/2 ? 4+16*laneFraction : width-4-16*laneFraction;
     const departureY = Math.max(originY, avatarBottom(upper[0]))+8+8*laneFraction;
-    const trunk = adjacent && junctionY > originY
-      ? `M ${originX} ${originY} V ${junctionY}`
-      : `M ${originX} ${originY} V ${departureY} H ${sideX} V ${Math.max(2,junctionY)}`;
-    const branchOrigin = adjacent && junctionY > originY ? originX : sideX;
-    const branchY = Math.max(2,junctionY);
-    childJunctions.push({ parentIds, childIds, x:branchOrigin, y:branchY });
+    const direct = adjacent && junctionY > originY;
+    const x = direct ? originX : sideX;
+    const trunkTop = direct ? originY : departureY;
+    const rowTop = lower[0].y - topClearance.get(lower[0].generation);
     const childPort = child => {
       if(route) return mid(child);
       const incoming=parents.filter(r=>r.person_b_id===child.person.id).sort((a,b)=>byId.get(a.person_a_id).x-byId.get(b.person_a_id).x);
       const index=incoming.findIndex(r=>r.person_a_id===parentIds[0]);
       return mid(child)+(index-(incoming.length-1)/2)*Math.min(10,60/incoming.length);
     };
-    const xs = lower.map(childPort);
-    paths.push({ id:`trunk:${key}`, kind:'parent_child', d:trunk,
-      junction:route?.detour ? {x:originX,y:originY} : null });
-    if (Math.min(branchOrigin, ...xs) !== Math.max(branchOrigin, ...xs))
-      paths.push({ id:`branch:${key}`, kind:'parent_child',
-        d:`M ${Math.min(branchOrigin, ...xs)} ${branchY} H ${Math.max(branchOrigin, ...xs)}` });
-    lower.forEach(child => paths.push({ id:`child:${key}:${child.person.id}`, kind:'parent_child',
-      d:`M ${childPort(child)} ${branchY} V ${nameTop(child)}` }));
+    const children = lower.map(node => ({ node,x:childPort(node),mid:mid(node),top:nameTop(node) }));
+    const xs = children.map(child => child.x);
+    forks.push({ key,parentIds,childIds,route,children,direct,originX,originY,trunkTop,x,y:Math.max(2,junctionY),
+      generation:lower[0].generation,left:Math.min(x,...xs),right:Math.max(x,...xs),
+      minY:Math.max(2,rowTop-ROW_HEIGHT+TREE_NODE_HEIGHT+4,direct ? originY+8 : 0),maxY:rowTop-10 });
   });
+  separateParentLanes(forks);
+  for (const fork of forks) for (const child of fork.children) child.entry = parentChildEntry(fork,child,forks);
+  const parentLines = collectParentPaths();
+  for (const fork of forks) {
+    const { key,parentIds,childIds,originX,originY,trunkTop,direct,x,y,children,route } = fork;
+    childJunctions.push({ parentIds,childIds,x,y });
+    const trunk = direct ? `M ${originX} ${originY} V ${y}` : `M ${originX} ${originY} V ${trunkTop} H ${x} V ${y}`;
+    const points = [{x:originX,y:originY},...(direct ? [] : [{x:originX,y:trunkTop},{x,y:trunkTop}]),{x,y}];
+    parentLines.add(key,`trunk:${key}`,trunk,points,route?.detour ? {x:originX,y:originY} : null);
+    const xs = children.map(child => child.entry);
+    const left = Math.min(x,...xs), right = Math.max(x,...xs);
+    if (left !== right) parentLines.add(key,`branch:${key}`,`M ${left} ${y} H ${right}`,[{x:left,y},{x:right,y}]);
+    for (const { node,entry,x:initial,mid:middle,top } of children) {
+      const end = entry === initial ? top : Math.max(top,avatarMid(node)-Math.sqrt(46**2-(entry-middle)**2));
+      parentLines.add(key,`child:${key}:${node.person.id}`,`M ${entry} ${y} V ${end}`,[{x:entry,y},{x:entry,y:end}]);
+    }
+  }
+  paths.push(...parentLines.paths);
   return { width, height, nodes, paths, childJunctions };
 }
