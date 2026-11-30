@@ -38,7 +38,8 @@ test('sharing a child does not invent a spouse relationship', () => {
 test('direct lineage follows parents and children separately and keeps the HP demo source intact', () => {
   const { people, relations } = extendedPublicFamilyDemoTree();
   const scope = (mode,center) => familyTreeScope(mode,center,people,relations).people.map(person => person.id);
-  assert.deepEqual(scope('focus','self'),['self','father','mother','spouse','child','sister','daughter']);
+  assert.deepEqual(scope('focus','self'),['self','father','mother','spouse','child','sister','daughter',
+    'spouse-father','spouse-mother']);
   const ownLine = scope('lineage','self');
   for (const id of ['edo','child','daughter','mother-father']) assert.ok(ownLine.includes(id));
   for (const id of ['spouse','spouse-father','sister','niece','fathers-cousin']) assert.ok(!ownLine.includes(id));
@@ -47,6 +48,18 @@ test('direct lineage follows parents and children separately and keeps the HP de
   assert.ok(!childLine.includes('daughter'));
   assert.ok(!scope('lineage','father').includes('fathers-cousin'));
   assert.ok(scope('whole','father').includes('fathers-cousin'));
+});
+
+test('the close view adds parents of current partners only and requires a registered parent link', () => {
+  const members = ['center','current','former','partner-parent','former-parent','missing-branch'].map(id => ({ id }));
+  const link = (relation_type,person_a_id,person_b_id,spouse_end_reason) => ({
+    relation_type,person_a_id,person_b_id,spouse_end_reason,
+  });
+  const links = [link('spouse','center','current'),link('spouse','center','former','divorced'),
+    link('parent_child','partner-parent','current'),link('parent_child','former-parent','former'),
+    link('parent_child','missing-branch','partner-parent')];
+  assert.deepEqual(familyTreeScope('focus','center',members,links).people.map(({ id }) => id),
+    ['center','current','former','partner-parent']);
 });
 
 test('scope only follows recorded parent links among visible people', () => {

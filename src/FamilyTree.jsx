@@ -9,6 +9,14 @@ import './family-tree.css';
 
 export { treeNeighbors };
 
+function fitTreeZoom(graph, plan, maximum = 1.18) {
+  if (!plan.width || !plan.height) return null;
+  const style = getComputedStyle(graph);
+  const width = graph.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4;
+  const height = graph.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - 4;
+  return width > 0 && height > 0 ? Math.min(maximum,width / plan.width,height / plan.height) : null;
+}
+
 function roleName(item) {
   if (['実父','実母','養父','養母','継父','継母','実親','養親','継親'].includes(item.relation.kind)) return item.relation.kind;
   return item.person.gender === 'female' ? '母' : item.person.gender === 'male' ? '父' : '親';
@@ -83,11 +91,11 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const pinchAnchor = useRef(null);
   const dragged = useRef(false);
   const graphRef = useRef(null);
-  const firstLayout = useRef(true);
+  const lastPlan = useRef(null);
   const center = people.find(item => item.id === centerId) || null;
   const menuPerson = people.find(item => item.id === personMenuId);
   const view = familyTreeViews.find(item => item.id === viewMode);
-  const { parents, spouses, siblings, children } = treeNeighbors(centerId, people, relations);
+  const { parents, spouses, siblings, children, partnerParents } = treeNeighbors(centerId, people, relations);
   const whole = useMemo(() => layoutWholeFamily(people, relations), [people, relations]);
   const labels = new Map([[centerId,centerId===selfId?'自分':'中心の人物']]);
   for (const item of parents) labels.set(item.person.id,previewTools?.label?.(item.relation,centerId)||roleName(item));
@@ -96,6 +104,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       : (['配偶者','パートナー','元配偶者','元パートナー'].includes(item.relation.kind) ? item.relation.kind : '配偶者')));
   for (const item of siblings) labels.set(item.person.id,'兄弟姉妹');
   for (const item of children) labels.set(item.person.id,'子ども');
+  for (const item of partnerParents) labels.set(item.person.id,`配偶者の${roleName(item)}`);
   const scoped = useMemo(() => {
     if (viewMode === 'whole') return null;
     const scope = familyTreeScope(viewMode,centerId,people,relations);
@@ -145,12 +154,21 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   useLayoutEffect(() => {
     const graph = graphRef.current;
     if (!graph) return;
-    const first = firstLayout.current;
-    firstLayout.current = false;
+    const first = lastPlan.current === null;
+    const planChanged = lastPlan.current !== plan;
+    lastPlan.current = plan;
     onViewChange?.(viewMode,zoom);
     if (first && restoreScrollLeft != null) {
       graph.scrollTo(restoreScrollLeft,restoreScrollTop || 0);
       return;
+    }
+    if (viewMode === 'focus' && planChanged) {
+      const scale = fitTreeZoom(graph,plan,1);
+      if (scale !== null) {
+        if (zoom !== scale) { fitRequested.current = true; setZoom(scale); }
+        else graph.scrollTo(0,0);
+        return;
+      }
     }
     if (fitRequested.current) {
       fitRequested.current = false;
@@ -182,9 +200,9 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   };
   const fitBoard = () => {
     const graph = graphRef.current;
-    if (!graph || !plan.width || !plan.height) return;
-    const nextZoom = Math.min(1.18,(graph.clientWidth - 12) / plan.width,(graph.clientHeight - 12) / plan.height);
-    if (nextZoom <= 0) return;
+    if (!graph) return;
+    const nextZoom = fitTreeZoom(graph,plan);
+    if (nextZoom === null) return;
     if (nextZoom === zoom) graph.scrollTo(0,0);
     else {
       fitRequested.current = true;

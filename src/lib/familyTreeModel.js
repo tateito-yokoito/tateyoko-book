@@ -25,7 +25,15 @@ export function treeNeighbors(centerId, people, relations) {
       alreadyShown.add(item.person.id);
       return true;
     }).map(item => ({ person: item.person, relation: null }));
-  return { parents, spouses, siblings, children };
+  const currentPartners = new Set(spouses.filter(({ relation }) => !relation.spouse_end_reason
+    && !['元配偶者','元パートナー'].includes(relation.kind)).map(({ person }) => person.id));
+  const partnerParents = related('parent_child', row => currentPartners.has(row.person_b_id), row => row.person_a_id)
+    .filter(({ person }) => {
+      if (alreadyShown.has(person.id)) return false;
+      alreadyShown.add(person.id);
+      return true;
+    });
+  return { parents, spouses, siblings, children, partnerParents };
 }
 
 export function familyTreeScope(mode, centerId, people, relations) {
