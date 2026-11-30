@@ -25,9 +25,10 @@ export default function FamilyTreeViewsPreview() {
         onOpenTree={() => openTreeAt(person.id)} onBack={() => setPersonId(null)} backLabel="家系図" entryOrigin="tree"/>
         : <FamilyTree people={people} relations={relations} selfId="self" centerId={centerId} onCenter={setCenterId}
           onHome={() => openPerson('self')} onOpenPerson={openPerson}
-          initialView={view.current.mode} initialZoom={view.current.zoom}
+          initialView={view.current.mode} initialZoom={view.current.zoom} initialBranches={view.current.branches}
+          initialGutters={view.current.gutters}
           restoreScrollLeft={view.current.left} restoreScrollTop={view.current.top}
-          onViewChange={(mode,zoom) => { Object.assign(view.current,{ mode,zoom }); }}
+          onViewChange={(mode,zoom,branches,gutters) => { Object.assign(view.current,{ mode,zoom,branches,gutters }); }}
           onScrollLeft={(left,top) => { Object.assign(view.current,{ left,top }); }}/>}
     </div>
   </FamilyAvatarProvider>;

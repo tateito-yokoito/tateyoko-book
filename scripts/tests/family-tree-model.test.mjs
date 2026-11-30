@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { treeNeighbors, familyRelationSuggestions, relationCandidates,
   spouseParentsOfChild, nextMatchingRelationSuggestion, familyTreeScope } from '../../src/lib/familyTreeModel.js';
 import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
+import { createFamilyTreeBranches } from '../../src/lib/familyTreeBranches.js';
 
 const people = ['self', 'father', 'mother', 'spouse', 'child', 'sibling', 'grandparent', 'aunt']
   .map(id => ({ id, display_name: id }));
@@ -77,6 +78,34 @@ test('scope only follows recorded parent links among visible people', () => {
   assert.equal(visible.relations[0].kind,'養親');
   assert.ok(visible.relations.every(link => [link.person_a_id,link.person_b_id]
     .every(id => visible.people.some(person => person.id === id))));
+});
+
+test('branches expand one step at a time, and folding a parent branch hides nested expansions', () => {
+  const { people, relations } = extendedPublicFamilyDemoTree();
+  const tree = createFamilyTreeBranches(people,relations);
+  const sibling = 'fathers-father/siblings', child = 'grandfathers-brother/children';
+  const first = tree.resolve('lineage','self',{ [sibling]:'open' });
+  assert.ok(first.has('grandfathers-brother'));
+  assert.ok(!first.has('fathers-cousin'));
+  assert.ok(tree.resolve('lineage','self',{ [sibling]:'open',[child]:'open' }).has('fathers-cousin'));
+  assert.ok(!tree.resolve('lineage','self',{ [child]:'open' }).has('fathers-cousin'));
+  const whole = tree.resolve('whole','self',{ [child]:'closed','self/children':'closed' });
+  assert.ok(whole.has('fathers-father') && whole.has('grandfathers-brother'));
+  assert.ok(!whole.has('fathers-cousin') && !whole.has('child'));
+  assert.ok(tree.resolve('whole','self',{ [child]:'closed' }).has('child'));
+});
+
+test('visible shared relatives and their saved lines survive another branch being folded', () => {
+  const members = ['center','parent-a','parent-b','shared','solo'].map(id => ({ id }));
+  const edges = [['parent-a','center'],['parent-b','center'],['parent-a','shared'],
+    ['parent-b','shared'],['parent-a','solo'],['parent-a','not-visible']].map(([person_a_id,person_b_id],i) =>
+    ({ id:`p${i}`,relation_type:'parent_child',person_a_id,person_b_id }));
+  const tree = createFamilyTreeBranches(members,edges);
+  const visible = tree.resolve('whole','center',{ 'parent-a/children':'closed' });
+  assert.ok(visible.has('shared'));
+  assert.ok(!visible.has('solo'));
+  assert.ok(tree.scope(visible).relations.some(edge => edge.person_a_id === 'parent-a' && edge.person_b_id === 'shared'));
+  assert.ok(tree.byPerson.get('parent-a').every(group => !group.targets.includes('not-visible')));
 });
 
 test('a child joins a couple line only when both parents and their marriage are saved', () => {

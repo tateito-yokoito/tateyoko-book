@@ -1439,7 +1439,8 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       onAdd={canManageFamily ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily ? (id,section) => {
         startProfile(people.find(item => item.id === id), true, section);
       } : null} onHome={goHome} initialView={treeViewRef.current.viewMode} initialZoom={treeViewRef.current.zoom}
-      onViewChange={(viewMode,zoom) => { treeViewRef.current.viewMode = viewMode; treeViewRef.current.zoom = zoom; }}
+      initialBranches={treeViewRef.current.branches} initialGutters={treeViewRef.current.gutters}
+      onViewChange={(viewMode,zoom,branches,gutters) => { Object.assign(treeViewRef.current,{ viewMode,zoom,branches,gutters }); }}
       restoreScrollLeft={treeViewRef.current.centerId === (treeCenterId || selfId)
         ? treeViewRef.current.scrollLeft : null}
       restoreScrollTop={treeViewRef.current.centerId === (treeCenterId || selfId)

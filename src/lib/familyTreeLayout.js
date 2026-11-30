@@ -126,9 +126,35 @@ export function coupleRoutes(nodes, relations) {
   return routes;
 }
 
-// A single, deterministic geometry plan drives the full view and its A4 print.
-// Only saved parent-child and spouse links can produce lines.
-export function layoutWholeFamily(people, relations) {
+function centeredLevels(center, ids, edges, topological) {
+  const incoming = new Map(ids.map(id => [id,[]]));
+  edges.forEach((targets,id) => targets.forEach(target => incoming.get(target).push(id)));
+  const levels = new Map([[center,0]]);
+  for (const [links,step] of [[incoming,-1],[edges,1]]) {
+    const seen = new Set([center]);
+    for (const id of seen) for (const next of links.get(id)) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      if (!levels.has(next)) levels.set(next,levels.get(id)+step);
+    }
+  }
+  for (const [id,level] of levels) {
+    for (const [neighbors,step] of [[incoming.get(id),-1],[edges.get(id),1]]) {
+      for (const next of neighbors) if (!levels.has(next)) levels.set(next,level+step);
+    }
+  }
+  // Keep parent links above children even when there is a second, longer path
+  // to a person or marriage makes two otherwise independent lineages meet.
+  ids.forEach(id => { if (!levels.has(id)) levels.set(id,0); });
+  for (const id of topological) for (const next of edges.get(id)) {
+    levels.set(next,Math.max(levels.get(next),levels.get(id)+1));
+  }
+  const origin = levels.get(center);
+  return new Map([...levels].map(([id,level]) => [id,level-origin]));
+}
+
+// A single, deterministic geometry plan drives the screen and A4 print.
+export function layoutWholeFamily(people, relations, { centerId, generations } = {}) {
   if (!people.length) return { width:0, height:0, nodes:[], paths:[] };
   const known = new Set(people.map(person => person.id));
   const order = new Map(people.map((person, index) => [person.id, index]));
@@ -138,9 +164,35 @@ export function layoutWholeFamily(people, relations) {
     while (parent.get(current) !== current) current = parent.get(current);
     return current;
   };
-  for (const link of relations.filter(row => row.relation_type === 'spouse')) {
-    if (known.has(link.person_a_id) && known.has(link.person_b_id))
-      parent.set(root(link.person_b_id), root(link.person_a_id));
+  const parents = relations.filter(row => row.relation_type === 'parent_child'
+    && known.has(row.person_a_id) && known.has(row.person_b_id));
+  const marriages = relations.filter(row => row.relation_type === 'spouse'
+    && known.has(row.person_a_id) && known.has(row.person_b_id));
+  const connect = () => {
+    const edges = new Map(people.map(person => [root(person.id),new Set()]));
+    for (const link of parents) {
+      const a = root(link.person_a_id), b = root(link.person_b_id);
+      if (a !== b) edges.get(a).add(b);
+    }
+    return edges;
+  };
+  const precedes = (a,b,edges) => {
+    const seen = new Set([a]);
+    for (const id of seen) for (const next of edges.get(id)) {
+      if (next === b) return true;
+      seen.add(next);
+    }
+    return false;
+  };
+  for (const link of marriages) {
+    const a = root(link.person_a_id), b = root(link.person_b_id);
+    if (a === b) continue;
+    if (generations && generations.get(link.person_a_id) !== generations.get(link.person_b_id)) continue;
+    if (centerId && !generations) {
+      const edges = connect();
+      if (precedes(a,b,edges) || precedes(b,a,edges)) continue;
+    }
+    parent.set(b,a);
   }
   const groups = new Map();
   people.forEach(person => {
@@ -148,22 +200,16 @@ export function layoutWholeFamily(people, relations) {
     if (!groups.has(id)) groups.set(id, []);
     groups.get(id).push(person);
   });
-  const marriages = relations.filter(r => r.relation_type === 'spouse');
+  const validRelations = [...parents,...marriages];
   const childPairs = new Map();
   for (const child of people) {
-    const pair=spouseParentsOfChild(relations,child.id);
-    if (pair) childPairs.set(child.id,pairKey(...pair));
+    const pair=spouseParentsOfChild(validRelations,child.id);
+    if (pair && root(pair[0]) === root(pair[1])) childPairs.set(child.id,pairKey(...pair));
   }
   const sharedPairs=new Set(childPairs.values());
   for (const [id,members] of groups) groups.set(id, arrangePartners(members, marriages, sharedPairs));
-  const parents = relations.filter(row => row.relation_type === 'parent_child'
-    && known.has(row.person_a_id) && known.has(row.person_b_id));
-  const groupEdges = new Map([...groups].map(([id]) => [id, new Set()]));
-  parents.forEach(link => {
-    const a = root(link.person_a_id); const b = root(link.person_b_id);
-    if (a !== b) groupEdges.get(a).add(b);
-  });
-  const level = new Map([...groups].map(([id]) => [id, 0]));
+  const groupEdges = connect();
+  let level = new Map([...groups].map(([id]) => [id, 0]));
   const indegree = new Map([...groups].map(([id]) => [id, 0]));
   groupEdges.forEach(targets => targets.forEach(id => indegree.set(id, indegree.get(id) + 1)));
   const queue = [...groups.keys()].filter(id => indegree.get(id) === 0);
@@ -172,6 +218,8 @@ export function layoutWholeFamily(people, relations) {
     indegree.set(target, indegree.get(target) - 1);
     if (indegree.get(target) === 0) queue.push(target);
   }
+  if (generations) level = new Map([...groups].map(([id]) => [id,generations.get(id) ?? level.get(id)]));
+  else if (known.has(centerId)) level = centeredLevels(root(centerId),[...groups.keys()],groupEdges,queue);
   // Invalid old cycles remain visible rather than disappearing from the chart.
   const rows = new Map();
   groups.forEach((_members, id) => {
@@ -188,7 +236,10 @@ export function layoutWholeFamily(people, relations) {
   const anchors=new Map();
   const topClearance=new Map();
   let rowY=24;
+  let previousGeneration = null;
   for (const [generation,ids] of [...rows].sort(([a],[b]) => a-b)) {
+    if (previousGeneration !== null) rowY += Math.max(0,generation-previousGeneration-1)*ROW_HEIGHT;
+    previousGeneration = generation;
     const blocks = ids.map(id => {
       const members = groups.get(id);
       const baseStride=TREE_NODE_WIDTH+PERSON_GAP;
@@ -227,7 +278,7 @@ export function layoutWholeFamily(people, relations) {
       }
       // Children of neighboring couples can sit directly below each midpoint.
       // Reserve the larger gap only between independent root families.
-      offset += block.width + (generation === 0 ? FAMILY_GAP : PERSON_GAP);
+      offset += block.width + (rowY === 24 ? FAMILY_GAP : PERSON_GAP);
     }
     const rowNodes=[];
     let poolIndex=0;
@@ -261,12 +312,24 @@ export function layoutWholeFamily(people, relations) {
   const paths = [];
   const ports = new Map(nodes.map(n => [n.person.id,{x:mid(n),middle:avatarMid(n),
     bottom:avatarBottom(n),radius:46,row:n.generation}]));
-  const routes = coupleRoutes(ports, relations);
+  const routes = coupleRoutes(ports, marriages);
   paths.push(...routes.values());
+  for (const link of marriages) {
+    const a = byId.get(link.person_a_id), b = byId.get(link.person_b_id);
+    if (a.generation === b.generation) continue;
+    const right = (mid(a)+mid(b))/2 >= width/2;
+    const edge = right ? width-3 : 3;
+    const port = node => ({x:mid(node)+(right?34:-34),y:avatarMid(node)-31});
+    const start = port(a), end = port(b);
+    paths.push({ id:link.id,kind:'spouse',past:isDivorced(link),endReason:link.spouse_end_reason || null,
+      x:edge+(right?-24:24),y:(start.y+end.y)/2,
+      d:roundedTreePath([start,{x:start.x,y:a.y-12},{x:edge,y:a.y-12},
+        {x:edge,y:b.y-12},{x:end.x,y:b.y-12},end]) });
+  }
   const branches = new Map();
   parents.forEach(link => {
-    const couple = spouseParentsOfChild(relations, link.person_b_id);
-    const pair = couple && couple.every(id => byId.has(id)) ? [...couple].sort() : null;
+    const couple = childPairs.has(link.person_b_id) && spouseParentsOfChild(validRelations,link.person_b_id);
+    const pair = couple ? [...couple].sort() : null;
     const key = `${pair ? `couple:${pair.join(':')}` : `parent:${link.person_a_id}`}|${byId.get(link.person_b_id)?.generation}`;
     if (!branches.has(key)) branches.set(key, { parentIds:pair || [link.person_a_id], childIds:new Set() });
     branches.get(key).childIds.add(link.person_b_id);

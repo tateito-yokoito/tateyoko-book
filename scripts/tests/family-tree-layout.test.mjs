@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { layoutWholeFamily } from '../../src/lib/familyTreeLayout.js';
+import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
+import { createFamilyTreeBranches } from '../../src/lib/familyTreeBranches.js';
 
 const people = ['grandfather','grandmother','father','mother','self','sister','partner','child','unlinked']
   .map(id => ({ id, display_name:id }));
@@ -29,6 +31,34 @@ test('whole family and print plan include every saved person and only saved spou
   assert.ok(levels.get('self') < levels.get('child'));
   assert.equal(levels.get('self'), levels.get('partner'));
   assert.ok(plan.paths.some(path => path.id.startsWith('trunk:couple:partner:self')));
+});
+
+test('both sides align to the selected person, even when one branch is much older', () => {
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const tree = createFamilyTreeBranches(people,relations);
+  const full = layoutWholeFamily(people,relations,{ centerId:'self' });
+  const generations = new Map(full.nodes.map(node => [node.person.id,node.generation]));
+  const grandfatherIds = ['fathers-father','fathers-mother','mother-father','mother-mother'];
+  assert.equal(generations.get('edo'),-7);
+  assert.equal(generations.get('self'),0);
+  assert.ok(grandfatherIds.every(id => generations.get(id) === -2));
+  for (const changes of [{},{ 'fathers-father/siblings':'open' }]) {
+    const scope = tree.scope(tree.resolve('lineage','self',changes));
+    const plan = layoutWholeFamily(scope.people,scope.relations,{ generations });
+    assert.equal(new Set(grandfatherIds.map(id => plan.nodes.find(node => node.person.id === id).y)).size,1);
+  }
+  const shifted = layoutWholeFamily(people,relations,{ centerId:'father' });
+  assert.equal(shifted.nodes.find(node => node.person.id === 'father').generation,0);
+  assert.equal(shifted.nodes.find(node => node.person.id === 'edo').generation,-6);
+});
+
+test('a cross-generation marriage keeps the existing link and the parent ranks', () => {
+  const members = ['a','b','c'].map(id => ({ id }));
+  const links = [link('ab','parent_child','a','b'),link('bc','parent_child','b','c'),link('ac','spouse','a','c')];
+  const plan = layoutWholeFamily(members,links,{ centerId:'c' });
+  assert.deepEqual(plan.nodes.map(node => node.generation),[-2,-1,0]);
+  assert.ok(plan.paths.some(path => path.id === 'ac' && path.kind === 'spouse'));
+  assert.equal(plan.paths.filter(path => path.id.startsWith('child:')).length,2);
 });
 
 test('a shared child without a spouse link retains two separate parent trunks', () => {
