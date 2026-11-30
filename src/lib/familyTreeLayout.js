@@ -155,7 +155,7 @@ function centeredLevels(center, ids, edges, topological) {
 
 // A single, deterministic geometry plan drives the screen and A4 print.
 export function layoutWholeFamily(people, relations, { centerId, generations } = {}) {
-  if (!people.length) return { width:0, height:0, nodes:[], paths:[] };
+  if (!people.length) return { width:0, height:0, nodes:[], paths:[], childJunctions:[] };
   const known = new Set(people.map(person => person.id));
   const order = new Map(people.map((person, index) => [person.id, index]));
   const parent = new Map(people.map(person => [person.id, person.id]));
@@ -327,6 +327,7 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
         {x:edge,y:b.y-12},{x:end.x,y:b.y-12},end]) });
   }
   const branches = new Map();
+  const childJunctions = [];
   parents.forEach(link => {
     const couple = childPairs.has(link.person_b_id) && spouseParentsOfChild(validRelations,link.person_b_id);
     const pair = couple ? [...couple].sort() : null;
@@ -363,6 +364,7 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
       : `M ${originX} ${originY} V ${departureY} H ${sideX} V ${Math.max(2,junctionY)}`;
     const branchOrigin = adjacent && junctionY > originY ? originX : sideX;
     const branchY = Math.max(2,junctionY);
+    childJunctions.push({ parentIds, childIds, x:branchOrigin, y:branchY });
     const childPort = child => {
       if(route) return mid(child);
       const incoming=parents.filter(r=>r.person_b_id===child.person.id).sort((a,b)=>byId.get(a.person_a_id).x-byId.get(b.person_a_id).x);
@@ -378,5 +380,5 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
     lower.forEach(child => paths.push({ id:`child:${key}:${child.person.id}`, kind:'parent_child',
       d:`M ${childPort(child)} ${branchY} V ${nameTop(child)}` }));
   });
-  return { width, height, nodes, paths };
+  return { width, height, nodes, paths, childJunctions };
 }

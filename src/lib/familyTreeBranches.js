@@ -5,7 +5,6 @@ export function createFamilyTreeBranches(people, relations) {
   const edges = relations.filter(row => known.has(row.person_a_id) && known.has(row.person_b_id)
     && ['parent_child','spouse'].includes(row.relation_type));
   const incoming = new Map(people.map(person => [person.id,[]]));
-  const outgoing = new Map(people.map(person => [person.id,[]]));
   const marriages = new Map(people.map(person => [person.id,[]]));
   const adjacent = new Map(people.map(person => [person.id,[]]));
   const other = (edge,id) => edge.person_a_id === id ? edge.person_b_id : edge.person_a_id;
@@ -18,32 +17,36 @@ export function createFamilyTreeBranches(people, relations) {
       marriages.get(b).push(edge);
     } else {
       incoming.get(b).push(edge);
-      outgoing.get(a).push(edge);
     }
   }
 
-  const byPerson = new Map(), byKey = new Map();
+  const families = new Map();
   for (const { id } of people) {
-    const groups = [];
-    const add = (type,label,targets,links,connectors = [],cut = links) => {
-      if (!targets.length) return;
-      const group = { key:`${id}/${type}`, anchor:id, label, targets:[...new Set(targets)], connectors, links, cut };
-      groups.push(group);
-      byKey.set(group.key,group);
-    };
-    const parents = incoming.get(id);
-    const partners = new Set(marriages.get(id).map(edge => other(edge,id)));
-    const children = outgoing.get(id);
-    const childIds = children.map(edge => edge.person_b_id);
-    add('parents','親',parents.map(edge => edge.person_a_id),parents);
-    const siblingLinks = parents.flatMap(edge => outgoing.get(edge.person_a_id).filter(link => link.person_b_id !== id));
-    const siblingParents = new Set(siblingLinks.map(edge => edge.person_a_id));
-    add('siblings','きょうだい',siblingLinks.map(edge => edge.person_b_id),
-      [...parents.filter(edge => siblingParents.has(edge.person_a_id)),...siblingLinks], [...siblingParents], siblingLinks);
-    add('partners','配偶者・パートナー',[...partners],marriages.get(id));
-    const sharedChildLinks = childIds.flatMap(child => incoming.get(child).filter(edge => partners.has(edge.person_a_id)));
-    add('children','子ども',childIds,children,[],[...children,...sharedChildLinks]);
-    byPerson.set(id,groups);
+    const links = incoming.get(id);
+    if (!links.length) continue;
+    const parents = [...new Set(links.map(edge => edge.person_a_id))].sort();
+    const key = JSON.stringify(parents);
+    if (!families.has(key)) families.set(key,{ parents,children:[],links:[] });
+    const family = families.get(key);
+    family.children.push(id);
+    family.links.push(...links);
+  }
+
+  const byPerson = new Map(people.map(person => [person.id,[]]));
+  const byKey = new Map();
+  const add = group => {
+    byKey.set(group.key,group);
+    for (const id of group.anchors) byPerson.get(id).push(group);
+  };
+  for (const [key,family] of families) {
+    const { parents,children,links } = family;
+    add({ key:`up:${key}`, direction:'up', label:'親', anchors:children, targets:parents, links, family });
+    add({ key:`down:${key}`, direction:'down', label:'子ども', anchors:parents, targets:children, links, family });
+  }
+  for (const [id,links] of marriages) {
+    if (!links.length) continue;
+    add({ key:`side:${id}`, direction:'side', label:'配偶者・パートナー', anchors:[id],
+      targets:[...new Set(links.map(link => other(link,id)))], links });
   }
 
   const walk = (start,blocked) => {
@@ -66,8 +69,11 @@ export function createFamilyTreeBranches(people, relations) {
     const opened = [], closed = [];
     for (const [key,state] of Object.entries(changes)) {
       const group = byKey.get(key);
-      if (group) (state === 'open' ? opened : closed).push(group);
+      if (!group) continue;
+      if (state === 'open' || state === 'reopened') opened.push(group);
+      if (state === 'closed' || state === 'reopened') closed.push(group);
     }
+    let visible = new Set(base.people.map(person => person.id));
     if (mode === 'whole') {
       if (!closed.length) return known;
       const roots = components.map(group => group.has(center) ? center : group.values().next().value);
@@ -78,24 +84,25 @@ export function createFamilyTreeBranches(people, relations) {
       }
       const blocked = new Set();
       for (const group of closed) {
-        // Keep this person's route to the component's center. Other folds
-        // can still hide the person if their own branch is no longer visible.
+        // Keep the route to the people from whom this branch can be reopened.
         const route = new Set();
-        for (let id = group.anchor, edge; (edge = back.get(id)); id = other(edge,id)) route.add(edge);
-        for (const edge of group.cut) if (!route.has(edge)) blocked.add(edge);
+        for (const anchor of group.anchors) {
+          for (let id = anchor, edge; (edge = back.get(id)); id = other(edge,id)) route.add(edge);
+        }
+        for (const edge of group.links) if (!route.has(edge)) blocked.add(edge);
       }
-      for (const edge of opened.flatMap(group => group.links)) blocked.delete(edge);
-      return walk(roots,blocked);
+      visible = walk(roots,blocked);
     }
-    const visible = new Set(base.people.map(person => person.id));
+    // An explicit expansion reveals only the next group of people. A
+    // reopened whole-tree branch keeps its cut so deeper rows stay folded.
     const pending = new Set(opened);
     for (const id of visible) for (const group of byPerson.get(id) || []) {
       if (!pending.delete(group)) continue;
-      for (const next of [...group.connectors,...group.targets]) visible.add(next);
+      for (const next of group.targets) visible.add(next);
     }
     return visible;
   };
 
-  return { byPerson, resolve, scope:visible => ({ people:people.filter(person => visible.has(person.id)),
+  return { byPerson, groups:[...byKey.values()], resolve, scope:visible => ({ people:people.filter(person => visible.has(person.id)),
     relations:edges.filter(row => visible.has(row.person_a_id) && visible.has(row.person_b_id)) }) };
 }

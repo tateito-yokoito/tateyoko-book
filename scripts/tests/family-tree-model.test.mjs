@@ -83,16 +83,24 @@ test('scope only follows recorded parent links among visible people', () => {
 test('branches expand one step at a time, and folding a parent branch hides nested expansions', () => {
   const { people, relations } = extendedPublicFamilyDemoTree();
   const tree = createFamilyTreeBranches(people,relations);
-  const sibling = 'fathers-father/siblings', child = 'grandfathers-brother/children';
+  const sibling = tree.byPerson.get('great-grandfather').find(group => group.direction === 'down').key;
+  const child = tree.byPerson.get('grandfathers-brother').find(group => group.direction === 'down').key;
+  const greatGrandparents = tree.byPerson.get('fathers-father').find(group => group.direction === 'up').key;
+  const openingParents = tree.resolve('focus','father',{ [greatGrandparents]:'open' });
+  assert.ok(openingParents.has('great-grandfather') && openingParents.has('great-grandmother'));
+  assert.ok(!openingParents.has('grandfathers-brother') && !openingParents.has('late-meiji'));
   const first = tree.resolve('lineage','self',{ [sibling]:'open' });
   assert.ok(first.has('grandfathers-brother'));
   assert.ok(!first.has('fathers-cousin'));
   assert.ok(tree.resolve('lineage','self',{ [sibling]:'open',[child]:'open' }).has('fathers-cousin'));
   assert.ok(!tree.resolve('lineage','self',{ [child]:'open' }).has('fathers-cousin'));
-  const whole = tree.resolve('whole','self',{ [child]:'closed','self/children':'closed' });
+  const myChildren = tree.byPerson.get('self').find(group => group.direction === 'down').key;
+  const whole = tree.resolve('whole','self',{ [child]:'closed',[myChildren]:'closed' });
   assert.ok(whole.has('fathers-father') && whole.has('grandfathers-brother'));
   assert.ok(!whole.has('fathers-cousin') && !whole.has('child'));
   assert.ok(tree.resolve('whole','self',{ [child]:'closed' }).has('child'));
+  const reopened = tree.resolve('whole','self',{ [child]:'reopened' });
+  assert.ok(reopened.has('fathers-cousin') && !reopened.has('cousins-child'));
 });
 
 test('visible shared relatives and their saved lines survive another branch being folded', () => {
@@ -101,7 +109,14 @@ test('visible shared relatives and their saved lines survive another branch bein
     ['parent-b','shared'],['parent-a','solo'],['parent-a','not-visible']].map(([person_a_id,person_b_id],i) =>
     ({ id:`p${i}`,relation_type:'parent_child',person_a_id,person_b_id }));
   const tree = createFamilyTreeBranches(members,edges);
-  const visible = tree.resolve('whole','center',{ 'parent-a/children':'closed' });
+  const groups = tree.byPerson.get('parent-a').filter(group => group.direction === 'down');
+  assert.equal(groups.length,2);
+  const solo = groups.find(group => group.targets.includes('solo'));
+  const shared = groups.find(group => group.targets.includes('shared'));
+  assert.equal(tree.byPerson.get('parent-b').find(group => group.direction === 'down'),shared);
+  assert.deepEqual(shared.targets,['center','shared']);
+  assert.ok(!tree.byPerson.get('center').some(group => group.direction === 'down'));
+  const visible = tree.resolve('whole','center',{ [solo.key]:'closed' });
   assert.ok(visible.has('shared'));
   assert.ok(!visible.has('solo'));
   assert.ok(tree.scope(visible).relations.some(edge => edge.person_a_id === 'parent-a' && edge.person_b_id === 'shared'));

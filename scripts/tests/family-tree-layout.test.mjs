@@ -42,11 +42,18 @@ test('both sides align to the selected person, even when one branch is much olde
   assert.equal(generations.get('edo'),-7);
   assert.equal(generations.get('self'),0);
   assert.ok(grandfatherIds.every(id => generations.get(id) === -2));
-  for (const changes of [{},{ 'fathers-father/siblings':'open' }]) {
+  const siblingBranch = tree.byPerson.get('great-grandfather').find(group => group.direction === 'down');
+  for (const changes of [{},{ [siblingBranch.key]:'open' }]) {
     const scope = tree.scope(tree.resolve('lineage','self',changes));
     const plan = layoutWholeFamily(scope.people,scope.relations,{ generations });
     assert.equal(new Set(grandfatherIds.map(id => plan.nodes.find(node => node.person.id === id).y)).size,1);
   }
+  const visible = tree.scope(tree.resolve('lineage','self',{}));
+  const plan = layoutWholeFamily(visible.people,visible.relations,{ generations });
+  const junction = plan.childJunctions.find(item => item.childIds.has('fathers-father'));
+  assert.deepEqual(junction.parentIds,['great-grandfather','great-grandmother']);
+  assert.ok(plan.paths.some(path => path.id.startsWith('trunk:couple:great-grandfather:great-grandmother')
+    && path.d.endsWith(`V ${junction.y}`)));
   const shifted = layoutWholeFamily(people,relations,{ centerId:'father' });
   assert.equal(shifted.nodes.find(node => node.person.id === 'father').generation,0);
   assert.equal(shifted.nodes.find(node => node.person.id === 'edo').generation,-6);
