@@ -1,5 +1,16 @@
 import { familyTreeScope } from './familyTreeModel.js';
 
+const stateOf = change => typeof change === 'string' ? change : change?.state;
+const isExpanded = change => ['open','reopened'].includes(stateOf(change));
+const targetsOf = (group,change) => change?.targets ?? group.targets;
+
+function foldedChanges(changes,group) {
+  const next = { ...changes };
+  if (stateOf(next[group.key]) === 'reopened') next[group.key] = 'closed';
+  else delete next[group.key];
+  return next;
+}
+
 export function createFamilyTreeBranches(people, relations) {
   const known = new Set(people.map(person => person.id));
   const edges = relations.filter(row => known.has(row.person_a_id) && known.has(row.person_b_id)
@@ -70,8 +81,8 @@ export function createFamilyTreeBranches(people, relations) {
     for (const [key,state] of Object.entries(changes)) {
       const group = byKey.get(key);
       if (!group) continue;
-      if (state === 'open' || state === 'reopened') opened.push(group);
-      if (state === 'closed' || state === 'reopened') closed.push(group);
+      if (isExpanded(state)) opened.push(group);
+      if (['closed','reopened'].includes(stateOf(state))) closed.push(group);
     }
     let visible = new Set(base.people.map(person => person.id));
     if (mode === 'whole') {
@@ -98,11 +109,66 @@ export function createFamilyTreeBranches(people, relations) {
     const pending = new Set(opened);
     for (const id of visible) for (const group of byPerson.get(id) || []) {
       if (!pending.delete(group)) continue;
-      for (const next of group.targets) visible.add(next);
+      for (const next of targetsOf(group,changes[group.key])) {
+        if (group.targets.includes(next)) visible.add(next);
+      }
     }
     return visible;
   };
 
-  return { byPerson, groups:[...byKey.values()], resolve, scope:visible => ({ people:people.filter(person => visible.has(person.id)),
+  const controls = (mode,center,changes,visible,base) => {
+    const coParents = new Map();
+    for (const { parents,children } of families.values()) {
+      if (!children.some(id => visible.has(id))) continue;
+      for (const parent of parents.filter(id => visible.has(id))) {
+        if (!coParents.has(parent)) coParents.set(parent,new Set());
+        for (const id of parents) if (!visible.has(id)) coParents.get(parent).add(id);
+      }
+    }
+    const reachable = [...byKey.values()].filter(group => group.anchors.some(id => visible.has(id)));
+    const owners = new Map();
+    for (const group of reachable) {
+      for (const id of group.targets) {
+        if (visible.has(id)) continue;
+        // If a child's other parent is the visible parent's partner, put the
+        // control with that parent. A child without visible parents opens them together.
+        const priority = group.direction === 'up' ? (group.targets.some(parent => visible.has(parent)) ? 2 : 0)
+          : group.direction === 'down' ? 3 : coParents.get(group.anchors[0])?.has(id) ? 1 : 4;
+        if (!owners.has(id) || owners.get(id).priority > priority) owners.set(id,{ group,priority });
+      }
+    }
+    const assigned = new Map();
+    for (const [id,{ group }] of owners) {
+      if (!assigned.has(group)) assigned.set(group,[]);
+      assigned.get(group).push(id);
+    }
+    return reachable.flatMap(group => {
+      if (assigned.has(group)) return [{ group,expanded:false,targets:assigned.get(group) }];
+      if (!isExpanded(changes[group.key])) return [];
+      const folded = resolve(mode,center,foldedChanges(changes,group),base);
+      return folded.size < visible.size ? [{ group,expanded:true }] : [];
+    });
+  };
+
+  const toggle = (changes,{ group,expanded,targets }) => {
+    if (expanded) return foldedChanges(changes,group);
+    const current = changes[group.key];
+    const retained = isExpanded(current) ? targetsOf(group,current) : [];
+    const state = ['closed','reopened'].includes(stateOf(current)) ? 'reopened' : 'open';
+    return { ...changes,[group.key]:{ state,targets:[...new Set([...retained,...targets])] } };
+  };
+
+  const prune = (changes,visible) => {
+    const next = { ...changes };
+    for (const [key,change] of Object.entries(changes)) {
+      const group = byKey.get(key);
+      if (!isExpanded(change) || !group || group.anchors.some(id => visible.has(id))) continue;
+      if (stateOf(change) === 'reopened') next[key] = 'closed';
+      else delete next[key];
+    }
+    return next;
+  };
+
+  return { byPerson, controls,toggle,prune,resolve, scope:visible => ({ people:people.filter(person => visible.has(person.id)),
     relations:edges.filter(row => visible.has(row.person_a_id) && visible.has(row.person_b_id)) }) };
 }

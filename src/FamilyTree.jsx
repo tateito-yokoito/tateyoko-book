@@ -85,22 +85,17 @@ function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, cent
   </div>;
 }
 
-function branchMarks(plan, groups, changes, centerId) {
+function branchMarks(plan, controls, centerId) {
   const nodes = new Map(plan.nodes.map(node => [node.person.id,node]));
   const marks = [];
   const positionX = node => node.x + TREE_NODE_WIDTH / 2;
-  const addMark = (group,anchor,point) => {
-    const expanded = changes[group.key] === 'open' || changes[group.key] === 'reopened';
-    const direction = group.direction;
-    const label = direction === 'down' ? '子ども・きょうだい' : group.label;
-    marks.push({ group,anchor:anchor.person.id,expanded, ...point,
-      label:`${anchor.person.display_name}さんの${label}の枝を${expanded ? '折り畳む' : '一段開く'}` });
+  const addMark = (control,anchor,point,subject = anchor,relationship = control.group.label) => {
+    marks.push({ ...control,anchor:anchor.person.id, ...point,
+      label:`${subject.person.display_name}さんの${relationship}の枝を${control.expanded ? '折り畳む' : '一段開く'}` });
   };
-  const availableGroups = groups.filter(group => changes[group.key] === 'open' || changes[group.key] === 'reopened'
-    || group.targets.some(id => !nodes.has(id)));
-  for (const group of availableGroups.filter(item => item.direction === 'down')) {
+  for (const control of controls.filter(({ group }) => group.direction === 'down')) {
+    const { group,expanded } = control;
     const parents = group.anchors.map(id => nodes.get(id)).filter(Boolean);
-    if (!parents.length) continue;
     const { children } = group.family;
     const junctions = plan.childJunctions.filter(junction => junction.parentIds.every(id => group.anchors.includes(id))
       && children.some(id => junction.childIds.has(id)));
@@ -109,25 +104,35 @@ function branchMarks(plan, groups, changes, centerId) {
     const anchor = parents.find(node => node.person.id === centerId)
       || (junction && nodes.get(junction.parentIds[0])) || parents[0];
     if (junction) {
-      addMark(group,anchor,{ x:junction.x,y:junction.y });
+      const onlyChild = junction.childIds.size === 1 && nodes.get(junction.childIds.values().next().value);
+      if (!expanded && onlyChild) {
+        // Indicate the hidden sibling with a short branch off the line to
+        // the visible child, away from that child's own parent control.
+        const { x,y } = junction;
+        const offset = positionX(onlyChild) > x + 1 ? -54 : 54;
+        const end = x + offset;
+        const markX = end >= 16 && end <= plan.width-16 ? end : x - offset;
+        addMark(control,anchor,{ x:markX,y,guide:{ x,y } },onlyChild,'きょうだい');
+      } else addMark(control,anchor,{ x:junction.x,y:junction.y });
       continue;
     }
     const x = positionX(anchor);
     const y = Math.min(anchor.y + TREE_STEM_JOIN + 4,plan.height-14);
     const stagger = marks.filter(mark => mark.stub && mark.anchor === anchor.person.id).length;
     const offset = Math.ceil(stagger/2) * (stagger%2 ? 30 : -30);
-    addMark(group,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true });
+    addMark(control,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true });
   }
-  for (const group of availableGroups.filter(item => item.direction !== 'down')) {
+  for (const control of controls.filter(({ group }) => group.direction !== 'down')) {
+    const { group } = control;
     const anchor = (group.anchors.includes(centerId) && nodes.get(centerId))
       || group.anchors.map(id => nodes.get(id)).find(Boolean);
     if (!anchor) continue;
     if (group.direction === 'up') {
       const x = positionX(anchor), y = anchor.y - 14;
       const nearJunction = marks.some(mark => Math.abs(mark.x-x)<22 && Math.abs(mark.y-y)<22);
-      addMark(group,anchor,{ x:nearJunction ? x-33 : x,y });
+      addMark(control,anchor,{ x:nearJunction ? x-33 : x,y });
     } else {
-      addMark(group,anchor,{ x:anchor.x-2,y:anchor.y+53 });
+      addMark(control,anchor,{ x:anchor.x-2,y:anchor.y+53 });
     }
   }
   return marks;
@@ -182,8 +187,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     const scope = branchModel.scope(visible);
     return layoutWholeFamily(scope.people,scope.relations,{ generations });
   },[visible,people.length,whole,branchModel,generations]);
-  const branches = useMemo(() => branchMarks(plan,branchModel.groups,branchChanges,centerId),
-    [plan,branchModel,branchChanges,centerId]);
+  const branches = useMemo(() => branchMarks(plan,branchModel.controls(viewMode,centerId,branchChanges,visible,base),centerId),
+    [plan,branchModel,branchChanges,centerId,viewMode,visible,base]);
   const printPlan = printScope === 'current' ? plan : whole;
   const printArea = useRef(null);
   useLayoutEffect(() => {
@@ -223,13 +228,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     viewPicker.current.querySelector('summary').focus();
     if (mode !== viewMode) resetView(mode);
   };
-  const toggleBranch = ({ group,anchor,expanded }) => {
-    const next = { ...branchChanges };
-    if (next[group.key] === 'reopened') next[group.key] = 'closed';
-    else if (expanded) delete next[group.key];
-    else next[group.key] = next[group.key] === 'closed' ? 'reopened' : 'open';
-    changeBranch(anchor,next,expanded);
-  };
   const branchChoices = menuPerson && viewMode === 'whole' ? branchModel.byPerson.get(menuPerson.id).flatMap(group => {
     if (branchChanges[group.key] || group.targets.some(id => !visible.has(id))) return [];
     const next = { ...branchChanges,[group.key]:'closed' };
@@ -242,11 +240,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const changeBranch = (anchor,next,folding) => {
     if (folding) {
       const remaining = branchModel.resolve(viewMode,centerId,next,base);
-      for (const group of branchModel.groups) {
-        if (group.anchors.some(id => remaining.has(id))) continue;
-        if (next[group.key] === 'reopened') next[group.key] = 'closed';
-        else if (next[group.key] === 'open') delete next[group.key];
-      }
+      next = branchModel.prune(next,remaining);
     }
     const portrait = portraitOf(anchor);
     if (portrait) {
@@ -453,6 +447,10 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               '--ft-branch-hit':1/zoom, '--ft-branch-ink':Math.min(1,Math.sqrt(zoom)),
               width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
               <TreeConnections plan={plan}/>
+              <svg className="ft-connections ft-branch-guides" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
+                {branches.filter(branch => branch.guide).map(({ group,guide,x,y }) =>
+                  <line key={group.key} x1={guide.x} y1={guide.y} x2={x} y2={y}/>)}
+              </svg>
               {plan.nodes.map(node=><div className="ft-full-node" data-generation={node.generation} data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
                 <PersonNode item={node.person} center={node.person.id===centerId}
                   label={labels.get(node.person.id)}
@@ -461,7 +459,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               {branches.map(branch => <button type="button" key={branch.group.key} className="ft-branch-toggle"
                 data-branch-direction={branch.group.direction} data-branch-anchor={branch.anchor}
                 aria-label={branch.label} aria-expanded={branch.expanded} title={branch.label}
-                style={{left:branch.x,top:branch.y}} onClick={() => toggleBranch(branch)}>
+                style={{left:branch.x,top:branch.y}}
+                onClick={() => changeBranch(branch.anchor,branchModel.toggle(branchChanges,branch),branch.expanded)}>
                 <span className={`ft-branch-glyph${branch.stub ? ' has-stub' : ''}`} aria-hidden="true">{branch.expanded ? '−' : '＋'}</span>
               </button>)}
             </div>

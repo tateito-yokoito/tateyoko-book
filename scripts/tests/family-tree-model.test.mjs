@@ -123,6 +123,57 @@ test('visible shared relatives and their saved lines survive another branch bein
   assert.ok(tree.byPerson.get('parent-a').every(group => !group.targets.includes('not-visible')));
 });
 
+test('a visible child and parent share one control for the other parent', () => {
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const tree = createFamilyTreeBranches(people,relations);
+  const mode = 'focus', center = 'self';
+  const controls = changes => tree.controls(mode,center,changes,tree.resolve(mode,center,changes));
+  const children = controls({}).find(({ group }) => group.direction === 'down' && group.anchors.includes('sister'));
+  const withNiece = tree.toggle({},children);
+  const next = controls(withNiece);
+  const partner = next.filter(item => item.targets?.includes('sister-partner'));
+  assert.equal(partner.length,1);
+  assert.equal(partner[0].group.direction,'side');
+  assert.deepEqual(partner[0].group.anchors,['sister']);
+  assert.ok(!next.some(item => item.group.direction === 'up' && item.group.anchors.includes('niece')));
+  const withPartner = tree.toggle(withNiece,partner[0]);
+  assert.ok(tree.resolve(mode,center,withPartner).has('sister-partner'));
+  const fold = controls(withPartner).find(item => item.group === partner[0].group);
+  const afterFold = tree.resolve(mode,center,tree.toggle(withPartner,fold));
+  assert.ok(afterFold.has('niece') && !afterFold.has('sister-partner'));
+});
+
+test('opening a parent branch leaves the separate sibling branch as an optional next step', () => {
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const tree = createFamilyTreeBranches(people,relations);
+  const mode = 'focus', center = 'self';
+  const controls = changes => tree.controls(mode,center,changes,tree.resolve(mode,center,changes));
+  const parents = controls({}).find(({ group }) => group.direction === 'up' && group.anchors.includes('spouse-father'));
+  const withParents = tree.toggle({},parents);
+  const siblings = controls(withParents).find(item => item.targets?.includes('spouse-uncle'));
+  assert.ok(controls(withParents).find(item => item.group === parents.group).expanded);
+  assert.deepEqual(siblings.targets,['spouse-uncle']);
+  assert.equal(siblings.group.direction,'down');
+  const withSiblings = tree.resolve(mode,center,tree.toggle(withParents,siblings));
+  assert.ok(withSiblings.has('spouse-uncle') && !withSiblings.has('spouse-cousin'));
+});
+
+test('overlapping branch controls open distinct people even when their targets only partly overlap', () => {
+  const members = ['center','parent','child','other-parent','other-partner','third-parent'].map(id => ({ id }));
+  const edges = [['parent_child','parent','child'],['parent_child','other-parent','child'],
+    ['parent_child','third-parent','child'],['spouse','parent','other-parent'],['spouse','parent','other-partner']]
+    .map(([relation_type,person_a_id,person_b_id],i) => ({ id:`r${i}`,relation_type,person_a_id,person_b_id }));
+  const tree = createFamilyTreeBranches(members,edges);
+  const base = {people:members.filter(person => ['center','parent','child'].includes(person.id))};
+  const visible = tree.resolve('focus','center',{},base);
+  const controls = tree.controls('focus','center',{},visible,base);
+  assert.deepEqual(controls.find(item => item.group.direction === 'up').targets,['third-parent']);
+  const side = controls.find(item => item.group.direction === 'side');
+  assert.deepEqual(side.targets,['other-parent','other-partner']);
+  const newVisible = tree.resolve('focus','center',tree.toggle({},side),base);
+  assert.deepEqual([...newVisible].filter(id => !visible.has(id)),side.targets);
+});
+
 test('a child joins a couple line only when both parents and their marriage are saved', () => {
   assert.deepEqual(spouseParentsOfChild(relations,'child'),['self','spouse']);
   assert.equal(spouseParentsOfChild(relations,'self'),null);
