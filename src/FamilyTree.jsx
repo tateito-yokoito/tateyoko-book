@@ -113,9 +113,10 @@ function branchMarks(plan, groups, changes, centerId) {
       continue;
     }
     const x = positionX(anchor);
-    const y = anchor.y + TREE_STEM_JOIN + 4;
-    const stagger = marks.filter(mark => Math.abs(mark.x-x)<30 && mark.y === y).length;
-    addMark(group,anchor,{ x:Math.min(plan.width-16,x+34*stagger),y,stub:true });
+    const y = Math.min(anchor.y + TREE_STEM_JOIN + 4,plan.height-14);
+    const stagger = marks.filter(mark => mark.stub && mark.anchor === anchor.person.id).length;
+    const offset = Math.ceil(stagger/2) * (stagger%2 ? 30 : -30);
+    addMark(group,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true });
   }
   for (const group of availableGroups.filter(item => item.direction !== 'down')) {
     const anchor = (group.anchors.includes(centerId) && nodes.get(centerId))
