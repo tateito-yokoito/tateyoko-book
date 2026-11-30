@@ -7,7 +7,7 @@ const USER_ID = 'demo-user';
 const uid = () => crypto.randomUUID();
 const clone = value => structuredClone(value);
 
-function seed() {
+export function publicFamilyDemoTree() {
   const people = [
     ['self','紡木','誠','male',1981],
     ['father','紡木','健一','male',1958],
@@ -32,7 +32,12 @@ function seed() {
     relation('r4','self','spouse','spouse'),
     relation('r5','self','child','parent_child'),
     relation('r6','spouse','child','parent_child'),
-  ], decisions:[], facts:[], stories:[], mediaRows:[], memories:[], timelinePhotos:[], media:{}, sessionId:uid() };
+  ] };
+}
+
+function seed() {
+  return { ...publicFamilyDemoTree(), decisions:[], facts:[], stories:[], mediaRows:[], memories:[],
+    timelinePhotos:[], media:{}, sessionId:uid() };
 }
 
 let memory = null;

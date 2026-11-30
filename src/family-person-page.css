@@ -31,6 +31,8 @@
 .fp-person-page{background:#faf9f5;color:#25372c}
 .fp-person-topbar{background:#faf9f5;border-bottom:1px solid #e9e8e1}
 .fp-person-topbar>strong{font-size:14px;font-weight:600;color:#526651}
+.fp-person-topbar .fp-person-tree{justify-self:end;gap:4px;padding-inline:10px}
+.fp-person-tree svg{width:17px;height:17px}
 .fp-person-intro{gap:12px;padding:12px 18px 5px}
 .fp-person-portrait{width:62px;height:62px;border:1px solid #e5e8dd;box-shadow:none}
 .fp-person-intro h1{font-size:19px}

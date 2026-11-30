@@ -37,6 +37,8 @@ const BookUiReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./BookUiReview.jsx')) : null;
 const FamilyRingPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./FamilyRingPreview.jsx')) : null;
+const FamilyTreeViewsPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./FamilyTreeViewsPreview.jsx')) : null;
 const FamilyPlaceApp = import.meta.env.DEV || import.meta.env.VITE_FAMILY_PLACE_ENABLED === 'true'
   ? React.lazy(() => import('./FamilyPlaceApp.jsx')) : null;
 
@@ -111,6 +113,9 @@ function PurchaseHandoffGate({ token }) {
 
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
+  if (FamilyTreeViewsPreview && params.get('family_tree_views') === '1') {
+    return <React.Suspense fallback={<p>家系図を準備しています…</p>}><FamilyTreeViewsPreview/></React.Suspense>;
+  }
   const bookReturnHref = legacyFamilyBookHref(params);
   if (bookReturnHref) return <CanonicalPurchaseRedirect url={bookReturnHref} label="家族アプリを開いています…" />;
   if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {

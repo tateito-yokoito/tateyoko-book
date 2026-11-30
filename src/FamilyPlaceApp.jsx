@@ -578,7 +578,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   };
 
   const rememberTreeView = () => {
-    treeViewRef.current = { ...treeViewRef.current, centerId:treeCenterId, scrollY:window.scrollY };
+    treeViewRef.current = { ...treeViewRef.current, centerId:treeCenterId || selfId || people[0]?.id, scrollY:window.scrollY };
     sessionStorage.setItem(treeReturnKey, JSON.stringify(treeViewRef.current));
   };
   const returnToTree = () => { restoreTreeScrollRef.current = true; setScreen('tree'); };
@@ -672,12 +672,13 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     setScreen('person');
     if (person) await loadPerson(person.id);
   };
-  const openTree = () => {
-    const centerId = selfId || people[0]?.id || null;
+  const openTreeAt = personId => {
+    const centerId = personId || selfId || people[0]?.id || null;
     setTreeCenterId(centerId);
     treeViewRef.current = { centerId, scrollLeft:null, scrollY:0 };
     setScreen('tree'); setError('');
   };
+  const openTree = () => openTreeAt(null);
   const startAddPerson = (anchorId = null, relation = '') => {
     if (anchorId && screen === 'tree') rememberTreeView();
     const kind = relation === 'self' ? '' : relation;
@@ -1437,13 +1438,15 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       centerId={treeCenterId || selfId || people[0]?.id} onCenter={setTreeCenterId}
       onAdd={canManageFamily ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily ? (id,section) => {
         startProfile(people.find(item => item.id === id), true, section);
-      } : null} onHome={goHome} restoreScrollLeft={treeViewRef.current.centerId === treeCenterId
+      } : null} onHome={goHome} initialView={treeViewRef.current.viewMode} initialZoom={treeViewRef.current.zoom}
+      onViewChange={(viewMode,zoom) => { treeViewRef.current.viewMode = viewMode; treeViewRef.current.zoom = zoom; }}
+      restoreScrollLeft={treeViewRef.current.centerId === (treeCenterId || selfId)
         ? treeViewRef.current.scrollLeft : null}
-      restoreScrollTop={treeViewRef.current.centerId === treeCenterId
+      restoreScrollTop={treeViewRef.current.centerId === (treeCenterId || selfId)
         ? treeViewRef.current.scrollTop : null}
       onScrollLeft={(scrollLeft, scrollTop) => { treeViewRef.current.scrollLeft = scrollLeft;
         treeViewRef.current.scrollTop = scrollTop;
-        treeViewRef.current.centerId = treeCenterId; }}
+        treeViewRef.current.centerId = treeCenterId || selfId || people[0]?.id; }}
       suggestions={relationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
     {editingProfile && <main className="fp-section">
@@ -1630,6 +1633,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
       onTabChange={tab => { setTrialSavedNotice(false); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
+      onOpenTree={() => openTreeAt(person.id)}
       onProfile={canManageFamily ? () => startProfile() : null}
       onInvitePerson={publicDemo || !canManageFamily || person.id === selfId ? null : () => setScreen('family-invitation')}
       onOpenBook={publicDemo || !canManageFamily ? null : openBookIntroduction}

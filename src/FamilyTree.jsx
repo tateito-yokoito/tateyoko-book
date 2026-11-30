@@ -1,16 +1,16 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
-import { nextMatchingRelationSuggestion, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
+import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption } from './lib/personAge.js';
-import { layoutWholeFamily, TREE_NODE_HEIGHT, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
+import { layoutWholeFamily, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import './family-tree.css';
 
 export { treeNeighbors };
 
 function roleName(item) {
-  if (item.relation.relation_type === 'spouse') return '配偶者';
+  if (['実父','実母','養父','養母','継父','継母','実親','養親','継親'].includes(item.relation.kind)) return item.relation.kind;
   return item.person.gender === 'female' ? '母' : item.person.gender === 'male' ? '父' : '親';
 }
 
@@ -38,7 +38,7 @@ function PersonLifeDates({ birth, death, id }) {
   </span>;
 }
 
-function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center = false }) {
+function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, center = false }) {
   const person = item.person || item;
   const caption = personLifeCaption(person);
   const ageOrStatus = caption.age || caption.status;
@@ -46,8 +46,8 @@ function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center =
   const metaId = useId();
   const description = [caption.birth || caption.death ? dateId : '', ageOrStatus || label ? metaId : ''].filter(Boolean);
   return <div className={`ft-node ${center ? 'is-center' : ''}`} data-person-id={person.id}>
-    <button type="button" className="ft-node-main" onClick={() => onCenter(person.id)}
-      aria-label={`${person.display_name}さんを中心にする`} aria-describedby={description.join(' ') || undefined}>
+    <button type="button" className="ft-node-main" onClick={() => onPersonMenu(person.id)} aria-haspopup="dialog"
+      aria-label={`${person.display_name}さんの人物メニュー`} aria-describedby={description.join(' ') || undefined}>
       <strong className="ft-person-name">{person.display_name}</strong>
       <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
       {(ageOrStatus || label) && <span className="ft-node-meta" id={metaId}>
@@ -65,13 +65,17 @@ function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center =
 
 export default function FamilyTree({ people, relations, selfId, centerId, onCenter, onAdd,
   onOpenPerson, onEditProfile, onHome, onScrollLeft, restoreScrollLeft, restoreScrollTop,
+  initialView, initialZoom, onViewChange,
   previewTools = null, suggestions = [], promptPersonId = null, onAnswerSuggestion, busy = false }) {
   const [editTargetId, setEditTargetId] = useState(null);
+  const [personMenuId, setPersonMenuId] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [suggestionToConfirm, setSuggestionToConfirm] = useState(null);
   const suggestionShown = useRef(false);
-  const [zoom, setZoom] = useState(1);
-  const [viewMode, setViewMode] = useState(previewTools?.initialView === 'whole' ? 'whole' : 'focus');
+  const [zoom, setZoom] = useState(initialZoom || 1);
+  const [viewMode, setViewMode] = useState(initialView || previewTools?.initialView || 'focus');
+  const viewPicker = useRef(null);
+  const fitRequested = useRef(false);
   const [printDetails, setPrintDetails] = useState(false);
   const [printMenuOpen, setPrintMenuOpen] = useState(false);
   const pointers = useRef(new Map());
@@ -81,19 +85,23 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const graphRef = useRef(null);
   const firstLayout = useRef(true);
   const center = people.find(item => item.id === centerId) || null;
+  const menuPerson = people.find(item => item.id === personMenuId);
+  const view = familyTreeViews.find(item => item.id === viewMode);
   const { parents, spouses, siblings, children } = treeNeighbors(centerId, people, relations);
   const whole = useMemo(() => layoutWholeFamily(people, relations), [people, relations]);
   const labels = new Map([[centerId,centerId===selfId?'自分':'中心の人物']]);
-  for (const item of parents) labels.set(item.person.id,previewTools?.label(item.relation,centerId)||roleName(item));
-  for (const item of spouses) labels.set(item.person.id,previewTools?.label(item.relation,centerId)
-    || (item.relation.spouse_end_reason === 'divorced' ? '元配偶者' : '配偶者'));
+  for (const item of parents) labels.set(item.person.id,previewTools?.label?.(item.relation,centerId)||roleName(item));
+  for (const item of spouses) labels.set(item.person.id,previewTools?.label?.(item.relation,centerId)
+    || (item.relation.spouse_end_reason === 'divorced' ? '元配偶者'
+      : (['配偶者','パートナー','元配偶者','元パートナー'].includes(item.relation.kind) ? item.relation.kind : '配偶者')));
   for (const item of siblings) labels.set(item.person.id,'兄弟姉妹');
   for (const item of children) labels.set(item.person.id,'子ども');
-  const focus = useMemo(()=>{
-    const visible=new Set([centerId,...Object.values(treeNeighbors(centerId,people,relations)).flat().map(i=>i.person.id)]);
-    return layoutWholeFamily(people.filter(p=>visible.has(p.id)),relations.filter(r=>visible.has(r.person_a_id)&&visible.has(r.person_b_id)));
-  },[centerId,people,relations]);
-  const plan=viewMode==='whole'?whole:focus;
+  const scoped = useMemo(() => {
+    if (viewMode === 'whole') return null;
+    const scope = familyTreeScope(viewMode,centerId,people,relations);
+    return layoutWholeFamily(scope.people,scope.relations);
+  },[viewMode,centerId,people,relations]);
+  const plan = scoped || whole;
   const printArea = useRef(null);
   useLayoutEffect(() => {
     const area = printArea.current;
@@ -113,8 +121,18 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const paperFallback = Math.min(1060 / (whole.width || 1), (printDetails ? 540 : 630) / (whole.height || 1));
   const familyName = people.find(item => item.id === selfId)?.family_name || center?.family_name || '';
   const selectPerson = id => {
-    if (viewMode === 'whole') { setViewMode('focus'); setZoom(1); }
+    setPersonMenuId(null);
+    if (id === centerId) return;
+    setZoom(1);
     onCenter(id);
+  };
+  const selectView = mode => {
+    viewPicker.current.open = false;
+    viewPicker.current.querySelector('summary').focus();
+    if (mode !== viewMode) {
+      setZoom(1);
+      setViewMode(mode);
+    }
   };
   useEffect(() => {
     if (suggestionShown.current) return;
@@ -125,8 +143,20 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     if (next) { suggestionShown.current = true; setSuggestionToConfirm(next); }
   }, [promptPersonId,suggestions]);
   useLayoutEffect(() => {
-    const graph=graphRef.current;
+    const graph = graphRef.current;
     if (!graph) return;
+    const first = firstLayout.current;
+    firstLayout.current = false;
+    onViewChange?.(viewMode,zoom);
+    if (first && restoreScrollLeft != null) {
+      graph.scrollTo(restoreScrollLeft,restoreScrollTop || 0);
+      return;
+    }
+    if (fitRequested.current) {
+      fitRequested.current = false;
+      graph.scrollTo(0,0);
+      return;
+    }
     const anchor = pinchAnchor.current;
     pinchAnchor.current = null;
     if (anchor) {
@@ -136,39 +166,31 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         board.top - bounds.top + anchor.boardY * zoom - anchor.y);
       return;
     }
-    if (viewMode === 'whole') return;
-    const node=plan.nodes.find(n=>n.person.id===centerId);
-    if(firstLayout.current && restoreScrollLeft!=null){
-      graph.scrollLeft=restoreScrollLeft; graph.scrollTop=restoreScrollTop||0;
-    } else if(node){
-      graph.scrollLeft=(node.x+56)*zoom-graph.clientWidth/2;
-      const centeredTop = (node.y + 53) * zoom - graph.clientHeight / 2;
-      // On first open, keep upper generations in sight when the selected
-      // person still fits. Later zooms and person changes keep centering.
-      const captionHeight = TREE_NODE_HEIGHT + (node.person.death_year ? 14 : 0);
-      const firstViewTop = (node.y + captionHeight) * zoom + 8 - graph.clientHeight;
-      graph.scrollTop = Math.max(0, firstLayout.current ? Math.min(centeredTop, firstViewTop) : centeredTop);
-    }
-    firstLayout.current=false;
+    const node = plan.nodes.find(item => item.person.id === centerId);
+    if (node) graph.scrollTo((node.x + TREE_NODE_WIDTH / 2) * zoom - graph.clientWidth / 2,
+      (node.y + 70) * zoom - graph.clientHeight * .48);
   },[centerId,plan,zoom,viewMode]);
-  useLayoutEffect(() => {
-    if (viewMode !== 'whole' || !graphRef.current || !whole.width) return undefined;
-    const fit = () => {
-      const graph = graphRef.current;
-      const scale = Math.max(.88,Math.min(1.18,(graph.clientWidth-8)/whole.width,
-        (graph.clientHeight-8)/whole.height));
-      setZoom(scale);
-      // Wait until the board has its new dimensions before centering it.
-      frame=requestAnimationFrame(()=>{
-        const selected=whole.nodes.find(n=>n.person.id===centerId);
-        graph.scrollTo(Math.max(0,(selected ? selected.x+56 : whole.width/2)*scale-graph.clientWidth/2),0);
-      });
-    };
-    let frame;
-    fit();
-    window.addEventListener('resize', fit);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fit); };
-  }, [viewMode, whole, centerId]);
+  const scaleAtCenter = nextZoom => {
+    const graph = graphRef.current;
+    if (!graph || nextZoom === zoom) return;
+    const bounds = graph.getBoundingClientRect();
+    const board = graph.firstElementChild.getBoundingClientRect();
+    const x = graph.clientWidth / 2, y = graph.clientHeight / 2;
+    pinchAnchor.current = { x,y,boardX:(bounds.left + x - board.left) / zoom,
+      boardY:(bounds.top + y - board.top) / zoom };
+    setZoom(nextZoom);
+  };
+  const fitBoard = () => {
+    const graph = graphRef.current;
+    if (!graph || !plan.width || !plan.height) return;
+    const nextZoom = Math.min(1.18,(graph.clientWidth - 12) / plan.width,(graph.clientHeight - 12) / plan.height);
+    if (nextZoom <= 0) return;
+    if (nextZoom === zoom) graph.scrollTo(0,0);
+    else {
+      fitRequested.current = true;
+      setZoom(nextZoom);
+    }
+  };
   const pinchPosition = graph => {
     const [a, b] = [...pointers.current.values()];
     const bounds = graph.getBoundingClientRect();
@@ -207,9 +229,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     pointers.current.set(event.pointerId, point);
     if (pointers.current.size === 2 && start.distance) {
       const position = pinchPosition(graph);
-      const fit = viewMode === 'whole' ? .12 : Math.min(.55,
-        (graph.clientWidth || 320) / (plan.width || 320));
-      const nextZoom = Math.max(fit, Math.min(2.2, start.zoom * position.distance / start.distance));
+      const nextZoom = Math.max(Math.min(.12,start.zoom), Math.min(2.2, start.zoom * position.distance / start.distance));
       if (nextZoom === zoom) return;
       pinchAnchor.current = { boardX: start.boardX, boardY: start.boardY, x: position.x, y: position.y };
       setZoom(nextZoom);
@@ -228,12 +248,15 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     const [remaining] = pointers.current.values();
     gesture.current = remaining ? startPan(remaining, event.currentTarget) : null;
   };
-  return <main className="ft-page">
+  return <main className="ft-page" onPointerDownCapture={event => {
+    const picker = viewPicker.current;
+    if (picker?.open && !picker.contains(event.target)) picker.open = false;
+  }}>
     <header className="ft-header">
       <button type="button" onClick={onHome} aria-label="家族ホームへ戻る"><ArrowLeft aria-hidden="true"/></button>
       <div className="ft-heading">
         <h1>家系図</h1>
-        {center && viewMode === 'focus' && <p className="ft-center-name" aria-live="polite">{center.display_name}</p>}
+        {center && <p className="ft-center-name" aria-live="polite" title={`中心：${center.display_name}さん`}>中心：{center.display_name}さん</p>}
       </div>
       {center && <button type="button" className="ft-share" onClick={() => setPrintMenuOpen(true)}
         aria-label={previewTools ? 'PDF・印刷' : '共有・印刷'} aria-haspopup="dialog">
@@ -245,10 +268,19 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       {onAdd && <button type="button" className="ft-primary" onClick={() => onAdd(null, 'self')}>自分を登録する</button>}
     </section> : <>
       <div className="ft-toolbar">
-        <div className="ft-view-controls" role="group" aria-label="表示する人物">
-          <button type="button" aria-pressed={viewMode === 'focus'} onClick={() => { setViewMode('focus'); setZoom(1); }}>選んだ人中心</button>
-          <button type="button" aria-pressed={viewMode === 'whole'} onClick={() => setViewMode('whole')}>家族全員</button>
-        </div>
+        <details className="ft-view-controls" ref={viewPicker}
+          onKeyDown={event => {
+            if (event.key === 'Escape') { event.preventDefault(); viewPicker.current.open = false; viewPicker.current.querySelector('summary').focus(); }
+          }}>
+          <summary>表示：{view.label}<ChevronDown aria-hidden="true"/></summary>
+          <div className="ft-view-options" role="group" aria-label="表示する人物">
+            {familyTreeViews.map(option => <button type="button" key={option.id} aria-pressed={viewMode === option.id}
+              onClick={() => selectView(option.id)}>
+              <span>{option.label}{option.hint && <small>{option.hint}</small>}</span>
+              {viewMode === option.id && <Check aria-hidden="true"/>}
+            </button>)}
+          </div>
+        </details>
         {viewMode === 'focus' && onAdd && <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
           onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}>
           <Plus aria-hidden="true"/><span>家族を追加</span>
@@ -265,28 +297,23 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px',width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
             <TreeConnections plan={plan}/>
             {plan.nodes.map(node=><div className="ft-full-node" data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
-              <PersonNode item={node.person} center={viewMode==='focus' && node.person.id===centerId}
-                label={viewMode==='focus'?labels.get(node.person.id):node.person.id===selfId?'自分':''}
-                onCenter={selectPerson} onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={onOpenPerson}/>
+              <PersonNode item={node.person} center={node.person.id===centerId}
+                label={labels.get(node.person.id)}
+                onPersonMenu={setPersonMenuId} onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={onOpenPerson}/>
             </div>)}
           </div>
         </div>
       </section>
       <div className="ft-scale-controls">
-        {selfId && center.id !== selfId && viewMode === 'focus'
-          ? <button type="button" className="ft-reset-center" onClick={() => onCenter(selfId)}>
-            <RotateCcw aria-hidden="true"/>自分を中心に戻る
+        {selfId && center.id !== selfId
+          ? <button type="button" className="ft-reset-center" onClick={() => selectPerson(selfId)} aria-label="自分を中心に戻る">
+            <RotateCcw aria-hidden="true"/>自分へ戻る
           </button>
           : <p className="ft-gesture-hint">二本指で拡大</p>}
         <div role="group" aria-label="表示倍率">
-          <button type="button" aria-label="縮小" onClick={() => setZoom(z => Math.max(.12,z/1.2))}>−</button>
-          <button type="button" aria-label="拡大" onClick={() => setZoom(z => Math.min(2.2,z*1.2))}>＋</button>
-          {viewMode === 'whole' && <button type="button" onClick={() => {
-            const graph=graphRef.current;
-            if (!graph) return;
-            setZoom(Math.min(1.18,(graph.clientWidth-8)/whole.width,(graph.clientHeight-8)/whole.height));
-            graph.scrollTo(0,0);
-          }}>画面に合わせる</button>}
+          <button type="button" aria-label="縮小" onClick={() => scaleAtCenter(Math.max(Math.min(.12,zoom),zoom/1.2))}>−</button>
+          <button type="button" aria-label="拡大" onClick={() => scaleAtCenter(Math.min(2.2,zoom*1.2))}>＋</button>
+          <button type="button" onClick={fitBoard}>画面に合わせる</button>
         </div>
       </div>
       {viewMode==='focus' && previewTools && parents.length<2 && <button className="tree-parent-slot ft-parent-action" onClick={()=>onAdd(centerId,'parent')} aria-label={center.display_name+'さんの親を追加'}>＋ {center.display_name}さんの親を追加</button>}
@@ -316,7 +343,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
         <h2>家系図を持ち出す</h2>
-        <p>登録済みの家族をA4横向きにまとめます。</p>
+        <p>出力範囲は「家系図全体」（{whole.nodes.length}人）です。画面の表示にかかわらず、閲覧できる家族全員をA4横向きにまとめます。</p>
         {previewTools && <label><input type="checkbox" checked={printDetails} onChange={e => setPrintDetails(e.target.checked)}/> 関係の詳細を印刷する</label>}
         <button type="button" onClick={() => { setPrintMenuOpen(false); window.print(); }}>
           家系図をPDFで保存・印刷<ChevronRight/>
@@ -336,6 +363,18 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               {label}<ChevronRight aria-hidden="true"/></button>)}
         </div>
         <button type="button" className="ft-add-choice-close" onClick={() => setAddOpen(false)}>閉じる</button>
+      </div>
+    </div>}
+    {menuPerson && <div className="ft-suggestion-backdrop" role="presentation"
+      onClick={event => { if (event.target === event.currentTarget) setPersonMenuId(null); }}>
+      <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label={`${menuPerson.display_name}さんの人物メニュー`}
+        onKeyDown={event => { if (event.key === 'Escape') setPersonMenuId(null); }}>
+        <h2>{menuPerson.display_name}さん</h2>
+        {menuPerson.id !== centerId && <button type="button" onClick={() => selectPerson(menuPerson.id)} autoFocus>
+          この人を中心に見る<ChevronRight aria-hidden="true"/></button>}
+        <button type="button" onClick={() => { setPersonMenuId(null); onOpenPerson(menuPerson.id); }} autoFocus={menuPerson.id === centerId}>
+          人物ページを開く<ChevronRight aria-hidden="true"/></button>
+        <button type="button" className="ft-edit-choice-close" onClick={() => setPersonMenuId(null)}>閉じる</button>
       </div>
     </div>}
     {editTargetId && <div className="ft-suggestion-backdrop" role="presentation">

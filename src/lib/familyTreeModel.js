@@ -1,4 +1,9 @@
 export const spouseEndReasonLabels = { divorced:'離婚', widowed:'死別' };
+export const familyTreeViews = [
+  { id:'focus', label:'身近な家族' },
+  { id:'lineage', label:'ご先祖をたどる', hint:'先祖と子孫をたどる' },
+  { id:'whole', label:'家系図全体' },
+];
 
 // The visible tree is always relative to its center. Siblings are derived only
 // from a parent-child link to a parent that is also linked to the center.
@@ -21,6 +26,37 @@ export function treeNeighbors(centerId, people, relations) {
       return true;
     }).map(item => ({ person: item.person, relation: null }));
   return { parents, spouses, siblings, children };
+}
+
+export function familyTreeScope(mode, centerId, people, relations) {
+  if (mode === 'whole') return { people, relations };
+  const visible = new Set([centerId]);
+  if (mode === 'lineage') {
+    const allowed = new Set(people.map(person => person.id));
+    const up = new Map();
+    const down = new Map();
+    for (const { relation_type, person_a_id:parent, person_b_id:child } of relations) {
+      if (relation_type !== 'parent_child' || !allowed.has(parent) || !allowed.has(child)) continue;
+      if (!up.has(child)) up.set(child,[]);
+      if (!down.has(parent)) down.set(parent,[]);
+      up.get(child).push(parent);
+      down.get(parent).push(child);
+    }
+    // Walk the directions separately. Turning at a parent would include siblings.
+    for (const links of [up,down]) {
+      const reached = new Set([centerId]);
+      for (const person of reached) {
+        visible.add(person);
+        for (const next of links.get(person) || []) reached.add(next);
+      }
+    }
+  } else {
+    for (const branch of Object.values(treeNeighbors(centerId,people,relations))) {
+      for (const { person } of branch) visible.add(person.id);
+    }
+  }
+  return { people:people.filter(person => visible.has(person.id)), relations:relations.filter(row =>
+    visible.has(row.person_a_id) && visible.has(row.person_b_id)) };
 }
 
 // Keep the picker conservative: never propose an existing direct link, a

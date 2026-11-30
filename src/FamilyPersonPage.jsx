@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Plus, UserRound } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import { FamilyEventPhotoEditor, FamilyTimelineGallery, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
@@ -55,7 +55,7 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
   reprintNotice, onReprintBook,
   accountBookStarted = null,
   trialSavedNotice = false,
-  facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile,
+  facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile, onOpenTree,
   onOpenStory, onTryFreeTrial = null, onAddFact, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
   ringPreviewContent = null, ringStories = null, ringCanEdit = false,
@@ -91,7 +91,9 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
   return <main className={`fp-person-page${ringDetailOpen && activeTab === 'ring' ? ' fp-person-page-detail' : ''}`}>
     <header className="fp-person-topbar">
       <button type="button" onClick={onBack} aria-label={`${backLabel}へ戻る`}><ChevronLeft/><span>{backLabel}</span></button>
-      {ringDetailOpen && activeTab === 'ring' ? <span className="fp-person-compact-identity"><span className="fp-person-compact-avatar"><FamilyAvatar person={person}/></span><strong>{person.display_name}</strong></span> : <strong>人物ページ</strong>}<span aria-hidden="true"/>
+      {ringDetailOpen && activeTab === 'ring' ? <span className="fp-person-compact-identity"><span className="fp-person-compact-avatar"><FamilyAvatar person={person}/></span><strong>{person.display_name}</strong></span> : <strong>人物ページ</strong>}
+      {onOpenTree && !(ringDetailOpen && activeTab === 'ring') ? <button type="button" className="fp-person-tree"
+        onClick={onOpenTree} aria-label={`${person.display_name}さんを中心に家系図を開く`}><Network aria-hidden="true"/>家系図</button> : <span aria-hidden="true"/>}
     </header>
     <section className="fp-person-intro">
       <div className="fp-person-portrait" aria-label={person.portrait_url ? undefined : '人物写真未登録'}>

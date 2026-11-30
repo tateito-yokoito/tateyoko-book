@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { treeNeighbors, familyRelationSuggestions, relationCandidates,
-  spouseParentsOfChild, nextMatchingRelationSuggestion } from '../../src/lib/familyTreeModel.js';
+  spouseParentsOfChild, nextMatchingRelationSuggestion, familyTreeScope } from '../../src/lib/familyTreeModel.js';
+import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 
 const people = ['self', 'father', 'mother', 'spouse', 'child', 'sibling', 'grandparent', 'aunt']
   .map(id => ({ id, display_name: id }));
@@ -32,6 +33,33 @@ test('every center uses its own parents, spouses, siblings, and children', () =>
 test('sharing a child does not invent a spouse relationship', () => {
   assert.deepEqual(ids(treeNeighbors('father', people, relations).spouses), []);
   assert.deepEqual(ids(treeNeighbors('mother', people, relations).spouses), []);
+});
+
+test('direct lineage follows parents and children separately and keeps the HP demo source intact', () => {
+  const { people, relations } = extendedPublicFamilyDemoTree();
+  const scope = (mode,center) => familyTreeScope(mode,center,people,relations).people.map(person => person.id);
+  assert.deepEqual(scope('focus','self'),['self','father','mother','spouse','child','sister','daughter']);
+  const ownLine = scope('lineage','self');
+  for (const id of ['edo','child','daughter','mother-father']) assert.ok(ownLine.includes(id));
+  for (const id of ['spouse','spouse-father','sister','niece','fathers-cousin']) assert.ok(!ownLine.includes(id));
+  const childLine = scope('lineage','child');
+  for (const id of ['spouse','spouse-father','spouse-mother','edo']) assert.ok(childLine.includes(id));
+  assert.ok(!childLine.includes('daughter'));
+  assert.ok(!scope('lineage','father').includes('fathers-cousin'));
+  assert.ok(scope('whole','father').includes('fathers-cousin'));
+});
+
+test('scope only follows recorded parent links among visible people', () => {
+  const persons = ['start','adoptive','ancestor','child','other-parent','cousin'].map(id => ({id}));
+  const links = [
+    ['adoptive','start','養親'], ['ancestor','adoptive'], ['ancestor','cousin'],
+    ['start','child'], ['other-parent','child'], ['hidden','start'], ['hidden','other-parent'],
+  ].map(([person_a_id,person_b_id,kind]) => ({relation_type:'parent_child',person_a_id,person_b_id,kind}));
+  const visible = familyTreeScope('lineage','start',persons,links);
+  assert.deepEqual(visible.people.map(person => person.id),['start','adoptive','ancestor','child']);
+  assert.equal(visible.relations[0].kind,'養親');
+  assert.ok(visible.relations.every(link => [link.person_a_id,link.person_b_id]
+    .every(id => visible.people.some(person => person.id === id))));
 });
 
 test('a child joins a couple line only when both parents and their marriage are saved', () => {
