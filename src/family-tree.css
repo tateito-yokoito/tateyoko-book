@@ -141,7 +141,7 @@
 .ft-view-options small{display:block;color:#55664d;font-size:11px;font-weight:500}
 .ft-view-options svg{width:17px;height:17px;flex:none}
 .ft-view-options .ft-view-reset{justify-content:flex-start;border-top:1px solid #e5e6dc;border-radius:0;margin-top:4px;font-weight:500}
-.ft-branch-toggle{position:absolute;top:75px;left:-5px;z-index:3;min-width:27px;min-height:26px;padding:0 5px;border:1px solid #aab79d;border-radius:10px;background:#fffdf7;color:#3f642c;font:700 12px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;transform:scale(var(--ft-branch-scale,1));transform-origin:left center}
+.ft-branch-toggle{position:absolute;top:75px;left:-16px;z-index:3;min-width:27px;min-height:26px;padding:0 5px;border:1px solid #aab79d;border-radius:10px;background:#fffdf7;color:#3f642c;font:700 12px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;transform:scale(var(--ft-branch-scale,1));transform-origin:left center}
 .ft-branch-toggle::after{content:'';position:absolute;inset:-6px -4px}
 .ft-branch-toggle:focus-visible{outline:2px solid #42662d;outline-offset:2px}
 .ft-branch-choices{margin-top:14px;padding-top:12px;border-top:1px solid #e5e6dc}
