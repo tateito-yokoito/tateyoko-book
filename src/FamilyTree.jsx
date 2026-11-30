@@ -60,7 +60,7 @@ function PersonLifeDates({ birth, death, id }) {
   </span>;
 }
 
-function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, branchMark, center = false }) {
+function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, branchMark, branchStyle, center = false }) {
   const person = item.person || item;
   const caption = personLifeCaption(person);
   const ageOrStatus = caption.age || caption.status;
@@ -83,13 +83,17 @@ function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, bran
     {center && <button type="button" className="ft-page-open" onClick={() => onOpenPage(person.id)}
       aria-label={`${person.display_name}さんの個人ページを開く`} title="個人ページを開く"><BookOpen/></button>}
     {branchMark && <button type="button" className="ft-branch-toggle" onClick={() => onPersonMenu(person.id)}
-      aria-haspopup="dialog" aria-label={`${person.display_name}さんの枝。${branchMark.description}`}>{branchMark.text}</button>}
+      aria-haspopup="dialog" aria-label={`${person.display_name}さんの枝。${branchMark.description}`}>
+      {branchStyle ? <span className="ft-branch-glyph" aria-hidden="true">
+        {branchMark.count ? `＋${branchStyle === 'b' ? branchMark.count : ''}` : '−'}</span> : branchMark.text}
+    </button>}
   </div>;
 }
 
 export default function FamilyTree({ people, relations, selfId, centerId, onCenter, onAdd,
   onOpenPerson, onEditProfile, onHome, onScrollLeft, restoreScrollLeft, restoreScrollTop,
   initialView, initialZoom, initialBranches, initialGutters, onViewChange,
+  branchStyle, comparisonScale,
   previewTools = null, suggestions = [], promptPersonId = null, onAnswerSuggestion, busy = false }) {
   const [editTargetId, setEditTargetId] = useState(null);
   const [personMenuId, setPersonMenuId] = useState(null);
@@ -178,7 +182,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const branchControl = personId => {
     const groups = branchModel.byPerson.get(personId);
     const hidden = new Set(groups.flatMap(group => group.targets.filter(id => !visible.has(id))));
-    if (hidden.size) return { text:`＋${hidden.size}人`, description:`表示できる親族 ${hidden.size}人` };
+    if (hidden.size) return { count:hidden.size, text:`＋${hidden.size}人`, description:`表示できる親族 ${hidden.size}人` };
     if (groups.some(group => branchChanges[group.key] === 'open'))
       return { text:'−', description:'展開した枝を折り畳む' };
     return null;
@@ -285,6 +289,11 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       boardY:(bounds.top + y - board.top) / zoom };
     setZoom(nextZoom);
   };
+  useEffect(() => {
+    if (!comparisonScale || !graphRef.current) return;
+    const normal = viewMode === 'focus' ? fitTreeZoom(graphRef.current,plan,1) : 1;
+    if (normal) scaleAtCenter(normal * (comparisonScale.level === 'reduced' ? .72 : 1));
+  }, [comparisonScale,viewMode]);
   const fitBoard = () => {
     const graph = graphRef.current;
     if (!graph) return;
@@ -353,7 +362,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     const [remaining] = pointers.current.values();
     gesture.current = remaining ? startPan(remaining, event.currentTarget) : null;
   };
-  return <main className="ft-page" onPointerDownCapture={event => {
+  return <main className="ft-page" data-branch-style={branchStyle} onPointerDownCapture={event => {
     const picker = viewPicker.current;
     if (picker?.open && !picker.contains(event.target)) picker.open = false;
   }}>
@@ -406,11 +415,13 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <div style={gutters ? { boxSizing:'border-box',width:plan.width*zoom+2*gutters.x,
           height:plan.height*zoom+2*gutters.y,padding:`${gutters.y}px ${gutters.x}px` } : undefined}>
           <div ref={boardRef} className="ft-board-scale" style={{width:plan.width*zoom,height:plan.height*zoom}}>
-            <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px','--ft-branch-scale':Math.max(1,Math.min(1.8,1/zoom)),width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
+            <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px','--ft-branch-scale':Math.max(1,Math.min(1.8,1/zoom)),
+              ...(branchStyle && { '--ft-branch-hit':1/zoom, '--ft-branch-ink':Math.min(1,Math.sqrt(zoom)) }),
+              width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
               <TreeConnections plan={plan}/>
               {plan.nodes.map(node=><div className="ft-full-node" data-generation={node.generation} data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
                 <PersonNode item={node.person} center={node.person.id===centerId}
-                  label={labels.get(node.person.id)} branchMark={branchControl(node.person.id)}
+                  label={labels.get(node.person.id)} branchMark={branchControl(node.person.id)} branchStyle={branchStyle}
                   onPersonMenu={setPersonMenuId} onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={openPersonPage}/>
               </div>)}
             </div>

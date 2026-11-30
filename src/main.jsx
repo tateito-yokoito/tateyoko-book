@@ -114,7 +114,7 @@ function PurchaseHandoffGate({ token }) {
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
   if (FamilyTreeViewsPreview && params.get('family_tree_views') === '1') {
-    return <React.Suspense fallback={<p>家系図を準備しています…</p>}><FamilyTreeViewsPreview/></React.Suspense>;
+    return <React.Suspense fallback={<p>家系図を準備しています…</p>}><FamilyTreeViewsPreview compareBranches={params.get('branch_styles') === '1'}/></React.Suspense>;
   }
   const bookReturnHref = legacyFamilyBookHref(params);
   if (bookReturnHref) return <CanonicalPurchaseRedirect url={bookReturnHref} label="家族アプリを開いています…" />;
