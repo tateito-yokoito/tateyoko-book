@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { publicDemoClient as client, publicDemoUser, resetPublicDemo,
+import { createPublicFamilyDemo, publicDemoClient as client, publicDemoUser, resetPublicDemo,
   publicDemoMemories, savePublicDemoMemory } from '../../src/lib/familyPlacePublicDemo.js';
+import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations,
   saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, updateFamilyPlaceSpouseEndReason,
   updateFamilyPlacePerson, familyPlaceTimeline, saveFamilyPlaceFact, getOrCreateFamilyPlaceStory,
@@ -25,6 +26,21 @@ globalThis.FileReader = class {
     }).catch(error => { this.error = error; this.onerror(); });
   }
 };
+
+test('editing a profile in the extended tree preview only updates its own demo data', async () => {
+  resetPublicDemo();
+  const storageKey = 'family-tree-preview-test';
+  const preview = createPublicFamilyDemo(extendedPublicFamilyDemoTree,storageKey);
+  assert.equal((await familyPlacePeople(preview.client,'demo-family')).length,40);
+  const { error } = await preview.client.from('persons').update({ notes:'プレビュー内の編集内容' }).eq('id','mother');
+  assert.ifError(error);
+  const reloaded = createPublicFamilyDemo(extendedPublicFamilyDemoTree,storageKey);
+  assert.equal((await familyPlacePeople(reloaded.client,'demo-family')).find(item => item.id === 'mother').notes,
+    'プレビュー内の編集内容');
+  const original = await familyPlacePeople(client,'demo-family');
+  assert.equal(original.length,5);
+  assert.equal(original.find(item => item.id === 'mother').notes,null);
+});
 
 test('mixed timeline attachments and a new event keep the same IDs on retry', async () => {
   resetPublicDemo();

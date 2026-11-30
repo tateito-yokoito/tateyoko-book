@@ -41,8 +41,7 @@ import {
   editFamilyTimelinePhotoCaption, familyTimelinePhotos, familyTimelinePhotoUsage,
   removeFamilyTimelinePhoto, saveFamilyTimelinePhoto,
 } from './lib/familyTimelinePhotos.js';
-import { publicDemoClient, publicDemoUser, publicDemoSessionId, publicDemoMemories,
-  savePublicDemoMemory } from './lib/familyPlacePublicDemo.js';
+import { publicFamilyDemo, publicDemoUser } from './lib/familyPlacePublicDemo.js';
 
 const personTrialQuestions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) =>
   ({ id: question.id, slot: index + 1, text: question.content }));
@@ -79,9 +78,10 @@ function EventDateFields({ value, onChange }) {
   </fieldset>;
 }
 
-export default function FamilyPlaceApp({ publicDemo = false }) {
-  const dataClient = publicDemo ? publicDemoClient : supabaseClient;
-  const treeReturnKey = publicDemo ? 'tateyoko.publicDemo.familyTreeReturn.v1'
+export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false }) {
+  const dataClient = publicDemo ? demo.client : supabaseClient;
+  const treeReturnKey = treePreview ? 'tateyoko.familyTreePreview.return.v1'
+    : publicDemo ? 'tateyoko.publicDemo.familyTreeReturn.v1'
     : 'tateyoko.familyTreeReturn.v1';
   const [user, setUser] = useState(() => publicDemo ? publicDemoUser : null);
   const [demoLoginOpen, setDemoLoginOpen] = useState(false);
@@ -127,8 +127,8 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const [selectedId, setSelectedId] = useState(null);
   const [personEntry, setPersonEntry] = useState('home');
   const [bookEntry, setBookEntry] = useState('home');
-  const [screen, setScreen] = useState(publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
-    && entryParams.get('view') === 'tree' ? 'tree' : 'home');
+  const [screen, setScreen] = useState(treePreview || (publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+    && entryParams.get('view') === 'tree') ? 'tree' : 'home');
   const [profile, setProfile] = useState(null);
   const [profileReturnToTree, setProfileReturnToTree] = useState(false);
   const [profileSection, setProfileSection] = useState('profile');
@@ -310,14 +310,14 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       else window.history.replaceState(window.history.state, '',
         `/app${window.location.search}${window.location.hash}`);
     }
-  }, [publicDemo]);
+  }, [publicDemo,dataClient]);
   const loadPerson = useCallback(async personId => {
     const epoch = ++personLoadEpoch.current;
     setBooksStatus('loading');
     const [nextFacts, nextStories, bookResult, projectResult] = await Promise.all([
       familyPlaceFacts(dataClient, personId),
       familyPlaceStories(dataClient, personId),
-      publicDemo && personId === 'self'
+      publicDemo && !treePreview && personId === 'self'
         ? supabaseClient.functions.invoke('public-voice', {
           body: { publicId:SAMPLE_WEB_BOOK_ID },
         }).then(({ data, error }) => {
@@ -338,7 +338,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     if (epoch !== personLoadEpoch.current) return;
     setFacts({ personId, items: nextFacts });
     setStories(nextStories);
-    setMemories(publicDemo ? publicDemoMemories(personId) : []);
+    setMemories(publicDemo ? demo.memories(personId) : []);
     if (bookResult.error) { setPublishedBooks([]); setDemoPublishedBook(null); setBooksStatus('error'); }
     else { setPublishedBooks(bookResult.data); setDemoPublishedBook(bookResult.publication || null); setBooksStatus('ready'); }
     if (projectResult.error) { setVisibleBookProjects([]); setBookStories([]); setProjectsStatus('error'); }
@@ -374,7 +374,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       setBookStories(nextBookStories);
       setProjectsStatus('ready');
     }
-  }, [publicDemo]);
+  }, [publicDemo,dataClient,demo,treePreview]);
   useEffect(() => {
     if (publicDemo) return undefined;
     let live = true;
@@ -1223,7 +1223,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const saveMemory = async event => {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      await savePublicDemoMemory(person.id, memoryDraft, memoryPhotoFile);
+      await demo.saveMemory(person.id, memoryDraft, memoryPhotoFile);
       await loadPerson(person.id);
       setMemoryPhotoFile(null); setMemoryPhotoPreview('');
       setActiveTab('memories'); setScreen('person');
@@ -1238,7 +1238,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       const downloaded = await dataClient.storage.from('audio').download(path);
       if (downloaded.error || !downloaded.data) throw downloaded.error || new Error('音声を開けませんでした');
       const form = new FormData();
-      form.append('browserId', publicDemoSessionId());
+      form.append('browserId', demo.sessionId());
       form.append('questionText', story.question_text);
       form.append('durationSeconds', String(durationSeconds ?? mediaRef.current.find(item => item.storage_path === path)?.duration_seconds ?? 0));
       const audioType = downloaded.data.type.split(';')[0];
@@ -1386,7 +1386,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const unlinkedPeople = relationAnchorId ? people.filter(item => item.id !== relationAnchorId
     && !relations.some(relation => relation.person_a_id === item.id || relation.person_b_id === item.id)) : [];
   return <FamilyAvatarProvider people={people} relations={relations}><div className={`fp-app ${screen === 'tree' ? 'is-tree' : ''}`}>
-    {publicDemo && <div className="fp-public-demo-banner" role="note">
+    {publicDemo && (!treePreview || screen !== 'tree') && <div className="fp-public-demo-banner" role="note">
       <span>体験デモ・入力はこのブラウザ内だけ。今度は、あなたの家族で。</span>
       <a href="/login">無料で始める</a>
     </div>}
@@ -1436,7 +1436,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       <p className="fp-section" role="status">BOOK制作への同意を受け付けました。</p>}
     {screen === 'tree' && <FamilyTree people={people} relations={relations} selfId={selfId}
       centerId={treeCenterId || selfId || people[0]?.id} onCenter={setTreeCenterId}
-      onAdd={canManageFamily ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily ? (id,section) => {
+      onAdd={canManageFamily && !treePreview ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily ? (id,section) => {
         startProfile(people.find(item => item.id === id), true, section);
       } : null} onHome={goHome} initialView={treeViewRef.current.viewMode} initialZoom={treeViewRef.current.zoom}
       initialBranches={treeViewRef.current.branches} initialGutters={treeViewRef.current.gutters}
@@ -1448,7 +1448,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       onScrollLeft={(scrollLeft, scrollTop) => { treeViewRef.current.scrollLeft = scrollLeft;
         treeViewRef.current.scrollTop = scrollTop;
         treeViewRef.current.centerId = treeCenterId || selfId || people[0]?.id; }}
-      suggestions={relationshipSuggestions} promptPersonId={promptAfterChange}
+      suggestions={treePreview ? [] : relationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
     {editingProfile && <main className="fp-section">
       <header className={addingFamily ? undefined : 'fp-profile-title-row'}>

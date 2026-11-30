@@ -35,30 +35,31 @@ export function publicFamilyDemoTree() {
   ] };
 }
 
-function seed() {
-  return { ...publicFamilyDemoTree(), decisions:[], facts:[], stories:[], mediaRows:[], memories:[],
-    timelinePhotos:[], media:{}, sessionId:uid() };
+function createDemoStore(tree,storageKey) {
+  const seed = () => ({ ...tree(), decisions:[], facts:[], stories:[], mediaRows:[], memories:[],
+    timelinePhotos:[], media:{}, sessionId:uid() });
+  let memory = null;
+  const read = () => {
+    if (memory) return memory;
+    try {
+      const raw = sessionStorage.getItem(storageKey);
+      memory = raw ? JSON.parse(raw) : seed();
+      memory.stories ||= [];
+      memory.mediaRows ||= [];
+      memory.memories ||= [];
+      memory.timelinePhotos ||= [];
+    } catch { memory = seed(); }
+    return memory;
+  };
+  const write = () => {
+    try { sessionStorage.setItem(storageKey, JSON.stringify(memory)); }
+    catch { throw new Error('ブラウザの一時保存領域がいっぱいです。写真を小さくしてお試しください。'); }
+  };
+  const restore = state => { memory = state; };
+  return { read,write,restore,reset:() => { memory = seed(); write(); } };
 }
 
-let memory = null;
-function read() {
-  if (memory) return memory;
-  try {
-    const raw = sessionStorage.getItem(KEY);
-    memory = raw ? JSON.parse(raw) : seed();
-    memory.stories ||= [];
-    memory.mediaRows ||= [];
-    memory.memories ||= [];
-    memory.timelinePhotos ||= [];
-  } catch { memory = seed(); }
-  return memory;
-}
-function write() {
-  try { sessionStorage.setItem(KEY, JSON.stringify(memory)); }
-  catch { throw new Error('ブラウザの一時保存領域がいっぱいです。写真を小さくしてお試しください。'); }
-}
-function rows(table) {
-  const state = read();
+function rows(table,state) {
   const name = { persons:'people', family_person_relations:'relations',
     family_relation_suggestions:'decisions', family_person_profile_facts:'facts',
     family_free_stories:'stories', family_free_story_media:'mediaRows', family_timeline_photos:'timelinePhotos' }[table];
@@ -67,8 +68,7 @@ function rows(table) {
     return table === 'user_person_links' ? [{ user_id:USER_ID, person_id:'self', role:'self' }] : [];
   throw new Error(`公開デモでは ${table} を利用できません`);
 }
-function validateRelation(candidate, oldId = null) {
-  const state = read();
+function validateRelation(state,candidate,oldId = null) {
   const { person_a_id:a, person_b_id:b, relation_type:type } = candidate;
   if (candidate.spouse_end_reason != null && (type !== 'spouse'
     || !['divorced','widowed'].includes(candidate.spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
@@ -96,7 +96,8 @@ function relationFromRole(anchorId, otherId, role) {
 }
 
 class Query {
-  constructor(table, action = 'select', payload = null, options = {}) {
+  constructor(store, table, action = 'select', payload = null, options = {}) {
+    this.store = store;
     this.table = table; this.action = action; this.payload = payload;
     this.options = options;
     this.filters = []; this.sorts = []; this.maximum = null;
@@ -110,9 +111,11 @@ class Query {
   maybeSingle() { return this.run('maybe'); }
   then(resolve,reject) { return this.run().then(resolve,reject); }
   async run(mode = 'many') {
-    const before = this.action === 'select' ? null : clone(read());
+    const { read,write,restore } = this.store;
+    const state = read();
+    const before = this.action === 'select' ? null : clone(state);
     try {
-      const source = rows(this.table);
+      const source = rows(this.table,state);
       let matched = source.filter(row => this.filters.every(fn => fn(row)));
       let result;
       if (this.action === 'select') {
@@ -143,7 +146,7 @@ class Query {
             if (this.options.ignoreDuplicates && source.some(row => row.family_id === item.family_id
               && row.relation_type === item.relation_type && row.person_a_id === item.person_a_id
               && row.person_b_id === item.person_b_id)) continue;
-            validateRelation(item);
+            validateRelation(state,item);
           }
           if (this.table === 'family_relation_suggestions') {
             const existing = source.find(row => row.family_id === item.family_id && row.kind === item.kind
@@ -155,7 +158,7 @@ class Query {
         result = incoming;
       } else if (this.action === 'update') {
         for (const row of matched) {
-          if (this.table === 'family_person_relations') validateRelation({ ...row, ...this.payload },row.id);
+          if (this.table === 'family_person_relations') validateRelation(state,{ ...row, ...this.payload },row.id);
           Object.assign(row,this.payload);
         }
         result = matched;
@@ -166,7 +169,7 @@ class Query {
       if (this.action !== 'select') write();
       const data = mode === 'many' ? clone(result) : clone(result[0] || null);
       return { data, error:mode === 'single' && !data ? new Error('見つかりませんでした') : null };
-    } catch (error) { if (before) memory = before; return { data:null, error }; }
+    } catch (error) { if (before) restore(before); return { data:null, error }; }
   }
 }
 
@@ -182,88 +185,100 @@ function dataUrlToBlob(url) {
 }
 
 export const publicDemoUser = { id:USER_ID, email:null, user_metadata:{} };
-export function publicDemoSessionId() {
-  const key = 'tateyoko.public-family-demo.ai-browser.v1';
-  try {
-    let id = localStorage.getItem(key);
-    if (!id) { id = uid(); localStorage.setItem(key, id); }
-    return id;
-  } catch { return read().sessionId; }
-}
-export const publicDemoClient = {
-  from(table) { return {
-    select:() => new Query(table), insert:payload => new Query(table,'insert',payload),
-    upsert:(payload,options) => new Query(table,'upsert',payload,options),
-    update:payload => new Query(table,'update',payload),
-    delete:() => new Query(table,'delete'),
-  }; },
-  async rpc(name,args = {}) {
-    const before = clone(read());
-    try {
-      const state = read();
-      if (name === 'ensure_family_place_home') return { data:FAMILY_ID, error:null };
-      if (name === 'list_family_place_person_books') return { data:[], error:null };
-      if (name === 'family_timeline_media_usage') {
-        const photos = state.timelinePhotos.filter(photo => photo.ready && photo.family_id === args.input_family_id
-          && state.media[photo.storage_path]);
-        const videos = photos.filter(photo => photo.asset_type === 'video').length;
-        return { data:[{ photo_count:photos.length-videos, video_count:videos,
-          used_bytes:photos.reduce((sum, photo) => sum+photo.size_bytes, 0) }], error:null };
-      }
-      const withEndReason = name === 'create_family_tree_person_with_spouse_end_reason';
-      if (name !== 'create_family_tree_person_with_name_details' && !withEndReason)
-        throw new Error(`公開デモでは ${name} を利用できません`);
-      if (withEndReason && (args.input_is_self !== false || args.input_relation !== 'spouse'
-        || !['divorced','widowed'].includes(args.input_spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
-      if (args.input_is_self) return { data:'self', error:null };
-      const family_name = args.input_family_name || null;
-      const given_name = args.input_given_name || null;
-      if (!family_name && !given_name) throw new Error('名前を入力してください');
-      const person = { id:uid(), family_id:FAMILY_ID, family_name, given_name,
-        display_name:[family_name,given_name].filter(Boolean).join(' '),
-        family_name_kana:args.input_family_name_kana || null,
-        given_name_kana:args.input_given_name_kana || null,
-        maiden_name:args.input_maiden_name || null, maiden_name_kana:args.input_maiden_name_kana || null,
-        birth_year:args.input_birth_year || null, birth_month:args.input_birth_month || null,
-        birth_day:args.input_birth_day || null, gender:args.input_gender || null,
-        death_year:null, notes:null, portrait_storage_path:null,
-        portrait_source_storage_path:null, created_at:new Date().toISOString() };
-      state.people.push(person);
-      if (args.input_anchor_id && args.input_relation) {
-        const relation = relationFromRole(args.input_anchor_id,person.id,args.input_relation);
-        if (withEndReason) relation.spouse_end_reason = args.input_spouse_end_reason;
-        validateRelation(relation);
-        state.relations.push({ ...relation, id:uid(), created_at:new Date().toISOString() });
-      }
-      write();
-      return { data:person.id, error:null };
-    } catch (error) { memory = before; return { data:null,error }; }
-  },
-  storage:{ from:() => ({
-    async upload(path,file) { try { read().media[path] = await fileToDataUrl(file); write(); return { error:null }; }
-      catch (error) { delete read().media[path]; return { error }; } },
-    async download(path) { const value = read().media[path];
-      return value ? { data:dataUrlToBlob(value), error:null }
-        : { data:null,error:new Error('写真がありません') }; },
-    async remove(paths) { paths.forEach(path => { delete read().media[path]; }); write(); return { error:null }; },
-  }) },
-  functions:{ async invoke() { return { data:null,error:new Error('この機能は公開デモでは利用できません') }; } },
-};
-
-export function resetPublicDemo() { memory = seed(); write(); }
-
-export function publicDemoMemories(personId) {
-  return clone(read().memories.filter(item => item.person_id === personId));
+function createDemoClient(store) {
+  const { read,write,restore } = store;
+  return {
+    from(table) { return {
+      select:() => new Query(store,table), insert:payload => new Query(store,table,'insert',payload),
+      upsert:(payload,options) => new Query(store,table,'upsert',payload,options),
+      update:payload => new Query(store,table,'update',payload),
+      delete:() => new Query(store,table,'delete'),
+    }; },
+    async rpc(name,args = {}) {
+      const before = clone(read());
+      try {
+        const state = read();
+        if (name === 'ensure_family_place_home') return { data:FAMILY_ID, error:null };
+        if (name === 'list_family_place_person_books') return { data:[], error:null };
+        if (name === 'family_timeline_media_usage') {
+          const photos = state.timelinePhotos.filter(photo => photo.ready && photo.family_id === args.input_family_id
+            && state.media[photo.storage_path]);
+          const videos = photos.filter(photo => photo.asset_type === 'video').length;
+          return { data:[{ photo_count:photos.length-videos, video_count:videos,
+            used_bytes:photos.reduce((sum, photo) => sum+photo.size_bytes, 0) }], error:null };
+        }
+        const withEndReason = name === 'create_family_tree_person_with_spouse_end_reason';
+        if (name !== 'create_family_tree_person_with_name_details' && !withEndReason)
+          throw new Error(`公開デモでは ${name} を利用できません`);
+        if (withEndReason && (args.input_is_self !== false || args.input_relation !== 'spouse'
+          || !['divorced','widowed'].includes(args.input_spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
+        if (args.input_is_self) return { data:'self', error:null };
+        const family_name = args.input_family_name || null;
+        const given_name = args.input_given_name || null;
+        if (!family_name && !given_name) throw new Error('名前を入力してください');
+        const person = { id:uid(), family_id:FAMILY_ID, family_name, given_name,
+          display_name:[family_name,given_name].filter(Boolean).join(' '),
+          family_name_kana:args.input_family_name_kana || null,
+          given_name_kana:args.input_given_name_kana || null,
+          maiden_name:args.input_maiden_name || null, maiden_name_kana:args.input_maiden_name_kana || null,
+          birth_year:args.input_birth_year || null, birth_month:args.input_birth_month || null,
+          birth_day:args.input_birth_day || null, gender:args.input_gender || null,
+          death_year:null, notes:null, portrait_storage_path:null,
+          portrait_source_storage_path:null, created_at:new Date().toISOString() };
+        state.people.push(person);
+        if (args.input_anchor_id && args.input_relation) {
+          const relation = relationFromRole(args.input_anchor_id,person.id,args.input_relation);
+          if (withEndReason) relation.spouse_end_reason = args.input_spouse_end_reason;
+          validateRelation(state,relation);
+          state.relations.push({ ...relation, id:uid(), created_at:new Date().toISOString() });
+        }
+        write();
+        return { data:person.id, error:null };
+      } catch (error) { restore(before); return { data:null,error }; }
+    },
+    storage:{ from:() => ({
+      async upload(path,file) { try { read().media[path] = await fileToDataUrl(file); write(); return { error:null }; }
+        catch (error) { delete read().media[path]; return { error }; } },
+      async download(path) { const value = read().media[path];
+        return value ? { data:dataUrlToBlob(value), error:null }
+          : { data:null,error:new Error('写真がありません') }; },
+      async remove(paths) { paths.forEach(path => { delete read().media[path]; }); write(); return { error:null }; },
+    }) },
+    functions:{ async invoke() { return { data:null,error:new Error('この機能は公開デモでは利用できません') }; } },
+  };
 }
 
-export async function savePublicDemoMemory(personId, values, photoFile) {
-  if (!read().people.some(person => person.id === personId)) throw new Error('人物を確認できません');
-  if (!photoFile?.type?.startsWith('image/')) throw new Error('写真を選んでください');
-  const photoUrl = await fileToDataUrl(photoFile);
-  const item = { id:uid(), person_id:personId, title:values.title.trim().slice(0, 100),
-    event_date:values.event_date || null, comment:values.comment.trim().slice(0, 1000),
-    photo_url:photoUrl, created_at:new Date().toISOString() };
-  read().memories.unshift(item);
-  try { write(); } catch (error) { read().memories.shift(); throw error; }
-  return clone(item);
+export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY) {
+  const store = createDemoStore(tree,storageKey);
+  const { read,write } = store;
+  return {
+    client:createDemoClient(store),
+    reset:store.reset,
+    sessionId() {
+      const key = storageKey === KEY ? 'tateyoko.public-family-demo.ai-browser.v1' : storageKey+'.ai-browser';
+      try {
+        let id = localStorage.getItem(key);
+        if (!id) { id = uid(); localStorage.setItem(key, id); }
+        return id;
+      } catch { return read().sessionId; }
+    },
+    memories(personId) {
+      return clone(read().memories.filter(item => item.person_id === personId));
+    },
+    async saveMemory(personId, values, photoFile) {
+      if (!read().people.some(person => person.id === personId)) throw new Error('人物を確認できません');
+      if (!photoFile?.type?.startsWith('image/')) throw new Error('写真を選んでください');
+      const photoUrl = await fileToDataUrl(photoFile);
+      const item = { id:uid(), person_id:personId, title:values.title.trim().slice(0, 100),
+        event_date:values.event_date || null, comment:values.comment.trim().slice(0, 1000),
+        photo_url:photoUrl, created_at:new Date().toISOString() };
+      read().memories.unshift(item);
+      try { write(); } catch (error) { read().memories.shift(); throw error; }
+      return clone(item);
+    },
+  };
 }
+
+export const publicFamilyDemo = createPublicFamilyDemo();
+export const { client:publicDemoClient, reset:resetPublicDemo, sessionId:publicDemoSessionId,
+  memories:publicDemoMemories, saveMemory:savePublicDemoMemory } = publicFamilyDemo;
