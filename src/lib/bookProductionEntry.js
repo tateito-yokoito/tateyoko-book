@@ -21,6 +21,49 @@ export function familyBookShelfHref(personId, familyId) {
   return '/app?' + query;
 }
 
+export function familyBookProjectShelfHref(projectId, params) {
+  if (!projectId) return '/app';
+  const query = new URLSearchParams({ book_shelf_project:projectId });
+  const checkout = params?.get('checkout');
+  if (checkout === 'success' || checkout === 'cancelled') {
+    query.set('checkout',checkout);
+    if (checkout === 'success' && params.has('session_id')) query.set('session_id',params.get('session_id'));
+  }
+  return '/app?' + query;
+}
+
+export function legacyFamilyBookHref(params) {
+  const projectId = params.get('support_project') || params.get('book_participation')
+    || (params.has('family') && !params.has('family_connect') ? params.get('family_project') : null);
+  if (projectId) return familyBookProjectShelfHref(projectId,params);
+  if (params.has('library')) return '/app?tab=books';
+  if (params.has('family') && !params.has('family_connect')) return '/app';
+  return null;
+}
+
+export async function loadBookProductionProject(client, projectId) {
+  const { data,error } = await client.from('book_projects')
+    .select('id,subject_person_id,family_id,owner_user_id,title,access_status,status')
+    .eq('id',projectId).eq('project_type','koebook').maybeSingle();
+  if (error) throw error;
+  if (data) return data;
+  const { data: supported,error: roleError } = await client.rpc('list_supported_story_projects');
+  if (roleError) throw roleError;
+  const role = supported?.find(item => item.book_project_id === projectId && item.can_build_book);
+  if (!role) throw new Error('BOOKを確認できませんでした。');
+  const project = await loadSupportedBookProductionProject(client,role);
+  if (!project) throw new Error('BOOKを確認できませんでした。');
+  return project;
+}
+
+export async function loadSupportedBookProductionProject(client, role) {
+  if (!role?.can_build_book) return null;
+  const { data,error } = await client.rpc('get_supported_book_purchase_context',{ input_book_project_id:role.book_project_id });
+  if (error || !data?.can_finalize_book) return null;
+  return { id:role.book_project_id, subject_person_id:role.subject_person_id,
+    owner_user_id:role.owner_user_id, title:role.project_title, access_status:data.access_status, status:'active' };
+}
+
 export async function getBookProductionPhase(client, projectId) {
   const [work, publication] = await Promise.all([
     client.rpc('get_book_work', { input_project_id: projectId }),

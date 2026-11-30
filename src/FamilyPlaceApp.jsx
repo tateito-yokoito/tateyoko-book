@@ -10,7 +10,7 @@ import FamilyHome, { FamilyHomeNav } from './FamilyHome.jsx';
 import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
 import { formatTimelinePhotoUsage, TimelineAttachmentPicker, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
-import { familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook } from './lib/bookProductionEntry.js';
+import { familyBookProjectShelfHref, familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook, loadBookProductionProject, loadSupportedBookProductionProject } from './lib/bookProductionEntry.js';
 import FamilyBookReprint from './FamilyBookReprint.jsx';
 import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
@@ -48,6 +48,7 @@ const personTrialQuestions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) =>
   ({ id: question.id, slot: index + 1, text: question.content }));
 const BookPurchaseJourney = React.lazy(() => import('./BookPurchaseJourneyPreview.jsx'));
 const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.jsx'));
+const FamilyBookAccess = React.lazy(() => import('./FamilyBookAccess.jsx'));
 
 const emptyPersonDraft = () => ({ family_name: '', given_name: '', family_name_kana: '', given_name_kana: '',
   maiden_name: '', maiden_name_kana: '', birth_year: '', birth_month: '', birth_day: '', gender: '',
@@ -89,6 +90,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   const [familyId, setFamilyId] = useState(null);
   const [households, setHouseholds] = useState([]);
   const entryParams = new URLSearchParams(window.location.search);
+  const shelfProjectId = !publicDemo && entryParams.get('book_shelf_project');
   const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
   const lineVerificationInvite = acceptingInvite && entryParams.get('invite_method') === 'line';
   const [invitationToken] = useState(() => {
@@ -341,7 +343,12 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     else { setPublishedBooks(bookResult.data); setDemoPublishedBook(bookResult.publication || null); setBooksStatus('ready'); }
     if (projectResult.error) { setVisibleBookProjects([]); setBookStories([]); setProjectsStatus('error'); }
     else {
-      const projects = await Promise.all(projectResult.data.map(async project => {
+      const directIds = new Set(projectResult.data.map(project => project.id));
+      const { data: roles } = publicDemo ? { data:[] } : await dataClient.rpc('list_supported_story_projects');
+      const supported = await Promise.all((roles || []).filter(role =>
+        role.subject_person_id === personId && !directIds.has(role.book_project_id))
+        .map(role => loadSupportedBookProductionProject(dataClient,role)));
+      const projects = await Promise.all([...projectResult.data,...supported.filter(Boolean)].map(async project => {
         const productionPhase = bookResult.data?.some(book => book.book_project_id === project.id) ? 'published'
           : isActivePurchasedBook(project) ? await getBookProductionPhase(dataClient,project.id).catch(() => 'unknown') : null;
         const context = productionPhase === 'published'
@@ -389,7 +396,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     return () => { live = false; };
   }, [publicDemo, user?.id]);
   useEffect(() => {
-    if (showingInviteSetup || acceptingInvite) return;
+    if (showingInviteSetup || acceptingInvite || shelfProjectId) return;
     if (!user) {
       setVerifiedUserId(null);
       setFamilyId(null);
@@ -427,17 +434,18 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       if (live) { setAccessState('error'); setError(cause.message || '家族の場所を開けませんでした'); }
     });
     return () => { live = false; };
-  }, [user?.id, loadHome, publicDemo, showingInviteSetup, acceptingInvite]);
+  }, [user?.id, loadHome, publicDemo, showingInviteSetup, acceptingInvite, shelfProjectId]);
   useEffect(() => {
     if (!selectedId) return;
     loadPerson(selectedId).catch(cause => setError(cause.message || '人物を開けませんでした'));
   }, [selectedId, loadPerson]);
   useEffect(() => {
-    const id = shelfReturnPerson.current;
+    const returnParams = new URLSearchParams(window.location.search);
+    const id = shelfReturnPerson.current || (returnParams.get('tab') === 'books'
+      && !returnParams.has('person') && !returnParams.has('publication') ? selfId : null);
     if (!id || screen !== 'home' || !people.some(item => item.id === id)) return;
     shelfReturnPerson.current = null;
     setSelectedId(id);
-    const returnParams = new URLSearchParams(window.location.search);
     setActiveTab(returnParams.get('tab') === 'ring' ? 'ring' : 'books');
     setTrialSavedNotice(returnParams.get('tab') === 'ring' && returnParams.get('trial_saved') === '1');
     const origin = returnParams.get('origin');
@@ -451,7 +459,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     url.searchParams.delete('origin');
     url.searchParams.delete('trial_saved');
     window.history.replaceState({}, '', url);
-  }, [people, screen]);
+  }, [people, screen, selfId]);
   useEffect(() => {
     if (publicDemo) return undefined;
     if (!familyId || !user || !people.length) return;
@@ -608,33 +616,24 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
     if (!opened) throw new Error('別ウィンドウを開けませんでした');
     opened.opener = null;
     try {
-      const { data: project, error } = await dataClient.from('book_projects')
-        .select('id,owner_user_id,subject_person_id,access_status,status')
-        .eq('id', id).maybeSingle();
-      if (error || project?.subject_person_id !== selectedId || !isActivePurchasedBook(project))
+      const project = await loadBookProductionProject(dataClient,id);
+      if (project.subject_person_id !== selectedId || !isActivePurchasedBook(project))
         throw new Error('購入済みのBOOKを確認できませんでした');
       if (await getBookProductionPhase(dataClient,id) !== 'producing') {
         opened.location.replace(familyBookShelfHref(project.subject_person_id));
         return;
       }
       const { data, error: journeyError } = await dataClient.rpc('family_journey',{p:id});
-      if (!journeyError && data?.project_id && (data.role === 'subject' || data.can_produce)) {
+      const modern = !journeyError && data?.project_id === id && (data.role === 'subject' || data.can_produce);
+      if (!modern && project.owner_user_id === user.id && project.subject_person_id === selfId) {
+        window.localStorage.setItem(`tateyoko:active-book-project:${user.id}`, id);
+        opened.location.replace(new URL('/?app=1', window.location.origin).href);
+      } else {
         const destination = new URL('/app', window.location.origin);
         destination.searchParams.set('family_project', id);
         if (familyId) destination.searchParams.set('family_group',familyId);
         opened.location.replace(destination.href);
-        return;
       }
-      if (project.owner_user_id !== user.id) {
-        const { data: supported, error: supportError } = await dataClient.rpc('list_supported_story_projects');
-        if (supportError || !supported?.some(item => item.book_project_id === id)) {
-          throw new Error('このBOOKの制作権限を確認できませんでした');
-        }
-        opened.location.replace(new URL('/?app=1&support_project=' + encodeURIComponent(id), window.location.origin).href);
-        return;
-      }
-      window.localStorage.setItem(`tateyoko:active-book-project:${user.id}`, id);
-      opened.location.replace(new URL('/?app=1', window.location.origin).href);
     } catch (cause) {
       opened.close();
       throw cause;
@@ -1306,9 +1305,7 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       }
       const project = result.books?.[0];
       if (!result.include_family && project) {
-        window.location.replace(project.role === 'subject'
-          ? '/?app=1&book_participation=' + encodeURIComponent(project.project_id)
-          : '/?app=1&support_project=' + encodeURIComponent(project.project_id));
+        window.location.replace(familyBookProjectShelfHref(project.project_id));
       } else {
         const params = new URLSearchParams({ app: 'family_place', family_group: result.family_id,
           person: result.person_id, tab: project ? 'books' : 'ring' });
@@ -1316,6 +1313,9 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
       }
     }}/>
     : <main className="fp-app fp-section"><p>元の招待リンクを開き直してください。</p></main>;
+  if (shelfProjectId) return <React.Suspense fallback={<p>本棚を準備しています…</p>}>
+    <FamilyBookAccess key={`${user.id}:${shelfProjectId}`} client={dataClient} userId={user.id} projectId={shelfProjectId}/>
+  </React.Suspense>;
   if (showingInviteSetup) return <main className="fp-app">
     <header className="fp-header"><button onClick={() => window.history.length > 1
       ? window.history.back() : window.location.assign('/app')}><ChevronLeft/>戻る</button></header>
@@ -1349,7 +1349,8 @@ export default function FamilyPlaceApp({ publicDemo = false }) {
   </section></main>;
   if (screen === 'book-production') return <div className="app-container--book-light">
     <React.Suspense fallback={<p>制作ホームを読み込んでいます…</p>}>
-      <FamilyProductionEntry client={dataClient} projectId={productionProjectId}/>
+      <FamilyProductionEntry client={dataClient} projectId={productionProjectId}
+        returnHref={familyBookProjectShelfHref(productionProjectId)}/>
     </React.Suspense>
   </div>;
   if (screen === 'book-reprint' && reprintBook) return <div className="fp-app">

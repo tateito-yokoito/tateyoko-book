@@ -10,37 +10,43 @@ import FamilyStartingFlow from './FamilyStartingFlow.jsx';
 import FamilyPhotoStoryFlow from './FamilyPhotoStoryFlow.jsx';
 import FamilyThemeFlow from './FamilyThemeFlow.jsx';
 import FamilyDeliverySettings from './FamilyDeliverySettings.jsx';
-import { familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook } from './lib/bookProductionEntry.js';
+import App from './App.jsx';
+import { familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook, loadBookProductionProject } from './lib/bookProductionEntry.js';
 
 // Mounted only after the family app allowlist gate. Every workspace operation
 // still uses the existing BOOK RPC and RLS checks for its selected project.
-export default function FamilyProductionEntry({ client, projectId }) {
+export default function FamilyProductionEntry({ client, projectId, returnHref }) {
   const [readyProject, setReadyProject] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
     const verify = async () => {
-      const { data, error } = await client.from('book_projects')
-        .select('id,subject_person_id,family_id,access_status,status').eq('id',projectId).maybeSingle();
-      if (error || !data) throw new Error('制作中のBOOKを確認できませんでした。');
-      if (!isActivePurchasedBook(data)) {
-        if (live) window.location.replace(familyBookShelfHref(data.subject_person_id,data.family_id));
+      const project = await loadBookProductionProject(client,projectId);
+      const shelf = returnHref || familyBookShelfHref(project.subject_person_id,project.family_id);
+      if (!isActivePurchasedBook(project) || await getBookProductionPhase(client,projectId) !== 'producing') {
+        if (live) window.location.replace(shelf);
         return;
       }
-      const phase = await getBookProductionPhase(client,projectId);
-      if (!live) return;
-      if (phase !== 'producing') window.location.replace(familyBookShelfHref(data.subject_person_id,data.family_id));
-      else setReadyProject(projectId);
+      const { data: journey, error: journeyError } = await client.rpc('family_journey',{ p:projectId });
+      if (!journeyError && journey?.project_id === projectId && (journey.role === 'subject' || journey.can_produce)) {
+        if (live) setReadyProject({ id:projectId,shelf,legacy:false });
+        return;
+      }
+      const { data: supported,error } = await client.rpc('list_supported_story_projects');
+      if (error || !supported?.some(item => item.book_project_id === projectId))
+        throw error || new Error('このBOOKの制作権限を確認できませんでした。');
+      if (live) setReadyProject({ id:projectId,shelf,legacy:true });
     };
     if (projectId) void verify().catch(() => { if (live) setError('制作中のBOOKを確認できませんでした。'); });
     return () => { live = false; };
-  }, [client,projectId]);
+  }, [client,projectId,returnHref]);
   if (!projectId || error) return <main className="fp-section"><p>{error || '作品を確認できませんでした。'}</p>
-    <a href="/app">家族アプリへ</a></main>;
-  if (readyProject !== projectId) return <p role="status">BOOKの制作状況を確認しています…</p>;
+    <a href={returnHref || '/app'}>家族アプリへ</a></main>;
+  if (readyProject?.id !== projectId) return <p role="status">BOOKの制作状況を確認しています…</p>;
+  if (readyProject.legacy) return <App familyManagedBookId={projectId} familyManagedBookHref={readyProject.shelf}/>;
   return <FamilyConnectionTest client={client} allowProduction familyAppEntry selectedProjectId={projectId} returnDestination="家族アプリ"
-    onOwnStory={() => location.assign('/?app=family_place')}
-    renderBook={props => <FamilyBookFlow {...props} client={client}/>}
+    returnHref={readyProject.shelf} onOwnStory={() => location.assign(readyProject.shelf)}
+    renderBook={props => <FamilyBookFlow {...props} client={client} finishedBookHref={readyProject.shelf}/>}
     renderRecording={({key,...props}) => <FamilyRecordingFlow key={key} {...props}/>}
     renderSharedStories={({workspace,api,onBack}) => <FamilySharedStories
       key={workspace.project_id} api={api} projectId={workspace.project_id} onBack={onBack}/>}

@@ -8,7 +8,6 @@ import { commercePurchaseReviewRequested, readCommercePurchaseIntent, saveCommer
 import { purchaseHandoffToken, restorePurchaseHandoff, savePendingGuestHandoff } from './lib/commercePurchaseHandoff.js';
 import { canonicalPurchaseUrl } from './lib/canonicalPurchaseUrl.js';
 import GiftThreeQuestionsPage from "./gift-three-questions.jsx";
-import VoiceLibraryPage from "./VoiceLibraryPage.jsx";
 import PublishedWebBook from "./PublishedWebBook.jsx";
 import BookFamilyGateway from './BookFamilyGateway.jsx';
 import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
@@ -19,7 +18,6 @@ import "./book-production-tokens.css";
 import "./book-user-light.css";
 import "./hp-pc-balance.css";
 import FamilyConnectionTest from './FamilyConnectionTest.jsx';
-import FamilyProductionEntry from './FamilyProductionEntry.jsx';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
 import FamilySharedStories from './FamilySharedStories.jsx';
 import FamilyPhotoUpload from './FamilyPhotoUpload.jsx';
@@ -29,6 +27,7 @@ import FamilyPhotoStoryFlow from './FamilyPhotoStoryFlow.jsx';
 import FamilySubjectStories from './FamilySubjectStories.jsx';
 import FamilyThemeFlow from './FamilyThemeFlow.jsx';
 import FamilyDeliverySettings from './FamilyDeliverySettings.jsx';
+import { legacyFamilyBookHref } from './lib/bookProductionEntry.js';
 
 const AdminReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? null : React.lazy(() => import('./admin/AdminReview.jsx'));
@@ -112,9 +111,8 @@ function PurchaseHandoffGate({ token }) {
 
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
-  if (params.has('book_participation')) return <div className="app-container--book-light">
-    <FamilyProductionEntry client={adminSupabaseClient} projectId={params.get('book_participation')}/>
-  </div>;
+  const bookReturnHref = legacyFamilyBookHref(params);
+  if (bookReturnHref) return <CanonicalPurchaseRedirect url={bookReturnHref} label="家族アプリを開いています…" />;
   if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {
     return <React.Suspense fallback={<p>年輪を準備しています…</p>}><FamilyRingPreview /></React.Suspense>;
   }
@@ -210,10 +208,6 @@ function RootScreen() {
     );
   }
 
-  if (params.has("library")) {
-    return <VoiceLibraryPage supabaseClient={adminSupabaseClient} />;
-  }
-
   if (params.has("admin")) {
     if (!AdminReview) return <p>この確認用サイトではご利用いただけません。</p>;
     return <React.Suspense fallback={null}><AdminReview supabaseClient={adminSupabaseClient} /></React.Suspense>;
@@ -222,9 +216,9 @@ function RootScreen() {
   return shouldOpenApplication() ? <App /> : <LandingPage />;
 }
 
-function CanonicalPurchaseRedirect({ url }) {
+function CanonicalPurchaseRedirect({ url, label = '購入画面を開いています…' }) {
   useEffect(() => { window.location.replace(url); }, [url]);
-  return <main className="flex min-h-screen items-center justify-center text-white">購入画面を開いています…</main>;
+  return <main className="flex min-h-screen items-center justify-center text-white">{label}</main>;
 }
 
 function FamilyTestGate({params}) {
@@ -241,7 +235,7 @@ function FamilyTestGate({params}) {
   }, []);
   if (!ready) return <p>準備しています…</p>;
   // Phone-only subjects must never enter the legacy auto-create Person path.
-  if (phoneAccount || params.has('family_connect') || params.has('family')) return <FamilyConnectionTest
+  if (phoneAccount || params.has('family_connect')) return <FamilyConnectionTest
     client={adminSupabaseClient}
     onOwnStory={phoneAccount ? undefined : ()=>location.assign('/?app=1')}
     renderBook={props=><FamilyBookFlow {...props} client={adminSupabaseClient}/>}
@@ -255,7 +249,7 @@ function FamilyTestGate({params}) {
     renderTheme={props=><FamilyThemeFlow key={props.workspace.project_id} {...props}/>}
     renderDelivery={props=><FamilyDeliverySettings key={props.workspace.project_id} {...props}/>}
   />;
-  return <><nav style={{background:'#101c2c',padding:12,color:'#eee',textAlign:'center'}} aria-label="物語を切り替える"><a href="/?app=1&family=1">わたしの物語 ／ 支えている物語　〉</a></nav><App /></>;
+  return <App />;
 }
 
 if (import.meta.env.VITE_FAMILY_CONNECTION_TEST === 'true' && 'serviceWorker' in navigator) {
@@ -265,7 +259,7 @@ if (import.meta.env.VITE_FAMILY_CONNECTION_TEST === 'true' && 'serviceWorker' in
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     {import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && <aside style={{background:'#fff4ce',color:'#342f22',padding:'8px 12px',fontSize:12,textAlign:'center'}}>
-      TEST専用・本番の記録には接続しません　<a href="/?app=1&family=1" style={{textDecoration:'underline'}}>母娘接続の確認</a>
+      TEST専用・本番の記録には接続しません　<a href="/app" style={{textDecoration:'underline'}}>家族アプリを開く</a>
     </aside>}
     <RootScreen />
   </React.StrictMode>

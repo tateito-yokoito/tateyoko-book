@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getBookProductionPhase, isOwnBookResumeEntry, ownBookResumeDestination } from '../../src/lib/bookProductionEntry.js';
+import { getBookProductionPhase, isOwnBookResumeEntry, legacyFamilyBookHref, loadBookProductionProject, ownBookResumeDestination } from '../../src/lib/bookProductionEntry.js';
 
 class Query {
   constructor(rows) { this.rows=rows; }
@@ -9,6 +9,7 @@ class Query {
   in(key,values){ this.rows=this.rows.filter(row=>values.includes(row[key])); return this; }
   order(){ return this; }
   limit(count){ this.rows=this.rows.slice(0,count); return this; }
+  maybeSingle(){ return Promise.resolve({data:this.rows[0] || null,error:null}); }
   then(resolve,reject){ return Promise.resolve({data:this.rows,error:null}).then(resolve,reject); }
 }
 const own={id:'mine',subject_person_id:'self',owner_user_id:'user',status:'active',access_status:'paid',project_type:'koebook'};
@@ -48,4 +49,34 @@ test('finalized and published projects return to the shelf and cannot displace a
   assert.equal(await getBookProductionPhase(client([own],{publications:published}),own.id),'published');
   assert.deepEqual(await ownBookResumeDestination(client([own,{...own,id:'next'}],{publications:published}),'user','mine'),{projectId:'next'});
   await assert.rejects(()=>ownBookResumeDestination(client([own],{denied:true}),'user','mine'),/Forbidden/);
+});
+
+test('legacy support, participation and bookshelf links land within the family app',()=>{
+  const href = value => legacyFamilyBookHref(new URLSearchParams(value));
+  assert.equal(href('app=1&support_project=father&checkout=success&session_id=cs_1&entry=purchase'),
+    '/app?book_shelf_project=father&checkout=success&session_id=cs_1');
+  assert.equal(href('book_participation=book'),'/app?book_shelf_project=book');
+  assert.equal(href('app=1&family=1&family_project=book'),'/app?book_shelf_project=book');
+  assert.equal(href('app=1&family=1'),'/app');
+  assert.equal(href('library=1'),'/app?tab=books');
+  assert.equal(href('family_connect=invitation&family=1'),null);
+  assert.equal(href('voice=published'),null);
+});
+
+test('a supporter whose project is hidden by household RLS keeps only the authorized BOOK',async()=>{
+  const calls = [];
+  const role = { book_project_id:'assigned',subject_person_id:'father',project_title:'BOOK',can_build_book:true };
+  const helper = {
+    from:() => new Query([]),
+    rpc:(name,args) => {
+      calls.push({name,args});
+      return Promise.resolve({data:name === 'list_supported_story_projects' ? [role] : {access_status:'paid',can_finalize_book:true}});
+    },
+  };
+  await assert.rejects(()=>loadBookProductionProject(helper,'unassigned'),/BOOKを確認/);
+  assert.equal(calls.length,1);
+  const project = await loadBookProductionProject(helper,'assigned');
+  assert.equal(project.subject_person_id,'father');
+  assert.equal(project.family_id,undefined);
+  assert.deepEqual(calls.at(-1).args,{input_book_project_id:'assigned'});
 });

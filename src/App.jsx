@@ -54,7 +54,7 @@ import { bindGuestTrialToPurchase, claimGuestTrialForProject, clearGuestTrialCla
 import {loadPublishedQuestionCopy,withPublishedQuestionCopy} from './lib/questionCopy.js';
 import { isFreeTrialExpired, freeTrialRetentionDays, freeTrialExpiryLabel } from './lib/freeTrialRetention.js';
 import { ownProjectHasStarted, ownStoryEntryUrl } from './lib/ownStoryEntry.js';
-import { familyBookShelfHref, getBookProductionPhase, isOwnBookResumeEntry, ownBookResumeDestination } from './lib/bookProductionEntry.js';
+import { familyBookProjectShelfHref, familyBookShelfHref, getBookProductionPhase, isOwnBookResumeEntry, ownBookResumeDestination } from './lib/bookProductionEntry.js';
 import { questionForStory, buildStorySections, isTrialStoryQuestion } from './lib/storyPages.js';
 import { experienceRollout } from "./lib/experienceRollout.js";
 import { answerEntryScene } from "./lib/answerEntryScene.js";
@@ -66,7 +66,7 @@ import FamilyStoryInviteFlow from "./FamilyStoryInviteFlow.jsx";
 import CommerceV2Purchase from "./CommerceV2Purchase.jsx";
 import PurchaseSelectionEntry from "./PurchaseSelectionEntry.jsx";
 import { claimedManagedGiftProject, giftPurchaseMode } from './lib/giftPurchaseMode.js';
-import { preserveCheckoutReturnForAuth, purchasedSupportProjectUrl } from './lib/checkoutReturnNavigation.js';
+import { preserveCheckoutReturnForAuth } from './lib/checkoutReturnNavigation.js';
 import ProjectRoleInvitePanel from './ProjectRoleInvitePanel.jsx';
 import FamilyInvitation from './FamilyInvitation.jsx';
 import BookPrivateDelegation from './BookPrivateDelegation.jsx';
@@ -296,7 +296,7 @@ function hasFullProjectAccess(project) {
 }
 
 async function checkOwnBookResume(userId) {
-  if (!isOwnBookResumeEntry(new URLSearchParams(window.location.search)) || pendingGuestTrialProject()) return null;
+  if (!isOwnBookResumeEntry(new URLSearchParams(window.location.search))) return null;
   const key = `tateyoko:active-book-project:${userId}`;
   let selected = null;
   try { selected = window.localStorage.getItem(key); } catch { /* the server can still select an eligible project */ }
@@ -544,7 +544,7 @@ function getAuthReturnUrlFromCurrentLocation() {
 
   const familyInvite = params.get("family_invite");
   if (familyInvite) url.searchParams.set("family_invite", familyInvite);
-  for (const name of ['invite_setup','invite_person','invite_project','family_group','invite_method','support_project']) {
+  for (const name of ['invite_setup','invite_person','invite_project','family_group','invite_method','book_shelf_project']) {
     if (params.has(name)) url.searchParams.set(name, params.get(name));
   }
 
@@ -2670,8 +2670,7 @@ async function loadUnstartedConnections(userId) {
     getDeliveryTokenFromUrl() ||
     getGiftClaimTokenFromUrl() ||
     getFamilyInviteTokenFromUrl() ||
-    getCheckoutReturnFromUrl().status ||
-    new URLSearchParams(window.location.search).has("support_project")
+    getCheckoutReturnFromUrl().status
   ) return null;
 
   const [supported, received, pendingSupporter, pendingRelationship] = await Promise.all([
@@ -2870,13 +2869,6 @@ async function loadSupporterBookData(supportedProject) {
     videoAllowed: Boolean(videoAccessResult.data),
     bookAllowed: Boolean(bookAccessResult.data)
   };
-}
-
-function hasSupporterContinuation(questionSet) {
-  return (questionSet || []).some(question =>
-    (question?.flow_type === "story" || question?.onboarding_group === "first_story") &&
-    !question?.answer_id && !isCompletedStoryQuestion(question)
-  );
 }
 
 function getNextDeliveryText(notificationPref) {
@@ -3260,7 +3252,7 @@ if (perspectivePoints) {
   );
 }
 
-function App() {
+function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [isInitializing, setIsInitializing] = useState(true);
   const [scene, setScene] = useState(-1);
   const [guestClaimError, setGuestClaimError] = useState('');
@@ -3649,40 +3641,21 @@ if (!session) {
 
         const profile = await ensureProfileExists(session.user);
 
-        // A supporter opens the invited story, not their own onboarding.
-        const supportEntryId = new URLSearchParams(location.search).get('support_project');
-        if (supportEntryId) {
-          if (checkoutReturn.status === 'success' && checkoutReturn.sessionId) {
-            const { data: checkoutResult, error: syncError } = await supabaseClient.functions.invoke('sync-checkout-session', {
-              body: { sessionId: checkoutReturn.sessionId }
-            });
-            if (syncError || !checkoutResult?.paid || checkoutResult.order?.book_project_id !== supportEntryId) {
-              throw syncError || new Error('完成決済を確認できませんでした');
-            }
-          }
-          const projects = await loadSupportedStoryProjects();
-          const project = projects.find(p => p.book_project_id === supportEntryId);
+        if (familyManagedBookId) {
+          const projects = await loadSupportedStoryProjects({ required: true });
+          const project = projects.find(item => item.book_project_id === familyManagedBookId);
           if (!project) throw Error('Supporter access unavailable');
-          if (await getBookProductionPhase(supabaseClient,supportEntryId) !== 'producing') {
-            window.location.replace(familyBookShelfHref(project.subject_person_id));
+          if (await getBookProductionPhase(supabaseClient,familyManagedBookId) !== 'producing') {
+            window.location.replace(familyManagedBookHref || familyBookProjectShelfHref(familyManagedBookId));
             return;
           }
           const [bookData, preference] = await Promise.all([
             loadSupporterBookData(project), loadNotificationPreference(session.user.id, project.book_project_id)
           ]);
           setUser({...session.user,...profile,name:profile.display_name || 'あなた'});
-          setSupportedProjects(projects);
           setSupportContext({project,...bookData});
           setSupportNotificationPref(preference || null);
-          if (checkoutReturn.context === 'book_builder' && checkoutReturn.status === 'success') {
-            setBookBuilderOrderCompletedAt(Date.now());
-            replaceCommercialEntryUrl('purchased');
-            setScene('support_book_builder');
-          } else if (checkoutReturn.context === 'book_builder' && checkoutReturn.status === 'cancelled') {
-            setScene('support_book_builder');
-          } else {
-            setScene('support_project_home');
-          }
+          setScene('support_project_home');
           return;
         }
 
@@ -3692,18 +3665,7 @@ if (!session) {
             project.book_project_id === deliveryEntry.tokenData.book_project_id
           ));
           if (deliveredProject) {
-            const [bookData, preference] = await Promise.all([
-              loadSupporterBookData(deliveredProject),
-              loadNotificationPreference(session.user.id, deliveredProject.book_project_id)
-            ]);
-            setUser({ ...session.user, ...profile, name: profile.display_name || "あなた" });
-            setSupportedProjects(projects);
-            setSupportContext({ project: deliveredProject, ...bookData });
-            setSupportNotificationPref(preference || null);
-            setDeliveryToken(initialDeliveryToken);
-            setDeliveryTokenData(deliveryEntry.tokenData);
-            setScene(hasSupporterContinuation(bookData.questionSet)
-              ? "support_recording_assist" : "support_project_home");
+            window.location.replace(familyBookProjectShelfHref(deliveredProject.book_project_id));
             return;
           }
         }
@@ -3782,7 +3744,7 @@ let questionSet = await loadUserQuestionSet(
   session.user.id,
   foundationData
 );
-if (guestTrialClaimRequested() || pendingGuestTrialProject()) {
+if (guestTrialClaimRequested() || pendingGuestTrialProject() === foundationData.project?.id) {
   try {
     const claimed = await connectGuestTrialPurchase(foundationData.project);
     if (claimed) questionSet = await loadUserQuestionSet(session.user.id, foundationData);
@@ -3970,14 +3932,8 @@ if (
   ));
 
   if (deliveredProject) {
-    const [bookData, projectNotificationData] = await Promise.all([
-      loadSupporterBookData(deliveredProject),
-      loadNotificationPreference(session.user.id, deliveredProject.book_project_id)
-    ]);
-    setSupportContext({ project: deliveredProject, ...bookData });
-    setSupportNotificationPref(projectNotificationData || null);
-    nextScene = hasSupporterContinuation(bookData.questionSet)
-      ? "support_recording_assist" : "support_project_home";
+    window.location.replace(familyBookProjectShelfHref(deliveredProject.book_project_id));
+    return;
   } else {
     setDeliveryLinkIssue("project_unavailable");
     nextScene = "token_invalid";
@@ -4067,7 +4023,7 @@ if (!purchaseSelection && orderedPendingInvites.length > 0 && !deliveryToken && 
 
       } catch (e) {
         console.error("init error", e);
-        setScene(new URLSearchParams(location.search).has('support_project') ? 'support_entry_error' : -1);
+        setScene(familyManagedBookId ? 'support_entry_error' : -1);
       } finally {
         setIsInitializing(false);
       }
@@ -4267,35 +4223,9 @@ const handleDevLogout = async () => {
   }
 };
 
-const openSupportedProject = async (supportedProject) => {
-  if (!supportedProject?.book_project_id) return;
-  if(import.meta.env.VITE_FAMILY_CONNECTION_TEST === 'true') {
-    const {data,error}=await supabaseClient.rpc('family_list_workspaces');
-    if(!error && data?.some(p=>p.project_id===supportedProject.book_project_id)) {
-      window.location.assign(`/?app=1&family=1&family_project=${encodeURIComponent(supportedProject.book_project_id)}`);return;
-    }
-  }
-
-  try {
-    setIsInitializing(true);
-
-    const [bookData, notificationData] = await Promise.all([
-      loadSupporterBookData(supportedProject),
-      loadNotificationPreference(user?.id, supportedProject.book_project_id)
-    ]);
-
-    setSupportContext({
-      project: supportedProject,
-      ...bookData
-    });
-    setSupportNotificationPref(notificationData || null);
-    setScene("support_project_home");
-  } catch (error) {
-    console.error("supported project open error", error);
-    alert("お手伝いする物語を開けませんでした。");
-  } finally {
-    setIsInitializing(false);
-  }
+const openSupportedProject = supportedProject => {
+  if (supportedProject?.book_project_id)
+    window.location.assign(familyBookProjectShelfHref(supportedProject.book_project_id));
 };
 
 const openSupportedBookBuilder = async () => {
@@ -4600,19 +4530,7 @@ const continueAfterTokenAuth = async () => {
         project.book_project_id === tokenData.book_project_id
       ));
       if (deliveredProject) {
-        const [bookData, preference] = await Promise.all([
-          loadSupporterBookData(deliveredProject),
-          loadNotificationPreference(session.user.id, deliveredProject.book_project_id)
-        ]);
-        setAccessMode("session");
-        setDeliveryToken(token);
-        setDeliveryTokenData(tokenData);
-        setUser(currentUser);
-        setSupportedProjects(projects);
-        setSupportContext({ project: deliveredProject, ...bookData });
-        setSupportNotificationPref(preference || null);
-        setScene(hasSupporterContinuation(bookData.questionSet)
-          ? "support_recording_assist" : "support_project_home");
+        window.location.replace(familyBookProjectShelfHref(deliveredProject.book_project_id));
         return;
       }
     }
@@ -4657,11 +4575,7 @@ const continueAfterTokenAuth = async () => {
       if (!deliveredProject) {
         throw new Error("この問いの物語を開けませんでした");
       }
-      const bookData = await loadSupporterBookData(deliveredProject);
-      setSupportContext({ project: deliveredProject, ...bookData });
-      setSupportNotificationPref(notificationData || null);
-      setScene(hasSupporterContinuation(bookData.questionSet)
-        ? "support_recording_assist" : "support_project_home");
+      window.location.replace(familyBookProjectShelfHref(deliveredProject.book_project_id));
       return;
     }
 
@@ -6676,19 +6590,9 @@ const finishGiftCheckoutAsPaid = async data => {
   if (familyManaged && data.gift?.claimed_at) {
     const projects = await loadSupportedStoryProjects({ required: true });
     const selected = claimedManagedGiftProject(data.gift, projects);
-    const [bookData, notificationData] = await Promise.all([
-      loadSupporterBookData(selected),
-      loadNotificationPreference(user.id, selected.book_project_id)
-    ]);
-    setSupportedProjects(projects);
-    setSupportContext({ project: selected, ...bookData });
-    setSupportNotificationPref(notificationData || null);
     window.localStorage.removeItem(pendingManagedGiftKey);
     clearCommercePurchaseIntent(window.localStorage);
-    setPurchaseStatus('paid');
-    setPurchaseError('');
-    window.history.replaceState({}, '', purchasedSupportProjectUrl(window.location.href, selected.book_project_id).toString());
-    setScene('support_project_home');
+    window.location.replace(familyBookProjectShelfHref(selected.book_project_id));
     return;
   }
   setPurchaseResult({ order: data.order, gift: data.gift, familyManaged });
@@ -8013,8 +7917,7 @@ setScene(1);
         role={supportContext.project.support_role}
         onReturn={() => {
           const leaveSupportedStory = () => {
-            setSupportContext(null);
-            setScene(foundation?.project ? "home" : "connections_home");
+            window.location.assign(familyManagedBookHref || familyBookProjectShelfHref(supportContext.project.book_project_id));
           };
           if (recordingExitGuardRef.current) recordingExitGuardRef.current(leaveSupportedStory);
           else leaveSupportedStory();
@@ -8062,11 +7965,6 @@ setScene(1);
             setIsInitializing(true);
             try {
               setUser(u);
-              if (new URLSearchParams(location.search).get('support_project')) {
-                // Reopen the exact shared project with the authenticated session.
-                window.location.reload();
-                return;
-              }
 
 const resumeSelection = await checkOwnBookResume(u.id).catch(() => ({ failed:true }));
 if (resumeSelection?.failed) { setScene('book_resume_unavailable'); return; }
@@ -8083,7 +7981,7 @@ let questionSet = await loadUserQuestionSet(
   u.id,
   foundationData
 );
-if (guestTrialClaimRequested() || pendingGuestTrialProject()) {
+if (guestTrialClaimRequested() || pendingGuestTrialProject() === foundationData.project?.id) {
   try {
     const claimed = await connectGuestTrialPurchase(foundationData.project);
     if (claimed) questionSet = await loadUserQuestionSet(u.id, foundationData);
@@ -8515,16 +8413,9 @@ if (getProjectRoleInviteTokenFromUrl()) {
             const projects = await loadSupportedStoryProjects();
             const selected = projects.find(project => project.book_project_id === created.book_project_id);
             if (!selected) throw new Error('作品を開けませんでした');
-            const [bookData, notificationData] = await Promise.all([
-              loadSupporterBookData(selected),
-              loadNotificationPreference(user.id, selected.book_project_id)
-            ]);
-            setSupportedProjects(projects);
-            setSupportContext({ project: selected, ...bookData });
-            setSupportNotificationPref(notificationData || null);
             window.localStorage.removeItem(pendingManagedGiftKey);
             clearCommercePurchaseIntent(window.localStorage);
-            setScene('support_project_home');
+            window.location.replace(familyBookProjectShelfHref(selected.book_project_id));
           }}
           onFinish={() => {
             if (!purchaseResult?.familyManaged) clearCommercePurchaseIntent(window.localStorage);
@@ -9356,7 +9247,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
           initialPreference={supportNotificationPref}
           onPreferenceSaved={setSupportNotificationPref}
           onBack={() => setScene("family_story_mode")}
-          onComplete={() => setScene("support_project_home")}
+          onComplete={() => window.location.assign(familyBookProjectShelfHref(supportContext.project.book_project_id))}
           completeLabel="この内容で始める"
           showCompleteButton
         />
@@ -9539,7 +9430,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
           onSharing={() => setScene('support_co_manager_sharing')}
           onBack={() => {
             setSupportContext(null);
-            window.location.assign('/app');
+            window.location.assign(familyManagedBookHref || '/app');
           }}
         />
       )}
@@ -9625,7 +9516,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
       {scene === "support_book_builder" && supportContext && (
         <Scene_BookBuilder
           user={user}
-          finishedBookHref={familyBookShelfHref(supportContext.project.subject_person_id)}
+          finishedBookHref={familyManagedBookHref || familyBookProjectShelfHref(supportContext.project.book_project_id)}
           bookProjectId={supportContext.project.book_project_id || supportContext.project.id}
           project={supportContext.project}
           questionSet={supportContext.questionSet}
@@ -15236,7 +15127,7 @@ export function Scene_Home(props) {
       initialPage={seasonalPage}
       initialSeason={seasonalSeason}
       onClose={() => setSeasonalPage(null)}
-      onShelf={() => props.onOpenShelf ? props.onOpenShelf() : window.location.assign('/?library=1')}
+      onShelf={() => window.location.assign(props.returnToFamilyHref || '/app?tab=books')}
       renderRecorder={({question,onBack,onComplete,photoUrls}) => <Scene_Recording
         question={question} progress={{currentIndex:0,total:1}}
         userName={props.userName || 'あなた'} autoStart seasonalMode onBack={onBack}
@@ -18223,7 +18114,7 @@ export function Scene_BookBuilder({
       <div className="mt-24 text-center">
         <h1 className="text-xl text-narrative">Webブックが公開されました</h1>
         <p className="mt-5 text-sm leading-loose text-white/65">完成したBOOKは本棚からご覧いただけます。</p>
-        <a href="/?library=1" className="btn-quiet mt-8 inline-block rounded-full bg-white/10 px-8 py-4">本棚で見る</a>
+        <a href={finishedBookHref || '/app?tab=books'} className="btn-quiet mt-8 inline-block rounded-full bg-white/10 px-8 py-4">本棚で見る</a>
       </div>
     </div>;
   }
