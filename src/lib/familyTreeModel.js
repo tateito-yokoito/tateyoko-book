@@ -1,7 +1,7 @@
 export const spouseEndReasonLabels = { divorced:'離婚', widowed:'死別' };
 export const familyTreeViews = [
   { id:'focus', label:'身近な家族' },
-  { id:'lineage', label:'ご先祖をたどる', hint:'先祖と子孫をたどる' },
+  { id:'lineage', label:'ご先祖をたどる', hint:'父方・母方の先祖' },
   { id:'whole', label:'家系図全体' },
 ];
 
@@ -41,22 +41,14 @@ export function familyTreeScope(mode, centerId, people, relations) {
   const visible = new Set([centerId]);
   if (mode === 'lineage') {
     const allowed = new Set(people.map(person => person.id));
-    const up = new Map();
-    const down = new Map();
+    const parents = new Map();
     for (const { relation_type, person_a_id:parent, person_b_id:child } of relations) {
       if (relation_type !== 'parent_child' || !allowed.has(parent) || !allowed.has(child)) continue;
-      if (!up.has(child)) up.set(child,[]);
-      if (!down.has(parent)) down.set(parent,[]);
-      up.get(child).push(parent);
-      down.get(parent).push(child);
+      if (!parents.has(child)) parents.set(child,[]);
+      parents.get(child).push(parent);
     }
-    // Walk the directions separately. Turning at a parent would include siblings.
-    for (const links of [up,down]) {
-      const reached = new Set([centerId]);
-      for (const person of reached) {
-        visible.add(person);
-        for (const next of links.get(person) || []) reached.add(next);
-      }
+    for (const person of visible) {
+      for (const parent of parents.get(person) || []) visible.add(parent);
     }
   } else {
     for (const branch of Object.values(treeNeighbors(centerId,people,relations))) {
