@@ -12,6 +12,33 @@ function clearOfPeople({ x,y },nodes,radius) {
     && y > node.y-radius && y < node.y+TREE_NODE_HEIGHT+radius);
 }
 
+function anchorSideMarks(marks,nodes,centerId) {
+  const anchored = [];
+  const sides = marks.filter(mark => mark.group.direction === 'side');
+  const center = sides.find(mark => mark.anchor === centerId);
+  if (center) anchored.push(center);
+  for (const mark of sides) {
+    if (mark === center) continue;
+    const person = nodes.get(mark.anchor);
+    const right = person.x+TREE_NODE_WIDTH+8;
+    let leftRoom = Infinity, rightRoom = Infinity;
+    for (const other of nodes.values()) {
+      if (other.generation !== person.generation) continue;
+      if (other.x < person.x) leftRoom = Math.min(leftRoom,
+        mark.x-other.x-TREE_NODE_WIDTH-(other.person.id===centerId ? 9 : 0));
+      if (other.x > person.x) rightRoom = Math.min(rightRoom,other.x-right);
+    }
+    const gap = minimumTouchGap / siblingReferenceZoom;
+    const leftClearance = Math.min(leftRoom,clearanceAt(mark,anchored,gap));
+    const rightClearance = Math.min(rightRoom,clearanceAt({ x:right,y:mark.y },anchored,gap));
+    // Choose the open side of the portrait in tree coordinates so zooming
+    // doesn't move its control, even beside the selected person's tools.
+    if (rightClearance > leftClearance) mark.x = right;
+    anchored.push(mark);
+  }
+  return anchored;
+}
+
 function anchorSiblingMarks(marks,nodes) {
   const siblings = marks.filter(mark => mark.siblingStem);
   const occupied = marks.filter(mark => !mark.siblingStem);
@@ -38,14 +65,14 @@ function anchorSiblingMarks(marks,nodes) {
   return siblings;
 }
 
-function spaceMarks(marks,plan,zoom) {
+function spaceMarks(marks,plan,zoom,sideMarks) {
   // The touch areas stay 44 CSS px even as the board scales.
   const gap = minimumTouchGap / zoom;
   const step = Math.min(20,12 / zoom);
   const inkRadius = 10 * Math.min(1,Math.sqrt(zoom)) / zoom;
-  const occupied = anchorSiblingMarks(marks,plan.nodes);
+  const occupied = [...sideMarks,...anchorSiblingMarks(marks,plan.nodes)];
   const order = mark => mark.group.direction === 'up' ? 0 : mark.stub ? 2 : 1;
-  const movable = marks.filter(mark => !mark.siblingStem).sort((a,b) => order(a)-order(b));
+  const movable = marks.filter(mark => !mark.siblingStem && mark.group.direction !== 'side').sort((a,b) => order(a)-order(b));
   for (const mark of movable) {
     const initial = { x:mark.x,y:mark.y };
     let clearance = clearanceAt(initial,occupied,gap);
@@ -113,9 +140,9 @@ export function familyTreeBranchMarks(plan,controls,centerId,zoom) {
       const x = positionX(anchor), y = anchor.y - 14;
       addMark(control,anchor,{ x,y });
     } else {
-      addMark(control,anchor,{ x:anchor.x-2,y:anchor.y+53 });
+      addMark(control,anchor,{ x:anchor.x-8,y:anchor.y+53 });
     }
   }
-  return spaceMarks(marks,plan,zoom);
+  return spaceMarks(marks,plan,zoom,anchorSideMarks(marks,nodes,centerId));
 }
 

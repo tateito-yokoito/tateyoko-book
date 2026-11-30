@@ -19,14 +19,15 @@ function fitTreeZoom(graph, plan, maximum = 1.18) {
   return width > 0 && height > 0 ? Math.min(maximum,width / plan.width,height / plan.height) : null;
 }
 
-function centerBoard(graph,plan,centerId,zoom) {
+function centerBoard(graph,board,plan,centerId,zoom) {
   const node = plan.nodes.find(item => item.person.id === centerId);
-  if (node) graph.scrollTo((node.x + TREE_NODE_WIDTH / 2) * zoom - graph.clientWidth / 2,
-    (node.y + 70) * zoom - graph.clientHeight * .48);
+  if (!node) return;
+  const bounds = graph.getBoundingClientRect(), content = board.getBoundingClientRect();
+  graph.scrollBy(content.left-bounds.left+(node.x+TREE_NODE_WIDTH/2)*zoom-graph.clientWidth/2,
+    content.top-bounds.top+(node.y+70)*zoom-graph.clientHeight*.48);
 }
 
-function showFittedBoard(graph,board,gutters) {
-  if (!gutters || !board) { graph.scrollTo(0,0); return; }
+function showFittedBoard(graph,board) {
   const bounds = graph.getBoundingClientRect(), content = board.getBoundingClientRect();
   graph.scrollBy(content.left - bounds.left + (content.width-graph.clientWidth)/2,
     content.top - bounds.top + (content.height-graph.clientHeight)/2);
@@ -62,16 +63,19 @@ function PersonLifeDates({ birth, death, id }) {
   </span>;
 }
 
-function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, center = false }) {
+function PersonNode({ item, label, onSelect, onPersonMenu, onEditProfile, onOpenPage, center = false }) {
   const person = item.person || item;
   const caption = personLifeCaption(person);
   const ageOrStatus = caption.age || caption.status;
   const dateId = useId();
   const metaId = useId();
   const description = [caption.birth || caption.death ? dateId : '', ageOrStatus || label ? metaId : ''].filter(Boolean);
+  const opensMenu = center && Boolean(onPersonMenu);
   return <div className={`ft-node ${center ? 'is-center' : ''}`} data-person-id={person.id}>
-    <button type="button" className="ft-node-main" onClick={() => onPersonMenu(person.id)} aria-haspopup="dialog"
-      aria-label={`${person.display_name}さんの人物メニュー`} aria-describedby={description.join(' ') || undefined}>
+    <button type="button" className="ft-node-main" onClick={() => (opensMenu ? onPersonMenu : onSelect)(person.id)}
+      aria-haspopup={opensMenu ? 'dialog' : undefined} aria-current={center || undefined}
+      aria-label={opensMenu ? `${person.display_name}さんの人物メニュー` : `${person.display_name}さんを中心にする`}
+      aria-describedby={description.join(' ') || undefined}>
       <strong className="ft-person-name">{person.display_name}</strong>
       <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
       {(ageOrStatus || label) && <span className="ft-node-meta" id={metaId}>
@@ -99,10 +103,11 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const [zoom, setZoom] = useState(initialZoom || 1);
   const [viewMode, setViewMode] = useState(initialView || previewTools?.initialView || 'focus');
   const [branchChanges,setBranchChanges] = useState(initialBranches || {});
-  const [gutters,setGutters] = useState(initialGutters || null);
+  const [gutters,setGutters] = useState(null);
   const viewPicker = useRef(null);
   const fitRequested = useRef(false);
   const resetRequested = useRef(false);
+  const centerRequested = useRef(false);
   const [printDetails, setPrintDetails] = useState(false);
   const [printMenuOpen, setPrintMenuOpen] = useState(false);
   const [printScope,setPrintScope] = useState('whole');
@@ -114,7 +119,9 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const graphRef = useRef(null);
   const boardRef = useRef(null);
   const lastPlan = useRef(null);
+  const lastGutters = useRef(null);
   const center = people.find(item => item.id === centerId) || null;
+  const hasCenter = Boolean(center);
   const menuPerson = people.find(item => item.id === personMenuId);
   const view = familyTreeViews.find(item => item.id === viewMode);
   const { parents, spouses, siblings, children, partnerParents } = treeNeighbors(centerId, people, relations);
@@ -162,15 +169,13 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const selectPerson = id => {
     setPersonMenuId(null);
     if (id === centerId) return;
+    centerRequested.current = true;
     setBranchChanges({});
-    setGutters(null);
-    setZoom(1);
     onCenter(id);
   };
   const resetView = mode => {
     resetRequested.current = true;
     setBranchChanges({});
-    setGutters(null);
     setZoom(1);
     setViewMode(mode);
   };
@@ -198,11 +203,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       const bounds = portrait.getBoundingClientRect();
       branchAnchor.current = { id:anchor,x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2 };
     }
-    if (!gutters && graphRef.current) {
-      // Leave room to keep the anchor even when the board was smaller than
-      // the viewport or folding brings the anchor to a new board edge.
-      setGutters({ x:graphRef.current.clientWidth,y:graphRef.current.clientHeight });
-    }
     setBranchChanges(next);
     setPersonMenuId(null);
   };
@@ -222,12 +222,33 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   useLayoutEffect(() => {
     const graph = graphRef.current;
     if (!graph) return;
+    const measure = () => {
+      if (!graph.clientWidth || !graph.clientHeight) return;
+      // Keep a little more than half a viewport above and below the board,
+      // including when the whole tree fits on screen.
+      const x = Math.ceil(graph.clientWidth/2), y = Math.ceil(graph.clientHeight*.75);
+      setGutters(current => current?.x === x && current?.y === y ? current : { x,y });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(graph);
+    return () => observer.disconnect();
+  },[hasCenter]);
+  useLayoutEffect(() => {
+    const graph = graphRef.current;
+    const board = boardRef.current;
+    if (!graph || !board || !gutters) return;
     const first = lastPlan.current === null;
     const planChanged = lastPlan.current !== plan;
+    const previousGutters = lastGutters.current;
     lastPlan.current = plan;
+    lastGutters.current = gutters;
     onViewChange?.(viewMode,zoom,branchChanges,gutters);
     if (first && restoreScrollLeft != null) {
-      graph.scrollTo(restoreScrollLeft,restoreScrollTop || 0);
+      const style = getComputedStyle(graph);
+      const oldWidth = graph.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      const oldX = initialGutters?.x ?? Math.max(0,(oldWidth-plan.width*zoom)/2);
+      graph.scrollTo(restoreScrollLeft+gutters.x-oldX,(restoreScrollTop || 0)+gutters.y-(initialGutters?.y ?? 0));
       return;
     }
     if (branchAnchor.current) {
@@ -237,31 +258,40 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       if (bounds) graph.scrollBy(bounds.left+bounds.width/2-x,bounds.top+bounds.height/2-y);
       return;
     }
+    if (centerRequested.current) {
+      centerRequested.current = false;
+      centerBoard(graph,board,plan,centerId,zoom);
+      return;
+    }
     const reset = resetRequested.current;
     resetRequested.current = false;
     if (viewMode === 'focus' && (planChanged || reset)) {
       const scale = fitTreeZoom(graph,plan,1);
       if (scale !== null) {
         if (zoom !== scale) { fitRequested.current = true; setZoom(scale); }
-        else graph.scrollTo(0,0);
+        else showFittedBoard(graph,board);
         return;
       }
     }
     if (fitRequested.current) {
       fitRequested.current = false;
-      showFittedBoard(graph,boardRef.current,gutters);
+      showFittedBoard(graph,board);
       return;
     }
     const anchor = pinchAnchor.current;
     pinchAnchor.current = null;
     if (anchor) {
       const bounds = graph.getBoundingClientRect();
-      const board = boardRef.current.getBoundingClientRect();
-      graph.scrollBy(board.left - bounds.left + anchor.boardX * zoom - anchor.x,
-        board.top - bounds.top + anchor.boardY * zoom - anchor.y);
+      const content = board.getBoundingClientRect();
+      graph.scrollBy(content.left-bounds.left+anchor.boardX*zoom-anchor.x,
+        content.top-bounds.top+anchor.boardY*zoom-anchor.y);
       return;
     }
-    centerBoard(graph,plan,centerId,zoom);
+    if (!planChanged && previousGutters !== gutters) {
+      graph.scrollBy(gutters.x-previousGutters.x,gutters.y-previousGutters.y);
+      return;
+    }
+    centerBoard(graph,board,plan,centerId,zoom);
   },[centerId,plan,zoom,viewMode,branchChanges,gutters]);
   const scaleAtCenter = nextZoom => {
     const graph = graphRef.current;
@@ -278,7 +308,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     if (!graph) return;
     const nextZoom = fitTreeZoom(graph,plan);
     if (nextZoom === null) return;
-    if (nextZoom === zoom) showFittedBoard(graph,boardRef.current,gutters);
+    if (nextZoom === zoom) showFittedBoard(graph,boardRef.current);
     else {
       fitRequested.current = true;
       setZoom(nextZoom);
@@ -405,7 +435,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               {plan.nodes.map(node=><div className="ft-full-node" data-generation={node.generation} data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
                 <PersonNode item={node.person} center={node.person.id===centerId}
                   label={labels.get(node.person.id)}
-                  onPersonMenu={setPersonMenuId} onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={openPersonPage}/>
+                  onSelect={selectPerson} onPersonMenu={viewMode === 'whole' ? setPersonMenuId : null}
+                  onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={openPersonPage}/>
               </div>)}
               {branches.map(branch => <button type="button" key={branch.group.key} className="ft-branch-toggle"
                 data-branch-direction={branch.group.direction} data-branch-anchor={branch.anchor}
@@ -488,9 +519,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label={`${menuPerson.display_name}さんの人物メニュー`}
         onKeyDown={event => { if (event.key === 'Escape') setPersonMenuId(null); }}>
         <h2>{menuPerson.display_name}さん</h2>
-        {menuPerson.id !== centerId && <button type="button" onClick={() => selectPerson(menuPerson.id)} autoFocus>
-          この人を中心に見る<ChevronRight aria-hidden="true"/></button>}
-        <button type="button" onClick={() => { setPersonMenuId(null); openPersonPage(menuPerson.id); }} autoFocus={menuPerson.id === centerId}>
+        <button type="button" onClick={() => { setPersonMenuId(null); openPersonPage(menuPerson.id); }} autoFocus>
           人物ページを開く<ChevronRight aria-hidden="true"/></button>
         {branchChoices.length > 0 && <section className="ft-branch-choices" aria-label="親族の枝">
           <h3>親族の枝</h3>

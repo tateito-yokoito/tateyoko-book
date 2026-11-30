@@ -100,6 +100,29 @@ test('nearby ancestor and sibling controls stay distinct while the sibling mark 
   }
 });
 
+test('a partner control stays beside the same portrait when zooming next to the center controls', () => {
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const center = 'self', mode = 'lineage';
+  const tree = createFamilyTreeBranches(people,relations);
+  const full = layoutWholeFamily(people,relations,{ centerId:center });
+  const generations = new Map(full.nodes.map(node => [node.person.id,node.generation]));
+  const initial = tree.resolve(mode,center,{});
+  const sibling = tree.controls(mode,center,{},initial).find(mark => mark.targets?.includes('sister'));
+  const changes = tree.toggle({},sibling);
+  const visible = tree.resolve(mode,center,changes);
+  const scope = tree.scope(visible);
+  const plan = layoutWholeFamily(scope.people,scope.relations,{ generations });
+  const portrait = plan.nodes.find(node => node.person.id === 'sister');
+  const controls = tree.controls(mode,center,changes,visible);
+  for (const zoom of [1,.58,.42,.3]) {
+    const mark = familyTreeBranchMarks(plan,controls,center,zoom)
+      .find(item => item.group.direction === 'side' && item.anchor === 'sister');
+    assert.equal(mark.x,portrait.x+TREE_NODE_WIDTH+8);
+    assert.equal(mark.y,portrait.y+53);
+    assert.equal(mark.guide,undefined);
+  }
+});
+
 test('a cross-generation marriage keeps the existing link and the parent ranks', () => {
   const members = ['a','b','c'].map(id => ({ id }));
   const links = [link('ab','parent_child','a','b'),link('bc','parent_child','b','c'),link('ac','spouse','a','c')];
