@@ -63,18 +63,17 @@ function PersonLifeDates({ birth, death, id }) {
   </span>;
 }
 
-function PersonNode({ item, label, onSelect, onPersonMenu, onEditProfile, onOpenPage, center = false }) {
+function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, center = false }) {
   const person = item.person || item;
   const caption = personLifeCaption(person);
   const ageOrStatus = caption.age || caption.status;
   const dateId = useId();
   const metaId = useId();
   const description = [caption.birth || caption.death ? dateId : '', ageOrStatus || label ? metaId : ''].filter(Boolean);
-  const opensMenu = center && Boolean(onPersonMenu);
   return <div className={`ft-node ${center ? 'is-center' : ''}`} data-person-id={person.id}>
-    <button type="button" className="ft-node-main" onClick={() => (opensMenu ? onPersonMenu : onSelect)(person.id)}
-      aria-haspopup={opensMenu ? 'dialog' : undefined} aria-current={center || undefined}
-      aria-label={opensMenu ? `${person.display_name}さんの人物メニュー` : `${person.display_name}さんを中心にする`}
+    <button type="button" className="ft-node-main" onClick={onPersonMenu ? () => onPersonMenu(person.id) : undefined}
+      aria-haspopup={onPersonMenu ? 'dialog' : undefined} aria-current={center || undefined}
+      aria-label={`${person.display_name}さん${onPersonMenu ? 'の人物メニュー' : ''}`}
       aria-describedby={description.join(' ') || undefined}>
       <strong className="ft-person-name">{person.display_name}</strong>
       <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
@@ -184,7 +183,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     viewPicker.current.querySelector('summary').focus();
     if (mode !== viewMode) resetView(mode);
   };
-  const branchChoices = menuPerson && viewMode === 'whole' ? branchModel.byPerson.get(menuPerson.id).flatMap(group => {
+  const menuOnCenter = menuPerson?.id === centerId;
+  const branchChoices = menuPerson && menuOnCenter && viewMode === 'whole' ? branchModel.byPerson.get(menuPerson.id).flatMap(group => {
     if (branchChanges[group.key] || group.targets.some(id => !visible.has(id))) return [];
     const next = { ...branchChanges,[group.key]:'closed' };
     const folded = branchModel.resolve(viewMode,centerId,next,base);
@@ -193,6 +193,10 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       ? [{ group,next,text:`${group.label}の枝を折り畳む（${removed}人）` }] : [];
   }) : [];
   const portraitOf = id => graphRef.current?.querySelector(`[data-person-id="${CSS.escape(id)}"] .ft-avatar-ring`);
+  const cancelPersonMenu = () => {
+    setPersonMenuId(null);
+    portraitOf(menuPerson.id)?.closest('button')?.focus({ preventScroll:true });
+  };
   const changeBranch = (anchor,next,folding) => {
     if (folding) {
       const remaining = branchModel.resolve(viewMode,centerId,next,base);
@@ -435,7 +439,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               {plan.nodes.map(node=><div className="ft-full-node" data-generation={node.generation} data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
                 <PersonNode item={node.person} center={node.person.id===centerId}
                   label={labels.get(node.person.id)}
-                  onSelect={selectPerson} onPersonMenu={viewMode === 'whole' ? setPersonMenuId : null}
+                  onPersonMenu={node.person.id !== centerId || viewMode === 'whole' ? setPersonMenuId : null}
                   onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={openPersonPage}/>
               </div>)}
               {branches.map(branch => <button type="button" key={branch.group.key} className="ft-branch-toggle"
@@ -515,18 +519,20 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       </div>
     </div>}
     {menuPerson && <div className="ft-suggestion-backdrop" role="presentation"
-      onClick={event => { if (event.target === event.currentTarget) setPersonMenuId(null); }}>
+      onClick={event => { if (event.target === event.currentTarget) cancelPersonMenu(); }}>
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label={`${menuPerson.display_name}さんの人物メニュー`}
-        onKeyDown={event => { if (event.key === 'Escape') setPersonMenuId(null); }}>
+        onKeyDown={event => { if (event.key === 'Escape') cancelPersonMenu(); }}>
         <h2>{menuPerson.display_name}さん</h2>
         <button type="button" onClick={() => { setPersonMenuId(null); openPersonPage(menuPerson.id); }} autoFocus>
-          人物ページを開く<ChevronRight aria-hidden="true"/></button>
+          {menuOnCenter ? '人物ページを開く' : 'この人の人物ページを開く'}<ChevronRight aria-hidden="true"/></button>
+        {!menuOnCenter && <button type="button" onClick={() => selectPerson(menuPerson.id)}>
+          この人を中心人物にする<ChevronRight aria-hidden="true"/></button>}
         {branchChoices.length > 0 && <section className="ft-branch-choices" aria-label="親族の枝">
           <h3>親族の枝</h3>
           {branchChoices.map(choice => <button type="button" key={choice.group.key} onClick={() => changeBranch(menuPerson.id,choice.next,true)}>
             {choice.text}</button>)}
         </section>}
-        <button type="button" className="ft-edit-choice-close" onClick={() => setPersonMenuId(null)}>閉じる</button>
+        <button type="button" className="ft-edit-choice-close" onClick={cancelPersonMenu}>{menuOnCenter ? '閉じる' : 'キャンセル'}</button>
       </div>
     </div>}
     {editTargetId && <div className="ft-suggestion-backdrop" role="presentation">
