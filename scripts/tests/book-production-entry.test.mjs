@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getBookProductionPhase, isOwnBookResumeEntry, legacyFamilyBookHref, loadBookProductionProject, ownBookResumeDestination } from '../../src/lib/bookProductionEntry.js';
+import { deliveryBookDestination, getBookProductionPhase, isOwnBookResumeEntry, legacyFamilyBookHref, loadBookProductionProject, ownBookResumeDestination } from '../../src/lib/bookProductionEntry.js';
 
 class Query {
   constructor(rows) { this.rows=rows; }
@@ -79,4 +79,11 @@ test('a supporter whose project is hidden by household RLS keeps only the author
   assert.equal(project.subject_person_id,'father');
   assert.equal(project.family_id,undefined);
   assert.deepEqual(calls.at(-1).args,{input_book_project_id:'assigned'});
+});
+
+test('delivery links resume only the exact active own BOOK',async()=>{
+  assert.deepEqual(await deliveryBookDestination(client([own,father,trial]),own.id,'user'),{projectId:own.id});
+  assert.deepEqual(await deliveryBookDestination(client([own,father,trial]),father.id,'user'),{href:'/app?book_shelf_project=father-book'});
+  assert.deepEqual(await deliveryBookDestination(client([trial]),trial.id,'user'),{href:'/app?person=self&tab=books'});
+  assert.deepEqual(await deliveryBookDestination(client([own],{confirmed:{mine:'2026-11-30'}}),own.id,'user'),{href:'/app?person=self&tab=books'});
 });

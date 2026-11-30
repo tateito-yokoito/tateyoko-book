@@ -64,6 +64,18 @@ export async function loadSupportedBookProductionProject(client, role) {
     owner_user_id:role.owner_user_id, title:role.project_title, access_status:data.access_status, status:'active' };
 }
 
+export async function deliveryBookDestination(client, projectId, userId) {
+  if (!projectId) return { href:'/app' };
+  const project = await loadBookProductionProject(client,projectId);
+  const { data:link,error } = await client.from('user_person_links').select('person_id')
+    .eq('user_id',userId).eq('role','self').eq('person_id',project.subject_person_id).maybeSingle();
+  if (error) throw error;
+  if (!link || project.owner_user_id !== userId) return { href:familyBookProjectShelfHref(projectId) };
+  if (!isActivePurchasedBook(project) || await getBookProductionPhase(client,projectId) !== 'producing')
+    return { href:familyBookShelfHref(project.subject_person_id,project.family_id) };
+  return { projectId };
+}
+
 export async function getBookProductionPhase(client, projectId) {
   const [work, publication] = await Promise.all([
     client.rpc('get_book_work', { input_project_id: projectId }),

@@ -37,8 +37,12 @@ export default function FamilyProductionEntry({ client, projectId, returnHref })
         throw error || new Error('このBOOKの制作権限を確認できませんでした。');
       if (live) setReadyProject({ id:projectId,shelf,legacy:true });
     };
-    if (projectId) void verify().catch(() => { if (live) setError('制作中のBOOKを確認できませんでした。'); });
-    return () => { live = false; };
+    const refresh = () => {
+      if (projectId) void verify().catch(() => { if (live) setError('制作中のBOOKを確認できませんでした。'); });
+    };
+    refresh();
+    window.addEventListener('focus',refresh);
+    return () => { live = false; window.removeEventListener('focus',refresh); };
   }, [client,projectId,returnHref]);
   if (!projectId || error) return <main className="fp-section"><p>{error || '作品を確認できませんでした。'}</p>
     <a href={returnHref || '/app'}>家族アプリへ</a></main>;

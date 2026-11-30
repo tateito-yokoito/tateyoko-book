@@ -54,7 +54,7 @@ import { bindGuestTrialToPurchase, claimGuestTrialForProject, clearGuestTrialCla
 import {loadPublishedQuestionCopy,withPublishedQuestionCopy} from './lib/questionCopy.js';
 import { isFreeTrialExpired, freeTrialRetentionDays, freeTrialExpiryLabel } from './lib/freeTrialRetention.js';
 import { ownProjectHasStarted, ownStoryEntryUrl } from './lib/ownStoryEntry.js';
-import { familyBookProjectShelfHref, familyBookShelfHref, getBookProductionPhase, isOwnBookResumeEntry, ownBookResumeDestination } from './lib/bookProductionEntry.js';
+import { deliveryBookDestination, familyBookProjectShelfHref, familyBookShelfHref, getBookProductionPhase, isOwnBookResumeEntry, ownBookResumeDestination } from './lib/bookProductionEntry.js';
 import { questionForStory, buildStorySections, isTrialStoryQuestion } from './lib/storyPages.js';
 import { experienceRollout } from "./lib/experienceRollout.js";
 import { answerEntryScene } from "./lib/answerEntryScene.js";
@@ -3659,15 +3659,14 @@ if (!session) {
           return;
         }
 
-        if (initialDeliveryToken && deliveryEntry.tokenData?.book_project_id) {
-          const projects = await loadSupportedStoryProjects({ required: true });
-          const deliveredProject = projects.find(project => (
-            project.book_project_id === deliveryEntry.tokenData.book_project_id
-          ));
-          if (deliveredProject) {
-            window.location.replace(familyBookProjectShelfHref(deliveredProject.book_project_id));
-            return;
+        let deliveryBook = null;
+        if (initialDeliveryToken) {
+          try {
+            deliveryBook = await deliveryBookDestination(supabaseClient,deliveryEntry.tokenData?.book_project_id,session.user.id);
+          } catch {
+            setDeliveryLinkIssue('unavailable'); setScene('token_invalid'); return;
           }
+          if (deliveryBook.href) { window.location.replace(deliveryBook.href); return; }
         }
 
         let notificationData = await loadNotificationPreference(session.user.id);
@@ -3725,7 +3724,7 @@ if (!session) {
           if (!oldGiftError) window.localStorage.removeItem(pendingManagedGiftKey);
         }
 
-const resumeSelection = await checkOwnBookResume(session.user.id).catch(() => ({ failed:true }));
+const resumeSelection = deliveryBook || await checkOwnBookResume(session.user.id).catch(() => ({ failed:true }));
 if (resumeSelection?.failed) { setScene('book_resume_unavailable'); return; }
 if (resumeSelection?.href) return;
 const unstartedConnections = resumeSelection ? null : await loadUnstartedConnections(session.user.id);
@@ -4524,18 +4523,9 @@ const continueAfterTokenAuth = async () => {
       name: profile?.display_name || profile?.name || "あなた"
     };
 
-    if (tokenData.book_project_id) {
-      const projects = await loadSupportedStoryProjects({ required: true });
-      const deliveredProject = projects.find(project => (
-        project.book_project_id === tokenData.book_project_id
-      ));
-      if (deliveredProject) {
-        window.location.replace(familyBookProjectShelfHref(deliveredProject.book_project_id));
-        return;
-      }
-    }
-
-    const foundationData = await ensureUserFoundation(session.user.id, currentUser);
+    const destination = await deliveryBookDestination(supabaseClient,tokenData.book_project_id,session.user.id);
+    if (destination.href) { window.location.replace(destination.href); return; }
+    const foundationData = await ensureUserFoundation(session.user.id,currentUser,destination.projectId);
     setFoundation(foundationData);
 
     const questionSet = await loadUserQuestionSet(
@@ -4562,22 +4552,6 @@ const continueAfterTokenAuth = async () => {
       currentIndex: Math.max(resumeIndex, 0),
       total: questionSet.length
     });
-
-    if (
-      tokenData?.book_project_id &&
-      tokenData.book_project_id !== foundationData?.project?.id
-    ) {
-      const refreshedSupportedProjects = await loadSupportedStoryProjects();
-      setSupportedProjects(refreshedSupportedProjects);
-      const deliveredProject = refreshedSupportedProjects.find(project => (
-        project.book_project_id === tokenData.book_project_id
-      ));
-      if (!deliveredProject) {
-        throw new Error("この問いの物語を開けませんでした");
-      }
-      window.location.replace(familyBookProjectShelfHref(deliveredProject.book_project_id));
-      return;
-    }
 
     const requestedScene = resumeIndex < 0
       ? "home"
@@ -7915,6 +7889,7 @@ setScene(1);
         headerOnly
         name={supportContext.project.subject_name}
         role={supportContext.project.support_role}
+        returnDestination="家族アプリ"
         onReturn={() => {
           const leaveSupportedStory = () => {
             window.location.assign(familyManagedBookHref || familyBookProjectShelfHref(supportContext.project.book_project_id));
