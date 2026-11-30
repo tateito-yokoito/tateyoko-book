@@ -1,3 +1,5 @@
+import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from './familyTreeDemoData.js';
+
 // Local data source for the public, unauthenticated family-tree experience.
 // It implements only the Supabase operations used by the shared family UI.
 // Nothing in this module sends demo input to a server.
@@ -6,36 +8,24 @@ const FAMILY_ID = 'demo-family';
 const USER_ID = 'demo-user';
 const uid = () => crypto.randomUUID();
 const clone = value => structuredClone(value);
+const demoTreeVersion = 1;
 
-export function publicFamilyDemoTree() {
-  const people = [
-    ['self','紡木','誠','male',1981],
-    ['father','紡木','健一','male',1958],
-    ['mother','紡木','和子','female',1960],
-    ['spouse','紡木','由美','female',1983],
-    ['child','紡木','悠','',2016],
-  ].map(([id,family_name,given_name,gender,birth_year], index) => ({
-    id, family_id:FAMILY_ID, family_name, given_name,
-    display_name:`${family_name} ${given_name}`, gender:gender || null, birth_year,
-    birth_month:id === 'self' ? 4 : null,
-    birth_day:id === 'self' ? 28 : null, death_year:null, notes:null,
-    family_name_kana:null, given_name_kana:null, maiden_name:null,
-    maiden_name_kana:null, portrait_storage_path:null,
-    portrait_source_storage_path:null, created_at:new Date(2020,0,index+1).toISOString(),
-  }));
-  const relation = (id,person_a_id,person_b_id,relation_type) =>
-    ({ id, family_id:FAMILY_ID, person_a_id, person_b_id, relation_type, created_at:id });
-  return { people, relations:[
-    relation('r1','father','self','parent_child'),
-    relation('r2','mother','self','parent_child'),
-    relation('r3','father','mother','spouse'),
-    relation('r4','self','spouse','spouse'),
-    relation('r5','self','child','parent_child'),
-    relation('r6','spouse','child','parent_child'),
-  ] };
+export { publicFamilyDemoTree };
+
+function expandDemoTree(state) {
+  if (state.demoTreeVersion === demoTreeVersion) return state;
+  const originalIds = new Set(publicFamilyDemoTree().people.map(person => person.id));
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const existing = new Set(state.people.map(person => person.id));
+  const added = people.filter(person => !originalIds.has(person.id) && !existing.has(person.id));
+  const addedIds = new Set(added.map(person => person.id));
+  const present = id => existing.has(id) || addedIds.has(id);
+  const newRelations = relations.filter(({ person_a_id:a,person_b_id:b }) =>
+    present(a) && present(b) && (addedIds.has(a) || addedIds.has(b)));
+  return { ...state, demoTreeVersion, people:[...state.people,...added], relations:[...state.relations,...newRelations] };
 }
 
-function createDemoStore(tree,storageKey) {
+function createDemoStore(tree,storageKey,upgrade) {
   const seed = () => ({ ...tree(), decisions:[], facts:[], stories:[], mediaRows:[], memories:[],
     timelinePhotos:[], media:{}, sessionId:uid() });
   let memory = null;
@@ -43,11 +33,15 @@ function createDemoStore(tree,storageKey) {
     if (memory) return memory;
     try {
       const raw = sessionStorage.getItem(storageKey);
-      memory = raw ? JSON.parse(raw) : seed();
+      const previous = raw ? JSON.parse(raw) : seed();
+      memory = upgrade ? upgrade(previous) : previous;
       memory.stories ||= [];
       memory.mediaRows ||= [];
       memory.memories ||= [];
       memory.timelinePhotos ||= [];
+      if (raw && memory !== previous) {
+        try { write(); } catch { /* Keep the upgraded data in memory if storage is full. */ }
+      }
     } catch { memory = seed(); }
     return memory;
   };
@@ -248,8 +242,8 @@ function createDemoClient(store) {
   };
 }
 
-export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY) {
-  const store = createDemoStore(tree,storageKey);
+export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY, upgrade) {
+  const store = createDemoStore(tree,storageKey,upgrade);
   const { read,write } = store;
   return {
     client:createDemoClient(store),
@@ -279,6 +273,8 @@ export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey =
   };
 }
 
-export const publicFamilyDemo = createPublicFamilyDemo();
+export const publicFamilyDemo = createPublicFamilyDemo(
+  () => ({ ...extendedPublicFamilyDemoTree(), demoTreeVersion }),KEY,expandDemoTree,
+);
 export const { client:publicDemoClient, reset:resetPublicDemo, sessionId:publicDemoSessionId,
   memories:publicDemoMemories, saveMemory:savePublicDemoMemory } = publicFamilyDemo;

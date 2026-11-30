@@ -1,4 +1,32 @@
-import { publicFamilyDemoTree } from './familyPlacePublicDemo.js';
+const FAMILY_ID = 'demo-family';
+
+export function publicFamilyDemoTree() {
+  const people = [
+    ['self','紡木','誠','male',1981],
+    ['father','紡木','健一','male',1958],
+    ['mother','紡木','和子','female',1960],
+    ['spouse','紡木','由美','female',1983],
+    ['child','紡木','悠','',2016],
+  ].map(([id,family_name,given_name,gender,birth_year], index) => ({
+    id, family_id:FAMILY_ID, family_name, given_name,
+    display_name:`${family_name} ${given_name}`, gender:gender || null, birth_year,
+    birth_month:id === 'self' ? 4 : null,
+    birth_day:id === 'self' ? 28 : null, death_year:null, notes:null,
+    family_name_kana:null, given_name_kana:null, maiden_name:null,
+    maiden_name_kana:null, portrait_storage_path:null,
+    portrait_source_storage_path:null, created_at:new Date(2020,0,index+1).toISOString(),
+  }));
+  const relation = (id,person_a_id,person_b_id,relation_type) =>
+    ({ id, family_id:FAMILY_ID, person_a_id, person_b_id, relation_type, created_at:id });
+  return { people, relations:[
+    relation('r1','father','self','parent_child'),
+    relation('r2','mother','self','parent_child'),
+    relation('r3','father','mother','spouse'),
+    relation('r4','self','spouse','spouse'),
+    relation('r5','self','child','parent_child'),
+    relation('r6','spouse','child','parent_child'),
+  ] };
+}
 
 export function extendedPublicFamilyDemoTree() {
   const { people, relations } = publicFamilyDemoTree();

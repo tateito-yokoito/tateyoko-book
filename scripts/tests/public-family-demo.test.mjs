@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { createPublicFamilyDemo, publicDemoClient as client, publicDemoUser, resetPublicDemo,
   publicDemoMemories, savePublicDemoMemory } from '../../src/lib/familyPlacePublicDemo.js';
-import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
+import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations,
   saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, updateFamilyPlaceSpouseEndReason,
   updateFamilyPlacePerson, familyPlaceTimeline, saveFamilyPlaceFact, getOrCreateFamilyPlaceStory,
@@ -27,6 +27,25 @@ globalThis.FileReader = class {
   }
 };
 
+test('a returning public demo receives the extended tree while keeping local edits', async () => {
+  const key = 'tateyoko.public-family-demo.v2';
+  const old = publicFamilyDemoTree();
+  old.people[0].notes = '保存済みの紹介';
+  old.people.push({id:'local-person',family_id:'demo-family',display_name:'ブラウザで追加した人'});
+  old.relations = old.relations.filter(row => row.id !== 'r3');
+  const story = {id:'local-story',person_id:'self',body:'保存済みの語り'};
+  values.set(key,JSON.stringify({ ...old, stories:[story] }));
+  const publicPeople = await familyPlacePeople(client,'demo-family');
+  assert.equal(publicPeople.length,41);
+  assert.equal(publicPeople.find(item => item.id === 'self').notes,'保存済みの紹介');
+  assert.ok(publicPeople.some(item => item.id === 'edo' && item.birth_year === 1789));
+  assert.ok(publicPeople.some(item => item.id === 'local-person'));
+  const relations = await familyPlaceRelations(client,'demo-family');
+  assert.ok(!relations.some(row => row.id === 'r3'));
+  assert.ok(relations.some(row => row.person_a_id === 'edo' && row.person_b_id === 'edo-next'));
+  assert.deepEqual(JSON.parse(values.get(key)).stories,[story]);
+});
+
 test('editing a profile in the extended tree preview only updates its own demo data', async () => {
   resetPublicDemo();
   const storageKey = 'family-tree-preview-test';
@@ -38,7 +57,7 @@ test('editing a profile in the extended tree preview only updates its own demo d
   assert.equal((await familyPlacePeople(reloaded.client,'demo-family')).find(item => item.id === 'mother').notes,
     'プレビュー内の編集内容');
   const original = await familyPlacePeople(client,'demo-family');
-  assert.equal(original.length,5);
+  assert.equal(original.length,40);
   assert.equal(original.find(item => item.id === 'mother').notes,null);
 });
 
@@ -77,7 +96,7 @@ test('mixed timeline attachments and a new event keep the same IDs on retry', as
 test('public demo uses the production person and relation operations with local state', async () => {
   resetPublicDemo();
   assert.equal(publicDemoUser.id,'demo-user');
-  assert.equal((await familyPlacePeople(client,'demo-family')).length,5);
+  assert.equal((await familyPlacePeople(client,'demo-family')).length,40);
   const id = await addFamilyPlacePerson(client,'demo-family',{
     family_name:'架空',given_name:'結',family_name_kana:'',given_name_kana:'',
     birth_year:'',birth_month:'',birth_day:'',gender:'',
@@ -147,5 +166,5 @@ test('spouse end reasons belong to each pair and can be edited after registratio
   await saveFamilyPlaceRelation(client,family,'self',added,'spouse',pair(relations).id);
   assert.equal(pair(await familyPlaceRelations(client,family)).spouse_end_reason,null);
   await assert.rejects(() => addFamilyPlacePerson(client,family,fields,false,'self','spouse','invalid'),/配偶者/);
-  assert.equal((await familyPlacePeople(client,family)).length,6);
+  assert.equal((await familyPlacePeople(client,family)).length,41);
 });
