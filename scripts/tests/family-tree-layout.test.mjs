@@ -60,32 +60,43 @@ test('both sides align to the selected person, even when one branch is much olde
   assert.equal(shifted.nodes.find(node => node.person.id === 'edo').generation,-6);
 });
 
-test('nearby ancestor and sibling controls stay distinct at normal and reduced zoom', () => {
+test('nearby ancestor and sibling controls stay distinct while the sibling mark stays on its branch', () => {
   const { people,relations } = extendedPublicFamilyDemoTree();
   const tree = createFamilyTreeBranches(people,relations);
-  const center = 'self', mode = 'lineage';
+  const center = 'self';
   const full = layoutWholeFamily(people,relations,{ centerId:center });
   const generations = new Map(full.nodes.map(node => [node.person.id,node.generation]));
-  let changes = {};
-  for (const [direction,anchor] of [['side','self'],['up','spouse'],['down','spouse-father']]) {
-    const controls = tree.controls(mode,center,changes,tree.resolve(mode,center,changes));
-    const control = controls.find(({ group }) => group.direction === direction && group.anchors.includes(anchor));
-    changes = tree.toggle(changes,control);
-  }
-  const visible = tree.resolve(mode,center,changes);
-  const scope = tree.scope(visible);
-  const plan = layoutWholeFamily(scope.people,scope.relations,{ generations });
-  const controls = tree.controls(mode,center,changes,visible);
-  const portrait = plan.nodes.find(node => node.person.id === 'spouse-father');
-  const junction = plan.childJunctions.find(group => group.childIds.has('mother'));
-  for (const zoom of [1,.74,.58,.42]) {
-    const marks = familyTreeBranchMarks(plan,controls,center,zoom);
-    const parents = marks.find(mark => mark.group.direction === 'up' && mark.anchor === 'spouse-father');
-    const sibling = marks.find(mark => mark.targets?.includes('mother-brother'));
-    assert.equal(parents.x,portrait.x+TREE_NODE_WIDTH/2);
-    assert.ok(parents.y < portrait.y);
-    assert.deepEqual(sibling.guide,{ x:junction.x,y:junction.y });
-    assert.ok(Math.hypot(parents.x-sibling.x,parents.y-sibling.y)*zoom >= 47.9);
+  const scenarios = {
+    focus:[['up','father'],['up','mother'],['down','sister'],['side','sister']],
+    lineage:[['side','self'],['up','spouse'],['down','spouse-father']],
+  };
+  for (const [mode,actions] of Object.entries(scenarios)) {
+    let changes = {};
+    for (const [direction,anchor] of actions) {
+      const controls = tree.controls(mode,center,changes,tree.resolve(mode,center,changes));
+      const control = controls.find(({ group }) => group.direction === direction && group.anchors.includes(anchor));
+      changes = tree.toggle(changes,control);
+    }
+    const visible = tree.resolve(mode,center,changes);
+    const scope = tree.scope(visible);
+    const plan = layoutWholeFamily(scope.people,scope.relations,{ generations });
+    const controls = tree.controls(mode,center,changes,visible);
+    const portrait = plan.nodes.find(node => node.person.id === 'spouse-father');
+    const junction = plan.childJunctions.find(group => group.childIds.has('mother'));
+    const heights = new Set();
+    for (const zoom of [1,.74,.58,.42]) {
+      const marks = familyTreeBranchMarks(plan,controls,center,zoom);
+      const parents = marks.find(mark => mark.group.direction === 'up' && mark.anchor === 'spouse-father');
+      const sibling = marks.find(mark => mark.targets?.includes('mother-brother'));
+      assert.equal(parents.x,portrait.x+TREE_NODE_WIDTH/2);
+      assert.ok(parents.y < portrait.y);
+      assert.equal(sibling.x,junction.x);
+      assert.ok(sibling.y >= junction.trunkTop && sibling.y <= junction.y);
+      assert.equal(sibling.guide,undefined);
+      assert.ok(Math.hypot(parents.x-sibling.x,parents.y-sibling.y)*zoom >= 47.9);
+      heights.add(sibling.y);
+    }
+    assert.equal(heights.size,1);
   }
 });
 

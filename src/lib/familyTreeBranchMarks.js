@@ -1,20 +1,54 @@
 import { TREE_NODE_HEIGHT, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './familyTreeLayout.js';
 
+const minimumTouchGap = 48;
+const siblingReferenceZoom = .42;
+
+function clearanceAt({ x,y },others,gap) {
+  return others.reduce((minimum,other) => Math.min(minimum,Math.hypot(other.x-x,other.y-y)),gap);
+}
+
+function clearOfPeople({ x,y },nodes,radius) {
+  return !nodes.some(node => x > node.x-radius && x < node.x+TREE_NODE_WIDTH+radius
+    && y > node.y-radius && y < node.y+TREE_NODE_HEIGHT+radius);
+}
+
+function anchorSiblingMarks(marks,nodes) {
+  const siblings = marks.filter(mark => mark.siblingStem);
+  const occupied = marks.filter(mark => !mark.siblingStem);
+  const gap = minimumTouchGap / siblingReferenceZoom;
+  const radius = 10 / Math.sqrt(siblingReferenceZoom);
+  for (const mark of siblings) {
+    const limit = Math.max(mark.siblingStem.trunkTop+14,mark.y-88);
+    let bestY = mark.y;
+    let clearance = clearanceAt(mark,occupied,gap);
+    // Start at the real fork and move only along its own vertical line.
+    // A fixed reference scale keeps the mark there while the board zooms.
+    for (let y=mark.y-4;y>=limit && clearance<gap;y-=4) {
+      const point = { x:mark.x,y };
+      if (!clearOfPeople(point,nodes,radius)) continue;
+      const candidate = clearanceAt(point,occupied,gap);
+      if (candidate > clearance) {
+        bestY = y;
+        clearance = candidate;
+      }
+    }
+    mark.y = bestY;
+    occupied.push(mark);
+  }
+  return siblings;
+}
+
 function spaceMarks(marks,plan,zoom) {
-  // The touch areas stay 44 CSS px even as the board scales. Check the
-  // distance in screen pixels and let the small dotted guides move first.
-  const gap = 48 / zoom;
+  // The touch areas stay 44 CSS px even as the board scales.
+  const gap = minimumTouchGap / zoom;
   const step = Math.min(20,12 / zoom);
   const inkRadius = 10 * Math.min(1,Math.sqrt(zoom)) / zoom;
-  const occupied = [];
-  const distance = ({ x,y }) => occupied.reduce((minimum,other) =>
-    Math.min(minimum,Math.hypot(other.x-x,other.y-y)),gap);
-  const clearOfPeople = ({ x,y }) => !plan.nodes.some(node => x > node.x-inkRadius
-    && x < node.x+TREE_NODE_WIDTH+inkRadius && y > node.y-inkRadius && y < node.y+TREE_NODE_HEIGHT+inkRadius);
-  const order = mark => mark.group.direction === 'up' ? 0 : mark.guide || mark.stub ? 2 : 1;
-  for (const mark of marks.slice().sort((a,b) => order(a)-order(b))) {
+  const occupied = anchorSiblingMarks(marks,plan.nodes);
+  const order = mark => mark.group.direction === 'up' ? 0 : mark.stub ? 2 : 1;
+  const movable = marks.filter(mark => !mark.siblingStem).sort((a,b) => order(a)-order(b));
+  for (const mark of movable) {
     const initial = { x:mark.x,y:mark.y };
-    let clearance = distance(initial);
+    let clearance = clearanceAt(initial,occupied,gap);
     if (clearance < gap) {
       let best = initial;
       let move = Infinity;
@@ -22,13 +56,8 @@ function spaceMarks(marks,plan,zoom) {
         if (!dx && !dy) continue;
         const point = { x:mark.x+dx*step,y:mark.y+dy*step };
         if (point.x < 10 || point.x > plan.width-10 || point.y < 8 || point.y > plan.height-8) continue;
-        if (mark.guide && Math.abs(point.x-mark.guide.x)<14) continue;
-        // The folded marker must not sit on top of the existing horizontal
-        // segment connecting the child on the opposite side of its guide.
-        if (mark.guide && Math.abs(point.y-mark.guide.y)<10
-          && (point.x-mark.guide.x)*(mark.x-mark.guide.x)<0) continue;
-        if (!clearOfPeople(point)) continue;
-        const nextClearance = distance(point);
+        if (!clearOfPeople(point,plan.nodes,inkRadius)) continue;
+        const nextClearance = clearanceAt(point,occupied,gap);
         const nextMove = Math.hypot(dx,dy*1.2);
         if (nextClearance > clearance || nextClearance === clearance && nextMove < move) {
           best = point;
@@ -36,7 +65,7 @@ function spaceMarks(marks,plan,zoom) {
           move = nextMove;
         }
       }
-      if (best !== initial) Object.assign(mark,best,{ guide:mark.guide || initial,stub:false });
+      if (best !== initial) Object.assign(mark,best,{ guide:initial,stub:false });
     }
     occupied.push(mark);
   }
@@ -64,13 +93,8 @@ export function familyTreeBranchMarks(plan,controls,centerId,zoom) {
     if (junction) {
       const onlyChild = junction.childIds.size === 1 && nodes.get(junction.childIds.values().next().value);
       if (!expanded && onlyChild) {
-        // Indicate the hidden sibling with a short branch off the line to
-        // the visible child, away from that child's own parent control.
-        const { x,y } = junction;
-        const offset = positionX(onlyChild) > x + 1 ? -54 : 54;
-        const end = x + offset;
-        const markX = end >= 16 && end <= plan.width-16 ? end : x - offset;
-        addMark(control,anchor,{ x:markX,y,guide:{ x,y } },onlyChild,'きょうだい');
+        const { x,y,trunkTop } = junction;
+        addMark(control,anchor,{ x,y,siblingStem:{ trunkTop } },onlyChild,'きょうだい');
       } else addMark(control,anchor,{ x:junction.x,y:junction.y });
       continue;
     }

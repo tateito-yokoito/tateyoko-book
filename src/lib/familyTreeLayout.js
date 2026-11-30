@@ -440,7 +440,7 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
   const parentLines = collectParentPaths();
   for (const fork of forks) {
     const { key,parentIds,childIds,originX,originY,trunkTop,direct,x,y,children,route } = fork;
-    childJunctions.push({ parentIds,childIds,x,y });
+    childJunctions.push({ parentIds,childIds,x,y,trunkTop });
     const trunk = direct ? `M ${originX} ${originY} V ${y}` : `M ${originX} ${originY} V ${trunkTop} H ${x} V ${y}`;
     const points = [{x:originX,y:originY},...(direct ? [] : [{x:originX,y:trunkTop},{x,y:trunkTop}]),{x,y}];
     parentLines.add(key,`trunk:${key}`,trunk,points,route?.detour ? {x:originX,y:originY} : null);
