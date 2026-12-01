@@ -1,4 +1,4 @@
-import {FamilyChangeForm,FamilyMemberRelative} from './FamilyChangeReview.jsx';
+import {FamilyChangeForm,FamilyMemberRelative,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilyPrivateNote from './FamilyPrivateNote.jsx';
 import React, { useEffect, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
@@ -113,6 +113,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </section>
     {onMemberRelativeAdded && <FamilyMemberRelative key={person.id} client={supabaseClient} person={person} onAdded={onMemberRelativeAdded}/>}
     {!publicDemo && supabaseClient && <FamilyChangeForm key={'change'+person.id} client={supabaseClient} person={person}/>}
+    {!publicDemo && supabaseClient && <FamilyPersonDisposition key={'disposition'+person.id} client={supabaseClient} person={person}/>}
     {!publicDemo && supabaseClient && <FamilyPrivateNote key={person.id} client={supabaseClient} personId={person.id}/>}
     {onInvitePerson && <div className="fp-book-preview-entry">
       <button type="button" onClick={onInvitePerson}>本人を招待<ChevronRight aria-hidden="true"/></button>

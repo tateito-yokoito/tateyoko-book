@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 
 const fields={family_name:'姓',given_name:'名',birth_year:'生年',death_year:'没年'};
+const personActions={archive_person:'人物の削除',merge_person:'人物の統合'};
 const statuses={pending:'承認待ち',applied:'反映済み',denied:'否認済み',stale:'変更前の情報が更新されています',cancelled:'取消済み'};
 function reviewUrl(id) {
   const url=new URL(location.href);
@@ -13,13 +14,7 @@ export function FamilyChangeInbox({client}) {
   const [error,setError]=useState(false);
   useEffect(()=>{
     let active=true;
-    client.rpc('list_family_change_notifications').then(async r=>{
-      if(active && r.data?.relation_id) {
-        const people=await client.rpc('read_family_tree_people',{input_family:r.data.family_id});
-        const names=new Map((people.data || []).map(p=>[p.id,p.display_name]));
-        const relation=r.data.before_value;
-        if(active) setRelationLabel([relation.person_a_id,relation.person_b_id].map(id=>names.get(id)||'対象人物').join('・'));
-      }
+    client.rpc('list_family_change_notifications').then(r=>{
       if(active){setRows(r.data || []);setError(Boolean(r.error));}
     });return ()=>{active=false;};
   },[client]);
@@ -55,10 +50,10 @@ export function FamilyChangeReview({client,id,userId}) {
   }
   return <main className="fp-app fp-section fp-form"><a href="/?app=family_place">家族アプリへ</a>
     <h1>変更リクエスト</h1>{message && <p role="status">{message}</p>}
-    {row && <><h2>{row.relation_id?'家族関係の解除':fields[row.field_name]}</h2><p>{statuses[row.status]}</p>
+    {row && <><h2>{row.relation_id?'家族関係の解除':personActions[row.field_name] || fields[row.field_name]}</h2><p>{statuses[row.status]}</p>
       <dl><dt>変更前</dt><dd>{row.relation_id ? relationLabel+'（'+(row.before_value.relation_type==='spouse'?'配偶者':'親子')+'）' : row.before_value??'未登録'}</dd><dt>変更後</dt><dd>{row.relation_id ? '家系図から関係線を外す' : row.after_value??'未登録'}</dd>
         <dt>変更理由</dt><dd>{row.reason || '記載なし'}</dd></dl>
-      {row.relation_id && <p>承認 {row.approvals} / 2</p>}
+      {(row.relation_id || personActions[row.field_name]) && <p>承認済み {row.approvals} 人</p>}
       {row.status==='pending' && row.requested_by!==userId && <>
         <button disabled={busy} onClick={()=>decide(true)}>承認する</button>
         <button disabled={busy} onClick={()=>decide(false)}>承認しない</button></>}</>}
@@ -86,6 +81,38 @@ export function FamilyChangeForm({client,person}) {
       <p>変更前　{person[field]??'未登録'}</p><label>変更後<input value={value} onChange={e=>setValue(e.target.value)} required/></label>
       <label>変更理由（任意）<textarea maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></label>
       <button disabled={busy}>{person[field]==null?'空欄に登録する':'変更リクエストを送る'}</button>{message && <p role="status">{message}</p>}
+    </form></details>;
+}
+
+export function FamilyPersonDisposition({client,person}) {
+  const [people,setPeople]=useState([]),[target,setTarget]=useState('');
+  const [action,setAction]=useState('archive'),[reason,setReason]=useState('');
+  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+  async function load(event) {
+    if (!event.currentTarget.open) return;
+    const response=await client.rpc('read_family_tree_people',{input_family:person.family_id});
+    if(response.error){setMessage('統合先を読み込めませんでした');return;}
+    setPeople(response.data.filter(p=>p.id!==person.id));
+  }
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const result=await client.rpc('request_family_person_disposition',{
+        input_person:person.id,input_target:action==='merge'?target:null,input_reason:reason,
+      });
+      if(result.error)throw result.error;
+      setMessage('変更を申請しました。管理者と関係者が承認すると家系図に反映されます。');
+    } catch(error){setMessage(error.message);} finally{setBusy(false);}
+  }
+  return <details className="fp-card" onToggle={load}><summary>人物の削除・統合を申請</summary>
+    <form className="fp-form" onSubmit={submit}><label>変更内容<select value={action} onChange={e=>setAction(e.target.value)}>
+      <option value="archive">家系図から削除</option><option value="merge">重複した人物を統合</option></select></label>
+      {action==='merge' && <label>統合後に残す人物<select required value={target} onChange={e=>setTarget(e.target.value)}>
+        <option value="">人物を選んでください</option>{people.map(p=><option key={p.id} value={p.id}>{p.display_name}</option>)}
+      </select></label>}
+      <label>変更理由（任意）<textarea maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+      <button disabled={busy}>変更リクエストを送る</button>{message && <p role="status">{message}</p>}
     </form></details>;
 }
 

@@ -137,3 +137,18 @@ assert.equal((await api('/rest/v1/family_person_relations?id=eq.'+relationId,a.j
 const retained=await api('/rest/v1/family_person_relations?select=archived_at&id=eq.'+relationId,admin);
 assert.ok(retained.data[0].archived_at);
 console.log('PASS relationship archive requires distinct admin and subject, retains original row');
+
+const child=name=>rpc('contribute_family_relative',b.jwt,{input_family:tree,input_anchor:cousin,input_relation:'child',input_family_name:'',input_given_name:name});
+for(const action of ['archive','merge','deny']){
+ const source=await child('対象'+action), target=action==='merge'?await child('統合先'):null;
+ const request=await rpc('request_family_person_disposition',proposer.jwt,{input_person:source,input_target:target,input_reason:'隔離検証'});
+ const vote=(actor,yes)=>rpc('decide_family_profile_change',actor.jwt,{input_request:request,input_approve:yes});
+ assert.equal(await vote(a,true),'pending');
+ assert.equal(await vote(a,true),'pending');
+ assert.equal(await vote(b,action!=='deny'),action==='deny'?'denied':'applied');
+ const rows=await rpc('read_family_tree_people',proposer.jwt,{input_family:tree});
+ assert.equal(rows.some(p=>p.id===source),action==='deny');
+ if(target) assert.ok(rows.some(p=>p.id===target));
+ assert.equal((await api('/rest/v1/persons?select=id&id=eq.'+source,admin)).data.length,1);
+ console.log('PASS '+action+' separate voters and retained original row');
+}

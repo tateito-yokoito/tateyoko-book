@@ -44,10 +44,11 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
   return updated.data;
 }
 
-export async function downloadFamilyTimelinePhoto(client, path) {
-  const { data, error } = await client.storage.from(bucket).download(path);
+export async function downloadFamilyTimelinePhoto(client, id) {
+  const { data, error, response } = await client.functions.invoke('read-family-story-attachment',{body:{kind:'timeline',id}});
   if (error) throw error;
-  return data;
+  const mime=response?.headers.get('X-Media-Type');
+  return mime ? data.slice(0,data.size,mime) : data;
 }
 
 export async function editFamilyTimelinePhotoCaption(client, id, caption) {

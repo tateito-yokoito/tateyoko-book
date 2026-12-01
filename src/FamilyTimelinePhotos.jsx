@@ -13,7 +13,7 @@ function TimelinePhotoImage({ client, photo, file = null }) {
     if (isVideo && !file && !play) return;
     let active = true;
     let objectUrl;
-    const source = file ? Promise.resolve(file) : downloadFamilyTimelinePhoto(client, photo.storage_path);
+    const source = file ? Promise.resolve(file) : downloadFamilyTimelinePhoto(client, photo.id);
     source.then(blob => {
       if (!active) return;
       objectUrl = URL.createObjectURL(blob);
@@ -23,7 +23,7 @@ function TimelinePhotoImage({ client, photo, file = null }) {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [client, photo.storage_path, file, isVideo, play]);
+  }, [client, photo.id, file, isVideo, play]);
   if (isVideo && !file && !play) return <button className="fp-timeline-video-open" type="button" onClick={() => setPlay(true)}>動画を開く</button>;
   if (!url) return <span className="fp-timeline-photo-placeholder">{error ? 'ファイルを開けません' : '読み込み中…'}</span>;
   if (isVideo) return <div className="fp-timeline-video">

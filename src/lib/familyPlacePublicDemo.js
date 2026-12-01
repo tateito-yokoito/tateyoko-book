@@ -241,7 +241,8 @@ function createDemoClient(store) {
     }) },
     functions:{ async invoke(name, options) {
       if (name === 'read-family-story-attachment') {
-        const row = read().mediaRows.find(item => item.id === options?.body?.id);
+        const rows = options?.body?.kind === 'timeline' ? read().timelinePhotos : read().mediaRows;
+        const row = rows.find(item => item.id === options?.body?.id);
         const value = row && read().media[row.storage_path];
         return value ? { data:dataUrlToBlob(value), error:null } : { data:null,error:new Error('メディアがありません') };
       }
