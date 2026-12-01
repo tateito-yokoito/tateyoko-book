@@ -134,3 +134,4 @@
 .fp-group-person-picker { display: grid; gap: .15rem; max-height: 16rem; overflow: auto; }
 .fp-group-person-picker label { display: flex; align-items: center; gap: .55rem; min-height: 40px; }
 .fp-group-person-picker input { width: 20px; min-height: auto; height: 20px; margin: 0; }
+.fp-group-setup-people { margin: 0; padding: .55rem .7rem; border: 1px solid #d9ddcf; border-radius: 8px; }

@@ -1,3 +1,4 @@
+import FamilyGroupSetup from './FamilyGroupSetup.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
 import FamilyProfileEditor from './FamilyProfileEditor.jsx';
 import FamilyStoryAudience from './FamilyStoryAudience.jsx';
@@ -83,7 +84,7 @@ function EventDateFields({ value, onChange }) {
   </fieldset>;
 }
 
-export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false, homePreview = false }) {
+export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false, homePreview = false, groupPreview = null }) {
   const dataClient = publicDemo ? demo.client : supabaseClient;
   const treeReturnKey = treePreview ? 'tateyoko.familyTreePreview.return.v1'
     : publicDemo ? 'tateyoko.publicDemo.familyTreeReturn.v1'
@@ -128,13 +129,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [siblingParentIds, setSiblingParentIds] = useState([]);
   const [existingPersonId, setExistingPersonId] = useState('');
   const [homeGroups, setHomeGroups] = useState([]);
+  const [offerGroupSetup, setOfferGroupSetup] = useState(false);
   const [homeBooks, setHomeBooks] = useState([]);
   const [selfId, setSelfId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [personEntry, setPersonEntry] = useState('home');
   const [bookEntry, setBookEntry] = useState('home');
   const [screen, setScreen] = useState(treePreview || (!homePreview && publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
-    && entryParams.get('view') === 'tree') ? 'tree' : 'home');
+    && entryParams.get('view') === 'tree') ? 'tree' : ['spouse','cousin'].includes(groupPreview) ? 'family-invitation' : 'home');
   const [managementPerson,setManagementPerson] = useState('');
   const [profile, setProfile] = useState(null);
   const [profileReturnToTree, setProfileReturnToTree] = useState(false);
@@ -321,10 +323,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (!familyId || screen !== 'home') return;
     let active = true;
     if (publicDemo && !homePreview) return;
+    const joinedWithoutGroup = (groupPreview === 'solo' && sessionStorage.getItem('family-group-preview-solo-dismissed') !== '1') || new URLSearchParams(location.search).get('group_setup') === '1';
     void dataClient.rpc('list_family_home_groups', { input_family: familyId }).then(({data,error}) => {
       if (!active) return;
       if (error) setHomeGroups([]);
-      else setHomeGroups(data || []);
+      else {
+        setHomeGroups(data || []);
+        setOfferGroupSetup(joinedWithoutGroup && selfId && !data?.length);
+      }
     });
     if (!publicDemo) void (async () => {
       const ids = new Set(people.map(item => item.id));
@@ -351,7 +357,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       if (active) setHomeBooks(producing.filter(Boolean));
     })().catch(() => { if (active) setHomeBooks([]); });
     return () => { active = false; };
-  }, [dataClient, familyId, homePreview, people, publicDemo, screen, selfId, user?.id]);
+  }, [dataClient, familyId, groupPreview, homePreview, people, publicDemo, screen, selfId, user?.id]);
 
   const loadPerson = useCallback(async personId => {
     const epoch = ++personLoadEpoch.current;
@@ -809,7 +815,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }
       // BOOK and family app share this Auth user and profile. Fill only an
       // untouched placeholder so an existing purchaser's name is preserved.
-      const { data: accountProfile, error: profileError } = await dataClient
+      const { data: accountProfile, error: profileError } = publicDemo ? {} : await dataClient
         .from('profiles').select('display_name,name,family_name,given_name')
         .eq('id', user.id).maybeSingle();
       if (profileError) throw profileError;
@@ -1340,8 +1346,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       if (!result.include_family && project) {
         window.location.replace(familyBookProjectShelfHref(project.project_id));
       } else {
-        const params = new URLSearchParams({ app: 'family_place', family_group: result.family_id,
-          person: result.person_id, tab: project ? 'books' : 'ring' });
+        const params = new URLSearchParams({ app: 'family_place', family_group: result.family_id });
+        if (result.include_family) params.set('group_setup','1');
+        if (project || !result.include_family) {
+          params.set('person',result.person_id); params.set('tab',project ? 'books' : 'ring');
+        }
         window.location.replace('/?' + params);
       }
     }}/>
@@ -1455,7 +1464,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           : timelinePhotoUsage ? <><strong>{formatTimelinePhotoUsage(timelinePhotoUsage.bytes)}</strong> / {timelineMediaSummary(timelinePhotoUsage.count,timelinePhotoUsage.videos) || '0件'}</>
             : '使用量を読み込み中…'}</p>
       </section>
-      {!publicDemo && canManageFamily && <button className="fp-primary" type="button" onClick={() => {
+      {(!publicDemo || groupPreview) && (canManageFamily || homeGroups.some(group => group.is_admin)) && <button className="fp-primary" type="button" onClick={() => {
         setSelectedId(null); setScreen('family-invitation');
       }}>家族の招待</button>}
       {households.length > 1 && <label>表示する家族
@@ -1466,10 +1475,35 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       {!publicDemo && <button className="fp-secondary" type="button" onClick={() => dataClient.auth.signOut()}>別のアカウントで開く</button>}
     </section>}
     {screen === 'family-invitation' && <FamilyInvitation client={dataClient} familyId={familyId}
-      initialPersonId={selectedId === selfId ? null : selectedId}
+      preview={Boolean(groupPreview)} groupOnly={!canManageFamily}
+      initialPersonId={(selectedId === selfId ? null : selectedId) || (groupPreview === 'spouse' ? 'spouse' : groupPreview === 'cousin' ? 'cousin' : null)}
       kind={selectedId && selectedId !== selfId ? 'person' : 'family'}/>}
-    {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={homeGroups.map(group => group.is_initial
-        ? { ...group, person_ids:[...new Set([selfId,...group.person_ids].filter(Boolean))] } : group)}
+    {screen === 'home' && offerGroupSetup && people.some(item => item.id === selfId) && (() => {
+      const neighbors = treeNeighbors(selfId,people,relations);
+      const candidates = [...new Map([
+        ...neighbors.spouses.filter(({relation}) => !relation.spouse_end_reason),
+        ...neighbors.children,
+      ].map(({person}) => [person.id,person])).values()];
+      const dismiss = () => {
+        setOfferGroupSetup(false);
+        if (groupPreview === 'solo') sessionStorage.setItem('family-group-preview-solo-dismissed','1');
+        const next = new URL(location.href);
+        next.searchParams.delete('group_setup');
+        window.history.replaceState(window.history.state,'',next);
+      };
+      return <FamilyGroupSetup key={selfId} person={people.find(item => item.id === selfId)} candidates={candidates}
+        onLater={dismiss} onCreate={async (name, ids) => {
+          const created = await dataClient.rpc('create_first_joined_family_group',{
+            input_family:familyId,input_name:name,input_display_people:ids,
+          });
+          if (created.error) throw created.error;
+          dismiss();
+          const refreshed = await dataClient.rpc('list_family_home_groups',{input_family:familyId});
+          if (!refreshed.error) setHomeGroups((refreshed.data || []).map(g => g.id === created.data ? {...g,is_initial:true} : g));
+        }}/>;
+    })()}
+    {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={homeGroups.map(group => !homeGroups.some(item => item.is_initial) && homeGroups.length === 1
+        ? { ...group, is_initial:true } : group)}
       books={homeBooks} storageKey={`family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
       onAddPerson={canManageFamily ? () => selfId ? startAddPerson() : setScreen('onboarding') : null}
       onOpenPerson={(id,tab) => { openPerson(id); if (tab) setActiveTab(tab); }} onTree={openTree}
@@ -1674,7 +1708,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
       onOpenTree={() => openTreeAt(person.id)}
       onProfile={canManageFamily || !publicDemo ? () => startProfile() : null}
-      onInvitePerson={publicDemo || !canManageFamily || person.id === selfId ? null : () => setScreen('family-invitation')}
+      onInvitePerson={(publicDemo && !groupPreview) || !canManageFamily || person.id === selfId ? null : () => setScreen('family-invitation')}
       onOpenBook={publicDemo || !canManageFamily ? null : openBookIntroduction}
       onTryFreeTrial={openFreeTrial}
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}

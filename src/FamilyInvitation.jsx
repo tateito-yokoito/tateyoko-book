@@ -18,11 +18,11 @@ export function familyInvitationEntry({ personId, projectId, kind } = {}) {
   return '/?' + params;
 }
 
-export default function FamilyInvitation({ client, familyId, projectId, initialPersonId, kind }) {
+export default function FamilyInvitation({ client, familyId, projectId, initialPersonId, kind, preview = false, groupOnly = false }) {
   const [options, setOptions] = useState(null);
   const [personId, setPersonId] = useState(initialPersonId || '');
   const [groups,setGroups]=useState([]);
-  const [chosenGroups,setChosenGroups]=useState([]);
+  const [chosenGroups,setChosenGroups]=useState(null);
   const [family, setFamily] = useState(false);
   const [selected, setSelected] = useState({});
   const [showOther, setShowOther] = useState(kind === 'collaborator');
@@ -37,11 +37,15 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
 
   useEffect(() => {
     let active = true;
-    inviteRpc(client, 'family_invitation_options', { input_family: familyId, input_project: projectId })
+    const request = groupOnly
+      ? inviteRpc(client, 'family_group_invitation_options', { input_family: familyId })
+      : inviteRpc(client, 'family_invitation_options', { input_family: familyId, input_project: projectId });
+    request
       .then(result => {
         if (!active) return;
+        if (!result) throw new Error('招待できる家族グループがありません。');
         setOptions(result);
-        inviteRpc(client,'list_family_sharing_groups',{input_family:result.family_id})
+        inviteRpc(client,'list_family_home_groups',{input_family:result.family_id})
           .then(rows=>{if(active) setGroups(rows.filter(g=>g.is_admin));})
           .catch(cause=>{if(active) setError(cause.message);});
         if (kind === 'self' && projectId) {
@@ -60,15 +64,17 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
           .then(rows => { if (active) setNotices(rows); });
       }).catch(cause => { if (active) setError(cause.message); });
     return () => { active = false; };
-  }, [client, familyId, projectId, initialPersonId, kind]);
+  }, [client, familyId, projectId, initialPersonId, kind, groupOnly]);
 
   const person = options?.people.find(item => item.id === personId);
+  const selectedGroups = chosenGroups ?? (kind === 'self' || kind === 'collaborator' ? []
+    : groups.filter(group => group.person_ids?.includes(personId)).map(group => group.id));
   const usesLineVerification = lineEnabled && sendWithLine && person && !person.linked;
   const own = options?.books.filter(book => book.subject_person_id === personId) || [];
   const others = options?.books.filter(book => book.subject_person_id !== personId) || [];
   const choosePerson = id => {
     const next = options.people.find(item => item.id === id);
-    setPersonId(id);setChosenGroups([]);
+    setPersonId(id);setChosenGroups(null);
     setEmail('');
     setFamily(Boolean(next && options.family_manager && !next.family_joined && kind !== 'collaborator'));
     const ownBook = options.books.find(book => book.subject_person_id === id && !book.subject_joined);
@@ -85,6 +91,11 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
   });
   const issue = async event => {
     event.preventDefault();
+    if (preview) {
+      const names = groups.filter(group => selectedGroups.includes(group.id)).map(group => group.name);
+      setMessage([family && '家系図への参加',...names.map(name => '家族グループへの参加：'+name)].filter(Boolean).join('、'));
+      return;
+    }
     setBusy(true);
     setError('');
     setMessage('');
@@ -93,9 +104,9 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
         input_person: personId, input_include_family: family,
         input_books: Object.entries(selected).map(([project_id, role]) => ({ project_id, role })),
       };
-      const issued = chosenGroups.length
+      const issued = selectedGroups.length
         ? await inviteRpc(client,'issue_family_group_invitation',{...input,input_email:person.linked?null:email,
-            input_line:Boolean(usesLineVerification),input_groups:chosenGroups})
+            input_line:Boolean(usesLineVerification),input_groups:selectedGroups})
         : usesLineVerification
         ? await inviteRpc(client, 'issue_line_family_invitation', input)
         : await inviteRpc(client, 'issue_family_invitation', { ...input, input_email: person.linked ? null : email });
@@ -139,9 +150,9 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
           家系図への参加{person.family_joined && '（参加済み）'}
         </label>}
         {(family || person.family_joined) && groups.map(group=><label className="fp-invite-choice" key={group.id}>
-          <input type="checkbox" checked={chosenGroups.includes(group.id)} onChange={e=>setChosenGroups(
-            e.target.checked?[...chosenGroups,group.id]:chosenGroups.filter(id=>id!==group.id))}/>
-          <span>家族グループ：{group.name}<small>このグループで既に共有している記録も閲覧できるようになります。</small></span>
+          <input type="checkbox" checked={selectedGroups.includes(group.id)} onChange={e=>setChosenGroups(
+            e.target.checked?[...selectedGroups,group.id]:selectedGroups.filter(id=>id!==group.id))}/>
+          <span>家族グループへの参加：{group.name}<small>このグループで既に共有している記録も閲覧できるようになります。</small></span>
         </label>)}
         {own.map(book => <label key={book.id} className="fp-invite-choice">
           <input type="checkbox" checked={Boolean(selected[book.id]) || book.subject_joined} disabled={book.subject_joined}
@@ -167,7 +178,7 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
             </>}
           </fieldset>;
         })}
-        {!person.linked && lineEnabled && <fieldset className="fp-invite-book">
+        {!preview && !person.linked && lineEnabled && <fieldset className="fp-invite-book">
           <legend>招待を受け取る方法</legend>
           <label className="fp-invite-choice">
             <input type="radio" name="invite-method" checked={sendWithLine} onChange={() => setSendWithLine(true)}/>
@@ -178,12 +189,12 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
             メールアドレスで本人確認
           </label>
         </fieldset>}
-        {!person.linked && !usesLineVerification && <label>招待する方のメールアドレス
+        {!preview && !person.linked && !usesLineVerification && <label>招待する方のメールアドレス
           <input type="email" autoComplete="off" required value={email} onChange={event => setEmail(event.target.value)}/>
           <small>招待を受け取る方は、このアドレスでログインします。</small>
         </label>}
-        <button className="fp-primary" disabled={busy || (!family && !chosenGroups.length && !Object.keys(selected).length)}>
-          {busy ? '作成しています…' : '招待リンクを作る'}</button>
+        <button className="fp-primary" disabled={busy || (!family && !selectedGroups.length && !Object.keys(selected).length)}>
+          {busy ? '作成しています…' : preview ? '招待内容を確認する' : '招待リンクを作る'}</button>
       </>}
     </form>}
     {link && <>

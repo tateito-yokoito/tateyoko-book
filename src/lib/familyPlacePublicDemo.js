@@ -208,10 +208,10 @@ function createDemoClient(store) {
           throw new Error(`公開デモでは ${name} を利用できません`);
         if (withEndReason && (args.input_is_self !== false || args.input_relation !== 'spouse'
           || !['divorced','widowed'].includes(args.input_spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
-        if (args.input_is_self) return { data:'self', error:null };
+        if (args.input_is_self && state.people.some(person => person.id === 'self')) return { data:'self', error:null };
         const family_name = args.input_family_name || null;
         const given_name = args.input_given_name || null;
-        const person = { id:uid(), family_id:FAMILY_ID, family_name, given_name,
+        const person = { id:args.input_is_self ? 'self' : uid(), family_id:FAMILY_ID, family_name, given_name,
           display_name:[family_name,given_name].filter(Boolean).join(' ') || UNNAMED_PERSON,
           family_name_kana:args.input_family_name_kana || null,
           given_name_kana:args.input_given_name_kana || null,

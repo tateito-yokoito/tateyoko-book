@@ -115,7 +115,8 @@ function PurchaseHandoffGate({ token }) {
 
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
-  if (FamilyHomePreview && ['small','large'].includes(params.get('family_home_preview'))) {
+  if (FamilyHomePreview && (['small','large'].includes(params.get('family_home_preview')) ||
+    ['new','spouse','cousin','solo'].includes(params.get('family_group_preview')))) {
     return <React.Suspense fallback={<p>家族ホームを準備しています…</p>}><FamilyHomePreview/></React.Suspense>;
   }
   if (FamilyTreeViewsPreview && params.get('family_tree_views') === '1') {
