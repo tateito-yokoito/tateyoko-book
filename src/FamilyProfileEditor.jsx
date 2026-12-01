@@ -1,3 +1,4 @@
+import FamilyPortraitField from './FamilyPortraitField.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import PersonNameFields from './PersonNameFields.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
@@ -100,9 +101,9 @@ export default function FamilyProfileEditor({client,person,userId,people,onBack,
       <button disabled={busy} onClick={()=>setLeaving(false)}>編集を続ける</button></div>}
     {state&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
       <h2>家系図の基本情報</h2><small>名前・性別・生年・没年・人物写真は、家系図の参加者全体に共有されます。</small>
-      {state.manage&&<><div className="fp-profile-photo">{(patch.portrait?.crop || person.portrait_url)&&<img alt="人物写真" src={patch.portrait?.crop || person.portrait_url}/>}
-        <label>人物写真を選ぶ<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>20000000){setError('20MB以下の画像を選んでください');return;}setCandidate(f);}}/></label>
-        {(patch.portrait || person.portrait_storage_path)&&<button onClick={async()=>{try{setCandidate(patch.portrait?await (await fetch(patch.portrait.source)).blob():await downloadFamilyPlacePortrait(client,person.portrait_source_storage_path||person.portrait_storage_path));}catch(e){setError(e.message);}}}>位置などを調整</button>}</div>
+      {state.manage&&<><FamilyPortraitField url={patch.portrait?.crop || person.portrait_url} busy={busy}
+        canAdjust={Boolean(patch.portrait || person.portrait_storage_path)} onChoose={setCandidate} onError={setError}
+        onAdjust={async()=>{try{setCandidate(patch.portrait?await (await fetch(patch.portrait.source)).blob():await downloadFamilyPlacePortrait(client,person.portrait_source_storage_path||person.portrait_storage_path));}catch(e){setError(e.message);}}}/>
         {candidate&&<PortraitCropEditor file={candidate} onCancel={()=>setCandidate(null)} onConfirm={async crop=>{
           const source=await preparePortraitSource(candidate);change({...latest.current,portrait:{crop:await dataUrl(crop),source:await dataUrl(source)}});setCandidate(null);
         }}/>}</>}

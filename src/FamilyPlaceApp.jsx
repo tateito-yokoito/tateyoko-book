@@ -1,3 +1,4 @@
+import FamilyPortraitField from './FamilyPortraitField.jsx';
 import FamilyGroupSetup from './FamilyGroupSetup.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
 import FamilyProfileEditor from './FamilyProfileEditor.jsx';
@@ -1624,33 +1625,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       {canEnterFamilyProfile && <form className="fp-form" onSubmit={event => { event.preventDefault(); if (!composingProfile.current) void persistProfile(); }}
         onCompositionStart={() => { composingProfile.current = true; clearTimeout(profileSaveTimer.current); }}
         onCompositionEnd={() => { composingProfile.current = false; scheduleProfileSave(); }}>
-        <div className="fp-profile-photo"><span>人物写真（任意）</span>
-          <div className="fp-profile-photo-controls">
-            <span className="fp-profile-photo-picker">
-            {person?.portrait_url ? <img
-              src={person.portrait_url} alt="選択中の人物写真"/>
-              : <span className="fp-profile-photo-empty" aria-hidden="true">写真</span>}
-            </span>
-            <div className="fp-profile-photo-actions">
-              <button type="button" className="fp-portrait-action" disabled={busy || !person?.portrait_storage_path}
-                onClick={adjustPortrait}>位置などを調整</button>
-              <label className="fp-portrait-action fp-portrait-choose">写真を選ぶ
-                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
-                  onChange={event => {
-                    const file = event.target.files?.[0] || null;
-                    event.target.value = '';
-                    if (!file) return;
-                    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) {
-                      setError('JPEG・PNG・WebPの画像（20MB以下）を選んでください');
-                      return;
-                    }
-                    setError(''); setPortraitCandidateIsNew(true); setPortraitCandidate(file);
-                  }}/>
-              </label>
-            </div>
-          </div>
-          <small>JPEG・PNG・WebP（20MB以下）。丸のガイドで位置と大きさを調整できます。</small>
-        </div>
+        <FamilyPortraitField url={person?.portrait_url} busy={busy} canAdjust={Boolean(person?.portrait_storage_path)}
+          onAdjust={adjustPortrait} onError={setError} onChoose={file => { setPortraitCandidateIsNew(true); setPortraitCandidate(file); }}/>
         {portraitCandidate && <PortraitCropEditor file={portraitCandidate}
           onCancel={() => setPortraitCandidate(null)} onConfirm={savePortrait}/>}
         <FamilyProfileFields value={profile || emptyPersonDraft()} onChange={editProfileFields} people={people}
