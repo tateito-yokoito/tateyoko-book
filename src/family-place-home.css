@@ -36,3 +36,37 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+.fp-home-header { height: 53px; }
+.fp-home-brand { font-size: 19px; }
+.fp-home-brand img { width: 26px; height: 26px; }
+.fp-home-header-icons button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.fp-home-hero { height: clamp(74px, 22vw, 102px); display: grid; align-items: center; border-radius: 12px; background-position: center 52%; }
+.fp-home-hero:before { background: linear-gradient(90deg,#fff7e6e8,#fff7e67a 50%,transparent 86%); }
+.fp-home-hero h1 { margin: 0 0 0 18px; font-size: clamp(17px, 5vw, 22px); text-align: left; }
+.fp-home-book-row { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 10px; margin: 0 0 6px; border: 1px solid #dce2cf; border-radius: 9px; background: #fffefa; color: #355324; text-decoration: none; font: inherit; cursor: pointer; }
+.fp-home-book-row > svg { width: 19px; flex: none; }
+.fp-home-book-row > svg:last-child { margin-left: auto; }
+.fp-home-book-row small { display: block; color: #53674b; }
+.fp-home-shortcuts { margin-top: 10px; }
+.fp-home-shortcuts > button { min-height: 55px; }
+.fp-home-shortcuts > button strong { font-size: clamp(12px,3.6vw,15px); }
+.fp-home-shortcuts > button:disabled { opacity: .55; cursor: default; }
+.fp-home-people-heading { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; }
+.fp-home-people-heading h2 { margin: 0; }
+.fp-home-people-heading button,.fp-home-people-tools button { display: inline-flex; align-items: center; gap: 3px; min-height: 44px; background: transparent; border: 0; color: #436331; cursor: pointer; padding: 0 5px; font: inherit; font-size: 13px; }
+.fp-home-people-heading svg { width: 16px; }
+.fp-home-people-tools { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.fp-home-group { margin-bottom: 8px; border: 1px solid #e4e1d3; border-radius: 9px; background: #fffefa; }
+.fp-home-group h3 { margin: 0; }
+.fp-home-group h3 button { display: flex; align-items: center; width: 100%; min-height: 45px; border: 0; padding: 5px 10px; gap: 8px; background: transparent; font: inherit; text-align: left; color: #33482c; cursor: pointer; }
+.fp-home-group h3 svg { width: 16px; flex: none; }
+.fp-home-group h3 button[aria-expanded=true] svg { transform: rotate(90deg); }
+.fp-home-group h3 span { margin-left: auto; color: #53674b; font-size: 13px; white-space: nowrap; }
+.fp-home-people-list { gap: 0; margin: 0 8px; }
+.fp-home-person { min-height: 48px; padding: 5px 4px; border: 0; border-top: 1px solid #efecdf; border-radius: 0; box-shadow: none; background: transparent; }
+.fp-home-person-copy strong { font-size: 15px; }
+.fp-home-avatar,.fp-home-avatar .family-avatar { width: 35px; height: 35px; min-width: 35px; min-height: 35px; }
+.fp-home-search { display: grid; gap: 4px; font-size: 13px; margin-bottom: 8px; }
+.fp-home-search input { min-height: 44px; border: 1px solid #cdd5c0; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 16px; background: #fffefa; color: inherit; }
+.fp-home-picker-label { margin: 0 0 8px; }

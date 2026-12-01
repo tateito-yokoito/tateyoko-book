@@ -11,7 +11,6 @@ function Review() {
   const [state, setState] = useState(params.get('state') || 'empty');
   const [notice, setNotice] = useState('');
   const people = state === 'empty' ? [] : [{ id: 'preview-person', display_name: '山田 太郎' }];
-  const storyCounts = state === 'stories' ? { 'preview-person': 2 } : {};
   return <div className={`fp-review-stage${capture ? ' is-capture' : ''}`}>
     {!capture && <div className="fp-review-controls">
       <strong>家族ホーム｜スマホ基準 390 × 844</strong>
@@ -20,7 +19,7 @@ function Review() {
       </select></label>
     </div>}
     <div className="fp-review-phone">
-      <FamilyHome people={people} storyCounts={storyCounts}
+      <FamilyHome people={people} selfId={people[0]?.id}
         onAddPerson={() => setNotice('実アプリでは、人物登録画面を開きます。')}
         onOpenPerson={() => setNotice('実アプリでは、この人物のページを開きます。')}/>
       <FamilyHomeNav onHome={() => setNotice('ホームを表示中です。')}

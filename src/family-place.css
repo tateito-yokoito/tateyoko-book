@@ -130,3 +130,7 @@
 .fp-group-profile-lock { display: flex; align-items: center; gap: .45rem; color: #485841; }
 .fp-group-profile-access .fp-group-profile-destination { display: flex; align-items: center; gap: .2rem; }
 .fp-group-profile-destination select { width: auto; max-width: 70%; min-height: 44px; padding: .25rem .5rem; }
+
+.fp-group-person-picker { display: grid; gap: .15rem; max-height: 16rem; overflow: auto; }
+.fp-group-person-picker label { display: flex; align-items: center; gap: .55rem; min-height: 40px; }
+.fp-group-person-picker input { width: 20px; min-height: auto; height: 20px; margin: 0; }

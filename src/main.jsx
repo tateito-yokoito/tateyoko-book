@@ -37,6 +37,8 @@ const BookUiReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./BookUiReview.jsx')) : null;
 const FamilyRingPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./FamilyRingPreview.jsx')) : null;
+const FamilyHomePreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./FamilyHomePreview.jsx')) : null;
 const FamilyTreeViewsPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./FamilyTreeViewsPreview.jsx')) : null;
 const FamilyPlaceApp = import.meta.env.DEV || import.meta.env.VITE_FAMILY_PLACE_ENABLED === 'true'
@@ -113,6 +115,9 @@ function PurchaseHandoffGate({ token }) {
 
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
+  if (FamilyHomePreview && ['small','large'].includes(params.get('family_home_preview'))) {
+    return <React.Suspense fallback={<p>家族ホームを準備しています…</p>}><FamilyHomePreview/></React.Suspense>;
+  }
   if (FamilyTreeViewsPreview && params.get('family_tree_views') === '1') {
     return <React.Suspense fallback={<p>家系図を準備しています…</p>}><FamilyTreeViewsPreview/></React.Suspense>;
   }

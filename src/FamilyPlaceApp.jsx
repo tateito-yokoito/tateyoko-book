@@ -83,7 +83,7 @@ function EventDateFields({ value, onChange }) {
   </fieldset>;
 }
 
-export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false }) {
+export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false, homePreview = false }) {
   const dataClient = publicDemo ? demo.client : supabaseClient;
   const treeReturnKey = treePreview ? 'tateyoko.familyTreePreview.return.v1'
     : publicDemo ? 'tateyoko.publicDemo.familyTreeReturn.v1'
@@ -127,12 +127,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [spouseEndReason, setSpouseEndReason] = useState(null);
   const [siblingParentIds, setSiblingParentIds] = useState([]);
   const [existingPersonId, setExistingPersonId] = useState('');
-  const [homeStoryCounts, setHomeStoryCounts] = useState({});
+  const [homeGroups, setHomeGroups] = useState([]);
+  const [homeBooks, setHomeBooks] = useState([]);
   const [selfId, setSelfId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [personEntry, setPersonEntry] = useState('home');
   const [bookEntry, setBookEntry] = useState('home');
-  const [screen, setScreen] = useState(treePreview || (publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  const [screen, setScreen] = useState(treePreview || (!homePreview && publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && entryParams.get('view') === 'tree') ? 'tree' : 'home');
   const [managementPerson,setManagementPerson] = useState('');
   const [profile, setProfile] = useState(null);
@@ -298,14 +299,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       if (url) portraitUrlsRef.current.set(path, url);
       return url;
     }));
-    const storyLists = await Promise.all(persons.map(item => familyPlaceStories(dataClient, item.id)));
-    const counts = Object.fromEntries(persons.map((item, index) => [item.id,
-      storyLists[index].filter(row => row.body || row.transcript_raw || row.media_count).length]));
     setFamilyId(id);
     setPeople(persons.map((item, index) => ({ ...item, portrait_url: portraits[index] })));
     setRelations(nextRelations);
     setRelationDecisions(nextDecisions);
-    setHomeStoryCounts(counts);
     setSelfId(links.data?.find(link => persons.some(item => item.id === link.person_id))?.person_id || null);
     if (!publicDemo && new URLSearchParams(window.location.search).get('return_trial') === '1'
       && links.data?.some(link => persons.some(item => item.id === link.person_id))) {
@@ -320,6 +317,42 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         `/app${window.location.search}${window.location.hash}`);
     }
   }, [publicDemo,dataClient]);
+  useEffect(() => {
+    if (!familyId || screen !== 'home') return;
+    let active = true;
+    if (publicDemo && !homePreview) return;
+    void dataClient.rpc('list_family_home_groups', { input_family: familyId }).then(({data,error}) => {
+      if (!active) return;
+      if (error) setHomeGroups([]);
+      else setHomeGroups(data || []);
+    });
+    if (!publicDemo) void (async () => {
+      const ids = new Set(people.map(item => item.id));
+      const [direct, supported] = await Promise.all([
+        dataClient.from('book_projects').select('id,subject_person_id,owner_user_id,access_status,status')
+          .eq('project_type','koebook').eq('family_id',familyId).eq('status','active').order('created_at',{ascending:false}),
+        dataClient.rpc('list_supported_story_projects'),
+      ]);
+      const candidates = new Map((direct.data || []).filter(book => ids.has(book.subject_person_id) && isActivePurchasedBook(book))
+        .map(book => [book.id,book]));
+      const extra = await Promise.all((supported.data || []).filter(role => ids.has(role.subject_person_id) &&
+        !candidates.has(role.book_project_id)).map(role => loadSupportedBookProductionProject(dataClient,role)));
+      for (const book of extra) if (isActivePurchasedBook(book)) candidates.set(book.id,book);
+      const producing = await Promise.all([...candidates.values()].map(async book => {
+        const [phase, journey] = await Promise.all([
+          getBookProductionPhase(dataClient,book.id).catch(() => null),dataClient.rpc('family_journey',{p:book.id}),
+        ]);
+        const allowed = journey.data?.project_id === book.id && (journey.data.can_produce || journey.data.role === 'subject');
+        const own = book.owner_user_id === user.id && book.subject_person_id === selfId;
+        return phase === 'producing' && (allowed || own) ? {
+          id:book.id, personId:book.subject_person_id, name:people.find(item => item.id === book.subject_person_id)?.display_name,
+        } : null;
+      }));
+      if (active) setHomeBooks(producing.filter(Boolean));
+    })().catch(() => { if (active) setHomeBooks([]); });
+    return () => { active = false; };
+  }, [dataClient, familyId, homePreview, people, publicDemo, screen, selfId, user?.id]);
+
   const loadPerson = useCallback(async personId => {
     const epoch = ++personLoadEpoch.current;
     setBooksStatus('loading');
@@ -618,7 +651,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     window.history.replaceState({},'',next);
     setProductionProjectId(id); setScreen('book-production');
   };
-  const resumeBook = async id => {
+  const resumeBook = async (id, subjectId = selectedId) => {
     // Open within the confirmed click, before the async access check, so
     // mobile browsers do not block the new tab after the request completes.
     const opened = window.open('', '_blank');
@@ -626,7 +659,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     opened.opener = null;
     try {
       const project = await loadBookProductionProject(dataClient,id);
-      if (project.subject_person_id !== selectedId || !isActivePurchasedBook(project))
+      if (project.subject_person_id !== subjectId || !isActivePurchasedBook(project))
         throw new Error('購入済みのBOOKを確認できませんでした');
       if (await getBookProductionPhase(dataClient,id) !== 'producing') {
         opened.location.replace(familyBookShelfHref(project.subject_person_id));
@@ -1332,8 +1365,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   if (!publicDemo && entryParams.get('family_change')) return <FamilyChangeReview client={dataClient}
     id={entryParams.get('family_change')} userId={user.id}/>;
   if (!familyId) return <main className="fp-app"><p>家族の場所を準備しています…</p>{error && <p role="alert">{error}</p>}</main>;
-  if (!selfId) return <main className="fp-app fp-onboarding"><section className="fp-section">
+  if (!selfId && screen === 'onboarding') return <main className="fp-app fp-onboarding"><section className="fp-section">
     <h1>あなたのことを教えてください</h1>
+    <button type="button" className="fp-outline" onClick={() => setScreen('home')}>ホームへ戻る</button>
     <p>家系図の最初の一人は、あなたです。</p>
     {error && <p className="fp-error" role="alert">{error}</p>}
     <form className="fp-form" onSubmit={finishOnboarding}>
@@ -1413,7 +1447,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         {people.some(p=>p.id===managementPerson) && <FamilyPersonDisposition key={managementPerson} client={dataClient} person={people.find(p=>p.id===managementPerson)}/>}
       </details>}
       {!publicDemo && <FamilyChangeInbox client={dataClient}/>}
-      {!publicDemo && <FamilySharingGroups key={familyId} client={dataClient} familyId={familyId} userId={user.id}/>}
+      {(!publicDemo || homePreview) && <div id="fp-sharing-groups"><FamilySharingGroups key={familyId} client={dataClient} familyId={familyId} userId={user.id} people={people}/></div>}
       <section className="fp-card fp-timeline-usage" aria-labelledby="fp-timeline-usage-title">
         <h2 id="fp-timeline-usage-title">保存容量</h2>
         <p className="fp-note">この家族の年表に自分が添付した写真・動画</p>
@@ -1434,8 +1468,15 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {screen === 'family-invitation' && <FamilyInvitation client={dataClient} familyId={familyId}
       initialPersonId={selectedId === selfId ? null : selectedId}
       kind={selectedId && selectedId !== selfId ? 'person' : 'family'}/>}
-    {screen === 'home' && <FamilyHome people={people} storyCounts={homeStoryCounts}
-      onAddPerson={canManageFamily ? () => startAddPerson() : null} onOpenPerson={openPerson} onTree={openTree}
+    {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={homeGroups.map(group => group.is_initial
+        ? { ...group, person_ids:[...new Set([selfId,...group.person_ids].filter(Boolean))] } : group)}
+      books={homeBooks} storageKey={`family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
+      onAddPerson={canManageFamily ? () => selfId ? startAddPerson() : setScreen('onboarding') : null}
+      onOpenPerson={(id,tab) => { openPerson(id); if (tab) setActiveTab(tab); }} onTree={openTree}
+      onManageGroups={!publicDemo || homePreview ? () => {
+        setScreen('settings'); requestAnimationFrame(() => document.getElementById('fp-sharing-groups')?.scrollIntoView());
+      } : null}
+      onResumeBook={book => resumeBook(book.id,book.personId).catch(() => setError('BOOKを開けませんでした。'))}
       onSettings={publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true' ? null : () => setScreen('settings')}
       onOpenBook={publicDemo || !canManageFamily ? null : () => openBookIntroduction('home')}
       sampleBookHref={publicDemo ? `/?voice=${SAMPLE_WEB_BOOK_ID}&demo_return=1` : null}
