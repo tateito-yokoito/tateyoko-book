@@ -2,7 +2,7 @@
 // BOOK project, answer, purchase, or question-progress row.
 export async function ensureFamilyPlace(client, user, label) {
   if (!user?.id) throw new Error('ログインしてください');
-  const { data, error } = await client.rpc('ensure_family_place_home', {
+  const { data, error } = await client.rpc('ensure_family_group_home', {
     input_family_name: label || null,
   });
   if (error || !data) throw error || new Error('家族の場所を開けませんでした');
@@ -10,9 +10,7 @@ export async function ensureFamilyPlace(client, user, label) {
 }
 
 export async function familyPlacePeople(client, familyId) {
-  const { data, error } = await client.from('persons')
-    .select('id,family_id,display_name,family_name,given_name,family_name_kana,given_name_kana,birth_year,birth_month,birth_day,birth_time,is_deceased,death_year,death_month,death_day,gender,notes,maiden_name,maiden_name_kana,portrait_storage_path,portrait_source_storage_path,created_at')
-    .eq('family_id', familyId).order('created_at');
+  const { data, error } = await client.rpc('read_family_tree_people',{input_family:familyId});
   if (error) throw error;
   return data || [];
 }

@@ -1,3 +1,6 @@
+import FamilyStoryAudience from './FamilyStoryAudience.jsx';
+import {FamilyChangeInbox,FamilyChangeReview} from './FamilyChangeReview.jsx';
+import FamilySharingGroups from './FamilySharingGroups.jsx';
 import { BirthDateFields, LifeDateFields, YearSelect } from './PersonDateFields.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
@@ -272,6 +275,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const id = selected?.id || await ensureFamilyPlace(dataClient, currentUser,
       currentUser.user_metadata?.display_name
         ? `${currentUser.user_metadata.display_name}さんの家族` : null);
+    if (selected?.can_manage && !publicDemo) {
+      const {error} = await dataClient.rpc('ensure_initial_family_group',{input_family:id});
+      if (error) throw error;
+    }
     const [persons, links, nextRelations, nextDecisions] = await Promise.all([
       familyPlacePeople(dataClient, id),
       dataClient.from('user_person_links').select('person_id')
@@ -1319,6 +1326,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   if (accessState !== 'allowed' || verifiedUserId !== user.id) return <main className="fp-app fp-access-message">
     <p>{accessState === 'error' ? '家族の場所を開けませんでした。' : '利用権限を確認しています…'}</p>
     {error && <p role="alert">{error}</p>}</main>;
+  if (!publicDemo && entryParams.get('family_change')) return <FamilyChangeReview client={dataClient}
+    id={entryParams.get('family_change')} userId={user.id}/>;
   if (!familyId) return <main className="fp-app"><p>家族の場所を準備しています…</p>{error && <p role="alert">{error}</p>}</main>;
   if (!selfId) return <main className="fp-app fp-onboarding"><section className="fp-section">
     <h1>あなたのことを教えてください</h1>
@@ -1395,6 +1404,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {error && <p className="fp-error" role="alert">{error}</p>}
     {screen === 'settings' && <section className="fp-section fp-form">
       <h1>設定</h1>
+      {!publicDemo && <FamilyChangeInbox client={dataClient}/>}
+      {!publicDemo && <FamilySharingGroups key={familyId} client={dataClient} familyId={familyId} userId={user.id}/>}
       <section className="fp-card fp-timeline-usage" aria-labelledby="fp-timeline-usage-title">
         <h2 id="fp-timeline-usage-title">保存容量</h2>
         <p className="fp-note">この家族の年表に自分が添付した写真・動画</p>
@@ -1588,7 +1599,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       </form>}
       </>}
     </main>}
-    {screen === 'person' && person && <FamilyPersonPage person={person} stories={stories} bookStories={bookStories}
+    {screen === 'person' && person && <FamilyPersonPage onMemberRelativeAdded={!publicDemo && !canManageFamily ? () => window.location.reload() : null} person={person} stories={stories} bookStories={bookStories}
       ringStories={[
         ...stories.filter(row => Boolean(row.body || row.transcript_raw || row.media_count)).map(row => ({
           source:'free', id:row.id, theme:CHILDHOOD_TRIAL_QUESTIONS.some(q => q.id === row.question_key) ? '幼い頃' : '無料3問', question:row.question_text,
@@ -1682,8 +1693,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <p className="fp-overline">人生の語り　{activeStory.question_slot} / 3</p>
       <h1>{activeStory.question_text}</h1>
       <p className="fp-note">保存先：{person.display_name}さんの人物ページ
-        {activeStory.visibility === 'private' ? '・🔒自分だけ' : '・家族の場所'}</p>
-      {person.id === selfId && <label className="fp-visibility">この語りの公開範囲
+        {publicDemo && (activeStory.visibility === 'private' ? '・🔒自分だけ' : '・家族の場所')}</p>
+      {!publicDemo && <FamilyStoryAudience key={activeStory.id} client={dataClient} familyId={familyId} story={activeStory} canEdit={person.id===selfId} onLock={changeVisibility}/>}
+      {publicDemo && person.id === selfId && <label className="fp-visibility">この語りの公開範囲
         <select value={activeStory.visibility} disabled={saveState === 'saving'} onChange={event => changeVisibility(event.target.value)}>
           <option value="private">🔒自分だけ</option><option value="family">家族に共有</option>
         </select></label>}

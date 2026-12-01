@@ -193,7 +193,8 @@ function createDemoClient(store) {
       const before = clone(read());
       try {
         const state = read();
-        if (name === 'ensure_family_place_home') return { data:FAMILY_ID, error:null };
+        if (name === 'read_family_tree_people') return {data:state.people.filter(p=>p.family_id===args.input_family),error:null};
+        if (name === 'ensure_family_group_home') return { data:FAMILY_ID, error:null };
         if (name === 'list_family_place_person_books') return { data:[], error:null };
         if (name === 'family_timeline_media_usage') {
           const photos = state.timelinePhotos.filter(photo => photo.ready && photo.family_id === args.input_family_id

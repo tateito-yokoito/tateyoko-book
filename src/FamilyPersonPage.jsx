@@ -1,3 +1,5 @@
+import {FamilyChangeForm,FamilyMemberRelative} from './FamilyChangeReview.jsx';
+import FamilyPrivateNote from './FamilyPrivateNote.jsx';
 import React, { useEffect, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
@@ -46,7 +48,7 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
   </div>;
 }
 
-export default function FamilyPersonPage({ person, stories = [], bookStories = [], books = [], booksStatus = 'ready',
+export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], booksStatus = 'ready',
   memories = [], onAddMemory = null,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
@@ -109,6 +111,9 @@ export default function FamilyPersonPage({ person, stories = [], bookStories = [
       </div>
       {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="本人情報を見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
     </section>
+    {onMemberRelativeAdded && <FamilyMemberRelative key={person.id} client={supabaseClient} person={person} onAdded={onMemberRelativeAdded}/>}
+    {!publicDemo && supabaseClient && <FamilyChangeForm key={'change'+person.id} client={supabaseClient} person={person}/>}
+    {!publicDemo && supabaseClient && <FamilyPrivateNote key={person.id} client={supabaseClient} personId={person.id}/>}
     {onInvitePerson && <div className="fp-book-preview-entry">
       <button type="button" onClick={onInvitePerson}>本人を招待<ChevronRight aria-hidden="true"/></button>
     </div>}

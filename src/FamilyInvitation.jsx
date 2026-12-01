@@ -21,6 +21,8 @@ export function familyInvitationEntry({ personId, projectId, kind } = {}) {
 export default function FamilyInvitation({ client, familyId, projectId, initialPersonId, kind }) {
   const [options, setOptions] = useState(null);
   const [personId, setPersonId] = useState(initialPersonId || '');
+  const [groups,setGroups]=useState([]);
+  const [chosenGroups,setChosenGroups]=useState([]);
   const [family, setFamily] = useState(false);
   const [selected, setSelected] = useState({});
   const [showOther, setShowOther] = useState(kind === 'collaborator');
@@ -39,6 +41,9 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
       .then(result => {
         if (!active) return;
         setOptions(result);
+        inviteRpc(client,'list_family_sharing_groups',{input_family:result.family_id})
+          .then(rows=>{if(active) setGroups(rows.filter(g=>g.is_admin));})
+          .catch(cause=>{if(active) setError(cause.message);});
         if (kind === 'self' && projectId) {
           const book = result.books.find(item => item.id === projectId);
           if (book) {
@@ -63,7 +68,7 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
   const others = options?.books.filter(book => book.subject_person_id !== personId) || [];
   const choosePerson = id => {
     const next = options.people.find(item => item.id === id);
-    setPersonId(id);
+    setPersonId(id);setChosenGroups([]);
     setEmail('');
     setFamily(Boolean(next && options.family_manager && !next.family_joined && kind !== 'collaborator'));
     const ownBook = options.books.find(book => book.subject_person_id === id && !book.subject_joined);
@@ -88,7 +93,10 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
         input_person: personId, input_include_family: family,
         input_books: Object.entries(selected).map(([project_id, role]) => ({ project_id, role })),
       };
-      const issued = usesLineVerification
+      const issued = chosenGroups.length
+        ? await inviteRpc(client,'issue_family_group_invitation',{...input,input_email:person.linked?null:email,
+            input_line:Boolean(usesLineVerification),input_groups:chosenGroups})
+        : usesLineVerification
         ? await inviteRpc(client, 'issue_line_family_invitation', input)
         : await inviteRpc(client, 'issue_family_invitation', { ...input, input_email: person.linked ? null : email });
       const url = new URL('/?app=family_place&family_invite=1', location.origin);
@@ -127,9 +135,14 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
       {person && <>
         {(options.family_manager || person.family_joined) && <label className="fp-invite-choice">
           <input type="checkbox" checked={family || person.family_joined} disabled={person.family_joined}
-            onChange={event => setFamily(event.target.checked)}/>
-          家族アプリへの参加{person.family_joined && '（参加済み）'}
+            onChange={event => {setFamily(event.target.checked);if(!event.target.checked)setChosenGroups([]);}}/>
+          家系図への参加{person.family_joined && '（参加済み）'}
         </label>}
+        {(family || person.family_joined) && groups.map(group=><label className="fp-invite-choice" key={group.id}>
+          <input type="checkbox" checked={chosenGroups.includes(group.id)} onChange={e=>setChosenGroups(
+            e.target.checked?[...chosenGroups,group.id]:chosenGroups.filter(id=>id!==group.id))}/>
+          <span>家族グループ：{group.name}<small>このグループで既に共有している記録も閲覧できるようになります。</small></span>
+        </label>)}
         {own.map(book => <label key={book.id} className="fp-invite-choice">
           <input type="checkbox" checked={Boolean(selected[book.id]) || book.subject_joined} disabled={book.subject_joined}
             onChange={event => toggleBook(book.id, event.target.checked ? 'subject' : '')}/>
@@ -169,7 +182,7 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
           <input type="email" autoComplete="off" required value={email} onChange={event => setEmail(event.target.value)}/>
           <small>招待を受け取る方は、このアドレスでログインします。</small>
         </label>}
-        <button className="fp-primary" disabled={busy || (!family && !Object.keys(selected).length)}>
+        <button className="fp-primary" disabled={busy || (!family && !chosenGroups.length && !Object.keys(selected).length)}>
           {busy ? '作成しています…' : '招待リンクを作る'}</button>
       </>}
     </form>}
@@ -211,7 +224,7 @@ async function loadInvitation(client, token, lineVerification) {
     const status = await inviteRpc(client, 'line_family_invitation_status', { input_token: token });
     if (status.state !== 'verified') return { status };
   }
-  const invite = await inviteRpc(client, 'preview_family_invitation', { input_token: token });
+  const invite = await inviteRpc(client, 'preview_family_group_invitation', { input_token: token });
   return { invite };
 }
 
@@ -301,7 +314,8 @@ export function FamilyInvitationAcceptance({ client, token, lineVerification, on
     {invite && <>
       <p>{invite.person_name}さんとして、招待された内容を確認してください。</p>
       <ul>
-        {invite.include_family && <li>家族アプリへの参加</li>}
+        {invite.include_family && <li>家系図への参加</li>}
+        {invite.groups?.map(group=><li key={group}>家族グループ：{group}（このグループで既に共有されている記録を閲覧できます）</li>)}
         {typeof invite.start_join === 'boolean' && <li>
           {invite.start_join
             ? 'ご家族にBOOK制作を依頼し、ご自身の端末からも同じBOOKを制作する'

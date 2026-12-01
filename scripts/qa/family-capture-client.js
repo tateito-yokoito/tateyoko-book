@@ -102,7 +102,8 @@ const client = {
   from: table => new Query(table),
   rpc: async (name, args = {}) => {
     if (name === 'family_place_access_allowed') return { data: true, error: null };
-    if (name === 'ensure_family_place_home') return { data: FAMILY, error: null };
+    if (name === 'read_family_tree_people') return {data:state.persons.filter(p=>p.family_id===args.input_family),error:null};
+        if (name === 'ensure_family_group_home') return { data: FAMILY, error: null };
     if (name === 'list_family_place_person_books') return { data:
       sessionStorage.getItem('family_capture_completed') === '1' && args.input_person_id === FATHER
         ? [{ publication_id: '70000000-0000-4000-8000-000000000007', public_id: PUBLIC_ID,
