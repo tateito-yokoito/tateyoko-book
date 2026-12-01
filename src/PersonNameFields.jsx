@@ -43,9 +43,9 @@ export default function PersonNameFields({ value, onChange, people = [], firstRe
       onChange(current => current[key] === name ? { ...current, [kanaKey]:reading } : current);
     }).catch(() => {});
   };
-  const field = (label, key, autoComplete, required = false) => {
+  const field = (label, key, autoComplete) => {
     const nameField = Boolean(kanaFieldForName(key));
-    return <label>{label}<input maxLength={100} required={required} autoComplete={autoComplete}
+    return <label>{label}<input maxLength={100} autoComplete={autoComplete}
       value={value?.[key] || ''} onChange={event => {
         if (nameField) changeName(key,event.target.value);
         else { nextRevision(key); markAuto(key,false); onChange({ ...value, [key]:event.target.value }); }
@@ -72,12 +72,10 @@ export default function PersonNameFields({ value, onChange, people = [], firstRe
   const readingNote = <small className="fp-reading-note">※ふりがな候補は修正可能。</small>;
   return <>
     <div className="fp-name-fields">
-      {field(firstRegistration ? '姓（任意）' : '姓', 'family_name', 'family-name',
-        !firstRegistration && !value?.given_name?.trim())}
-      {field(firstRegistration ? '名' : '名', 'given_name', 'given-name',
-        firstRegistration || !value?.family_name?.trim())}
+      {field(firstRegistration ? '姓（任意）' : '姓', 'family_name', 'family-name')}
+      {field(firstRegistration ? '名（任意）' : '名', 'given_name', 'given-name')}
     </div>
-    {firstRegistration && <p className="fp-note fp-onboarding-name-note">名はニックネームでも大丈夫です。</p>}
+    {firstRegistration && <p className="fp-note fp-onboarding-name-note">名前はあとから入力できます。ニックネームも使えます。</p>}
     <div className="fp-name-group">
       <div className="fp-name-fields">
         {field('姓のふりがな', 'family_name_kana')}

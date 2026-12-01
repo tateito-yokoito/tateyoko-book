@@ -37,13 +37,16 @@ export async function familyPlaceVisibleBookProjects(client, personId) {
   return data || [];
 }
 
+export const UNNAMED_PERSON = '名前未登録';
+
 export function personNameParts(person) {
   if (person?.family_name || person?.given_name) return {
     family_name: person.family_name || '', given_name: person.given_name || '',
   };
   // Legacy records have only display_name. Preserve the complete name even
   // when it has no separator; never guess a split within Japanese text.
-  const parts = String(person?.display_name || '').trim().split(/[\s\u3000]+/);
+  const legacyName = person?.display_name === UNNAMED_PERSON ? '' : person?.display_name;
+  const parts = String(legacyName || '').trim().split(/[\s\u3000]+/);
   return parts.length > 1
     ? { family_name: parts.shift(), given_name: parts.join(' ') }
     : { family_name: parts[0] || '', given_name: '' };
@@ -81,7 +84,7 @@ function familyPlaceProfileFields(fields) {
     given_name: givenName || null,
     family_name_kana: fields.family_name_kana?.trim() || null,
     given_name_kana: fields.given_name_kana?.trim() || null,
-    display_name: [familyName,givenName].filter(Boolean).join(' '),
+    display_name: [familyName,givenName].filter(Boolean).join(' ') || UNNAMED_PERSON,
     birth_year: fields.birth_year ? Number(fields.birth_year) : null,
     birth_month: fields.birth_month ? Number(fields.birth_month) : null,
     birth_day: fields.birth_day ? Number(fields.birth_day) : null,

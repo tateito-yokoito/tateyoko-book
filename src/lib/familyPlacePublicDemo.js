@@ -1,4 +1,5 @@
 import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from './familyTreeDemoData.js';
+import { UNNAMED_PERSON } from './familyPlaceData.js';
 
 // Local data source for the public, unauthenticated family-tree experience.
 // It implements only the Supabase operations used by the shared family UI.
@@ -209,9 +210,8 @@ function createDemoClient(store) {
         if (args.input_is_self) return { data:'self', error:null };
         const family_name = args.input_family_name || null;
         const given_name = args.input_given_name || null;
-        if (!family_name && !given_name) throw new Error('名前を入力してください');
         const person = { id:uid(), family_id:FAMILY_ID, family_name, given_name,
-          display_name:[family_name,given_name].filter(Boolean).join(' '),
+          display_name:[family_name,given_name].filter(Boolean).join(' ') || UNNAMED_PERSON,
           family_name_kana:args.input_family_name_kana || null,
           given_name_kana:args.input_given_name_kana || null,
           maiden_name:args.input_maiden_name || null, maiden_name_kana:args.input_maiden_name_kana || null,

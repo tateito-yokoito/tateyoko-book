@@ -4,7 +4,8 @@ import { webcrypto } from 'node:crypto';
 import { createPublicFamilyDemo, publicDemoClient as client, publicDemoUser, resetPublicDemo,
   publicDemoMemories, savePublicDemoMemory } from '../../src/lib/familyPlacePublicDemo.js';
 import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
-import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations,
+import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations, personNameParts,
+  uploadFamilyPlacePortrait, downloadFamilyPlacePortrait,
   saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, updateFamilyPlaceSpouseEndReason,
   updateFamilyPlacePerson, familyPlaceTimeline, saveFamilyPlaceFact, getOrCreateFamilyPlaceStory,
   saveFamilyPlaceStory, familyPlaceStories, addFamilyPlaceMedia, familyPlaceMedia,
@@ -134,6 +135,40 @@ test('public demo uses the production person and relation operations with local 
   resetPublicDemo();
   assert.equal((await familyPlaceStories(client,'self')).length,0);
   assert.equal(publicDemoMemories('self').length,0);
+});
+
+test('a new relative can be saved with a portrait before any name or dates', async () => {
+  const preview = createPublicFamilyDemo(extendedPublicFamilyDemoTree,'test.unnamed-relative');
+  const client = preview.client;
+  const draft = { family_name:'',given_name:'' };
+  const id = await addFamilyPlacePerson(client,'demo-family',draft,false,'self','child');
+  const reload = async () => (await familyPlacePeople(
+    createPublicFamilyDemo(extendedPublicFamilyDemoTree,'test.unnamed-relative').client,'demo-family'
+  )).find(person => person.id === id);
+  assert.deepEqual(personNameParts(await reload()),draft);
+  assert.equal((await reload()).display_name,'名前未登録');
+  assert.ok((await familyPlaceRelations(client,'demo-family')).some(row =>
+    row.person_a_id === 'self' && row.person_b_id === id && row.relation_type === 'parent_child'));
+
+  const photo = new File(['synthetic portrait'],'portrait.png',{ type:'image/png' });
+  const path = await uploadFamilyPlacePortrait(client,publicDemoUser.id,id,photo);
+  await updateFamilyPlacePerson(client,id,null,path);
+  const partial = { ...draft, given_name_kana:'はる', birth_month:4, birth_day:28, notes:'人物紹介' };
+  await updateFamilyPlacePerson(client,id,partial,undefined,undefined,draft);
+  const person = await reload();
+  assert.deepEqual(personNameParts(person),draft);
+  assert.equal(person.portrait_storage_path,path);
+  assert.equal(await (await downloadFamilyPlacePortrait(client,path)).text(),'synthetic portrait');
+  assert.deepEqual([person.birth_year,person.birth_month,person.birth_day],[null,4,28]);
+  assert.equal(person.given_name_kana,'はる');
+  assert.equal(person.notes,'人物紹介');
+
+  const named = { ...partial, given_name:'はる' };
+  await updateFamilyPlacePerson(client,id,named,undefined,undefined,partial);
+  assert.equal((await reload()).display_name,'はる');
+  await updateFamilyPlacePerson(client,id,partial,undefined,undefined,named);
+  assert.deepEqual(personNameParts(await reload()),draft);
+  assert.equal((await reload()).portrait_storage_path,path);
 });
 
 test('siblings use only their selected parent links and a repeated save adds no duplicate', async () => {

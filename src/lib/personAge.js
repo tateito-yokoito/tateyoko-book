@@ -28,14 +28,14 @@ function isCalendarDate({ year, month, day }) {
 }
 
 export function personDateCaption(person, prefix, style = 'compact') {
-  const parts = dateParts(person, prefix);
-  const { year } = parts;
-  if (!Number.isInteger(year) || year < 1 || year > 9999) return '';
+  const parts = dateParts(person,prefix);
+  const year = Number.isInteger(parts.year) && parts.year >= 1 && parts.year <= 9999 ? parts.year : null;
   const month = Number.isInteger(parts.month) && parts.month >= 1 && parts.month <= 12 ? parts.month : null;
-  const day = isCalendarDate(parts) ? parts.day : null;
-  return month && style === 'compact'
+  const day = Number.isInteger(parts.day) && parts.day >= 1 && parts.day <= 31
+    && (!month || isCalendarDate({ year:year || 2000,month,day:parts.day })) ? parts.day : null;
+  return year && month && style === 'compact'
     ? [year, month, day].filter(part => part !== null).join('.')
-    : `${year}年${month ? `${month}月` : ''}${day ? `${day}日` : ''}`;
+    : `${year ? `${year}年` : ''}${month ? `${month}月` : ''}${day ? `${day}日` : ''}`;
 }
 
 export function yearWithEra(year, month = 0, day = 0) {
@@ -46,8 +46,8 @@ export function yearWithEra(year, month = 0, day = 0) {
 // Partial dates can cover two eras. Use the first and last possible days.
 export function japaneseYearLabels(year, month = 0, day = 0) {
   const first = japaneseEra.format(calendarDate(year, month || 1, day || 1));
-  if (day) return [first];
-  const last = japaneseEra.format(calendarDate(year, (month || 12) + 1, 0));
+  if (day && month) return [first];
+  const last = japaneseEra.format(day ? calendarDate(year,12,day) : calendarDate(year,(month || 12)+1,0));
   return first === last ? [first] : [first,last];
 }
 
@@ -67,7 +67,7 @@ function ageAtDate(birth, asOf) {
 }
 
 export function isPersonDeceased(person) {
-  return person?.is_deceased === true || Boolean(person?.death_year);
+  return person?.is_deceased === true || Boolean(person?.death_year || person?.death_month || person?.death_day);
 }
 
 export function currentPersonAge(person, now = new Date()) {

@@ -208,7 +208,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
   const addingFamily = screen === 'add-person';
   const editingProfile = screen === 'profile' || addingFamily;
-  const hasProfileName = Boolean(profile?.family_name.trim() || profile?.given_name.trim());
   const relationshipSuggestions = familyRelationSuggestions(people,relations,relationDecisions);
 
   useLayoutEffect(() => {
@@ -749,7 +748,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   };
   const finishOnboarding = async event => {
     event.preventDefault();
-    if (!familyId || !onboarding.given_name.trim() || busy) return;
+    if (!familyId || busy) return;
     setBusy(true); setError('');
     try {
       // The existing self-person RPC locks by account and returns the existing
@@ -771,7 +770,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         .from('profiles').select('display_name,name,family_name,given_name')
         .eq('id', user.id).maybeSingle();
       if (profileError) throw profileError;
-      if (accountProfile && !accountProfile.family_name && !accountProfile.given_name
+      if (onboarding.given_name.trim() && accountProfile && !accountProfile.family_name && !accountProfile.given_name
         && ['','あなた'].includes(accountProfile.display_name || '')
         && ['','あなた'].includes(accountProfile.name || '')) {
         const fullName = [onboarding.family_name.trim(),onboarding.given_name.trim()]
@@ -844,23 +843,19 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     } catch (cause) { setError(cause.message || '写真を読み込めませんでした'); }
     finally { setBusy(false); }
   };
-  const persistProfile = () => {
+  const persistProfile = (createIfBlank = false) => {
     clearTimeout(profileSaveTimer.current);
     if (profileSaveOperation.current) return profileSaveOperation.current;
     const link = addingFamily ? newProfileLink.current : null;
     const hasSpouseChange = () => link?.relation === 'spouse' && link.spouseEndReason !== link.savedSpouseEndReason;
     if (profileDraft.current === savedProfile.current && !newProfileNeedsReload.current
-      && (!profilePersonId.current || !hasSpouseChange()))
+      && !hasSpouseChange() && !(link && createIfBlank && !profilePersonId.current))
       return Promise.resolve(true);
     // Only one write at a time. Edits made during a write are saved next.
     const operation = (async () => {
       setProfileSaveStatus('saving');
       if (!profilePersonId.current) {
         const fields = profileDraft.current;
-        if (!fields.family_name.trim() && !fields.given_name.trim()) {
-          setProfileSaveStatus('invalid');
-          return false;
-        }
         const { anchorId, relation, isSelf, siblingParents, spouseEndReason: endReason } = link;
         const sibling = relation === 'sibling';
         if (sibling && !siblingParents.length) {
@@ -888,10 +883,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }
       while (profileDraft.current !== savedProfile.current) {
         const fields = profileDraft.current;
-        if (!fields.family_name.trim() && !fields.given_name.trim()) {
-          setProfileSaveStatus('invalid');
-          return false;
-        }
         const patch = await updateFamilyPlacePerson(dataClient, personId, fields,
           undefined, undefined, savedProfile.current);
         setPeople(previous => previous.map(item => item.id === personId ? { ...item, ...patch } : item));
@@ -930,10 +921,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (!canDiscardFactAttachments()) return;
     const noSiblingParents = newProfileLink.current?.relation === 'sibling'
       && !newProfileLink.current.siblingParents.length;
-    if (addingFamily && !profilePersonId.current && !profileSaveOperation.current
-      && (!hasProfileName || noSiblingParents)) {
-      const message = noSiblingParents ? '共通の親が未選択のため、入力内容は保存されません。戻りますか？'
-        : '姓名が未入力のため、入力内容は保存されません。戻りますか？';
+    if (addingFamily && !profilePersonId.current && !profileSaveOperation.current && noSiblingParents) {
+      const message = '共通の親が未選択のため、入力内容は保存されません。戻りますか？';
       if (profileDraft.current !== savedProfile.current &&
         !window.confirm(message)) return;
       clearTimeout(profileSaveTimer.current);
@@ -946,7 +935,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const uploadedPaths = [];
     let committed = false;
     try {
-      if (!await persistProfile() || !profilePersonId.current) throw new Error('本人情報が未保存です');
+      if (!await persistProfile(true) || !profilePersonId.current) throw new Error('本人情報が未保存です');
       const personId = profilePersonId.current;
       let sourcePath = person?.portrait_source_storage_path || person?.portrait_storage_path || null;
       if (portraitCandidateIsNew) {
@@ -1344,7 +1333,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         placeholder="例：岩手県奥州市" onChange={event => setBirthPlace(event.target.value)}/></label>
 
       <p className="fp-note">あとからいつでも追加・変更できます。</p>
-      <button className="fp-primary" disabled={busy || !onboarding.given_name.trim()}>
+      <button className="fp-primary" disabled={busy}>
         {busy ? '登録しています…' : '家族の物語をはじめる →'}</button>
     </form>
   </section></main>;
@@ -1457,12 +1446,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           <span role="status">
             {['idle', 'saved'].includes(profileSaveStatus) && <Check aria-hidden="true"/>}
             {{
-              idle: addingFamily && !profilePersonId.current ? '姓か名を入力すると自動保存されます' : '変更は自動保存されます',
+              idle: addingFamily && !profilePersonId.current ? '空欄のままでも追加できます' : '変更は自動保存されます',
               pending: '保存中…', saving: '保存中…', saved: '保存しました',
-              invalid: '姓または名を入力してください', failed: '保存できませんでした',
+              failed: '保存できませんでした',
             }[profileSaveStatus]}
           </span>
-          {profileSaveStatus === 'failed' && <button type="button" onClick={persistProfile}>再試行</button>}
+          {profileSaveStatus === 'failed' && <button type="button" onClick={() => persistProfile(true)}>再試行</button>}
         </div>}
       </header>
       {addingFamily && <div className="fp-form">
@@ -1476,10 +1465,15 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             newProfileLink.current.spouseEndReason = null;
             setSiblingParentIds([]);
             newProfileLink.current.siblingParents = [];
-            if (relation === 'father' || relation === 'mother') editProfileFields(current => ({
-              ...current, gender: relation === 'father' ? 'male' : 'female',
-            }));
-            else if (hasProfileName && relation !== 'sibling') scheduleProfileSave();
+            if (relation === 'father' || relation === 'mother') {
+              const gender = relation === 'father' ? 'male' : 'female';
+              const next = { ...profileDraft.current, gender };
+              if (profileDraft.current === savedProfile.current) {
+                profileDraft.current = next;
+                savedProfile.current = next;
+                setProfile(next);
+              } else editProfileFields(next);
+            } else if (profileDraft.current !== savedProfile.current && relation !== 'sibling') scheduleProfileSave();
           }}>
           <option value="">その他・未設定</option><option value="father">父</option>
           <option value="mother">母</option><option value="spouse">配偶者</option>
@@ -1492,10 +1486,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           onChange={reason => {
             setSpouseEndReason(reason);
             newProfileLink.current.spouseEndReason = reason;
-            if (hasProfileName || profilePersonId.current) {
-              setProfileSaveStatus('pending');
-              scheduleProfileSave();
-            }
+            setProfileSaveStatus('pending');
+            scheduleProfileSave();
           }}/>}
         {addingSibling && (siblingParents.length ? <fieldset className="fp-sibling-parents"
           disabled={Boolean(profilePersonId.current) || profileSaveStatus === 'saving'}>
@@ -1505,7 +1497,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
               const ids = event.target.checked ? [...siblingParentIds,parent.id] : siblingParentIds.filter(id => id !== parent.id);
               setSiblingParentIds(ids);
               newProfileLink.current.siblingParents = ids;
-              if (hasProfileName) scheduleProfileSave();
+              if (ids.length && profileDraft.current !== savedProfile.current) scheduleProfileSave();
             }}/>{parent.display_name}
           </label>)}
         </fieldset> : <>
@@ -1519,9 +1511,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             <option value="">名前を選ぶ</option>
             {unlinkedPeople.map(item => <option value={item.id} key={item.id}>{item.display_name}</option>)}
           </select></label>
-          <button type="button" disabled={busy || hasProfileName || Boolean(profileSaveOperation.current) || !existingPersonId || !newPersonRelation}
+          <button type="button" disabled={busy || profileDraft.current !== savedProfile.current || Boolean(profileSaveOperation.current) || !existingPersonId || !newPersonRelation}
             onClick={() => linkExisting(existingPersonId)}>選んだ家族を家系図に結ぶ</button>
         </div>}
+        {canEnterFamilyProfile && !profilePersonId.current && <button type="button" className="fp-outline"
+          disabled={busy || profileSaveStatus === 'saving'}
+          onClick={() => { if (!composingProfile.current) void persistProfile(true); }}>家系図に追加する</button>}
       </div>}
       {canEnterFamilyProfile && <form className="fp-form" onSubmit={event => { event.preventDefault(); if (!composingProfile.current) void persistProfile(); }}
         onCompositionStart={() => { composingProfile.current = true; clearTimeout(profileSaveTimer.current); }}
@@ -1537,7 +1532,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
               <button type="button" className="fp-portrait-action" disabled={busy || !person?.portrait_storage_path}
                 onClick={adjustPortrait}>位置などを調整</button>
               <label className="fp-portrait-action fp-portrait-choose">写真を選ぶ
-                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || (addingFamily && !hasProfileName)}
+                <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
                   onChange={event => {
                     const file = event.target.files?.[0] || null;
                     event.target.value = '';
@@ -1551,13 +1546,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
               </label>
             </div>
           </div>
-          <small>{addingFamily && !hasProfileName ? '姓か名を入力すると写真を登録できます。'
-            : 'JPEG・PNG・WebP（20MB以下）。丸のガイドで位置と大きさを調整できます。'}</small>
+          <small>JPEG・PNG・WebP（20MB以下）。丸のガイドで位置と大きさを調整できます。</small>
         </div>
         {portraitCandidate && <PortraitCropEditor file={portraitCandidate}
           onCancel={() => setPortraitCandidate(null)} onConfirm={savePortrait}/>}
         <PersonNameFields value={profile} onChange={editProfileFields} people={people}/>
-        <PersonGenderField value={profile?.gender} disabled={addingFamily && ['father','mother'].includes(newPersonRelation)} onChange={gender => editProfileFields({ ...profile, gender })}/>
+        <PersonGenderField value={profile?.gender} onChange={gender => editProfileFields({ ...profile, gender })}/>
         <LifeDateFields value={profile || emptyPersonDraft()} onChange={editProfileFields}/>
         <label>人物紹介（任意）<textarea value={profile?.notes || ''}
           onChange={event => editProfileFields({ ...profile, notes: event.target.value })}/></label>

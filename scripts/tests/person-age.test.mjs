@@ -30,6 +30,11 @@ test('tree captions display only registered date parts and certain ages', () => 
     { birth:'1998.6', death:'', age:'', status:'' });
   assert.deepEqual(personLifeCaption({ death_year: 2021 }, today),
     { birth:'', death:'2021年', age:'', status:'' });
+  assert.deepEqual(personLifeCaption({ ...living, death_month:6, death_day:12 }, today),
+    { birth:'1983.4.28', death:'6月12日', age:'', status:'' });
+  assert.deepEqual(personLifeCaption({ birth_month:2, birth_day:29, death_day:8 }, today),
+    { birth:'2月29日', death:'8日', age:'', status:'' });
+  assert.equal(personDateCaption({ birth_year:1998, birth_day:11 },'birth'),'1998年11日');
   assert.deepEqual(personLifeCaption({}, today), { birth:'', death:'', age:'', status:'' });
 });
 

@@ -14,6 +14,7 @@ export function YearSelect({ value, onChange, allowFuture = false }) {
 const digits = (text, length) => text.normalize('NFKC').replace(/\D/g, '').slice(0, length);
 const inEra = (era, year, month, day) => !era ||
   japaneseYearLabels(year, month, day).some(label => label.startsWith(era));
+const lastDay = (year, month) => month ? new Date(year || 2000,month,0).getDate() : 31;
 
 function PartialDateFields({ label, prefix, value, onChange }) {
   const yearKey = `${prefix}_year`;
@@ -31,22 +32,23 @@ function PartialDateFields({ label, prefix, value, onChange }) {
   const [eraEdited, setEraEdited] = useState(false);
 
   const convertedYear = useEra ? yearFromJapaneseEra(eraName, Number(eraDigits), latestYear) : null;
-  const shownYear = useEra ? (eraEdited ? convertedYear : year) : westernDraft === null ? year : null;
+  const shownYear = useEra && eraEdited && convertedYear ? convertedYear : year;
   const selectedEra = useEra && convertedYear === shownYear ? eraName : '';
-  const shownMonth = shownYear && shownYear === year && inEra(selectedEra,year,month) ? month : 0;
-  const shownDay = shownMonth && inEra(selectedEra,year,month,day) ? day : 0;
-  const months = shownYear ? Array.from({length:12},(_,index) => index+1)
-    .filter(part => inEra(selectedEra,shownYear,part)) : [];
-  const days = shownMonth ? Array.from({length:new Date(shownYear,shownMonth,0).getDate()},(_,index) => index+1)
-    .filter(part => inEra(selectedEra,shownYear,shownMonth,part)) : [];
+  const shownMonth = inEra(selectedEra,shownYear,month) ? month : 0;
+  const shownDay = day <= lastDay(shownYear,shownMonth) && inEra(selectedEra,shownYear,shownMonth,day) ? day : 0;
+  const months = Array.from({length:12},(_,index) => index+1).filter(part => inEra(selectedEra,shownYear,part));
+  const days = Array.from({length:lastDay(shownYear,shownMonth)},(_,index) => index+1)
+    .filter(part => inEra(selectedEra,shownYear,shownMonth,part));
 
-  const saveYear = next => {
-    if (next === year && month === shownMonth && day === shownDay) return;
+  const saveYear = (next,era = '') => {
+    const nextMonth = inEra(era,next,month) ? month : 0;
+    const keepDay = day <= lastDay(next,nextMonth) && inEra(era,next,nextMonth,day);
+    if (next === year && nextMonth === month && (keepDay || !day)) return;
     onChange({
       ...value,
       [yearKey]: next ? String(next) : '',
-      [monthKey]: next === year && shownMonth ? value[monthKey] : '',
-      [dayKey]: next === year && shownDay ? value[dayKey] : '',
+      [monthKey]: nextMonth ? value[monthKey] : '',
+      [dayKey]: keepDay ? value[dayKey] : '',
     });
   };
   const editWesternYear = text => {
@@ -54,8 +56,7 @@ function PartialDateFields({ label, prefix, value, onChange }) {
     const candidate = Number(next);
     if (next.length === 4 && candidate >= 1800 && candidate <= latestYear) {
       setWesternDraft(null);
-      // Entering the same year preserves the registered month and day.
-      if (candidate !== year) onChange({ ...value,[yearKey]:next,[monthKey]:'',[dayKey]:'' });
+      saveYear(candidate);
     } else {
       setWesternDraft(next);
     }
@@ -65,7 +66,7 @@ function PartialDateFields({ label, prefix, value, onChange }) {
       saveYear(0);
       setWesternDraft(null);
     } else if (useEra && eraEdited && (convertedYear || eraDigits === '')) {
-      saveYear(convertedYear || 0);
+      saveYear(convertedYear || 0,convertedYear ? eraName : '');
       setEraEdited(false);
     }
   };
@@ -87,14 +88,15 @@ function PartialDateFields({ label, prefix, value, onChange }) {
     setUseEra(!useEra);
   };
   const changeMonth = next => {
-    onChange({ ...value,[yearKey]:String(shownYear),[monthKey]:next,[dayKey]:'' });
+    const keepDay = day <= lastDay(shownYear,Number(next)) && inEra(selectedEra,shownYear,Number(next),day);
+    onChange({ ...value,[monthKey]:next,[dayKey]:keepDay ? value[dayKey] : '' });
     if (useEra) setEraEdited(false);
   };
   const yearError = useEra
     ? eraEdited && eraDigits && !convertedYear ? '元号と年を確認してください。' : ''
     : westernDraft?.length === 4 ? `1800年から${latestYear}年まで入力できます。` : '';
-  const yearHint = useEra ? '元年は 1 を入力' : westernDraft ? '西暦4桁を入力' : '年だけでも登録できます。';
-  const equivalent = selectedEra && shownYear
+  const yearHint = useEra ? '元年は 1 を入力' : westernDraft ? '西暦4桁を入力' : '分かる項目だけ入力できます。';
+  const equivalent = westernDraft !== null ? '' : selectedEra && shownYear
     ? `${shownYear}年/${selectedEra}${Number(eraDigits) === 1 ? '元' : Number(eraDigits)}年`
     : yearWithEra(shownYear,shownMonth,shownDay);
 
@@ -119,10 +121,10 @@ function PartialDateFields({ label, prefix, value, onChange }) {
       </div> : <label>西暦の年<input type="text" inputMode="numeric" autoComplete="off" placeholder="例 1954"
         value={westernDraft ?? (year || '')} aria-describedby={feedbackId} aria-invalid={Boolean(yearError)}
         onChange={event => editWesternYear(event.target.value)} onBlur={finishYear} onKeyDown={onYearKey}/></label>}
-      <label>月<select value={shownMonth || ''} disabled={!shownYear} onChange={event => changeMonth(event.target.value)}>
+      <label>月<select value={shownMonth || ''} onChange={event => changeMonth(event.target.value)}>
         <option value="">未登録</option>{months.map(part => <option value={part} key={part}>{part}月</option>)}
       </select></label>
-      <label>日<select value={shownDay || ''} disabled={!shownMonth} onChange={event => onChange({
+      <label>日<select value={shownDay || ''} onChange={event => onChange({
         ...value,[dayKey]:event.target.value,
       })}><option value="">未登録</option>{days.map(part => <option value={part} key={part}>{part}日</option>)}</select></label>
     </div>
@@ -154,7 +156,8 @@ export function LifeDateFields({ value, onChange }) {
         onChange({ ...value, is_deceased: true });
         return;
       }
-      if (value.death_year && !window.confirm('「他界している」のチェックを外すと、登録した没年月日も削除されます。よろしいですか？')) return;
+      if ((value.death_year || value.death_month || value.death_day) &&
+        !window.confirm('「他界している」のチェックを外すと、登録した没年月日も削除されます。よろしいですか？')) return;
       onChange({ ...value, is_deceased: false, death_year: '', death_month: '', death_day: '' });
     }}/>他界している</label>
     {deceased && <PartialDateFields label="没年月日" prefix="death" value={value} onChange={onChange}/>}
