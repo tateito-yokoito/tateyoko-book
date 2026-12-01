@@ -123,6 +123,10 @@
 .fp-editor-fields .fp-profile-photo img {width:72px;height:72px;object-fit:cover;border-radius:50%}
 
 .fp-group-profile-details { border-top: 1px solid #e4e0d5; padding-top: .75rem; }
-.fp-group-profile-details summary { cursor: pointer; padding: .35rem 0; }
-.fp-group-profile-details summary small { color: #56634f; margin-inline-start: .4rem; }
-.fp-group-profile-details .fp-form { margin-top: .6rem; }
+.fp-group-profile-details summary { cursor: pointer; padding: .35rem 0; font-weight: 600; }
+.fp-group-profile-body { margin: .4rem 0 0 1rem; }
+.fp-group-profile-access { display: grid; gap: .2rem; margin-bottom: .35rem; }
+.fp-group-profile-access p { margin: 0; }
+.fp-group-profile-lock { display: flex; align-items: center; gap: .45rem; color: #485841; }
+.fp-group-profile-access .fp-group-profile-destination { display: flex; align-items: center; gap: .2rem; }
+.fp-group-profile-destination select { width: auto; max-width: 70%; min-height: 44px; padding: .25rem .5rem; }

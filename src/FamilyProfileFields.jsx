@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { LockKeyhole } from 'lucide-react';
 import PersonNameFields from './PersonNameFields.jsx';
 import PersonGenderField from './PersonGenderField.jsx';
 import { LifeDateFields } from './PersonDateFields.jsx';
@@ -38,6 +39,8 @@ export function FamilyGroupProfileDetails({ client, familyId, personId, canEdit,
   }, [open, demo, client, familyId, personId]);
 
   const editable = loaded && !demo && canEdit && groups.length > 0;
+  const canChooseGroup = editable && !saved;
+  const groupName = groups.find(item => item.id === group)?.name;
   const changed = Object.keys(fields).some(key => values[key].trim() !== (saved?.[key] || ''));
   async function save() {
     if (!editable || !group || !changed || busy) return;
@@ -63,21 +66,23 @@ export function FamilyGroupProfileDetails({ client, familyId, personId, canEdit,
     setLoaded(false);
     setOpen(event.currentTarget.open);
   }}>
-    <summary>詳細情報 <small>任意</small></summary>
-    <div className="fp-form">
-      <p className="fp-note">この情報は、共有先の家族グループに参加している人だけが見られます。</p>
+    <summary>詳細情報（任意）</summary>
+    <div className="fp-form fp-group-profile-body">
+      <div className="fp-group-profile-access">
+        <p className="fp-group-profile-lock"><LockKeyhole aria-hidden="true" size={16}/>家族グループ限定</p>
+        {canChooseGroup ? <label className="fp-group-profile-destination">
+          <span>共有先：</span>
+          <select aria-label="共有先" value={group} disabled={busy} onChange={event => setGroup(event.target.value)}>
+            <option value="">選んでください</option>
+            {groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label> : loaded && groupName && <p>共有先：{groupName}</p>}
+      </div>
       {demo ? <p className="fp-note">体験デモでは詳細情報を保存できません。</p> :
         !loaded && !error && <p role="status">読み込み中…</p>}
-      {loaded && editable && !saved && groups.length > 1 && <label>共有先の家族グループ
-        <select value={group} disabled={busy} onChange={event => setGroup(event.target.value)}>
-          <option value="">選んでください</option>
-          {groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>}
-      {loaded && group && <p className="fp-note">共有先　{groups.find(item => item.id === group)?.name}</p>}
       {loaded && !saved && !editable && <p className="fp-note">{canEdit ? '入力するには家族グループへの参加が必要です。' : '表示できる詳細情報はありません。'}</p>}
       {(demo || (loaded && (canEdit || saved))) && Object.entries(fields).map(([key, label]) =>
-        <label key={key}>{label}<textarea rows={2} maxLength={2000} value={values[key]} readOnly={!editable}
+        <label key={key}>{label}<textarea rows={2} maxLength={2000} placeholder="自由記入欄" value={values[key]} readOnly={!editable}
           disabled={busy} onChange={event => {
             setMessage('');
             setValues(current => ({ ...current, [key]: event.target.value }));
