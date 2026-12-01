@@ -16790,7 +16790,7 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   };
   if (!question) return <section><p>次の問いはありません。</p><button onClick={onList || onBack}>問いの一覧へ</button></section>;
   const answer = storyRows.find(row => row.id === question.answer_id);
-  const attachments = media[answer?.id] || [];
+  const attachments = (media[answer?.id] || []).filter(asset => asset.url);
   const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions,
     answers:answer ? [{question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
   return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
