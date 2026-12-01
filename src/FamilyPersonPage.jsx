@@ -1,4 +1,4 @@
-import {FamilyChangeForm,FamilyMemberRelative,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
+import {FamilyMemberRelative} from './FamilyChangeReview.jsx';
 import FamilyPrivateNote from './FamilyPrivateNote.jsx';
 import React, { useEffect, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
@@ -58,7 +58,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   accountBookStarted = null,
   trialSavedNotice = false,
   facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile, onOpenTree,
-  onOpenStory, onTryFreeTrial = null, onAddFact, onRetryBooks, supabaseClient, busy = false,
+  onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
   ringPreviewContent = null, ringStories = null, ringCanEdit = false,
   onSaveRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
@@ -109,11 +109,9 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           {deathDate ? `・${deathDate} 逝去` : ''}</p>}
         {person.notes && <p className="fp-person-bio">{person.notes}</p>}
       </div>
-      {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="本人情報を見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
+      {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="基本情報を見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
     </section>
     {onMemberRelativeAdded && <FamilyMemberRelative key={person.id} client={supabaseClient} person={person} onAdded={onMemberRelativeAdded}/>}
-    {!publicDemo && supabaseClient && <FamilyChangeForm key={'change'+person.id} client={supabaseClient} person={person}/>}
-    {!publicDemo && supabaseClient && <FamilyPersonDisposition key={'disposition'+person.id} client={supabaseClient} person={person}/>}
     {!publicDemo && supabaseClient && <FamilyPrivateNote key={person.id} client={supabaseClient} personId={person.id}/>}
     {onInvitePerson && <div className="fp-book-preview-entry">
       <button type="button" onClick={onInvitePerson}>本人を招待<ChevronRight aria-hidden="true"/></button>
@@ -239,7 +237,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         <article key={item.id} className="fp-person-event">
           <time>{item.year ? `${item.year}年${item.month ? item.month+'月' : ''}${item.day ? item.day+'日' : ''}` : '時期未登録'}
             {item.time && ` ${item.time}`}</time>
-          <strong>{item.label}</strong>{item.detail && <p>{item.detail}</p>}
+          <strong>{item.label}</strong>{onEditFact && !item.profileEvent && <button className="fp-event-photo-action" onClick={()=>onEditFact(item.id)}>編集</button>}{item.detail && <p>{item.detail}</p>}
           {item.photos.length > 0 && <details className="fp-event-gallery-details" onToggle={event => {
             const open = event.currentTarget.open;
             setExpandedPhotoEvents(previous => ({ ...previous, [item.id]: open }));
@@ -251,7 +249,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           {onSaveTimelinePhoto && <button type="button" className="fp-event-photo-action" onClick={() => setPhotoEventId(item.id)}>
             {item.photos.length ? '添付を管理する' : '写真・動画を添える'}</button>}
         </article>)}</div> : <div className="fp-person-story-empty">生まれた年や家族との出来事から、年表が育っていきます。<br/>思い出したことから少しずつ残せます。</div>}
-      {onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
+      {factEditor}
+      {!factEditor && onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
     {photoEvent && <FamilyEventPhotoEditor client={timelinePhotoClient} event={photoEvent} onSavePhoto={onSaveTimelinePhoto}
       onEditCaption={onEditTimelineCaption} onRemovePhoto={onRemoveTimelinePhoto} onClose={() => setPhotoEventId(null)}/>}

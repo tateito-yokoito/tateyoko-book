@@ -16,7 +16,7 @@ const inEra = (era, year, month, day) => !era ||
   japaneseYearLabels(year, month, day).some(label => label.startsWith(era));
 const lastDay = (year, month) => month ? new Date(year || 2000,month,0).getDate() : 31;
 
-function PartialDateFields({ label, prefix, value, onChange }) {
+export function PartialDateFields({ label, prefix, value, onChange, parts = "all" }) {
   const yearKey = `${prefix}_year`;
   const monthKey = `${prefix}_month`;
   const dayKey = `${prefix}_day`;
@@ -103,7 +103,7 @@ function PartialDateFields({ label, prefix, value, onChange }) {
   return <fieldset className="fp-birth-date">
     <legend>{label}</legend>
     <div className="fp-date">
-      {useEra ? <div className="fp-era-year">
+      {parts !== "details" && (useEra ? <div className="fp-era-year">
         <label>元号<select value={eraName} onChange={event => {
           setEraName(event.target.value);
           setEraDigits('');
@@ -120,22 +120,22 @@ function PartialDateFields({ label, prefix, value, onChange }) {
           }} onBlur={finishYear} onKeyDown={onYearKey}/></label>
       </div> : <label>西暦の年<input type="text" inputMode="numeric" autoComplete="off" placeholder="例 1954"
         value={westernDraft ?? (year || '')} aria-describedby={feedbackId} aria-invalid={Boolean(yearError)}
-        onChange={event => editWesternYear(event.target.value)} onBlur={finishYear} onKeyDown={onYearKey}/></label>}
-      <label>月<select value={shownMonth || ''} onChange={event => changeMonth(event.target.value)}>
+        onChange={event => editWesternYear(event.target.value)} onBlur={finishYear} onKeyDown={onYearKey}/></label>)}
+      {parts !== "year" && <><label>月<select value={shownMonth || ''} onChange={event => changeMonth(event.target.value)}>
         <option value="">未登録</option>{months.map(part => <option value={part} key={part}>{part}月</option>)}
       </select></label>
       <label>日<select value={shownDay || ''} onChange={event => onChange({
         ...value,[dayKey]:event.target.value,
-      })}><option value="">未登録</option>{days.map(part => <option value={part} key={part}>{part}日</option>)}</select></label>
+      })}><option value="">未登録</option>{days.map(part => <option value={part} key={part}>{part}日</option>)}</select></label></>}
     </div>
-    <div className="fp-date fp-date-year-controls">
+    {parts !== "details" && <div className="fp-date fp-date-year-controls">
       <button type="button" className="fp-date-calendar-toggle" onClick={switchCalendar}>
         {useEra ? '西暦で入力' : '和暦で入力'}
       </button>
       <span id={feedbackId} className={yearError ? 'fp-date-year-error' : 'fp-note'} aria-live="polite">
         {yearError || equivalent || yearHint}
       </span>
-    </div>
+    </div>}
   </fieldset>;
 }
 

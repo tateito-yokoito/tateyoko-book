@@ -29,7 +29,7 @@ export default function FamilyPrivateNote({ client,personId }) {
     } catch { setMessage('保存できませんでした。別の画面で変更していないか確認してください。'); }
     finally { setBusy(false); }
   }
-  return <details className="fp-card fp-form"><summary>自分用メモ 🔒</summary>
+  return <details className="fp-private-note fp-form"><summary>自分用メモ{saved && <span>{saved}</span>}</summary>
     <label>自分だけが読めるメモ<textarea value={body} maxLength={16000} disabled={!loaded || busy}
       onChange={e => {setBody(e.target.value);setMessage('');}}/></label>
     <button type="button" disabled={!loaded || busy || body===saved || (!saved && !body.trim())} onClick={save}>メモを保存</button>

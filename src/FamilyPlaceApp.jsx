@@ -1,5 +1,6 @@
+import FamilyProfileEditor from './FamilyProfileEditor.jsx';
 import FamilyStoryAudience from './FamilyStoryAudience.jsx';
-import {FamilyChangeInbox,FamilyChangeReview} from './FamilyChangeReview.jsx';
+import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
 import { BirthDateFields, LifeDateFields, YearSelect } from './PersonDateFields.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -132,6 +133,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [bookEntry, setBookEntry] = useState('home');
   const [screen, setScreen] = useState(treePreview || (publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && entryParams.get('view') === 'tree') ? 'tree' : 'home');
+  const [managementPerson,setManagementPerson] = useState('');
   const [profile, setProfile] = useState(null);
   const [profileReturnToTree, setProfileReturnToTree] = useState(false);
   const [profileSection, setProfileSection] = useState('profile');
@@ -1388,7 +1390,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <span>体験デモ・入力はこのブラウザ内だけ。今度は、あなたの家族で。</span>
       <a href="/login">無料で始める</a>
     </div>}
-    {screen !== 'home' && screen !== 'person' && screen !== 'tree' && screen !== 'book-preview' &&
+    {screen !== 'home' && screen !== 'person' && screen !== 'tree' && screen !== 'book-preview' && !(screen==='profile' && !publicDemo) &&
       <header className={`fp-header ${screen === 'profile' && profileReturnToTree ? 'fp-header-from-tree' : ''}`}>
       <button onClick={() => screen === 'story' ? leaveStory()
           : screen === 'profile' ? leaveProfile(profileReturnToTree ? returnToTree : () => setScreen('person'))
@@ -1404,6 +1406,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {error && <p className="fp-error" role="alert">{error}</p>}
     {screen === 'settings' && <section className="fp-section fp-form">
       <h1>設定</h1>
+      {!publicDemo && <details className="fp-card fp-form"><summary>家系図の管理</summary>
+        <label>対象の人物<select value={managementPerson} onChange={e=>setManagementPerson(e.target.value)}>
+          <option value="">人物を選ぶ</option>{people.map(p=><option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
+        {people.some(p=>p.id===managementPerson) && <FamilyPersonDisposition key={managementPerson} client={dataClient} person={people.find(p=>p.id===managementPerson)}/>}
+      </details>}
       {!publicDemo && <FamilyChangeInbox client={dataClient}/>}
       {!publicDemo && <FamilySharingGroups key={familyId} client={dataClient} familyId={familyId} userId={user.id}/>}
       <section className="fp-card fp-timeline-usage" aria-labelledby="fp-timeline-usage-title">
@@ -1436,7 +1443,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <p className="fp-section" role="status">BOOK制作への同意を受け付けました。</p>}
     {screen === 'tree' && <FamilyTree people={people} relations={relations} selfId={selfId}
       centerId={treeCenterId || selfId || people[0]?.id} onCenter={setTreeCenterId}
-      onAdd={canManageFamily && !treePreview ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily ? (id,section) => {
+      onAdd={canManageFamily && !treePreview ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily || (!publicDemo && !treePreview) ? (id,section) => {
         startProfile(people.find(item => item.id === id), true, section);
       } : null} onHome={goHome} initialView={treeViewRef.current.viewMode} initialZoom={treeViewRef.current.zoom}
       initialBranches={treeViewRef.current.branches} initialGutters={treeViewRef.current.gutters}
@@ -1450,9 +1457,18 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         treeViewRef.current.centerId = treeCenterId || selfId || people[0]?.id; }}
       suggestions={treePreview ? [] : relationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
-    {editingProfile && <main className="fp-section">
+    {screen==='profile' && !publicDemo && person && <FamilyProfileEditor key={person.id}
+      client={dataClient} person={person} userId={user.id} people={people}
+      onSaved={()=>loadHome(user)} onBack={profileReturnToTree ? returnToTree : ()=>setScreen('person')}>
+      {canManageFamily && (      <FamilyRelationshipEditor person={person} people={people} relations={relations}
+        sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}
+        suggestions={relationshipSuggestions} busy={busy}
+        onSave={(otherId,role,relationId,endReason) => saveRelationship(person.id,otherId,role,relationId,endReason)}
+        onRemove={unlinkRelation} onAnswer={answerRelationshipSuggestion}/>)}
+    </FamilyProfileEditor>}
+    {editingProfile && (addingFamily || publicDemo) && <main className="fp-section">
       <header className={`fp-profile-title-row${addingFamily ? ' fp-add-profile-title-row' : ''}`}>
-        <h1>{addingFamily ? '家族を登録' : '本人情報'}</h1>
+        <h1>{addingFamily ? '家族を登録' : '基本情報'}</h1>
         {canEnterFamilyProfile && <div className="fp-profile-save" data-status={profileSaveStatus}>
           <span role="status">
             {['idle', 'saved'].includes(profileSaveStatus) && <Check aria-hidden="true"/>}
@@ -1573,30 +1589,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         suggestions={relationshipSuggestions} busy={busy}
         onSave={(otherId,role,relationId,endReason) => saveRelationship(person.id,otherId,role,relationId,endReason)}
         onRemove={unlinkRelation} onAnswer={answerRelationshipSuggestion}/>
-      <h2>人生の出来事</h2>
-      {facts.map(item => <button className="fp-card fp-fact" key={item.id} disabled={busy} onClick={() => openFact(item)}>
-        {item.event_year || '年未登録'}　{item.label}　›</button>)}
-      <button className="fp-outline" disabled={busy} onClick={() => openFact()}>出来事を追加する</button>
-      {factDraft && <form className="fp-form fp-card fp-event-form" onSubmit={saveFact} ref={factForm}>
-        <fieldset className="fp-form fp-event-fields" disabled={busy}>
-        <legend>{factDraft.id ? '出来事を編集' : '出来事を登録'}</legend>
-        <label>種類<select value={factDraft.fact_type}
-          onChange={event => setFactDraft({...factDraft,fact_type:event.target.value})}>
-          <option value="education">学歴</option><option value="employment">職歴</option>
-          <option value="marriage">結婚</option><option value="residence">居住</option>
-          <option value="birth">誕生</option><option value="death">逝去</option>
-        </select></label>
-        <label>出来事<input required maxLength={120} value={factDraft.label}
-          onChange={event => setFactDraft({...factDraft,label:event.target.value})}/></label>
-        <EventDateFields value={factDraft} onChange={setFactDraft}/>
-        <label>補足（任意）<textarea value={factDraft.detail || ''}
-          onChange={event => setFactDraft({...factDraft,detail:event.target.value})}/></label>
-        <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
-          onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>
-        {factError && <p className="fp-error" role="alert">{factError}</p>}
-        <button className="fp-primary" disabled={busy}>{busy ? '保存中…' : '出来事を保存する'}</button>
-        </fieldset>
-      </form>}
+
       </>}
     </main>}
     {screen === 'person' && person && <FamilyPersonPage onMemberRelativeAdded={!publicDemo && !canManageFamily ? () => window.location.reload() : null} person={person} stories={stories} bookStories={bookStories}
@@ -1637,19 +1630,37 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
       onSaveTimelinePhoto={canManageFamily && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
-      onTabChange={tab => { setTrialSavedNotice(false); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
+      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setFactDraft(null); setTrialSavedNotice(false); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
       onOpenTree={() => openTreeAt(person.id)}
-      onProfile={canManageFamily ? () => startProfile() : null}
+      onProfile={canManageFamily || !publicDemo ? () => startProfile() : null}
       onInvitePerson={publicDemo || !canManageFamily || person.id === selfId ? null : () => setScreen('family-invitation')}
       onOpenBook={publicDemo || !canManageFamily ? null : openBookIntroduction}
       onTryFreeTrial={openFreeTrial}
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
-      onAddFact={canManageFamily ? () => {
-        startProfile(person, false, 'facts');
-        setFactDraft(emptyFactDraft());
-      } : null}/>}
+      onAddFact={canManageFamily ? () => openFact() : null}
+      onEditFact={canManageFamily ? id => openFact(facts.find(f=>f.id===id)) : null}
+      factEditor={factDraft && <form className="fp-form fp-card fp-event-form" onSubmit={saveFact} ref={factForm}>
+        <fieldset className="fp-form fp-event-fields" disabled={busy}>
+        <legend>{factDraft.id ? '出来事を編集' : '出来事を登録'}</legend>
+        <label>種類<select value={factDraft.fact_type}
+          onChange={event => setFactDraft({...factDraft,fact_type:event.target.value})}>
+          <option value="education">学歴</option><option value="employment">職歴</option>
+          <option value="marriage">結婚</option><option value="residence">居住</option>
+          <option value="birth">誕生</option><option value="death">逝去</option>
+        </select></label>
+        <label>出来事<input required maxLength={120} value={factDraft.label}
+          onChange={event => setFactDraft({...factDraft,label:event.target.value})}/></label>
+        <EventDateFields value={factDraft} onChange={setFactDraft}/>
+        <label>補足（任意）<textarea value={factDraft.detail || ''}
+          onChange={event => setFactDraft({...factDraft,detail:event.target.value})}/></label>
+        <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
+          onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>
+        {factError && <p className="fp-error" role="alert">{factError}</p>}
+        <button className="fp-primary" disabled={busy}>{busy ? '保存中…' : '出来事を保存する'}</button>
+        </fieldset>
+      </form>}/>}
     {screen === 'memory' && publicDemo && person && <main className="fp-section fp-memory-editor">
       <h1>{person.display_name}さんの思い出</h1>
       <p className="fp-note">写真と一緒に、この日のことを残しましょう。</p>
@@ -1725,7 +1736,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <PhotoCorrectionFlow open={photoOpen} awaitCompletion title="写真を添える"
         onClose={() => setPhotoOpen(false)} onComplete={addPhoto}/>
     </main>}
-    {screen === 'home' ? <FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/> : screen === 'person' || screen === 'tree' || screen === 'book-preview' ? null : <nav className="fp-bottom">
+    {screen === 'home' ? <FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/> : screen === 'person' || screen === 'tree' || screen === 'book-preview' || (screen==='profile' && !publicDemo) ? null : <nav className="fp-bottom">
       <button onClick={() => editingProfile ? leaveProfile(goHome) : goHome()}><Home/>ホーム</button>
       <button onClick={() => {
         const showStories = () => { setScreen('home'); setSelectedId(null); };

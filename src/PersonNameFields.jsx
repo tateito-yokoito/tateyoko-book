@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import { hasKanji, kanaFieldForName, normalizeKanaReading,
   knownFamilyReading, dictionaryNameReading } from './lib/nameReading.js';
 
-export default function PersonNameFields({ value, onChange, people = [], firstRegistration = false, showMaidenName = !firstRegistration }) {
+export default function PersonNameFields({ value, onChange, people = [], firstRegistration = false, showMaidenName = !firstRegistration, parts = "all" }) {
   const revisions = useRef({});
   useEffect(() => () => { revisions.current = {}; }, []);
   const nextRevision = key => (revisions.current[key] = Symbol(key));
@@ -29,12 +29,12 @@ export default function PersonNameFields({ value, onChange, people = [], firstRe
     const candidate = normalizeKanaReading(name) || known || observed;
     const editable = !value[kanaKey]?.trim() || autoFields.has(kanaKey);
     const next = { ...value, [key]:name };
-    if (editable) {
+    if (editable && parts !== "basic") {
       next[kanaKey] = candidate;
       markAuto(kanaKey, Boolean(candidate));
     }
     onChange(next);
-    if (!editable || known || !hasKanji(name)) return;
+    if (parts === "basic" || !editable || known || !hasKanji(name)) return;
     // Some keyboards report only a prefix before committing the whole kanji name.
     void dictionaryNameReading(key,name).then(reading => {
       if (!reading || revisions.current[kanaKey] !== revision) return;
@@ -71,19 +71,19 @@ export default function PersonNameFields({ value, onChange, people = [], firstRe
   };
   const readingNote = <small className="fp-reading-note">※ふりがな候補は修正可能。</small>;
   return <>
-    <div className="fp-name-fields">
+    {parts !== "details" && <div className="fp-name-fields">
       {field(firstRegistration ? '姓（任意）' : '姓', 'family_name', 'family-name')}
       {field(firstRegistration ? '名（任意）' : '名', 'given_name', 'given-name')}
-    </div>
+    </div>}
     {firstRegistration && <p className="fp-note fp-onboarding-name-note">名前はあとから入力できます。ニックネームも使えます。</p>}
-    <div className="fp-name-group">
+    {parts !== "basic" && <div className="fp-name-group">
       <div className="fp-name-fields">
         {field('姓のふりがな', 'family_name_kana')}
         {field('名のふりがな', 'given_name_kana')}
       </div>
       {(autoFields.has('family_name_kana') || autoFields.has('given_name_kana')) && readingNote}
-    </div>
-    {showMaidenName && <div className="fp-name-group">
+    </div>}
+    {parts !== "basic" && showMaidenName && <div className="fp-name-group">
       <div className="fp-name-fields">
         {field('旧姓', 'maiden_name')}
         {field('旧姓のふりがな', 'maiden_name_kana')}

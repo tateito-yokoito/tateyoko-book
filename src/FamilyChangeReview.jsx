@@ -59,31 +59,6 @@ export function FamilyChangeReview({client,id,userId}) {
         <button disabled={busy} onClick={()=>decide(false)}>承認しない</button></>}</>}
   </main>;
 }
-export function FamilyChangeForm({client,person}) {
-  const [field,setField]=useState('family_name'),[value,setValue]=useState(''),[reason,setReason]=useState('');
-  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
-  async function submit(e) {
-    e.preventDefault();
-    const next=value.trim()?field.endsWith('_year')?Number(value):value.trim():null;
-    if(next===(person[field]??null)){setMessage('変更後の値を入力してください');return;}
-    setBusy(true);
-    try {
-      const empty=person[field]==null;
-      const r=empty ? await client.rpc('fill_family_basic_field',{input_person:person.id,input_field:field,input_value:String(next)}) : await client.rpc('request_family_profile_change',{input_person:person.id,input_field:field,
-        input_before:person[field]??null,input_after:next,input_reason:reason});
-      if(r.error)throw r.error;
-      setMessage(empty?'基本情報を登録しました':'変更を申請しました');setReason('');
-    }catch(err){setMessage(err.message);}finally{setBusy(false);}
-  }
-  return <details className="fp-card"><summary>基本情報を補足・変更</summary>
-    <form className="fp-form" onSubmit={submit}><label>変更項目<select value={field} onChange={e=>{setField(e.target.value);setValue('');}}>
-      {Object.entries(fields).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label>
-      <p>変更前　{person[field]??'未登録'}</p><label>変更後<input value={value} onChange={e=>setValue(e.target.value)} required/></label>
-      <label>変更理由（任意）<textarea maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-      <button disabled={busy}>{person[field]==null?'空欄に登録する':'変更リクエストを送る'}</button>{message && <p role="status">{message}</p>}
-    </form></details>;
-}
-
 export function FamilyPersonDisposition({client,person}) {
   const [people,setPeople]=useState([]),[target,setTarget]=useState('');
   const [action,setAction]=useState('archive'),[reason,setReason]=useState('');
