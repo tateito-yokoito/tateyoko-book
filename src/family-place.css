@@ -121,3 +121,8 @@
 .fp-editor-bar .fp-primary {width:auto;margin:0;padding-inline:20px}
 .fp-editor-fields {border:0;padding:0;margin:0;min-width:0}
 .fp-editor-fields .fp-profile-photo img {width:72px;height:72px;object-fit:cover;border-radius:50%}
+
+.fp-group-profile-details { border-top: 1px solid #e4e0d5; padding-top: .75rem; }
+.fp-group-profile-details summary { cursor: pointer; padding: .35rem 0; }
+.fp-group-profile-details summary small { color: #56634f; margin-inline-start: .4rem; }
+.fp-group-profile-details .fp-form { margin-top: .6rem; }

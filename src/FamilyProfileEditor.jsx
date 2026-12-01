@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import PersonNameFields from './PersonNameFields.jsx';
-import PersonGenderField from './PersonGenderField.jsx';
+import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
 import {PartialDateFields} from './PersonDateFields.jsx';
 import PortraitCropEditor from './PortraitCropEditor.jsx';
 import {preparePortraitSource} from './lib/portraitSource.js';
@@ -89,7 +89,6 @@ export default function FamilyProfileEditor({client,person,userId,people,onBack,
     }catch(e){setError(e.message);}finally{setBusy(false);}
   }
   const audience=patch.audience??state?.audience;
-  const input=(k,v)=>edit({...fields,[k]:v});
   const changeAudience=(scope,group=null)=>{const next={...latest.current,audience:{scope,group}};if(scope===state.audience.scope && group===state.audience.group)delete next.audience;change(next);};
   return <main className="fp-form">
     <header className="fp-editor-bar"><button type="button" disabled={busy} onClick={()=>Object.keys(patch).length?setLeaving(true):onBack()}>‹ 戻る</button>
@@ -100,28 +99,26 @@ export default function FamilyProfileEditor({client,person,userId,people,onBack,
       <button disabled={busy} onClick={()=>leave(true)}>下書きのまま戻る</button><button disabled={busy} onClick={()=>leave(false)}>下書きを破棄して戻る</button>
       <button disabled={busy} onClick={()=>setLeaving(false)}>編集を続ける</button></div>}
     {state&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
-      <h2>家系図の基本情報</h2><small>この家系図の参加者全体に共有されます。</small>
+      <h2>家系図の基本情報</h2><small>名前・性別・生年・没年・人物写真は、家系図の参加者全体に共有されます。</small>
       {state.manage&&<><div className="fp-profile-photo">{(patch.portrait?.crop || person.portrait_url)&&<img alt="人物写真" src={patch.portrait?.crop || person.portrait_url}/>}
         <label>人物写真を選ぶ<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>20000000){setError('20MB以下の画像を選んでください');return;}setCandidate(f);}}/></label>
         {(patch.portrait || person.portrait_storage_path)&&<button onClick={async()=>{try{setCandidate(patch.portrait?await (await fetch(patch.portrait.source)).blob():await downloadFamilyPlacePortrait(client,person.portrait_source_storage_path||person.portrait_storage_path));}catch(e){setError(e.message);}}}>位置などを調整</button>}</div>
         {candidate&&<PortraitCropEditor file={candidate} onCancel={()=>setCandidate(null)} onConfirm={async crop=>{
           const source=await preparePortraitSource(candidate);change({...latest.current,portrait:{crop:await dataUrl(crop),source:await dataUrl(source)}});setCandidate(null);
         }}/>}</>}
-      <PersonNameFields parts="basic" value={fields} onChange={edit} people={people}/>
-      {state.manage&&<PersonGenderField value={fields.gender} onChange={v=>input('gender',v)}/>}
-      <PartialDateFields parts="year" prefix="birth" label="生年" value={fields} onChange={edit}/>
-      {state.manage&&<label className="fp-deceased-toggle"><input type="checkbox" checked={Boolean(fields.is_deceased||fields.death_year)} onChange={e=>{
-        if(!e.target.checked && (fields.death_year || fields.death_month || fields.death_day) && !window.confirm("登録した没年月日を消去しますか？"))return;
-        edit({...fields,is_deceased:e.target.checked,...(!e.target.checked?{death_year:null,death_month:null,death_day:null}:{})});
-      }}/>他界している</label>}
-      {(fields.is_deceased||fields.death_year||!state.manage)&&<PartialDateFields parts="year" prefix="death" label="没年" value={fields} onChange={edit}/>}
-      {state.manage&&<><h2>詳しいプロフィール</h2><label>公開範囲<select value={audience.scope==='group'?audience.group:audience.scope}
-        onChange={e=>['tree','private'].includes(e.target.value)?changeAudience(e.target.value):changeAudience('group',e.target.value)}>
-        <option value="private">自分だけ</option>{groups.map(g=><option value={g.id} key={g.id}>家族グループ：{g.name}</option>)}<option value="tree">参加者全体</option></select></label>
-        <PersonNameFields parts="details" value={fields} onChange={edit} people={people}/>
-        <PartialDateFields parts="details" prefix="birth" label="生まれた月日" value={fields} onChange={edit}/>
-        <label>出生時刻（任意）<input type="time" value={fields.birth_time?.slice(0,5)||''} onChange={e=>input('birth_time',e.target.value)}/></label>
-        {(fields.is_deceased||fields.death_year)&&<PartialDateFields parts="details" prefix="death" label="亡くなった月日" value={fields} onChange={edit}/>}
-        <label>人物紹介（任意）<textarea value={fields.notes||''} onChange={e=>input('notes',e.target.value)}/></label></>}
+      {state.manage ? <FamilyProfileFields value={fields} onChange={edit} people={people}
+        details={<FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id} canEdit/>}>
+        <label>生年月日の月日・出生時刻・ふりがな・旧姓・人物紹介の公開範囲
+          <select value={audience.scope==='group'?audience.group:audience.scope}
+            onChange={e=>['tree','private'].includes(e.target.value)?changeAudience(e.target.value):changeAudience('group',e.target.value)}>
+            <option value="private">自分だけ</option>{groups.map(g=><option value={g.id} key={g.id}>家族グループ：{g.name}</option>)}<option value="tree">参加者全体</option>
+          </select>
+        </label>
+      </FamilyProfileFields> : <>
+        <PersonNameFields parts="basic" value={fields} onChange={edit} people={people}/>
+        <PartialDateFields parts="year" prefix="birth" label="生年" value={fields} onChange={edit}/>
+        <PartialDateFields parts="year" prefix="death" label="没年" value={fields} onChange={edit}/>
+        <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>
+      </>}
     </fieldset>}{children}</div></main>;
 }

@@ -1,8 +1,9 @@
+import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
 import FamilyProfileEditor from './FamilyProfileEditor.jsx';
 import FamilyStoryAudience from './FamilyStoryAudience.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
-import { BirthDateFields, LifeDateFields, YearSelect } from './PersonDateFields.jsx';
+import { BirthDateFields, YearSelect } from './PersonDateFields.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
@@ -1577,11 +1578,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         </div>
         {portraitCandidate && <PortraitCropEditor file={portraitCandidate}
           onCancel={() => setPortraitCandidate(null)} onConfirm={savePortrait}/>}
-        <PersonNameFields value={profile} onChange={editProfileFields} people={people}/>
-        <PersonGenderField value={profile?.gender} onChange={gender => editProfileFields({ ...profile, gender })}/>
-        <LifeDateFields value={profile || emptyPersonDraft()} onChange={editProfileFields}/>
-        <label>人物紹介（任意）<textarea value={profile?.notes || ''}
-          onChange={event => editProfileFields({ ...profile, notes: event.target.value })}/></label>
+        <FamilyProfileFields value={profile || emptyPersonDraft()} onChange={editProfileFields} people={people}
+          details={<FamilyGroupProfileDetails client={dataClient} familyId={familyId} personId={profilePersonId.current}
+            canEdit demo={publicDemo} ensurePerson={async () => await persistProfile(true) ? profilePersonId.current : null}/>}/>
       </form>}
       {!addingFamily && person && <>
       <FamilyRelationshipEditor person={person} people={people} relations={relations}
