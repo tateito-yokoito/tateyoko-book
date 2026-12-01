@@ -172,8 +172,8 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     if(workspace.role==='supporter' && workspace.access?.paid && (!producer || workspace.production_mode!=='supporter')){setScene('delegation');return;}
     if(['purchase','startingConsent','mainConsent','inactive'].includes(journey.stage)){setScene(journey.stage);return;}
     if(producer && workspace.theme_navigation && renderTheme){setScene('theme');return;}
-    if(!question){setScene('questions');return;}
-    setScene('record');
+    if (!journey.next || journey.next.answered) {setScene('questions');return;}
+    setContinuation(null);setQuestion(journey.next.id);setScene('record');
   };
   const selectRecording=(id,answerId=null)=>{
     if(!workspace?.questions.some(q=>q.id===id && q.available))return;
@@ -197,14 +197,17 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   };
   const recordingQuestion=workspace?.questions.find(q=>q.id===question && q.available);
   const advanceRecording=async()=>{
-    const refreshed=await open(workspace.project_id);
-    if(!refreshed)return;
+    const actor=identity.current;
+    const refreshed=await api.workspace(workspace.project_id);
+    if(identity.current!==actor)return;
+    setWorkspace(refreshed);setContinuation(null);
     const next=familyJourney(refreshed);
     if(['purchase','startingConsent','mainConsent','inactive'].includes(next.stage)){setScene(next.stage);return;}
     if(canProduce(refreshed) && refreshed.theme_navigation && renderTheme){setScene('theme');return;}
-    const following=refreshed.questions.find(q=>q.available && !q.answered && !q.skipped && q.id!==question && q.group===recordingQuestion.group
-      && (!recordingQuestion.theme_code || q.theme_code===recordingQuestion.theme_code));
-    if(!following){setScene('home');return;}
+    const remaining=next.pool.filter(q=>q.available && !q.answered && !q.skipped && q.id!==question);
+    const following=remaining.find(q=>q.group===recordingQuestion.group
+      && (!recordingQuestion.theme_code || q.theme_code===recordingQuestion.theme_code)) || remaining[0];
+    if(!following){setScene('questions');return;}
     setQuestion(following.id);setTogether(false);setScene('record');
   };
   if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording) return withSupporterContext(renderRecording({
