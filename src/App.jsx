@@ -544,7 +544,7 @@ function getAuthReturnUrlFromCurrentLocation() {
 
   const familyInvite = params.get("family_invite");
   if (familyInvite) url.searchParams.set("family_invite", familyInvite);
-  for (const name of ['invite_setup','invite_person','invite_project','family_group','invite_method','book_shelf_project']) {
+  for (const name of ['invite_setup','invite_person','invite_project','family_group','invite_method','book_shelf_project','family_change']) {
     if (params.has(name)) url.searchParams.set(name, params.get(name));
   }
 
