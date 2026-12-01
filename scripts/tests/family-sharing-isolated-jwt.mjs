@@ -119,3 +119,21 @@ const stale=await rpc('request_family_profile_change',b.jwt,{input_person:person
 for (const year of [1973,1972]) assert.ok((await api('/rest/v1/persons?id=eq.'+personId,a.jwt,{birth_year:year},'PATCH')).status<300);
 assert.equal(await rpc('decide_family_profile_change',a.jwt,{input_request:stale,input_approve:true}),'stale');
 console.log('PASS tree-only relative addition, missing field fill, contributor approval, stale request after change and revert');
+
+const proposer=await user();
+const other=await rpc('create_family_place_person',a.jwt,{input_family_id:tree,input_display_name:'架空の申請者',input_is_self:false});
+const treeInvite=await rpc('issue_family_invitation',a.jwt,{input_person:other,input_include_family:true,input_books:[],input_email:proposer.email});
+await rpc('accept_family_invitation',proposer.jwt,{input_token:treeInvite.token,input_consent:true});
+const relation=await api('/rest/v1/family_person_relations',a.jwt,{family_id:tree,person_a_id:personId,person_b_id:cousin,relation_type:'parent_child'},'POST','return=representation');
+assert.equal(relation.status,201,relation.data?.message);
+const relationId=relation.data[0].id;
+const archive=await rpc('request_family_relation_archive',proposer.jwt,{input_relation:relationId,input_reason:'架空の関係だけを解除'});
+const vote=(actor)=>rpc('decide_family_profile_change',actor.jwt,{input_request:archive,input_approve:true});
+assert.equal(await vote(a),'pending');
+assert.equal(await vote(a),'pending');
+assert.equal((await rpc('family_profile_change',proposer.jwt,{input_request:archive})).approvals,1);
+assert.equal(await vote(b),'applied');
+assert.equal((await api('/rest/v1/family_person_relations?id=eq.'+relationId,a.jwt)).data.length,0);
+const retained=await api('/rest/v1/family_person_relations?select=archived_at&id=eq.'+relationId,admin);
+assert.ok(retained.data[0].archived_at);
+console.log('PASS relationship archive requires distinct admin and subject, retains original row');

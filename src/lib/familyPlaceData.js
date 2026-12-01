@@ -180,8 +180,7 @@ export async function updateFamilyPlaceSpouseEndReason(client, familyId, anchorI
 }
 
 export async function removeFamilyPlaceRelation(client, relationId) {
-  const { data, error } = await client.from('family_person_relations')
-    .delete().eq('id', relationId).select('id').single();
+  const { data, error } = await client.rpc('request_family_relation_archive',{input_relation:relationId});
   if (error || !data) throw error || new Error('関係を解除できませんでした');
 }
 

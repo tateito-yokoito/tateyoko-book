@@ -13,7 +13,13 @@ export function FamilyChangeInbox({client}) {
   const [error,setError]=useState(false);
   useEffect(()=>{
     let active=true;
-    client.rpc('list_family_change_notifications').then(r=>{
+    client.rpc('list_family_change_notifications').then(async r=>{
+      if(active && r.data?.relation_id) {
+        const people=await client.rpc('read_family_tree_people',{input_family:r.data.family_id});
+        const names=new Map((people.data || []).map(p=>[p.id,p.display_name]));
+        const relation=r.data.before_value;
+        if(active) setRelationLabel([relation.person_a_id,relation.person_b_id].map(id=>names.get(id)||'対象人物').join('・'));
+      }
       if(active){setRows(r.data || []);setError(Boolean(r.error));}
     });return ()=>{active=false;};
   },[client]);
@@ -26,9 +32,16 @@ export function FamilyChangeInbox({client}) {
 export function FamilyChangeReview({client,id,userId}) {
   const [row,setRow]=useState(null),[message,setMessage]=useState('読み込み中…'),[busy,setBusy]=useState(false);
   const [version,setVersion]=useState(0);
+  const [relationLabel,setRelationLabel]=useState('');
   useEffect(()=>{
     let active=true;
-    client.rpc('family_profile_change',{input_request:id}).then(r=>{
+    client.rpc('family_profile_change',{input_request:id}).then(async r=>{
+      if(active && r.data?.relation_id) {
+        const people=await client.rpc('read_family_tree_people',{input_family:r.data.family_id});
+        const names=new Map((people.data || []).map(p=>[p.id,p.display_name]));
+        const relation=r.data.before_value;
+        if(active) setRelationLabel([relation.person_a_id,relation.person_b_id].map(id=>names.get(id)||'対象人物').join('・'));
+      }
       if(active){setRow(r.data);setMessage(r.error || !r.data?'このアカウントで確認できるリクエストはありません':'');}
     });return ()=>{active=false;};
   },[client,id,version]);
@@ -42,9 +55,10 @@ export function FamilyChangeReview({client,id,userId}) {
   }
   return <main className="fp-app fp-section fp-form"><a href="/?app=family_place">家族アプリへ</a>
     <h1>変更リクエスト</h1>{message && <p role="status">{message}</p>}
-    {row && <><h2>{fields[row.field_name]}</h2><p>{statuses[row.status]}</p>
-      <dl><dt>変更前</dt><dd>{row.before_value??'未登録'}</dd><dt>変更後</dt><dd>{row.after_value??'未登録'}</dd>
+    {row && <><h2>{row.relation_id?'家族関係の解除':fields[row.field_name]}</h2><p>{statuses[row.status]}</p>
+      <dl><dt>変更前</dt><dd>{row.relation_id ? relationLabel+'（'+(row.before_value.relation_type==='spouse'?'配偶者':'親子')+'）' : row.before_value??'未登録'}</dd><dt>変更後</dt><dd>{row.relation_id ? '家系図から関係線を外す' : row.after_value??'未登録'}</dd>
         <dt>変更理由</dt><dd>{row.reason || '記載なし'}</dd></dl>
+      {row.relation_id && <p>承認 {row.approvals} / 2</p>}
       {row.status==='pending' && row.requested_by!==userId && <>
         <button disabled={busy} onClick={()=>decide(true)}>承認する</button>
         <button disabled={busy} onClick={()=>decide(false)}>承認しない</button></>}</>}

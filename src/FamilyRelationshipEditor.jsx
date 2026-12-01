@@ -113,9 +113,9 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
       <p className="fr-empty">つながっている方に問いに答えてもらいたい場合は、その方との関係を入力してください。</p>
       {editing !== 'new' && <button type="button" className="fr-remove" disabled={busy}
         onClick={async () => {
-          if (!window.confirm('関係だけを解除します。人物は残ります。よろしいですか？')) return;
+          if (!window.confirm('この関係の解除を申請しますか？ 家系図管理者と関係者の二人が承認すると反映されます。')) return;
           if (await onRemove(editing.id)) close();
-        }}>この関係を解除する（人物は残す）</button>}
+        }}>この関係の解除を申請する</button>}
       <button type="button" className="fr-cancel" onClick={close}>閉じる</button>
     </form>}
   </section>;
