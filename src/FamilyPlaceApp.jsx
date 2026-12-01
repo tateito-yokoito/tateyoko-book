@@ -1440,8 +1440,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       suggestions={treePreview ? [] : relationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
     {editingProfile && <main className="fp-section">
-      <header className={addingFamily ? undefined : 'fp-profile-title-row'}>
-        <h1>{addingFamily ? '家族を登録する' : '本人情報'}</h1>
+      <header className={`fp-profile-title-row${addingFamily ? ' fp-add-profile-title-row' : ''}`}>
+        <h1>{addingFamily ? '家族を登録' : '本人情報'}</h1>
         {canEnterFamilyProfile && <div className="fp-profile-save" data-status={profileSaveStatus}>
           <span role="status">
             {['idle', 'saved'].includes(profileSaveStatus) && <Check aria-hidden="true"/>}
