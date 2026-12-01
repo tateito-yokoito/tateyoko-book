@@ -3,6 +3,8 @@ import { paidConversationIndex, paidOnboardingApplies, paidOnboardingCheckpoint,
 import { getThemeResumeContext } from './lib/themeResumeContext.js';
 import { getActiveOnboardingRitualScene, onboardingSetupScenes, resolveOnboardingRitualEntryScene } from './lib/onboardingRitualResume.js';
 import { clearOnboardingNotificationDraft, clearOnboardingPreferenceDraft, clearOnboardingSharingDraft, draftTimestamp, readOnboardingNotificationDraft, readOnboardingPreferenceDraft, readOnboardingSharingDraft, writeOnboardingNotificationDraft, writeOnboardingPreferenceDraft, writeOnboardingSharingDraft } from './lib/onboardingPreferenceDraft.js';
+import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
+import BookQuestionList, {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import SeasonalMemoryFlow from './SeasonalMemoryFlow.jsx';
 import LineNotificationConnection from './LineNotificationConnection.jsx';
@@ -3384,6 +3386,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [sharingPreference, setSharingPreference] = useState(null);
   const [supportedProjects, setSupportedProjects] = useState([]);
   const [receivedProjects, setReceivedProjects] = useState([]);
+  const [supportQuestionId, setSupportQuestionId] = useState(null);
   const [supportContext, setSupportContext] = useState(null);
   const [supportVideoOpen, setSupportVideoOpen] = useState(false);
   const [supportVideoStories, setSupportVideoStories] = useState([]);
@@ -4407,6 +4410,7 @@ const refreshSupportedProject = async () => {
     ...prev,
     ...bookData
   }));
+  return bookData;
 };
 
 const handleSupporterInviteResponse = async (invite, accept, identity) => {
@@ -9386,7 +9390,9 @@ if (getProjectRoleInviteTokenFromUrl()) {
         <Scene_SupportProjectHome
           project={supportContext.project}
           questionSet={supportContext.questionSet}
+          onQuestionList={() => setScene("support_question_list")}
           onOpenQuestions={async () => {
+            setSupportQuestionId(null);
             try {
               await confirmExperienceBoundary(supportContext.project.book_project_id, "paid");
               setScene("support_recording_assist");
@@ -9446,11 +9452,28 @@ if (getProjectRoleInviteTokenFromUrl()) {
         />
       )}
 
+      {scene === "support_question_list" && supportContext && <main className="family-test">
+        <button className="secondary" onClick={() => setScene("support_project_home")}>ホームへ</button>
+        <BookQuestionList questions={supportedQuestions(supportContext.questionSet)} onSelect={async id => {
+          const chosen = supportContext.questionSet.find(q => q.user_question_id === id);
+          if (!chosen || !supportContext.project.can_operate_recording) return;
+          if (!chosen.answer_id && chosen.status !== 'answered') {
+            try {await confirmExperienceBoundary(supportContext.project.book_project_id, "paid");}
+            catch {alert("制作を開始できませんでした。もう一度お試しください。");return;}
+          }
+          setSupportQuestionId(id);
+          setScene("support_recording_assist");
+        }}/>
+      </main>}
       {scene === "support_recording_assist" && supportContext && (
         <Scene_SupportRecordingAssist
           user={user}
           project={supportContext.project}
           questionSet={supportContext.questionSet}
+          initialId={supportQuestionId}
+          storyRows={supportContext.storyRows}
+          media={supportContext.mediaByAnswerId}
+          onList={() => setScene("support_question_list")}
           onSaved={refreshSupportedProject}
           onBack={() => setScene("support_project_home")}
           registerExitGuard={guard => { recordingExitGuardRef.current = guard; }}
@@ -16553,6 +16576,7 @@ export function Scene_SupportProjectHome({
   bookAllowed = false,
   readOnly = false,
   onOpenQuestions,
+  onQuestionList,
   onOpenStories,
   onStartPhotoStory,
   onOpenBookBuilder,
@@ -16566,7 +16590,7 @@ export function Scene_SupportProjectHome({
   const supportedActions = {
     record: Boolean(project?.can_operate_recording),
     photo: Boolean(project?.can_manage_photos),
-    questionList: false,
+    questionList: Boolean(onQuestionList && project?.can_operate_recording),
     stories: Boolean(project?.can_edit_book_text || project?.can_build_book),
     book: bookAllowed,
     video: videoAllowed,
@@ -16575,13 +16599,14 @@ export function Scene_SupportProjectHome({
     ...(onInviteLink ? [{ label: '共同管理者・お手伝いする人を招待', icon: Users, onClick: onInviteLink }] : []),
     ...(onSharing ? [{ label: '共有設定', icon: Settings, onClick: onSharing }] : []),
   ] : [];
-  const content = <Scene_Home
+  const content = <ApprovedHome
       bookProjectId={project?.book_project_id || project?.id || null}
       userName={project?.subject_name || "ご家族"}
       questionSet={questionSet}
       currentIndex={firstPending < 0 ? Math.max(questionSet.length - 1, 0) : firstPending}
       supportedActions={supportedActions}
       settingsActions={settingsActions}
+      onOpenQuestionLibrary={onQuestionList}
       onStartTalking={readOnly ? onReadOnlyAction : onOpenQuestions}
       onOpenStoryPages={onOpenStories}
       onStartPhotoStory={onStartPhotoStory}
@@ -16743,46 +16768,46 @@ export function Scene_SupportedStoryPages({
   );
 }
 
-export function Scene_SupportRecordingAssist({
-  user,
-  project,
-  questionSet = [],
-  onSaved,
-  onBack,
-  registerExitGuard
-}) {
-  const isFacilitator = project?.support_role === "facilitator";
-  const storyQuestions = (questionSet || []).filter(question =>
-    question?.flow_type === "story" ||
-    question?.onboarding_group === "first_story" ||
-    question?.onboarding_group === "starting_conversation"
-  );
-  const suggestedQuestion =
-    storyQuestions.find(question => !question.answer_id && question.status !== "answered") ||
-    null;
-  // Keep the same question while saving/reloading the question list between parts.
-  const [recordingQuestion, setRecordingQuestion] = useState(null);
-  const nextQuestion = recordingQuestion || suggestedQuestion;
-  const questionIndex = Math.max(
-    storyQuestions.findIndex(question => question.user_question_id === nextQuestion?.user_question_id),
-    0
-  );
+function supportedQuestions(rows) {
+  return rows.filter(q => q.flow_type === 'story' || ['first_story','starting_conversation'].includes(q.onboarding_group))
+    .map(q => ({...q, id:q.user_question_id, text:q.content, group:q.onboarding_group, available:true,
+      answered:Boolean(q.answer_id || q.status === 'answered'), skipped:q.status === 'skipped'}));
+}
 
-  const [phase, setPhase] = useState("question");
-  const [recordingData, setRecordingData] = useState(null);
-  const [reviewText, setReviewText] = useState("");
-  const [essayText, setEssayText] = useState("");
-  const [writtenText, setWrittenText] = useState("");
-  const [writtenCandidate, setWrittenCandidate] = useState(null);
-  const [writtenStylesOpen, setWrittenStylesOpen] = useState(false);
-  const [writtenBusy, setWrittenBusy] = useState(false);
-  const [writtenSaving, setWrittenSaving] = useState(false);
-  const [selectedRecordingStyle, setSelectedRecordingStyle] = useState("readable");
-  const [errorMessage, setErrorMessage] = useState("");
-  const savingRef = useRef(false);
-  const writtenTextRef = useRef("");
+export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyRows=[],media={},initialId,onSaved,onBack,onList,registerExitGuard}) {
+  const previousQuestions = useRef([]);
+  const questions = supportedQuestions(questionSet);
+  const [id,setId] = useState(() => initialId || nextBookQuestion(questions)?.id);
+  const question = questions.find(q => q.id === id);
+  const [failure,setFailure] = useState('');
+  const advance = async () => {
+    try {
+      const fresh = await onSaved?.();
+      const next = nextBookQuestion(fresh ? supportedQuestions(fresh.questionSet) : questions, question);
+      if (next) {previousQuestions.current.push(id);setFailure('');setId(next.id);}
+      else (onList || onBack)();
+    } catch {setFailure('次の問いを読み込めませんでした。もう一度お試しください。');}
+  };
+  if (!question) return <section><p>次の問いはありません。</p><button onClick={onList || onBack}>問いの一覧へ</button></section>;
+  const answer = storyRows.find(row => row.id === question.answer_id);
+  const attachments = media[answer?.id] || [];
+  const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions,
+    answers:answer ? [{question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
+  return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
+    workspace={workspace} userId={user.id} question={question} canWriteText={Boolean(project.can_edit_book_text && ['co_manager','facilitator'].includes(project.support_role))}
+    savedMedia={{photos:attachments.filter(a => a.asset_type === 'photo'),audio:attachments.filter(a => a.asset_type === 'audio')}}
+    onBack={() => {
+      const previous = previousQuestions.current.pop();
+      if (questions.some(q => q.id === previous)) setId(previous);
+      else onBack();
+    }} onStories={onList || onBack} onNext={advance}
+    onSaved={async () => {await completeSupportedStartingConversation(project,questionSet,question);await onSaved?.();}}
+    renderVoice={props => <SupportedVoiceCapture {...props} user={user} project={project} nextQuestion={question}
+      questionIndex={questions.indexOf(question)} total={questions.length} registerExitGuard={registerExitGuard}/>}
+  /></>;
+}
 
-  const completeStartingConversation = async savedQuestion => {
+async function completeSupportedStartingConversation(project,storyQuestions,savedQuestion) {
     if (savedQuestion?.onboarding_group !== "starting_conversation") return;
     const following = storyQuestions.find(question =>
       question.sequence_order > savedQuestion.sequence_order
@@ -16803,63 +16828,16 @@ export function Scene_SupportRecordingAssist({
       input_subject_intent_confirmed: true
     });
     if (startError) throw startError;
-  };
+}
 
-  const saveWrittenAnswer = async () => {
-    if (savingRef.current || !nextQuestion?.user_question_id || !writtenText.trim()) return;
-    savingRef.current = true;
-    setWrittenSaving(true);
-    setErrorMessage("");
-    try {
-      const { error } = await supabaseClient.rpc("save_supported_story_text", {
-        input_book_project_id: project.book_project_id,
-        input_user_question_id: nextQuestion.user_question_id,
-        input_text: writtenText.trim()
-      });
-      if (error) throw error;
-      await completeStartingConversation(nextQuestion);
-      await onSaved?.();
-      writtenTextRef.current = "";
-      setWrittenText("");
-      setRecordingQuestion(null);
-      setPhase("question");
-    } catch (error) {
-      console.error("supported story text save error", error);
-      setErrorMessage("語りを保存できませんでした。もう一度お試しください。");
-    } finally {
-      savingRef.current = false;
-      setWrittenSaving(false);
-    }
-  };
-
-  const polishWrittenAnswer = async style => {
-    setWrittenStylesOpen(false);
-    if (style === "clean") return;
-    const source = writtenText.trim();
-    if (!source || !project?.can_operate_recording || writtenBusy) return;
-    setWrittenBusy(true);
-    setErrorMessage("");
-    try {
-      const polished = await polishTranscriptOnServer({
-        answerId: crypto.randomUUID(),
-        userQuestionId: nextQuestion.user_question_id,
-        transcriptRaw: source,
-        questionText: nextQuestion.content || "",
-        bookProjectId: project.book_project_id
-      });
-      if (writtenTextRef.current.trim() !== source) return;
-      const candidate = String(style === "essay"
-        ? polished.transcript_essay : polished.transcript_readable || "").trim();
-      if (!candidate) throw new Error("文章を整えられませんでした");
-      setWrittenCandidate({ original: source, text: candidate });
-    } catch (error) {
-      console.warn("supported story text polish failed", error);
-      setErrorMessage("文章を整えられませんでした。元の文章は残っています。");
-    } finally {
-      setWrittenBusy(false);
-    }
-  };
-
+function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,onBack,onSaved,registerExitGuard}) {
+  const [phase,setPhase]=useState('recording');
+  const [recordingData,setRecordingData]=useState(null);
+  const [reviewText,setReviewText]=useState('');
+  const [essayText,setEssayText]=useState('');
+  const [selectedRecordingStyle,setSelectedRecordingStyle]=useState('readable');
+  const [errorMessage,setErrorMessage]=useState('');
+  const savingRef=useRef(false);
   const processRecording = async (transcript, duration, audioUrl, audioBlob, details = {}, retryData = null) => {
     const draft = retryData || {
       answerId: crypto.randomUUID(),
@@ -16964,7 +16942,7 @@ export function Scene_SupportRecordingAssist({
     }
   };
 
-  const saveRecording = async (continueRecording = false) => {
+  const saveRecording = async () => {
     if (savingRef.current || !nextQuestion?.user_question_id || !recordingData?.storagePaths?.length) return;
     savingRef.current = true;
 
@@ -16974,7 +16952,7 @@ export function Scene_SupportRecordingAssist({
       const selectedText = selectedRecordingStyle === "essay" ? essayText
         : selectedRecordingStyle === "clean" ? recordingData.transcript : reviewText;
 
-      const { error } = await supabaseClient.rpc("append_supporter_recording", {
+      const { data:answerId,error } = await supabaseClient.rpc("append_supporter_recording", {
         input_book_project_id: project.book_project_id,
         input_user_question_id: nextQuestion.user_question_id,
         input_answer_id: recordingData.answerId,
@@ -16989,18 +16967,7 @@ export function Scene_SupportRecordingAssist({
 
       if (error) throw error;
 
-      await completeStartingConversation(nextQuestion);
-
-      // A failed list refresh must not turn a successful save into a failed save.
-      try { await onSaved?.(); } catch (refreshError) { console.warn("supporter list refresh failed", refreshError); }
-      if (continueRecording) {
-        setRecordingData(null);
-        setReviewText("");
-        setEssayText("");
-        setPhase("recording");
-      } else {
-        setPhase("success");
-      }
+      await onSaved(answerId);
     } catch (error) {
       console.error("supporter recording save error", error);
       setErrorMessage("語りを保存できませんでした。もう一度お試しください。");
@@ -17014,46 +16981,14 @@ export function Scene_SupportRecordingAssist({
     return (
       <Scene_Recording
         question={nextQuestion}
-        progress={{ currentIndex: questionIndex, total: storyQuestions.length }}
+        progress={{ currentIndex: questionIndex, total }}
         userName={project?.subject_name || "ご家族"}
         pairedQuestion
-        onBack={() => setPhase("question")}
+        onBack={onBack}
         registerExitGuard={registerExitGuard}
         onComplete={processRecording}
       />
     );
-  }
-
-  if (phase === "question" && nextQuestion) {
-    return <Scene1_MyPage
-      question={nextQuestion}
-      progress={{ currentIndex: questionIndex, total: storyQuestions.length }}
-      userName={project?.subject_name || "ご家族"}
-      onBack={onBack}
-      onNext={() => { setRecordingQuestion(nextQuestion); setPhase("recording"); }}
-      onWrite={project?.can_edit_book_text ? () => {
-        setRecordingQuestion(nextQuestion);
-        setErrorMessage("");
-        setPhase("writing");
-      } : null}
-      onEndToday={onBack}
-    />;
-  }
-
-  if (phase === "writing" && nextQuestion) {
-    return <AnswerTextLayout question={nextQuestion} theme={recordingSectionLabel(nextQuestion)} light
-      progress={`${questionIndex + 1} / ${storyQuestions.length}`} onBack={() => setPhase("question")}>
-      {writtenCandidate ? <AnswerTextCandidate candidate={writtenCandidate}
-        onUse={() => { writtenTextRef.current = writtenCandidate.text; setWrittenText(writtenCandidate.text); setWrittenCandidate(null); }}
-        onDiscard={() => setWrittenCandidate(null)} /> : <AnswerTextFields
-          value={writtenText} onChange={value => { writtenTextRef.current = value; setWrittenText(value); }}
-          busy={writtenBusy || writtenSaving} inputDisabled={writtenSaving}
-          status="入力中" canPolish={Boolean(project?.can_operate_recording)}
-          showStyles={writtenStylesOpen} onToggleStyles={() => setWrittenStylesOpen(value => !value)}
-          onPolish={polishWrittenAnswer} onSave={saveWrittenAnswer}
-          onDiscard={() => { writtenTextRef.current = ""; setWrittenText(""); setWrittenCandidate(null); setPhase("question"); }} />}
-      {errorMessage && <p role="alert" className="text-amber-200 py-3">{errorMessage}</p>}
-    </AnswerTextLayout>;
   }
 
   if (phase === "review" && nextQuestion) {
@@ -17105,19 +17040,6 @@ export function Scene_SupportRecordingAssist({
 
       <div className="flex-1 flex flex-col justify-center py-8">
         {recordingData?.stopReason === "limit" && phase !== "success" && <p role="status" className="mb-5 text-white/70 text-sm leading-loose text-center">{RECORDING_LIMIT_NOTICE}</p>}
-        {phase === "question" && !nextQuestion && (
-          <div className="glass-card p-7 text-center space-y-3">
-            <p className="text-white/75 text-[1rem] text-narrative">
-              すべての問いに語りがあります
-            </p>
-            <p className="text-white/42 text-sm leading-loose">
-              {isFacilitator
-                ? "語りを見る画面から、これまでの内容を確認できます。"
-                : "語り直しは、語り手ご本人の画面から行えます。"}
-            </p>
-          </div>
-        )}
-
         {(phase === "processing" || phase === "saving") && (
           <div className="text-center space-y-6">
             <div className="mx-auto w-8 h-8 rounded-full border-2 border-white/15 border-t-white/55 animate-spin" />
@@ -17144,25 +17066,6 @@ export function Scene_SupportRecordingAssist({
           </div>
         )}
 
-        {phase === "success" && (
-          <div className="text-center space-y-8">
-            <div className="space-y-4">
-              <p className="text-white/88 text-[1.12rem] text-narrative">
-                声を保存しました
-              </p>
-              <p className="text-white/48 text-sm leading-loose">
-                語り手ご本人の物語に加わりました。
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onBack}
-              className="btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
-            >
-              お手伝い中のホームへ
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

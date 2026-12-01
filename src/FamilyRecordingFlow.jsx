@@ -6,7 +6,7 @@ import {createFamilyVoiceService,familyQuestion} from './lib/familyVoice.js';
 
 // No independent family recorder/review markup. Data belongs to the selected
 // Person; authentication continues to identify the real operating Account.
-export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,continuation=null,photo=null,edit=null,onSaved,onBack,onNext,onSkip,onStories}) {
+export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,canWriteText,renderVoice,savedMedia,continuation=null,photo=null,edit=null,onSaved,onBack,onNext,onSkip,onStories}) {
   const service=useMemo(()=>createFamilyVoiceService(client,api,workspace.project_id),[client,api,workspace.project_id]);
   const current=familyQuestion(question);
   const available=workspace.questions.filter(q=>q.available && q.group===question.group && (!question.theme_code || q.theme_code===question.theme_code));
@@ -15,7 +15,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   const [phase,setPhase]=useState(photo || edit?'recording':'question'),[data,setData]=useState(photoData),[error,setError]=useState('');
   const parts=useRef([]),lock=useRef(false),live=useRef(true),generation=useRef(0);
   const savedAnswer=useRef(null);
-  const canWrite = userId && workspace.role === 'supporter' && canProduce(workspace)
+  const canWrite = userId && (canWriteText ?? (workspace.role === 'supporter' && canProduce(workspace)))
     && !question.answered && !continuation && canWriteStoryQuestion(current);
   const complete = async answerId => {
     savedAnswer.current = answerId;
@@ -78,14 +78,17 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     : null;
   const savedReview = existing?.length ? {
     answer: { transcript_edited: existing.map(answer => answer.text).filter(Boolean).join('\n\n') },
-    photos: [], audio: [],
+    photos: savedMedia?.photos || [], audio: savedMedia?.audio || [],
   } : null;
+  if (phase==='recording' && renderVoice) return renderVoice({
+    onBack:()=>setPhase('question'), onSaved:complete,
+  });
   return <div className="family-recording-flow fixed inset-0 text-white overflow-y-auto"><div className="max-w-[600px] mx-auto min-h-[100dvh] p-6 flex flex-col">
     {error && <p role="alert" className="text-rose-200 text-sm py-3">{error}</p>}
     <div className="flex-1 min-h-0">
       {phase==='question' && <Scene1_MyPage question={current} progress={progress} userName={workspace.name} onBack={onBack}
         savedAnswer={savedReview} onSavedAnswerNext={onNext}
-        onNext={()=>{if (!confirmVoiceStart || confirmVoiceStart()) setPhase('recording');}} onWrite={canWrite ? () => setPhase('writing') : undefined} onSkip={skip} onEndToday={()=>setPhase('end')}/>}
+        onNext={()=>{if (!confirmVoiceStart || confirmVoiceStart()) setPhase('recording');}} onWrite={canWrite ? () => setPhase('writing') : undefined} onSkip={onSkip ? skip : undefined} onEndToday={()=>setPhase('end')}/>}
       {phase==='writing' && canWrite && <FamilyWrittenAnswer client={client} userId={userId}
         projectId={workspace.project_id} question={current} progress={progress}
         onBack={()=>setPhase('question')} onSaved={complete}/>}

@@ -3,6 +3,7 @@ import SupporterContextFrame from './SupporterContextFrame.jsx';
 import {createFamilyApi, familyInvitationUrl, japaneseMobile, canProduce} from './lib/familyConnection.js';
 import {familyAuthFeedback} from './lib/familyAuthFeedback.js';
 import './family-connection-test.css';
+import BookQuestionList, {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import HomeInstall, {installWasShown} from './home/HomeInstall.jsx';
 import {familyJourney} from './home/familyHomeModel.js';
@@ -37,6 +38,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const [together, setTogether] = useState(false), [text, setText] = useState('');
   const [blob, setBlob] = useState(null), [recording, setRecording] = useState(false);
   const [continuation, setContinuation] = useState(null), [playback, setPlayback] = useState(null);
+  const previousQuestions = useRef([]);
   const recorder = useRef(null), stream = useRef(null), uploaded = useRef(null), cooldown = useRef(0);
   const [inviteToken, setInviteToken] = useState(() => {
     const token = new URLSearchParams(location.hash.slice(1)).get('connect');
@@ -64,6 +66,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const open = async p => {
     const userId=identity.current;
     const next = await api.workspace(p);if(identity.current!==userId)return;setWorkspace(next);
+    previousQuestions.current=[];
     setQuestion(familyJourney(next).next?.id || '');
     setTogether(false);setInviteUrl('');setIntent(false);
     setBlob(null); uploaded.current = null; setContinuation(null); setPlayback(null); setText('');
@@ -177,6 +180,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   };
   const selectRecording=(id,answerId=null)=>{
     if(!workspace?.questions.some(q=>q.id===id && q.available))return;
+    previousQuestions.current=[];
     setQuestion(id);setContinuation(answerId);setScene('record');
   };
   const homeAction=action=>{
@@ -204,10 +208,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     const next=familyJourney(refreshed);
     if(['purchase','startingConsent','mainConsent','inactive'].includes(next.stage)){setScene(next.stage);return;}
     if(canProduce(refreshed) && refreshed.theme_navigation && renderTheme){setScene('theme');return;}
-    const remaining=next.pool.filter(q=>q.available && !q.answered && !q.skipped && q.id!==question);
-    const following=remaining.find(q=>q.group===recordingQuestion.group
-      && (!recordingQuestion.theme_code || q.theme_code===recordingQuestion.theme_code)) || remaining[0];
+    const following=nextBookQuestion(next.pool,recordingQuestion);
     if(!following){setScene('questions');return;}
+    previousQuestions.current.push(question);
     setQuestion(following.id);setTogether(false);setScene('record');
   };
   if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording) return withSupporterContext(renderRecording({
@@ -224,7 +227,13 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         setGuideActive(false);refreshGuide(n=>n+1);
         if(canProduce(refreshed) && refreshed.theme_navigation && renderTheme){setScene('theme');return true;}
       },
-      onBack:()=>run(async()=>{await open(workspace.project_id);setScene('home');}),
+      onBack:()=>run(async()=>{
+        const previous=previousQuestions.current.pop();
+        if(previous && workspace.questions.some(q=>q.id===previous && q.available)){
+          setQuestion(previous);setContinuation(null);return;
+        }
+        await open(workspace.project_id);setScene('home');
+      }),
       onStories:()=>run(async()=>{await open(workspace.project_id);setScene('stories');}),
       onNext:()=>run(advanceRecording),
       onSkip:async()=>{await api.skipQuestion(workspace.project_id,question);await advanceRecording();},
@@ -381,7 +390,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
           <label className="check"><input type="checkbox" checked={intent} onChange={e=>setIntent(e.target.checked)}/>録音を含むこの範囲の制作をおまかせで進めることを、ご本人に確認しました</label>
           <button disabled={busy || !intent} onClick={()=>run(async()=>{await api.confirmProduction(workspace.project_id,session.user.id,true);await open(workspace.project_id);setScene('home');})}>確認して進める</button>
         </section>}
-        {scene==='questions' && <section><h2>問いを選ぶ</h2>{journey.pool.map(q=><button key={q.id} className="secondary" disabled={!q.available} onClick={()=>selectRecording(q.id)}>{q.text}</button>)}</section>}
+        {scene==='questions' && <BookQuestionList questions={journey.pool} onSelect={selectRecording}/>}
         {scene==='inactive' && <section><h2>ご利用状況</h2><p>現在、新しい語りの保存は停止しています。設定からご利用状況を確認してください。</p><button onClick={()=>setScene('settings')}>設定へ</button></section>}
         {scene==='purchase' && <section><h2>物語の続きを残す</h2><p>無料で残した語りも、そのまま一冊へ。</p><p>49,800円（税込）</p><p className="family-note">制作期間はご本人が「はじまりの章」を始めてから1年間です。</p>
           {workspace.role==='supporter' ? <button disabled={busy} onClick={()=>run(async()=>{const {data,error}=await client.functions.invoke('create-checkout-session',{body:{orderType:'self',projectId:workspace.project_id,returnContext:'family',expectedPolicyVersion:'2.0',expectedAmount:49800}});if(error || data?.success===false)throw error||Error('checkout');if(data?.checkoutUrl){const url=new URL(data.checkoutUrl);if(url.protocol!=='https:' || url.hostname!=='checkout.stripe.com')throw Error('checkout');location.assign(url.href);}else{await open(workspace.project_id);setScene('home');}})}>TESTの購入画面へ</button> : <p>ご家族の画面から、この物語の続きを購入できます。</p>}
