@@ -1,12 +1,6 @@
 import React from 'react';
 import './family-power-hero.css';
 
-export function FamilyPowerWordmark() {
-  return <span className="hp-family-power-wordmark">
-    <img src="/site/hp-renewal/tateito-yokoito-wordmark.png" width="362" height="104" alt="たて糸 ∞ よこ糸" />
-  </span>;
-}
-
 export default function FamilyPowerHero() {
   return <section className="hp-family-power" id="top" aria-labelledby="hp-family-power-title">
     <h1 id="hp-family-power-title">自分のチカラだけで<br />人生を生きていませんか？</h1>

@@ -1,0 +1,22 @@
+.hp-family-power-wordmark {
+  display: block;
+  width: 176px;
+  aspect-ratio: 298 / 49;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+}
+
+.hp-family-power-wordmark > img {
+  /* The supplied artwork has a white border around the visible lockup. */
+  display: block;
+  width: 121.48%;
+  max-width: none;
+  height: auto;
+  transform: translate(-7.73%, -25%);
+}
+
+@media (max-width: 820px) {
+  .hp-family-power-wordmark {
+    width: 152px;
+  }
+}

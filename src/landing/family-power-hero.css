@@ -5,27 +5,19 @@
   background: var(--paper);
 }
 
+.landing-site .hp-family-power-header #hp-nav a {
+  font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  font-weight: 500;
+  line-height: 1.55;
+  min-height: 44px;
+  align-items: center;
+}
+
 .hp-family-power-brand {
   display: grid;
   justify-items: start;
   gap: 5px;
   padding-block: 8px;
-}
-
-.hp-family-power-wordmark {
-  display: block;
-  width: 176px;
-  aspect-ratio: 298 / 49;
-  overflow: hidden;
-  mix-blend-mode: multiply;
-}
-
-.landing-site .hp-family-power-wordmark img {
-  /* The supplied artwork has a white border around the visible lockup. */
-  width: 121.48%;
-  max-width: none;
-  height: auto;
-  transform: translate(-7.73%, -25%);
 }
 
 .hp-family-power-brand p {
@@ -234,10 +226,6 @@
     max-height: 68dvh;
     overflow-y: auto;
     padding-block: 8px;
-  }
-
-  .hp-family-power-wordmark {
-    width: 152px;
   }
 
   .hp-family-power {
