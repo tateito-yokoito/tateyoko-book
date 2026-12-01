@@ -81,7 +81,7 @@ test('mixed timeline attachments and a new event keep the same IDs on retry', as
   assert.equal(video.asset_type,'video');
   const photos = await familyTimelinePhotos(client, person.id);
   assert.equal(photos.length,2);
-  const blob = await downloadFamilyTimelinePhoto(client, saved.storage_path);
+  const blob = await downloadFamilyTimelinePhoto(client, saved.id);
   assert.equal(blob.type, file.type);
   assert.equal(await blob.text(), await file.text());
   const [birth] = familyPlaceTimeline({ ...person, birth_time:'00:00:00' }, [birthFact], photos);
