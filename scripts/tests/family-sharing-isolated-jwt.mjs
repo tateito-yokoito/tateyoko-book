@@ -63,15 +63,51 @@ assert.equal(story.status,201,story.data?.message);
 const storyPath='/rest/v1/family_free_stories?person_id=eq.'+personId;
 const storyId=(await api(storyPath,a.jwt)).data[0].id;
 assert.equal((await api(storyPath,b.jwt)).data.length,0);
+const files = [];
+for (const [assetType, mime, ext] of [['photo','image/png','png'], ['audio','audio/webm','webm']]) {
+  const path = [a.id, storyId, randomUUID()+'.'+ext].join('/');
+  const bucket = assetType==='photo' ? 'photos' : 'audio';
+  const url = base+'/storage/v1/object/'+bucket+'/'+path;
+  const payload = assetType==='photo'
+    ? Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6IEsAAAAASUVORK5CYII=', 'base64')
+    : Buffer.from([0x1a,0x45,0xdf,0xa3]);
+  const upload = await fetch(url,{method:'POST',headers:{apikey:anon,Authorization:'Bearer '+a.jwt,'Content-Type':mime,'Cache-Control':'max-age=0'},body:payload});
+  assert.ok(upload.ok, 'fixture upload '+assetType+' '+upload.status);
+  const linked = await api('/rest/v1/family_free_story_media',a.jwt,{story_id:storyId,asset_type:assetType,storage_bucket:bucket,storage_path:path,uploaded_by:a.id},'POST','return=representation');
+  assert.equal(linked.status,201,linked.data?.message);
+  files.push({url,payload,id:linked.data[0].id});
+}
+async function checkStoryFiles(viewer, visible) {
+  const metadata=await api('/rest/v1/family_free_story_media?story_id=eq.'+storyId,viewer.jwt);
+  assert.equal(metadata.status,200);
+  assert.equal(metadata.data.length,visible ? files.length : 0);
+  for(const {url,payload,id} of files) {
+    const mediated=await fetch(base+'/functions/v1/read-family-story-attachment',{method:'POST',headers:{apikey:anon,Authorization:'Bearer '+viewer.jwt,'Content-Type':'application/json'},body:JSON.stringify({id})});
+    assert.equal(mediated.status,visible ? 200 : 404,'checked delivery');
+    if(visible) assert.deepEqual(Buffer.from(await mediated.arrayBuffer()),payload);
+    const download=await fetch(url,{headers:{apikey:anon,Authorization:'Bearer '+viewer.jwt}});
+    if (viewer.id===a.id && visible) {
+      assert.equal(download.status,200);
+      assert.deepEqual(Buffer.from(await download.arrayBuffer()),payload);
+    } else {
+      assert.ok([400,403,404].includes(download.status),'private attachment returned '+download.status+' (cache='+download.headers.get('cf-cache-status')+', age='+download.headers.get('age')+', control='+download.headers.get('cache-control')+')');
+    }
+  }
+}
+await checkStoryFiles(a,true);
+await checkStoryFiles(b,false);
 await rpc('set_family_record_audience',a.jwt,{input_kind:'story',input_record:storyId,input_scope:'group',input_group:group});
 assert.equal((await api(storyPath,b.jwt)).data.length,1);
 assert.equal((await rpc('family_story_audience',b.jwt,{input_story:storyId})).groups[0].name,'我が実家');
+await checkStoryFiles(b,true);
 await rpc('manage_family_sharing_group',b.jwt,{input_group:group,input_action:'remove',input_user:b.id});
 assert.equal((await rpc('list_family_sharing_groups',b.jwt,{input_family:tree})).length,0);
 console.log('PASS tree-only invitation, redacted profile, group-only invitation, approval, rejection, reentry, leave');
 
 assert.equal((await api(storyPath,b.jwt)).data.length,0);
 assert.equal(await rpc('family_story_audience',b.jwt,{input_story:storyId}),null);
+await checkStoryFiles(b,false);
+console.log('PASS Storage photo/audio bytes, metadata, group grant and withdrawal');
 console.log('PASS group audience label, unknown destination private, removal revokes body and metadata');
 
 const newChild=await rpc('contribute_family_relative',b.jwt,{input_family:tree,input_anchor:cousin,input_relation:'child',input_family_name:'',input_given_name:''});

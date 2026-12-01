@@ -203,7 +203,7 @@ export async function uploadFamilyPlacePortrait(client, userId, personId, file) 
   }
   const path = `${userId}/${personId}/${crypto.randomUUID()}.${extension}`;
   const { error } = await client.storage.from('family-person-portraits')
-    .upload(path, file, { contentType:file.type, upsert:false });
+    .upload(path, file, { contentType:file.type, upsert: false, cacheControl: '0' });
   if (error) throw error;
   return path;
 }
@@ -483,7 +483,7 @@ export async function addFamilyRingPhoto(client, userId, story, personId, file) 
     throw new Error('JPEG・PNG・WebPの写真を25MB以内で選んでください。');
   const path = `${userId}/${story.id}/${crypto.randomUUID()}.${ext}`;
   const bucket = client.storage.from('family-ring-media');
-  const uploaded = await bucket.upload(path,file,{ contentType:mime,upsert:false });
+  const uploaded = await bucket.upload(path,file,{ contentType:mime,upsert: false, cacheControl: '0' });
   if (uploaded.error) throw uploaded.error;
   const { error } = await client.from('family_ring_story_media').insert({
     answer_id:story.id, person_id:personId, storage_path:path, uploaded_by:userId,
@@ -510,7 +510,7 @@ export async function addPersonalBookStoryPhoto(client, user, story, person, fil
     throw new Error('本人の制作中BOOKの語りだけ写真を追加できます。');
   const path = `${user.id}/${story.projectId}/${story.id}/photo-${crypto.randomUUID()}.${ext}`;
   const bucket = client.storage.from('photos');
-  const uploaded = await bucket.upload(path,file,{ contentType:mime,upsert:false });
+  const uploaded = await bucket.upload(path,file,{ contentType:mime,upsert: false, cacheControl: '0' });
   if (uploaded.error) throw uploaded.error;
   const { error } = await client.from('media_assets').insert({
     answer_id:story.id, user_id:user.id, family_id:person.family_id,
@@ -591,10 +591,11 @@ export async function familyPlaceMedia(client, storyId, options = {}) {
     for (const item of selected) {
       // Download through the caller's JWT each time. A signed URL would remain
       // usable after a key or collaborator permission changes.
-      const downloaded = await client.storage.from(item.storage_bucket || 'family-free-media')
-        .download(item.storage_path);
+      const downloaded = await client.functions.invoke('read-family-story-attachment', { body: { id: item.id } });
       if (downloaded.error || !downloaded.data) throw downloaded.error || new Error('メディアを開けません');
-      opened.push({ ...item, url: URL.createObjectURL(downloaded.data) });
+      const mime = downloaded.response?.headers.get('X-Media-Type');
+      const blob = mime ? downloaded.data.slice(0, downloaded.data.size, mime) : downloaded.data;
+      opened.push({ ...item, url: URL.createObjectURL(blob) });
     }
     return opened;
   } catch (cause) {
@@ -617,7 +618,7 @@ export async function addFamilyPlaceMedia(client, userId, storyId, file, kind, d
   const path = `${userId}/${storyId}/${crypto.randomUUID()}.${ext}`;
   const bucket = kind === 'photo' ? 'photos' : 'audio';
   const uploaded = await client.storage.from(bucket).upload(path, file, {
-    contentType: file.type, upsert: false,
+    contentType: file.type, upsert: false, cacheControl: '0',
   });
   if (uploaded.error) throw uploaded.error;
   const { data, error } = await client.from('family_free_story_media').insert({

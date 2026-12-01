@@ -239,7 +239,14 @@ function createDemoClient(store) {
           : { data:null,error:new Error('写真がありません') }; },
       async remove(paths) { paths.forEach(path => { delete read().media[path]; }); write(); return { error:null }; },
     }) },
-    functions:{ async invoke() { return { data:null,error:new Error('この機能は公開デモでは利用できません') }; } },
+    functions:{ async invoke(name, options) {
+      if (name === 'read-family-story-attachment') {
+        const row = read().mediaRows.find(item => item.id === options?.body?.id);
+        const value = row && read().media[row.storage_path];
+        return value ? { data:dataUrlToBlob(value), error:null } : { data:null,error:new Error('メディアがありません') };
+      }
+      return { data:null,error:new Error('この機能は公開デモでは利用できません') };
+    } },
   };
 }
 

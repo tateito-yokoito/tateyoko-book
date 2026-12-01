@@ -62,7 +62,7 @@ export async function saveGuestTrialToRing(client, supabaseUrl, session, personI
         if (!extension) throw new Error('写真の形式を確認できませんでした。');
         const path = prefix + extension;
         const { error: uploadError } = await client.storage.from('photos')
-          .upload(path, blob, { contentType: blob.type, upsert: false });
+          .upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '0' });
         if (uploadError && String(uploadError.statusCode) !== '409') throw uploadError;
         const { error: insertError } = await client.from('family_free_story_media').insert({
           story_id: story.storyId, asset_type: 'photo', storage_bucket: 'photos',
@@ -88,7 +88,7 @@ export async function saveGuestTrialToRing(client, supabaseUrl, session, personI
     const trialKey = (await tokenHash(session.token)).slice(0, 12);
     const path = `${identity.user.id}/${story.storyId}/guest-trial-${story.questionId}-${trialKey}.${extension}`;
     const bucket = client.storage.from('audio');
-    const uploaded = await bucket.upload(path,blob,{contentType:mime,upsert:false});
+    const uploaded = await bucket.upload(path,blob,{contentType:mime,upsert: false, cacheControl: '0'});
     if (uploaded.error && String(uploaded.error.statusCode) !== '409') throw uploaded.error;
     const { error: insertError } = await client.from('family_free_story_media').insert({
       story_id:story.storyId,asset_type:'audio',storage_bucket:'audio',

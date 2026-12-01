@@ -50,7 +50,7 @@ export function createFamilyApi(client, { allowProduction = false } = {}) {
       if (!extension || (kind === 'audio' ? !mime.startsWith('audio/') : !mime.startsWith('image/'))) throw Error('対応していないファイル形式です。');
       if (!blob.size || blob.size > 25 * 1024 * 1024) throw Error('ファイルは25MB以内にしてください。');
       const upload = await rpc('family_reserve_upload', {p, kind, extension});
-      const {error} = await client.storage.from(upload.bucket).upload(upload.path, blob, {contentType: mime, upsert: false});
+      const {error} = await client.storage.from(upload.bucket).upload(upload.path, blob, {contentType: mime, upsert: false, cacheControl: '0'});
       if (error) throw error;
       return upload;
     },
