@@ -16800,9 +16800,13 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   if(ended){
     const later=nextBookQuestion(questions,question);
     return <BookChapterEnd client={supabaseClient} projectId={project.book_project_id} current={question}
-      questions={questions} answers={visibleAnswers} canRequest={Boolean(project.can_edit_book_text && ['facilitator','co_manager'].includes(project.support_role))} onHome={onBack} onBack={()=>setEnded(false)}
+      questions={questions} answers={visibleAnswers} canRequest={Boolean(project.can_edit_book_text && ['facilitator','co_manager'].includes(project.support_role))} onHome={onBack} error={failure} onBack={()=>setEnded(false)}
       onAdd={(q,answerId)=>{setId(q.id);setAppend(answerId);setEnded(false);}}
-      continueLabel={later?'次へ進む':'制作ホームへ'} onContinue={()=>{
+      continueLabel={later?'次へ進む':'制作ホームへ'} onContinue={async()=>{
+        if(question.onboarding_group==='starting_conversation' && !project.main_started_at){
+          try {await completeSupportedStartingConversation(project,questionSet,question);}
+          catch {setFailure('次の章を開けませんでした。もう一度お試しください。');return;}
+        }
         if(!later){onBack();return;}
         previousQuestions.current.push(id);setId(later.id);setEnded(false);
       }}/>;
@@ -16820,7 +16824,7 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
       if (questions.some(q => q.id === previous)) setId(previous);
       else onBack();
     }} onStories={onStories || onBack} onNext={advance}
-    onSaved={async () => {if(!append) await completeSupportedStartingConversation(project,questionSet,question);
+    onSaved={async () => {
       const fresh=await onSaved?.();setAppend(null);
       if(!nextInChapter(fresh ? supportedQuestions(fresh.questionSet) : questions,question)){setEnded(true);return true;}}}
     renderVoice={props => <SupportedVoiceCapture {...props} user={user} project={project} nextQuestion={question}
