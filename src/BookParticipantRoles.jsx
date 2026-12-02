@@ -35,6 +35,7 @@ export default function BookParticipantRoles({client,projectId,onBack}) {
 
 export function BookParticipantEntry({client,projectId}) {
   const [open,setOpen]=useState(false);
+  if(import.meta.env.VITE_PUBLIC_TEST_MODE!=='true')return null;
   return open ? <BookParticipantRoles client={client} projectId={projectId} onBack={()=>setOpen(false)}/>
     : <button type="button" className="fp-secondary" onClick={()=>setOpen(true)}>参加者と役割</button>;
 }

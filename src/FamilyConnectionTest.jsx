@@ -263,9 +263,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         setWorkspace(refreshed);
         if(workspace.role==='subject')finishFirstStoryGuide(session.user.id,workspace.person_id);
         setGuideActive(false);refreshGuide(n=>n+1);
-        if(!nextInChapter(familyJourney(refreshed).pool,recordingQuestion)){
-          setContinuation(null);setScene('chapterEnd');return true;
-        }
+        setContinuation(null);
       },
       onBack:()=>run(async()=>{
         const previous=previousQuestions.current.pop() || previousInChapter(workspace.questions,recordingQuestion)?.id;

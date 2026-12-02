@@ -1,0 +1,17 @@
+.book-answer-content{border:1px solid #d9dfd3;border-radius:14px;background:#fffefa;color:#294438;text-align:left;padding:16px 18px}
+.book-answer-copy{white-space:pre-wrap;line-height:1.85;overflow-wrap:anywhere}
+.book-answer-copy.is-short{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.book-answer-more{display:flex;align-items:center;justify-content:center;gap:.4em;margin:auto;min-height:44px}
+.book-answer-more[aria-expanded=true] svg{transform:rotate(180deg)}
+.book-answer-audio summary,.book-review-hint summary{cursor:pointer;min-height:44px;line-height:44px}
+.book-answer-audio audio{display:block;width:100%;height:38px;margin:.3em 0 .7em}
+.book-answer-audio small{float:right}.book-review-hint{color:#53665b;text-align:left}
+.recording-back-link{display:block;margin:8px auto 0 0;min-height:44px}
+.recording-control-dock--live .recording-action-row{order:-1}
+.recording-control-dock--live .recording-status-row{min-height:44px}
+.recording-control-dock--live .recording-action-button{transition:opacity .25s ease,background-color .25s ease}
+@media(prefers-reduced-motion:no-preference){.recording-control-dock--live .recording-action-row{animation:book-record-reveal .28s ease-out}@keyframes book-record-reveal{from{opacity:.3}to{opacity:1}}}
+.book-voice-save-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); gap:.5rem; }
+.book-voice-save-actions button { min-height:3.5rem; }
+.book-answer-writing .answer-text-fields__input { flex:none; max-height:none; min-height:8rem; overflow-y:hidden; }
+.book-answer-writing .answer-text-fields { flex:none; }

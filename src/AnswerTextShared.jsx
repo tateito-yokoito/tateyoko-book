@@ -4,7 +4,7 @@ import QuestionFlowTopBar from './QuestionFlowTopBar.jsx';
 import { AnswerBodyEditor } from './AnswerInputUI.jsx';
 import { QuestionCopy, QuestionGuidanceLine, questionGuidance } from './QuestionCopy.jsx';
 
-export function AnswerTextLayout({ question, theme, progress, onBack, children, light = false }) {
+export function AnswerTextLayout({ question, theme, progress, onBack, children, light = false, bookWriting=false }) {
   const guidance = questionGuidance(question);
   const layoutRef = useRef(null);
   useEffect(() => {
@@ -24,7 +24,7 @@ export function AnswerTextLayout({ question, theme, progress, onBack, children, 
     };
   }, []);
   return createPortal(
-    <div ref={layoutRef} className={`answer-text-layout fixed inset-0 z-[9999] flex flex-col px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] overflow-y-auto ${light ? 'answer-light answer-text-layout--light' : 'bg-slate-950 text-white'}`}>
+    <div ref={layoutRef} className={`answer-text-layout ${bookWriting ? "book-answer-writing" : ""} fixed inset-0 z-[9999] flex flex-col px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] overflow-y-auto ${light ? 'answer-light answer-text-layout--light' : 'bg-slate-950 text-white'}`}>
       <div className="mx-auto w-full max-w-xl flex min-h-0 flex-1 flex-col">
         <div className="answer-text-layout__prompt">
           <QuestionFlowTopBar onBack={onBack} theme={theme || question?.theme_label || question?.chapter_label || ''} progress={progress} />

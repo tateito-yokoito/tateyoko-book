@@ -187,7 +187,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </section>}
     {activeTab === 'books' && <section className="fp-person-content" role="tabpanel">
       <h2>この人のBOOK</h2>
-      {!publicDemo && visibleBookProjects.filter(project=>project.productionPhase==='producing').map(project=><section key={project.id}>
+      {import.meta.env.VITE_PUBLIC_TEST_MODE==='true' && !publicDemo && visibleBookProjects.filter(project=>project.productionPhase==='producing').map(project=><section key={project.id}>
         {visibleBookProjects.length>1 && <strong>{project.title}</strong>}
         <BookParticipantEntry client={supabaseClient} projectId={project.id}/>
       </section>)}

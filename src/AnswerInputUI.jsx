@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId,useLayoutEffect,useRef } from 'react';
 import { Camera, LockKeyhole, Mic, Pencil } from 'lucide-react';
 export { canCompleteSavedAnswer, bookTextSaveState } from './lib/answerSaveState.js';
 import './answer-input-ui.css';
@@ -67,7 +67,14 @@ export function AnswerSummary({ body = '', audio = [], previewLength = 180 }) {
 
 export function AnswerBodyEditor({ id, value, onChange, disabled = false, label = '回答の文章',
   placeholder = 'ここに思い出を書く', className = '' }) {
-  return <textarea id={id} aria-label={label} value={value} disabled={disabled}
+  const field=useRef(null);
+  useLayoutEffect(()=>{
+    const element=field.current;
+    if(!element?.closest('.book-answer-writing'))return;
+    element.style.height='auto';
+    element.style.height=element.scrollHeight+2+'px';
+  },[value]);
+  return <textarea ref={field} id={id} aria-label={label} value={value} disabled={disabled}
     onChange={event => onChange(event.target.value)} placeholder={placeholder}
     className={`answer-body-editor ${className}`} />;
 }

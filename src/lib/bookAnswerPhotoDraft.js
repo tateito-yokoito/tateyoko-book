@@ -1,13 +1,13 @@
 import { saveBookAnswerWithPrivacy } from './bookAnswerPrivacy.js';
-import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './storyPhotoLimit.js';
+import { storyPhotoLimitMessage } from './storyPhotoLimit.js';
 
 // A BOOK photo is uploaded to the existing private photos bucket, then
 // acknowledged in a draft row. Neither step creates an answer or advances
 // question progress. A later RPC commits answer + media rows atomically.
 export class BookAnswerPhotoDraft {
-  constructor({ client, userId, projectId, questionId, shared = false }) {
+  constructor({ client, userId, projectId, questionId }) {
     if (!client || !userId || !projectId || !questionId) throw new Error('写真の下書き先を確認できません');
-    Object.assign(this, { client, userId, projectId, questionId, shared });
+    Object.assign(this, { client, userId, projectId, questionId });
     this.pending = null;
   }
 
@@ -31,21 +31,7 @@ export class BookAnswerPhotoDraft {
     const pending = this.pending?.file === file ? this.pending : {
       file, id: crypto.randomUUID(), uploaded: false,
     };
-    const { data: existing, error: countError } = await this.client.from('book_answer_photo_drafts')
-      .select('id').eq('book_project_id',this.projectId)
-      .eq('user_question_id',this.questionId).is('committed_at',null);
-    if (countError) throw countError;
-    const { data: answers, error: answersError } = await this.client.from('answers')
-      .select('id').eq('book_project_id',this.projectId)
-      .eq('user_question_id',this.questionId);
-    if (answersError) throw answersError;
-    const answerIds = (answers || []).map(answer => answer.id);
-    const saved = answerIds.length ? await this.client.from('media_assets')
-      .select('id',{ count:'exact', head:true }).eq('asset_type','photo')
-      .in('answer_id',answerIds) : { count:0 };
-    if (saved.error) throw saved.error;
-    if ((saved.count || 0) + (existing || []).filter(row => row.id !== pending.id).length >= STORY_PHOTO_LIMIT)
-      throw new Error(storyPhotoLimitMessage);
+    // The database trigger enforces the shared three-photo limit under a lock.
     pending.path = `${this.userId}/${this.projectId}/draft/${pending.id}.jpg`;
     this.pending = pending;
     try {
@@ -58,7 +44,7 @@ export class BookAnswerPhotoDraft {
         if (error && String(error.statusCode || error.status) !== '409') throw error;
         pending.uploaded = true;
       }
-      const { data, error } = await this.client.rpc(this.shared ? 'register_shared_question_photo' : 'register_book_answer_photo_draft', {
+      const { data, error } = await this.client.rpc('register_shared_question_photo', {
         input_project_id: this.projectId, input_question_id: this.questionId,
         input_photo_id: pending.id, input_storage_path: pending.path,
         input_sort_order: sortOrder, input_meta: { content_type: 'image/jpeg' },
@@ -68,8 +54,19 @@ export class BookAnswerPhotoDraft {
       return { id: pending.id, path: pending.path };
     } catch (error) {
       // Keep the same file and ID for an explicit retry. Never claim saved.
+      if (error?.message?.includes('Too many photos')) throw new Error(storyPhotoLimitMessage);
       throw error;
     }
+  }
+
+  async attachToAnswer(file, answerId, sortOrder) {
+    const draft = this.attachment?.file === file ? this.attachment.draft : await this.add(file, sortOrder);
+    this.attachment = {file, draft};
+    const {error} = await this.client.rpc('attach_book_question_photo', {
+      p:this.projectId, q:this.questionId, target:answerId, photo:draft.id,
+    });
+    if(error) throw error;
+    this.attachment = null;
   }
 
   async remove(photoId) {

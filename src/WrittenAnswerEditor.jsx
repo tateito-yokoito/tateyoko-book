@@ -13,9 +13,11 @@ const trialStatusLabels = {
 export default function WrittenAnswerEditor({ userId, projectId, question,
   answer = null, client, onClose, onSaved, onVoice, onPhoto, photos = [], photoSaveState = 'idle',
   onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, onPrivacyChange, sharedPersistence = null }) {
-  const sharedKey=sharedPersistence ? `tateyoko:family-written-answer:${userId}:${projectId}:${question.user_question_id}` : null;
+  const initialText = answer?.transcript_edited || answer?.transcript_readable
+    || answer?.transcript_clean || answer?.transcript_raw || answer?.snippet || '';
+  const sharedKey=sharedPersistence ? `tateyoko:family-written-answer:${userId}:${projectId}:${question.user_question_id}${answer ? ':'+answer.id+':'+(answer.text_revision || 0) : ''}` : null;
   const [localBody,setLocalBody]=useState(()=>{
-    try{return sharedKey ? sessionStorage.getItem(sharedKey) || '' : '';}catch{return '';}
+    try{return sharedKey ? sessionStorage.getItem(sharedKey) ?? initialText ?? '' : '';}catch{return '';}
   });
   const [snapshot, setSnapshot] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -27,8 +29,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
   const [restoreReason, setRestoreReason] = useState(false);
   const [review, setReview] = useState(false);
   const controller = useRef(null);
-  const initialText = answer?.transcript_edited || answer?.transcript_readable
-    || answer?.transcript_clean || answer?.transcript_raw || answer?.snippet || '';
+
 
   useEffect(() => {
     if (sharedKey || !userId || !projectId || !question?.sequence_order) return;
@@ -145,7 +146,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
         setError('保存中に書き足した文章が下書きとして残っています。もう一度保存してください。');
         return;
       }
-      onSaved?.(result);
+      await onSaved?.(result);
     } catch (cause) {
       setError(cause?.message || '保存できませんでした。下書きは残っています。');
     } finally { setBusy(false); }
@@ -216,9 +217,9 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
   };
 
   const photoDisabled=busy || photos.length>=STORY_PHOTO_LIMIT || ['loading','saving','failed'].includes(photoSaveState);
-  return <AnswerTextLayout question={question} theme={themeLabel} progress={progressLabel} onBack={() => review ? setReview(false) : void leave()}
+  return <AnswerTextLayout bookWriting question={question} theme={themeLabel} progress={progressLabel} onBack={() => review ? setReview(false) : void leave()}
     light={light}>
-        {light && review && !snapshot?.conflict ? <AnswerReview body={body} photos={photos}
+        {light && review && !snapshot?.conflict ? <AnswerReview finishLabel={answer ? '更新する' : '保存する'} body={body} photos={photos}
           saveState={photoSaveState === 'failed' ? 'failed' : saveState}
           onVoice={onVoice && !answer ? continueWithVoice : null} onWrite={() => setReview(false)}
           onPhoto={onPhoto ? () => void leave(onPhoto) : null}
@@ -245,9 +246,9 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
           status={light ? <AnswerSaveStatus state={saveState} hasContent={Boolean(body.trim())}
             onRetry={saveState === 'failed' ? () => void draft.flush().catch(() => {}) : null} />
             : trialStatusLabels[snapshot?.remoteStatus || 'unknown']}
-          showStyles={showStyles} onToggleStyles={() => setShowStyles(value => !value)}
+          showStyles={showStyles} onToggleStyles={() => void polish('narrative')}
           onPolish={style => void polish(style)} onSave={light ? reviewDraft : save}
-          saveLabel={light ? '回答を確認する' : '保存する'}
+          saveLabel={answer ? '更新' : '保存する'}
           onDiscard={() => changed ? setConfirmDiscard(true) : discard()}
           beforeActions={<>{light && onPhoto && <button type="button" className="answer-light-secondary min-h-11" disabled={photoDisabled}
               onClick={() => void leave(onPhoto)}>写真を添える</button>}
