@@ -9,7 +9,7 @@ import {createFamilyVoiceService,familyQuestion} from './lib/familyVoice.js';
 
 // No independent family recorder/review markup. Data belongs to the selected
 // Person; authentication continues to identify the real operating Account.
-export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,canWriteText,renderVoice,canAttachPhoto,onRefresh,savedMedia,continuation=null,photo=null,edit:initialEdit=null,onSaved,onBack,onNext,onSkip,onStories}) {
+export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,canWriteText,renderVoice,canEditSavedText,canAttachPhoto,onRefresh,savedMedia,continuation=null,photo=null,edit:initialEdit=null,onSaved,onBack,onNext,onSkip,onStories}) {
 
   const [edit,setEdit]=useState(initialEdit);
   const [writingBase,setWritingBase]=useState(null);
@@ -22,7 +22,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   const parts=useRef([]),lock=useRef(false),live=useRef(true),generation=useRef(0);
   const savedAnswer=useRef(null);
   const canWrite = userId && (canWriteText ?? (canProduce(workspace)))
-    && (!question.answered || (api && canProduce(workspace))) && !continuation && canWriteStoryQuestion(current);
+    && (!question.answered || ((canEditSavedText || (api && canProduce(workspace))) && workspace.answers?.some(a=>a.question_id===question.id))) && !continuation && canWriteStoryQuestion(current);
   const photoEnabled=Boolean(userId && !continuation && !edit && !photo &&
     (canAttachPhoto ?? (workspace.access?.paid && canProduce(workspace))) && canWriteStoryQuestion(current));
   const adapter=useMemo(()=>photoEnabled ? new BookAnswerPhotoDraft({client,userId,projectId:workspace.project_id,

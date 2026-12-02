@@ -2771,7 +2771,7 @@ async function loadSupporterBookData(supportedProject) {
   }
 
   const canReadStories =
-    supportedProject?.can_edit_book_text || supportedProject?.can_build_book;
+    supportedProject?.support_role === 'facilitator' || supportedProject?.can_edit_book_text || supportedProject?.can_build_book;
   const canReadPhotos =
     supportedProject?.can_manage_photos || canReadStories;
   const coManager = ['co_manager', 'facilitator'].includes(supportedProject?.support_role);
@@ -16911,8 +16911,8 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions,
     answers:answer ? [{id:answer.id,question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
   return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
-    workspace={workspace} userId={user.id} question={question} canWriteText={Boolean(project.can_edit_book_text && ['co_manager','facilitator'].includes(project.support_role))}
-    canAttachPhoto={Boolean(project.can_manage_photos)}
+    workspace={workspace} userId={user.id} question={question} canWriteText={Boolean(project.support_role === 'facilitator' || (project.can_edit_book_text && project.support_role === 'co_manager'))}
+    canEditSavedText={project.support_role === 'facilitator'} canAttachPhoto={Boolean(project.support_role === 'facilitator' || project.can_manage_photos)}
     onRefresh={onSaved}
     savedMedia={{photos:attachments.filter(a => a.asset_type === 'photo'),audio:attachments.filter(a => a.asset_type === 'audio')}}
     onBack={() => {

@@ -32,12 +32,12 @@ export function AnswerPrivacyControl({ locked, onChange, disabled = false }) {
   return <div className="answer-privacy-control">
     <label>
       <LockKeyhole size={18} aria-hidden="true" />
-      <span>自分だけが見れるようにする</span>
+      <span>この語りを家族に共有しない</span>
       <input type="checkbox" checked={locked} disabled={disabled}
         onChange={event => onChange(event.target.checked)}
-        aria-describedby={locked ? helpId : undefined} />
+        aria-describedby={helpId} />
     </label>
-    {locked && <p id={helpId}><strong>BOOK</strong>、<strong>Web BOOK</strong>の完成時にも収録されません。家族アプリの<strong>年輪</strong>で、自分だけ閲覧できます。設定はあとで変えられます。</p>}
+    <p id={helpId}>このBOOKの制作管理者は、非公開の語りも確認・編集できます。{locked && 'この語りは完成BOOK・Web BOOKへの収録対象外です。'}</p>
   </div>;
 }
 
