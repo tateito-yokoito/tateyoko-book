@@ -171,7 +171,7 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
             {!currentRole && selected[book.id] && <>
               <label className="fp-invite-choice"><input type="radio" name={book.id} checked={selected[book.id] === 'co_manager'}
                 onChange={() => toggleBook(book.id, 'co_manager')}/>
-                <span>共同管理者<small>BOOKの制作・管理ができます。本人の同意に基づき、非公開の語りも扱えます。</small></span></label>
+                <span>共同管理者<small>このBOOKの非公開の語りも閲覧・編集できます。</small></span></label>
               <label className="fp-invite-choice"><input type="radio" name={book.id} checked={selected[book.id] === 'supporter'}
                 onChange={() => toggleBook(book.id, 'supporter')}/>
                 <span>サポーター<small>語りや写真の追加など、BOOK制作をお手伝いできます。</small></span></label>

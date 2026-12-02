@@ -75,7 +75,6 @@ import { claimedManagedGiftProject, giftPurchaseMode } from './lib/giftPurchaseM
 import { preserveCheckoutReturnForAuth } from './lib/checkoutReturnNavigation.js';
 import ProjectRoleInvitePanel from './ProjectRoleInvitePanel.jsx';
 import FamilyInvitation from './FamilyInvitation.jsx';
-import BookPrivateDelegation from './BookPrivateDelegation.jsx';
 import CoManagerSharingPanel from './CoManagerSharingPanel.jsx';
 import { clearCommercePurchaseIntent, commercePurchaseReviewRequested, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { bindPurchaseHandoffEmail, purchaseHandoffToken } from './lib/commercePurchaseHandoff.js';
@@ -2771,7 +2770,7 @@ async function loadSupporterBookData(supportedProject) {
   }
 
   const canReadStories =
-    supportedProject?.support_role === 'facilitator' || supportedProject?.can_edit_book_text || supportedProject?.can_build_book;
+    ['facilitator','co_manager'].includes(supportedProject?.support_role) || supportedProject?.can_edit_book_text || supportedProject?.can_build_book;
   const canReadPhotos =
     supportedProject?.can_manage_photos || canReadStories;
   const coManager = ['co_manager', 'facilitator'].includes(supportedProject?.support_role);
@@ -16093,8 +16092,7 @@ export function Scene_PrivateStorySettings({ user, projectId = null, questionSet
         <p className="text-white/86 text-lg text-narrative">{privateCount}件</p>
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pb-8">
-        {productionContext && <p className="text-white/65 text-sm">非公開の語りは本人が閲覧できます。制作担当者への許可は語りごとに設定できます。</p>}
-        {projectId && <BookPrivateDelegation client={supabaseClient} projectId={projectId} key={projectId + ':' + privateCount}/>}
+        <p className="text-white/65 text-sm">非公開の語りも、このBOOKの制作管理者・共同管理者は閲覧・編集できます。お手伝いには表示されません。</p>
         {loading && <p className="text-center text-white/38 text-sm py-10">読み込んでいます...</p>}
         {!loading && visibleStories.length === 0 && <p className="text-center text-white/42 text-sm py-10">設定できる語りはまだありません。</p>}
         {visibleStories.map(story => {
@@ -16122,7 +16120,7 @@ export function Scene_PrivateStorySettings({ user, projectId = null, questionSet
                 disabled={savingId === story.id}
                 className="w-full flex items-center justify-between rounded-xl border border-white/[0.08] px-4 py-3"
               >
-                <span className="text-white/58 text-sm">{productionContext ? 'この語りを家族に共有しない' : 'この語りは自分だけ'}</span>
+                <span className="text-white/58 text-sm">この語りを家族に共有しない</span>
                 <span className={`relative w-11 h-6 rounded-full transition ${isPrivate ? "bg-amber-100/45" : "bg-white/10"}`}>
                   <span className={`absolute top-1 w-4 h-4 rounded-full bg-white transition ${isPrivate ? "left-6" : "left-1"}`} />
                 </span>
@@ -16911,8 +16909,8 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions,
     answers:answer ? [{id:answer.id,question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
   return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
-    workspace={workspace} userId={user.id} question={question} canWriteText={Boolean(project.support_role === 'facilitator' || (project.can_edit_book_text && project.support_role === 'co_manager'))}
-    canEditSavedText={project.support_role === 'facilitator'} canAttachPhoto={Boolean(project.support_role === 'facilitator' || project.can_manage_photos)}
+    workspace={workspace} userId={user.id} question={question} canWriteText={['facilitator','co_manager'].includes(project.support_role)}
+    canEditSavedText={['facilitator','co_manager'].includes(project.support_role)} canAttachPhoto={Boolean(project.support_role === 'facilitator' || project.can_manage_photos)}
     onRefresh={onSaved}
     savedMedia={{photos:attachments.filter(a => a.asset_type === 'photo'),audio:attachments.filter(a => a.asset_type === 'audio')}}
     onBack={() => {

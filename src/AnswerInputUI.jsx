@@ -37,7 +37,7 @@ export function AnswerPrivacyControl({ locked, onChange, disabled = false }) {
         onChange={event => onChange(event.target.checked)}
         aria-describedby={helpId} />
     </label>
-    <p id={helpId}>このBOOKの制作管理者は、非公開の語りも確認・編集できます。{locked && 'この語りは完成BOOK・Web BOOKへの収録対象外です。'}</p>
+    <p id={helpId}>このBOOKの制作管理者・共同管理者は、非公開の語りも確認・編集できます。{locked && 'この語りは完成BOOK・Web BOOKへの収録対象外です。'}</p>
   </div>;
 }
 

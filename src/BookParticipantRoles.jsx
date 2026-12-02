@@ -27,7 +27,7 @@ export default function BookParticipantRoles({client,projectId,onBack}) {
         return <section key={role}><h3>{label}</h3>{members.length ? members.map((m,i)=><p key={i}>
           {m.name}{m.self && '（あなた）'}<small> · 招待{m.may_invite ? '可' : '不可'} · 追加決済{m.may_pay ? '可' : '不可'}</small></p>) : <p>まだいません</p>}</section>;
       })}
-      <p className="fp-note">非公開の語りの閲覧には、本人の同意または正当な代理権限が必要です。</p>
+      <p className="fp-note">このBOOKの制作管理者・共同管理者は非公開の語りも閲覧・編集できます。お手伝いには表示されません。</p>
       {result.can_invite && <a className="fp-primary" href={familyInvitationEntry({projectId,kind:'collaborator'})}>このBOOKに招待する</a>}
     </>}
   </section>;
