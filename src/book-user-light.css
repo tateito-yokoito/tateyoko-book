@@ -286,3 +286,35 @@ body:has(:is(.app-container--book-light, .book-user-light)) {
   color: var(--book-primary);
 }
 .fp-auth.book-user-light :is(.ui-small, .ui-label, .ui-help) { color: var(--book-muted); }
+
+/* Match optional question selection to the BOOK chapter menu. */
+.app-container--book-light .theme-more:has(.tm-picker-title) {
+  --tm-muted: var(--book-muted);
+  background: var(--book-page);
+  color: var(--book-ink);
+  border-color: var(--book-line);
+  font-family: var(--book-ui-font);
+  width: 100%;
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) :is(.tm-nav button, .tm-option, .tm-next) {
+  background: var(--book-surface);
+  border-color: var(--book-line);
+  color: var(--book-ink);
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) .tm-footer {
+  background: var(--book-page);
+  border-color: var(--book-line);
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) .tm-option.is-selected {
+  background: var(--book-question-surface);
+  border-color: var(--book-accent);
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) .tm-check { border-color: var(--book-muted); }
+.app-container--book-light .theme-more:has(.tm-picker-title) :is(.tm-primary, .is-selected .tm-check) {
+  background: var(--book-primary);
+  border-color: var(--book-primary);
+  color: var(--book-on-primary);
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) :is(button:focus-visible, .tm-option:focus-within) {
+  outline-color: var(--book-focus);
+}

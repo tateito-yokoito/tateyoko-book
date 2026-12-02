@@ -7285,6 +7285,11 @@ if (oldTrialAudioPaths.length > 0) {
           : question
       ));
 
+      if (!isEditRecording && currentQ?.question_id === 'BOOK_OPTIONAL_OPENING_FREE') {
+        resetVoiceData();
+        setScene('starting_conversation_complete');
+        return;
+      }
       if (
   foundation?.project?.id &&
   foundation?.project?.onboarding_status !== "completed"
@@ -7591,6 +7596,10 @@ setScene(1);
                 ? { ...question, status: 'answered', answered_at: new Date().toISOString() }
                 : question
             ));
+            if (savedQuestion?.question_id === 'BOOK_OPTIONAL_OPENING_FREE') {
+              setScene('starting_conversation_complete');
+              return;
+            }
             if (bookBackOriginIndex !== null && progress.currentIndex < bookBackOriginIndex) {
               setProgress(previous => ({ ...previous, currentIndex: bookBackOriginIndex }));
               setBookBackOriginIndex(null);
@@ -8643,9 +8652,21 @@ if (getProjectRoleInviteTokenFromUrl()) {
       )}
 
       {scene === "starting_conversation_complete" && (
-        <Scene_StartingConversationComplete
-          onContinue={openThemeGuideAfterConversation}
-        />
+        <BookChapterEnd client={supabaseClient} projectId={foundation?.project?.id}
+          current={{group:'starting_conversation'}} questions={supportedQuestions(questionsDB)}
+          onContinue={openThemeGuideAfterConversation} onBack={async()=>{
+            const last=questionsDB.filter(q=>q.onboarding_group==='starting_conversation').at(-1);
+            if(!last)return;
+            const review=await loadBookSavedAnswerReview(last);
+            setBookSavedAnswerReview(review);
+            setProgress(p=>({...p,currentIndex:questionsDB.indexOf(last)}));setScene(1);
+          }} onOpenExtra={async id=>{
+            const rows=await loadUserQuestionSet(user.id,foundation);
+            const index=rows.findIndex(q=>q.user_question_id===id);
+            if(index<0)throw Error('Question unavailable');
+            setQuestionsDB(rows);setProgress({total:rows.length,currentIndex:index});
+            resetVoiceData();setBookSavedAnswerReview(await loadBookSavedAnswerReview(rows[index]));setScene(1);
+          }}/>
       )}
 
 
@@ -16784,24 +16805,26 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   const questions = supportedQuestions(questionSet);
   const [id,setId] = useState(() => initialId || nextBookQuestion(questions)?.id || questions.at(-1)?.id);
   const [ended,setEnded]=useState(() => !initialId && !nextBookQuestion(questions));
-  const [append,setAppend]=useState(null);
   const question = questions.find(q => q.id === id);
   const [failure,setFailure] = useState('');
   const advance = async () => {
     try {
       const fresh = await onSaved?.();
       const next = nextInChapter(fresh ? supportedQuestions(fresh.questionSet) : questions, question);
-      if (next) {setAppend(null);previousQuestions.current.push(id);setFailure('');setId(next.id);}
-      else {setAppend(null);setEnded(true);}
+      if (next) {previousQuestions.current.push(id);setFailure('');setId(next.id);}
+      else {setEnded(true);}
     } catch {setFailure('次の問いを読み込めませんでした。もう一度お試しください。');}
   };
   if (!question) return <section><p>次の問いはありません。</p><button onClick={onBack}>制作ホームへ</button></section>;
-  const visibleAnswers=questions.flatMap(q=>storyRows.filter(row=>row.id===q.answer_id).map(row=>({id:row.id,question_id:q.id})));
   if(ended){
     const later=nextBookQuestion(questions,question);
     return <BookChapterEnd client={supabaseClient} projectId={project.book_project_id} current={question}
-      questions={questions} answers={visibleAnswers} canRequest={Boolean(project.can_edit_book_text && ['facilitator','co_manager'].includes(project.support_role))} onHome={onBack} error={failure} onBack={()=>setEnded(false)}
-      onAdd={(q,answerId)=>{setId(q.id);setAppend(answerId);setEnded(false);}}
+      questions={questions} canRequest={Boolean(project.can_edit_book_text && ['facilitator','co_manager'].includes(project.support_role))} onHome={onBack} error={failure} onBack={()=>setEnded(false)}
+      onOpenExtra={project.can_edit_book_text ? async extraId=>{
+        const fresh=await onSaved();
+        if(!supportedQuestions(fresh.questionSet).some(q=>q.id===extraId))throw Error('Question unavailable');
+        setId(extraId);setEnded(false);
+      } : undefined}
       continueLabel={later?'次へ進む':'制作ホームへ'} onContinue={async()=>{
         if(question.onboarding_group==='starting_conversation' && !project.main_started_at){
           try {await completeSupportedStartingConversation(project,questionSet,question);}
@@ -16816,16 +16839,15 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions,
     answers:answer ? [{question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
   return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
-    workspace={workspace} userId={user.id} question={question} continuation={append} canWriteText={Boolean(project.can_edit_book_text && ['co_manager','facilitator'].includes(project.support_role))}
+    workspace={workspace} userId={user.id} question={question} canWriteText={Boolean(project.can_edit_book_text && ['co_manager','facilitator'].includes(project.support_role))}
     savedMedia={{photos:attachments.filter(a => a.asset_type === 'photo'),audio:attachments.filter(a => a.asset_type === 'audio')}}
     onBack={() => {
-      setAppend(null);
       const previous = previousQuestions.current.pop();
       if (questions.some(q => q.id === previous)) setId(previous);
       else onBack();
     }} onStories={onStories || onBack} onNext={advance}
     onSaved={async () => {
-      const fresh=await onSaved?.();setAppend(null);
+      const fresh=await onSaved?.();
       if(!nextInChapter(fresh ? supportedQuestions(fresh.questionSet) : questions,question)){setEnded(true);return true;}}}
     renderVoice={props => <SupportedVoiceCapture {...props} user={user} project={project} nextQuestion={question}
       questionIndex={questions.indexOf(question)} total={questions.length} registerExitGuard={registerExitGuard}/>}

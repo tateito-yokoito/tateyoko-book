@@ -176,6 +176,10 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setIntent(false);
     if(workspace.role==='supporter' && workspace.access?.paid && (!producer || workspace.production_mode!=='supporter')){setScene('delegation');return;}
     if(['purchase','startingConsent','mainConsent','inactive'].includes(journey.stage)){setScene(journey.stage);return;}
+    if(producer && workspace.theme_navigation?.phase==='complete'){
+      const completed=journey.pool.filter(q=>q.available && bookChapter(q).order===Number(workspace.theme_navigation.order)).at(-1);
+      if(completed){setQuestion(completed.id);setScene('chapterEnd');return;}
+    }
     if(producer && workspace.theme_navigation && renderTheme){setScene('theme');return;}
     if (!journey.next || journey.next.answered) {
       const last=journey.pool.filter(q=>q.available && (q.answered || q.skipped)).at(-1);
@@ -222,10 +226,14 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   if(scene==='chapterEnd' && session && workspace && chapterLast) {
     const destination=journey.pool.find(q=>q.available && !q.answered && !q.skipped && bookChapter(q).code!==bookChapter(chapterLast).code);
     const hasBoundary=Boolean(workspace.theme_navigation || ['starting','mainConsent','purchase'].includes(journey.stage));
-    return withSupporterContext(<main className="family-test"><BookChapterEnd client={client} current={chapterLast}
-      projectId={workspace.project_id} questions={workspace.questions} answers={workspace.answers || []}
+    return withSupporterContext(<main className="app-container app-container--book-light"><BookChapterEnd client={client} current={chapterLast}
+      projectId={workspace.project_id} questions={workspace.questions}
       canRequest={producer} error={message} onHome={returnToProductionHome}
-      onAdd={producer ? (q,answerId)=>{setQuestion(q.id);setContinuation(answerId);setScene('record');} : undefined}
+      onOpenExtra={producer ? async id=>{
+        const fresh=await api.workspace(workspace.project_id);
+        if(identity.current!==session.user.id || !fresh.questions.some(q=>q.id===id && q.available))throw Error('Question unavailable');
+        setWorkspace(fresh);setContinuation(null);setQuestion(id);setScene('record');
+      } : undefined}
       onBack={()=>{setContinuation(null);setScene('record');}}
       continueLabel={destination || hasBoundary ? '次へ進む' : '制作ホームへ'}
       onContinue={()=>run(async()=>{
