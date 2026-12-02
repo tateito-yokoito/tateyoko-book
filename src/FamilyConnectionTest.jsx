@@ -3,7 +3,9 @@ import SupporterContextFrame from './SupporterContextFrame.jsx';
 import {createFamilyApi, familyInvitationUrl, japaneseMobile, canProduce} from './lib/familyConnection.js';
 import {familyAuthFeedback} from './lib/familyAuthFeedback.js';
 import './family-connection-test.css';
-import BookQuestionList, {nextBookQuestion} from './home/BookQuestionList.jsx';
+import BookChapterEnd from './BookChapterEnd.jsx';
+import {bookChapter,nextInChapter} from './lib/bookChapter.js';
+import BookQuestionList from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import HomeInstall, {installWasShown} from './home/HomeInstall.jsx';
 import {familyJourney} from './home/familyHomeModel.js';
@@ -175,7 +177,11 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     if(workspace.role==='supporter' && workspace.access?.paid && (!producer || workspace.production_mode!=='supporter')){setScene('delegation');return;}
     if(['purchase','startingConsent','mainConsent','inactive'].includes(journey.stage)){setScene(journey.stage);return;}
     if(producer && workspace.theme_navigation && renderTheme){setScene('theme');return;}
-    if (!journey.next || journey.next.answered) {setScene('questions');return;}
+    if (!journey.next || journey.next.answered) {
+      const last=journey.pool.filter(q=>q.available && (q.answered || q.skipped)).at(-1);
+      if(last){setQuestion(last.id);setScene('chapterEnd');}else setMessage('現在開ける問いがありません。');
+      return;
+    }
     setContinuation(null);setQuestion(journey.next.id);setScene('record');
   };
   const selectRecording=(id,answerId=null)=>{
@@ -206,13 +212,35 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     if(identity.current!==actor)return;
     setWorkspace(refreshed);setContinuation(null);
     const next=familyJourney(refreshed);
-    if(['purchase','startingConsent','mainConsent','inactive'].includes(next.stage)){setScene(next.stage);return;}
-    if(canProduce(refreshed) && refreshed.theme_navigation && renderTheme){setScene('theme');return;}
-    const following=nextBookQuestion(next.pool,recordingQuestion);
-    if(!following){setScene('questions');return;}
+    if(next.stage==='inactive'){setScene('inactive');return;}
+    const following=nextInChapter(next.pool,recordingQuestion);
+    if(!following){setScene('chapterEnd');return;}
     previousQuestions.current.push(question);
     setQuestion(following.id);setTogether(false);setScene('record');
   };
+  const chapterLast=workspace?.questions.find(q=>q.id===question);
+  if(scene==='chapterEnd' && session && workspace && chapterLast) {
+    const destination=journey.pool.find(q=>q.available && !q.answered && !q.skipped && bookChapter(q).code!==bookChapter(chapterLast).code);
+    const hasBoundary=Boolean(workspace.theme_navigation || ['starting','mainConsent','purchase'].includes(journey.stage));
+    return withSupporterContext(<main className="family-test"><BookChapterEnd client={client} current={chapterLast}
+      projectId={workspace.project_id} questions={workspace.questions} answers={workspace.answers || []}
+      canRequest={producer} error={message} onHome={returnToProductionHome}
+      onAdd={producer ? (q,answerId)=>{setQuestion(q.id);setContinuation(answerId);setScene('record');} : undefined}
+      onBack={()=>{setContinuation(null);setScene('record');}}
+      continueLabel={destination || hasBoundary ? '次へ進む' : '制作ホームへ'}
+      onContinue={()=>run(async()=>{
+        if(journey.stage==='purchase'){setScene('purchase');return;}
+        if(workspace.theme_navigation?.phase==='complete'){
+          const final=workspace.theme_navigation.order>=9;
+          await api.themeNavigate(workspace.project_id,workspace.theme_navigation,final?'finish':'next');
+          await open(workspace.project_id);setScene(final?'stories':'theme');return;
+        }
+        if(destination){previousQuestions.current.push(question);setQuestion(destination.id);setScene('record');return;}
+        if(journey.stage==='starting' && producer){await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');return;}
+        if(journey.stage==='mainConsent' || workspace.theme_navigation){setScene(journey.stage==='mainConsent'?'mainConsent':'theme');return;}
+        returnToProductionHome();
+      })}/></main>);
+  }
   if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording) return withSupporterContext(renderRecording({
       key:`${session.user.id}:${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,userId:session.user.id,
       question:recordingQuestion,continuation,
@@ -225,7 +253,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         setWorkspace(refreshed);
         if(workspace.role==='subject')finishFirstStoryGuide(session.user.id,workspace.person_id);
         setGuideActive(false);refreshGuide(n=>n+1);
-        if(canProduce(refreshed) && refreshed.theme_navigation && renderTheme){setScene('theme');return true;}
+        if(!nextInChapter(familyJourney(refreshed).pool,recordingQuestion)){
+          setContinuation(null);setScene('chapterEnd');return true;
+        }
       },
       onBack:()=>run(async()=>{
         const previous=previousQuestions.current.pop();
@@ -235,7 +265,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         await open(workspace.project_id);setScene('home');
       }),
       onStories:()=>run(async()=>{await open(workspace.project_id);setScene('stories');}),
-      onNext:()=>run(advanceRecording),
+      onNext:advanceRecording,
       onSkip:async()=>{await api.skipQuestion(workspace.project_id,question);await advanceRecording();},
     }));
   if(session && !inviteToken && !install && producer && ['theme','mainConsent'].includes(scene) && renderTheme) return withSupporterContext(renderTheme({workspace,api,

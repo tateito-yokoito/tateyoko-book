@@ -66,6 +66,12 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     } catch(e) {if(live.current)setError(e.message);}
     finally {lock.current=false;}
   };
+  const next=async()=>{
+    if(lock.current)return;
+    lock.current=true;setError('');
+    try{await onNext?.();}catch{setError('次の問いを読み込めませんでした。もう一度お試しください。');}
+    finally{lock.current=false;}
+  };
   const skip=async()=>{
     if(lock.current)return;lock.current=true;setError('');
     try{await (onSkip || onNext)?.();}
@@ -87,7 +93,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     {error && <p role="alert" className="text-rose-200 text-sm py-3">{error}</p>}
     <div className="flex-1 min-h-0">
       {phase==='question' && <Scene1_MyPage question={current} progress={progress} userName={workspace.name} onBack={onBack}
-        savedAnswer={savedReview} onSavedAnswerNext={onNext}
+        savedAnswer={savedReview} onSavedAnswerNext={next}
         onNext={()=>{if (!confirmVoiceStart || confirmVoiceStart()) setPhase('recording');}} onWrite={canWrite ? () => setPhase('writing') : undefined} onSkip={onSkip ? skip : undefined} onEndToday={()=>setPhase('end')}/>}
       {phase==='writing' && canWrite && <FamilyWrittenAnswer client={client} userId={userId}
         projectId={workspace.project_id} question={current} progress={progress}
@@ -101,7 +107,8 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
         onUpdateText={(style,text)=>setData(prev=>({...prev,selectedStyle:style,editedText:text,
           [({clean:'transcriptClean',readable:'transcriptReadable',essay:'transcriptEssay'})[style]]:text}))}
         onProceed={save}/>}
-      {phase==='done' && <Scene6_Completion onTalkMore={onNext} onHome={onBack} onEndToday={()=>setPhase('end')}/>}
+      {phase==='done' && <button onClick={()=>setPhase('question')}>← 戻る</button>}
+      {phase==='done' && <Scene6_Completion onTalkMore={next} onHome={onBack} onEndToday={()=>setPhase('end')}/>}
       {phase==='end' && <Scene_EndToday hasSavedAnswer={Boolean(savedAnswer.current)} onResume={()=>setPhase('question')} onOpenStoryPages={onStories || onBack}/>}
     </div>
   </div></div>;

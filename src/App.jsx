@@ -4,6 +4,8 @@ import { getThemeResumeContext } from './lib/themeResumeContext.js';
 import { getActiveOnboardingRitualScene, onboardingSetupScenes, resolveOnboardingRitualEntryScene } from './lib/onboardingRitualResume.js';
 import { clearOnboardingNotificationDraft, clearOnboardingPreferenceDraft, clearOnboardingSharingDraft, draftTimestamp, readOnboardingNotificationDraft, readOnboardingPreferenceDraft, readOnboardingSharingDraft, writeOnboardingNotificationDraft, writeOnboardingPreferenceDraft, writeOnboardingSharingDraft } from './lib/onboardingPreferenceDraft.js';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
+import BookChapterEnd from './BookChapterEnd.jsx';
+import {nextInChapter} from './lib/bookChapter.js';
 import BookQuestionList, {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import SeasonalMemoryFlow from './SeasonalMemoryFlow.jsx';
@@ -9390,7 +9392,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
         <Scene_SupportProjectHome
           project={supportContext.project}
           questionSet={supportContext.questionSet}
-          onQuestionList={() => setScene("support_question_list")}
+          onQuestionStories={() => setScene("support_story_pages")}
           onOpenQuestions={async () => {
             setSupportQuestionId(null);
             try {
@@ -9473,7 +9475,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
           initialId={supportQuestionId}
           storyRows={supportContext.storyRows}
           media={supportContext.mediaByAnswerId}
-          onList={() => setScene("support_question_list")}
+          onStories={() => setScene("support_story_pages")}
           onSaved={refreshSupportedProject}
           onBack={() => setScene("support_project_home")}
           registerExitGuard={guard => { recordingExitGuardRef.current = guard; }}
@@ -12442,13 +12444,15 @@ export function Scene_HajimariComplete({ onContinue, hasTrialStories = false }) 
   );
 }
 
-export function Scene_ThemeComplete({ completedTheme, hasNextTheme, hasExtraQuestions, selectedExtraCount = 0, extraStartBusy = false, onStartExtras, onMore, onRequestFamilyMemory, onContinue, onFinish }) {
+export function Scene_ThemeComplete({ onAdd, onBack, continueLabel, error, completedTheme, hasNextTheme, hasExtraQuestions, selectedExtraCount = 0, extraStartBusy = false, onStartExtras, onMore, onRequestFamilyMemory, onContinue, onFinish }) {
   if (!completedTheme) return null;
   return (
     <div className="flow-scene-shell fade-enter answer-light-page">
       <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col justify-center text-center">
+        {onBack && <button className="entry-back self-start" onClick={onBack}>← 戻る</button>}
+        {error && <p role="alert">{error}</p>}
         <div>
-          <p className="text-[0.68rem] tracking-[0.22em] text-amber-100/40">テーマ {completedTheme.order} / {STORY_THEMES.length}</p>
+          {completedTheme.order > 0 && <p className="text-[0.68rem] tracking-[0.22em] text-amber-100/40">テーマ {completedTheme.order} / {STORY_THEMES.length}</p>}
           <h1 className="mt-5 text-[1.25rem] leading-[1.9] text-white/90 text-narrative">「{completedTheme.label}」を<br />終えました</h1>
           <p className="mt-5 text-sm leading-[2] text-white/50">{completedTheme.completion}</p>
         </div>
@@ -12461,7 +12465,7 @@ export function Scene_ThemeComplete({ completedTheme, hasNextTheme, hasExtraQues
 
         {hasNextTheme ? (
           <button type="button" onClick={onContinue} className="w-full rounded-xl bg-[#f5f3ed] py-4 font-medium text-[#18243a]">
-            次のテーマに進む →
+            {continueLabel || '次のテーマに進む →'}
           </button>
         ) : (
           <div>
@@ -12473,6 +12477,7 @@ export function Scene_ThemeComplete({ completedTheme, hasNextTheme, hasExtraQues
         {selectedExtraCount > 0 && <p className="mt-3 text-sm text-amber-100/75">追加の質問を{selectedExtraCount}件選択中</p>}
         <p className="mt-6 text-[1rem] font-medium text-white/75">このテーマを、もう少し深める</p>
         <div className="mt-3 grid gap-2">
+          {onAdd && <button className="btn-quiet min-h-14" onClick={onAdd}>このテーマに語りを追加する</button>}
           {onMore && <button type="button" onClick={onMore} className="flex min-h-14 items-center justify-center gap-3 rounded-xl border border-white/25 text-[1rem] text-white/82"><Files size={20} strokeWidth={1.8}/>追加の質問を見る</button>}
           {onRequestFamilyMemory && <button type="button" onClick={onRequestFamilyMemory} className="flex min-h-14 items-center justify-center gap-3 rounded-xl border border-white/25 text-[1rem] text-white/82"><PaperHeartIcon/>他の人にも質問を送る</button>}
         </div>
@@ -16774,34 +16779,50 @@ function supportedQuestions(rows) {
       answered:Boolean(q.answer_id || q.status === 'answered'), skipped:q.status === 'skipped'}));
 }
 
-export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyRows=[],media={},initialId,onSaved,onBack,onList,registerExitGuard}) {
+export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyRows=[],media={},initialId,onSaved,onBack,onStories,registerExitGuard}) {
   const previousQuestions = useRef([]);
   const questions = supportedQuestions(questionSet);
-  const [id,setId] = useState(() => initialId || nextBookQuestion(questions)?.id);
+  const [id,setId] = useState(() => initialId || nextBookQuestion(questions)?.id || questions.at(-1)?.id);
+  const [ended,setEnded]=useState(() => !initialId && !nextBookQuestion(questions));
+  const [append,setAppend]=useState(null);
   const question = questions.find(q => q.id === id);
   const [failure,setFailure] = useState('');
   const advance = async () => {
     try {
       const fresh = await onSaved?.();
-      const next = nextBookQuestion(fresh ? supportedQuestions(fresh.questionSet) : questions, question);
-      if (next) {previousQuestions.current.push(id);setFailure('');setId(next.id);}
-      else (onList || onBack)();
+      const next = nextInChapter(fresh ? supportedQuestions(fresh.questionSet) : questions, question);
+      if (next) {setAppend(null);previousQuestions.current.push(id);setFailure('');setId(next.id);}
+      else {setAppend(null);setEnded(true);}
     } catch {setFailure('次の問いを読み込めませんでした。もう一度お試しください。');}
   };
-  if (!question) return <section><p>次の問いはありません。</p><button onClick={onList || onBack}>問いの一覧へ</button></section>;
+  if (!question) return <section><p>次の問いはありません。</p><button onClick={onBack}>制作ホームへ</button></section>;
+  const visibleAnswers=questions.flatMap(q=>storyRows.filter(row=>row.id===q.answer_id).map(row=>({id:row.id,question_id:q.id})));
+  if(ended){
+    const later=nextBookQuestion(questions,question);
+    return <BookChapterEnd client={supabaseClient} projectId={project.book_project_id} current={question}
+      questions={questions} answers={visibleAnswers} canRequest={Boolean(project.can_edit_book_text && ['facilitator','co_manager'].includes(project.support_role))} onHome={onBack} onBack={()=>setEnded(false)}
+      onAdd={(q,answerId)=>{setId(q.id);setAppend(answerId);setEnded(false);}}
+      continueLabel={later?'次へ進む':'制作ホームへ'} onContinue={()=>{
+        if(!later){onBack();return;}
+        previousQuestions.current.push(id);setId(later.id);setEnded(false);
+      }}/>;
+  }
   const answer = storyRows.find(row => row.id === question.answer_id);
   const attachments = (media[answer?.id] || []).filter(asset => asset.url);
   const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions,
     answers:answer ? [{question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
   return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
-    workspace={workspace} userId={user.id} question={question} canWriteText={Boolean(project.can_edit_book_text && ['co_manager','facilitator'].includes(project.support_role))}
+    workspace={workspace} userId={user.id} question={question} continuation={append} canWriteText={Boolean(project.can_edit_book_text && ['co_manager','facilitator'].includes(project.support_role))}
     savedMedia={{photos:attachments.filter(a => a.asset_type === 'photo'),audio:attachments.filter(a => a.asset_type === 'audio')}}
     onBack={() => {
+      setAppend(null);
       const previous = previousQuestions.current.pop();
       if (questions.some(q => q.id === previous)) setId(previous);
       else onBack();
-    }} onStories={onList || onBack} onNext={advance}
-    onSaved={async () => {await completeSupportedStartingConversation(project,questionSet,question);await onSaved?.();}}
+    }} onStories={onStories || onBack} onNext={advance}
+    onSaved={async () => {if(!append) await completeSupportedStartingConversation(project,questionSet,question);
+      const fresh=await onSaved?.();setAppend(null);
+      if(!nextInChapter(fresh ? supportedQuestions(fresh.questionSet) : questions,question)){setEnded(true);return true;}}}
     renderVoice={props => <SupportedVoiceCapture {...props} user={user} project={project} nextQuestion={question}
       questionIndex={questions.indexOf(question)} total={questions.length} registerExitGuard={registerExitGuard}/>}
   /></>;
