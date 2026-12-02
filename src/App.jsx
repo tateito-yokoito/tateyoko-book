@@ -9392,7 +9392,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
         <Scene_SupportProjectHome
           project={supportContext.project}
           questionSet={supportContext.questionSet}
-          onQuestionStories={() => setScene("support_story_pages")}
+          onQuestionList={() => setScene("support_question_list")}
           onOpenQuestions={async () => {
             setSupportQuestionId(null);
             try {
