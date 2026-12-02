@@ -2,7 +2,8 @@ import {STORY_THEMES} from '../lib/storyThemes.js';
 
 // Presentation only: the API remains authoritative for question availability.
 export function familyJourney(workspace) {
-  const questions = workspace.questions || [], access = workspace.access || {};
+  const questions = [...(workspace.questions || [])].sort((a,b) => a.sequence_order - b.sequence_order);
+  const access = workspace.access || {};
   const trial = questions.filter(q => q.group === 'trial_experience');
   const starting = questions.filter(q => ['starting_conversation','life_outline','starting_motivation'].includes(q.group) || (q.sequence_order <= 4 && q.group !== 'trial_experience'));
   const main = questions.filter(q => q.theme_code && q.group !== 'trial_experience' && !starting.includes(q));

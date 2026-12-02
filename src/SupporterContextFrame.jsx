@@ -15,7 +15,7 @@ export default function SupporterContextFrame({ name, role, children, onReturn, 
           <House size={16} strokeWidth={1.8} aria-hidden="true"/><span>{returnDestination}へ</span>
         </button>
         <span className="family-supporter-context-name" title={storyLabel}>{storyLabel}</span>
-        <span className="family-supporter-context-badge">{roleLabel}</span>
+        {roleLabel && <span className="family-supporter-context-badge">{roleLabel}</span>}
       </div>
     </div>
     {confirmReturn && <div className="family-supporter-return-overlay" role="presentation">

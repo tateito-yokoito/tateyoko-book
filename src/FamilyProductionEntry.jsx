@@ -33,7 +33,13 @@ export default function FamilyProductionEntry({ client, projectId, returnHref })
         if (journey.role==='supporter') {
           const {data:roles,error:roleError}=await client.rpc('list_supported_story_projects');
           if(roleError)throw roleError;
-          supportRole=roles?.find(row=>row.book_project_id===projectId)?.support_role;
+          const membership=roles?.find(row=>row.book_project_id===projectId);
+          supportRole=membership?.support_role;
+          if (project.owner_user_id) {
+            const {data,error}=await client.auth.getSession();
+            if (error) throw error;
+            if (data.session?.user.id===project.owner_user_id) supportRole='facilitator';
+          }
         }
         if (live) setReadyProject({ id:projectId,shelf,legacy:false,supportRole });
         return;

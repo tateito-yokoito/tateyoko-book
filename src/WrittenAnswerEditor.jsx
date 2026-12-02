@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { STORY_PHOTO_LIMIT } from './lib/storyPhotoLimit.js';
 import { AnswerTextDraft } from './lib/answerTextDraft.js';
 import { AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
 import { AnswerPrivacyControl, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, bookTextSaveState, canCompleteSavedAnswer } from './AnswerInputUI.jsx';
@@ -214,13 +215,15 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     else setVersions(data || []);
   };
 
+  const photoDisabled=busy || photos.length>=STORY_PHOTO_LIMIT || ['loading','saving','failed'].includes(photoSaveState);
   return <AnswerTextLayout question={question} theme={themeLabel} progress={progressLabel} onBack={() => review ? setReview(false) : void leave()}
     light={light}>
         {light && review && !snapshot?.conflict ? <AnswerReview body={body} photos={photos}
           saveState={photoSaveState === 'failed' ? 'failed' : saveState}
           onVoice={onVoice && !answer ? continueWithVoice : null} onWrite={() => setReview(false)}
           onPhoto={onPhoto ? () => void leave(onPhoto) : null}
-          onRetry={() => void draft.flush().catch(() => {})}
+          photoDisabled={photoDisabled}
+          onRetry={photoSaveState === 'failed' ? onPhotoRetry : () => void draft?.flush().catch(() => {})}
           beforeFinish={privacyChoice !== null && <AnswerPrivacyControl locked={privacyChoice}
             onChange={onPrivacyChange} disabled={busy} />}
           onFinish={save} canFinish={canCompleteSavedAnswer({hasContent: Boolean(body.trim()),
@@ -246,7 +249,9 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
           onPolish={style => void polish(style)} onSave={light ? reviewDraft : save}
           saveLabel={light ? '回答を確認する' : '保存する'}
           onDiscard={() => changed ? setConfirmDiscard(true) : discard()}
-          beforeActions={<><AnswerPhotoStrip photos={photos} onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')} />
+          beforeActions={<>{light && onPhoto && <button type="button" className="answer-light-secondary min-h-11" disabled={photoDisabled}
+              onClick={() => void leave(onPhoto)}>写真を添える</button>}
+            <AnswerPhotoStrip photos={photos} onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')} />
             {photoSaveState === 'failed' && <AnswerSaveStatus state="failed" onRetry={onPhotoRetry} />}
             {versions && <div className="space-y-3 rounded-xl border border-white/20 p-4">
               <h3 className="text-white/80">文章の履歴</h3>

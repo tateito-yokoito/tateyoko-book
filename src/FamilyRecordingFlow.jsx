@@ -1,3 +1,4 @@
+import {chapterQuestions} from './lib/bookChapter.js';
 import React, {useEffect,useMemo,useRef,useState} from 'react';
 import {PhotoCorrectionFlow,Scene1_MyPage,Scene_Recording,Scene3_5_VoiceCheck,Scene6_Completion,Scene_EndToday,canWriteStoryQuestion,derivePhotoStoryTitle} from './App.jsx';
 import {BookAnswerPhotoDraft} from './lib/bookAnswerPhotoDraft.js';
@@ -11,7 +12,7 @@ import {createFamilyVoiceService,familyQuestion} from './lib/familyVoice.js';
 export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,canWriteText,renderVoice,canAttachPhoto,onRefresh,savedMedia,continuation=null,photo=null,edit=null,onSaved,onBack,onNext,onSkip,onStories}) {
 
   const current=familyQuestion(question);
-  const available=workspace.questions.filter(q=>q.available && q.group===question.group && (!question.theme_code || q.theme_code===question.theme_code));
+  const available=chapterQuestions(workspace.questions,question);
   const progress={currentIndex:Math.max(0,available.findIndex(q=>q.id===question.id)),total:available.length};
   const photoData=()=>({...(edit ? {editRecordingMode:edit.mode,existingAudioPaths:edit.audioPaths} : {}),...(photo ? {photoItems:[photo],storyOrigin:'photo',photoStoryTitle:'この一枚のこと',photoStoryTitleSource:'fallback'} : {})});
   const [phase,setPhase]=useState(photo || edit?'recording':'question'),[data,setData]=useState(photoData),[error,setError]=useState('');

@@ -57,3 +57,23 @@ test('shared progress survives a hidden answer and an appended fourth opening qu
   assert.equal(nextInChapter(workspace.questions,rows[3]),undefined);
   assert.equal(previousInChapter(workspace.questions,rows[3]).id,'3');
 });
+
+test('resume, question counter and next follow chapter order when rows arrive out of order', async () => {
+  const {familyJourney}=await import('../../src/home/familyHomeModel.js');
+  const {chapterQuestions,previousInChapter}=await import('../../src/lib/bookChapter.js');
+  const questions=[30,2,1,3].map(n=>({id:String(n),group:'starting_conversation',sequence_order:n,available:true,answered:n<3}));
+  const journey=familyJourney({questions,access:{paid:true,can_create:true,production_started_at:'2026-01-01'}});
+  assert.equal(journey.next.id,'3');
+  assert.deepEqual(chapterQuestions(questions,journey.next).map(q=>q.id),['1','2','3','30']);
+  const fourth=nextInChapter(questions,journey.next);
+  assert.equal(fourth.id,'30');
+  assert.equal(previousInChapter(questions,fourth).id,'3');
+});
+
+test('only an identified helper receives the helper badge', async () => {
+  const {supportRoleLabel}=await import('../../src/lib/supportRole.js');
+  assert.equal(supportRoleLabel('facilitator'),'制作管理中');
+  assert.equal(supportRoleLabel('co_manager'),'共同管理中');
+  assert.equal(supportRoleLabel('helper'),'お手伝い中');
+  assert.equal(supportRoleLabel(undefined),'');
+});

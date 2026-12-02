@@ -10,7 +10,8 @@ export function bookChapter(q) {
 }
 
 export function chapterQuestions(questions,current) {
-  return questions.filter(q => q.available && bookChapter(q).code === bookChapter(current).code);
+  return questions.filter(q => q.available && bookChapter(q).code === bookChapter(current).code)
+    .sort((left,right) => left.sequence_order - right.sequence_order);
 }
 
 export function nextInChapter(questions,current) {
