@@ -152,11 +152,20 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     setPhase('recording');
   };
   const retryPhoto=()=>changePhoto(async()=>{
-    if(adapter.pending)await adapter.add(adapter.pending.file,photos.length);
+    if (question.answered && existing?.[0]) {
+      const file=adapter.attachment?.file || adapter.pending?.file;
+      if (file) await adapter.attachToAnswer(file,existing[0].id,savedReview.photos.length);
+      await onRefresh?.();
+    } else if(adapter.pending) await adapter.add(adapter.pending.file,photos.length);
   }).catch(()=>{});
+  const continueWithoutFailedPhoto=()=>{
+    adapter.pending=null;
+    adapter.attachment=null;
+    setPhotoState('saved');
+  };
   const reviewPhotoProps={photos,onAddPhoto:choosePhoto,canCommitMedia:!adapter || photoState==='saved',
     photoSaveState:photoState,onPhotoRetry:retryPhoto};
-  const photoPicker=picker && createPortal(<PhotoCorrectionFlow open lightMode awaitCompletion
+  const photoPicker=picker && createPortal(<PhotoCorrectionFlow open lightMode awaitCompletion onSkipFailedPhoto={continueWithoutFailedPhoto}
     onClose={()=>setPicker(false)} onComplete={file=>changePhoto(async()=>{
       if(!question.answered) return adapter.add(file,photos.length);
       await adapter.attachToAnswer(file,existing[0].id,savedReview.photos.length);
@@ -168,6 +177,11 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
       pairedQuestion onBack={()=>setPhase('question')} onComplete={recorded}/>);
   return <div className="family-recording-flow fixed inset-0 text-white overflow-y-auto"><div className="max-w-[600px] mx-auto min-h-[100dvh] p-6 flex flex-col">
     {error && <p role="alert" className="text-rose-200 text-sm py-3">{error}</p>}
+    {adapter && photoState==='failed' && !picker && <div className="answer-photo-recovery" role="alert">
+      <p>写真の保存状態を確認できませんでした。</p>
+      <button type="button" onClick={retryPhoto}>写真を再試行する</button>
+      <button type="button" onClick={continueWithoutFailedPhoto}>未確認の写真を含めずに続ける</button>
+    </div>}
     <div className="flex-1 min-h-0">
       {(phase==='question' || (phase==='recording' && savedReview)) && <Scene1_MyPage question={current} progress={progress} userName={workspace.name} onBack={onBack}
         lightMode onPhoto={choosePhoto} photos={photos} photoSaveState={photoState}

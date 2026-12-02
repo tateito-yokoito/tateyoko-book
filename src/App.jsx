@@ -21,7 +21,7 @@ import { configureSkyClient } from './home/liveSkies.js';
 import './reading-flow.css';
 import './quiet-recording.css';
 import { createPortal } from "react-dom";
-import { Bell, BookOpen, Check, ChevronLeft, ChevronRight, Files, Home, Image as ImageIcon, Lock, Mail, Mic, Pause, Pencil, Play, Plus, RotateCw, ScanLine, Settings, Smartphone, Square, UserCircle, UserCog, Users, Video } from "lucide-react";
+import { Bell, BookOpen, Camera, Check, ChevronLeft, ChevronRight, Files, Home, Image as ImageIcon, Lock, Mail, Mic, Pause, Pencil, Play, Plus, RotateCw, ScanLine, Settings, Smartphone, Square, UserCircle, UserCog, Users, Video } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { logActivity } from "./lib/activityLog.js";
 import { createSupportJourney } from './lib/supportJourney.js';
@@ -20383,7 +20383,7 @@ return (
         <AnswerPhotoStrip photos={photos} onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')} />
         {!canCommitMedia && <AnswerSaveStatus state={photoSaveState} onRetry={onPhotoRetry} />}
         {onAddPhoto && <button type="button" onClick={onAddPhoto}
-          className="answer-light-secondary min-h-11 mb-3">写真を添える</button>}
+          className="voice-review-secondary min-h-11 mb-3"><Camera size={18} aria-hidden="true"/>写真を添える</button>}
         {carryText && <div className="answer-review__summary mb-4"><p>{carryText}</p></div>}
         {voiceOnly && <p className="mb-5 text-white/65 text-[1rem] leading-loose">この録音はWebブックに残します。今の文章は変更しません。</p>}
         {data.wholeTextCandidate && <div className="glass-card p-5 mb-6">
@@ -20461,7 +20461,7 @@ return (
       <button
         type="button"
         onClick={toggleAudioPreview}
-        className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+        className={`${light ? "voice-review-inline" : "w-10"} h-10 shrink-0 flex items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
           isAudioPlaying
             ? "border-amber-300/[0.35] bg-amber-400/10"
             : "border-white/[0.16] bg-white/[0.045] hover:border-white/[0.28] hover:bg-white/[0.07]"
@@ -20477,6 +20477,7 @@ return (
         >
           {isAudioPlaying ? "Ⅱ" : "▶"}
         </span>
+        {light && (isAudioPlaying ? "停止" : "再生")}
       </button>
     )}
 
@@ -20484,12 +20485,12 @@ return (
       type="button"
       onClick={startTranscriptEdit}
       disabled={isPolishing || Boolean(data.wholeTextCandidate)}
-      className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-full border border-white/[0.16] bg-white/[0.045] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+      className={`${light ? "voice-review-inline" : "w-10"} h-10 shrink-0 flex items-center justify-center rounded-full border border-white/[0.16] bg-white/[0.045] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
         isPolishing || data.wholeTextCandidate ? "opacity-30" : "opacity-80"
       }`}
       aria-label="本文を修正する"
     >
-      <Pencil size={15} className="text-white/65" strokeWidth={1.7} />
+      <Pencil size={15} className="text-white/65" strokeWidth={1.7} />{light && "本文を編集"}
     </button>}
   </div>
 </div>
@@ -20559,7 +20560,7 @@ return (
        {showAddMoreSuggestion && (
          <button
            onClick={onAddMore}
-           className="btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
+           className={light ? "voice-review-secondary w-full" : "btn-quiet bg-white/10 w-full py-4 rounded-full text-white"}
          >
            少し話し足す
          </button>
@@ -20579,7 +20580,7 @@ return (
           onUse={()=>{onUpdateText?.('readable',styleCandidate.text);setStyleCandidate(null);}}
           onDiscard={()=>setStyleCandidate(null)}/>}
         <div className="book-voice-save-actions">
-        {!isLifeOutline && !voiceOnly && <button type="button" className="answer-light-secondary"
+        {!isLifeOutline && !voiceOnly && <button type="button" className="voice-review-secondary"
           disabled={!canUseStyles || isEditingTranscript || !!styleCandidate}
           onClick={()=>onPolishWhole ? onPolishWhole() : setStyleCandidate({original:displayText,text:data.transcriptReadable})}>
           {data.editRecordingMode==='append' ? '文章をまとめて整える' : '整えた案を見る'}
@@ -21242,6 +21243,7 @@ export function PhotoCorrectionFlow({
   lightMode = false,
   onClose,
   onComplete,
+  onSkipFailedPhoto,
   awaitCompletion = false
 }) {
   const libraryInputRef = useRef(null);
@@ -21548,10 +21550,9 @@ export function PhotoCorrectionFlow({
           placement: bookPlacement, fit: bookFit,
           positionX: bookPositionX, positionY: bookPositionY
         } : undefined);
-      } catch {
-        // Keep the corrected photo and retry the same pending upload.
-        setScanPreview(prev => prev ? {...prev, processing: false} : prev);
-        alert("写真を保存できませんでした。接続を確認して、もう一度お試しください。");
+      } catch (error) {
+        const saveError = error?.message === storyPhotoLimitMessage ? storyPhotoLimitMessage : "写真の保存を確認できませんでした。";
+        setScanPreview(prev => prev ? {...prev, processing: false, saveError} : prev);
         confirmationLock.current = false;
         return;
       }
@@ -21781,7 +21782,7 @@ export function PhotoCorrectionFlow({
 
                 {scanPreview.processing && (
                   <p className="text-white/35 text-xs text-center animate-pulse">
-                    補正しています...
+                    {confirmationLock.current ? '保存しています…' : '補正しています…'}
                   </p>
                 )}
               </div>
@@ -21804,9 +21805,16 @@ export function PhotoCorrectionFlow({
                     scanPreview.processing ? "opacity-40" : ""
                   }`}
                 >
-                  {bookPlacement ? "この仕上がりで本に載せる" : "この写真を使う"}
+                  {scanPreview.saveError ? "写真を再試行する" : bookPlacement ? "この仕上がりで本に載せる" : "この写真を使う"}
                 </button>
               </div>
+              {scanPreview.saveError && <div role="alert" className="text-center mt-3">
+                <p>{scanPreview.saveError}</p>
+                <button type="button" disabled={scanPreview.processing} className="min-h-11 underline"
+                  onClick={()=>{onSkipFailedPhoto?.();closeFlow();}}>
+                  {onSkipFailedPhoto ? "この写真を後にして語りに戻る" : "閉じる"}
+                </button>
+              </div>}
             </>
           )}
         </div>
