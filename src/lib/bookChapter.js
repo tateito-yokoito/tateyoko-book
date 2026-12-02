@@ -14,6 +14,9 @@ export function chapterQuestions(questions,current) {
 }
 
 export function nextInChapter(questions,current) {
-  const pending = chapterQuestions(questions,current).filter(q => q.id !== current.id && !q.answered && !q.skipped);
-  return pending.find(q => q.sequence_order > current.sequence_order) || pending[0];
+  return chapterQuestions(questions,current).find(q => !q.skipped && q.sequence_order > current.sequence_order);
+}
+
+export function previousInChapter(questions,current) {
+  return chapterQuestions(questions,current).filter(q => q.sequence_order < current.sequence_order).at(-1);
 }

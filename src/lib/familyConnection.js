@@ -30,7 +30,10 @@ export function createFamilyApi(client, { allowProduction = false } = {}) {
   return {
     list: () => rpc('family_list_workspaces'),
     create: (subject_name, consent, creation_key) => rpc('family_create', {subject_name,consent,creation_key}),
-    workspace: async p => {const w=await rpc('family_journey',{p});await loadPublishedQuestionCopy(client).catch(()=>{});return {...w,questions:(w.questions||[]).map(withPublishedQuestionCopy)};},
+    workspace: async p => {const w=await rpc('family_journey',{p});await loadPublishedQuestionCopy(client).catch(()=>{});const visible = new Set((w.answers || []).map(answer => answer.question_id));
+      return {...w,questions:(w.questions || []).map(question => withPublishedQuestionCopy({...question,
+        answered:question.answered === true || question.status === 'answered' || visible.has(question.id),
+      }))};},
     confirmProduction: (p, supporter, confirmed, mode = 'supporter') => rpc('family_confirm_production_support', {p, supporter, confirmed, mode}),
     startChapter: p => rpc('start_paid_starting_chapter', {input_project_id:p,input_subject_intent_confirmed:true}),
     finishChapter: p => rpc('family_finish_starting_chapter', {p}),

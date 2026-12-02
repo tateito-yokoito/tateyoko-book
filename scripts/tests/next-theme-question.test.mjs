@@ -40,3 +40,20 @@ test('the chapter menu is reached before a pending question in another chapter',
   assert.equal(nextInChapter(questions, opening[1]), opening[2]);
   assert.equal(nextInChapter(questions, opening[2]), undefined);
 });
+
+test('shared progress survives a hidden answer and an appended fourth opening question', async () => {
+  const {createFamilyApi}=await import('../../src/lib/familyConnection.js');
+  const {familyJourney}=await import('../../src/home/familyHomeModel.js');
+  const {previousInChapter}=await import('../../src/lib/bookChapter.js');
+  const rows=[1,2,3,30].map((order,i)=>({id:String(order),sequence_order:order,
+    available:true,group:'starting_conversation',answered:i<2,status:'answered'}));
+  const client={rpc:async name=>({data:name==='family_journey' ? {questions:rows,
+    answers:[],access:{paid:true,can_create:true,production_started_at:'2026-01-01'}} : {}})};
+  const workspace=await createFamilyApi(client,{allowProduction:true}).workspace('book');
+  assert.ok(workspace.questions.every(question=>question.answered));
+  assert.ok(familyJourney(workspace).next.answered);
+  assert.equal(workspace.answers.length,0);
+  assert.equal(nextInChapter(workspace.questions,rows[2]).id,'30');
+  assert.equal(nextInChapter(workspace.questions,rows[3]),undefined);
+  assert.equal(previousInChapter(workspace.questions,rows[3]).id,'3');
+});

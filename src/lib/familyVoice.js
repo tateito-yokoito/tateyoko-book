@@ -10,7 +10,7 @@ export function familyQuestion(question) {
   };
 }
 
-export function createFamilyVoiceService(client, api, projectId) {
+export function createFamilyVoiceService(client, api, projectId, answerRpc = (...args) => client.rpc(...args)) {
   const invoke = async (name, body) => {
     const {data,error} = await client.functions.invoke(name,{body});
     if (error || data?.success !== true) throw Error('音声の処理を完了できませんでした。');
@@ -44,7 +44,7 @@ export function createFamilyVoiceService(client, api, projectId) {
       if (photo && continuation) throw Error('写真の語りの保存先を確認してください。');
       if (edit && (photo || continuation || edit.questionId!==questionId)) throw Error('語りの保存先を確認してください。');
       if (photo) photo.upload ||= await api.reserve(projectId,photo.file,'photo');
-      const {data:answerId,error}=await client.rpc(edit ? 'family_revise_voice' : photo ? 'family_commit_photo_voice' : 'family_commit_voice',{
+      const {data:answerId,error}=await answerRpc(edit ? 'family_revise_voice' : photo ? 'family_commit_photo_voice' : 'family_commit_voice',{
         uploads:parts.map(part=>part.upload.id),
         ...(edit ? {p:projectId,target:edit.answerId,mode:edit.mode,expected_revision:edit.revision} : {question_uuid:questionId,...(photo ? {photo_upload:photo.upload.id} : {continuation})}),
         draft:{transcript:data.transcript,transcriptClean:data.transcriptClean,

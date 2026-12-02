@@ -11,7 +11,11 @@ const trialStatusLabels = {
 
 export default function WrittenAnswerEditor({ userId, projectId, question,
   answer = null, client, onClose, onSaved, onVoice, onPhoto, photos = [], photoSaveState = 'idle',
-  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, onPrivacyChange }) {
+  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, onPrivacyChange, sharedPersistence = null }) {
+  const sharedKey=sharedPersistence ? `tateyoko:family-written-answer:${userId}:${projectId}:${question.user_question_id}` : null;
+  const [localBody,setLocalBody]=useState(()=>{
+    try{return sharedKey ? sessionStorage.getItem(sharedKey) || '' : '';}catch{return '';}
+  });
   const [snapshot, setSnapshot] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -26,7 +30,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     || answer?.transcript_clean || answer?.transcript_raw || answer?.snippet || '';
 
   useEffect(() => {
-    if (!userId || !projectId || !question?.sequence_order) return;
+    if (sharedKey || !userId || !projectId || !question?.sequence_order) return;
     const draft = new AnswerTextDraft({
       client, storage: window.localStorage, userId, projectId,
       sequenceOrder: Number(question.sequence_order), initialText,
@@ -47,14 +51,14 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
       draft.dispose();
       window.removeEventListener('online', onOnline);
     };
-  }, [userId, projectId, question?.sequence_order, answer?.id]);
+  }, [userId, projectId, question?.sequence_order, answer?.id, sharedKey]);
 
   if (!userId || !projectId || !question?.sequence_order) return null;
   const draft = controller.current;
-  const body = snapshot?.state === 'active' ? snapshot.body || '' : '';
+  const body = sharedKey ? localBody : snapshot?.state === 'active' ? snapshot.body || '' : '';
   const changed = body !== initialText;
   const light = lightMode || question?.onboarding_group !== 'trial_experience';
-  const saveState = bookTextSaveState(snapshot);
+  const saveState = sharedKey ? 'device_only' : bookTextSaveState(snapshot);
   const leave = async (destination = onClose) => {
     if (draft?.record.state === 'active' && draft.record.dirty) {
       try {
@@ -74,7 +78,10 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
   const edit = value => {
     try {
       setReview(false);
-      draft.change(value);
+      if(sharedKey){
+        setLocalBody(value);
+        sessionStorage.setItem(sharedKey,value);
+      }else draft.change(value);
       setError('');
     } catch (cause) {
       setError(cause?.message || '端末に下書きを保存できません。画面を閉じずに確認してください。');
@@ -82,7 +89,12 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
   };
 
   const reviewDraft = async () => {
-    if (!body.trim() || busy || !draft) return;
+    if (!body.trim() || busy) return;
+    if(sharedKey){
+      if(body.length>50000){setError('回答は5万文字以内で入力してください。');return;}
+      setReview(true);return;
+    }
+    if(!draft)return;
     try {
       setBusy(true); setError('');
       const result = await draft.flush();
@@ -114,6 +126,15 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     if (!body.trim() || busy) return;
     try {
       setBusy(true); setError('');
+      if(sharedKey){
+        const {data,error:failure}=await sharedPersistence.save(body.trim());
+        if(failure || !data){
+          if(['23505','40001'].includes(failure?.code))await sharedPersistence.refresh?.();
+          throw Error('回答を確定できませんでした。下書きはこのタブに残っています。');
+        }
+        sessionStorage.removeItem(sharedKey);
+        await onSaved?.(data);return;
+      }
       if (!snapshot?.dirty && !changed && photos.length === 0) { await leave(); return; }
       if (snapshot?.editNumber === 0) draft.change(body);
       const result = await draft.save(restoreReason ? 'restore' : answer ? 'edit' : 'initial',
@@ -133,6 +154,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     if (busy) return;
     try {
       setBusy(true);
+      if(sharedKey){sessionStorage.removeItem(sharedKey);onClose();return;}
       await draft.discard();
       if (!draft.conflict) onClose();
     } catch (cause) {
@@ -146,6 +168,14 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     const source = body;
     try {
       setBusy(true); setError('');
+      if(sharedPersistence){
+        const {data,error:failure}=await client.functions.invoke('polish-transcript',{body:{
+          answerId:crypto.randomUUID(),userQuestionId:question.user_question_id,bookProjectId:projectId,
+          questionText:question.content,transcriptRaw:source}});
+        const text=style==='essay'?data?.transcript_essay:data?.transcript_readable;
+        if(failure || !data?.success || !text?.trim())throw Error('文章を整えられませんでした。');
+        setCandidate({original:source,text});setShowStyles(false);return;
+      }
       const { data, error: invokeError } = await client.functions.invoke('polish-written-answer', {
         body: { projectId, sequenceOrder: question.sequence_order, text: source,
           questionText: question.content || question.question_text_snapshot || '', style },
@@ -184,7 +214,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     else setVersions(data || []);
   };
 
-  return <AnswerTextLayout question={question} theme={themeLabel} progress={progressLabel} onBack={() => void leave()}
+  return <AnswerTextLayout question={question} theme={themeLabel} progress={progressLabel} onBack={() => review ? setReview(false) : void leave()}
     light={light}>
         {light && review && !snapshot?.conflict ? <AnswerReview body={body} photos={photos}
           saveState={photoSaveState === 'failed' ? 'failed' : saveState}
@@ -194,7 +224,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
           beforeFinish={privacyChoice !== null && <AnswerPrivacyControl locked={privacyChoice}
             onChange={onPrivacyChange} disabled={busy} />}
           onFinish={save} canFinish={canCompleteSavedAnswer({hasContent: Boolean(body.trim()),
-            saveState, pendingMedia: photoSaveState === 'saving' || photoSaveState === 'failed' ? 1 : 0,
+            saveState:sharedKey ? 'saved' : saveState, pendingMedia: photoSaveState === 'saving' || photoSaveState === 'failed' ? 1 : 0,
             dirty: snapshot?.dirty, busy})} /> :
         snapshot?.conflict ? <>
           <h3 className="text-lg mb-2">{snapshot.conflict.kind === 'answer' ? '確定した文章が更新されています' : '下書きが2つあります'}</h3>

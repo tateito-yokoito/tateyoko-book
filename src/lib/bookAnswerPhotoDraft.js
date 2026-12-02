@@ -5,9 +5,9 @@ import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './storyPhotoLimit.js'
 // acknowledged in a draft row. Neither step creates an answer or advances
 // question progress. A later RPC commits answer + media rows atomically.
 export class BookAnswerPhotoDraft {
-  constructor({ client, userId, projectId, questionId }) {
+  constructor({ client, userId, projectId, questionId, shared = false }) {
     if (!client || !userId || !projectId || !questionId) throw new Error('写真の下書き先を確認できません');
-    Object.assign(this, { client, userId, projectId, questionId });
+    Object.assign(this, { client, userId, projectId, questionId, shared });
     this.pending = null;
   }
 
@@ -58,7 +58,7 @@ export class BookAnswerPhotoDraft {
         if (error && String(error.statusCode || error.status) !== '409') throw error;
         pending.uploaded = true;
       }
-      const { data, error } = await this.client.rpc('register_book_answer_photo_draft', {
+      const { data, error } = await this.client.rpc(this.shared ? 'register_shared_question_photo' : 'register_book_answer_photo_draft', {
         input_project_id: this.projectId, input_question_id: this.questionId,
         input_photo_id: pending.id, input_storage_path: pending.path,
         input_sort_order: sortOrder, input_meta: { content_type: 'image/jpeg' },

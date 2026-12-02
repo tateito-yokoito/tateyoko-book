@@ -5,7 +5,7 @@ import { getActiveOnboardingRitualScene, onboardingSetupScenes, resolveOnboardin
 import { clearOnboardingNotificationDraft, clearOnboardingPreferenceDraft, clearOnboardingSharingDraft, draftTimestamp, readOnboardingNotificationDraft, readOnboardingPreferenceDraft, readOnboardingSharingDraft, writeOnboardingNotificationDraft, writeOnboardingPreferenceDraft, writeOnboardingSharingDraft } from './lib/onboardingPreferenceDraft.js';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
 import BookChapterEnd from './BookChapterEnd.jsx';
-import {nextInChapter} from './lib/bookChapter.js';
+import {bookChapter,nextInChapter,previousInChapter} from './lib/bookChapter.js';
 import BookQuestionList, {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import SeasonalMemoryFlow from './SeasonalMemoryFlow.jsx';
@@ -16817,7 +16817,7 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   };
   if (!question) return <section><p>次の問いはありません。</p><button onClick={onBack}>制作ホームへ</button></section>;
   if(ended){
-    const later=nextBookQuestion(questions,question);
+    const later=nextBookQuestion(questions.filter(q=>bookChapter(q).code!==bookChapter(question).code),question);
     return <BookChapterEnd client={supabaseClient} projectId={project.book_project_id} current={question}
       questions={questions} canRequest={Boolean(project.can_edit_book_text && ['facilitator','co_manager'].includes(project.support_role))} onHome={onBack} error={failure} onBack={()=>setEnded(false)}
       onOpenExtra={project.can_edit_book_text ? async extraId=>{
@@ -16840,9 +16840,11 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
     answers:answer ? [{question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
   return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
     workspace={workspace} userId={user.id} question={question} canWriteText={Boolean(project.can_edit_book_text && ['co_manager','facilitator'].includes(project.support_role))}
+    canAttachPhoto={Boolean(project.can_manage_photos && ['co_manager','facilitator'].includes(project.support_role))}
+    onRefresh={onSaved}
     savedMedia={{photos:attachments.filter(a => a.asset_type === 'photo'),audio:attachments.filter(a => a.asset_type === 'audio')}}
     onBack={() => {
-      const previous = previousQuestions.current.pop();
+      const previous = previousQuestions.current.pop() || previousInChapter(questions,question)?.id;
       if (questions.some(q => q.id === previous)) setId(previous);
       else onBack();
     }} onStories={onStories || onBack} onNext={advance}
@@ -16877,7 +16879,7 @@ async function completeSupportedStartingConversation(project,storyQuestions,save
     if (startError) throw startError;
 }
 
-function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,onBack,onSaved,registerExitGuard}) {
+function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,onBack,onSaved,registerExitGuard,answerRpc,reviewPhotoProps}) {
   const [phase,setPhase]=useState('recording');
   const [recordingData,setRecordingData]=useState(null);
   const [reviewText,setReviewText]=useState('');
@@ -16999,7 +17001,7 @@ function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,on
       const selectedText = selectedRecordingStyle === "essay" ? essayText
         : selectedRecordingStyle === "clean" ? recordingData.transcript : reviewText;
 
-      const { data:answerId,error } = await supabaseClient.rpc("append_supporter_recording", {
+      const { data:answerId,error } = await answerRpc("append_supporter_recording", {
         input_book_project_id: project.book_project_id,
         input_user_question_id: nextQuestion.user_question_id,
         input_answer_id: recordingData.answerId,
@@ -17041,7 +17043,7 @@ function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,on
   if (phase === "review" && nextQuestion) {
     const reviewedText = selectedRecordingStyle === "essay" ? essayText
       : selectedRecordingStyle === "clean" ? recordingData?.transcript : reviewText;
-    return <Scene3_5_VoiceCheck
+    return <Scene3_5_VoiceCheck {...reviewPhotoProps}
       data={{ ...recordingData,
         editedText: reviewedText || "",
         transcriptClean: recordingData?.transcript || "",
@@ -19103,7 +19105,8 @@ export function Scene1_MyPage({
       onBack={onBack} brightAnswer={brightAnswer} skyOverride={skyOverride} footer={footer} sectionLabel={sectionLabel}
       photos={brightAnswer && !savedAnswer && <AnswerPhotoStrip photos={photos}
         onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')} onRemove={onPhotoRemove} />}>
-      {brightAnswer && savedAnswer ? <div className="recording-control-dock recording-control-dock--start recording-control-dock--choice">
+      {savedAnswer ? <div className="recording-control-dock recording-control-dock--start recording-control-dock--choice">
+        {savedAnswer.unavailable && <p role="status">回答済みです。このアカウントで表示できる語りはありません。</p>}
         <AnswerReview body={savedAnswer.answer.transcript_edited || savedAnswer.answer.transcript_readable
           || savedAnswer.answer.transcript_clean || savedAnswer.answer.transcript_raw || savedAnswer.answer.snippet || ''}
           photos={savedAnswer.photos} audio={savedAnswer.audio}

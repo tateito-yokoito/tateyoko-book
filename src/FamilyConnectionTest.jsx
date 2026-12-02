@@ -4,7 +4,7 @@ import {createFamilyApi, familyInvitationUrl, japaneseMobile, canProduce} from '
 import {familyAuthFeedback} from './lib/familyAuthFeedback.js';
 import './family-connection-test.css';
 import BookChapterEnd from './BookChapterEnd.jsx';
-import {bookChapter,nextInChapter} from './lib/bookChapter.js';
+import {bookChapter,nextInChapter,previousInChapter} from './lib/bookChapter.js';
 import BookQuestionList from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import HomeInstall, {installWasShown} from './home/HomeInstall.jsx';
@@ -16,7 +16,7 @@ import VideoStoryFlow from './VideoStoryFlow.jsx';
 import { familyInvitationEntry } from './FamilyInvitation.jsx';
 
 // TEST-only adapter. Do not mount App's legacy Person/Project bootstrap here.
-export default function FamilyConnectionTest({client, onOwnStory, returnDestination, returnHref, familyAppEntry = false, selectedProjectId, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
+export default function FamilyConnectionTest({client, onOwnStory, returnDestination, returnHref, familyAppEntry = false, supportRole, selectedProjectId, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
   const api = useMemo(() => createFamilyApi(client,{allowProduction}), [client,allowProduction]);
   const [session, setSession] = useState(undefined);
   const [list, setList] = useState([]), [workspace, setWorkspace] = useState(null);
@@ -199,7 +199,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     else setScene(action);
   };
   const withSupporterContext = content => workspace?.role==='supporter' && session && !inviteToken && !install
-    ? <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} returnDisabled={scene==='record' || recording || busy || Boolean(blob)} onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
+    ? <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} role={supportRole} returnDisabled={scene==='record' || recording || busy || Boolean(blob)} onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
     : content;
   const home=Boolean(session && !inviteToken && workspace && scene==='home' && !install && !guideWelcome);
   const familySupporterSettings = familyAppEntry && workspace
@@ -252,6 +252,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording) return withSupporterContext(renderRecording({
       key:`${session.user.id}:${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,userId:session.user.id,
       question:recordingQuestion,continuation,
+      onRefresh:async()=>{const actor=identity.current;const fresh=await api.workspace(workspace.project_id);if(identity.current===actor)setWorkspace(fresh);},
       confirmVoiceStart:needsRecordingConsent
         ? () => window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？') : undefined,
       onSaved:async()=>{
@@ -266,7 +267,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         }
       },
       onBack:()=>run(async()=>{
-        const previous=previousQuestions.current.pop();
+        const previous=previousQuestions.current.pop() || previousInChapter(workspace.questions,recordingQuestion)?.id;
         if(previous && workspace.questions.some(q=>q.id===previous && q.available)){
           setQuestion(previous);setContinuation(null);return;
         }
