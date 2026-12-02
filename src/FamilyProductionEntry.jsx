@@ -28,7 +28,7 @@ export default function FamilyProductionEntry({ client, projectId, returnHref })
         return;
       }
       const { data: journey, error: journeyError } = await client.rpc('family_journey',{ p:projectId });
-      if (!journeyError && journey?.project_id === projectId && (journey.role === 'subject' || journey.can_produce)) {
+      if (!journeyError && journey?.project_id === projectId && ['subject','supporter'].includes(journey.role)) {
         let supportRole;
         if (journey.role==='supporter') {
           const {data:roles,error:roleError}=await client.rpc('list_supported_story_projects');

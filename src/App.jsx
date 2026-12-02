@@ -1,3 +1,4 @@
+import BookParticipantRoles from './BookParticipantRoles.jsx';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { paidConversationIndex, paidOnboardingApplies, paidOnboardingCheckpoint, resolvePaidOnboardingScene } from './lib/paidOnboarding.js';
 import { getThemeResumeContext } from './lib/themeResumeContext.js';
@@ -9304,8 +9305,12 @@ if (getProjectRoleInviteTokenFromUrl()) {
         </React.Suspense>
       )}
 
+      {scene === 'book_participant_roles' && <BookParticipantRoles client={supabaseClient}
+        projectId={supportContext?.project.book_project_id || foundation?.project?.id}
+        onBack={()=>setScene(supportContext ? 'support_project_home' : 'settings')}/>}
       {scene === "settings" && (
         <Scene_SettingsHome
+          onOpenParticipants={foundation?.project?.id ? ()=>setScene('book_participant_roles') : undefined}
           notificationPref={notificationPref}
           emailAvailable={Boolean(user?.email)}
           sharingPreference={sharingPreference}
@@ -9412,6 +9417,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
       {scene === "support_project_home" && supportContext && (
         <Scene_SupportProjectHome
           project={supportContext.project}
+          onOpenParticipants={()=>setScene('book_participant_roles')}
           questionSet={supportContext.questionSet}
           onQuestionList={() => setScene("support_question_list")}
           onOpenQuestions={async () => {
@@ -15482,6 +15488,7 @@ function SettingsMenuButton({ icon: Icon, label, detail, onClick }) {
 }
 
 export function Scene_SettingsHome({
+  onOpenParticipants,
   notificationPref,
   emailAvailable = true,
   sharingPreference,
@@ -15529,6 +15536,7 @@ export function Scene_SettingsHome({
           detail={sharingPreference ? sharingLabel : "未設定"}
           onClick={onOpenPrivacy}
         />
+        {onOpenParticipants && <SettingsMenuButton icon={Users} label="参加者と役割" onClick={onOpenParticipants}/>}
         <SettingsMenuButton
           icon={UserCog}
           label="お手伝いする人"
@@ -16596,6 +16604,7 @@ export function Scene_QuestionLibrary({ foundation, questionSet = [], onAdded, o
 }
 
 export function Scene_SupportProjectHome({
+  onOpenParticipants,
   project,
   questionSet = [],
   videoAllowed = false,
@@ -16631,7 +16640,7 @@ export function Scene_SupportProjectHome({
       questionSet={questionSet}
       currentIndex={firstPending < 0 ? Math.max(questionSet.length - 1, 0) : firstPending}
       supportedActions={supportedActions}
-      settingsActions={settingsActions}
+      settingsActions={onOpenParticipants ? [{label:'参加者と役割',icon:Users,onClick:onOpenParticipants},...settingsActions] : settingsActions}
       onOpenQuestionLibrary={onQuestionList}
       onStartTalking={readOnly ? onReadOnlyAction : onOpenQuestions}
       onOpenStoryPages={onOpenStories}

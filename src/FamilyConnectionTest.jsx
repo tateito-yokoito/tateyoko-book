@@ -1,3 +1,4 @@
+import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import SupporterContextFrame from './SupporterContextFrame.jsx';
 import {createFamilyApi, familyInvitationUrl, japaneseMobile, canProduce} from './lib/familyConnection.js';
@@ -484,7 +485,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
           <button className="secondary" onClick={()=>run(()=>navigator.clipboard.writeText(location.origin+'/?app=1&family=1'))}>入口のリンクをコピー</button>
         </>}</section>}
         {scene==='family' && workspace.role==='subject' && <section><h2>家族とのつながり</h2><label className="check"><input type="checkbox" checked={workspace.progress_enabled} onChange={e=>run(async()=>{await api.progress(workspace.project_id,e.target.checked);await open(workspace.project_id);})}/>見守り中の支援者に件数と最後に保存した日を伝える</label><p>制作を任せたサポーターは、この設定にかかわらず制作中の語り・素材を確認できます。一般の家族への内容共有は別に設定します。</p></section>}
-        {scene==='settings' && <section><h2>設定</h2>{workspace.role==='subject' && renderPrivacy && <button className="secondary" onClick={()=>setScene('privacy')}>語りごとの非公開設定</button>}{workspace.role==='subject' && renderDelivery && <button className="secondary" onClick={()=>{setDeliveryReturn('settings');setScene('delivery');}}>問いの届け方</button>}<button className="secondary" onClick={()=>setInstall(true)}>ホーム画面への追加方法</button><button className="secondary" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button></section>}
+        {scene==='settings' && <section><h2>設定</h2><BookParticipantEntry client={client} projectId={workspace.project_id}/>{workspace.role==='subject' && renderPrivacy && <button className="secondary" onClick={()=>setScene('privacy')}>語りごとの非公開設定</button>}{workspace.role==='subject' && renderDelivery && <button className="secondary" onClick={()=>{setDeliveryReturn('settings');setScene('delivery');}}>問いの届け方</button>}<button className="secondary" onClick={()=>setInstall(true)}>ホーム画面への追加方法</button><button className="secondary" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button></section>}
         {home && producer && journey.stage==='starting' && journey.starting.filter(q=>q.group!=='starting_motivation' && q.answered).length>=3 && <button disabled={busy} onClick={()=>run(async()=>{await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');})}>はじまりの章を終える</button>}
       </>}
     </>}

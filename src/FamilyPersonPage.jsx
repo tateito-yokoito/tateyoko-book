@@ -1,3 +1,4 @@
+import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import {FamilyMemberRelative} from './FamilyChangeReview.jsx';
 import FamilyPrivateNote from './FamilyPrivateNote.jsx';
 import React, { useEffect, useState } from 'react';
@@ -186,6 +187,10 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </section>}
     {activeTab === 'books' && <section className="fp-person-content" role="tabpanel">
       <h2>この人のBOOK</h2>
+      {!publicDemo && visibleBookProjects.filter(project=>project.productionPhase==='producing').map(project=><section key={project.id}>
+        {visibleBookProjects.length>1 && <strong>{project.title}</strong>}
+        <BookParticipantEntry client={supabaseClient} projectId={project.id}/>
+      </section>)}
       {reprintNotice && <p className="fp-note" role="status">{reprintNotice}</p>}
       {booksStatus === 'loading' ? <p className="fp-person-story-empty" role="status">本棚を読み込んでいます。</p>
         : booksStatus === 'error' ? <div className="fp-person-story-empty" role="alert">本棚を読み込めませんでした。<button type="button" onClick={onRetryBooks}>もう一度試す</button></div>
