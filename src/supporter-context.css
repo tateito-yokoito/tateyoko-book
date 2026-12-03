@@ -1,15 +1,27 @@
-.family-supporter-frame{--supporter-context-height:calc(44px + env(safe-area-inset-top));min-height:100dvh;padding-top:var(--supporter-context-height);background:#101c2c;box-sizing:border-box}
+:root{--supporter-context-standard-row:44px;--supporter-context-answer-row:40px}
+:is(.family-supporter-frame,.app-container--supported-story){
+  --supporter-context-row:var(--supporter-context-standard-row);
+  --supporter-context-height:calc(var(--supporter-context-row) + env(safe-area-inset-top));
+}
+:is(.family-supporter-frame,.app-container--supported-story):has(> .family-supporter-context--answer){
+  --supporter-context-row:var(--supporter-context-answer-row);
+}
+.family-supporter-frame{min-height:100dvh;padding-top:var(--supporter-context-height);background:#101c2c;box-sizing:border-box}
 .family-supporter-frame--embedded{min-height:100%;padding-top:0}
 .family-supporter-frame>.fixed.inset-0{top:var(--supporter-context-height)}
 .family-supporter-frame>.family-test{min-height:calc(100dvh - var(--supporter-context-height))}
 .app-container--supported-story{padding-top:calc(env(safe-area-inset-top) + 3.5rem)}
 .app-container.app-container--supported-story:has(> .approved-home){padding-top:calc(44px + env(safe-area-inset-top))}
-.app-container--supported-story>.fixed.inset-0{top:calc(44px + env(safe-area-inset-top))}
-.family-supporter-context{position:fixed;top:0;right:0;left:0;z-index:10000;box-sizing:border-box;height:calc(44px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);background:#101c2c;border-bottom:1px solid #ffffff14;color:#f2efe9}
-.family-supporter-frame--embedded .family-supporter-context{position:sticky;top:0;height:44px;padding-top:0}
-.family-supporter-context-inner{box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:min(100%,600px);height:44px;margin:0 auto;padding:0 12px;min-width:0;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;font-size:14px;line-height:1.2}
+.app-container.app-container--supported-story:has(> .family-supporter-context--answer){padding-top:var(--supporter-context-height)}
+.app-container--supported-story>.fixed.inset-0{top:var(--supporter-context-height)}
+.family-supporter-context{position:fixed;top:0;right:0;left:0;z-index:10000;box-sizing:border-box;height:var(--supporter-context-height,calc(44px + env(safe-area-inset-top)));padding-top:env(safe-area-inset-top);background:#101c2c;border-bottom:1px solid #ffffff14;color:#f2efe9}
+.family-supporter-frame--embedded .family-supporter-context{position:sticky;top:0;height:var(--supporter-context-row);padding-top:0}
+.family-supporter-context-inner{box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;width:min(100%,600px);height:var(--supporter-context-row,var(--supporter-context-standard-row));margin:0 auto;padding:0 12px;min-width:0;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;font-size:14px;line-height:1.2}
 .family-supporter-context-return{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:40px;padding:0 8px 0 0;border:0;border-right:1px solid #ffffff40;background:transparent;color:#f2dfb5;font:600 12px/1.2 'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;white-space:nowrap;cursor:pointer}
 .family-supporter-context-return:disabled{opacity:.5;cursor:default}
+.family-supporter-context--answer .family-supporter-context-inner{grid-template-rows:minmax(0,1fr)}
+.family-supporter-context--answer .family-supporter-context-return{min-height:44px;align-self:start}
+.family-supporter-context--answer .family-supporter-context-badge{min-height:24px}
 .family-supporter-context-return:focus-visible{outline:2px solid #ebd4a7;outline-offset:1px}
 .family-supporter-context-badge{display:inline-flex;align-items:center;justify-content:center;min-height:26px;padding:2px 7px;border-radius:999px;background:#d9c9a5;color:#172336;white-space:nowrap;font-size:12px;font-weight:600}
 .family-supporter-context-name{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:#f2efe9}

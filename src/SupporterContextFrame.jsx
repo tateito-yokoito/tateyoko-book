@@ -4,12 +4,12 @@ import { supportRoleLabel } from './lib/supportRole.js';
 import './supporter-context.css';
 
 // Shared by the real supporter journey and the read-only customer preview.
-export default function SupporterContextFrame({ name, role, children, onReturn, returnDestination = '自分のホーム', returnDisabled = false, embedded = false, headerOnly = false }) {
+export default function SupporterContextFrame({ name, role, children, onReturn, returnDestination = '自分のホーム', returnDisabled = false, embedded = false, headerOnly = false, compactQuestion = false }) {
   const [confirmReturn, setConfirmReturn] = useState(false);
   const storyLabel = `${name || 'ご家族'}の物語`;
   const roleLabel = supportRoleLabel(role);
   const header = <>
-    <div className="family-supporter-context">
+    <div className={`family-supporter-context${compactQuestion ? ' family-supporter-context--answer' : ''}`}>
       <div className="family-supporter-context-inner">
         <button type="button" className="family-supporter-context-return" onClick={() => setConfirmReturn(true)} disabled={returnDisabled} aria-label={`${returnDestination}へ戻る`}>
           <House size={16} strokeWidth={1.8} aria-hidden="true"/><span>{returnDestination}へ</span>

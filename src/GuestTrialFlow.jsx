@@ -643,7 +643,7 @@ function GuestTrialExperience() {
         sectionLabel="幼い頃" brightAnswer storyProgress={{currentIndex:index,total:3}}>
         <p role="status">文字起こし中…</p>
       </QuestionAnswerSurface>}
-      {screen === 'save_error' && <main className="px-7 py-20 text-center">
+      {screen === 'save_error' && <main className="answer-flow-column py-20 text-center">
         <h1 className="text-2xl">声は保存されています</h1>
         <p role="alert" className="mt-6 leading-loose text-rose-200">{error}</p>
         {canRetryTranscription && <button type="button" disabled={busy} onClick={() => { setBusy(true); setError(''); setScreen('saving'); uploadAndTranscribe(pendingBlob, uploadDone); }} className="btn-quiet mt-9 rounded-full bg-[#e9e5d9] px-7 py-4 text-[#15243a]">もう一度試す</button>}

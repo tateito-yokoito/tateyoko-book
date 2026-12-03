@@ -24,8 +24,8 @@ export function AnswerTextLayout({ question, theme, progress, onBack, children, 
     };
   }, []);
   return createPortal(
-    <div ref={layoutRef} className={`answer-text-layout ${bookWriting ? "book-answer-writing" : ""} fixed inset-0 z-[9999] flex flex-col px-5 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] overflow-y-auto ${light ? 'answer-light answer-text-layout--light' : 'bg-slate-950 text-white'}`}>
-      <div className="mx-auto w-full max-w-xl flex min-h-0 flex-1 flex-col">
+    <div ref={layoutRef} className={`answer-text-layout ${bookWriting ? "book-answer-writing" : ""} fixed inset-0 z-[9999] flex flex-col pb-[calc(0.75rem+env(safe-area-inset-bottom))] overflow-y-auto ${light ? 'answer-light answer-text-layout--light' : 'bg-slate-950 text-white'}`}>
+      <div className="answer-flow-column flex min-h-0 flex-1 flex-col">
         <div className="answer-text-layout__prompt">
           <QuestionFlowTopBar onBack={onBack} position={question?.chapterPosition} theme={theme || question?.theme_label || question?.chapter_label || ''} progress={progress} />
           <h2 className="answer-text-question mt-3.5 mb-4 text-center text-[1.3rem] leading-[1.7]"><QuestionCopy text={question?.content || question?.question_text_snapshot} /></h2>

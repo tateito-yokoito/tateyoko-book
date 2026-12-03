@@ -3,6 +3,7 @@ import {guestTrialRequest} from './lib/guestTrialApi.js';
 import React from 'react';
 import sampleRecording from './home/fixtures/synthetic-mic-review.wav?url';
 import BookContentsPreview from './home/BookContentsPreview.jsx';
+import SupporterContextFrame from './SupporterContextFrame.jsx';
 import {
   Scene_Home,
   Scene_SettingsHome,
@@ -329,8 +330,13 @@ function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=f
 
 function AnswerJourneyPreview(){
   const [nextQuestion,setNextQuestion]=React.useState(false);
-  return <MicQuestionPreview key={String(nextQuestion)} walkthrough nextQuestion={nextQuestion}
+  const journey=<MicQuestionPreview key={String(nextQuestion)} walkthrough nextQuestion={nextQuestion}
     onAdvance={nextQuestion ? undefined : ()=>setNextQuestion(true)}/>;
+  if (new URLSearchParams(window.location.search).get('with_family_header') !== '1') return journey;
+  return <div className="app-container--book-light">
+    <SupporterContextFrame name="紡木 誠" role="facilitator" returnDestination="家族アプリ"
+      compactQuestion onReturn={() => open('index')}>{journey}</SupporterContextFrame>
+  </div>;
 }
 
 export default function BookUiReview({ screen }) {

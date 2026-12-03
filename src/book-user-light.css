@@ -233,8 +233,8 @@ body:has(:is(.app-container--book-light, .book-user-light)) {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  justify-content: center;
-  min-height: clamp(180px, 34svh, 340px);
+  justify-content: flex-start;
+  min-height: clamp(160px, 25svh, 235px);
   padding-bottom: 0;
 }
 .question-paired-actions {
@@ -371,23 +371,6 @@ body:has(:is(.app-container--book-light, .book-user-light)) {
 }
 .inline-story-editor .answer-polish-choices__toggle {width:100%;}
 
-/* Let the transcript use the page gutters while keeping the action row aligned. */
-.app-container > .answer-voice-review {
-  margin-inline: -1rem;
-  padding-inline: 2rem;
-}
-.answer-voice-review > :has(> .voice-transcript-card) {
-  margin-inline: -1rem;
-  padding-inline: 1rem;
-}
-.app-container > .answer-voice-review > :has(> .voice-transcript-card) {
-  margin-inline: -1.75rem;
-  padding-inline: 1.75rem;
-}
 .answer-voice-review .voice-transcript-card {
-  margin-inline: -1rem;
   padding-inline: clamp(.75rem, 3.5vw, 1.25rem);
-}
-.app-container > .answer-voice-review .voice-transcript-card {
-  margin-inline: -1.75rem;
 }

@@ -210,7 +210,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     else setScene(action);
   };
   const withSupporterContext = content => workspace?.role==='supporter' && session && !inviteToken && !install
-    ? <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} role={supportRole} returnDisabled={scene==='record' || recording || busy || Boolean(blob)} onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
+    ? <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} role={supportRole}
+      compactQuestion={scene==='record'} returnDisabled={scene==='record' || recording || busy || Boolean(blob)}
+      onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
     : content;
   const home=Boolean(session && !inviteToken && workspace && scene==='home' && !install && !guideWelcome);
   const familySupporterSettings = familyAppEntry && workspace

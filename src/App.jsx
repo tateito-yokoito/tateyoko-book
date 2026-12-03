@@ -8005,6 +8005,7 @@ onComplete={handleRecordComplete}
       <PersistentStorySkyBackdrop active={QUESTION_BACKGROUND === "sky" && (scene === 1 || scene === 3)} />
       {showSupportedStoryHeader && <SupporterContextFrame
         headerOnly
+        compactQuestion={scene === 'support_recording_assist'}
         name={supportContext.project.subject_name}
         role={supportContext.project.support_role}
         returnDestination="家族アプリ"
@@ -19174,7 +19175,7 @@ export function QuestionAnswerSurface({ question, userName, storyProgress, onBac
 
   return <StorySkySurface contentRef={contentRef}
     onContentScroll={event => questionScrollPositions.set(question, event.currentTarget.scrollTop)}
-    className={`question-flow-content question-flow-content--entry question-flow-content--paired h-full flex flex-col overflow-y-auto pb-4${reviewingAnswer ? " question-flow-content--answer-review" : ""}`}
+    className={`answer-flow-column question-flow-content question-flow-content--entry question-flow-content--paired h-full flex flex-col overflow-y-auto pb-4${reviewingAnswer ? " question-flow-content--answer-review" : ""}`}
     skyOverride={skyOverride} surfaceClassName={brightAnswer ? 'answer-light-recorder' : ''}
     background={QUESTION_BACKGROUND}>
     <RecordingQuestionHeader question={question} userName={userName} storyProgress={storyProgress}
@@ -20322,7 +20323,7 @@ const controls = <>
     </QuestionAnswerSurface>;
   }
 return (
-<StorySkySurface className="question-flow-content h-full flex flex-col text-center overflow-y-auto pb-4"
+<StorySkySurface className="answer-flow-column question-flow-content h-full flex flex-col text-center overflow-y-auto pb-4"
   surfaceClassName={brightAnswer ? 'answer-light-recorder' : ''}
   background={QUESTION_BACKGROUND}>
   <RecordingQuestionHeader question={question} userName={userName} storyProgress={storyProgress} sectionLabel={sectionLabel} isFormalOnboarding={isFormalOnboarding} progressOverride={seasonalMode ? '1 / 1' : null} onBack={safeBack} />
@@ -20551,7 +20552,7 @@ export function Scene3_5_VoiceCheck({
     canAddMore;
 
 return (
-  <div className={`h-full flex flex-col fade-enter px-4 pt-2 pb-8 overflow-hidden ${light ? 'answer-light answer-voice-review' : ''}`}>
+  <div className={`h-full flex flex-col fade-enter pt-2 pb-8 overflow-hidden ${light ? 'answer-flow-column answer-light answer-voice-review' : 'px-4'}`}>
 
     <div className="text-center mb-4">
       <p className="text-white/86 text-[1.02rem] text-narrative">
@@ -21762,7 +21763,7 @@ export function PhotoCorrectionFlow({
       />
 
       {!scanPreview ? (
-        <div className={`fixed inset-0 z-[10000] bg-black/45 flex items-end px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] ${lightMode ? 'photo-correction-light' : ''}`}>
+        <div className={`fixed inset-0 z-[10000] bg-black/45 flex items-end pb-[calc(1rem+env(safe-area-inset-bottom))] ${lightMode ? 'photo-correction-light' : ''} ${lightMode && !bookPlacement ? 'answer-flow-gutters' : 'px-4'}`}>
           <div className="w-full rounded-3xl border border-white/10 bg-slate-950 p-5 shadow-2xl fade-enter">
             <p className="text-white/72 text-center text-narrative mb-5">
               {title}
@@ -21798,7 +21799,7 @@ export function PhotoCorrectionFlow({
           </div>
         </div>
       ) : (
-        <div className={`fixed inset-0 z-[10000] w-[100dvw] h-[100dvh] max-w-none bg-slate-950 px-4 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col fade-enter overscroll-none ${lightMode ? 'photo-correction-light' : ''} ${bookPlacement && scanPreview.step === "adjust" ? "overflow-y-auto" : "overflow-hidden"}`}>
+        <div className={`fixed inset-0 z-[10000] w-[100dvw] h-[100dvh] max-w-none bg-slate-950 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col fade-enter overscroll-none ${lightMode ? 'photo-correction-light' : ''} ${lightMode && !bookPlacement ? 'answer-flow-gutters' : 'px-4'} ${bookPlacement && scanPreview.step === "adjust" ? "overflow-y-auto" : "overflow-hidden"}`}>
           {scanPreview.step === "crop" ? (
             <>
               <CropPreview

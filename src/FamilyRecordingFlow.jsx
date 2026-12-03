@@ -175,14 +175,15 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     onBack:()=>setPhase('question'),onSaved:complete,answerRpc,reviewPhotoProps,controlsOnly:Boolean(savedReview),
   }) : <Scene_Recording question={current} progress={progress} userName={workspace.name} controlsOnly={Boolean(savedReview)}
       pairedQuestion onBack={()=>setPhase('question')} onComplete={recorded}/>);
-  return <div className="family-recording-flow fixed inset-0 text-white overflow-y-auto"><div className="max-w-[600px] mx-auto min-h-[100dvh] p-6 flex flex-col">
-    {error && <p role="alert" className="text-rose-200 text-sm py-3">{error}</p>}
-    {adapter && photoState==='failed' && !picker && <div className="answer-photo-recovery" role="alert">
+  const afterAnswer = phase === 'done' || phase === 'end';
+  return <div className="family-recording-flow fixed inset-0 text-white overflow-y-auto"><div className={`max-w-[600px] mx-auto min-h-[100dvh] pb-6 flex flex-col${afterAnswer ? ' pt-6' : ''}`}>
+    {error && <p role="alert" className="answer-flow-column text-rose-200 text-sm py-3">{error}</p>}
+    {adapter && photoState==='failed' && !picker && <div className="answer-flow-column"><div className="answer-photo-recovery" role="alert">
       <p>写真の保存状態を確認できませんでした。</p>
       <button type="button" onClick={retryPhoto}>写真を再試行する</button>
       <button type="button" onClick={continueWithoutFailedPhoto}>未確認の写真を含めずに続ける</button>
-    </div>}
-    <div className="flex-1 min-h-0">
+    </div></div>}
+    <div className={`flex-1 min-h-0${afterAnswer ? ' px-6' : ''}`}>
       {(phase==='question' || phase==='writing' || (phase==='recording' && savedReview)) && <Scene1_MyPage question={current} progress={progress} userName={workspace.name} onBack={onBack}
         lightMode onPhoto={choosePhoto} photos={photos} photoSaveState={photoState}
         photoDisabled={photoState!=='saved' || photos.length>=3}
