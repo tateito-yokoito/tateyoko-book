@@ -136,8 +136,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   } : null;
   const startWriting=async()=>{
     if(question.answered){
-      const {data,error}=await client.from('answers').select('id,selected_style,transcript_edited,transcript_readable,transcript_raw,text_revision')
-        .eq('book_project_id',workspace.project_id).eq('id',existing[0].id).single();
+      const {data,error}=await client.rpc('book_story_text_edit_context',{p:workspace.project_id,target:existing[0].id});
       if(error || !data){setError('保存済みの語りを読み込めませんでした。');return;}
       setWritingBase(data);
     }else setWritingBase(null);
