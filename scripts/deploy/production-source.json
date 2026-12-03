@@ -1,9 +1,9 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-03",
-  "vercelDeploymentId": "dpl_9bRt6zZU6q573yUtDEGFUs6KMUJx",
+  "vercelDeploymentId": "dpl_Bxt6C9pw4JLaU5Je86UySiZtv185",
   "sourceBranch": "codex/book-self-name-prod",
-  "sourceCommit": "22d75e6733d48a3eb128ce2526e88c43fd221e84",
+  "sourceCommit": "25da3b1ce047ed5a2792c3b5c3db2f609332ea92",
   "mainJsAsset": "assets/app-C1M-39cH.js",
   "mainJsSha256": "d5abde60b94777a71baaa27ec778250bb839705f1aafdebca15a2f11d72d6fa0",
   "entryJsAsset": "assets/app-C1M-39cH.js",
