@@ -33,7 +33,8 @@ import {
   personNameParts, uploadFamilyPlacePortrait, downloadFamilyPlacePortrait, familyPlacePortraitUrl,
   familyPlaceFacts, saveFamilyPlaceFact, familyPlaceTimeline, familyPlaceStories, familyPlaceBookStories,
   getOrCreateFamilyPlaceStory, saveFamilyPlaceStory, familyPlaceMedia, familyPlaceBookMedia,
-  updateFamilyPlaceBookStory, addFamilyRingPhoto, addPersonalBookStoryPhoto, addFamilyPlaceMedia,
+  updateFamilyPlaceBookStory, setCompletedBookStoryVisibility, familyPlaceDelegatedAnswerMedia,
+  addFamilyRingPhoto, addPersonalBookStoryPhoto, addFamilyPlaceMedia,
   setFamilyPlaceStoryVisibility, revokeFamilyPlaceMediaUrls,
 } from './lib/familyPlaceData.js';
 import { createFamilyApi } from './lib/familyConnection.js';
@@ -1119,9 +1120,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return style === 'essay' ? data.transcript_essay : data.transcript_readable;
   };
   const lockRingStory = async (story, locked) => {
-    if (!user || !person || person.id !== selfId) throw new Error('本人だけが公開範囲を変更できます。');
+    if (!user || !person || (person.id !== selfId && !story.canLock)) throw new Error('この語りの公開範囲を変更できません。');
     let updated;
-    if (story.source === 'book') updated = await updateFamilyPlaceBookStory(dataClient, story,
+    if (story.source === 'book' && story.canLock) updated = await setCompletedBookStoryVisibility(dataClient,story,locked);
+    else if (story.source === 'book') updated = await updateFamilyPlaceBookStory(dataClient, story,
       story.body, locked);
     else {
       const row = stories.find(item => item.id === story.id);
@@ -1133,13 +1135,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return updated;
   };
   const loadRingMedia = async story => story.source === 'book'
-    ? familyPlaceBookMedia(dataClient, story.id,{ delegatedProjectId:story.canEdit && person.id !== selfId ? story.projectId : null })
+    ? familyPlaceBookMedia(dataClient, story.id,{ delegated:story.canEdit && person.id !== selfId })
     : (await familyPlaceMedia(dataClient, story.id)).map(item => ({
       ...item, kind:item.asset_type,
     }));
   const loadRingListPhotos = async story => story.source === 'book'
     ? familyPlaceBookMedia(dataClient, story.id, { kind:'photo', limit:3,
-      delegatedProjectId:story.canEdit && person.id !== selfId ? story.projectId : null })
+      delegated:story.canEdit && person.id !== selfId })
     : familyPlaceMedia(dataClient, story.id, { kind:'photo', limit:3 });
   const addRingPhoto = async (story, file) => {
     if (!user || !person || (person.id !== selfId && !story.canEdit)) throw new Error('この語りを編集できません。');
@@ -1158,11 +1160,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         if (error) throw error;
         let primaryPhotos;
         if (story.canEdit && person.id !== selfId) {
-          const { data:assets,error:roleError } = await dataClient.rpc('get_co_manager_media',{
-            input_book_project_id:story.projectId,
-          });
-          if (roleError) throw roleError;
-          primaryPhotos=(assets || []).filter(asset=>asset.answer_id===story.id && asset.asset_type==='photo').length;
+          const assets=await familyPlaceDelegatedAnswerMedia(dataClient,story.id);
+          primaryPhotos=assets.filter(asset=>asset.asset_type==='photo').length;
         } else primaryPhotos=await count('media_assets','answer_id','photo');
         return primaryPhotos + (data || []).filter(item => !/\.(?:m4a|webm|aac|mp3|wav|ogg)$/i.test(item.storage_path || '')).length;
       })();
@@ -1668,7 +1667,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           photoCount:row.photo_count,
         })),
         ...bookStories.map(row => ({ source:'book', id:row.id, projectId:row.book_project_id,
-          questionId:row.question_id, canEdit:row.can_edit,
+          questionId:row.question_id, canEdit:row.can_edit, canLock:row.can_lock,
           theme:row.chapter, question:row.question_text, body:row.body,
           sequenceOrder:row.sequence_order,
           visibility:row.visibility, text_revision:row.text_revision,

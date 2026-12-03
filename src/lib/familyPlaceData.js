@@ -444,6 +444,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
       text_revision: answer.text_revision, selected_style: answer.selected_style,
       sequence_order: answer.sequence_order }];
   }).map(row => ({ ...row, can_edit:byAnswerId.get(row.id).ring_can_edit === true,
+    can_lock:byAnswerId.get(row.id).ring_can_lock === true && isFrozen(byAnswerId.get(row.id)),
     question_id:byAnswerId.get(row.id).user_question_id,
     confirmed:isFrozen(byAnswerId.get(row.id)),
     has_audio: audioAnswerIds.has(row.id) || Boolean(byAnswerId.get(row.id).ring_has_audio),
@@ -457,14 +458,8 @@ export async function familyPlaceBookMedia(client, answerId, options = {}) {
     .select('id,answer_id,asset_type,storage_path').eq('answer_id', answerId);
   if (error) throw error;
   const byId = new Map((assets || []).map(asset => [asset.id,asset]));
-  if (options.delegatedProjectId) {
-    const {data:delegated,error:roleError} = await client.rpc('get_co_manager_media',{
-      input_book_project_id:options.delegatedProjectId,
-    });
-    if (roleError) throw roleError;
-    for (const asset of delegated || []) {
-      if (asset.answer_id === answerId) byId.set(asset.media_id,{...asset,id:asset.media_id});
-    }
+  if (options.delegated) {
+    for (const asset of await familyPlaceDelegatedAnswerMedia(client,answerId)) byId.set(asset.id,asset);
   }
   const { data: videos, error: videoError } = await client.from('video_stories')
     .select('id,source_answer_id,video_storage_path,status')
@@ -496,6 +491,12 @@ export async function familyPlaceBookMedia(client, answerId, options = {}) {
     revokeFamilyPlaceMediaUrls(opened);
     throw cause;
   }
+}
+
+export async function familyPlaceDelegatedAnswerMedia(client,answerId) {
+  const {data,error} = await client.rpc('family_ring_delegated_answer_media',{input_answer_id:answerId});
+  if (error) throw error;
+  return data || [];
 }
 
 export async function addFamilyRingPhoto(client, userId, story, personId, file) {
@@ -556,6 +557,15 @@ export async function updateFamilyPlaceBookStory(client, story, body, locked) {
   if (error || !data) throw error || new Error('語りを更新できませんでした。');
   return { ...story, body:data.body, visibility:data.private ? 'private' : 'family',
     text_revision:data.text_revision };
+}
+
+export async function setCompletedBookStoryVisibility(client, story, locked) {
+  const { data, error } = await client.rpc('family_ring_set_completed_visibility', {
+    input_answer_id:story.id, input_expected_revision:story.text_revision, input_private:locked,
+  });
+  if (error?.code === '40001') throw new Error('語りが更新されました。開き直してからお試しください。');
+  if (error || !data) throw error || new Error('公開範囲を変更できませんでした。');
+  return { ...story, visibility:data.private ? 'private' : 'family', text_revision:data.text_revision };
 }
 
 export async function getOrCreateFamilyPlaceStory(client, userId, person, question, visibility) {

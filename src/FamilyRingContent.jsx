@@ -109,7 +109,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
     finally { setBusy(false); }
   };
   const toggleLock = async () => {
-    if (!onLock || busy) return;
+    if (!onLock || !(canEdit || selected?.canLock) || busy) return;
     setBusy(true); setMenuOpen(false); setMessage('');
     try {
       const updated = await onLock(selected, selected.visibility !== 'private');
@@ -216,7 +216,8 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
       <div className="fp-ring-detail-top"><button type="button" onClick={goBack}><ChevronLeft size={20}/>年輪へ</button><span>{selected.theme}</span>
         {(canEdit || selected.canEdit) && (onSave || onLock) && <div className="fp-ring-detail-menu"><button type="button" aria-label="語りの操作" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Ellipsis/></button>
           {menuOpen && <div role="menu">{onSave && <button type="button" role="menuitem" onClick={() => { setDraft(selected.body || ''); setCandidate(null); setEditing(true); setMenuOpen(false); }}>語りを編集</button>}
-            {onLock && <button type="button" role="menuitem" onClick={toggleLock}>{selected.visibility === 'private' ? 'ロックを外す' : '自分だけにロックする'}</button>}</div>}
+            {onLock && (canEdit || selected.canLock) && <button type="button" role="menuitem" onClick={toggleLock}>
+              {selected.visibility === 'private' ? 'ロックを外す' : canEdit ? '自分だけにロックする' : '本人だけにロックする'}</button>}</div>}
         </div>}
       </div>
       <nav className="fp-ring-story-navigation" aria-label="前後の語り">

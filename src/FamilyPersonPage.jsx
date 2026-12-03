@@ -144,7 +144,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {ringPreviewContent || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
         onDetailChange={setRingDetailOpen}
         canEdit={ringCanEdit} onSave={onSaveRingStory}
-        onLock={ringCanEdit ? onLockRingStory : null} onLoadMedia={onLoadRingMedia}
+        onLock={onLockRingStory} onLoadMedia={onLoadRingMedia}
         onLoadListPhotos={onLoadRingListPhotos}
         onAddPhoto={onAddRingPhoto}
         onAddVoice={onAddRingVoice}
