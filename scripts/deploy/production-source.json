@@ -1,11 +1,11 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-03",
-  "vercelDeploymentId": "dpl_CnZwCoXAW2YEY81xov8t2yo2CEf2",
+  "vercelDeploymentId": "dpl_3nA7NtMAWTaPqU2MymEN3xHQ5R3z",
   "sourceBranch": "codex/book-self-name-prod",
-  "sourceCommit": "c47ab26beb0a4e0c45441c4b0d9eb2477a2ba22e",
-  "mainJsAsset": "assets/app-B-UQNAiB.js",
-  "mainJsSha256": "8a5111106568cf33fa1e16156eaac0d78cd858e7889a9a80233e47d1eb95e565",
-  "entryJsAsset": "assets/app-B-UQNAiB.js",
-  "entryJsSha256": "8a5111106568cf33fa1e16156eaac0d78cd858e7889a9a80233e47d1eb95e565"
+  "sourceCommit": "d6e152e2c6d1fe1202a6ae120bda15092d1ceb32",
+  "mainJsAsset": "assets/app-ZEoxERp_.js",
+  "mainJsSha256": "79a348a0ed5debdffd5d42022c38607bf5e155257cc2342b193fbbd65bbb9e7b",
+  "entryJsAsset": "assets/app-ZEoxERp_.js",
+  "entryJsSha256": "79a348a0ed5debdffd5d42022c38607bf5e155257cc2342b193fbbd65bbb9e7b"
 }
