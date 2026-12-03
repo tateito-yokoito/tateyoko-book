@@ -38,6 +38,7 @@ import {
 } from './lib/familyPlaceData.js';
 import { createFamilyApi } from './lib/familyConnection.js';
 import { createFamilyStoryAccess } from './lib/familyStories.js';
+import { BookAnswerPhotoDraft } from './lib/bookAnswerPhotoDraft.js';
 import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './lib/storyPhotoLimit.js';
 import './family-place.css';
 import { preparePortraitSource } from './lib/portraitSource.js';
@@ -1077,6 +1078,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     finally { setBusy(false); }
   };
   const saveRingStory = async (story, body) => {
+    if (!user || !person || (person.id !== selfId && !story.canEdit)) throw new Error('この語りを編集できません。');
     let updated;
     if (story.source === 'book') updated = await updateFamilyPlaceBookStory(dataClient, story, body,
       story.visibility === 'private');
@@ -1093,12 +1095,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return updated;
   };
   const polishRingStory = async (story, body, style) => {
-    if (!user || !person || person.id !== selfId) throw new Error('本人の語りだけ編集できます。');
+    if (!user || !person || (person.id !== selfId && !story.canEdit)) throw new Error('この語りを編集できません。');
     const source = body.trim();
     if (!source) throw new Error('文章を入力してください。');
-    if (story.source === 'book' && story.sequenceOrder) {
+    if (story.source === 'book' && (story.sequenceOrder || story.canEdit)) {
       const { data, error } = await dataClient.functions.invoke('polish-written-answer', {
         body:{ projectId:story.projectId, sequenceOrder:story.sequenceOrder,
+          ...(person.id !== selfId ? { ringAnswerId:story.id } : {}),
           text:source, questionText:story.question, style },
       });
       if (error || !data?.success || !data.candidate)
@@ -1116,6 +1119,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return style === 'essay' ? data.transcript_essay : data.transcript_readable;
   };
   const lockRingStory = async (story, locked) => {
+    if (!user || !person || person.id !== selfId) throw new Error('本人だけが公開範囲を変更できます。');
     let updated;
     if (story.source === 'book') updated = await updateFamilyPlaceBookStory(dataClient, story,
       story.body, locked);
@@ -1129,15 +1133,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return updated;
   };
   const loadRingMedia = async story => story.source === 'book'
-    ? familyPlaceBookMedia(dataClient, story.id)
+    ? familyPlaceBookMedia(dataClient, story.id,{ delegatedProjectId:story.canEdit && person.id !== selfId ? story.projectId : null })
     : (await familyPlaceMedia(dataClient, story.id)).map(item => ({
       ...item, kind:item.asset_type,
     }));
   const loadRingListPhotos = async story => story.source === 'book'
-    ? familyPlaceBookMedia(dataClient, story.id, { kind:'photo', limit:3 })
+    ? familyPlaceBookMedia(dataClient, story.id, { kind:'photo', limit:3,
+      delegatedProjectId:story.canEdit && person.id !== selfId ? story.projectId : null })
     : familyPlaceMedia(dataClient, story.id, { kind:'photo', limit:3 });
   const addRingPhoto = async (story, file) => {
-    if (!user || !person || person.id !== selfId) throw new Error('本人の語りだけ編集できます。');
+    if (!user || !person || (person.id !== selfId && !story.canEdit)) throw new Error('この語りを編集できません。');
     const count = async (table, column, kind = null) => {
       let query = dataClient.from(table).select('id',{count:'exact',head:true}).eq(column,story.id);
       if (kind) query = query.eq('asset_type',kind);
@@ -1151,12 +1156,24 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         const { data, error } = await dataClient.from('family_ring_story_media')
           .select('storage_path').eq('answer_id',story.id);
         if (error) throw error;
-        return await count('media_assets','answer_id','photo')
-          + (data || []).filter(item => !/\.(?:m4a|webm|aac|mp3|wav|ogg)$/i.test(item.storage_path || '')).length;
+        let primaryPhotos;
+        if (story.canEdit && person.id !== selfId) {
+          const { data:assets,error:roleError } = await dataClient.rpc('get_co_manager_media',{
+            input_book_project_id:story.projectId,
+          });
+          if (roleError) throw roleError;
+          primaryPhotos=(assets || []).filter(asset=>asset.answer_id===story.id && asset.asset_type==='photo').length;
+        } else primaryPhotos=await count('media_assets','answer_id','photo');
+        return primaryPhotos + (data || []).filter(item => !/\.(?:m4a|webm|aac|mp3|wav|ogg)$/i.test(item.storage_path || '')).length;
       })();
     if (photoCount >= STORY_PHOTO_LIMIT) throw new Error(storyPhotoLimitMessage);
     if (story.source === 'free') await addFamilyPlaceMedia(dataClient,user.id,story.id,file,'photo');
     else if (story.completed) await addFamilyRingPhoto(dataClient,user.id,story,person.id,file);
+    else if (person.id !== selfId) {
+      const draft = new BookAnswerPhotoDraft({client:dataClient,userId:user.id,projectId:story.projectId,
+        questionId:story.questionId});
+      await draft.attachToAnswer(file,story.id,photoCount);
+    }
     else {
       const { data:managed, error:managedError } = await dataClient.rpc('family_managed',{p:story.projectId});
       if (managedError) throw managedError;
@@ -1168,7 +1185,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     await loadPerson(person.id);
   };
   const addRingVoice = async (story, blob, seconds, options = {}) => {
-    if (!user || !person || person.id !== selfId) throw new Error('本人の語りだけ編集できます。');
+    if (!user || !person || (person.id !== selfId && !story.canEdit)) throw new Error('この語りを編集できません。');
     if (!blob?.size) throw new Error('録音を確認してください。');
     const form = new FormData();
     form.append('mode',options.analyzeOnly ? 'analyze' : 'commit');
@@ -1651,13 +1668,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           photoCount:row.photo_count,
         })),
         ...bookStories.map(row => ({ source:'book', id:row.id, projectId:row.book_project_id,
+          questionId:row.question_id, canEdit:row.can_edit,
           theme:row.chapter, question:row.question_text, body:row.body,
           sequenceOrder:row.sequence_order,
           visibility:row.visibility, text_revision:row.text_revision,
           selected_style:row.selected_style,
           hasAudio:row.has_audio,
           photoCount:row.photo_count,
-          completed:publishedBooks.some(book => book.book_project_id === row.book_project_id),
+          completed:row.confirmed,
         })),
       ]}
       ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory}

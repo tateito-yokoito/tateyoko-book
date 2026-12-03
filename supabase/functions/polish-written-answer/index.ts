@@ -32,17 +32,23 @@ serve(async request => {
     if (authError || !auth.user) return json({ success: false, error: 'Unauthorized' }, 401);
     const input = await request.json();
     const projectId = String(input.projectId || '');
+    const ringAnswerId = String(input.ringAnswerId || '');
     const sequenceOrder = Number(input.sequenceOrder);
     const text = String(input.text || '');
     const style = String(input.style || 'narrative');
-    if (!projectId || !Number.isInteger(sequenceOrder) || !text.trim() || text.length > 100000) {
+    if ((!ringAnswerId && (!projectId || !Number.isInteger(sequenceOrder))) || !text.trim() || text.length > 100000) {
       return json({ success: false, error: 'Invalid input' }, 400);
     }
     if (!['narrative', 'essay'].includes(style)) return json({ success: false, error: 'Invalid style' }, 400);
-    const { data: question, error: questionError } = await client.from('user_questions')
-      .select('id').eq('user_id', auth.user.id).eq('book_project_id', projectId)
-      .eq('sequence_order', sequenceOrder).maybeSingle();
-    if (questionError || !question) return json({ success: false, error: 'Forbidden' }, 403);
+    if (ringAnswerId) {
+      const {data:allowed,error} = await client.rpc('family_ring_book_editor_allowed',{input_answer_id:ringAnswerId});
+      if (error || allowed !== true) return json({success:false,error:'Forbidden'},403);
+    } else {
+      const { data: question, error: questionError } = await client.from('user_questions')
+        .select('id').eq('user_id', auth.user.id).eq('book_project_id', projectId)
+        .eq('sequence_order', sequenceOrder).maybeSingle();
+      if (questionError || !question) return json({ success: false, error: 'Forbidden' }, 403);
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25000);
     const response = await fetch('https://api.openai.com/v1/responses', {

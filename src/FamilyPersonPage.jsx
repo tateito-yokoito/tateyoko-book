@@ -143,12 +143,12 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         </button>}
       {ringPreviewContent || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
         onDetailChange={setRingDetailOpen}
-        canEdit={ringCanEdit} onSave={ringCanEdit ? onSaveRingStory : null}
+        canEdit={ringCanEdit} onSave={onSaveRingStory}
         onLock={ringCanEdit ? onLockRingStory : null} onLoadMedia={onLoadRingMedia}
         onLoadListPhotos={onLoadRingListPhotos}
-        onAddPhoto={ringCanEdit ? onAddRingPhoto : null}
-        onAddVoice={ringCanEdit ? onAddRingVoice : null}
-        onPolish={ringCanEdit ? onPolishRingStory : null}
+        onAddPhoto={onAddRingPhoto}
+        onAddVoice={onAddRingVoice}
+        onPolish={onPolishRingStory}
         onAddStory={purchasedProject ? onOpenStory : null} questions={questions}/>) || <>
       <h2>年輪</h2><p className="fp-person-section-note">人生の語りを、少しずつ残していく場所です。</p>
       {!questions.length && !savedCount ? <div className="fp-person-story-empty">年輪の体験は、次の段階で公開します。</div>

@@ -52,6 +52,7 @@ serve(async request => {
       if (storyError || !story || selfError || accessError || self !== true || access !== true)
         return reply({success:false,error:'Forbidden'},403);
     }
+    let delegated = false;
     if (source === 'book') {
     const {data:answer,error:answerError} = await service.from('answers')
       .select('id,book_project_id,subject_person_id,user_question_id,text_revision,access_override,sequence_order')
@@ -60,14 +61,15 @@ serve(async request => {
       return reply({success:false,error:'Forbidden'},403);
     const [{data:self,error:selfError},{data:access,error:accessError},{data:project,error:projectError}] = await Promise.all([
       client.rpc('family_ring_is_self',{input_person_id:answer.subject_person_id}),
-      client.rpc('family_place_access_allowed'),
+      client.rpc('family_ring_book_editor_allowed',{input_answer_id:answerId}),
       service.from('book_projects').select('subject_person_id,access_status')
         .eq('id',answer.book_project_id).maybeSingle(),
     ]);
-    if (selfError || accessError || projectError || self !== true || access !== true
+    if (selfError || accessError || projectError || access !== true
       || project?.subject_person_id !== answer.subject_person_id
       || !['paid','gifted','legacy'].includes(project?.access_status || ''))
       return reply({success:false,error:'Forbidden'},403);
+    delegated = self !== true;
     const {data:question} = answer.user_question_id
       ? await service.from('user_questions').select('status,answered_at')
         .eq('id',answer.user_question_id).eq('book_project_id',answer.book_project_id).maybeSingle()
@@ -163,6 +165,30 @@ serve(async request => {
     const bucket = frozen ? 'family-ring-media' : 'audio';
     const path = frozen ? `${user.id}/${answerId}/${crypto.randomUUID()}.${ext}`
       : `${user.id}/${answer.book_project_id}/${answerId}/part-${crypto.randomUUID()}.${ext}`;
+    if (delegated) {
+      const duration = Math.round(Number(form.get('durationSeconds')));
+      if (!Number.isFinite(duration) || duration < 1 || duration > 600)
+        return reply({success:false,error:'録音時間を確認してください。'},400);
+      const uploaded = await service.storage.from(bucket).upload(path,audio,{contentType:mime,upsert:false});
+      if (uploaded.error) throw uploaded.error;
+      const {data:story,error} = await client.rpc('family_ring_commit_delegated_audio',{
+        input_answer:answerId,input_revision:expectedRevision,input_body:body,input_path:path,
+        input_frozen:frozen,input_raw:String(form.get('raw') || ''),input_duration:duration,
+      });
+      if (error || !story) {
+        // A lost response can follow a successful transaction. Keep the blob
+        // unless the database confirms that no attachment uses it.
+        const {data:attached,error:lookupError} = await service
+          .from(frozen ? 'family_ring_story_media' : 'media_assets').select('id')
+          .eq('answer_id',answerId).eq('storage_path',path).maybeSingle();
+        if (!lookupError && !attached) await service.storage.from(bucket).remove([path]);
+        if (attached) return reply({success:true,story:{body,text_revision:expectedRevision+1}});
+        if (error?.code === '40001')
+          return reply({success:false,error:'語りが更新されました。開き直してからお試しください。'},409);
+        throw error || new Error('Recording failed');
+      }
+      return reply({success:true,story});
+    }
     if (!frozen) {
       if (answer.user_id !== user.id || !answer.user_question_id || !answer.sequence_order)
         return reply({success:false,error:'この語りの録音はBOOK制作画面から追加してください。'},403);

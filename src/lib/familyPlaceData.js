@@ -312,10 +312,15 @@ export async function familyPlaceStories(client, personId) {
 // Read only formally saved BOOK answers. The caller's BOOK RLS decides which
 // answers are visible; local recording and writing drafts are never queried.
 export async function familyPlaceBookStories(client, personId, projects, freeStories = [], publishedBooks = []) {
+  const { data: delegated, error: roleError } = await client.rpc('family_ring_delegated_book_answers', {
+    input_person_id: personId,
+  });
+  if (roleError) throw roleError;
   const ids = [...new Set([
     ...(projects || []).filter(project => project.status === 'active'
       && ['paid', 'gifted', 'legacy'].includes(project.access_status)).map(project => project.id),
     ...publishedBooks.map(book => book.book_project_id).filter(Boolean),
+    ...(delegated || []).map(answer => answer.book_project_id),
   ])];
   if (!ids.length) return [];
   const { data: answers, error } = await client.from('answers')
@@ -328,6 +333,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   });
   if (editionError) throw editionError;
   const byAnswerId = new Map((answers || []).map(answer => [answer.id, answer]));
+  for (const answer of delegated || []) byAnswerId.set(answer.id, { ...answer, ring_can_edit:true });
   for (const edition of editions || []) {
     if (!ids.includes(edition.book_project_id)) continue;
     byAnswerId.set(edition.answer_id, {
@@ -355,7 +361,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   }
   const saved = [...byAnswerId.values()].filter(answer =>
     String(answer.transcript_edited || answer.transcript_readable || answer.transcript_clean || '').trim()
-      || mediaAnswerIds.has(answer.id));
+      || mediaAnswerIds.has(answer.id) || answer.ring_has_media);
   if (!saved.length) return [];
   const [mediaResult, ringMediaResult] = await Promise.all([
     client.from('media_assets').select('answer_id,asset_type')
@@ -385,9 +391,13 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
     : { data: [], error: null };
   if (questionError) throw questionError;
   const byId = new Map((questions || []).map(question => [question.id, question]));
+  for (const answer of delegated || []) {
+    if (answer.ring_question) byId.set(answer.ring_question.id, answer.ring_question);
+  }
   const publishedIds = new Set(publishedBooks.map(book => book.book_project_id));
+  const isFrozen = answer => answer.ring_frozen ?? publishedIds.has(answer.book_project_id);
   const legacyQuestionIds = [...new Set(saved.filter(answer =>
-    !answer.user_question_id && publishedIds.has(answer.book_project_id))
+    !answer.user_question_id && isFrozen(answer))
     .map(answer => answer.question_id).filter(Boolean))];
   const { data: legacyQuestions, error: legacyError } = legacyQuestionIds.length
     ? await client.from('questions').select('id,chapter,content').in('id',legacyQuestionIds)
@@ -412,7 +422,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
       text_revision:answer.ring_edition.revision,
       selected_style:answer.selected_style || 'readable', sequence_order:answer.sequence_order,
     }];
-    if (!answer.user_question_id && publishedIds.has(answer.book_project_id)) {
+    if (!answer.user_question_id && isFrozen(answer)) {
       const question = legacyById.get(answer.question_id);
       if (!question) return [];
       return [{ id:answer.id, book_project_id:answer.book_project_id,
@@ -433,8 +443,11 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
       chapter: question.chapter || 'その他の語り',
       text_revision: answer.text_revision, selected_style: answer.selected_style,
       sequence_order: answer.sequence_order }];
-  }).map(row => ({ ...row, has_audio: audioAnswerIds.has(row.id),
-    photo_count: photoCounts.get(row.id) || 0 }));
+  }).map(row => ({ ...row, can_edit:byAnswerId.get(row.id).ring_can_edit === true,
+    question_id:byAnswerId.get(row.id).user_question_id,
+    confirmed:isFrozen(byAnswerId.get(row.id)),
+    has_audio: audioAnswerIds.has(row.id) || Boolean(byAnswerId.get(row.id).ring_has_audio),
+    photo_count: Math.max(photoCounts.get(row.id) || 0, byAnswerId.get(row.id).ring_photo_count || 0) }));
 }
 
 // A signed URL outlives a privacy change. Keep media behind the current JWT
@@ -443,6 +456,16 @@ export async function familyPlaceBookMedia(client, answerId, options = {}) {
   const { data: assets, error } = await client.from('media_assets')
     .select('id,answer_id,asset_type,storage_path').eq('answer_id', answerId);
   if (error) throw error;
+  const byId = new Map((assets || []).map(asset => [asset.id,asset]));
+  if (options.delegatedProjectId) {
+    const {data:delegated,error:roleError} = await client.rpc('get_co_manager_media',{
+      input_book_project_id:options.delegatedProjectId,
+    });
+    if (roleError) throw roleError;
+    for (const asset of delegated || []) {
+      if (asset.answer_id === answerId) byId.set(asset.media_id,{...asset,id:asset.media_id});
+    }
+  }
   const { data: videos, error: videoError } = await client.from('video_stories')
     .select('id,source_answer_id,video_storage_path,status')
     .eq('source_answer_id', answerId);
@@ -451,7 +474,7 @@ export async function familyPlaceBookMedia(client, answerId, options = {}) {
     .select('id,answer_id,storage_path').eq('answer_id', answerId);
   if (ringPhotoError) throw ringPhotoError;
   const sources = [
-    ...(assets || []).filter(item => ['photo','audio'].includes(item.asset_type))
+    ...[...byId.values()].filter(item => ['photo','audio'].includes(item.asset_type))
       .map(item => ({ id:item.id, kind:item.asset_type, bucket:item.asset_type === 'photo' ? 'photos' : 'audio', path:item.storage_path })),
     ...(videos || []).filter(item => item.status === 'ready' && item.video_storage_path)
       .map(item => ({ id:item.id, kind:'video', bucket:'videos', path:item.video_storage_path })),
