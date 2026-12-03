@@ -24,7 +24,7 @@ import {
   QuestionMicCheck,
   PhotoCorrectionFlow,
 } from './App.jsx';
-import { AnswerReview, VoiceAnswerOptions } from './AnswerInputUI.jsx';
+import { AnswerPrivacyControl, AnswerReview, VoiceAnswerOptions } from './AnswerInputUI.jsx';
 import { AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
 import TrialCompletionExperience from './TrialCompletionExperience.jsx';
 import './book-question-font-review.css';
@@ -147,12 +147,18 @@ function AnswerWritingPreview() {
   </AnswerTextLayout>;
 }
 
-function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=false, onAdvance}) {
+const lockPreviewText='朝は窓を開けて、鉢植えに水をやるのが日課でした。';
+
+function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=false, onAdvance,
+  onVoiceComplete=onAdvance, voiceSaveLabel=onVoiceComplete ? '保存・次へ' : undefined, lockPreview}) {
   const [stage,setStage]=React.useState(showReview?'review':'question');
   const [segments,setSegments]=React.useState(showReview?[{url:sampleRecording,duration:4}]:[]);
   const [reviewText,setReviewText]=React.useState(showReview?'朝は窓を開けて、鉢植えに水をやるのが日課でした。':'');
-  const [saved,setSaved]=React.useState(null);
+  const [saved,setSaved]=React.useState(()=>lockPreview?.saved ? {
+    answer:{id:'sample',text_revision:1,transcript_edited:lockPreview.text},audio:[],photos:[],
+  } : null);
   const [editing,setEditing]=React.useState(false);
+  const [writtenReview,setWrittenReview]=React.useState(false);
   const [photos,setPhotos]=React.useState([]);
   const [photoOpen,setPhotoOpen]=React.useState(false);
   const [choice,setChoice]=React.useState(null);
@@ -160,6 +166,12 @@ function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=f
   const [candidate,setCandidate]=React.useState(null);
   const [busy,setBusy]=React.useState(false);
   const [message,setMessage]=React.useState('');
+  const [locked,setLocked]=React.useState(lockPreview?.saved ? lockPreview.locked : false);
+  const canChangeLock=lockPreview && lockPreview.role!=='helper';
+  const privacyControl=canChangeLock && <AnswerPrivacyControl locked={locked} onChange={value=>{
+    setLocked(value);
+    if(saved)lockPreview.onSaved({locked:value,text:saved.answer.transcript_edited});
+  }}/>;
   const exitGuard=React.useRef(null);
   const session=React.useRef(null);
   const request=async (action,params)=>{
@@ -237,6 +249,7 @@ function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=f
     setStage('question');setBusy(false);
   };
   const finish=(text=reviewText)=>{
+    lockPreview?.onSaved({locked,text});
     setSaved({answer:{id:'sample',text_revision:(saved?.answer.text_revision || 0)+1,transcript_edited:join(saved?.answer.transcript_edited,text)},
       audio:[...(saved?.audio || []),...segments.map(item=>({url:item.url,meta_json:{duration_seconds:item.duration}}))],photos});
     setSegments([]);setReviewText('');setStage('question');
@@ -252,7 +265,7 @@ function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=f
       if(urls.current.delete(url))URL.revokeObjectURL(url);
     }
     setAppend(null);setChoice(null);setCandidate(null);setMessage('');
-    setSaved(null);setReviewText('');setSegments([]);setEditing(false);setStage('question');
+    setSaved(null);setReviewText('');setSegments([]);setEditing(false);setWrittenReview(false);setStage('question');
   };
   const question=React.useMemo(()=>({...previewQuestion,theme_code:'ty_theme_living',theme_order:4,chapterPosition:nextQuestion?2:1,
     user_question_id:nextQuestion?'living-14':'living-13',sequence_order:nextQuestion?14:13,
@@ -263,14 +276,15 @@ function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=f
   const draftProject=walkthrough?'answer-journey':'mic-review';
   const reviewingRecording=walkthrough && stage==='review';
   const editingFirstAnswer=walkthrough && editing && !saved;
-  const displayedAnswer=saved || (editingFirstAnswer ? {audio:[],photos} : null);
+  const displayedAnswer=saved && locked && lockPreview?.role==='helper'
+    ? {unavailable:true,audio:[],photos:[]} : saved || (editingFirstAnswer ? {audio:[],photos} : null);
   const inlineRecording=saved && stage==='append-record';
   const toggleChoice=()=>setChoice(previous=>previous ? null : append ? 'refine' : 'voice');
+  const voiceOptions=choice==='voice' && <VoiceAnswerOptions
+    onAppend={()=>{setChoice(null);setStage('append-record');}}
+    onRestart={restartQuestion}
+    restartLabel={<>文章、音声を<br/>リセットして語り直す</>}/>;
   const extraActions=<div className="book-answer-append-actions w-full" aria-busy={busy}>
-    {choice==='voice' && <VoiceAnswerOptions
-      onAppend={()=>{setChoice(null);setStage('append-record');}}
-      onRestart={restartQuestion}
-      restartLabel={<>文章、音声を<br/>リセットして語り直す</>}/>}
     {choice==='refine' && <div className="answer-entry-choices" role="group" aria-label="整える範囲を選ぶ">
       <button type="button" className="col-span-full" disabled={busy} onClick={()=>refine('addition')}>足した内容だけ整える</button>
       <button type="button" className="col-span-full" disabled={busy} onClick={()=>refine('whole')}>文章全体を一緒に整える</button>
@@ -287,36 +301,45 @@ function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=f
         : ()=>open('index')}
       onNext={()=>setStage(walkthrough && segments.length ? 'review' : 'check')}
       onAppendVoice={busy || candidate ? undefined : toggleChoice}
-      savedVoiceLabel={append ? "整える" : "声で語る•足す"}
+      savedVoiceLabel={append ? "整える" : undefined}
       savedVoiceIcon={append ? <span aria-hidden="true">✦</span> : undefined}
+      savedVoiceOptions={voiceOptions}
       savedExtraActions={extraActions} expandSavedBody={Boolean(append)}
+      writtenReview={writtenReview}
+      savedPrivacyControl={saved ? ()=>privacyControl : undefined}
       recordingControls={inlineRecording ? <Scene_Recording {...props} lightMode controlsOnly
           registerExitGuard={guard=>{exitGuard.current=guard;}} onBack={()=>setStage('question')} onComplete={recordAddition}/>
         : undefined}
       photos={photos} photoSaveState={photos.length ? 'saved' : 'idle'}
+      beforePhotoFinish={privacyControl}
       onPhotoFinish={()=>finish('')}
       photoDisabled={photos.length>=3}
-      savedFinishLabel={onAdvance ? "次の問いへ" : "画面一覧に戻る"}
-      onSavedAnswerNext={()=>{if(!busy && !candidate)(onAdvance || (()=>open('index')))();}}
+      savedFinishLabel={writtenReview ? (voiceSaveLabel==='保存・戻る' ? '保存・戻る' : '保存して次へ') : onAdvance ? '次の問いへ' : '画面一覧に戻る'}
+      onSavedAnswerNext={()=>{if(!busy && !candidate)(
+        (writtenReview ? onVoiceComplete : onAdvance) || (()=>open('index'))
+      )();}}
       onWrite={busy || candidate ? undefined : ()=>{setChoice(null);saved || walkthrough ? setEditing(true) : open('answer_write');}}
       onPhoto={busy || candidate ? undefined : ()=>walkthrough ? setPhotoOpen(true) : open('contents')}/> :
      stage==='check' ? <QuestionMicCheck {...props} onBack={()=>setStage('question')} onComplete={()=>setStage('record')}/> :
      stage==='record' ? <Scene_Recording {...props} lightMode pairedQuestion onBack={busy ? undefined : ()=>setStage(segments.length?'review':'question')} onComplete={recorded}/> :
      <Scene3_5_VoiceCheck light allowEmptyTranscript polishText={polish}
        questionView={reviewingRecording ? {...props,onBack:()=>setStage('question')} : undefined}
+       saveLabel={voiceSaveLabel}
+       beforeProceed={privacyControl}
        photos={photos} onAddPhoto={walkthrough && photos.length<3 ? ()=>setPhotoOpen(true) : undefined}
        data={{audioUrl:segments.at(-1)?.url,audioSegments:segments,duration:segments.reduce((sum,s)=>sum+s.duration,0),
          editedText:reviewText,addMoreCount:segments.length-1}}
        onUpdateText={(_,text)=>setReviewText(text)} onAddMore={()=>setStage('record')}
-       onRetry={()=>{setSegments([]);setReviewText('');setStage('record');}} onProceed={()=>finish()} errorMessage={message}/>}
+       onRetry={()=>{setSegments([]);setReviewText('');setStage('record');}}
+       onProceed={()=>{finish();onVoiceComplete?.();}} errorMessage={message}/>}
     {editing && <WrittenAnswerEditor inline={Boolean(displayedAnswer)} lightMode projectId={draftProject} userId="preview"
-      question={question} answer={saved?.answer} photos={displayedAnswer ? [] : photos}
+      question={question} answer={saved?.answer} photos={saved ? [] : photos}
       sharedPersistence={{polish, save:async text=>{
         if(saved)writeBody(text);
         else finish(text);
         setAppend(null);
         return {data:'sample'};
-      }}} onSaved={()=>setEditing(false)} onClose={()=>setEditing(false)}/>}
+      }}} onSaved={()=>{setEditing(false);setWrittenReview(true);}} onClose={()=>setEditing(false)}/>}
     {walkthrough && <PhotoCorrectionFlow open={photoOpen} lightMode onClose={()=>setPhotoOpen(false)} onComplete={file=>{
       const url=URL.createObjectURL(file);
       urls.current.add(url);
@@ -328,10 +351,42 @@ function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=f
   </div>;
 }
 
+function AnswerLockPreview(){
+  const [role,setRole]=React.useState('facilitator');
+  const [screen,setScreen]=React.useState('voice');
+  const [sample,setSample]=React.useState({locked:true,text:lockPreviewText});
+  const [nextQuestion,setNextQuestion]=React.useState(false);
+  const [returned,setReturned]=React.useState(false);
+  const tab=new URLSearchParams(window.location.search).get('return_tab');
+  const returnTab=tab==='questions' || tab==='stories' ? tab : null;
+  if(returned) return <BookContentsPreview initialTab={returnTab}/>;
+  return <div className="book-user-light">
+    <div className="mx-auto flex max-w-[600px] flex-wrap gap-x-4 gap-y-2 px-4 py-3">
+      <label>権限 <select value={role} onChange={event=>setRole(event.target.value)}>
+        <option value="subject">本人</option>
+        <option value="facilitator">制作管理者</option>
+        <option value="co_manager">共同管理者</option>
+        <option value="helper">お手伝い</option>
+      </select></label>
+      <label>画面 <select value={screen} onChange={event=>{setNextQuestion(false);setScreen(event.target.value);}}>
+        <option value="voice">録音後・保存前</option>
+        <option value="new">新規の問い</option>
+        <option value="saved">保存済みの語り</option>
+      </select></label>
+    </div>
+    <MicQuestionPreview key={`${role}:${screen}:${nextQuestion}`} showReview={screen==='voice'} walkthrough nextQuestion={nextQuestion}
+      onVoiceComplete={()=>{if(returnTab)setReturned(true);else {setNextQuestion(true);setScreen('new');}}}
+      voiceSaveLabel={returnTab ? '保存・戻る' : '保存・次へ'}
+      lockPreview={{role,...sample,saved:screen==='saved',onSaved:setSample}}/>
+  </div>;
+}
+
 function AnswerJourneyPreview(){
   const [nextQuestion,setNextQuestion]=React.useState(false);
   const journey=<MicQuestionPreview key={String(nextQuestion)} walkthrough nextQuestion={nextQuestion}
-    onAdvance={nextQuestion ? undefined : ()=>setNextQuestion(true)}/>;
+    onAdvance={nextQuestion ? undefined : ()=>setNextQuestion(true)}
+    onVoiceComplete={nextQuestion ? ()=>open('index') : ()=>setNextQuestion(true)}
+    voiceSaveLabel={nextQuestion ? '保存・戻る' : '保存・次へ'}/>;
   if (new URLSearchParams(window.location.search).get('with_family_header') !== '1') return journey;
   return <div className="app-container--book-light">
     <SupporterContextFrame name="紡木 誠" role="facilitator" returnDestination="家族アプリ"
@@ -340,6 +395,7 @@ function AnswerJourneyPreview(){
 }
 
 export default function BookUiReview({ screen }) {
+  if (screen === 'answer_lock') return <AnswerLockPreview/>;
   if (screen === 'answer_journey') return <AnswerJourneyPreview/>;
   if (screen === 'mic_review') return <MicQuestionPreview showReview/>;
   if (screen === 'mic') return <MicQuestionPreview/>;
@@ -355,6 +411,7 @@ export default function BookUiReview({ screen }) {
       <nav aria-label="確認する画面">{screens.map(([key, label]) =>
         <a key={key} href={`?book_ui_review=${key}`}>{label} <span aria-hidden="true">›</span></a>
       )}
+        <a href="?book_ui_review=answer_lock">語りのロック・解除 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_fonts">質問文の太さ A・B・C 比較 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_layout">質問画面の余白・長さ比較 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_sizes">質問文の大きさ A・B・C 比較 <span aria-hidden="true">›</span></a>

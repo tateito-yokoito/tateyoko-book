@@ -14,8 +14,8 @@ function sampleBook(){
   return {questions,answers,work:{answer_ids:['story-1'],revision:0}};
 }
 
-export default function BookContentsPreview(){
-  const [book]=useState(sampleBook),[page,setPage]=useState('home'),[qid,setQuestion]=useState(null),[,refresh]=useState(0);
+export default function BookContentsPreview({initialTab}){
+  const [book]=useState(sampleBook),[page,setPage]=useState(initialTab ? 'index' : 'home'),[qid,setQuestion]=useState(null),[,refresh]=useState(0);
   const client=useMemo(()=>({
     from(table){
       const result={data:table==='answers'?book.answers:[],error:null};
@@ -37,7 +37,7 @@ export default function BookContentsPreview(){
     }
   }),[book]);
   const q=book.questions.find(row=>row.id===qid),a=book.answers.find(row=>row.user_question_id===qid);
-  const [returnTab,setReturnTab]=useState('questions');
+  const [returnTab,setReturnTab]=useState(initialTab || 'questions');
   const show=(q,tab='questions')=>{setReturnTab(tab);setQuestion(q.id);setPage('review');};
   const signedIn=()=>window.location.assign('/app');
   return <div className="app-container app-container--book-light" style={{display:'flex',flexDirection:'column'}}>

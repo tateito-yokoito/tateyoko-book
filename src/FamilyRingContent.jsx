@@ -229,6 +229,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
         <p className="fp-ring-editor-note">思い出したことを、声や文章で書き足せます。</p>
         <AnswerEntryChoices onVoice={onAddVoice ? () => setRecording(true) : null}
           onWrite={() => document.querySelector('.fp-ring-editor .answer-body-editor')?.focus()}
+          hasBody={Boolean(draft.trim())}
           onPhoto={onAddPhoto ? () => setPhotoOpen(true) : null}/>
         {voiceReview ? <div className="fp-ring-voice-review">
           <h3>声と文章を確認</h3>

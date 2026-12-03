@@ -669,6 +669,7 @@ function GuestTrialExperience() {
             disabled={busy || editing || !transcript.trim()} reviewMode>
             <AnswerEntryChoices onVoice={busy ? undefined : ()=>setScreen('record')}
               onWrite={busy ? undefined : ()=>setEditing(value=>!value)}
+              hasBody={Boolean(transcript.trim())}
               onPhoto={()=>setPhotoOpen(true)} photoDisabled={busy || photoLoading || photos.length>=STORY_PHOTO_LIMIT}/>
             {photos.length>=STORY_PHOTO_LIMIT && <p className="answer-save-status">{storyPhotoLimitMessage}</p>}
             <AnswerPrivacyControl locked={locked} onChange={setLocked} disabled={busy}/>

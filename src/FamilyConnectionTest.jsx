@@ -223,9 +223,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setPlayback(null);
   };
   const recordingQuestion=workspace?.questions.find(q=>q.id===question && q.available);
-  const advanceRecording=async()=>{
+  const advanceRecording=async(savedWorkspace)=>{
     const actor=identity.current;
-    const refreshed=await api.workspace(workspace.project_id);
+    const refreshed=savedWorkspace || await api.workspace(workspace.project_id);
     if(identity.current!==actor)return;
     setWorkspace(refreshed);setContinuation(null);
     const next=familyJourney(refreshed);
@@ -266,10 +266,11 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       key:`${session.user.id}:${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,userId:session.user.id,
       question:recordingQuestion,continuation,reviewAnswerId:contentsStory,
       savedFinishLabel:storyReturn==='questions' ? bookContentsReturnLabels[contentsTab] : undefined,
+      voiceSaveLabel:storyReturn==='home' ? '保存・次へ' : '保存・戻る',
       onRefresh:async()=>{const actor=identity.current;const fresh=await api.workspace(workspace.project_id);if(identity.current===actor)setWorkspace(fresh);},
       confirmVoiceStart:needsRecordingConsent
         ? () => window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？') : undefined,
-      onSaved:async()=>{
+      onSaved:async(_answerId,{advance})=>{
         const userId=identity.current;
         const refreshed=await api.workspace(workspace.project_id);
         if(identity.current!==userId)return;
@@ -277,6 +278,11 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         if(workspace.role==='subject')finishFirstStoryGuide(session.user.id,workspace.person_id);
         setGuideActive(false);refreshGuide(n=>n+1);
         setContinuation(null);
+        if(advance){
+          if(storyReturn==='home') await advanceRecording(refreshed);
+          else returnFromContentsStory();
+          return true;
+        }
       },
       onBack:()=>run(async()=>{
         if(storyReturn!=='home'){returnFromContentsStory();return;}

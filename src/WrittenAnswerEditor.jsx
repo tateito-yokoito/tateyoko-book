@@ -4,7 +4,7 @@ import { polishBookText } from './lib/polishBookText.js';
 import { STORY_PHOTO_LIMIT } from './lib/storyPhotoLimit.js';
 import { AnswerTextDraft } from './lib/answerTextDraft.js';
 import { AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
-import { AnswerPrivacyControl, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, bookTextSaveState, canCompleteSavedAnswer } from './AnswerInputUI.jsx';
+import { AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, bookTextSaveState, canCompleteSavedAnswer } from './AnswerInputUI.jsx';
 
 const trialStatusLabels = {
   unknown: '下書きを確認中', saved: '保存済み', device_only: '端末に保存・同期待ち',
@@ -14,7 +14,7 @@ const trialStatusLabels = {
 
 export default function WrittenAnswerEditor({ userId, projectId, question,
   answer = null, client, onClose, onSaved, onVoice, onPhoto, photos = [], photoSaveState = 'idle',
-  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, onPrivacyChange, sharedPersistence = null, inline = false }) {
+  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, sharedPersistence = null, inline = false }) {
   const initialText = answer?.transcript_edited || answer?.transcript_readable
     || answer?.transcript_clean || answer?.transcript_raw || answer?.snippet || '';
   const sharedKey=sharedPersistence ? `tateyoko:family-written-answer:${userId}:${projectId}:${question.user_question_id}${answer ? ':'+answer.id+':'+(answer.text_revision || 0) : ''}` : null;
@@ -221,10 +221,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
         <AnswerTextFields boxBody value={body} onChange={edit} busy={busy} inputDisabled={busy || (!sharedKey && !snapshot)}
           onToggleStyles={()=>polish('narrative')} onSave={()=>{if(window.confirm('編集した内容に置き換えますか？'))void save();}}
           saveDisabled={['loading','saving','failed'].includes(photoSaveState) || (!sharedKey && !snapshot)}
-          beforeActions={<>
-            {photoSaveState==='failed' && <AnswerSaveStatus state="failed" onRetry={onPhotoRetry}/>}
-            {privacyChoice !== null && <AnswerPrivacyControl locked={privacyChoice} onChange={onPrivacyChange} disabled={busy}/>}
-          </>}
+          beforeActions={photoSaveState==='failed' && <AnswerSaveStatus state="failed" onRetry={onPhotoRetry}/>}
           saveLabel="保存" status={changed && (sharedKey ? 'この端末に下書き保存済み' : trialStatusLabels[snapshot?.remoteStatus])} />}
       {!candidate && <button type="button" className="voice-review-secondary w-full mt-2 min-h-11 rounded-xl border border-current"
         disabled={busy || (!sharedKey && !snapshot)} onClick={()=>{
@@ -244,8 +241,6 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
           onPhoto={onPhoto ? () => void leave(onPhoto) : null}
           photoDisabled={photoDisabled}
           onRetry={photoSaveState === 'failed' ? onPhotoRetry : () => void draft?.flush().catch(() => {})}
-          beforeFinish={privacyChoice !== null && <AnswerPrivacyControl locked={privacyChoice}
-            onChange={onPrivacyChange} disabled={busy} />}
           onFinish={save} canFinish={canCompleteSavedAnswer({hasContent: Boolean(body.trim()),
             saveState:sharedKey ? 'saved' : saveState, pendingMedia: photoSaveState === 'saving' || photoSaveState === 'failed' ? 1 : 0,
             dirty: snapshot?.dirty, busy})} /> :

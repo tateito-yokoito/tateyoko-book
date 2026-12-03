@@ -37,7 +37,7 @@
 }
 
 .answer-entry-choices {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;width:100%}
-.answer-entry-choices button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;padding:8px;border:1px solid var(--answer-line,var(--book-line, #c9cfc5));border-radius:10px;background:var(--answer-surface,var(--book-surface, #fffdf8));color:var(--answer-green,var(--book-primary, #284c40));font:500 1rem/1.5 'Noto Sans JP',sans-serif;cursor:pointer}
+.answer-entry-choices button:not(:where(.answer-review__finish)) {display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;padding:8px;border:1px solid var(--answer-line,var(--book-line, #c9cfc5));border-radius:10px;background:var(--answer-surface,var(--book-surface, #fffdf8));color:var(--answer-green,var(--book-primary, #284c40));font:500 1rem/1.5 'Noto Sans JP',sans-serif;cursor:pointer}
 .answer-entry-choices button.answer-entry-choices__restart {
   background: transparent;
   border-color: #d9ddd3;
@@ -47,6 +47,37 @@
 .answer-entry-choices button:focus-visible,.answer-photo-strip button:focus-visible {outline:3px solid var(--book-focus, #ad5a41);outline-offset:2px}
 .answer-entry-choices button svg {width:20px;height:20px;flex:none}
 .answer-entry-choices .answer-entry-choices__photo {grid-column:1/-1}
+.answer-entry-choices.book-answer-review-tools {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.answer-entry-choices:is(.book-answer-review-tools, .book-voice-review-primary) > button:not(.answer-review__finish) {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 3px 6px;
+  padding: 6px 4px;
+}
+.answer-entry-choices:is(.book-answer-review-tools, .book-voice-review-primary) > button > span {
+  white-space: nowrap;
+}
+.book-voice-review-symbol {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  line-height: 20px;
+}
+.answer-entry-choices:is(.book-answer-review-tools, .book-voice-review-primary) > button {font-size: 1rem}
+.book-voice-review-retry {
+  display: block;
+  min-height: 44px;
+  margin-inline: auto;
+  padding-inline: 12px;
+  color: var(--book-muted, #53665b);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .answer-photo-strip {display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
 .answer-photo-strip__item{position:relative;flex:none}
 .answer-photo-strip button {flex:none;border:0;padding:0;background:transparent;cursor:pointer}

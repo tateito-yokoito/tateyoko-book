@@ -50,9 +50,11 @@ export function AnswerTextCandidate({ candidate, onUse, onDiscard, light = false
   </div>;
 }
 
-export function AnswerPolishButton({onClick, disabled, label='整える'}) {
+export function AnswerPolishButton({onClick, disabled, label='整える', stackIcon=false}) {
   return <button type="button" onClick={onClick} disabled={disabled}
-    className="answer-polish-choices__toggle voice-review-secondary min-h-14 rounded-xl border disabled:opacity-40">✦ {label}</button>;
+    className="answer-polish-choices__toggle voice-review-secondary min-h-14 rounded-xl border disabled:opacity-40">
+    {stackIcon ? <><span className="book-voice-review-symbol" aria-hidden="true">✦</span><span>{label}</span></> : `✦ ${label}`}
+  </button>;
 }
 
 export function AnswerPolishChoices({ open, onToggle, onPolish, busy = false, disabled = false }) {
@@ -84,7 +86,7 @@ export function AnswerTextFields({ value, onChange, busy, status, onSave, onPoli
     {boxBody ? <div className="book-answer-content">{field}</div> : field}
     <div className="answer-text-fields__actions pt-3 space-y-2">
       {beforeActions}
-      <div className={canPolish ? "grid grid-cols-[1fr_1.25fr] gap-2" : "grid"}>
+      <div className={canPolish ? `grid gap-2 ${boxBody ? 'grid-cols-2' : 'grid-cols-[1fr_1.25fr]'}` : "grid"}>
         {canPolish && <AnswerPolishChoices open={showStyles} onToggle={onToggleStyles}
           onPolish={onPolish} busy={busy} disabled={!value.trim()}/>}
         <button type="button" onClick={onSave} disabled={busy || !value.trim() || saveDisabled}

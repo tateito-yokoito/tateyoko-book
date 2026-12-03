@@ -7,13 +7,29 @@ import {createPortal} from 'react-dom';
 import WrittenAnswerEditor from './WrittenAnswerEditor.jsx';
 import {canProduce} from './lib/familyConnection.js';
 import {createFamilyVoiceService,familyQuestion} from './lib/familyVoice.js';
+import {AnswerPrivacyControl,SavedAnswerPrivacyControl,useBookAnswerLock} from './AnswerInputUI.jsx';
+
+const sharedSaveOperations = {
+  save_supported_story_text: 'text',
+  family_commit_voice: 'family_voice',
+  family_commit_photo_voice: 'photo_voice',
+  append_supporter_recording: 'legacy_voice',
+  photo: 'photo',
+};
 
 // No independent family recorder/review markup. Data belongs to the selected
 // Person; authentication continues to identify the real operating Account.
-export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,canWriteText,renderVoice,canEditSavedText,canAttachPhoto,onRefresh,savedMedia,reviewAnswerId=null,continuation=null,photo=null,edit:initialEdit=null,onSaved,onBack,onNext,onSkip,onStories,savedFinishLabel}) {
+export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,canWriteText,renderVoice,canEditSavedText,canAttachPhoto,onRefresh,savedMedia,reviewAnswerId=null,continuation=null,photo=null,edit:initialEdit=null,onSaved,onBack,onNext,onSkip,onStories,savedFinishLabel,voiceSaveLabel}) {
 
   const [edit,setEdit]=useState(initialEdit);
   const [writingBase,setWritingBase]=useState(null);
+  const [writtenReview,setWrittenReview]=useState(false);
+  const isNewAnswer = !question.answered && !continuation && !edit;
+  const privacy = useBookAnswerLock(client, userId && isNewAnswer ? workspace.project_id : null);
+  const [privacyChoice,setPrivacyChoice]=useState(null);
+  const initialLock = privacy.value === null ? null : privacyChoice ?? privacy.value;
+  const draftPrivacyControl = initialLock !== null &&
+    <AnswerPrivacyControl locked={initialLock} onChange={setPrivacyChoice}/>;
   const current=familyQuestion(question);
   current.sequence_order ||= workspace.questions.findIndex(q=>q.id===question.id)+1;
   const available=chapterQuestions(workspace.questions,question);
@@ -43,25 +59,30 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   };
   const answerRpc=(name,args)=>{
     if(adapter && photoState!=='saved') throw Error('写真の下書きを確認してください。');
+    const operation=sharedSaveOperations[name];
+    if (initialLock !== null && operation) {
+      return client.rpc('save_shared_book_answer_with_lock',{p:workspace.project_id,q:question.id,
+        photos:photos.map(row=>row.id),operation,payload:args,locked:initialLock});
+    }
     if(!photos.length) return client.rpc(name,args);
-    const operation=({save_supported_story_text:'text',family_commit_voice:'family_voice',
-      append_supporter_recording:'legacy_voice',photo:'photo'})[name];
     if(!operation)throw Error('写真の保存先を確認してください。');
     return client.rpc('finish_shared_question_photos',{p:workspace.project_id,q:question.id,
       photos:photos.map(row=>row.id),operation,payload:args});
   };
   const service=createFamilyVoiceService(client,api,workspace.project_id,answerRpc);
   const choosePhoto=adapter && (!question.answered || workspace.answers?.some(a=>a.question_id===question.id && a.id)) ? ()=>setPicker(true) : undefined;
-  const complete = async answerId => {
+  const complete = async (answerId, {advance=false,written=false} = {}) => {
     savedAnswer.current = answerId;
     if (!live.current) return;
-    const navigated = await onSaved?.(answerId);
+    const navigated = await onSaved?.(answerId,{advance});
     if (navigated || !live.current) return;
     releaseParts();setData(photoData());setPhotos([]);savedAnswer.current=null;
     setEdit(initialEdit);
+    setWrittenReview(written);
     if (initialEdit) onStories?.();
     else setPhase('question');
   };
+  const completeVoice = answerId => complete(answerId,{advance:Boolean(voiceSaveLabel)});
   const releaseParts=()=>{parts.current.forEach(part=>{if(part.audioUrl?.startsWith('blob:'))URL.revokeObjectURL(part.audioUrl);});parts.current=[];};
   useEffect(()=>{live.current=true;return()=>{live.current=false;generation.current++;releaseParts();};},[]);
   useEffect(()=>{
@@ -98,8 +119,12 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     if(lock.current)return;lock.current=true;setError('');
     try {
       const answerId = savedAnswer.current || await service.save(parts.current,question.id,data,continuation,photo,edit);
-      await complete(answerId);
-    } catch(e) {if(live.current)setError(e.message);}
+      await completeVoice(answerId);
+    } catch(e) {
+      if(live.current)setError(savedAnswer.current
+        ? '語りは保存済みです。画面を移動できなかったため、もう一度お試しください。'
+        : e.message);
+    }
     finally {lock.current=false;}
   };
   const next=async()=>{
@@ -129,8 +154,9 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
       .catch(()=>{if(active)setError('添付ファイルを読み込めませんでした。');});
     return ()=>{active=false;};
   },[api,savedMedia,workspace.answers,question.id,reviewAnswerId]);
+  const savedAnswerId = existing?.length === 1 ? existing[0].id : null;
   const savedReview = !continuation && question.answered ? {
-    answer: { transcript_edited: (existing || []).map(answer => answer.text).filter(Boolean).join('\n\n') },
+    answer: { id:savedAnswerId, transcript_edited: (existing || []).map(answer => answer.text).filter(Boolean).join('\n\n') },
     photos: savedMedia?.photos || resolvedMedia.photos, audio: savedMedia?.audio || resolvedMedia.audio,
     unavailable: !existing?.length,
   } : null;
@@ -164,7 +190,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     setPhotoState('saved');
   };
   const reviewPhotoProps={photos,onAddPhoto:choosePhoto,canCommitMedia:!adapter || photoState==='saved',
-    photoSaveState:photoState,onPhotoRetry:retryPhoto};
+    photoSaveState:photoState,onPhotoRetry:retryPhoto,beforeProceed:draftPrivacyControl,saveLabel:voiceSaveLabel};
   const photoPicker=picker && createPortal(<PhotoCorrectionFlow open lightMode awaitCompletion onSkipFailedPhoto={continueWithoutFailedPhoto}
     onClose={()=>setPicker(false)} onComplete={file=>changePhoto(async()=>{
       if(!question.answered) return adapter.add(file,photos.length);
@@ -172,7 +198,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
       await onRefresh?.();
     })}/>,document.body);
   const recorder=phase==='recording' && (renderVoice ? renderVoice({
-    onBack:()=>setPhase('question'),onSaved:complete,answerRpc,reviewPhotoProps,controlsOnly:Boolean(savedReview),
+    onBack:()=>setPhase('question'),onSaved:completeVoice,answerRpc,reviewPhotoProps,controlsOnly:Boolean(savedReview),
   }) : <Scene_Recording question={current} progress={progress} userName={workspace.name} controlsOnly={Boolean(savedReview)}
       pairedQuestion onBack={()=>setPhase('question')} onComplete={recorded}/>);
   const afterAnswer = phase === 'done' || phase === 'end';
@@ -189,6 +215,11 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
         photoDisabled={photoState!=='saved' || photos.length>=3}
         onPhotoRetry={retryPhoto}
         onPhotoRemove={row=>changePhoto(()=>adapter.remove(row.id)).catch(()=>{})}
+        beforePhotoFinish={draftPrivacyControl}
+        writtenReview={writtenReview}
+        savedPrivacyControl={savedAnswerId ? onSavingChange => <SavedAnswerPrivacyControl key={savedAnswerId}
+          client={client} projectId={workspace.project_id} answerId={savedAnswerId} onChanged={onRefresh}
+          onSavingChange={onSavingChange}/> : undefined}
         onPhotoFinish={async()=>{
           if(lock.current)return;
           if(sessionStorage.getItem(`tateyoko:family-written-answer:${userId}:${workspace.project_id}:${question.id}`)){
@@ -205,7 +236,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
         photos={photos} photoSaveState={photoState} onPhoto={choosePhoto} onPhotoRetry={retryPhoto}
         sharedPersistence={{save:text=>writingBase ? client.rpc('family_edit_story',{p:workspace.project_id,answer_id:writingBase.id,style:'readable',body:text,expected:{style:writingBase.selected_style,body:writingBase.transcript_edited}}).then(result=>({...result,data:result.error?null:writingBase.id})) : answerRpc('save_supported_story_text',{input_book_project_id:workspace.project_id,
           input_user_question_id:question.id,input_text:text}),refresh:async()=>{await onRefresh?.();setPhase('question');}}}
-        onClose={()=>setPhase('question')} onSaved={complete}/>}
+        onClose={()=>setPhase('question')} onSaved={answerId=>complete(answerId,{written:true})}/>}
       {!savedReview && recorder}
       {phase==='review' && <Scene3_5_VoiceCheck questionView={{question:current,userName:workspace.name,storyProgress:progress,onBack:()=>setPhase('question')}}
         existingAudio={edit?.mode==='append' ? savedReview?.audio : undefined} polishText={text=>polishBookText(client,workspace.project_id,current,text,true)} light {...reviewPhotoProps} data={data}
