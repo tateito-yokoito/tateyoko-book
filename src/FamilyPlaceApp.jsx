@@ -13,7 +13,7 @@ import { AnswerBodyEditor, AnswerEntryChoices, AnswerReview, AnswerSaveStatus } 
 import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
 import { guestTrialRingReturnUrl } from './lib/guestTrialApi.js';
 import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
-import FamilyHome, { FamilyHomeNav } from './FamilyHome.jsx';
+import FamilyHome, { FamilyHomeNav, familyHomeDisplayGroups } from './FamilyHome.jsx';
 import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
 import { formatTimelinePhotoUsage, TimelineAttachmentPicker, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
@@ -1521,8 +1521,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           if (!refreshed.error) setHomeGroups((refreshed.data || []).map(g => g.id === created.data ? {...g,is_initial:true} : g));
         }}/>;
     })()}
-    {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={homeGroups.map(group => !homeGroups.some(item => item.is_initial) && homeGroups.length === 1
-        ? { ...group, is_initial:true } : group)}
+    {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
       books={homeBooks} storageKey={isPublicDemoHome ? 'family-home-groups:public-demo' :
         `family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
       onAddPerson={canManageFamily ? () => selfId ? startAddPerson() : setScreen('onboarding') : null}

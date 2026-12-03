@@ -39,6 +39,7 @@ import "./admin-accounts.css";
 import AccountAuthStatus from "./AccountAuthStatus.jsx";
 import { OrderReview, ContactReview, DeliveryChangeDetail } from "./ReviewDetails.jsx";
 import CustomerPreview from './CustomerPreview.jsx';
+import FamilyAccountPreview from './FamilyAccountPreview.jsx';
 import QuestionWorkbench from './QuestionWorkbench.jsx';
 import OpsErrorHistory from './OpsErrorHistory.jsx';
 import TodaySkyAdmin from './TodaySkyAdmin.jsx';
@@ -1387,6 +1388,7 @@ function AccountDetailPanel({
   const account = detail?.account || null;
   const projects = detail?.impact?.projects || [];
   const lineStatus = useAdminLineStatus(supabaseClient, account?.id);
+  const [familyPreviewAccount, setFamilyPreviewAccount] = useState(null);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/35 backdrop-blur-[2px]" onMouseDown={onClose}>
@@ -1402,6 +1404,13 @@ function AccountDetailPanel({
         ) : (
           <div className="space-y-6 p-6">
             <AccountOverview client={supabaseClient} detail={detail} lineStatus={lineStatus} onOpenProject={onOpenProject} />
+            {!hiddenEntry && <button type="button"
+              className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left text-sm font-medium text-slate-700"
+              onClick={() => setFamilyPreviewAccount(account.id)}>
+              家族アプリを閲覧<ChevronRight size={16} aria-hidden="true" />
+            </button>}
+            {!hiddenEntry && familyPreviewAccount === account.id && <FamilyAccountPreview
+              key={account.id} account={account} client={supabaseClient} onClose={() => setFamilyPreviewAccount(null)} />}
             <details className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
               <summary className="cursor-pointer font-medium">運営確認用の記録</summary>
               <div className="mt-5 space-y-6">

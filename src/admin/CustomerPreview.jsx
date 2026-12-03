@@ -4,6 +4,11 @@ import ExperienceContractSettings from '../ExperienceContractSettings.jsx';
 import {AdminAudio,RecordInfo} from './ReviewDetails.jsx';
 import {createPreviewClient} from './previewReadOnly.js';
 import {ownProjectHasStarted} from '../lib/ownStoryEntry.js';
+import ApprovedHome from '../home/ApprovedHome.jsx';
+import SupporterContextFrame from '../SupporterContextFrame.jsx';
+import {familyApprovedHomeData} from '../home/familyApprovedHomeData.js';
+import {familyJourney} from '../home/familyHomeModel.js';
+import {canProduce} from '../lib/familyConnection.js';
 
 // Navigation is explicitly routed; no customer session is created and no
 // mutation callbacks are connected. The capture boundary also protects controls
@@ -22,6 +27,24 @@ export function ReadOnlySurface({children,allow=[],navigation=false}) {
  },[navigation,JSON.stringify(allow)]);
  const guard=e=>{const control=e.target.closest?.('button,input,select,textarea,a');if(control&&!control.closest('.admin-audio,.admin-record-info')&&!allowed(control)){e.preventDefault();e.stopPropagation();}};
  return <div ref={ref} className="admin-customer-surface" onClickCapture={guard} onChangeCapture={guard} onSubmitCapture={e=>{e.preventDefault();e.stopPropagation();}}>{children}</div>;
+}
+
+export function CustomerProductionHomePreview({book, onBack}) {
+ const workspace = book.workspace;
+ const producer = canProduce(workspace);
+ const home = <ReadOnlySurface><ApprovedHome
+  {...familyApprovedHomeData(workspace, familyJourney(workspace))}
+  supportedActions={workspace.role === 'supporter'
+   ? {record:producer, questionList:true, stories:true, book:producer}
+   : null}
+  invitationCards={workspace.role === 'supporter' && workspace.can_invite && <section className="ah-group">
+   <button disabled>本人を招待</button><button disabled>共同制作に招待</button>
+  </section>}
+  onOpenSettings={() => {}}
+ /></ReadOnlySurface>;
+ return workspace.role === 'supporter'
+  ? <SupporterContextFrame name={book.name} role={book.supportRole} returnDestination="家族アプリ" onReturn={onBack}>{home}</SupporterContextFrame>
+  : home;
 }
 export default function CustomerPreview({data,client,onBack,loadRelatedPreview,initialRoute='home'}) {
  const [route,setRoute]=useState(initialRoute),[notice,setNotice]=useState('');

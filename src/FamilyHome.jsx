@@ -3,6 +3,12 @@ import { BookOpen, ChevronRight, Home, Image, Network, Plus, Settings, Users } f
 import FamilyAvatar from './FamilyAvatar.jsx';
 import './family-place-home.css';
 
+export function familyHomeDisplayGroups(groups) {
+  return groups.length === 1 && !groups[0].is_initial
+    ? [{ ...groups[0], is_initial: true }]
+    : groups;
+}
+
 function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups, picker, onClosePicker }) {
   const [open, setOpen] = useState(() => {
     try { return JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { return {}; }
