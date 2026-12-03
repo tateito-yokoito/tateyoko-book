@@ -18,8 +18,8 @@ const publicDemoPortraits = new Map([
   ['father','/site/tsumugi-demo-kenichi.jpg'],
   ['fathers-father','/site/tsumugi-demo-giichi.jpg'],
   ['fathers-mother','/site/tsumugi-demo-shizue.jpg'],
-  ['great-grandfather','/site/tsumugi-demo-konosuke-toki.jpg'],
-  ['great-grandmother','/site/tsumugi-demo-konosuke-toki.jpg'],
+  ['great-grandfather','/site/tsumugi-demo-konosuke.jpg'],
+  ['great-grandmother','/site/tsumugi-demo-toki.jpg'],
 ]);
 
 export { publicFamilyDemoTree };
