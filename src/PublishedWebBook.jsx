@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import WebBook from './WebBook.jsx';
-import { publicationCoverImageUrl } from './WebBookCover.jsx';
+import { applySampleWebBookCover } from './WebBookCover.jsx';
 
 const accessKey = publicId => `tateyoko.voice.${publicId}.access.v1`;
 
@@ -60,10 +60,7 @@ export default function PublishedWebBook({ supabaseClient, publicId, returnHref 
   }, [publicId, supabaseClient]);
 
   if (state.status === 'ready') {
-    // This early sample predates the published cover snapshot. Use its approved
-    // printed cover until the sample is republished with a cover asset.
-    const sampleCover = publicationCoverImageUrl(publicId);
-    return <WebBook publication={{ ...state.publication, coverImageUrl: sampleCover }}
+    return <WebBook publication={applySampleWebBookCover(publicId,state.publication)}
       resolveAsset={resolveAsset} returnHref={returnHref} />;
   }
   return <main className="wb wb-message">

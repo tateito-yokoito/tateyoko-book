@@ -7,7 +7,7 @@ import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import { FamilyEventPhotoEditor, FamilyTimelineGallery, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
-import WebBookCover, { publicationCoverImageUrl } from './WebBookCover.jsx';
+import WebBookCover, { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import { personLifeCaption, personDateCaption } from './lib/personAge.js';
 import './family-person-page.css';
 
@@ -33,7 +33,7 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
       });
       if (!live || error || !data?.success || !data.publication) return;
       setPublication(data.publication);
-      if (!data.publication.hasCover) return;
+      if (!data.publication.hasCover || book.public_id === SAMPLE_WEB_BOOK_ID) return;
       const asset = await supabaseClient.functions.invoke('public-voice', {
         body: { action: 'asset', publicId: book.public_id, kind: 'cover', accessToken },
       });
@@ -41,9 +41,9 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
     })().catch(() => {});
     return () => { live = false; };
   }, [book.public_id, supabaseClient, preloadedPublication]);
-  const cover = { title: book.title || '人生の物語', subtitle: book.subtitle || '',
-    subjectName: book.subject_name || '', ...publication,
-    coverImageUrl: publicationCoverImageUrl(book.public_id) };
+  const cover = applySampleWebBookCover(book.public_id,{
+    title:book.title || '人生の物語', subtitle:book.subtitle || '', subjectName:book.subject_name || '', ...publication,
+  });
   return <div className="fp-person-book-cover-art wb" role="img" aria-label={`${cover.title}の表紙`}>
     <div aria-hidden="true"><WebBookCover publication={cover} coverUrl={coverUrl}/></div>
   </div>;

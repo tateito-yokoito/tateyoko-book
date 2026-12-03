@@ -17,7 +17,7 @@ const initialStories = [
   ['仕事と家族','家族と過ごす時間で、大切にしていることは何ですか？','何気ない夕食の会話を、これからも大切にしたいです。'],
 ].map(([theme,question,body],index) => ({ source:'book', id:`preview-${index+1}`, projectId:'preview-project', theme, question, body, visibility:index===5?'private':'family', hasAudio:index===2 || index===5, photoCount:index===2?1:0, completed:false, preview:true }));
 const previewPhotos = { 'preview-3':['/site/theme-childhood-classroom.jpg'] };
-const memory = { id:'preview-memory', photo_url:'/site/webbook-sample-cover-sage.jpg', title:'家族で歩いた春の日', event_date:'2023-04-08', comment:'桜の下で、これからのことを話しました。' };
+const memory = { id:'preview-memory', photo_url:'/site/tsumugi-demo-family.jpg', title:'家族で歩いた春の日', event_date:'2023-04-08', comment:'桜の下で、これからのことを話しました。' };
 const facts = [
   { id:'preview-fact-1', year:1981, label:'岩手県で生まれる', detail:'家族の最初の記録' },
   { id:'preview-fact-2', year:2000, label:'大学へ進学', detail:'新しい友人に出会う' },

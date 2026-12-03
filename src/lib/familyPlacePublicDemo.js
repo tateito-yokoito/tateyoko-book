@@ -10,6 +10,12 @@ const USER_ID = 'demo-user';
 const uid = () => crypto.randomUUID();
 const clone = value => structuredClone(value);
 const demoTreeVersion = 1;
+const publicDemoPortraits = new Map([
+  ['self','/site/tsumugi-demo-makoto.jpg'],
+  ['spouse','/site/tsumugi-demo-yumi.jpg'],
+  ['child','/site/tsumugi-demo-haru.jpg'],
+  ['daughter','/site/tsumugi-demo-aoi.jpg'],
+]);
 
 export { publicFamilyDemoTree };
 
@@ -180,8 +186,9 @@ function dataUrlToBlob(url) {
 }
 
 export const publicDemoUser = { id:USER_ID, email:null, user_metadata:{} };
-function createDemoClient(store) {
+function createDemoClient(store, portraits) {
   const { read,write,restore } = store;
+  const defaultPortraits = new Set(portraits.values());
   return {
     from(table) { return {
       select:() => new Query(store,table), insert:payload => new Query(store,table,'insert',payload),
@@ -193,7 +200,16 @@ function createDemoClient(store) {
       const before = clone(read());
       try {
         const state = read();
-        if (name === 'read_family_tree_people') return {data:state.people.filter(p=>p.family_id===args.input_family),error:null};
+        if (name === 'read_family_tree_people') {
+          const people = state.people.filter(person => person.family_id === args.input_family)
+            .map(person => {
+              const portrait = portraits.get(person.id);
+              return portrait && !person.portrait_storage_path
+                ? { ...person, portrait_storage_path:portrait, portrait_source_storage_path:portrait }
+                : person;
+            });
+          return {data:people,error:null};
+        }
         if (name === 'ensure_family_group_home') return { data:FAMILY_ID, error:null };
         if (name === 'list_family_place_person_books') return { data:[], error:null };
         if (name === 'family_timeline_media_usage') {
@@ -231,10 +247,17 @@ function createDemoClient(store) {
         return { data:person.id, error:null };
       } catch (error) { restore(before); return { data:null,error }; }
     },
-    storage:{ from:() => ({
+    storage:{ from:bucket => ({
       async upload(path,file) { try { read().media[path] = await fileToDataUrl(file); write(); return { error:null }; }
         catch (error) { delete read().media[path]; return { error }; } },
-      async download(path) { const value = read().media[path];
+      async download(path) {
+        if (bucket === 'family-person-portraits' && defaultPortraits.has(path)) {
+          try {
+            const response = await fetch(path);
+            if (response.ok) return {data:await response.blob(),error:null};
+          } catch { /* The shared avatar falls back to an illustration. */ }
+        }
+        const value = read().media[path];
         return value ? { data:dataUrlToBlob(value), error:null }
           : { data:null,error:new Error('写真がありません') }; },
       async remove(paths) { paths.forEach(path => { delete read().media[path]; }); write(); return { error:null }; },
@@ -251,11 +274,11 @@ function createDemoClient(store) {
   };
 }
 
-export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY, upgrade) {
+export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY, upgrade, portraits = new Map()) {
   const store = createDemoStore(tree,storageKey,upgrade);
   const { read,write } = store;
   return {
-    client:createDemoClient(store),
+    client:createDemoClient(store,portraits),
     reset:store.reset,
     sessionId() {
       const key = storageKey === KEY ? 'tateyoko.public-family-demo.ai-browser.v1' : storageKey+'.ai-browser';
@@ -283,7 +306,7 @@ export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey =
 }
 
 export const publicFamilyDemo = createPublicFamilyDemo(
-  () => ({ ...extendedPublicFamilyDemoTree(), demoTreeVersion }),KEY,expandDemoTree,
+  () => ({ ...extendedPublicFamilyDemoTree(), demoTreeVersion }),KEY,expandDemoTree,publicDemoPortraits,
 );
 export const { client:publicDemoClient, reset:resetPublicDemo, sessionId:publicDemoSessionId,
   memories:publicDemoMemories, saveMemory:savePublicDemoMemory } = publicFamilyDemo;
