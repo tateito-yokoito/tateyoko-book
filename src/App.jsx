@@ -16915,10 +16915,14 @@ export function Scene_SupportedStoryPages({
   );
 }
 
+function supportedQuestion(row) {
+  return {...row, id:row.user_question_id, text:row.content, group:row.onboarding_group, available:true,
+    answered:Boolean(row.answer_id || row.status === 'answered'), skipped:row.status === 'skipped'};
+}
+
 function supportedQuestions(rows) {
   return rows.filter(q => q.flow_type === 'story' || ['first_story','starting_conversation'].includes(q.onboarding_group))
-    .map(q => ({...q, id:q.user_question_id, text:q.content, group:q.onboarding_group, available:true,
-      answered:Boolean(q.answer_id || q.status === 'answered'), skipped:q.status === 'skipped'}));
+    .map(supportedQuestion);
 }
 
 export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyRows=[],media={},initialId,reviewEntry,onReturnFromReview,onSaved,onBack,onStories,registerExitGuard}) {
@@ -16926,7 +16930,10 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   const questions = supportedQuestions(questionSet);
   const [id,setId] = useState(() => initialId || nextBookQuestion(questions)?.id || questions.at(-1)?.id);
   const [ended,setEnded]=useState(() => !initialId && !nextBookQuestion(questions));
-  const question = questions.find(q => q.id === id);
+  const inReview = reviewEntry?.questionId === id;
+  const reviewQuestion = inReview && questionSet.find(row => row.user_question_id === id);
+  const listedQuestion = questions.find(q => q.id === id);
+  const question = listedQuestion || (reviewQuestion && supportedQuestion(reviewQuestion));
   const [failure,setFailure] = useState('');
   const advance = async () => {
     try {
@@ -16955,10 +16962,10 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
         previousQuestions.current.push(id);setId(later.id);setEnded(false);
       }}/>;
   }
-  const inReview=reviewEntry?.questionId===id;
   const answer = storyRows.find(row => row.id === (inReview ? reviewEntry.id || question.answer_id : question.answer_id));
   const attachments = (media[answer?.id] || []).filter(asset => asset.url);
-  const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions,
+  const flowQuestions = listedQuestion ? questions : [...questions, question].sort((a,b) => a.sequence_order - b.sequence_order);
+  const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions:flowQuestions,
     answers:answer ? [{id:answer.id,question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
   return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
     workspace={workspace} userId={user.id} question={question} canWriteText={['facilitator','co_manager'].includes(project.support_role)}
@@ -16974,7 +16981,7 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
     }} onStories={onStories || onBack} onNext={inReview ? onReturnFromReview : advance}
     onSaved={async () => {await onSaved?.();}}
     renderVoice={props => <SupportedVoiceCapture {...props} user={user} project={project} nextQuestion={question}
-      questionIndex={questions.indexOf(question)} total={questions.length} registerExitGuard={registerExitGuard}/>}
+      questionIndex={flowQuestions.indexOf(question)} total={flowQuestions.length} registerExitGuard={registerExitGuard}/>}
   /></>;
 }
 
