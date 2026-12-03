@@ -6,7 +6,7 @@ import {familyAuthFeedback} from './lib/familyAuthFeedback.js';
 import './family-connection-test.css';
 import BookChapterEnd from './BookChapterEnd.jsx';
 import {bookChapter,nextInChapter,previousInChapter} from './lib/bookChapter.js';
-import BookQuestionList from './home/BookQuestionList.jsx';
+import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import HomeInstall, {installWasShown} from './home/HomeInstall.jsx';
 import {familyJourney} from './home/familyHomeModel.js';
@@ -154,6 +154,16 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     refreshGuide(n=>n+1);setGuideActive(false);
     setScene(guided?'firstSaved':'home'); setMessage(guided?'':'語りを保存しました。');
   };
+  const [contentsStory,setContentsStory]=useState(null);
+  const [storyReturn,setStoryReturn]=useState('home');
+  const [contentsTab,setContentsTab]=useState('questions');
+  const openContentsStory=(id,origin='questions')=>{
+    const answer=workspace?.answers.find(row=>row.id===id);
+    if(!answer || !workspace.questions.some(q=>q.id===answer.question_id && q.available))return;
+    if(origin==='questions')setContentsTab('stories');
+    setContentsStory(id);setStoryReturn(origin);selectRecording(answer.question_id);
+  };
+  const returnFromContentsStory=()=>{setContentsStory(null);setScene(storyReturn);setStoryReturn('home');};
   const journey=workspace? familyJourney(workspace):null;
   const approvedHomeData=workspace?familyApprovedHomeData(workspace,journey):null;
   const producer=canProduce(workspace);
@@ -252,7 +262,8 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   }
   if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording) return withSupporterContext(renderRecording({
       key:`${session.user.id}:${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,userId:session.user.id,
-      question:recordingQuestion,continuation,
+      question:recordingQuestion,continuation,reviewAnswerId:contentsStory,
+      savedFinishLabel:storyReturn==='questions' ? bookContentsReturnLabels[contentsTab] : undefined,
       onRefresh:async()=>{const actor=identity.current;const fresh=await api.workspace(workspace.project_id);if(identity.current===actor)setWorkspace(fresh);},
       confirmVoiceStart:needsRecordingConsent
         ? () => window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？') : undefined,
@@ -266,6 +277,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         setContinuation(null);
       },
       onBack:()=>run(async()=>{
+        if(storyReturn!=='home'){returnFromContentsStory();return;}
         const previous=previousQuestions.current.pop() || previousInChapter(workspace.questions,recordingQuestion)?.id;
         if(previous && workspace.questions.some(q=>q.id===previous && q.available)){
           setQuestion(previous);setContinuation(null);return;
@@ -273,8 +285,10 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         await open(workspace.project_id);setScene('home');
       }),
       onStories:()=>run(async()=>{await open(workspace.project_id);setScene('stories');}),
-      onNext:advanceRecording,
-      onSkip:async()=>{await api.skipQuestion(workspace.project_id,question);await advanceRecording();},
+      onNext:storyReturn!=='home' ? returnFromContentsStory : advanceRecording,
+      onSkip:async()=>{await api.skipQuestion(workspace.project_id,question);
+        if(storyReturn!=='home')returnFromContentsStory();
+        else await advanceRecording();},
     }));
   if(session && !inviteToken && !install && producer && ['theme','mainConsent'].includes(scene) && renderTheme) return withSupporterContext(renderTheme({workspace,api,
     notificationLabel:'TESTでは通知を送りません',
@@ -292,7 +306,12 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   if(session && !inviteToken && !install && workspace?.role==='subject' && scene==='delivery' && renderDelivery) return renderDelivery({workspace,client,session,
     onBack:async()=>{const fresh=await open(workspace.project_id);if(fresh)setScene(deliveryReturn);},
   });
-  if(session && producer && scene==='book' && renderBook) return withSupporterContext(renderBook({workspace,session,onBack:()=>setScene('home')}));
+  if(session && workspace && scene==='questions') return withSupporterContext(<BookContents initialTab={contentsTab} client={client} projectId={workspace.project_id} questions={workspace.questions} visibleAnswers={workspace.answers}
+          canPrepare={producer} onRefresh={async()=>{const fresh=await api.workspace(workspace.project_id);setWorkspace(fresh);}}
+          onAnswer={producer || needsRecordingConsent ? q=>{setStoryReturn('questions');setContentsTab('questions');selectRecording(q.id);}:null}
+          onStory={producer ? a=>openContentsStory(a.id):null} onPhoto={producer?()=>setScene('photo'):undefined} onVideo={producer?openVideo:undefined}
+          onBack={()=>setScene('home')}/>);
+  if(session && producer && scene==='book' && renderBook) return withSupporterContext(renderBook({workspace,session,onOpenStories:id=>openContentsStory(id,'book'),onBack:()=>setScene('home')}));
   if(session && producer && workspace && !inviteToken && !install && scene==='video') return withSupporterContext(
     <VideoStoryFlow open user={session.user}
       foundation={{project:{id:workspace.project_id,subject_person_id:workspace.person_id},person:{id:workspace.person_id}}}
@@ -304,8 +323,8 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       stories={videoStories} supabaseClient={client}
       onReload={loadVideoStories} onClose={()=>setScene('home')}/>);
   if(session && !inviteToken && !install && workspace?.role==='supporter' && !producer && scene==='stories' && renderSharedStories) return withSupporterContext(renderSharedStories({workspace,api,onBack:()=>setScene('home')}));
-  if(session && !inviteToken && !install && producer && scene==='stories' && renderSubjectStories) return withSupporterContext(renderSubjectStories({workspace,api,client,session,
-    onBack:()=>run(async()=>{await open(workspace.project_id);setScene('home');}),onNext:goQuestion,
+  if(session && !inviteToken && !install && producer && scene==='stories' && renderSubjectStories) return withSupporterContext(renderSubjectStories({workspace,api,client,session,initialAnswerId:contentsStory,
+    onBack:()=>run(async()=>{await open(workspace.project_id);setScene(storyReturn);setContentsStory(null);setStoryReturn('home');}),onNext:goQuestion,
     onSaved:async()=>{const next=await api.workspace(workspace.project_id);if(identity.current===session.user.id)setWorkspace(next);},
   }));
   if(session && !inviteToken && !install && workspace?.role==='supporter' && !producer && scene==='photo' && renderSupporterPhoto) return withSupporterContext(renderSupporterPhoto({workspace,api,onBack:()=>run(async()=>{setScene('home');await open(workspace.project_id);})}));
@@ -354,7 +373,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       onStartTalking={goQuestion}
       onStartPhotoStory={()=>setScene('photo')}
       onStartVideoStory={openVideo}
-      onOpenQuestionLibrary={()=>setScene('questions')}
+      onOpenQuestionLibrary={()=>{setContentsTab('questions');setScene('questions');}}
       onOpenStoryPages={()=>setScene('stories')}
       onOpenBookBuilder={()=>setScene(workspace.access?.paid?'book':'purchase')}
       onOpenSettings={()=>setScene('settings')}
@@ -428,7 +447,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
           <label className="check"><input type="checkbox" checked={intent} onChange={e=>setIntent(e.target.checked)}/>録音を含むこの範囲の制作をおまかせで進めることを、ご本人に確認しました</label>
           <button disabled={busy || !intent} onClick={()=>run(async()=>{await api.confirmProduction(workspace.project_id,session.user.id,true);await open(workspace.project_id);setScene('home');})}>確認して進める</button>
         </section>}
-        {scene==='questions' && <BookQuestionList questions={journey.pool} onSelect={selectRecording}/>}
+
         {scene==='inactive' && <section><h2>ご利用状況</h2><p>現在、新しい語りの保存は停止しています。設定からご利用状況を確認してください。</p><button onClick={()=>setScene('settings')}>設定へ</button></section>}
         {scene==='purchase' && <section><h2>物語の続きを残す</h2><p>無料で残した語りも、そのまま一冊へ。</p><p>49,800円（税込）</p><p className="family-note">制作期間はご本人が「はじまりの章」を始めてから1年間です。</p>
           {workspace.role==='supporter' ? <button disabled={busy} onClick={()=>run(async()=>{const {data,error}=await client.functions.invoke('create-checkout-session',{body:{orderType:'self',projectId:workspace.project_id,returnContext:'family',expectedPolicyVersion:'2.0',expectedAmount:49800}});if(error || data?.success===false)throw error||Error('checkout');if(data?.checkoutUrl){const url=new URL(data.checkoutUrl);if(url.protocol!=='https:' || url.hostname!=='checkout.stripe.com')throw Error('checkout');location.assign(url.href);}else{await open(workspace.project_id);setScene('home');}})}>TESTの購入画面へ</button> : <p>ご家族の画面から、この物語の続きを購入できます。</p>}

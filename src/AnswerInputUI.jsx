@@ -5,15 +5,22 @@ import './answer-input-ui.css';
 
 // The same presentation is used by BOOK answers and seasonal records. The
 // caller owns navigation, persistence, permissions and completion rules.
-export function AnswerEntryChoices({ onVoice, onWrite, onPhoto, photoDisabled = false }) {
+export function AnswerEntryChoices({ voiceLabel = "声で語る", voiceIcon, onVoice, onWrite, onPhoto, photoDisabled = false }) {
   return <div className="answer-entry-choices" role="group" aria-label="回答方法">
-    <button type="button" disabled={!onVoice} onClick={onVoice}><Mic aria-hidden="true"/>声で語る</button>
+    <button type="button" disabled={!onVoice} onClick={onVoice}>{voiceIcon ?? <Mic aria-hidden="true"/>}{voiceLabel}</button>
     <button type="button" disabled={!onWrite} onClick={onWrite}><Pencil aria-hidden="true"/>書き込む</button>
     {onPhoto && <button type="button" className="answer-entry-choices__photo" disabled={photoDisabled} onClick={onPhoto}>
       <Camera aria-hidden="true"/>写真を添える
     </button>}
   </div>;
 }
+export function VoiceAnswerOptions({onAppend,onRestart,restartLabel='録音をし直す（保存時に置き換え）'}) {
+  return <div className="answer-entry-choices" role="group" aria-label="語り方を選ぶ">
+    <button type="button" className="col-span-full" onClick={onAppend}>ここまでの文章や音声に<br/>追加して語り足す</button>
+    <button type="button" className="col-span-full answer-entry-choices__restart" onClick={onRestart}>{restartLabel}</button>
+  </div>;
+}
+
 export function AnswerPhotoStrip({ photos = [], onOpen, onRemove, label = '添えた写真' }) {
   if (!photos.length) return null;
   return <div className="answer-photo-strip" aria-label={label}>

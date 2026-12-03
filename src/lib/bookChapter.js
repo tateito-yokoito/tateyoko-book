@@ -21,3 +21,15 @@ export function nextInChapter(questions,current) {
 export function previousInChapter(questions,current) {
   return chapterQuestions(questions,current).filter(q => q.sequence_order < current.sequence_order).at(-1);
 }
+
+
+export function withChapterPositions(questions) {
+  const counts = new Map();
+  return questions.map(question => {
+    if (question.is_active === false) return question;
+    const chapter = bookChapter(question).label;
+    const chapterPosition = (counts.get(chapter) || 0) + 1;
+    counts.set(chapter, chapterPosition);
+    return {...question, chapterPosition};
+  });
+}

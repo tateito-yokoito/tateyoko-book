@@ -15,3 +15,26 @@
 .book-voice-save-actions button { min-height:3.5rem; }
 .book-answer-writing .answer-text-fields__input { flex:none; max-height:none; min-height:8rem; overflow-y:hidden; }
 .book-answer-writing .answer-text-fields { flex:none; }
+
+.reading-question > .book-review-hint + .book-answer-audio { margin-top: .1875rem !important; }
+
+.question-flow-content--answer-review .reading-question:has(> .book-answer-audio) > .book-review-hint > summary {
+  min-height: 2rem;
+  line-height: 2rem;
+}
+
+.book-answer-copy,
+:is(.book-answer-append-actions, .inline-story-editor) .answer-text-candidate--light :is(h3, .answer-text-candidate__body) {
+  font-size: inherit;
+}
+:is(.book-answer-append-actions, .inline-story-editor) .answer-text-candidate--light h3 {
+  font-weight: 700;
+}
+:is(.book-answer-append-actions, .inline-story-editor) .answer-text-candidate__body {
+  text-align: left;
+}
+
+.inline-story-editor .book-answer-content + .answer-text-candidate--light { margin-top: 1rem; }
+
+.book-answer-content:has(.book-recording-text-edit) { background: var(--book-edit-surface, #eef2eb); }
+.book-recording-text-edit { display:block; width:100%; min-height:7em; background:transparent; color:inherit; font:inherit; line-height:1.85; }

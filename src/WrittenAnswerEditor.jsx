@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { polishBookText } from './lib/polishBookText.js';
 import { STORY_PHOTO_LIMIT } from './lib/storyPhotoLimit.js';
 import { AnswerTextDraft } from './lib/answerTextDraft.js';
 import { AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
@@ -12,7 +14,7 @@ const trialStatusLabels = {
 
 export default function WrittenAnswerEditor({ userId, projectId, question,
   answer = null, client, onClose, onSaved, onVoice, onPhoto, photos = [], photoSaveState = 'idle',
-  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, onPrivacyChange, sharedPersistence = null }) {
+  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, onPrivacyChange, sharedPersistence = null, inline = false }) {
   const initialText = answer?.transcript_edited || answer?.transcript_readable
     || answer?.transcript_clean || answer?.transcript_raw || answer?.snippet || '';
   const sharedKey=sharedPersistence ? `tateyoko:family-written-answer:${userId}:${projectId}:${question.user_question_id}${answer ? ':'+answer.id+':'+(answer.text_revision || 0) : ''}` : null;
@@ -29,6 +31,10 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
   const [restoreReason, setRestoreReason] = useState(false);
   const [review, setReview] = useState(false);
   const controller = useRef(null);
+  const [inlineSlot,setInlineSlot] = useState(null);
+  useLayoutEffect(() => {
+    setInlineSlot(inline ? document.getElementById('book-saved-text-editor') : null);
+  }, [inline, question?.user_question_id]);
 
 
   useEffect(() => {
@@ -126,6 +132,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
 
   const save = async () => {
     if (!body.trim() || busy) return;
+    if (body.length>50000) {setError('回答は5万文字以内で入力してください。');return;}
     try {
       setBusy(true); setError('');
       if(sharedKey){
@@ -170,26 +177,10 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     const source = body;
     try {
       setBusy(true); setError('');
-      if(sharedPersistence){
-        const {data,error:failure}=await client.functions.invoke('polish-transcript',{body:{
-          answerId:crypto.randomUUID(),userQuestionId:question.user_question_id,bookProjectId:projectId,
-          questionText:question.content,transcriptRaw:source}});
-        const text=style==='essay'?data?.transcript_essay:data?.transcript_readable;
-        if(failure || !data?.success || !text?.trim())throw Error('文章を整えられませんでした。');
-        setCandidate({original:source,text});setShowStyles(false);return;
-      }
-      const { data, error: invokeError } = await client.functions.invoke('polish-written-answer', {
-        body: { projectId, sequenceOrder: question.sequence_order, text: source,
-          questionText: question.content || question.question_text_snapshot || '', style },
-      });
-      if (invokeError || !data?.success || !data.candidate) {
-        throw invokeError || new Error(data?.error || '文章を整えられませんでした');
-      }
-      if (draft.record.body !== source) {
-        setError('整形中に文章が変更されたため、古い候補は表示しませんでした。');
-        return;
-      }
-      setCandidate({ original: source, text: data.candidate });
+      const text = sharedPersistence?.polish ? await sharedPersistence.polish(source) :
+        await polishBookText(client, projectId, question, source, Boolean(sharedPersistence), style);
+      if (draft && draft.record.body !== source) throw Error('文章が変更されました。もう一度整えてください。');
+      setCandidate({ original: source, text });
       setShowStyles(false);
     } catch (cause) {
       setError(cause?.message || '文章を整えられませんでした。下書きは残っています。');
@@ -217,6 +208,34 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
   };
 
   const photoDisabled=busy || photos.length>=STORY_PHOTO_LIMIT || ['loading','saving','failed'].includes(photoSaveState);
+  if (inline && !snapshot?.conflict) {
+    if (!inlineSlot) return null;
+    return createPortal(<div className="book-answer-writing inline-story-editor">
+      {candidate ? <>
+        <div className="book-answer-content">
+          <div className="book-answer-copy">{candidate.original}</div>
+        </div>
+        <AnswerTextCandidate light candidate={candidate}
+          onUse={()=>{edit(candidate.text);setCandidate(null);}} onDiscard={()=>setCandidate(null)}/>
+      </> :
+        <AnswerTextFields boxBody value={body} onChange={edit} busy={busy} inputDisabled={busy || (!sharedKey && !snapshot)}
+          onToggleStyles={()=>polish('narrative')} onSave={()=>{if(window.confirm('編集した内容に置き換えますか？'))void save();}}
+          saveDisabled={['loading','saving','failed'].includes(photoSaveState) || (!sharedKey && !snapshot)}
+          beforeActions={<>
+            {photoSaveState==='failed' && <AnswerSaveStatus state="failed" onRetry={onPhotoRetry}/>}
+            {privacyChoice !== null && <AnswerPrivacyControl locked={privacyChoice} onChange={onPrivacyChange} disabled={busy}/>}
+          </>}
+          saveLabel="保存" status={changed && (sharedKey ? 'この端末に下書き保存済み' : trialStatusLabels[snapshot?.remoteStatus])} />}
+      {!candidate && <button type="button" className="voice-review-secondary w-full mt-2 min-h-11 rounded-xl border border-current"
+        disabled={busy || (!sharedKey && !snapshot)} onClick={()=>{
+          if(window.confirm('今回の編集を取り消して、元の文章に戻りますか？')) void discard();
+        }}>
+        元の文章に戻す
+      </button>}
+      <button type="button" disabled={busy} onClick={()=>void leave()} className="min-h-11 underline">戻る</button>
+      {error && <p role="alert">{error}</p>}
+    </div>,inlineSlot);
+  }
   return <AnswerTextLayout bookWriting question={question} theme={themeLabel} progress={progressLabel} onBack={() => review ? setReview(false) : void leave()}
     light={light}>
         {light && review && !snapshot?.conflict ? <AnswerReview finishLabel={answer ? '更新する' : '保存する'} body={body} photos={photos}

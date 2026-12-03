@@ -27,7 +27,7 @@ export function copyKeyForQuestion(question) {
 }
 
 export function withPublishedQuestionCopy(question) {
-  if (!question || ['answered', 'skipped'].includes(question.status)) return question;
+  if (!question || question.book_wording_adjusted || ['answered', 'skipped'].includes(question.status)) return question;
   const copy = publishedCopyFor(copyKeyForQuestion(question));
   if (!copy) return question;
   return {

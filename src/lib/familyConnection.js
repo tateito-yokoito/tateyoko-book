@@ -1,3 +1,4 @@
+import {withChapterPositions} from './bookChapter.js';
 export const FAMILY_TEST_REF = 'zpswxefgfabzvxdbtyvq';
 import {loadPublishedQuestionCopy,withPublishedQuestionCopy} from './questionCopy.js';
 
@@ -31,7 +32,7 @@ export function createFamilyApi(client, { allowProduction = false } = {}) {
     list: () => rpc('family_list_workspaces'),
     create: (subject_name, consent, creation_key) => rpc('family_create', {subject_name,consent,creation_key}),
     workspace: async p => {const w=await rpc('family_journey',{p});await loadPublishedQuestionCopy(client).catch(()=>{});const visible = new Set((w.answers || []).map(answer => answer.question_id));
-      return {...w,questions:(w.questions || []).map(question => withPublishedQuestionCopy({...question,
+      return {...w,questions:withChapterPositions(w.questions || []).map(question => withPublishedQuestionCopy({...question,
         answered:question.answered === true || question.status === 'answered' || visible.has(question.id),
       }))};},
     confirmProduction: (p, supporter, confirmed, mode = 'supporter') => rpc('family_confirm_production_support', {p, supporter, confirmed, mode}),

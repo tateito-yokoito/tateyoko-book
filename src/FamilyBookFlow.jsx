@@ -4,7 +4,7 @@ import {canProduce} from './lib/familyConnection.js';
 import {familyBookShelfHref} from './lib/bookProductionEntry.js';
 
 // Reuse production book selection, immutable proof, shipping and order screens.
-export default function FamilyBookFlow({workspace,session,client,onBack,finishedBookHref}) {
+export default function FamilyBookFlow({workspace,session,client,onOpenStories,onBack,finishedBookHref}) {
   const [bookContext,setBookContext]=useState(null);
   const [contextError,setContextError]=useState('');
   useEffect(()=>{
@@ -43,6 +43,6 @@ export default function FamilyBookFlow({workspace,session,client,onBack,finished
           project={{...bookContext,subject_name:workspace.name}}
           questionSet={workspace.questions||[]}
           mayPay={bookContext.may_pay_for_book !== false}
-          productionContext onPurchase={purchase} onBack={onBack} adminPreviewClient={client}/>}
+          productionContext onOpenStories={onOpenStories} onPurchase={purchase} onBack={onBack} adminPreviewClient={client}/>}
   </div>;
 }

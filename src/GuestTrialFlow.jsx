@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PhotoCorrectionFlow, Scene1_MyPage, Scene_Recording, ensureUserFoundation, ensureUserQuestions, supabaseClient } from './App.jsx';
+import { PhotoCorrectionFlow, QuestionAnswerSurface, Scene1_MyPage, Scene_Recording, ensureUserFoundation, ensureUserQuestions, supabaseClient } from './App.jsx';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
 import TrialCompletionExperience, { StoryCard } from './TrialCompletionExperience.jsx';
 import ChildhoodTrialIntro from './ChildhoodTrialIntro.jsx';
-import { AnswerBodyEditor, AnswerPrivacyControl, AnswerReview } from './AnswerInputUI.jsx';
-import { AnswerStyleChoices, AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
+import { AnswerBodyEditor, AnswerEntryChoices, AnswerPrivacyControl } from './AnswerInputUI.jsx';
+import { AnswerPolishButton, AnswerTextCandidate, AnswerTextFields } from './AnswerTextShared.jsx';
 import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './lib/storyPhotoLimit.js';
 import './guest-trial-finished.css';
 import './guest-trial-navigation.css';
@@ -33,16 +33,14 @@ const questions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) => ({
   ...question, question_id: question.id, onboarding_group: 'trial_experience',
   content: question.content, prompt_hint: question.hint,
   chapter_label: '幼い頃', theme_label: '幼い頃', theme_order: 1,
-  sequence_order: index + 1,
+  sequence_order: index + 1, chapterPosition: index + 1,
 }));
 
 function GuestTrialPolishControls({ session, question, text, onUse, onSave, disabled,
-  reviewMode = false, originalText = '', onBlockedChange, children }) {
+  reviewMode = false, boxBody = false, onBlockedChange, children }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [showStyles, setShowStyles] = useState(false);
   const [candidate, setCandidate] = useState(null);
-  const [selectedStyle, setSelectedStyle] = useState('clean');
   const latestText = useRef(text);
   latestText.current = text;
   useEffect(() => {
@@ -52,26 +50,19 @@ function GuestTrialPolishControls({ session, question, text, onUse, onSave, disa
     if (reviewMode) onBlockedChange?.(busy || Boolean(candidate));
   }, [reviewMode, onBlockedChange, busy, candidate]);
 
-  const polish = async style => {
-    setShowStyles(false);
-    if (style === 'clean') {
-      setSelectedStyle(style);
-      if (reviewMode) onUse(originalText);
-      return;
-    }
+  const polish = async () => {
     const source = text.trim();
     if (!source || busy) return;
     setBusy(true); setError('');
     try {
       const result = await guestTrialRequest(TRIAL_API, 'polish', {
         sessionToken: session.token, questionId: question.id,
-        text: source, style,
+        text: source, style: 'narrative',
       });
       if (latestText.current.trim() !== source) {
         setError('整形中に文章が変更されたため、古い候補は表示しませんでした。');
         return;
       }
-      setSelectedStyle(style);
       setCandidate({ original: source, text: result.candidate });
     } catch (cause) {
       setError(cause?.message || '文章を整えられませんでした。元の文章は残っています。');
@@ -79,15 +70,16 @@ function GuestTrialPolishControls({ session, question, text, onUse, onSave, disa
   };
 
   return <div className={`${reviewMode ? '' : 'answer-text-fields-container'} space-y-3`}>
-    {candidate ? <AnswerTextCandidate candidate={candidate} light
-      onUse={() => { onUse(candidate.text); setCandidate(null); }}
-      onDiscard={() => { setCandidate(null); setSelectedStyle('clean'); }} /> : <>
-      {!reviewMode ? <AnswerTextFields value={text} onChange={onUse} busy={busy || disabled}
-        status={text.trim() ? '入力中' : ''} showStyles={showStyles}
-        onToggleStyles={() => setShowStyles(value => !value)} onPolish={polish}
+    {candidate ? <>
+      {boxBody && <div className="book-answer-content"><div className="book-answer-copy">{candidate.original}</div></div>}
+      <AnswerTextCandidate candidate={candidate} light
+        onUse={() => { onUse(candidate.text); setCandidate(null); }}
+        onDiscard={() => setCandidate(null)} />
+    </> : <>
+      {!reviewMode ? <AnswerTextFields boxBody={boxBody} value={text} onChange={onUse} busy={busy || disabled}
+        status={text.trim() ? '入力中' : ''} onToggleStyles={polish}
         onSave={onSave} saveLabel="回答を確認する" /> : <>
-      <AnswerStyleChoices onPolish={polish} busy={busy} disabled={disabled}
-        selectedStyle={selectedStyle} />
+      <AnswerPolishButton onClick={polish} disabled={busy || disabled}/>
       {children}
       </>}
     </>}
@@ -627,13 +619,15 @@ function GuestTrialExperience() {
         onPhotoFinish={next}
         onEndToday={openExit}
       />}
-      {screen === 'write' && <AnswerTextLayout question={questions[index]}
-        theme="幼い頃" progress={`${index + 1} / 3`} onBack={() => setScreen('choice')} light>
-        <GuestTrialPolishControls key={questions[index].id} session={session} question={questions[index]}
-          text={transcript} onUse={setTranscript} disabled={busy}
-          onSave={saveWrittenAnswer} />
+      {screen === 'write' && <QuestionAnswerSurface question={questions[index]} userName="あなた"
+        sectionLabel="幼い頃" compactHint reviewingAnswer brightAnswer
+        storyProgress={{currentIndex:index,total:3}} onBack={()=>setScreen('choice')}>
+        <div className="inline-story-editor book-answer-writing">
+          <GuestTrialPolishControls key={questions[index].id} session={session} question={questions[index]}
+            text={transcript} onUse={setTranscript} disabled={busy} onSave={saveWrittenAnswer} boxBody />
+        </div>
         {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
-      </AnswerTextLayout>}
+      </QuestionAnswerSurface>}
       {screen === 'record' && <Scene_Recording key={questions[index].id} question={questions[index]}
         lightMode pairedQuestion
         storyProgress={{ currentIndex: index, total: 3 }} userName="あなた" onBack={() => setScreen('choice')}
@@ -645,7 +639,10 @@ function GuestTrialExperience() {
         </button>
         {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
       </div>}
-      {screen === 'saving' && <main className="px-7 py-28 text-center leading-loose">声を保存し、言葉にしています…<br /><span className="text-white/55">この画面を閉じずにお待ちください。</span></main>}
+      {screen === 'saving' && <QuestionAnswerSurface question={questions[index]} userName="あなた"
+        sectionLabel="幼い頃" brightAnswer storyProgress={{currentIndex:index,total:3}}>
+        <p role="status">文字起こし中…</p>
+      </QuestionAnswerSurface>}
       {screen === 'save_error' && <main className="px-7 py-20 text-center">
         <h1 className="text-2xl">声は保存されています</h1>
         <p role="alert" className="mt-6 leading-loose text-rose-200">{error}</p>
@@ -658,30 +655,30 @@ function GuestTrialExperience() {
           className="mt-4 w-full rounded-full border border-white/35 px-6 py-4 disabled:opacity-40">入力した文章で進む</button>
         <button type="button" onClick={() => setScreen('record')} className="mt-6 block w-full text-white/60 underline">録音し直す</button>
       </main>}
-      {screen === 'review' && <AnswerTextLayout question={questions[index]}
-        progress={`${index + 1} / 3`} onBack={() => setScreen('choice')} light>
-        <GuestTrialPolishControls key={currentQuestionId} session={session} question={questions[index]}
-          text={transcript} originalText={answers.find(row => row.question_id === currentQuestionId)?.transcript || ''}
-          onUse={setTranscript} onBlockedChange={setReviewBlocked}
-          disabled={busy || editing || !transcript.trim()} reviewMode>
-          <AnswerReview body={editing ? '' : transcript} photos={photos}
-            audio={pendingAudioUrl ? [{url: pendingAudioUrl}] : []}
-            onOpenPhoto={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')}
-            onRemovePhoto={busy ? null : removePhoto}
-            onVoice={() => setScreen('record')} onWrite={() => setEditing(value => !value)}
-            onPhoto={() => setPhotoOpen(true)} photoDisabled={busy || photoLoading || photos.length >= STORY_PHOTO_LIMIT}
-            beforeFinish={<>
-              {photos.length >= STORY_PHOTO_LIMIT && <p className="answer-save-status">{storyPhotoLimitMessage}</p>}
-              <AnswerPrivacyControl locked={locked} onChange={setLocked} disabled={busy} />
-            </>}
-            onFinish={next} canFinish={!busy && !photoLoading && !reviewBlocked && Boolean(transcript.trim() || photos.length)}
-            finishLabel={index === 2 ? '三つの問いを終える' : '次の問いへ'}>
-            {editing && <AnswerBodyEditor value={transcript} onChange={setTranscript}
-              className="w-full min-h-24 rounded-xl border p-4 leading-loose" />}
-          </AnswerReview>
-        </GuestTrialPolishControls>
-        {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
-      </AnswerTextLayout>}
+      {screen === 'review' && <Scene1_MyPage question={questions[index]} userName="あなた" sectionLabel="幼い頃"
+        storyProgress={{currentIndex:index,total:3}} lightMode expandSavedBody
+        onBack={()=>editing ? setEditing(false) : setScreen('choice')}
+        savedAnswer={{answer:{transcript_edited:transcript},photos,audio:pendingAudioUrl ? [{url:pendingAudioUrl}] : []}}
+        onSavedPhotoRemove={busy ? undefined : removePhoto}
+        draftBodyEditor={editing && <AnswerBodyEditor value={transcript} onChange={setTranscript}
+          className="book-recording-text-edit"/>}
+        recordingControls={<div className="book-answer-append-actions w-full space-y-2">
+          <GuestTrialPolishControls key={currentQuestionId} session={session} question={questions[index]}
+            text={transcript}
+            onUse={setTranscript} onBlockedChange={setReviewBlocked}
+            disabled={busy || editing || !transcript.trim()} reviewMode>
+            <AnswerEntryChoices onVoice={busy ? undefined : ()=>setScreen('record')}
+              onWrite={busy ? undefined : ()=>setEditing(value=>!value)}
+              onPhoto={()=>setPhotoOpen(true)} photoDisabled={busy || photoLoading || photos.length>=STORY_PHOTO_LIMIT}/>
+            {photos.length>=STORY_PHOTO_LIMIT && <p className="answer-save-status">{storyPhotoLimitMessage}</p>}
+            <AnswerPrivacyControl locked={locked} onChange={setLocked} disabled={busy}/>
+            <button type="button" className="answer-review__finish" onClick={next}
+              disabled={busy || photoLoading || reviewBlocked || (!transcript.trim() && !photos.length)}>
+              {index===2 ? '三つの問いを終える' : '次の問いへ'}
+            </button>
+          </GuestTrialPolishControls>
+          {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
+        </div>}/>}
       <PhotoCorrectionFlow open={photoOpen} lightMode awaitCompletion
         onClose={() => setPhotoOpen(false)} onComplete={attachPhoto} />
       {screen === 'finished' && <main className="guest-trial-finished">
