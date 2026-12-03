@@ -51,6 +51,7 @@ import {
   removeFamilyTimelinePhoto, saveFamilyTimelinePhoto,
 } from './lib/familyTimelinePhotos.js';
 import { publicFamilyDemo, publicDemoUser } from './lib/familyPlacePublicDemo.js';
+import { publicFamilyDemoHomeGroups } from './lib/familyTreeDemoData.js';
 
 const personTrialQuestions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) =>
   ({ id: question.id, slot: index + 1, text: question.content }));
@@ -89,6 +90,7 @@ function EventDateFields({ value, onChange }) {
 
 export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false, homePreview = false, groupPreview = null }) {
   const dataClient = publicDemo ? demo.client : supabaseClient;
+  const isPublicDemoHome = publicDemo && !homePreview && !treePreview;
   const treeReturnKey = treePreview ? 'tateyoko.familyTreePreview.return.v1'
     : publicDemo ? 'tateyoko.publicDemo.familyTreeReturn.v1'
     : 'tateyoko.familyTreeReturn.v1';
@@ -131,7 +133,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [spouseEndReason, setSpouseEndReason] = useState(null);
   const [siblingParentIds, setSiblingParentIds] = useState([]);
   const [existingPersonId, setExistingPersonId] = useState('');
-  const [homeGroups, setHomeGroups] = useState([]);
+  const [homeGroups, setHomeGroups] = useState(() => isPublicDemoHome ? publicFamilyDemoHomeGroups : []);
   const [offerGroupSetup, setOfferGroupSetup] = useState(false);
   const [homeBooks, setHomeBooks] = useState([]);
   const [selfId, setSelfId] = useState(null);
@@ -1521,7 +1523,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     })()}
     {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={homeGroups.map(group => !homeGroups.some(item => item.is_initial) && homeGroups.length === 1
         ? { ...group, is_initial:true } : group)}
-      books={homeBooks} storageKey={`family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
+      books={homeBooks} storageKey={isPublicDemoHome ? 'family-home-groups:public-demo' :
+        `family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
       onAddPerson={canManageFamily ? () => selfId ? startAddPerson() : setScreen('onboarding') : null}
       onOpenPerson={(id,tab) => { openPerson(id); if (tab) setActiveTab(tab); }} onTree={openTree}
       onManageGroups={!publicDemo || homePreview ? () => {

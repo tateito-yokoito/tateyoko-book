@@ -1,5 +1,20 @@
 const FAMILY_ID = 'demo-family';
 
+export const publicFamilyDemoHomeGroups = [
+  { id:'demo-home', name:'紡木誠の家族', is_initial:true, person_ids:['self','spouse','child','daughter'] },
+  { id:'demo-parents', name:'誠さんの実家', person_ids:['father','mother'] },
+  { id:'demo-paternal', name:'父方の親族', person_ids:[
+    'fathers-father','fathers-mother','fathers-sister','aunts-partner','first-cousin',
+    'great-grandfather','great-grandmother','grandfathers-brother','grandfathers-sister-in-law',
+    'fathers-cousin','cousins-partner','cousins-child','cousins-grandchild',
+    'late-meiji','late-meiji-partner','late-edo','late-edo-partner','edo-next','edo-next-partner','edo','edo-partner',
+  ] },
+  { id:'demo-maternal', name:'母方の親族', person_ids:['mother-father','mother-mother','mother-brother'] },
+  { id:'demo-spouse-family', name:'由美さんの実家', person_ids:[
+    'spouse-father','spouse-mother','spouse-sibling','spouse-grandfather','spouse-grandmother','spouse-uncle','spouse-cousin',
+  ] },
+];
+
 export function publicFamilyDemoTree() {
   const people = [
     ['self','紡木','誠','male',1981],
