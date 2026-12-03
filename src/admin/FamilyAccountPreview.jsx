@@ -6,26 +6,44 @@ import { FamilyAvatarProvider } from '../FamilyAvatar.jsx';
 import { CustomerProductionHomePreview } from './CustomerPreview.jsx';
 
 export default function FamilyAccountPreview({ account, client, onClose }) {
-  const [reason, setReason] = useState('');
   const [snapshot, setSnapshot] = useState(null);
   const [screen, setScreen] = useState('home');
   const [book, setBook] = useState(null);
   const [centerId, setCenterId] = useState(null);
   const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-  const request = useRef(0);
+  const [busy, setBusy] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const surface = useRef(null);
-  const reasonInput = useRef(null);
   const closeButton = useRef(null);
 
   useEffect(() => {
     const opener = document.activeElement;
-    reasonInput.current?.focus();
+    closeButton.current?.focus();
     return () => {
-      request.current += 1;
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (cancelled) return;
+      try {
+        const { data, error } = await client.rpc('admin_family_home_preview', { input_account_id: account.id });
+        if (cancelled) return;
+        if (error || !data) throw error;
+        setSnapshot(data);
+        setCenterId(data.self_id || data.people[0]?.id);
+      } catch {
+        if (!cancelled) setNotice('家族アプリの閲覧画面を開けませんでした。');
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    }
+    // Let Strict Mode discard its first effect before it opens a preview and records the audit.
+    queueMicrotask(load);
+    return () => { cancelled = true; };
+  }, [account.id, attempt, client]);
 
   useEffect(() => {
     if (!snapshot) return;
@@ -33,7 +51,7 @@ export default function FamilyAccountPreview({ account, client, onClose }) {
       setSnapshot(null);
       setBook(null);
       setScreen('home');
-      setNotice('閲覧時間が終了しました。もう一度開いてください。');
+      setNotice('閲覧時間が終了しました。');
     }, Math.max(0, Date.parse(snapshot.expires_at) - Date.now()));
     return () => window.clearTimeout(timer);
   }, [snapshot]);
@@ -42,31 +60,10 @@ export default function FamilyAccountPreview({ account, client, onClose }) {
     surface.current?.scrollTo({ top: 0 });
   }, [screen]);
 
-  useEffect(() => {
-    if (snapshot) closeButton.current?.focus();
-    else reasonInput.current?.focus();
-  }, [snapshot]);
-
-  async function open(event) {
-    event.preventDefault();
-    if (busy || reason.trim().length < 3) return;
-    const current = ++request.current;
-    setNotice('');
+  function retry() {
     setBusy(true);
-    try {
-      const { data, error } = await client.rpc('admin_family_home_preview', {
-        input_account_id: account.id, input_reason: reason.trim(),
-      });
-      if (request.current !== current) return;
-      if (error || !data) throw error;
-      setSnapshot(data);
-      setCenterId(data.self_id || data.people[0]?.id);
-      setReason('');
-    } catch {
-      if (request.current === current) setNotice('家族アプリの閲覧画面を開けませんでした。');
-    } finally {
-      if (request.current === current) setBusy(false);
-    }
+    setNotice('');
+    setAttempt(current => current + 1);
   }
 
   function goHome() {
@@ -97,12 +94,10 @@ export default function FamilyAccountPreview({ account, client, onClose }) {
       </div></header>
       {notice && <p className="admin-family-preview-notice" role="status">{notice}</p>}
       <main ref={surface}>
-        {!snapshot ? <form className="admin-family-preview-form" onSubmit={open}>
-          <h2>家族アプリを閲覧</h2>
-          <label>確認理由<textarea ref={reasonInput} required minLength={3} maxLength={300}
-            value={reason} onChange={event => setReason(event.target.value)} /></label>
-          <button type="submit" disabled={busy || reason.trim().length < 3}>{busy ? '読み込み中…' : '閲覧画面を開く'}</button>
-        </form> : !snapshot.family_id ? <p className="admin-family-preview-notice">このアカウントには家族アプリの登録がありません。</p>
+        {!snapshot ? <div className="admin-family-preview-notice">
+          {busy ? <p role="status">家族アプリを読み込んでいます…</p>
+            : <button type="button" className="admin-family-preview-retry" onClick={retry}>もう一度開く</button>}
+        </div> : !snapshot.family_id ? <p className="admin-family-preview-notice">このアカウントには家族アプリの登録がありません。</p>
           : <FamilyAvatarProvider people={snapshot.people} relations={snapshot.relations}>
             {screen === 'home' && <FamilyHome people={snapshot.people} groups={familyHomeDisplayGroups(snapshot.groups)}
               books={snapshot.books} selfId={snapshot.self_id} onResumeBook={openBook}

@@ -95,10 +95,5 @@
 .admin-review-root .text-white\/50:not(.admin-customer-preview *) { color:rgba(255,255,255,.78); }
 
 .admin-family-account-preview { background: #f8f7f4; color: #253b32; }
-.admin-family-preview-form { display: grid; gap: 16px; max-width: 440px; margin: 32px auto; padding: 0 20px; }
-.admin-family-preview-form h2 { font-weight: 600; }
-.admin-family-preview-form label { display: grid; gap: 8px; }
-.admin-family-preview-form textarea { min-height: 96px; width: 100%; border: 1px solid #a7b3aa; border-radius: 8px; padding: 10px; }
-.admin-family-preview-form button { min-height: 44px; padding: 8px 16px; border-radius: 8px; background: #29473a; color: white; }
-.admin-family-preview-form button:disabled { opacity: .55; }
+.admin-family-preview-retry { min-height: 44px; padding: 8px 16px; border-radius: 8px; background: #29473a; color: white; }
 .admin-family-preview-notice { padding: 12px 20px; text-align: center; }
