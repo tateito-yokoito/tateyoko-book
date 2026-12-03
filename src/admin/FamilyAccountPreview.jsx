@@ -29,7 +29,10 @@ export default function FamilyAccountPreview({ account, client, onClose }) {
     async function load() {
       if (cancelled) return;
       try {
-        const { data, error } = await client.rpc('admin_family_home_preview', { input_account_id: account.id });
+        const { data, error } = await client.rpc('admin_family_home_preview', {
+          input_account_id: account.id,
+          input_reason: '管理画面からの閲覧',
+        });
         if (cancelled) return;
         if (error || !data) throw error;
         setSnapshot(data);
