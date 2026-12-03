@@ -15,6 +15,9 @@ const publicDemoPortraits = new Map([
   ['spouse','/site/tsumugi-demo-yumi.jpg'],
   ['child','/site/tsumugi-demo-haru.jpg'],
   ['daughter','/site/tsumugi-demo-aoi.jpg'],
+  ['father','/site/tsumugi-demo-kenichi.jpg'],
+  ['fathers-father','/site/tsumugi-demo-giichi.jpg'],
+  ['fathers-mother','/site/tsumugi-demo-shizue.jpg'],
 ]);
 
 export { publicFamilyDemoTree };
