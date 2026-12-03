@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {Check,ChevronDown,ChevronRight,Lock,Mic,Camera,Video,BookOpen,Minus} from 'lucide-react';
 import {bookChapter} from '../lib/bookChapter.js';
 import {finishedText} from '../lib/webBook.js';
+import {useBookHeaderGuard} from '../SupporterContextFrame.jsx';
 import './book-contents.css';
 
 const keyOf=q=>q.user_question_id || q.id;
@@ -16,6 +17,10 @@ export default function BookContents({initialTab = "questions",client,projectId,
   const [tab,setTab]=useState(initialTab),[open,setOpen]=useState(null),[detail,setDetail]=useState(null);
   const [draft,setDraft]=useState(''),[chapter,setChapter]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [rows,setRows]=useState([]),[work,setWork]=useState(null),[mayPrepare,setMayPrepare]=useState(false),[ready,setReady]=useState(false),[revision,reload]=useState(0);
+  useBookHeaderGuard(() => {
+    if (busy) return 'busy';
+    return (detail?.add && draft.trim()) || (detail?.q && draft!==textOf(detail.q)) ? 'unsaved' : null;
+  });
   useEffect(()=>{
     let live=true;
     setReady(false);setError('');

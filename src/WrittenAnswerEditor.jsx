@@ -5,6 +5,7 @@ import { STORY_PHOTO_LIMIT } from './lib/storyPhotoLimit.js';
 import { AnswerTextDraft } from './lib/answerTextDraft.js';
 import { AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
 import { AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, bookTextSaveState, canCompleteSavedAnswer } from './AnswerInputUI.jsx';
+import { useBookHeaderGuard } from './SupporterContextFrame.jsx';
 
 const trialStatusLabels = {
   unknown: '下書きを確認中', saved: '保存済み', device_only: '端末に保存・同期待ち',
@@ -61,10 +62,11 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     };
   }, [userId, projectId, question?.sequence_order, answer?.id, sharedKey]);
 
-  if (!userId || !projectId || !question?.sequence_order) return null;
   const draft = controller.current;
   const body = sharedKey ? localBody : snapshot?.state === 'active' ? snapshot.body || '' : '';
   const changed = body !== initialText;
+  useBookHeaderGuard(() => busy ? 'busy' : changed ? 'unsaved' : null);
+  if (!userId || !projectId || !question?.sequence_order) return null;
   const light = lightMode || question?.onboarding_group !== 'trial_experience';
   const saveState = sharedKey ? 'device_only' : bookTextSaveState(snapshot);
   const leave = async (destination = onClose) => {

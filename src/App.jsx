@@ -13,7 +13,7 @@ import {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import SeasonalMemoryFlow from './SeasonalMemoryFlow.jsx';
 import LineNotificationConnection from './LineNotificationConnection.jsx';
-import SupporterContextFrame from './SupporterContextFrame.jsx';
+import SupporterContextFrame, { BookHeaderGuards, useBookHeaderGuard, useBookHeaderGuards } from './SupporterContextFrame.jsx';
 import { canFinalizeBookAsSupportRole, canPayForBookAsSupportRole, supportRoleLabel } from './lib/supportRole.js';
 import { photoStoryAccess } from './lib/photoStoryAccess.js';
 import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './lib/storyPhotoLimit.js';
@@ -3284,6 +3284,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const bookPhotoDraftRef = useRef(null);
   const carriedPhotoDraftRef=useRef(null);
   const recordingExitGuardRef = useRef(null);
+  const bookHeaderGuards = useBookHeaderGuards();
   const pendingVoiceNavigation = useRef(null);
   const [user, setUser] = useState(null);
   const [questionsDB, setQuestionsDB] = useState([]);
@@ -7979,6 +7980,27 @@ onComplete={handleRecordComplete}
     String(scene).startsWith("support_") ||
     (scene === 'project_role_invite_issue' && roleInviteReturnScene === 'support_project_home')
   );
+  const showOwnedBookHeader = Boolean(user?.id && !supportContext && hasFullProjectAccess(foundation?.project)
+    && !getDeliveryTokenFromUrl() && [
+      'home', 0, 1, 2, 3, 3.5, 4, 6, 'question_library', 'story_pages', 'carried_answer',
+      'book_builder', 'bookend_intro', 'bookend_outro', 'photo_story_start', 'end_today',
+      'daily_mic_check', 'recording_mic_check', 'starting_conversation_complete', 'hajimari_complete',
+      'life_outline_summary', 'life_outline_complete', 'life_outline_recording',
+      'theme_guide', 'theme_intro', 'theme_resume', 'theme_complete', 'theme_more',
+      'theme_memory_request', 'theme_memory_manager', 'theme_memory_legacy_manager', 'story_request',
+      'settings', 'notification_setup', 'sharing_privacy', 'private_story_settings', 'supporter_management',
+      'book_participant_roles', 'profile_settings', 'experience_contract_settings',
+    ].includes(scene));
+  const showBookHeader = showSupportedStoryHeader || showOwnedBookHeader;
+  const bookHeaderHome = scene==='home' || scene==='support_project_home';
+  const checkBookHeaderReturn = () => {
+    const state = bookHeaderGuards.check();
+    if (state==='busy' || bookPhotoFinishing || bookPhotoSaveState==='saving' ||
+        (scene===3.5 && ['processing','uploading'].includes(voiceData.transcriptionStatus))) return 'busy';
+    if (state==='unsaved' || (scene===3.5 && Boolean(voiceData.audioBlob)) ||
+        (scene===1 && bookAnswerPhotos.length>0 && !currentBookReview)) return 'unsaved';
+    return null;
+  };
 
   const finishReturningHome = (safeRecorded = false) => {
     const hasUnsavedVoice =
@@ -8020,25 +8042,41 @@ onComplete={handleRecordComplete}
     }
     finishReturningHome();
   };
+  const returnFromBookHeader = () => {
+    if (bookHeaderHome) {
+      const destination = showSupportedStoryHeader
+        ? familyManagedBookHref || familyBookProjectShelfHref(supportContext.project.book_project_id)
+        : familyBookShelfHref(foundation.person?.id,foundation.family?.id);
+      window.location.assign(destination);
+      return;
+    }
+    if (showSupportedStoryHeader) {
+      setSupportReviewEntry(null);
+      setSupportQuestionId(null);
+      setScene('support_project_home');
+      return;
+    }
+    setWritingQuestion(null);
+    if (indexEntry) leaveIndexedQuestion();
+    finishReturningHome(true);
+  };
 
   return (
-    <div className={`app-container app-container--book-light ${scene === "family_invite_received" ? "app-container--family-invitation" : ""} ${TRIAL_CONVERSION_ENABLED && scene === "trial_complete" ? "app-container--trial-conversion" : ""} ${["onboarding_preferences", "notification_setup", "sharing_setup"].includes(scene) ? "app-container--desktop-setup" : ""} ${showSupportedStoryHeader ? "app-container--supported-story" : ""}`}>
+    <BookHeaderGuards.Provider value={showBookHeader ? bookHeaderGuards.register : null}>
+    <div className={`app-container app-container--book-light ${scene === "family_invite_received" ? "app-container--family-invitation" : ""} ${TRIAL_CONVERSION_ENABLED && scene === "trial_complete" ? "app-container--trial-conversion" : ""} ${["onboarding_preferences", "notification_setup", "sharing_setup"].includes(scene) ? "app-container--desktop-setup" : ""} ${showBookHeader ? "app-container--supported-story" : ""}`}>
       <PersistentStorySkyBackdrop active={QUESTION_BACKGROUND === "sky" && (scene === 1 || scene === 3)} />
-      {showSupportedStoryHeader && <SupporterContextFrame
+      {showBookHeader && <SupporterContextFrame
+        key={scene}
         headerOnly
-        compactQuestion={scene === 'support_recording_assist'}
-        name={supportContext.project.subject_name}
-        role={supportContext.project.support_role}
-        returnDestination="家族アプリ"
-        onReturn={() => {
-          const leaveSupportedStory = () => {
-            window.location.assign(familyManagedBookHref || familyBookProjectShelfHref(supportContext.project.book_project_id));
-          };
-          if (recordingExitGuardRef.current) recordingExitGuardRef.current(leaveSupportedStory);
-          else leaveSupportedStory();
-        }}
+        compactQuestion={[1,3,3.5,'carried_answer','support_recording_assist'].includes(scene)}
+        name={showSupportedStoryHeader ? supportContext.project.subject_name : user?.name}
+        role={showSupportedStoryHeader ? supportContext.project.support_role : undefined}
+        returnDestination={bookHeaderHome ? '家族アプリ' : 'BOOKホーム'}
+        confirmBeforeReturn={scene==='book_builder' || scene==='support_book_builder'}
+        checkBeforeReturn={checkBookHeaderReturn}
+        onReturn={returnFromBookHeader}
       />}
-      {showGlobalHome && !showSupportedStoryHeader && (
+      {showGlobalHome && !showBookHeader && (
         <button
           type="button"
           onClick={returnToHome}
@@ -10178,6 +10216,7 @@ onRetry={() => {
         }}
       />
     </div>
+    </BookHeaderGuards.Provider>
   );
 }
 
@@ -17053,6 +17092,10 @@ function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,on
   const [errorMessage,setErrorMessage]=useState('');
   const savingRef=useRef(false);
   const committedRecording=useRef(null);
+  useBookHeaderGuard(() => {
+    if (savingRef.current || phase==='processing') return 'busy';
+    return recordingData?.audioBlob ? 'unsaved' : null;
+  });
   const processRecording = async (transcript, duration, audioUrl, audioBlob, details = {}, retryData = null) => {
     const draft = retryData || {
       answerId: crypto.randomUUID(),
@@ -17411,6 +17454,7 @@ export function Scene_BookBuilder({
   const [paperPreviewStoryId, setPaperPreviewStoryId] = useState(null);
   const [draftPdfError, setDraftPdfError] = useState("");
   const workSaveLock = useRef(false);
+  useBookHeaderGuard(() => workSaveLock.current || workSaving || coverPhotoSaving || v2AdditionalBusy ? 'busy' : null);
   const cancellationReleaseStarted = useRef(false);
   useEffect(() => {
     if (!checkoutWasCancelled || !commerceV2Project || !bookProjectId || !user?.id
@@ -19606,6 +19650,10 @@ export function Scene_Recording({
   const completionSentRef = useRef(false);
   const pendingExitRef = useRef(null);
   const unsafeRecordingRef = useRef(false);
+  useBookHeaderGuard(() => {
+    if (step==='checking_mic' || step==='countdown' || (unsafeRecordingRef.current && stopRequestedRef.current)) return 'busy';
+    return unsafeRecordingRef.current ? 'unsaved' : null;
+  });
   const exitGuardRef = useRef(null);
   const [voiceLevel, setVoiceLevel] = useState(0);
   const [micTrackAvailable, setMicTrackAvailable] = useState(true);
@@ -22154,6 +22202,10 @@ export function Scene_StoryPages({
   const [editSelectedStyle, setEditSelectedStyle] = useState("readable");
   const [editDraftText, setEditDraftText] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  useBookHeaderGuard(() => {
+    if (storyWriteLock.current || savingEdit || photoLayoutSaving || uploadingPhotoAnswerId || replacingPhotoPath) return 'busy';
+    return editingAnswer || editingLayoutPhoto ? 'unsaved' : null;
+  });
 
   useEffect(() => {
     if (!editingAnswer) return;

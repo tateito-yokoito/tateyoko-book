@@ -8,6 +8,7 @@ import WrittenAnswerEditor from './WrittenAnswerEditor.jsx';
 import {canProduce} from './lib/familyConnection.js';
 import {createFamilyVoiceService,familyQuestion} from './lib/familyVoice.js';
 import {AnswerPrivacyControl,SavedAnswerPrivacyControl,useBookAnswerLock} from './AnswerInputUI.jsx';
+import {useBookHeaderGuard} from './SupporterContextFrame.jsx';
 
 const sharedSaveOperations = {
   save_supported_story_text: 'text',
@@ -45,6 +46,11 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   const adapter=useMemo(()=>photoEnabled ? new BookAnswerPhotoDraft({client,userId,projectId:workspace.project_id,
     questionId:question.id}) : null,[client,userId,workspace.project_id,question.id,photoEnabled]);
   const [photos,setPhotos]=useState([]),[photoState,setPhotoState]=useState('loading'),[picker,setPicker]=useState(false);
+  useBookHeaderGuard(() => {
+    if (lock.current || photoState==='saving') return 'busy';
+    if (parts.current.length || photos.length || photo) return 'unsaved';
+    return null;
+  });
   useEffect(()=>{
     if(!adapter)return;
     let active=true;

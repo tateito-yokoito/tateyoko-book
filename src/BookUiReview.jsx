@@ -24,7 +24,7 @@ import {
   QuestionMicCheck,
   PhotoCorrectionFlow,
 } from './App.jsx';
-import { AnswerPrivacyControl, AnswerReview, VoiceAnswerOptions } from './AnswerInputUI.jsx';
+import { AnswerBodyEditor, AnswerPrivacyControl, AnswerReview, VoiceAnswerOptions } from './AnswerInputUI.jsx';
 import { AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from './AnswerTextShared.jsx';
 import TrialCompletionExperience from './TrialCompletionExperience.jsx';
 import './book-question-font-review.css';
@@ -381,6 +381,69 @@ function AnswerLockPreview(){
   </div>;
 }
 
+function BookProductionHeaderPreview(){
+  const [role,setRole]=React.useState('facilitator');
+  const [screen,setScreen]=React.useState('home');
+  const [draft,setDraft]=React.useState(lockPreviewText);
+  const [locked,setLocked]=React.useState(false);
+  const openScreen=next=>{
+    setScreen(next);
+    window.scrollTo(0,0);
+  };
+  const home=()=>openScreen('home');
+  const question=()=>openScreen('question');
+  const onReturn=()=>{
+    if(screen==='home') {window.location.assign('/app');return;}
+    home();
+  };
+  const props={question:previewQuestion,userName:'紡木 誠',progress:{currentIndex:0,total:3}};
+  const views={
+    home: <Scene_Home userName={props.userName} questionSet={[previewQuestion]} currentIndex={0}
+      onStartTalking={question} onOpenQuestionLibrary={()=>openScreen('contents')}
+      onOpenBookBuilder={()=>openScreen('builder')} />,
+    question: <Scene1_MyPage {...props} lightMode onBack={home} onNext={()=>openScreen('recording')}
+      onWrite={()=>openScreen('writing')} />,
+    recording: <Scene_Recording {...props} lightMode pairedQuestion onBack={question}
+      onComplete={()=>openScreen('review')} />,
+    writing: <Scene1_MyPage {...props} lightMode onBack={question} editingSaved
+      savedAnswer={{audio:[],photos:[]}}
+      draftBodyEditor={<AnswerBodyEditor label="語りの本文" value={draft} onChange={setDraft}/>} />,
+    review: <Scene3_5_VoiceCheck light questionView={{...props,onBack:question}}
+      data={{editedText:draft,audioUrl:sampleRecording,duration:4}}
+      onUpdateText={(_,value)=>setDraft(value)} onProceed={question}
+      beforeProceed={role!=='helper' && <AnswerPrivacyControl locked={locked} onChange={setLocked}/>} />,
+    contents: <BookContentsPreview initialTab="questions" />,
+    builder: <Scene_BookBuilder user={{id:'header-preview',name:props.userName}} readOnly
+      initialBookStories={[]} initialBookMediaByAnswerId={{}} onBack={home} />,
+  };
+  return <div className="app-container--book-light mx-auto max-w-[600px]">
+    <div className="flex flex-wrap gap-x-4 gap-y-2 px-4 py-3">
+      <label>役割 <select value={role} onChange={event=>setRole(event.target.value)}>
+        <option value="subject">本人</option>
+        <option value="facilitator">制作管理者</option>
+        <option value="co_manager">共同管理者</option>
+        <option value="helper">お手伝い</option>
+      </select></label>
+      <label>画面 <select value={screen} onChange={event=>openScreen(event.target.value)}>
+        <option value="home">BOOK制作ホーム</option>
+        <option value="question">質問と回答方法</option>
+        <option value="recording">録音</option>
+        <option value="writing">書き込み中</option>
+        <option value="review">録音後・保存前</option>
+        <option value="contents">質問と収録内容</option>
+        <option value="builder">BOOKの仕上げ</option>
+      </select></label>
+    </div>
+    <SupporterContextFrame key={screen} embedded guardNavigation name={props.userName} role={role}
+      compactQuestion={['question','recording','writing','review'].includes(screen)}
+      returnDestination={screen==='home' ? '家族アプリ' : 'BOOKホーム'}
+      confirmBeforeReturn={screen==='review' || (screen==='writing' && Boolean(draft.trim()))}
+      onReturn={onReturn}>
+      {views[screen]}
+    </SupporterContextFrame>
+  </div>;
+}
+
 function AnswerJourneyPreview(){
   const [nextQuestion,setNextQuestion]=React.useState(false);
   const journey=<MicQuestionPreview key={String(nextQuestion)} walkthrough nextQuestion={nextQuestion}
@@ -395,6 +458,7 @@ function AnswerJourneyPreview(){
 }
 
 export default function BookUiReview({ screen }) {
+  if (screen === 'book_header') return <BookProductionHeaderPreview/>;
   if (screen === 'answer_lock') return <AnswerLockPreview/>;
   if (screen === 'answer_journey') return <AnswerJourneyPreview/>;
   if (screen === 'mic_review') return <MicQuestionPreview showReview/>;
@@ -412,6 +476,7 @@ export default function BookUiReview({ screen }) {
         <a key={key} href={`?book_ui_review=${key}`}>{label} <span aria-hidden="true">›</span></a>
       )}
         <a href="?book_ui_review=answer_lock">語りのロック・解除 <span aria-hidden="true">›</span></a>
+        <a href="?book_ui_review=book_header">BOOK制作のヘッダー <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_fonts">質問文の太さ A・B・C 比較 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_layout">質問画面の余白・長さ比較 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_sizes">質問文の大きさ A・B・C 比較 <span aria-hidden="true">›</span></a>

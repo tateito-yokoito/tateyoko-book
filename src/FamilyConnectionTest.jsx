@@ -209,11 +209,33 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     else if(action==='book' && !workspace.access?.paid)setScene('purchase');
     else setScene(action);
   };
-  const withSupporterContext = content => workspace?.role==='supporter' && session && !inviteToken && !install
-    ? <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} role={supportRole}
+  const showBookHeader = familyAppEntry && allowProduction && workspace?.project_id===selectedProjectId;
+  const leaveForFamilyApp = () => {
+    if(onOwnStory)onOwnStory();
+    else {setWorkspace(null);setScene('home');}
+  };
+  const withSupporterContext = content => {
+    if (!session || inviteToken || install || !workspace) return content;
+    if (showBookHeader) return <SupporterContextFrame
+      name={workspace.name} role={workspace.role==='supporter' ? supportRole || 'helper' : undefined}
+      compactQuestion={scene==='record'} guardNavigation
+      returnDestination={scene==='home' ? '家族アプリ' : 'BOOKホーム'}
+      confirmBeforeReturn={Boolean(recording || blob || scene==='book')}
+      returnDisabled={busy}
+      onReturn={scene==='home' ? leaveForFamilyApp : () => {
+        setContinuation(null);
+        setContentsStory(null);
+        setStoryReturn('home');
+        previousQuestions.current=[];
+        returnToProductionHome();
+      }}>
+      {content}
+    </SupporterContextFrame>;
+    if (workspace.role!=='supporter') return content;
+    return <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} role={supportRole}
       compactQuestion={scene==='record'} returnDisabled={scene==='record' || recording || busy || Boolean(blob)}
-      onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
-    : content;
+      onReturn={leaveForFamilyApp}>{content}</SupporterContextFrame>;
+  };
   const home=Boolean(session && !inviteToken && workspace && scene==='home' && !install && !guideWelcome);
   const familySupporterSettings = familyAppEntry && workspace
     && scene === 'settings' && !install && !inviteToken;
