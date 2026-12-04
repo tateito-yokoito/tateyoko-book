@@ -91,6 +91,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   const confirmedProject = visibleBookProjects.find(project => project.productionPhase === 'confirmed');
   const resume = producingProject && onResumeBook
     ? () => onResumeBook(producingProject.id) : null;
+  const showProductionStatus = person.book_in_production === true && !resume;
   return <main className={`fp-person-page${ringDetailOpen && activeTab === 'ring' ? ' fp-person-page-detail' : ''}`}>
     <header className="fp-person-topbar">
       <button type="button" onClick={onBack} aria-label={`${backLabel}へ戻る`}><ChevronLeft/><span>{backLabel}</span></button>
@@ -109,11 +110,12 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           {birthDate ? `${birthDate} 生まれ` : '生年未登録'}
           {deathDate ? `・${deathDate} 逝去` : ''}</p>}
         {person.notes && <p className="fp-person-bio">{person.notes}</p>}
+        {showProductionStatus && <p className="fp-person-dates">BOOK制作中</p>}
       </div>
       {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="基本情報を見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
     </section>
     {onMemberRelativeAdded && <FamilyMemberRelative key={person.id} client={supabaseClient} person={person} onAdded={onMemberRelativeAdded}/>}
-    {!publicDemo && supabaseClient && <FamilyPrivateNote key={person.id} client={supabaseClient} personId={person.id}/>}
+    {!publicDemo && supabaseClient && !person.profile_read_only && <FamilyPrivateNote key={person.id} client={supabaseClient} personId={person.id}/>}
     {onInvitePerson && <div className="fp-book-preview-entry">
       <button type="button" onClick={onInvitePerson}>本人を招待<ChevronRight aria-hidden="true"/></button>
     </div>}
@@ -126,7 +128,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     {booksStatus === 'ready' && projectsStatus === 'ready' && resume && <div className="fp-book-preview-entry">
       <button className="fp-book-preview-button" type="button" onClick={() => setShowResumeDialog(true)}>BOOK制作を再開する<ChevronRight aria-hidden="true"/></button>
     </div>}
-    {onOpenBook && booksStatus === 'ready' && projectsStatus === 'ready' && !books.length && !purchasedProject && <div className="fp-book-preview-entry">
+    {onOpenBook && !showProductionStatus && booksStatus === 'ready' && projectsStatus === 'ready' && !books.length && !purchasedProject && <div className="fp-book-preview-entry">
       <button type="button" onClick={() => onOpenBook('person')}>この人の人生を本にする<ChevronRight aria-hidden="true"/></button>
     </div>}
     <div className="fp-person-tabs" role="tablist" aria-label="人物ページ">
@@ -211,8 +213,9 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           </article>)}</div>
           : <div className="fp-person-story-empty">{confirmedProject ? 'BOOKの仕上がりを確認しています。完成すると、ここで読めるようになります。'
             : resume ? '制作中のBOOKがあります。上の「BOOK制作を再開する」から続きを開けます。'
+              : showProductionStatus ? '完成したBOOKはここに表示されます。'
               : purchasedProject ? '購入済みのBOOKの状況を確認しています。' : '完成したBOOKはまだありません。これから、この人の物語を一冊にしていけます。'}
-              {!purchasedProject && projectsStatus === 'ready' && onOpenBook && <button type="button" className="fp-person-add-story" onClick={() => onOpenBook('books')}>人生のBOOKについて見る<ChevronRight aria-hidden="true"/></button>}
+              {!purchasedProject && !showProductionStatus && projectsStatus === 'ready' && onOpenBook && <button type="button" className="fp-person-add-story" onClick={() => onOpenBook('books')}>人生のBOOKについて見る<ChevronRight aria-hidden="true"/></button>}
             </div>}
       {books.length > 0 && onOpenBook && <a className="fp-person-add-story" href="/contact/">別のBOOK制作を相談する</a>}
     </section>}

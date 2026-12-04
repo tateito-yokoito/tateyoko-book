@@ -66,6 +66,8 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
 export default function FamilyHome({ people = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
   onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, sampleBookHref = null }) {
   const [picker, setPicker] = useState(null);
+  const resumablePeople = new Set(books.map(book => book.personId));
+  const producingPeople = people.filter(person => person.book_in_production && !resumablePeople.has(person.id));
   function choosePeople(view) {
     setPicker(view);
     requestAnimationFrame(() => document.getElementById('fp-home-people')?.scrollIntoView({ block: 'start' }));
@@ -83,12 +85,17 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
       </section>
       <section className="fp-home-content" aria-label="家族の人生の物語">
         <h2>家族の人生の物語</h2>
-        {books.length ? books.map(book => <button key={book.id} type="button" className="fp-home-book-row"
+        {books.map(book => <button key={book.id} type="button" className="fp-home-book-row"
           onClick={() => onResumeBook(book)}>
           <BookOpen aria-hidden="true"/><span><strong>{book.name}さんのBOOK</strong><small>制作を再開する</small></span><ChevronRight aria-hidden="true"/>
-        </button>) : onOpenBook ? <button type="button" className="fp-home-book-row" onClick={onOpenBook}>
+        </button>)}
+        {producingPeople.map(person => <button key={person.id} type="button" className="fp-home-book-row"
+          onClick={() => onOpenPerson(person.id, 'books')} aria-label={`${person.display_name}さんの本棚を見る（BOOK制作中）`}>
+          <BookOpen aria-hidden="true"/><span><strong>{person.display_name}さんのBOOK</strong><small>BOOK制作中</small></span><ChevronRight aria-hidden="true"/>
+        </button>)}
+        {!books.length && (onOpenBook ? <button type="button" className="fp-home-book-row" onClick={onOpenBook}>
           <BookOpen aria-hidden="true"/><strong>人生のBOOKについて見る</strong><ChevronRight aria-hidden="true"/>
-        </button> : !sampleBookHref && <p className="fp-home-people-empty">人物ページから家族の物語を読めます。</p>}
+        </button> : !producingPeople.length && !sampleBookHref && <p className="fp-home-people-empty">人物ページから家族の物語を読めます。</p>)}
         {sampleBookHref && <a className="fp-home-book-row" href={sampleBookHref}>
           <BookOpen aria-hidden="true"/><strong>完成BOOKのサンプルを見る</strong><ChevronRight aria-hidden="true"/>
         </a>}

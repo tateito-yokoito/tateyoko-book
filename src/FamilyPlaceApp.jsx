@@ -862,7 +862,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setProfile(fields);
   };
   const startProfile = (target = person, fromTree = false, section = 'profile') => {
-    if (!target) return;
+    if (!target || target.profile_read_only) return;
     setFactDraft(null);
     setFactError('');
     if (fromTree && screen === 'tree') rememberTreeView();
@@ -1660,7 +1660,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
 
       </>}
     </main>}
-    {screen === 'person' && person && <FamilyPersonPage onMemberRelativeAdded={!publicDemo && !canManageFamily ? () => window.location.reload() : null} person={person} stories={stories} bookStories={bookStories}
+    {screen === 'person' && person && <FamilyPersonPage onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={stories} bookStories={bookStories}
       ringStories={[
         ...stories.filter(row => Boolean(row.body || row.transcript_raw || row.media_count)).map(row => ({
           source:'free', id:row.id, theme:CHILDHOOD_TRIAL_QUESTIONS.some(q => q.id === row.question_key) ? '幼い頃' : '無料3問', question:row.question_text,
@@ -1702,7 +1702,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onTabChange={tab => { if (!canDiscardFactAttachments()) return; setFactDraft(null); setTrialSavedNotice(false); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
       onOpenTree={() => openTreeAt(person.id)}
-      onProfile={canManageFamily || !publicDemo ? () => startProfile() : null}
+      onProfile={!person.profile_read_only && (canManageFamily || !publicDemo) ? () => startProfile() : null}
       onInvitePerson={(publicDemo && !groupPreview) || !canManageFamily || person.id === selfId ? null : () => setScreen('family-invitation')}
       onOpenBook={publicDemo || !canManageFamily ? null : openBookIntroduction}
       onTryFreeTrial={openFreeTrial}

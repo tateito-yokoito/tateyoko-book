@@ -89,7 +89,7 @@ function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, cent
       </span>}
       <span className="ft-avatar-ring"><FamilyAvatar person={person}/></span>
     </button>
-    {center && onEditProfile && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
+    {center && onEditProfile && !person.profile_read_only && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
       aria-label={`${person.display_name}さんの編集先を選ぶ`} title="編集先を選ぶ"><Pencil/></button>}
     {center && <button type="button" className="ft-page-open" onClick={() => onOpenPage(person.id)}
       aria-label={`${person.display_name}さんの個人ページを開く`} title="個人ページを開く"><BookOpen/></button>}
