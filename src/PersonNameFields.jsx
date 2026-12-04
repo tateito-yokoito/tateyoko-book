@@ -2,14 +2,14 @@ import React, {useEffect, useRef, useState} from 'react';
 import { hasKanji, kanaFieldForName, normalizeKanaReading,
   knownFamilyReading, dictionaryNameReading } from './lib/nameReading.js';
 
-export default function PersonNameFields({ value, onChange, people = [], firstRegistration = false, showMaidenName = !firstRegistration, parts = "all" }) {
+export default function PersonNameFields({ value, onChange, people = [], firstRegistration = false, showMaidenName = !firstRegistration, parts = "all", initialAutoFields = [], nameMaxLength = 100 }) {
   const revisions = useRef({});
   useEffect(() => () => { revisions.current = {}; }, []);
   const nextRevision = key => (revisions.current[key] = Symbol(key));
   const readingRef = useRef({});
   const imeEligibleRef = useRef({});
   const composingRef = useRef({});
-  const [autoFields, setAutoFields] = useState(() => new Set());
+  const [autoFields, setAutoFields] = useState(() => new Set(initialAutoFields));
   const rememberReading = (key, text) => {
     const reading = normalizeKanaReading(text);
     if (reading) readingRef.current[key] = reading;
@@ -45,7 +45,7 @@ export default function PersonNameFields({ value, onChange, people = [], firstRe
   };
   const field = (label, key, autoComplete) => {
     const nameField = Boolean(kanaFieldForName(key));
-    return <label>{label}<input maxLength={100} autoComplete={autoComplete}
+    return <label>{label}<input maxLength={nameField ? nameMaxLength : 100} autoComplete={autoComplete}
       value={value?.[key] || ''} onChange={event => {
         if (nameField) changeName(key,event.target.value);
         else { nextRevision(key); markAuto(key,false); onChange({ ...value, [key]:event.target.value }); }

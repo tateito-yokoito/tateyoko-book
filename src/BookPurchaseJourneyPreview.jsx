@@ -6,7 +6,7 @@ import './book-purchase-journey-preview.css';
 // TEST-only visual journey. No project, order, payment, or auth handoff is created.
 export default function BookPurchaseJourneyPreview({ person, people = [], client, onBack, onTryFree,
   livePurchase = false, checkoutProjectId = null, initialProjectId = null, onOpenProduction = null,
-  selfPersonId = null, subjectAddress = null }) {
+  selfPersonId = null, subjectAddress = null, onSubjectNameConfirmed }) {
   const [step, setStep] = useState(checkoutProjectId ? 'setup' : initialProjectId ? 'selection' : 'intro');
   const [selectedPerson, setSelectedPerson] = useState(person || null);
   const [selection, setSelection] = useState(null);
@@ -163,8 +163,13 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
     {step === 'review' && <CommerceV2Purchase key="preview-review" client={client}
       phase="review" previewSubjectName={livePurchase ? null : subject}
       familySubject={livePurchase ? { id:selectedPerson.id,name:subject,isSelf } : null}
+      familyPeople={people}
       projectId={projectId} initialSelection={selection}
-      onSubjectNameConfirmed={name => setSelectedPerson(current => current ? {...current,display_name:name} : current)}
+      onSubjectNameConfirmed={(name, fields) => {
+        const patch = {...fields, display_name:name};
+        setSelectedPerson(current => current ? {...current,...patch} : current);
+        onSubjectNameConfirmed?.(selectedPerson.id, patch);
+      }}
       onFamilyCheckoutCompleted={livePurchase ? () => setStep('setup') : null}
       onPreviewCheckout={() => setStep('payment')}
       onPreviewBack={() => setStep('selection')}/>}
