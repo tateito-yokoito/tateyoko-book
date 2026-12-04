@@ -9,6 +9,7 @@ import {bookChapter,nextInChapter,previousInChapter} from './lib/bookChapter.js'
 import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import HomeInstall, {installWasShown} from './home/HomeInstall.jsx';
+import {FirstStoryGuide} from './home/BookIntroPage.jsx';
 import {familyJourney} from './home/familyHomeModel.js';
 import {familyApprovedHomeData} from './home/familyApprovedHomeData.js';
 import {configureSkyClient,subscribeDailySky,refreshDailySky} from './home/liveSkies.js';
@@ -236,7 +237,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       compactQuestion={scene==='record'} returnDisabled={scene==='record' || recording || busy || Boolean(blob)}
       onReturn={leaveForFamilyApp}>{content}</SupporterContextFrame>;
   };
-  const home=Boolean(session && !inviteToken && workspace && scene==='home' && !install && !guideWelcome);
+  const home=Boolean(session && !inviteToken && workspace && scene==='home');
   const familySupporterSettings = familyAppEntry && workspace
     && scene === 'settings' && !install && !inviteToken;
   const returnToProductionHome = () => {
@@ -369,6 +370,13 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     onBack:()=>run(async()=>{await open(workspace.project_id);setScene('home');}),
     onStories:()=>run(async()=>{await open(workspace.project_id);setScene('stories');}),
   }));
+  if (install && session && workspace) return <HomeInstall userId={session.user.id} name={workspace.name}
+    message={message} onDone={()=>{setInstall(false);setScene('home');}}/>;
+  if (guideWelcome) return withSupporterContext(<FirstStoryGuide name={workspace.name} message={message}
+    busy={busy} onStart={()=>startGuidedQuestion(workspace)} onHome={()=>{
+      finishFirstStoryGuide(session.user.id,workspace.person_id,'dismissed');
+      refreshGuide(n=>n+1);
+    }}/>);
   if (session === undefined) return <main className="family-test"><p>準備しています…</p></main>;
   const sharedAccountHome=Boolean(session && !inviteToken && !install && !workspace && scene==='home' && onOwnStory);
   if(sharedAccountHome && (busy || loadedFor.current!==session.user.id)) return <main className="family-test"><p role="status">物語を読み込んでいます…</p></main>;
@@ -380,14 +388,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>← 戻る</button>}
     {!home && <h1>{workspace ? `${workspace.name}さんの物語` : '縦糸横糸'}</h1>}
     <p role="status" aria-live="polite">{message}</p>
-    {session && workspace && !inviteToken && !home && !install && !guideWelcome && scene!=='firstSaved' && !familySupporterSettings && <button className="secondary" disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>ホームへ</button>}
-    {install && session && workspace && <HomeInstall userId={session.user.id} onDone={()=>{setInstall(false);setScene('home');}}/>}
-    {guideWelcome && <section className="first-story-guide" aria-labelledby="first-story-title">
-      <h2 id="first-story-title">まずは、ひとつ<br/>話してみましょう。</h2>
-      <p>質問を見て、思い浮かんだことを話すだけ。<br/>うまくまとめなくても大丈夫です。</p>
-      <button disabled={busy} onClick={()=>startGuidedQuestion(workspace)}>最初の問いを見る</button>
-      <button className="entry-back" disabled={busy} onClick={()=>{finishFirstStoryGuide(session.user.id,workspace.person_id,'dismissed');refreshGuide(n=>n+1);}}>今はホームへ</button>
-    </section>}
+    {session && workspace && !inviteToken && !home && scene!=='firstSaved' && !familySupporterSettings && <button className="secondary" disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>ホームへ</button>}
     {session && workspace?.role==='subject' && scene==='firstSaved' && <section className="first-story-guide" aria-labelledby="first-saved-title">
       <h2 id="first-saved-title">語りが残りました。</h2>
       <p>次からは、ホームの「次の問いへ」から<br/>続けられます。</p>

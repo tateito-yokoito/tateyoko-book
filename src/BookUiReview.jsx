@@ -4,6 +4,8 @@ import React from 'react';
 import sampleRecording from './home/fixtures/synthetic-mic-review.wav?url';
 import BookContentsPreview from './home/BookContentsPreview.jsx';
 import SupporterContextFrame from './SupporterContextFrame.jsx';
+import HomeInstall from './home/HomeInstall.jsx';
+import {FirstStoryGuide} from './home/BookIntroPage.jsx';
 import {
   Scene_Home,
   Scene_SettingsHome,
@@ -458,6 +460,12 @@ function AnswerJourneyPreview(){
 }
 
 export default function BookUiReview({ screen }) {
+  if (screen === 'home_install') {
+    const guide = new URLSearchParams(window.location.search).get('guide');
+    return <HomeInstall name="紡木 誠" initialGuide={guide === 'android' ? 'android' : 'ios'} onDone={() => open('index')}/>;
+  }
+  if (screen === 'first_story') return <FirstStoryGuide name="紡木 誠"
+    onStart={() => open('answer')} onHome={() => open('home')}/>;
   if (screen === 'book_header') return <BookProductionHeaderPreview/>;
   if (screen === 'answer_lock') return <AnswerLockPreview/>;
   if (screen === 'answer_journey') return <AnswerJourneyPreview/>;
@@ -477,6 +485,8 @@ export default function BookUiReview({ screen }) {
       )}
         <a href="?book_ui_review=answer_lock">語りのロック・解除 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=book_header">BOOK制作のヘッダー <span aria-hidden="true">›</span></a>
+        <a href="?book_ui_review=home_install">ホーム画面への追加案内 <span aria-hidden="true">›</span></a>
+        <a href="?book_ui_review=first_story">最初の問いの案内 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_fonts">質問文の太さ A・B・C 比較 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_layout">質問画面の余白・長さ比較 <span aria-hidden="true">›</span></a>
         <a href="?book_ui_review=question_sizes">質問文の大きさ A・B・C 比較 <span aria-hidden="true">›</span></a>
