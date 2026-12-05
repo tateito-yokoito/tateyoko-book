@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.50.0';
-import { buildAnswerPrompt, buildTranscriptionPrompt } from '../_shared/story-ai-prompts.ts';
+import { buildAnswerPrompt, buildTranscriptionPrompt, readStoryParagraphs, storyEditingRules } from '../_shared/story-ai-prompts.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -106,15 +106,15 @@ serve(async request => {
         const response = await fetch('https://api.openai.com/v1/responses',{
           method:'POST',headers:{Authorization:`Bearer ${openaiKey}`,'Content-Type':'application/json'},
           body:JSON.stringify({model:'gpt-4.1-mini',input:[
-            {role:'system',content:'あなたは家族の語りを本にする日本語編集者です。必ずJSONのみを返してください。'},
+            {role:'system',content:`必ずJSONのみを返してください。\n\n${storyEditingRules}`},
             {role:'user',content:buildAnswerPrompt(questionText,raw)},
           ],temperature:0.4,max_output_tokens:3300}),signal:AbortSignal.timeout(30000),
         });
         if (response.ok) polished=JSON.parse(outputText(await response.json()));
       } catch { /* The raw transcript remains usable when polish fails. */ }
       return reply({success:true,transcript_raw:raw,
-        transcript_readable:String(polished.transcript_readable || raw),
-        transcript_essay:String(polished.transcript_essay || '')});
+        transcript_readable:readStoryParagraphs(polished.transcript_readable) || raw,
+        transcript_essay:readStoryParagraphs(polished.transcript_essay)});
     }
 
     if (source === 'free') {

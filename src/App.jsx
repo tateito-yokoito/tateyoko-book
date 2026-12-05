@@ -1,5 +1,6 @@
 import BookParticipantRoles from './BookParticipantRoles.jsx';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { buildPolishedStoryVariants, joinStoryPassages } from "./lib/storyParagraphs.js";
 import { paidConversationIndex, paidOnboardingApplies, paidOnboardingCheckpoint, resolvePaidOnboardingScene } from './lib/paidOnboarding.js';
 import { getThemeResumeContext } from './lib/themeResumeContext.js';
 import { getActiveOnboardingRitualScene, onboardingSetupScenes, resolveOnboardingRitualEntryScene } from './lib/onboardingRitualResume.js';
@@ -968,74 +969,6 @@ function withHonorific(name) {
   }
 
   return text.endsWith("さん") ? text : `${text}さん`;
-}
-
-function formatTranscriptParagraphs(input) {
-  const source = String(input || "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/[ \t]+/g, " ")
-    .replace(/ *\n+ */g, "\n")
-    .trim();
-
-  if (!source) return "";
-
-  return source
-    .split(/\n+/)
-    .flatMap(paragraph => {
-      const sentences = paragraph.match(/[^。！？]+[。！？]+[」』）】"]*|[^。！？]+$/g) || [paragraph];
-      const groups = [];
-      let current = "";
-      let sentenceCount = 0;
-
-      for (const sentence of sentences) {
-        const nextSentence = sentence.trim();
-        if (!nextSentence) continue;
-
-        if (current && current.length + nextSentence.length > 90) {
-          groups.push(current);
-          current = "";
-          sentenceCount = 0;
-        }
-
-        current += nextSentence;
-        sentenceCount += 1;
-
-        if (current.length >= 56 || sentenceCount >= 3) {
-          groups.push(current);
-          current = "";
-          sentenceCount = 0;
-        }
-      }
-
-      if (current) groups.push(current);
-      return groups;
-    })
-    .join("\n\n");
-}
-
-
-function formatTranscriptForReading(input) {
-  let text = String(input || "").replace(/\s+/g, " ").trim();
-  if (!text) return "";
-
-  const commaWords = [
-    "それは", "それで", "そして", "でも", "ただ", "たしか", "確か",
-    "たぶん", "多分", "だから", "その時", "そのとき", "そこでは",
-    "近所の", "あとは", "ちなみに"
-  ];
-
-commaWords.forEach(word => {
-  text = text.split(word).join(`${word}、`);
-});
-
-  text = text
-    .replace(/、+/g, "、")
-    .replace(/、\s*/g, "、")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!/[。！？]$/.test(text)) text += "。";
-  return formatTranscriptParagraphs(text);
 }
 
 const DEV_LOGIN_EMAIL = import.meta.env.VITE_DEV_LOGIN_EMAIL || "";
@@ -4616,7 +4549,7 @@ const buildRecordedVoiceData = (prev, txt, dur, url, blob) => {
   const newTranscript = String(txt || "").trim();
 
   const mergedTranscript = prev.appendMode
-    ? formatTranscriptForReading([previousTranscript, newTranscript].filter(Boolean).join("\n\n"))
+    ? joinStoryPassages(previousTranscript, newTranscript)
     : newTranscript;
 
   const mergedDuration = mergeRecordingDuration(prev.duration, dur, prev.appendMode);
@@ -5073,10 +5006,7 @@ if (!Array.isArray(aiResult.segment_transcripts)
 }
 
 const appendBase = editMode === "append" ? String(sourceVoiceData.editBaseText || "") : "";
-const appendPart = formatTranscriptForReading(newTranscriptRaw);
-const transcriptRaw = appendBase
-  ? `${appendBase}\n\n${appendPart}`
-  : appendPart;
+const transcriptRaw = joinStoryPassages(appendBase, newTranscriptRaw);
 
 const firstData = {
   ...sourceVoiceData,
@@ -5129,17 +5059,7 @@ try {
      if (prev.answerId !== targetAnswerId) return prev;
       const next = {
       ...prev,
-      transcriptClean: appendBase
-        ? `${appendBase}\n\n${formatTranscriptParagraphs(polishResult.transcript_clean || newTranscriptRaw)}`
-        : formatTranscriptParagraphs(polishResult.transcript_clean || prev.transcriptClean || transcriptRaw),
-
-      transcriptReadable: appendBase
-        ? `${appendBase}\n\n${formatTranscriptParagraphs(polishResult.transcript_readable || polishResult.transcript_clean || newTranscriptRaw)}`
-        : formatTranscriptParagraphs(polishResult.transcript_readable || polishResult.transcript_clean || prev.transcriptReadable || transcriptRaw),
-
-      transcriptEssay: appendBase && polishResult.transcript_essay
-        ? `${appendBase}\n\n${formatTranscriptParagraphs(polishResult.transcript_essay)}`
-        : formatTranscriptParagraphs(polishResult.transcript_essay || prev.transcriptEssay || ""),
+      ...buildPolishedStoryVariants(prev, polishResult, newTranscriptRaw, appendBase),
 
       extractedSnippet:
         polishResult.extracted_snippet ||
@@ -20118,10 +20038,7 @@ mediaRef.current.onstop = () => {
 
         const url = URL.createObjectURL(blob);
 
-        const finalTranscript = formatTranscriptForReading([
-          transcriptRef.current,
-          interimRef.current
-        ].filter(Boolean).join(" "));
+        const finalTranscript = [transcriptRef.current, interimRef.current].filter(Boolean).join(" ").trim();
 
         onJourneyEvent('recording_end');
         Promise.resolve().then(() => onComplete(

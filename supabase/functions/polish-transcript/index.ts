@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { buildAnswerPrompt, buildCandidateRules } from "../_shared/story-ai-prompts.ts";
+import { buildAnswerPrompt, buildCandidateRules, readStoryParagraphs, storyEditingRules } from "../_shared/story-ai-prompts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireExperienceProcessing } from "../_shared/experience-access.ts";
 import { requireFamilyProjectAccess, familyPendingVoiceScope } from "../_shared/family-access.ts";
@@ -109,7 +109,8 @@ serve(async (req) => {
         input: [
           {
             role: "system",
-            content: "あなたは家族の語りを本にする日本語編集者です。必ずJSONのみを返してください。"
+            content: mode === "life_outline" ? "あなたは家族の語りを本にする日本語編集者です。必ずJSONのみを返してください。"
+              : `必ずJSONのみを返してください。\n\n${storyEditingRules}`
           },
           { role: "user", content: prompt }
         ],
@@ -136,10 +137,8 @@ serve(async (req) => {
     const transcriptClean = mode === "life_outline"
       ? ""
       : String(parsed.transcript_clean || transcriptRaw).trim();
-    const transcriptReadable = String(
-      parsed.transcript_readable || transcriptClean || transcriptRaw
-    ).trim();
-    const transcriptEssay = String(parsed.transcript_essay || "").trim();
+    const transcriptReadable = readStoryParagraphs(parsed.transcript_readable) || transcriptClean || transcriptRaw;
+    const transcriptEssay = readStoryParagraphs(parsed.transcript_essay);
     const extractedSnippet = String(
       parsed.extracted_snippet || makeSnippet(transcriptRaw)
     ).trim();

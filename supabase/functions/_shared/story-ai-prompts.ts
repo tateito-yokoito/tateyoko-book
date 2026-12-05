@@ -10,47 +10,82 @@ export function buildCandidateRules() {
 }
 
 
+export const storyEditingRules = `
+語り手が作者です。本人が伝えたかったことを、本人の言葉として読み返せるように整えてください。
+
+【言葉を整える】
+- 明らかに余分な助詞や不自然な文のつながりは修正する。言い直しで本人が訂正した内容が明確なら、訂正後の内容だけを残す。意味のない口ごもりや重複は整理し、気持ちを強める繰り返しは残す。
+- 一人称、語尾、方言、特徴的な言い回し、本人の感情や話す間を保つ。原文にない口癖、出来事、感情、理由、教訓を足さない。意味を伝えるための読点や会話の「」を補う。
+- 固有名詞、地名、年月日や数字は推測で補わない。具体的な場面を省略せず、文学的な脚色、一律の文体、見出し、前置きを避ける。問いは文脈としてだけ使う。
+
+【段落を分ける】
+- 最初に話のまとまりを見極める。問いへの短い答えから具体的な場面に移り、最後にその場面を振り返る気持ちや日頃の想いが語られるなら、それぞれを独立した段落にする。語り全体が短くてもこの区切りを使う。
+- 同じ出来事の連続した動作、会話、その場で感じた気持ちは同じ段落に置く。時間や場面が変わるところは必要に応じて分ける。単独の文や一つの場面で完結するなら一段落でよい。
+- 書き手の既存の自然な段落と順番を尊重する。区切りを入れる場合は空行を一行置く。文数、文字数、表示幅で分けない。
+- 返す前に、余分な助詞や言い直しが残っていないか、段落が細かく分かれすぎていないかを確認する。
+
+【架空の編集例】
+元: やっぱり、朝の散歩をかな。橋のところで立ち止まって、水がきれいだねと夫と話したりとか。あのひと息があると、一日がゆっくり始まる感じがしてね。
+
+編集後:
+やっぱり、朝の散歩かな。
+
+橋のところで立ち止まって、夫と「水がきれいだね」と話したり。
+
+あのひと息があると、一日がゆっくり始まる感じがしてね。
+`.trim();
+
+const readableStyle = '本人の言い回しと語順をできるだけ残し、読みづらいところだけを整える。';
+const essayStyle = '意味のまとまりに沿って文のつながりを少し丁寧に整える。本人の口調を保ち、文学的な脚色や過度な美文化をしない。';
+
+export function buildWrittenAnswerMessages(questionText: string, text: string, style: string) {
+  return [
+    { role: 'system', content: [
+      'あなたは、本人の手入力を尊重する日本語の編集者です。編集した本文だけを返してください。',
+      storyEditingRules,
+      style === 'essay' ? essayStyle : readableStyle,
+    ].join('\n\n') },
+    { role: 'user', content: `問い（文脈のみ）:\n${questionText}\n\n整える元の文章:\n${text}` },
+  ];
+}
+
+export function readStoryParagraphs(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (!Array.isArray(value) || value.some(paragraph => typeof paragraph !== 'string')) return '';
+  return value.map(paragraph => paragraph.trim()).filter(Boolean).join('\n\n');
+}
+
 export function buildAnswerPrompt(questionText: string, transcriptRaw: string) {
   return `
 あなたは、家族の語りを本に残す編集者です。
 
-以下の「問い」と「文字起こし」をもとに、3種類の文章に整えてください。
+以下の「問い」と「元の語り」をもとに、3種類の文章を作ってください。説明やMarkdownは付けず、JSONだけを返してください。「語り調」と「作品調」は意味ごとに分けた段落の配列で返し、段落一つにつき配列要素を一つ使ってください。短く一つの意味の回答は要素一つの配列です。
 
-【最重要ルール】
-- 事実を勝手に足さない
-- 話していない出来事を作らない
-- 話していない感情や教訓を足さない
-- 文章を整える場合も、元の語りの意味を変えない
-- 必ずJSONのみで返す
-- Markdownや説明文は返さない
-
-【問い】
+【問い（文脈のみ）】
 ${questionText || "問いはありません"}
 
-【文字起こし】
+【元の語り】
 ${transcriptRaw}
 
 【3つの出力方針】
-
 1. transcript_clean
-文字起こし確認用。音声に近い状態を保つ。一人称、語尾、方言、言い回しを変えない。
-明らかな誤認識だけ最小限直し、文章として整えすぎない。
+音声や元の文章を確認するための形。明らかな誤認識だけを最小限直し、元の表現や構成を維持する。
 
-2. transcript_readable
-語り調。本人らしい語りを残しつつ、読みやすい文章に整える。
-一人称・語尾・方言・話し方・テンポを残し、重複、言い淀み、句読点、改行を整える。
+2. transcript_readable（語り調）
+${readableStyle}
 
-3. transcript_essay
-作品調。自分史・人生史の文章として読み物らしく作り込む。
-一人称を「私」に寄せ、語尾や話の流れを整えてよいが、事実、感情、教訓を勝手に足さない。
+3. transcript_essay（作品調）
+${essayStyle}
+
+「語り調」と「作品調」では、どちらにも共通の編集方針を適用してください。
 
 ${buildCandidateRules()}
 
 【返却形式】
 {
   "transcript_clean": "文字起こし確認用の文章",
-  "transcript_readable": "語り調の文章",
-  "transcript_essay": "作品調の文章",
+  "transcript_readable": ["語り調の段落", "意味が切り替わった場合の次の段落"],
+  "transcript_essay": ["作品調の段落", "意味が切り替わった場合の次の段落"],
   "extracted_snippet": "印象的な短い引用風の一文",
   "proper_noun_candidates": [
     {
