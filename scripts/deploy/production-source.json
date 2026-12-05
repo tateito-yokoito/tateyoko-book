@@ -10,5 +10,6 @@
   "entryJsAsset": "assets/app-C0DVlARK.js",
   "entryJsSha256": "e2e367b72184265d8bbc6234a563caca25ee5c0f7079ebf3b9292807f0f508c3",
   "familyJsAsset": "assets/FamilyPlaceApp-tB39dIF8.js",
-  "familyJsSha256": "a6889d95b7a420f5ef257430a8925e3c3e1575d27b2ee69d7f49ac9759e148ea"
+  "familyJsSha256": "a6889d95b7a420f5ef257430a8925e3c3e1575d27b2ee69d7f49ac9759e148ea",
+  "supabaseMigrationVersion": "20261205053928"
 }
