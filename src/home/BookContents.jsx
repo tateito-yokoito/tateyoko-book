@@ -14,7 +14,9 @@ const bodyOf=a=>a.text || finishedText(a) || a.snippet || '';
 export const bookContentsReturnLabels = {questions: "質問一覧に戻る", stories: "収録内容に戻る"};
 
 export default function BookContents({initialTab = "questions",client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,onRefresh,onAnswer,onStory,onBack,onPhoto,onVideo,onMemories}) {
-  const [tab,setTab]=useState(initialTab),[open,setOpen]=useState(null),[detail,setDetail]=useState(null);
+  const [tab,setTab]=useState(initialTab),[detail,setDetail]=useState(null);
+  const [openQuestions,setOpenQuestions]=useState(() => new Set());
+  const [openStories,setOpenStories]=useState(null);
   const [draft,setDraft]=useState(''),[chapter,setChapter]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [rows,setRows]=useState([]),[work,setWork]=useState(null),[mayPrepare,setMayPrepare]=useState(false),[ready,setReady]=useState(false),[revision,reload]=useState(0);
   useBookHeaderGuard(() => {
@@ -61,8 +63,13 @@ export default function BookContents({initialTab = "questions",client,projectId,
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(q);
   }
-  const active=open ?? new Set([groups.keys().next().value]);
-  const toggle=name=>{const next=new Set(active);if(next.has(name))next.delete(name);else next.add(name);setOpen(next);};
+  const firstTheme=groups.keys().next().value;
+  const active=tab==='questions' ? openQuestions : openStories ?? new Set(firstTheme ? [firstTheme] : []);
+  const toggle=name=>{
+    const next=new Set(active);
+    if(next.has(name))next.delete(name);else next.add(name);
+    if(tab==='questions')setOpenQuestions(next);else setOpenStories(next);
+  };
   const run=async fn=>{if(busy)return;setBusy(true);setError('');try{await fn();}catch(e){setError(e.message || '保存できませんでした。');}finally{setBusy(false);}};
   const showQuestion=q=>{setDetail({q});setDraft(textOf(q));setError('');};
   const included=a=>work ? work.answer_ids.includes(a.id) : a.included;
@@ -72,7 +79,7 @@ export default function BookContents({initialTab = "questions",client,projectId,
     const result=q ? await client.rpc('adjust_book_question',{p:projectId,q:keyOf(q),wording:draft.trim(),expected:q.book_wording ?? textOf(q)})
       : await client.rpc('add_custom_story_question',{input_book_project_id:projectId,input_question_text:draft.trim(),input_chapter_title:chapter,input_position:'end'});
     if(result.error)throw Error(result.error.code==='40001'?'質問文が更新されています。一覧を開き直してください。':'質問を保存できませんでした。');
-    await onRefresh();setOpen(new Set([...active,q?bookChapter(q).label:chapter]));setTab('questions');setDetail(null);reload(v=>v+1);
+    await onRefresh();setOpenQuestions(previous=>new Set([...previous,q?bookChapter(q).label:chapter]));setTab('questions');setDetail(null);reload(v=>v+1);
   });
   const a=detail?.a,q=detail?.q;
   return <main className="book-contents">
