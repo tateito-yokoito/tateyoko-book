@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
+import FamilyDemoRing from './FamilyDemoRing.jsx';
 import { FamilyEventPhotoEditor, FamilyTimelineGallery, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
@@ -53,7 +54,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   memories = [], onAddMemory = null,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
-  publishedPublication = null, publicDemo = false,
+  publishedPublication = null, publicDemo = false, demoPeople = [],
   visibleBookProjects = [], projectsStatus = 'ready',
   reprintNotice, onReprintBook,
   accountBookStarted = null,
@@ -73,7 +74,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   const saved = stories.filter(hasAnswer);
   const savedCount = saved.length + bookStories.length;
   const publishedChapters = new Map();
-  for (const item of publishedPublication?.items || []) {
+  for (const item of (demoPeople.length ? [] : publishedPublication?.items || [])) {
     const title = item.chapterTitle || 'その他の語り';
     if (!publishedChapters.has(title)) publishedChapters.set(title, []);
     publishedChapters.get(title).push(item);
@@ -147,7 +148,12 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           {window.localStorage.getItem(trialPersonStorageKey(person.id))
             ? '無料３問の続きを試す' : '無料３問を試す'}
         </button>}
-      {ringPreviewContent || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
+      {ringPreviewContent || (publicDemo && demoPeople.length > 0 && publishedPublication && <FamilyDemoRing
+        publication={publishedPublication} person={person} people={demoPeople} client={supabaseClient}
+        onDetailChange={setRingDetailOpen} localStories={ringStories || []}
+        canEdit={ringCanEdit} onSave={onSaveRingStory} onLock={onLockRingStory}
+        onLoadLocalMedia={onLoadRingMedia} onLoadLocalPhotos={onLoadRingListPhotos}
+        onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
         onDetailChange={setRingDetailOpen}
         canEdit={ringCanEdit} onSave={onSaveRingStory}
         onLock={onLockRingStory} onLoadMedia={onLoadRingMedia}

@@ -1756,7 +1756,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       memories={memories} onAddMemory={publicDemo ? startMemory : null}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       books={publishedBooks} booksStatus={booksStatus} onRetryBooks={() => loadPerson(person.id)}
-      publishedPublication={demoPublishedBook} publicDemo={publicDemo}
+      publishedPublication={demoPublishedBook} publicDemo={publicDemo} demoPeople={publicDemo ? people : undefined}
       visibleBookProjects={visibleBookProjects} projectsStatus={projectsStatus}
       reprintNotice={reprintNotice}
       onReprintBook={publicDemo ? null : book => { setReprintBook(book); setScreen('book-reprint'); }}

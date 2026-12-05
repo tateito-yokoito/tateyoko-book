@@ -9,7 +9,7 @@ import './family-ring-preview.css';
 // The same reading surface is used by the family app and its isolated review.
 export default function FamilyRingContent({ stories, canEdit = false, onSave, onLock,
   onLoadMedia, onLoadListPhotos, onAddPhoto, onAddVoice, onPolish, onAddStory, onDetailChange,
-  questions = [], loading = false }) {
+  questions = [], loading = false, themeLabels = [], renderThemeActions }) {
   const [openTheme, setOpenTheme] = useState('');
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -28,8 +28,10 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   const [voiceReview, setVoiceReview] = useState(null);
   const [voiceReviewUrl, setVoiceReviewUrl] = useState('');
   const [pendingVoice, setPendingVoice] = useState(null);
-  const themes = [...new Set(stories.map(story => story.theme || 'その他の語り'))];
+  const themes = [...new Set([...themeLabels, ...stories.map(story => story.theme || 'その他の語り')])];
   const orderedStories = themes.flatMap(theme => stories.filter(story => (story.theme || 'その他の語り') === theme));
+  const canEditSelected = Boolean(selected?.canEdit || (canEdit && selected?.readOnly !== true));
+  const canLockSelected = Boolean(selected?.canLock || (canEdit && selected?.readOnly !== true));
   const selectedIndex = selected ? orderedStories.findIndex(story => story.source === selected.source && story.id === selected.id) : -1;
   const listScroll = useRef(0);
   const restoreListScroll = useRef(false);
@@ -109,7 +111,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
     finally { setBusy(false); }
   };
   const toggleLock = async () => {
-    if (!onLock || !(canEdit || selected?.canLock) || busy) return;
+    if (!onLock || !canLockSelected || busy) return;
     setBusy(true); setMenuOpen(false); setMessage('');
     try {
       const updated = await onLock(selected, selected.visibility !== 'private');
@@ -192,7 +194,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
     {!selected ? <>
       <div className="fp-ring-review-heading"><h2>これまでの語り</h2><p>テーマを開いて、語りを読み返す。</p></div>
       {loading && <p className="fp-ring-message" role="status">語りを読み込んでいます。</p>}
-      {!loading && !stories.length && <div className="fp-person-story-empty">まだ語りはありません。<br/>声・文章・写真から、好きな方法で始められます。</div>}
+      {!loading && !themes.length && <div className="fp-person-story-empty">まだ語りはありません。<br/>声・文章・写真から、好きな方法で始められます。</div>}
       <div className="fp-ring-themes">{themes.map((theme, index) => {
         const rows = stories.filter(story => (story.theme || 'その他の語り') === theme);
         const opened = openTheme ? openTheme === theme : index === 0;
@@ -207,16 +209,16 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
                 {story.photoCount > listPhotos[story.id].length && <span className="fp-ring-story-more">ほか{story.photoCount-listPhotos[story.id].length}枚</span>}
               </span>}
             </span><ChevronRight aria-hidden="true"/>
-          </button>)}</div>}
+          </button>)}{renderThemeActions?.(theme, rows.length)}</div>}
         </section>;
       })}</div>
       {onAddStory && questions.length > 0 && <><button type="button" className="fp-ring-continue" onClick={() => setShowQuestions(value => !value)}>{stories.length ? '新しい語りを追加する' : '最初の語りを残す'} <ChevronDown size={18}/></button>
         {showQuestions && <div className="fp-person-questions">{questions.map(question => <button type="button" key={question.id} onClick={() => onAddStory(question)}>{question.slot}問目：{question.text}<ChevronRight size={16}/></button>)}</div>}</>}
     </> : <>
       <div className="fp-ring-detail-top"><button type="button" onClick={goBack}><ChevronLeft size={20}/>年輪へ</button><span>{selected.theme}</span>
-        {(canEdit || selected.canEdit) && (onSave || onLock) && <div className="fp-ring-detail-menu"><button type="button" aria-label="語りの操作" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Ellipsis/></button>
-          {menuOpen && <div role="menu">{onSave && <button type="button" role="menuitem" onClick={() => { setDraft(selected.body || ''); setCandidate(null); setEditing(true); setMenuOpen(false); }}>語りを編集</button>}
-            {onLock && (canEdit || selected.canLock) && <button type="button" role="menuitem" onClick={toggleLock}>
+        {((onSave && canEditSelected) || (onLock && canLockSelected)) && <div className="fp-ring-detail-menu"><button type="button" aria-label="語りの操作" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Ellipsis/></button>
+          {menuOpen && <div role="menu">{onSave && canEditSelected && <button type="button" role="menuitem" onClick={() => { setDraft(selected.body || ''); setCandidate(null); setEditing(true); setMenuOpen(false); }}>語りを編集</button>}
+            {onLock && canLockSelected && <button type="button" role="menuitem" onClick={toggleLock}>
               {selected.visibility === 'private' ? 'ロックを外す' : canEdit ? '自分だけにロックする' : '本人だけにロックする'}</button>}</div>}
         </div>}
       </div>

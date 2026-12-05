@@ -89,3 +89,19 @@
 .fp-ring-voice-styles button{min-height:44px;border:1px solid #cbd8c8;border-radius:9px;background:#fffefa;color:#315b45;font-size:13px}
 .fp-ring-voice-styles button[aria-pressed=true]{background:#e8f0e8;border-color:#749077;font-weight:700}
 .fp-ring-voice-review .fp-ring-voice-text{display:block;width:100%;min-height:150px;margin:0 0 18px;padding:14px;border:1px solid #d5dfd2;border-radius:9px;background:#f3f6f0;color:#304934;font:400 15px/1.8 "Noto Sans JP",sans-serif;white-space:pre-wrap;resize:vertical}
+
+.fp-demo-theme-actions{display:grid;gap:8px;padding:12px 14px 14px;border-top:1px solid #e3e7df}
+.fp-demo-theme-actions p{margin:0;color:#546759;font-size:13px;line-height:1.7}
+.fp-demo-theme-actions button{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid #d8e1d4;border-radius:9px;background:#fffefa;color:#315b45;font-size:14px;text-align:left}
+.fp-demo-theme-form .fp-ring-cancel{display:flex;align-items:center;margin:0 0 12px;padding:0}
+.fp-demo-theme-form .fp-ring-save{margin-top:16px}
+.fp-demo-theme-form select{display:block;width:100%;min-height:44px;margin-top:6px;padding:7px 9px;border:1px solid #b7c8ae;border-radius:9px;background:#fffefa;color:#283a2b}
+.fp-demo-theme-form ul{padding-left:1.3rem;color:#314335;font-size:14px;line-height:1.8}
+.fp-demo-theme-picker .theme-more{--tm-muted:#546759;height:auto;min-height:0;background:#faf9f5;color:#283a2b}
+.fp-demo-theme-picker .tm-nav,.fp-demo-theme-picker .tm-scroll,.fp-demo-theme-picker .tm-footer{padding-inline:8px}
+.fp-demo-theme-picker .tm-footer{border-color:#d8e1d4;background:transparent}
+.fp-demo-theme-picker .tm-nav button,.fp-demo-theme-picker .tm-option,.fp-demo-theme-picker .tm-next{border-color:#b7c8ae;background:#fffefa;color:#315b45}
+.fp-demo-theme-picker .tm-option.is-selected{border-color:#527b60;background:#edf2ea}
+.fp-demo-theme-picker .tm-option:focus-within,.fp-demo-theme-picker .theme-more button:focus-visible{outline-color:#527b60}
+.fp-demo-theme-picker .tm-check{border-color:#527b60}
+.fp-demo-theme-picker .is-selected .tm-check,.fp-demo-theme-picker .tm-primary{border-color:#365f45;background:#365f45;color:#fff}

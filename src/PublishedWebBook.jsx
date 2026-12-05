@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import WebBook from './WebBook.jsx';
-import { applySampleWebBookCover } from './WebBookCover.jsx';
+import { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
+import { groupSampleWebBook } from './lib/sampleWebBookThemes.js';
 
 const accessKey = publicId => `tateyoko.voice.${publicId}.access.v1`;
 
@@ -11,7 +12,7 @@ function readAccess(publicId) {
 
 // The printed QR identifies a publication. Its reader deliberately shares the
 // exact presentation component used by the administrator's draft preview.
-export default function PublishedWebBook({ supabaseClient, publicId, returnHref = null }) {
+export default function PublishedWebBook({ supabaseClient, publicId, returnHref = null, demo = false }) {
   const [state, setState] = useState({ status: 'loading', publication: null, invalidCode: false });
   const [code, setCode] = useState('');
   const assetCache = useRef(new Map());
@@ -60,7 +61,8 @@ export default function PublishedWebBook({ supabaseClient, publicId, returnHref 
   }, [publicId, supabaseClient]);
 
   if (state.status === 'ready') {
-    return <WebBook publication={applySampleWebBookCover(publicId,state.publication)}
+    const publication = demo && publicId === SAMPLE_WEB_BOOK_ID ? groupSampleWebBook(state.publication) : state.publication;
+    return <WebBook publication={applySampleWebBookCover(publicId,publication)}
       resolveAsset={resolveAsset} returnHref={returnHref} />;
   }
   return <main className="wb wb-message">

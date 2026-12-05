@@ -216,7 +216,7 @@ function RootScreen() {
     return (
       <PublishedWebBook
         supabaseClient={adminSupabaseClient}
-        publicId={publicId}
+        publicId={publicId} demo={params.has('demo_return')}
         returnHref={publicId === SAMPLE_WEB_BOOK_ID
           ? '/demo'
           : /^[a-f0-9]{48}$/i.test(publicId)
