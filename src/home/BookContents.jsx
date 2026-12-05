@@ -2,6 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {Check,ChevronDown,ChevronRight,Lock,Mic,Camera,Video,BookOpen,Minus} from 'lucide-react';
 import {bookChapter} from '../lib/bookChapter.js';
 import {finishedText} from '../lib/webBook.js';
+import {questionGuidance} from '../QuestionCopy.jsx';
 import {useBookHeaderGuard} from '../SupporterContextFrame.jsx';
 import './book-contents.css';
 
@@ -10,6 +11,26 @@ const textOf=q=>q.content || q.text;
 const extra=q=>Boolean(q.theme_extra_id || ['custom_story','theme_extra'].includes(q.question_role) || /^(CUSTOM_|BOOK_OPTIONAL_)/.test(q.question_id));
 const mediaTypes=[['audio',Mic,'音声'],['photo',Camera,'写真'],['video',Video,'動画']];
 const bodyOf=a=>a.text || finishedText(a) || a.snippet || '';
+
+function StoryPhotos({client,photos}) {
+  const [resolved,setResolved]=useState(null);
+  useEffect(()=>{
+    let active=true;
+    Promise.allSettled(photos.map(async photo=>{
+      if (photo.url) return photo.url;
+      const {data,error}=await client.storage.from('photos').createSignedUrl(photo.path,60);
+      if (error) throw error;
+      return data?.signedUrl;
+    })).then(results=>{
+      if(active)setResolved({photos,urls:results.map(result=>result.status==='fulfilled' && result.value)});
+    });
+    return()=>{active=false;};
+  },[client,photos]);
+  if(!photos.length || resolved?.photos!==photos)return null;
+  return <span className="bc-photos">
+    {resolved.urls.map((url,index)=>url && <img key={photos[index].path || url} src={url} alt={`語りに添えた写真 ${index+1}`}/>)}
+  </span>;
+}
 
 export const bookContentsReturnLabels = {questions: "質問一覧に戻る", stories: "収録内容に戻る"};
 
@@ -29,7 +50,7 @@ export default function BookContents({initialTab = "questions",client,projectId,
     const load=async()=>{
       const [answers,media,videos,selection,permissions,states]=await Promise.all([
         client.from('answers').select('id,user_question_id,sequence_order,selected_style,transcript_essay,transcript_edited,transcript_readable,transcript_clean,transcript_raw,answer_personal_only,access_override').eq('book_project_id',projectId).order('created_at'),
-        client.from('media_assets').select('answer_id,asset_type').eq('book_project_id',projectId),
+        client.from('media_assets').select('answer_id,asset_type,storage_path').eq('book_project_id',projectId).order('created_at'),
         client.from('video_stories').select('source_answer_id').eq('book_project_id',projectId),
         client.rpc('get_book_work',{input_project_id:projectId}),
         client.rpc('book_question_preparation_allowed',{p:projectId}),
@@ -45,11 +66,17 @@ export default function BookContents({initialTab = "questions",client,projectId,
           const matches=questions.filter(q=>a.catalog_question_id ? q.question_id===a.catalog_question_id : q.sequence_order===a.sequence_order);
           if(matches.length===1)questionId=keyOf(matches[0]);
         }
-        const kinds=new Set([...(a.media||[]).map(m=>m.kind),...(mediaByAnswerId?.[a.id]||[]).map(m=>m.asset_type),
-          ...media.data.filter(m=>m.answer_id===a.id).map(m=>m.asset_type)]);
+        const assets=[
+          ...(a.media || []).map(m=>({kind:m.kind,path:m.path})),
+          ...[...media.data.filter(m=>m.answer_id===a.id),...(mediaByAnswerId?.[a.id] || [])]
+            .map(m=>({kind:m.asset_type,path:m.storage_path,url:m.url})),
+        ];
+        const kinds=new Set(assets.map(m=>m.kind));
+        const photos=[...new Map(assets.filter(m=>m.kind==='photo' && (m.path || m.url))
+          .map(m=>[m.path || m.url,m])).values()];
         if(videos.data.some(v=>v.source_answer_id===a.id))kinds.add('video');
         const state=statesById.get(a.id);
-        return {...a,questionId,kinds,included:state?.included,locked:state?.locked || a.private || a.answer_personal_only || a.access_override==='private_forever'};
+        return {...a,questionId,kinds,photos,included:state?.included,locked:state?.locked || a.private || a.answer_personal_only || a.access_override==='private_forever'};
       });
       if(live){setRows(list);setWork(selection.data);setMayPrepare(canPrepare && permissions.data===true);setReady(true);}
     };
@@ -81,12 +108,14 @@ export default function BookContents({initialTab = "questions",client,projectId,
     if(result.error)throw Error(result.error.code==='40001'?'質問文が更新されています。一覧を開き直してください。':'質問を保存できませんでした。');
     await onRefresh();setOpenQuestions(previous=>new Set([...previous,q?bookChapter(q).label:chapter]));setTab('questions');setDetail(null);reload(v=>v+1);
   });
-  const a=detail?.a,q=detail?.q;
+  const a=rows.find(row=>row.id===detail?.a?.id) || detail?.a,q=detail?.q;
+  const guidance=q && !a ? questionGuidance(q) : [];
   return <main className="book-contents">
     <header><button type="button" disabled={busy} onClick={()=>{if(detail){setDetail(null);setError('');}else onBack();}}>← 戻る</button><h1>{detail?.add?'質問を追加':a?'収録内容':q?'質問の確認':'質問と収録内容'}</h1></header>
     {error && <p role="alert">{error} <button onClick={()=>reload(v=>v+1)}>再読み込み</button></p>}
     {detail ? <section className="bc-detail">
       {a ? <><h2>{textOf(q)}</h2>{badge(a)}<p className="bc-body">{bodyOf(a)}</p>
+        {a.photos.length>0 && <StoryPhotos client={client} photos={a.photos}/>}
         {onStory && <button className="bc-primary" onClick={()=>onStory(a,q)}>回答画面で語りを編集</button>}
         {work && !work.confirmed_at && !a.locked && <button disabled={busy} onClick={()=>run(async()=>{
           const ids=included(a)?work.answer_ids.filter(id=>id!==a.id):[...work.answer_ids,a.id];
@@ -95,6 +124,10 @@ export default function BookContents({initialTab = "questions",client,projectId,
       : <>{detail.add && <label>テーマ<select value={chapter} onChange={e=>setChapter(e.target.value)}>{[...groups.keys()].map(n=><option key={n}>{n}</option>)}</select></label>}
         {mayPrepare ? <><label>このBOOKの質問文<textarea rows={4} value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)}/></label>
           <button disabled={busy || draft.trim().length<(detail.add?4:1) || (q && draft.trim()===textOf(q))} onClick={saveQuestion}>{detail.add?'追加する':'質問文を保存する'}</button></>:<h2>{textOf(q)}</h2>}
+        {guidance.length>0 && <aside className="bc-hint" aria-labelledby="book-question-hint">
+          <h3 id="book-question-hint">ヒント</h3>
+          {guidance.map(line=><p key={line}>{line}</p>)}
+        </aside>}
         {q && onAnswer && <button className="bc-primary" disabled={busy || q.available===false || (mayPrepare && draft.trim()!==textOf(q))} onClick={()=>onAnswer(q)}>この質問に答える</button>}</>}
     </section> : <>
       <nav aria-label="一覧の切り替え">{[['questions','質問一覧'],['stories','収録内容']].map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</nav>
@@ -107,7 +140,8 @@ export default function BookContents({initialTab = "questions",client,projectId,
           {active.has(name) && (tab==='questions'?entries.map(q=><button className="bc-row" key={keyOf(q)} onClick={()=>showQuestion(q)}>
             {extra(q) && <small>追加の質問</small>}<span>{textOf(q)}</span>{rows.some(a=>a.questionId===keyOf(q)) && <Check size={16} aria-label="回答済み"/>}</button>)
             :records.map(a=>{const q=entries.find(x=>keyOf(x)===a.questionId);return <button className="bc-story" key={a.id} onClick={()=>setDetail({q,a})}>
-              <strong>{textOf(q)}</strong><span className="bc-snippet">{bodyOf(a)}</span><span className="bc-meta">{badge(a)}{mediaTypes.filter(([kind])=>a.kinds.has(kind)).map(([kind,Icon,label])=><small key={kind}><Icon size={14}/>{label}</small>)}</span></button>;}))}
+              <strong>{textOf(q)}</strong><span className="bc-snippet">{bodyOf(a)}</span>
+              {a.photos.length>0 && <StoryPhotos client={client} photos={a.photos}/>}<span className="bc-meta">{badge(a)}{mediaTypes.filter(([kind])=>a.kinds.has(kind)).map(([kind,Icon,label])=><small key={kind}><Icon size={14}/>{label}</small>)}</span></button>;}))}
         </section>;
       })}
       {tab==='stories' && ready && !rows.length && <p>まだ語りがありません。</p>}

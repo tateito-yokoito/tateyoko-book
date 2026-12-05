@@ -7,6 +7,7 @@ import WrittenAnswerEditor from '../WrittenAnswerEditor.jsx';
 function sampleBook(){
   const questions=['子どもの頃、夢中だったことは何ですか？','その頃、よく遊んでいた場所はどこでしたか？','家族と過ごした休日の思い出を教えてください。','今も覚えている学校行事はありますか？'].map((text,index)=>({
     id:'sample-'+index,user_question_id:'sample-'+index,text,content:text,
+    prompt_hint:index===0?'当時よく遊んでいた場所や、一緒に過ごした人から思い出してみてください。':'',
     chapter:index<3?'幼い頃':'学生時代',sequence_order:index+1,chapterPosition:index<3?index+1:1,question_role:index===2?'custom_story':'story_question',
   }));
   const answers=[{id:'story-1',user_question_id:'sample-0',transcript_edited:'放課後になると、友だちと川辺に集まりました。石を並べて小さな橋を作り、日が暮れるまで遊んだことを覚えています。'},
@@ -18,9 +19,10 @@ export default function BookContentsPreview({initialTab}){
   const [book]=useState(sampleBook),[page,setPage]=useState(initialTab ? 'index' : 'home'),[qid,setQuestion]=useState(null),[,refresh]=useState(0);
   const client=useMemo(()=>({
     from(table){
-      const result={data:table==='answers'?book.answers:[],error:null};
+      const result={data:table==='answers'?book.answers:table==='media_assets'?[{answer_id:'story-1',asset_type:'photo',storage_path:'example.jpg'}]:[],error:null};
       return {select:()=>({eq:()=>({...result,order:async()=>result})})};
     },
+    storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/site/theme-childhood-classroom.jpg'}})})},
     async rpc(name,args){
       if(name==='book_question_preparation_allowed')return {data:true};
       if(name==='book_visible_content_states')return {data:book.answers.map(a=>({answer_id:a.id,locked:Boolean(a.answer_personal_only),included:book.work.answer_ids.includes(a.id)}))};
