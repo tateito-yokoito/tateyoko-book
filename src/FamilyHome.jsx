@@ -9,7 +9,7 @@ export function familyHomeDisplayGroups(groups) {
     : groups;
 }
 
-function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups, picker, onClosePicker }) {
+function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups }) {
   const [open, setOpen] = useState(() => {
     try { return JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { return {}; }
   });
@@ -20,12 +20,11 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
   const sections = [...groups.map(group => ({
     ...group, people: group.person_ids.map(id => byId.get(id)).filter(Boolean),
   })), { id: 'ungrouped', name: 'グループに未分類', people: people.filter(person => !assigned.has(person.id)), is_initial: !groups.length }];
-  const searching = Boolean(picker || all);
   const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   const term = normalize(query);
   const visible = people.filter(person => normalize(person.display_name).includes(term));
   const cards = list => <div className="fp-home-people-list">{list.map(person =>
-    <button type="button" className="fp-home-person" key={person.id} onClick={() => onOpenPerson(person.id, picker)}>
+    <button type="button" className="fp-home-person" key={person.id} onClick={() => onOpenPerson(person.id)}>
       <span className="fp-home-avatar" aria-hidden="true"><FamilyAvatar person={person}/></span>
       <span className="fp-home-person-copy"><strong>{person.display_name}</strong></span>
       <ChevronRight aria-hidden="true"/>
@@ -41,13 +40,11 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
   return <>
     <div className="fp-home-people-tools">
       {people.length > 0 && <button type="button" onClick={() => {
-        if (picker) onClosePicker();
-        setAll(!searching); setQuery('');
-      }}>{searching ? 'グループ別表示に戻る' : 'すべての人物を検索'}</button>}
+        setAll(!all); setQuery('');
+      }}>{all ? 'グループ別表示に戻る' : 'すべての人物を検索'}</button>}
       {onManageGroups && <button type="button" onClick={onManageGroups}>家族グループを管理</button>}
     </div>
-    {picker && <p className="fp-home-picker-label" role="status">{picker === 'timeline' ? '年表' : '思い出'}を見たい人物を選ぶ</p>}
-    {searching ? <>
+    {all ? <>
       <label className="fp-home-search">名前を検索<input type="search" value={query}
         onChange={event => setQuery(event.target.value)} placeholder="名前を入力"/></label>
       {visible.length ? cards(visible) : <p className="fp-home-people-empty">該当する人物がいません。</p>}
@@ -65,13 +62,8 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
 
 export default function FamilyHome({ people = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
   onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, sampleBookHref = null }) {
-  const [picker, setPicker] = useState(null);
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = people.filter(person => person.book_in_production && !resumablePeople.has(person.id));
-  function choosePeople(view) {
-    setPicker(view);
-    requestAnimationFrame(() => document.getElementById('fp-home-people')?.scrollIntoView({ block: 'start' }));
-  }
   return <div className="fp-home-shell">
     <header className="fp-home-header">
       <span className="fp-home-brand"><img src="/brand-logo-symbol.svg" alt=""/>たて糸♾️よこ糸</span>
@@ -100,17 +92,17 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
           <BookOpen aria-hidden="true"/><strong>完成BOOKのサンプルを見る</strong><ChevronRight aria-hidden="true"/>
         </a>}
         {!selfId && onAddPerson && <button type="button" className="fp-home-primary" onClick={onAddPerson}><Plus aria-hidden="true"/>自分を登録する</button>}
-        <div className="fp-home-shortcuts" aria-label="家族の機能">
-          <button type="button" onClick={onTree}><Network aria-hidden="true"/><strong>家系図</strong></button>
-          <button type="button" onClick={() => choosePeople('timeline')} disabled={!people.length}><BookOpen aria-hidden="true"/><strong>家族年表</strong></button>
-          <button type="button" onClick={() => choosePeople('memories')} disabled={!people.length}><Image aria-hidden="true"/><strong>家族の思い出</strong></button>
-        </div>
+        <button type="button" className="fp-home-tree-entry" onClick={onTree}>
+          <span className="fp-home-tree-icon"><Network aria-hidden="true"/></span>
+          <strong>家系図</strong>
+          <ChevronRight aria-hidden="true"/>
+        </button>
         <section id="fp-home-people">
           <div className="fp-home-people-heading"><h2>家族の人たち</h2>
             {selfId && onAddPerson && <button type="button" onClick={onAddPerson}><Plus aria-hidden="true"/>家族を追加</button>}
           </div>
           <FamilyPeople key={storageKey} people={people} groups={groups} storageKey={storageKey}
-            onOpenPerson={onOpenPerson} onManageGroups={onManageGroups} picker={picker} onClosePicker={() => setPicker(null)}/>
+            onOpenPerson={onOpenPerson} onManageGroups={onManageGroups}/>
         </section>
         {onSwitchAccount && <button type="button" className="fp-home-switch-account" onClick={onSwitchAccount}>別のアカウントで開く</button>}
       </section>
