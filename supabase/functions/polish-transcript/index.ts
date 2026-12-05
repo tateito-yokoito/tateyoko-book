@@ -114,7 +114,7 @@ serve(async (req) => {
           },
           { role: "user", content: prompt }
         ],
-        temperature: 0.4,
+        temperature: mode === "life_outline" ? 0.4 : 0.2,
         max_output_tokens: mode === "life_outline" ? 2500 : 3300
       })
     }).finally(() => clearTimeout(timeoutId));
