@@ -1,3 +1,4 @@
+import BookLoading from './BookLoading.jsx';
 import BookParticipantRoles from './BookParticipantRoles.jsx';
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPolishedStoryVariants, joinStoryPassages } from "./lib/storyParagraphs.js";
@@ -7559,15 +7560,7 @@ setScene(1);
     <button className="block" type="button" onClick={() => location.reload()}>もう一度確認する</button>
     <a className="block" href="/app">家族アプリへ</a>
   </main>;
-  if (isInitializing) {
-    return (
-      <div className="bg-[#0f172a] h-screen w-screen flex items-center justify-center">
-        <p className="text-white/30 tracking-widest text-sm animate-pulse">
-          物語を読み込んでいます...
-        </p>
-      </div>
-    );
-  }
+  if (isInitializing) return <BookLoading/>;
 
   const currentQ = questionsDB[progress.currentIndex] || {
     chapter: "...",
@@ -17385,6 +17378,8 @@ export function Scene_BookBuilder({
   const [storiesLoading, setStoriesLoading] = useState(false);
   const [includedStoryIds, setIncludedStoryIds] = useState([]);
   const [bookWork, setBookWork] = useState(null);
+  const [loadedWorkProjectId, setLoadedWorkProjectId] = useState(null);
+  const [workLoadAttempt, setWorkLoadAttempt] = useState(0);
   const completedBook = Boolean(bookWork?.confirmed_at || orderCompleted || orderCompletedAt);
   useEffect(() => {
     if (finishedBookHref && (bookWork?.confirmed_at || orderCompleted)) {
@@ -17869,7 +17864,7 @@ export function Scene_BookBuilder({
   const getStoryBody = selectedBookText;
   useEffect(() => {
     let cancelled=false;
-    setBookWork(null);setBookStories([]);setBookContributions([]);setIncludedStoryIds([]);setBookMediaByAnswerId({});
+    setLoadedWorkProjectId(null);setBookWork(null);setBookStories([]);setBookContributions([]);setIncludedStoryIds([]);setBookMediaByAnswerId({});
     const load=async()=>{
       if(!bookProjectId && initialBookStories) {
         setBookStories(initialBookStories);setIncludedStoryIds(initialBookStories.map(row=>row.id));
@@ -17893,6 +17888,7 @@ export function Scene_BookBuilder({
         }
         if(cancelled)return;
         setBookWork(work);setBookStories(answers);setBookContributions(included);setIncludedStoryIds(work.answer_ids);setBookMediaByAnswerId(mediaByAnswerId);
+        setLoadedWorkProjectId(bookProjectId);
         if(work.snapshot?.cover) {
           setBookTitle(work.snapshot.cover.title||"");setBookSubtitle(work.snapshot.cover.subtitle||"");
           setBookFooterText(work.snapshot.cover.footer_text||"");
@@ -17901,7 +17897,7 @@ export function Scene_BookBuilder({
       finally{if(!cancelled)setStoriesLoading(false);}
     };
     load();return()=>{cancelled=true;};
-  },[user?.id,bookProjectId,initialBookStories,initialBookMediaByAnswerId]);
+  },[supabaseClient,user?.id,bookProjectId,initialBookStories,initialBookMediaByAnswerId,workLoadAttempt]);
 
   const handleCoverPhotoSelect = async draft => {
     if (!draft?.url) return;
@@ -18212,6 +18208,15 @@ export function Scene_BookBuilder({
       setDraftPdfStatus("idle");
     }
   };
+
+  // A pending work request is not a read-only BOOK. Wait before rendering
+  // steps or the cover so neither flashes in its provisional state.
+  if (bookProjectId && (loadedWorkProjectId !== bookProjectId || !coverSettingsReady)) {
+    if (workError && !bookWork) return <BookLoading message="BOOKを読み込めませんでした。"
+      onRetry={() => { setWorkError(""); setWorkLoadAttempt(attempt => attempt + 1); }} onBack={onBack}/>;
+    return <BookLoading/>;
+  }
+  if (finishedBookHref && (bookWork?.confirmed_at || orderCompleted)) return <BookLoading/>;
 
   if (!readOnly && productionJob?.webBookPublished) {
     return <div className="fixed inset-0 max-w-[760px] mx-auto bg-[#0f172a] px-6 py-12 text-white">

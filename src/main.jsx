@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
 import { SupporterSmsEntry } from './SupporterSms.jsx';
 import LandingPage from "./LandingPage.jsx";
+import BookLoading from "./BookLoading.jsx";
 import PurchaseSelectionEntry from './PurchaseSelectionEntry.jsx';
 import { commercePurchaseReviewRequested, readCommercePurchaseIntent, saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { purchaseHandoffToken, restorePurchaseHandoff, savePendingGuestHandoff } from './lib/commercePurchaseHandoff.js';
@@ -125,7 +126,7 @@ function RootScreen() {
     return <React.Suspense fallback={<p>家系図を準備しています…</p>}><FamilyTreeViewsPreview/></React.Suspense>;
   }
   const bookReturnHref = legacyFamilyBookHref(params);
-  if (bookReturnHref) return <CanonicalPurchaseRedirect url={bookReturnHref} label="家族アプリを開いています…" />;
+  if (bookReturnHref) return <CanonicalPurchaseRedirect url={bookReturnHref} bookEntry />;
   if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {
     return <React.Suspense fallback={<p>年輪を準備しています…</p>}><FamilyRingPreview /></React.Suspense>;
   }
@@ -143,7 +144,8 @@ function RootScreen() {
     || window.location.pathname === '/app' || window.location.pathname === '/login'
     || window.location.pathname === '/demo') {
     if (FamilyPlaceApp) {
-      return <React.Suspense fallback={<p>家族の場所を準備しています…</p>}>
+      return <React.Suspense fallback={params.has('family_project') || params.has('book_shelf_project')
+        ? <BookLoading/> : <p>家族の場所を準備しています…</p>}>
         <FamilyPlaceApp publicDemo={window.location.pathname === '/demo'}/>
       </React.Suspense>;
     }
@@ -232,8 +234,9 @@ function RootScreen() {
   return shouldOpenApplication() ? <App /> : <LandingPage />;
 }
 
-function CanonicalPurchaseRedirect({ url, label = '購入画面を開いています…' }) {
+function CanonicalPurchaseRedirect({ url, label = '購入画面を開いています…', bookEntry = false }) {
   useEffect(() => { window.location.replace(url); }, [url]);
+  if (bookEntry) return <BookLoading/>;
   return <main className="flex min-h-screen items-center justify-center text-white">{label}</main>;
 }
 

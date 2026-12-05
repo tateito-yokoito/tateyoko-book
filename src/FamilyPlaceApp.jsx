@@ -1,3 +1,4 @@
+import BookLoading from './BookLoading.jsx';
 import FamilyPortraitField from './FamilyPortraitField.jsx';
 import FamilyGroupSetup from './FamilyGroupSetup.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
@@ -1401,7 +1402,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }
     }}/>
     : <main className="fp-app fp-section"><p>元の招待リンクを開き直してください。</p></main>;
-  if (shelfProjectId) return <React.Suspense fallback={<p>本棚を準備しています…</p>}>
+  if (shelfProjectId) return <React.Suspense fallback={<BookLoading/>}>
     <FamilyBookAccess key={`${user.id}:${shelfProjectId}`} client={dataClient} userId={user.id} projectId={shelfProjectId}/>
   </React.Suspense>;
   if (showingInviteSetup) return <main className="fp-app">
@@ -1450,7 +1451,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     </form>
   </section></main>;
   if (screen === 'book-production') return <div className="app-container--book-light">
-    <React.Suspense fallback={<p>制作ホームを読み込んでいます…</p>}>
+    <React.Suspense fallback={<BookLoading/>}>
       <FamilyProductionEntry client={dataClient} projectId={productionProjectId}
         returnHref={familyBookProjectShelfHref(productionProjectId)}/>
     </React.Suspense>

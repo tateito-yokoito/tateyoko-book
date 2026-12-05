@@ -1,3 +1,4 @@
+import BookLoading from './BookLoading.jsx';
 import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import SupporterContextFrame from './SupporterContextFrame.jsx';
@@ -415,9 +416,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       finishFirstStoryGuide(session.user.id,workspace.person_id,'dismissed');
       refreshGuide(n=>n+1);
     }}/>);
-  if (session === undefined) return <main className="family-test"><p>準備しています…</p></main>;
+  if (session === undefined) return <BookLoading/>;
   const sharedAccountHome=Boolean(session && !inviteToken && !install && !workspace && scene==='home' && onOwnStory);
-  if(sharedAccountHome && (busy || loadedFor.current!==session.user.id)) return <main className="family-test"><p role="status">物語を読み込んでいます…</p></main>;
+  if(sharedAccountHome && (busy || loadedFor.current!==session.user.id)) return <BookLoading/>;
   if(sharedAccountHome) return <main className="fp-section">
     <h1>家族アプリ</h1><a className="fp-primary" href="/app">家族アプリを開く</a>
   </main>;

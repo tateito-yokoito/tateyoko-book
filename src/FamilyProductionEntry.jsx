@@ -1,3 +1,4 @@
+import BookLoading from './BookLoading.jsx';
 import React, { useEffect, useState } from 'react';
 import FamilyConnectionTest from './FamilyConnectionTest.jsx';
 import FamilyBookFlow from './FamilyBookFlow.jsx';
@@ -57,7 +58,7 @@ export default function FamilyProductionEntry({ client, projectId, returnHref })
   }, [client,projectId,returnHref]);
   if (!projectId || error) return <main className="fp-section"><p>{error || '作品を確認できませんでした。'}</p>
     <a href={returnHref || '/app'}>家族アプリへ</a></main>;
-  if (readyProject?.id !== projectId) return <p role="status">BOOKの制作状況を確認しています…</p>;
+  if (readyProject?.id !== projectId) return <BookLoading/>;
   if (readyProject.legacy) return <App familyManagedBookId={projectId} familyManagedBookHref={readyProject.shelf}/>;
   return <FamilyConnectionTest client={client} allowProduction familyAppEntry supportRole={readyProject.supportRole} deliveryAllowed={readyProject.deliveryAllowed} selectedProjectId={projectId} returnDestination="家族アプリ"
     returnHref={readyProject.shelf} onOwnStory={() => location.assign(readyProject.shelf)}

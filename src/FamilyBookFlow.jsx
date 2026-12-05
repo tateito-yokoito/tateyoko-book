@@ -1,3 +1,4 @@
+import BookLoading from './BookLoading.jsx';
 import React, {useEffect,useState} from 'react';
 import {Scene_BookBuilder} from './App.jsx';
 import {canProduce} from './lib/familyConnection.js';
@@ -35,9 +36,9 @@ export default function FamilyBookFlow({workspace,session,client,onOpenStories,o
     return true;
   };
   if(!canProduce(workspace))return <p role="alert">制作権限を確認してください。</p>;
-  return <div className="fixed inset-0 bg-[#0f172a] text-white overflow-y-auto">
+  return <div className="fixed inset-0 app-container--book-light overflow-y-auto">
     {contextError ? <p role="alert">{contextError}</p> : !bookContext
-      ? <p>BOOKを読み込んでいます…</p>
+      ? <BookLoading/>
       : <Scene_BookBuilder key={workspace.project_id} user={session.user} bookProjectId={workspace.project_id}
           finishedBookHref={finishedBookHref || familyBookShelfHref(workspace.person_id)}
           project={{...bookContext,subject_name:workspace.name}}
