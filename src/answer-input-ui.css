@@ -88,13 +88,13 @@
 .answer-save-status button {display:block;min-height:40px;padding:4px 0;border:0;background:none;color:var(--answer-green,var(--book-primary, #284c40));text-decoration:underline;cursor:pointer}
 .answer-review{display:grid;gap:15px}
 .answer-privacy-control { color: var(--book-primary, #284c40); }
-.answer-privacy-control label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; color: #68756c; font-weight: 400; }
-.answer-privacy-control label:has(input:checked) { color: var(--book-primary, #284c40); font-weight: 700; }
+.answer-privacy-control label { display: flex; align-items: center; gap: 7px; min-height: 44px; cursor: pointer; color: #657267; font-size: .875rem; font-weight: 400; }
+.answer-privacy-control label:has(input:checked) { color: var(--book-primary, #284c40); font-weight: 500; }
 .answer-privacy-control label svg { flex: none; }
 .answer-privacy-control label:has(input:not(:checked)) svg { color: #87918a; }
-.answer-privacy-control input { margin: 0 3px 0 auto; flex: none; width: 21px; height: 21px; accent-color: var(--book-primary, #284c40); cursor: pointer; }
+.answer-privacy-control input { margin: 0 3px 0 auto; flex: none; width: 17px; height: 17px; accent-color: var(--book-primary, #284c40); cursor: pointer; }
 .answer-privacy-control input:not(:checked) { appearance: none; border: 1px solid #87918a; border-radius: 3px; background: var(--book-surface, #fffefa); }
-.answer-privacy-control p { margin: 0 0 0 26px; color: var(--book-muted, #53665b); font-size: .875rem; line-height: 1.55; }
+.answer-privacy-control p { margin: 0 0 0 21px; color: var(--book-muted, #53665b); font-size: .8125rem; line-height: 1.55; }
 .answer-review__summary{padding:14px 16px;border:1px solid var(--answer-line,var(--book-line, #c9cfc5));border-radius:10px;background:var(--answer-surface,var(--book-surface, #fffdf8));color:var(--answer-ink,var(--book-ink, #26352f));line-height:1.8}
 .answer-review__summary p{margin:0;white-space:pre-wrap}
 .answer-review__summary audio{display:block;width:100%;margin-top:8px}

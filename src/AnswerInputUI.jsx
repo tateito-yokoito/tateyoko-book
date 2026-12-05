@@ -41,7 +41,7 @@ export function AnswerPrivacyControl({ locked, onChange, disabled = false }) {
   const helpId = useId();
   return <div className="answer-privacy-control">
     <label>
-      <LockKeyhole size={18} aria-hidden="true" />
+      <LockKeyhole size={14} aria-hidden="true" />
       <span>この語りを家族に共有しない</span>
       <input type="checkbox" checked={locked} disabled={disabled}
         onChange={event => onChange(event.target.checked)}

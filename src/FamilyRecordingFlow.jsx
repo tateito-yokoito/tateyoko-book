@@ -27,10 +27,10 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   const [writtenReview,setWrittenReview]=useState(false);
   const isNewAnswer = !question.answered && !continuation && !edit;
   const privacy = useBookAnswerLock(client, userId && isNewAnswer ? workspace.project_id : null);
-  const [privacyChoice,setPrivacyChoice]=useState(false);
-  const initialLock = privacy.value === null ? null : privacyChoice;
+  const [privateQuestion,setPrivateQuestion]=useState(null);
+  const initialLock = privacy.value === null ? null : privateQuestion === question.id;
   const draftPrivacyControl = initialLock !== null &&
-    <AnswerPrivacyControl locked={initialLock} onChange={setPrivacyChoice}/>;
+    <AnswerPrivacyControl locked={initialLock} onChange={locked=>setPrivateQuestion(locked ? question.id : null)}/>;
   const current=familyQuestion(question);
   current.sequence_order ||= workspace.questions.findIndex(q=>q.id===question.id)+1;
   const available=chapterQuestions(workspace.questions,question);
@@ -68,7 +68,8 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     const operation=sharedSaveOperations[name];
     if (initialLock !== null && operation) {
       return client.rpc('save_shared_book_answer_with_lock',{p:workspace.project_id,q:question.id,
-        photos:photos.map(row=>row.id),operation,payload:args,locked:initialLock});
+        photos:photos.map(row=>row.id),operation,
+        payload:initialLock ? {...args, explicit_answer_lock:true} : args,locked:initialLock});
     }
     if(!photos.length) return client.rpc(name,args);
     if(!operation)throw Error('写真の保存先を確認してください。');
