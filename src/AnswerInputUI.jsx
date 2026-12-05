@@ -45,9 +45,9 @@ export function AnswerPrivacyControl({ locked, onChange, disabled = false }) {
       <span>この語りを家族に共有しない</span>
       <input type="checkbox" checked={locked} disabled={disabled}
         onChange={event => onChange(event.target.checked)}
-        aria-describedby={helpId} />
+        aria-describedby={locked ? helpId : undefined} />
     </label>
-    <p id={helpId}>このBOOKの制作管理者・共同管理者は、非公開の語りも確認・編集できます。{locked && 'この語りは完成BOOK・Web BOOKへの収録対象外です。'}</p>
+    {locked && <p id={helpId}>この語りは完成BOOK・Web BOOKへの収録対象外です。</p>}
   </div>;
 }
 
