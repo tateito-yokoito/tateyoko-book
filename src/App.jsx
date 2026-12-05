@@ -3416,14 +3416,16 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
     const activeRitualScene = getActiveOnboardingRitualScene(foundation?.project);
     const resolved = activeRitualScene
       ? resolveOnboardingRitualEntryScene(scene, foundation?.project)
-      : resolvePaidOnboardingScene(scene, foundation?.project, questionsDB, { notificationPref, sharingPreference });
+      : resolvePaidOnboardingScene(scene, foundation?.project, questionsDB, {
+        notificationPref, sharingPreference, notificationSetupReturnScene
+      });
     if (resolved !== scene) setScene(resolved);
     const index = paidConversationIndex(foundation?.project, questionsDB);
     if (!activeRitualScene && index >= 0 && questionsDB[progress.currentIndex]?.onboarding_group !== 'starting_conversation') {
       setProgress(previous => ({ ...previous, currentIndex: index }));
     }
   }, [isInitializing, scene, foundation?.project, questionsDB, notificationPref, sharingPreference,
-    supportContext, receivedContext, progress.currentIndex]);
+    supportContext, receivedContext, progress.currentIndex, notificationSetupReturnScene]);
 
   const enterUnstartedConnections = (currentUser, connections) => {
     setUser(currentUser);
@@ -7945,6 +7947,7 @@ onComplete={handleRecordComplete}
 
     resetVoiceData();
     setSupportContext(null);
+    setNotificationSetupReturnScene(null);
     setDeliveryToken(null);
     setDeliveryTokenData(null);
     if (getDeliveryTokenFromUrl()) {
@@ -8980,7 +8983,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
   <Scene_NotificationSetup
     user={user}
     bookProjectId={foundation?.project?.id || null}
-    keepOnboardingDraft={foundation?.project?.onboarding_ritual_step === "notification"}
+    keepOnboardingDraft={!notificationSetupReturnScene && foundation?.project?.onboarding_ritual_step === "notification"}
     initialPreference={notificationPref}
     onPreferenceSaved={setNotificationPref}
     onBack={notificationSetupReturnScene ? () => {
@@ -8989,6 +8992,12 @@ if (getProjectRoleInviteTokenFromUrl()) {
       setScene(returnScene);
     } : null}
     onComplete={async () => {
+      if (notificationSetupReturnScene) {
+        const returnScene = notificationSetupReturnScene;
+        setNotificationSetupReturnScene(null);
+        setScene(returnScene);
+        return;
+      }
       setIsInitializing(true);
 
       try {
@@ -9022,13 +9031,6 @@ if (getProjectRoleInviteTokenFromUrl()) {
           currentIndex,
           total: questionSet.length
         });
-
-        if (notificationSetupReturnScene) {
-          const returnScene = notificationSetupReturnScene;
-          setNotificationSetupReturnScene(null);
-          setScene(returnScene);
-          return;
-        }
 
         if (
           refreshedFoundationData?.project?.onboarding_status !== "completed" ||
