@@ -172,8 +172,8 @@ async function sendSms(delivery: DueDelivery, questionUrl: string): Promise<Prov
   body.set(
     "Body",
     delivery.delivery_role === "facilitator"
-      ? `縦糸横糸です。${displayUserName(delivery.subject_name)}の物語への問いです。ご一緒に話せるときに開いてください。\n${questionUrl}`
-      : `縦糸横糸ブックです。今週の問いが届きました。\n${questionUrl}`,
+      ? `たて糸∞よこ糸です。${displayUserName(delivery.subject_name)}の物語への問いです。ご一緒に話せるときに開いてください。\n${questionUrl}`
+      : `たて糸∞よこ糸です。今週の問いが届きました。\n${questionUrl}`,
   );
   body.set("StatusCallback", `${supabaseUrl}/functions/v1/twilio-status-webhook`);
 

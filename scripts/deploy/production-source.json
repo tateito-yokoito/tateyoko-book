@@ -16,6 +16,8 @@
   "supabaseMigrationVersion": "20261205071232",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 75,
+  "startPhoneVerificationVersion": 49,
+  "questionDeliveryFunctionVersion": 90,
   "verifyPhoneNumberVersion": 49,
   "bookAnswerLockDefaultMigrationVersion": "20261205080331"
 }
