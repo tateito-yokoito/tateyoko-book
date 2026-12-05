@@ -15,5 +15,6 @@
   "bookProductionJsSha256": "7540d12577f01fc422ec22c275f1a9e69b33af2ebff7de94ed1c407271a0a6f3",
   "supabaseMigrationVersion": "20261205071232",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
+  "polishTranscriptVersion": 75,
   "verifyPhoneNumberVersion": 49
 }
