@@ -27,8 +27,8 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   const [writtenReview,setWrittenReview]=useState(false);
   const isNewAnswer = !question.answered && !continuation && !edit;
   const privacy = useBookAnswerLock(client, userId && isNewAnswer ? workspace.project_id : null);
-  const [privacyChoice,setPrivacyChoice]=useState(null);
-  const initialLock = privacy.value === null ? null : privacyChoice ?? privacy.value;
+  const [privacyChoice,setPrivacyChoice]=useState(false);
+  const initialLock = privacy.value === null ? null : privacyChoice;
   const draftPrivacyControl = initialLock !== null &&
     <AnswerPrivacyControl locked={initialLock} onChange={setPrivacyChoice}/>;
   const current=familyQuestion(question);
