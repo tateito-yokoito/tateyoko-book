@@ -23731,7 +23731,9 @@ export function Scene_NotificationSetup({
             {bookDelivery ? <section className="book-delivery-channel" aria-label="メールの受け取り設定">
               <BookDeliveryChannel label="メール" status={emailVerified ? '認証済み' : '未認証'} ready={emailVerified}
                 enabled={emailVerified && emailEnabled} disabled={emailSaving || !scheduleReadyForLine} onToggle={toggleBookEmail}/>
-              <div className="book-delivery-channel-actions">{emailVerified ? '登録メールアドレス' : 'メールの認証が必要です'}</div>
+              <div className="book-delivery-channel-actions">
+                {emailVerified ? <bdi className="book-delivery-contact">{user.email}</bdi> : 'メールの認証が必要です'}
+              </div>
               {emailMessage && <p role="alert">{emailMessage}</p>}
             </section> : <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-4 flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-white/[0.07] flex items-center justify-center shrink-0">
@@ -23752,6 +23754,7 @@ export function Scene_NotificationSetup({
                 <BookDeliveryChannel label="SMS" status={verifiedPhone ? '認証済み' : '未認証'} ready={Boolean(verifiedPhone)}
                   enabled={smsEnabled} disabled={phoneState==='saving' || !scheduleReadyForLine} onToggle={smsEnabled ? disableSms : enableVerifiedSms}/>
                 <div className="book-delivery-channel-actions">
+                  {verifiedPhone && <bdi className="book-delivery-contact">{verifiedPhone}</bdi>}
                   {!phoneSetupOpen && <button type="button" onClick={openPhoneSetup}>{verifiedPhone ? '電話番号を変更' : '電話番号を認証'}</button>}
                 </div>
               </> : <div className="flex items-center gap-3">
