@@ -134,8 +134,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   };
 
   const beginIndividual = () => setDraft(current => ({
-    ...current, mode:'individual', index:0, commonPersonIds:current.personIds,
-    record:current.records[0], carryDetails:false,
+    ...current, mode:'individual', index:0, record:current.records[0],
   }));
 
   const changeDetails = patch => setDraft(current => ({ ...current, record:{ ...current.record, ...patch } }));
@@ -152,11 +151,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       setStored(previous => [...previous.filter(record => !updates.some(update => update.id === record.id)), ...updates]);
       if (draft.mode === 'individual' && draft.index + 1 < draft.records.length) {
         const index = draft.index + 1;
-        const { title, year, month, day } = draft.record;
-        setDraft({
-          ...draft, index, personIds:draft.carryDetails ? draft.personIds : draft.commonPersonIds,
-          record:{ ...draft.records[index], ...(draft.carryDetails ? { title, year, month, day } : {}) },
-        });
+        setDraft({ ...draft, index, record:draft.records[index] });
         return;
       }
       setNotice(draft.mode === 'edit' ? '記録を更新しました。' : `${draft.records.length}件を保存しました。`);
@@ -200,11 +195,6 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         <label>キャプション（任意）<textarea maxLength={1000} rows={2} value={draft.record.memo || ''}
           onChange={event => changeDetails({memo:event.target.value})}/></label>
       </fieldset>}
-      {draft.mode === 'individual' && draft.index + 1 < draft.records.length && <label className="frs-carry">
-        <input type="checkbox" checked={draft.carryDetails} disabled={saving}
-          onChange={event => setDraft(current => ({ ...current, carryDetails:event.target.checked }))}/>
-        関連する人物・日付・出来事名を次にも使う
-      </label>}
       {!draft.personIds.length && <p className="frs-help">関連する人物を1人以上選んでください。</p>}
       {error && <p className="fp-error" role="alert">{error}</p>}
       <div className="frs-save-actions">

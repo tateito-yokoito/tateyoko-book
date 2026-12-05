@@ -50,7 +50,6 @@
 .frs-date{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;min-width:0;margin:0;padding:0;border:0}
 .frs-date legend{margin-bottom:4px;color:#334b3b;font-size:14px;font-weight:650}
 .frs-date input{min-width:0}
-.frs-carry{display:flex;align-items:center;gap:8px;min-height:38px;color:#334b3b;font-size:13px}
 .frs-more-media{align-self:center;color:#53675a;font-size:13px}
 .frs-editor h2{scroll-margin-top:78px}
 .frs-editor h2:focus-visible{outline:none}
