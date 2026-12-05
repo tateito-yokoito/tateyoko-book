@@ -15,7 +15,9 @@ body:has(.book-loading),
   font: 1rem/1.65 var(--book-ui-font, sans-serif);
 }
 
-.book-loading button {
+.book-loading :is(button,a) {
+  display: grid;
+  place-items: center;
   min-height: 44px;
   padding: 8px 16px;
   border: 1px solid var(--book-line, #c9cfc5);

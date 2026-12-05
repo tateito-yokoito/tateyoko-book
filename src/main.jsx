@@ -126,7 +126,7 @@ function RootScreen() {
     return <React.Suspense fallback={<p>家系図を準備しています…</p>}><FamilyTreeViewsPreview/></React.Suspense>;
   }
   const bookReturnHref = legacyFamilyBookHref(params);
-  if (bookReturnHref) return <CanonicalPurchaseRedirect url={bookReturnHref} bookEntry />;
+  if (bookReturnHref) return <CanonicalRedirect url={bookReturnHref} label="家族アプリを開いています"/>;
   if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {
     return <React.Suspense fallback={<p>年輪を準備しています…</p>}><FamilyRingPreview /></React.Suspense>;
   }
@@ -144,16 +144,14 @@ function RootScreen() {
     || window.location.pathname === '/app' || window.location.pathname === '/login'
     || window.location.pathname === '/demo') {
     if (FamilyPlaceApp) {
-      return <React.Suspense fallback={params.has('family_project') || params.has('book_shelf_project')
-        ? <BookLoading/> : <p>家族の場所を準備しています…</p>}>
+      return <React.Suspense fallback={<BookLoading message="家族アプリを読み込んでいます…"/>}>
         <FamilyPlaceApp publicDemo={window.location.pathname === '/demo'}/>
       </React.Suspense>;
     }
-    return <main className="min-h-screen p-8">家族の場所は準備中です。</main>;
+    return <BookLoading message="家族の場所は準備中です。"/>;
   }
   const canonicalUrl = canonicalPurchaseUrl(window.location);
-  if (canonicalUrl) return <CanonicalPurchaseRedirect url={canonicalUrl}
-    landingEntry={window.location.pathname === '/' && params.get('entry') !== 'purchase'} />;
+  if (canonicalUrl) return <CanonicalRedirect url={canonicalUrl} label="ページを開いています"/>;
   const purchaseIntent = params.get('entry') === 'purchase'
     ? readCommercePurchaseIntent(window.localStorage) : null;
 
@@ -170,7 +168,7 @@ function RootScreen() {
   if (import.meta.env.VITE_COMMERCE_V2_ENABLED === 'true'
     && params.get('entry') === 'purchase' && commercePurchaseReviewRequested()
     && !params.has('checkout') && !purchaseIntent) {
-    return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-7 py-16 text-center text-white">
+    return <main className="book-user-light mx-auto flex min-h-screen max-w-lg flex-col justify-center px-7 py-16 text-center">
       <h1 className="text-2xl leading-relaxed">購入内容を引き継げませんでした</h1>
       <p className="mt-7 leading-8 text-white/75">メールのURLが別のタブで開いた場合は、元の認証画面に戻り、メールに記載された数字を入力してください。無料3問の語りも元のタブに残っています。</p>
       <p className="mt-5 text-sm leading-7 text-white/60">元のタブがない場合は、無料3問の再開URLから開き直してください。</p>
@@ -235,11 +233,9 @@ function RootScreen() {
   return shouldOpenApplication() ? <App /> : <LandingPage />;
 }
 
-function CanonicalPurchaseRedirect({ url, label = '購入画面を開いています…', bookEntry = false, landingEntry = false }) {
+function CanonicalRedirect({url, label}) {
   useEffect(() => { window.location.replace(url); }, [url]);
-  if (bookEntry) return <BookLoading/>;
-  if (landingEntry) return <main className="hp-initial-redirect" aria-label="サービス紹介ページを開いています"/>;
-  return <main className="flex min-h-screen items-center justify-center text-white">{label}</main>;
+  return <main className="app-initial-redirect"><span className="sr-only" role="status">{label}</span></main>;
 }
 
 function FamilyTestGate({params}) {

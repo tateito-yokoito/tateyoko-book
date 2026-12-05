@@ -7554,12 +7554,10 @@ setScene(1);
     return ()=>{active=false;};
   },[scene,reviewQuestionId,reviewQuestion?.status,user?.id,bookProjectId,reviewAttempt,indexEntry]);
 
-  if (scene === 'support_entry_error') return <main className="p-8 text-white space-y-6"><p>お手伝いする物語を開けませんでした。</p><button onClick={()=>location.reload()}>もう一度開く</button></main>;
-  if (scene === 'book_resume_unavailable') return <main className="mx-auto max-w-lg space-y-6 p-8 text-white">
-    <h1>BOOKの制作状況を確認できませんでした</h1>
-    <button className="block" type="button" onClick={() => location.reload()}>もう一度確認する</button>
-    <a className="block" href="/app">家族アプリへ</a>
-  </main>;
+  if (scene === 'support_entry_error') return <BookLoading
+    message="お手伝いする物語を開けませんでした。" onRetry={()=>location.reload()} backHref="/app"/>;
+  if (scene === 'book_resume_unavailable') return <BookLoading
+    message="BOOKの制作状況を確認できませんでした。" onRetry={()=>location.reload()} backHref="/app"/>;
   if (isInitializing) return <BookLoading/>;
 
   const currentQ = questionsDB[progress.currentIndex] || {
