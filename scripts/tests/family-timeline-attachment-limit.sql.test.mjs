@@ -37,7 +37,7 @@ test('the DB rejects the eleventh completed attachment and allows replacement', 
         select n,1,1,true,case when n % 2 = 0 then 'photo' else 'video' end from generate_series(1,9) n;
       grant select, insert, delete, update(ready,caption) on public.family_timeline_photos to authenticated;
     `);
-    const migration = new URL('../../supabase/migrations/20261205115645_family_timeline_attachment_limit.sql', import.meta.url);
+    const migration = new URL('../../supabase/migrations/20261205123040_family_timeline_attachment_limit.sql', import.meta.url);
     await db.exec(await readFile(migration, 'utf8'));
     await db.exec("set role authenticated; insert into public.family_timeline_photos(id,person_id,profile_event) values (10,1,'birth-year'),(11,1,'birth-year');");
     await db.exec('update public.family_timeline_photos set ready=true where id=10;');
