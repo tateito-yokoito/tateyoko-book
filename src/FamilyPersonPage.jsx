@@ -56,7 +56,7 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
-  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false,
+  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
   visibleBookProjects = [], projectsStatus = 'ready',
@@ -280,6 +280,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {!factEditor && onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
     {photoEvent && <FamilyEventPhotoEditor client={timelinePhotoClient} event={photoEvent} onSavePhoto={onSaveTimelinePhoto}
+      recordStore={timelineRecordStore} personId={person.id}
       onEditCaption={onEditTimelineCaption} onRemovePhoto={onRemoveTimelinePhoto} onClose={() => setPhotoEventId(null)}/>}
     {showResumeDialog && <div className="fp-resume-dialog-backdrop" onClick={() => setShowResumeDialog(false)}>
       <section className="fp-resume-dialog" role="dialog" aria-modal="true" aria-labelledby="fp-resume-dialog-title"

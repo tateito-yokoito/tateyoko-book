@@ -24,11 +24,11 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId)
       const pageSize = 100;
       const result = [];
       for (let offset = 0;; offset += pageSize) {
-        const { data, error } = await client.from(table)
-          .select(shelfFields + ',selected_person:family_record_people!inner(person_id)')
-          .eq('owner_user_id',userId).eq('family_id',familyId).eq('ready',true)
-          .eq('selected_person.person_id',personId).order('created_at',{ascending:false}).order('id')
-          .range(offset,offset + pageSize - 1);
+        const fields = personId ? shelfFields + ',selected_person:family_record_people!inner(person_id)' : shelfFields;
+        const query = client.from(table).select(fields)
+          .eq('owner_user_id',userId).eq('family_id',familyId).eq('ready',true);
+        if (personId) query.eq('selected_person.person_id',personId);
+        const { data, error } = await query.order('created_at',{ascending:false}).order('id').range(offset,offset + pageSize - 1);
         if (error) throw error;
         result.push(...data.map(row => ({
           id:row.id, kind:row.asset_type, adjustmentId:row.adjustment_id, existing:true,

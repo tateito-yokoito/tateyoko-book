@@ -1,5 +1,6 @@
 const table = 'family_timeline_photos';
 const bucket = 'family-timeline-photos';
+const attachmentFields = 'id,fact_id,profile_event,caption,storage_path,asset_type';
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
 export const timelinePhotoAccept = [...photoTypes, ...videoTypes].join(',');
@@ -26,15 +27,24 @@ export function validateFamilyMediaFiles(files) {
     throw new Error('JPEG・PNG・WebPの写真、またはMP4・MOV・WebMの動画を1ファイル20 MB以下で選んでください。');
 }
 
-export async function familyTimelinePhotos(client, personId) {
+export async function familyTimelinePhotos(client, personId, includeRecordReference = false) {
   const { data, error } = await client.from(table)
-    .select('id,fact_id,profile_event,caption,storage_path,asset_type')
+    .select(includeRecordReference ? attachmentFields + ',record_asset_id' : attachmentFields)
     .eq('person_id', personId).eq('ready', true).order('created_at').order('id');
   if (error) throw error;
   return data;
 }
 
 export async function saveFamilyTimelinePhoto(client, userId, person, event, photo) {
+  if (photo.record) {
+    const { data, error } = await client.rpc('attach_family_record_to_timeline', {
+      input_id:photo.id, input_family:person.family_id, input_person:person.id,
+      input_fact:event.profileEvent ? null : event.id, input_profile_event:event.profileEvent || null,
+      input_asset:photo.record.id, input_adjustment:photo.record.adjustmentId, input_caption:photo.caption,
+    });
+    if (error) throw error;
+    return data;
+  }
   const storagePath = userId + '/' + photo.id;
   const existing = await client.from(table).select('id,ready').eq('id', photo.id).maybeSingle();
   if (existing.error) throw existing.error;
@@ -79,8 +89,10 @@ export async function editFamilyTimelinePhotoCaption(client, id, caption) {
 }
 
 export async function removeFamilyTimelinePhoto(client, photo) {
-  const removed = await client.storage.from(bucket).remove([photo.storage_path]);
-  if (removed.error) throw removed.error;
+  if (!photo.record_asset_id) {
+    const removed = await client.storage.from(bucket).remove([photo.storage_path]);
+    if (removed.error) throw removed.error;
+  }
   const { error } = await client.from(table).delete().eq('id', photo.id);
   if (error) throw error;
 }

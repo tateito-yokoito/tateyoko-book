@@ -7,7 +7,7 @@ import FamilyStoryAudience from './FamilyStoryAudience.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
 import { BirthDateFields, YearSelect } from './PersonDateFields.jsx';
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerReview, AnswerSaveStatus } from './AnswerInputUI.jsx';
@@ -53,6 +53,7 @@ import {
   removeFamilyTimelinePhoto, saveFamilyTimelinePhoto, timelinePhotosForEvent,
   TIMELINE_ATTACHMENT_LIMIT_ERROR, timelineAttachmentLimitMessage,
 } from './lib/familyTimelinePhotos.js';
+import { createFamilyRecordShelfStore } from './lib/familyRecordShelfData.js';
 import { publicFamilyDemo, publicDemoUser } from './lib/familyPlacePublicDemo.js';
 import { publicFamilyDemoHomeGroups } from './lib/familyTreeDemoData.js';
 
@@ -109,6 +110,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const accountRecords = !publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && entryParams.get('family_records') === '1';
   const recordsEnabled = Boolean(renderRecords) || accountRecords;
+  const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
+    ? createFamilyRecordShelfStore(dataClient, user.id, familyId) : null,
+    [accountRecords, dataClient, user?.id, familyId]);
   const shelfProjectId = !publicDemo && entryParams.get('book_shelf_project');
   const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
   const lineVerificationInvite = acceptingInvite && entryParams.get('invite_method') === 'line';
@@ -239,6 +243,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
   const draftTimelineEvent = factDraft?.id && (timelineEvents.find(item =>
     item.id === factDraft.id || item.mergedFactIds?.includes(factDraft.id)) || { id:factDraft.id });
+  const draftTimelinePhotos = draftTimelineEvent ? timelinePhotosForEvent(currentTimelinePhotos, draftTimelineEvent) : [];
   const addingFamily = screen === 'add-person';
   const editingProfile = screen === 'profile' || addingFamily;
   const relationCandidates = familyRelationSuggestions(people,relations,relationDecisions);
@@ -270,13 +275,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   useEffect(() => {
     if (!timelinePhotoScope || screen !== 'person') return;
     let active = true;
-    familyTimelinePhotos(dataClient, selectedId).then(photos => {
+    familyTimelinePhotos(dataClient, selectedId, accountRecords).then(photos => {
       if (active) setTimelinePhotos({ scope: timelinePhotoScope, photos });
     }).catch(() => {
       if (active) setTimelinePhotos({ scope: timelinePhotoScope, photos: [], error: true });
     });
     return () => { active = false; };
-  }, [dataClient, selectedId, screen, timelinePhotoScope]);
+  }, [dataClient, selectedId, screen, timelinePhotoScope, accountRecords]);
   useEffect(() => {
     if (screen !== 'settings' || !familyId) return;
     let active = true;
@@ -1781,7 +1786,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       accountBookStarted={accountBookStarted}
       trialSavedNotice={trialSavedNotice}
       facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
-      timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient}
+      timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={timelineRecordStore}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
       onSaveTimelinePhoto={canManageFamily && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
@@ -1811,7 +1816,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         <label>補足（任意）<textarea value={factDraft.detail || ''}
           onChange={event => setFactDraft({...factDraft,detail:event.target.value})}/></label>
         <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
-          savedCount={draftTimelineEvent ? timelinePhotosForEvent(currentTimelinePhotos, draftTimelineEvent).length : 0}
+          recordStore={timelineRecordStore} personId={person.id}
+          savedPhotos={draftTimelinePhotos} savedCount={draftTimelinePhotos.length}
           onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>
         {factError && <p className="fp-error" role="alert">{factError}</p>}
         <button className="fp-primary" disabled={busy}>{busy ? '保存中…' : '出来事を保存する'}</button>

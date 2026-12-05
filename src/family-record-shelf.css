@@ -54,3 +54,9 @@
 .frs-editor h2{scroll-margin-top:78px}
 .frs-editor h2:focus-visible{outline:none}
 .frs-people details.frs-person-picker[open]{padding-bottom:5px}
+.frs-picker .frs-people-controls{margin-bottom:12px}
+.frs-picker .frs-grid{margin-bottom:13px}
+.frs-picker-tile{position:relative}
+.frs-picker-tile:has(input:checked){border-color:#315b45}
+.frs-picker-tile input{position:absolute;top:8px;right:8px;width:21px;height:21px;accent-color:#315b45}
+.frs-picker-actions{position:sticky;bottom:-16px;display:flex;justify-content:flex-end;margin:0 -16px -16px;padding:10px 16px 16px;background:#fffefa}
