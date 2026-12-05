@@ -1,11 +1,14 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-04",
-  "vercelDeploymentId": "dpl_9iJ4ZNvW3BVdrfeNAzHWWLuug73h",
-  "sourceBranch": "codex/book-self-name-prod",
-  "sourceCommit": "c2f654204ae5baf5325cb5c24f0303d9a6160f09",
-  "mainJsAsset": "assets/app-BfVQD894.js",
-  "mainJsSha256": "a093dc17ca1ce7baf36df866b0238dfd741c0a0e82228720f173971f7bfdad05",
-  "entryJsAsset": "assets/app-BfVQD894.js",
-  "entryJsSha256": "a093dc17ca1ce7baf36df866b0238dfd741c0a0e82228720f173971f7bfdad05"
+  "deployedAt": "2026-12-05",
+  "vercelDeploymentId": "dpl_BfPQJ88XKY4XShb1cUrp4QXiZv2L",
+  "previousVercelDeploymentId": "dpl_BvSekuKcLRQUqfZXQ93JG7tU2nMf",
+  "sourceBranch": "codex/family-participation-production",
+  "sourceCommit": "158ad6c756ac03deee1b364522435df455fad3a4",
+  "mainJsAsset": "assets/app-C0DVlARK.js",
+  "mainJsSha256": "e2e367b72184265d8bbc6234a563caca25ee5c0f7079ebf3b9292807f0f508c3",
+  "entryJsAsset": "assets/app-C0DVlARK.js",
+  "entryJsSha256": "e2e367b72184265d8bbc6234a563caca25ee5c0f7079ebf3b9292807f0f508c3",
+  "familyJsAsset": "assets/FamilyPlaceApp-tB39dIF8.js",
+  "familyJsSha256": "a6889d95b7a420f5ef257430a8925e3c3e1575d27b2ee69d7f49ac9759e148ea"
 }
