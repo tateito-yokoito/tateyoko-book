@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {build} from 'vite';
+import {writeDraftLegalPages} from './render-legal-documents.mjs';
 execFileSync('node',['scripts/deploy/check-production-source.mjs'],{stdio:'inherit'});
 execFileSync('node',['--test',
  'scripts/tests/answer-text-draft.test.mjs',
@@ -17,6 +18,9 @@ const ref='wquxjeqkumossjxehdop';
 assert.equal(process.env.RELEASE_PRODUCTION_REF,ref);
 const enableBookProduction=process.env.RELEASE_ENABLE_BOOK_V2==='true';
 const webBookPreview=process.env.RELEASE_WEB_BOOK_PREVIEW==='true';
+const legalPublishOn=process.env.RELEASE_LEGAL_PUBLISH_ON;
+const individualApplicationEnabled=process.env.RELEASE_INDIVIDUAL_APPLICATION_ENABLED==='true';
+if(individualApplicationEnabled)assert.ok(legalPublishOn,'The individual application requires published legal pages');
 const cli=process.env.QA_SUPABASE_CLI;
 const raw=cli?execFileSync(cli,['projects','api-keys','--project-ref',ref,'--output','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}):null;
 const anon=raw?JSON.parse(raw.slice(raw.indexOf('['))).find(k=>k.name==='anon')?.api_key:process.env.RELEASE_SUPABASE_ANON_KEY;
@@ -25,6 +29,8 @@ process.env.RELEASE_EXCLUDE_REVIEW_ENTRY='true';
 for(const key of Object.keys(process.env))if(key.startsWith('VITE_'))delete process.env[key];
 Object.assign(process.env,{
  VITE_PUBLIC_TEST_MODE:'false',VITE_SUPABASE_URL:`https://${ref}.supabase.co`,VITE_SUPABASE_ANON_KEY:anon,
+ VITE_LEGAL_PAGES_PUBLISHED:String(Boolean(legalPublishOn)),
+ VITE_INDIVIDUAL_APPLICATION_ENABLED:String(individualApplicationEnabled),
  VITE_EXPERIENCE_V2_TEST_ONLY:'false',VITE_EXPERIENCE_V2_ENABLED:'true',VITE_TRIAL_CONVERSION_ENABLED:'true',
  VITE_COMMERCE_V2_ENABLED:'true',VITE_GUEST_TRIAL_ENABLED:'true',
  VITE_EXPERIENCE_NOTIFICATIONS_ENABLED:'true',
@@ -99,6 +105,7 @@ for(const compiled of filesUnder(outDir).filter(p=>/\.(?:html|js|css)$/.test(p))
  }
 }
 const config=JSON.parse(fs.readFileSync('scripts/deploy/public-test.vercel.json','utf8').replaceAll('zpswxefgfabzvxdbtyvq',ref));
+if(legalPublishOn)writeDraftLegalPages(outDir,{publishOn:legalPublishOn});
 config.rewrites=JSON.parse(fs.readFileSync('vercel.json','utf8')).rewrites;
 assert.equal(config.rewrites.find(route=>route.source==='/demo')?.destination,'/index.html',
  'The public demo must use the production app entrypoint');

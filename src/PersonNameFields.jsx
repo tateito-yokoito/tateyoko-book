@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import { hasKanji, kanaFieldForName, normalizeKanaReading,
   knownFamilyReading, dictionaryNameReading } from './lib/nameReading.js';
 
-export default function PersonNameFields({ value, onChange, people = [], firstRegistration = false, showMaidenName = !firstRegistration, parts = "all", initialAutoFields = [], nameMaxLength = 100 }) {
+export default function PersonNameFields({ value, onChange, people = [], firstRegistration = false, showMaidenName = !firstRegistration, parts = "all", initialAutoFields = [], nameMaxLength = 100, requireName = false, requireKana = false }) {
   const revisions = useRef({});
   useEffect(() => () => { revisions.current = {}; }, []);
   const nextRevision = key => (revisions.current[key] = Symbol(key));
@@ -46,6 +46,8 @@ export default function PersonNameFields({ value, onChange, people = [], firstRe
   const field = (label, key, autoComplete) => {
     const nameField = Boolean(kanaFieldForName(key));
     return <label>{label}<input maxLength={nameField ? nameMaxLength : 100} autoComplete={autoComplete}
+      required={(requireName && (key === 'family_name' || key === 'given_name')) ||
+        (requireKana && (key === 'family_name_kana' || key === 'given_name_kana'))}
       value={value?.[key] || ''} onChange={event => {
         if (nameField) changeName(key,event.target.value);
         else { nextRevision(key); markAuto(key,false); onChange({ ...value, [key]:event.target.value }); }
