@@ -60,6 +60,7 @@ const personTrialQuestions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) =>
   ({ id: question.id, slot: index + 1, text: question.content }));
 const BookPurchaseJourney = React.lazy(() => import('./BookPurchaseJourneyPreview.jsx'));
 const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.jsx'));
+const FamilyAccountRecords = React.lazy(() => import('./FamilyAccountRecords.jsx'));
 const FamilyBookAccess = React.lazy(() => import('./FamilyBookAccess.jsx'));
 
 const emptyPersonDraft = () => ({ family_name: '', given_name: '', family_name_kana: '', given_name_kana: '',
@@ -105,6 +106,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [households, setHouseholds] = useState([]);
   const [homeChoice, setHomeChoice] = useState(null);
   const entryParams = new URLSearchParams(window.location.search);
+  const accountRecords = !publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+    && entryParams.get('family_records') === '1';
+  const recordsEnabled = Boolean(renderRecords) || accountRecords;
   const shelfProjectId = !publicDemo && entryParams.get('book_shelf_project');
   const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
   const lineVerificationInvite = acceptingInvite && entryParams.get('invite_method') === 'line';
@@ -696,7 +700,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     personLoadEpoch.current++;
     setProfileReturnToTree(false);
     setPersonEntry(entry);
-    setError(''); setReprintNotice(''); setSelectedId(id); setActiveTab(renderRecords ? 'memories' : 'ring');
+    setError(''); setReprintNotice(''); setSelectedId(id); setActiveTab(recordsEnabled ? 'memories' : 'ring');
     if (id !== selectedId) setLoadedPersonScope(null);
     setScreen('person');
   };
@@ -1762,7 +1766,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
       memories={memories} onAddMemory={publicDemo && !renderRecords ? startMemory : null}
-      recordsContent={activeTab === 'memories' && renderRecords?.({ person, people, relations, groups:familyHomeDisplayGroups(homeGroups) })} recordsPreview={Boolean(renderRecords)}
+      recordsContent={activeTab === 'memories' && (renderRecords?.({
+        person, people, relations, groups:familyHomeDisplayGroups(homeGroups),
+      }) || (accountRecords && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
+        <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
+          person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)}/>
+      </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       books={publishedBooks} booksStatus={booksStatus} onRetryBooks={() => loadPerson(person.id)}
       publishedPublication={demoPublishedBook} publicDemo={publicDemo} demoPeople={publicDemo ? people : undefined}

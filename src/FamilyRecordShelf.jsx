@@ -6,23 +6,58 @@ import { timelineAssetType, timelinePhotoAccept, validateFamilyMediaFiles } from
 import { loadPreviewRecords, savePreviewRecords } from './lib/familyRecordsPreviewStore.js';
 import './family-record-shelf.css';
 
-function RecordMedia({ record, full = false }) {
+const previewStore = {
+  load:loadPreviewRecords,
+  async save(records) {
+    await savePreviewRecords(records);
+    return records;
+  },
+};
+
+function RecordMedia({ record, full = false, loadMedia }) {
+  const container = useRef(null);
   const [objectUrl, setObjectUrl] = useState('');
+  const [failed, setFailed] = useState(false);
   const file = record.adjustedFile || record.file;
   useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setObjectUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    let active = true;
+    let url;
+    let observer;
+    const show = blob => {
+      if (!active) return;
+      url = URL.createObjectURL(blob);
+      setObjectUrl(url);
+    };
+    setObjectUrl('');
+    setFailed(false);
+    if (file) show(file);
+    else if (loadMedia && !record.url) {
+      const load = () => loadMedia(record).then(show).catch(() => { if (active) setFailed(true); });
+      if (full || !window.IntersectionObserver) load();
+      else {
+        observer = new IntersectionObserver(([entry]) => {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          load();
+        }, { rootMargin:'120px' });
+        observer.observe(container.current.parentElement);
+      }
+    }
+    return () => {
+      active = false;
+      observer?.disconnect();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [file, record, loadMedia, full]);
   const url = objectUrl || record.url;
-  if (!url) return null;
-  if (record.kind !== 'video') return <img src={url} alt={full ? record.title || '記録の写真' : ''} loading="lazy"/>;
-  return <>
-    <video src={full ? url : url + '#t=0.001'} controls={full} muted={!full} playsInline
-      preload={full ? 'metadata' : 'auto'} aria-label={full ? record.title || '記録の動画' : undefined} aria-hidden={!full}/>
-    {!full && <span className="frs-play"><Play size={15} fill="currentColor" aria-hidden="true"/></span>}
-  </>;
+  return <span ref={container} style={{ display:'contents' }}>
+    {failed && <span>読み込めませんでした</span>}
+    {url && (record.kind === 'video' ? <>
+      <video src={full ? url : url + '#t=0.001'} controls={full} muted={!full} playsInline
+        preload={full ? 'metadata' : 'auto'} aria-label={full ? record.title || '記録の動画' : undefined} aria-hidden={!full}/>
+      {!full && <span className="frs-play"><Play size={15} fill="currentColor" aria-hidden="true"/></span>}
+    </> : <img src={url} alt={full ? record.title || '記録の写真' : ''} loading="lazy"/>)}
+  </span>;
 }
 
 function RelatedPeoplePicker({ center, people, relations, groups, selected, onChange, disabled, compact }) {
@@ -80,13 +115,14 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], samples }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], samples = [], store = previewStore }) {
   const [stored, setStored] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
-  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionFile, setCorrectionFile] = useState(null);
+  const [openingCorrection, setOpeningCorrection] = useState(false);
   const editorHeading = useRef(null);
   const editorMode = draft?.mode;
   const editorIndex = draft?.index;
@@ -99,11 +135,11 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
 
   useEffect(() => {
     let active = true;
-    loadPreviewRecords().then(rows => { if (active) setStored(rows); }).catch(() => {
-      if (active) setError('このブラウザーの保存領域を開けませんでした。');
+    store.load().then(rows => { if (active) setStored(rows); }).catch(() => {
+      if (active) setError('記録を読み込めませんでした。画面を開き直して、もう一度お試しください。');
     });
     return () => { active = false; };
-  }, []);
+  }, [store]);
 
   const records = [...new Map([...samples, ...(stored || [])].map(record => [record.id, record])).values()]
     .filter(record => record.personIds.includes(person.id))
@@ -138,6 +174,18 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   }));
 
   const changeDetails = patch => setDraft(current => ({ ...current, record:{ ...current.record, ...patch } }));
+  const openCorrection = async () => {
+    setOpeningCorrection(true);
+    setError('');
+    try {
+      setCorrectionFile(draft.record.file || await store.loadOriginal(draft.record));
+    } catch {
+      setError('元の写真を読み込めませんでした。もう一度お試しください。');
+    } finally {
+      setOpeningCorrection(false);
+    }
+  };
+
   const save = async event => {
     event.preventDefault();
     if (!draft.personIds.length || saving) return;
@@ -147,8 +195,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       const updates = draft.mode === 'add'
         ? draft.records.map(record => ({ ...record, personIds:draft.personIds }))
         : [{ ...draft.record, personIds:draft.personIds, title:(draft.record.title || '').trim(), memo:(draft.record.memo || '').trim() }];
-      await savePreviewRecords(updates);
-      setStored(previous => [...previous.filter(record => !updates.some(update => update.id === record.id)), ...updates]);
+      const saved = await store.save(updates);
+      setStored(previous => [...previous.filter(record => !saved.some(update => update.id === record.id)), ...saved]);
       if (draft.mode === 'individual' && draft.index + 1 < draft.records.length) {
         const index = draft.index + 1;
         setDraft({ ...draft, index, record:draft.records[index] });
@@ -156,14 +204,14 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       }
       setNotice(draft.mode === 'edit' ? '記録を更新しました。' : `${draft.records.length}件を保存しました。`);
       setDraft(null);
-    } catch { setError('保存できませんでした。ブラウザーの空き容量を確認して、もう一度お試しください。'); }
+    } catch { setError('記録を保存できませんでした。選んだ内容はこの画面に残っています。もう一度お試しください。'); }
     finally { setSaving(false); }
   };
 
   return <section className="frs" aria-label="人物の記録">
-    <p className="frs-preview-note">プレビュー · 選んだファイルはこのブラウザーに保存されます</p>
+    {store === previewStore && <p className="frs-preview-note">プレビュー · 選んだファイルはこのブラウザーに保存されます</p>}
     {draft ? <form className="frs-editor" onSubmit={save}>
-      <button className="frs-back" type="button" disabled={saving} onClick={() => {
+      <button className="frs-back" type="button" disabled={saving || openingCorrection} onClick={() => {
         if (draft.mode === 'individual' && !window.confirm('保存していない残りのファイルを取りやめて、記録へ戻りますか？')) return;
         setDraft(null);
         setError('');
@@ -175,9 +223,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       {draft.mode === 'add' ? <ul className="frs-draft-media" aria-label="選んだ写真・動画">
         {draft.records.slice(0,6).map(record => <li key={record.id} className="frs-media"><RecordMedia record={record}/></li>)}
         {draft.records.length > 6 && <li className="frs-more-media">ほか{draft.records.length - 6}件</li>}
-      </ul> : <div className="frs-media frs-full"><RecordMedia key={draft.record.id} record={draft.record} full/></div>}
-      {draft.record?.kind === 'photo' && draft.record.file && <button className="frs-secondary" type="button"
-        onClick={() => setCorrectionOpen(true)}><Crop size={17} aria-hidden="true"/>トリミング・補正</button>}
+      </ul> : <div className="frs-media frs-full"><RecordMedia key={draft.record.id} record={draft.record} loadMedia={store.loadMedia} full/></div>}
+      {draft.record?.kind === 'photo' && (draft.record.file || store.loadOriginal) && <button className="frs-secondary" type="button"
+        disabled={saving || openingCorrection} onClick={openCorrection}><Crop size={17} aria-hidden="true"/>トリミング・補正</button>}
       <RelatedPeoplePicker key={draft.record?.id || 'batch'} center={person} people={people}
         relations={relations} groups={groups} compact={draft.mode !== 'add'}
         selected={draft.personIds} disabled={saving} onChange={personIds => setDraft(current => ({ ...current, personIds }))}/>
@@ -198,15 +246,15 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       {!draft.personIds.length && <p className="frs-help">関連する人物を1人以上選んでください。</p>}
       {error && <p className="fp-error" role="alert">{error}</p>}
       <div className="frs-save-actions">
-        <button className="frs-primary" type="submit" disabled={saving || !draft.personIds.length}>
+        <button className="frs-primary" type="submit" disabled={saving || openingCorrection || !draft.personIds.length}>
           {saving ? '保存しています…' : draft.mode === 'add' ? `${draft.records.length}件をそのまま保存`
             : draft.mode === 'individual' ? draft.index + 1 < draft.records.length ? '保存して次へ' : '保存して完了' : '変更を保存する'}
         </button>
         {draft.mode === 'add' && <button className="frs-secondary" type="button" disabled={!draft.personIds.length || saving}
           onClick={beginIndividual}>1件ずつ整える</button>}
       </div>
-      <PhotoCorrectionFlow open={correctionOpen} initialFile={draft.record?.file} lightMode awaitCompletion
-        title="記録の写真を調整" onClose={() => setCorrectionOpen(false)}
+      <PhotoCorrectionFlow open={Boolean(correctionFile)} initialFile={correctionFile} lightMode awaitCompletion
+        title="記録の写真を調整" onClose={() => setCorrectionFile(null)}
         onComplete={file => { validateFamilyMediaFiles([file]); changeDetails({adjustedFile:file}); }}/>
     </form> : <>
       <div className="frs-toolbar">
@@ -223,7 +271,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         {records.map((record, index) => <li key={record.id}>
           <button type="button" className="frs-tile" onClick={() => edit(record)} disabled={!stored}
             aria-label={record.title ? `${record.title}を編集` : `未整理の${record.kind === 'video' ? '動画' : '写真'} ${index + 1}を編集`}>
-            <span className="frs-media"><RecordMedia record={record}/></span>
+            <span className="frs-media"><RecordMedia record={record} loadMedia={store.loadMedia}/></span>
             <span className="frs-caption">
               {(record.title || record.memo) && <strong>{record.title || record.memo}</strong>}
               {record.year ? <small>{dateLabel(record)}</small> : !record.title && !record.memo && <small>未整理</small>}
