@@ -108,8 +108,8 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
   const spousePairs = new Set();
   relations.forEach(row => {
     if (row.relation_type === 'parent_child') {
-      if (!parentsByChild.has(row.person_b_id)) parentsByChild.set(row.person_b_id, new Set());
-      parentsByChild.get(row.person_b_id).add(row.person_a_id);
+      if (!parentsByChild.has(row.person_b_id)) parentsByChild.set(row.person_b_id, new Map());
+      parentsByChild.get(row.person_b_id).set(row.person_a_id,row);
     } else if (row.relation_type === 'spouse') {
       spousePairs.add([row.person_a_id,row.person_b_id].sort().join(':'));
     }
@@ -117,18 +117,28 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
   const decisionByKey = new Map(decisions.map(row =>
     [`${row.kind}:${row.person_a_id}:${row.person_b_id}`,row.status]));
   const suggestions = new Map();
-  const add = (kind,a,b,childId,anchorParentId = null) => {
+  // The last of the two links is the input that made this question possible.
+  const triggeringInput = (first,second) => {
+    const firstTime = first.created_at || '';
+    const secondTime = second.created_at || '';
+    if (firstTime !== secondTime) return firstTime > secondTime ? first.id : second.id;
+    return String(first.id) > String(second.id) ? first.id : second.id;
+  };
+  const add = (kind,a,b,childId,sourceRelationId,anchorParentId = null) => {
     if (!byId.has(a) || !byId.has(b) || a === b) return;
     const key = `${kind}:${a}:${b}`;
     if (suggestions.has(key)) return;
     suggestions.set(key, { key,kind,person_a_id:a,person_b_id:b,child_id:childId,
-      anchor_parent_id:anchorParentId,
+      anchor_parent_id:anchorParentId,source_relation_id:sourceRelationId,
       status:decisionByKey.get(key) || null,personA:byId.get(a),personB:byId.get(b) });
   };
   parentsByChild.forEach((parents,childId) => {
-    const list = [...parents].sort();
+    const list = [...parents.keys()].sort();
     for (let i=0;i<list.length;i++) for (let j=i+1;j<list.length;j++) {
-      if (!spousePairs.has(`${list[i]}:${list[j]}`)) add('shared_child_spouse',list[i],list[j],childId);
+      if (!spousePairs.has(`${list[i]}:${list[j]}`)) {
+        const a=list[i], b=list[j];
+        add('shared_child_spouse',a,b,childId,triggeringInput(parents.get(a),parents.get(b)));
+      }
     }
   });
   const spouses = relations.filter(row => row.relation_type === 'spouse')
@@ -137,11 +147,22 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
     for (const [parent,other] of [[row.person_a_id,row.person_b_id],[row.person_b_id,row.person_a_id]]) {
       parentsByChild.forEach((parents,childId) => {
         if (parents.size >= 2 || !parents.has(parent) || parents.has(other) || childId === other) return;
-        add('spouse_child_parent',other,childId,childId,parent);
+        add('spouse_child_parent',other,childId,childId,triggeringInput(row,parents.get(parent)),parent);
       });
     }
   });
   return [...suggestions.values()].filter(item => item.status !== 'declined' && item.status !== 'accepted');
+}
+
+export function authoredFamilyRelationSuggestions(suggestions, relationIds) {
+  const inputIds = new Set(relationIds);
+  return suggestions.filter(item => item.source_relation_id && inputIds.has(item.source_relation_id));
+}
+
+export function familyRelationPrompt(suggestions, promptPersonId) {
+  if (!promptPersonId) return null;
+  return suggestions.find(item => !item.status &&
+    [item.person_a_id,item.person_b_id,item.child_id,item.anchor_parent_id].includes(promptPersonId)) || null;
 }
 
 export function nextMatchingRelationSuggestion(suggestions, answered, answer) {

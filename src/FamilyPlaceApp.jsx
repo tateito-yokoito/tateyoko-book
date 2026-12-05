@@ -25,11 +25,11 @@ import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
 import FamilyTree from './FamilyTree.jsx';
 import FamilyInvitation, { FamilyInvitationAcceptance } from './FamilyInvitation.jsx';
 import FamilyRelationshipEditor, { SpouseRelationshipField } from './FamilyRelationshipEditor.jsx';
-import { familyRelationSuggestions, treeNeighbors } from './lib/familyTreeModel.js';
+import { authoredFamilyRelationSuggestions, familyRelationSuggestions, treeNeighbors } from './lib/familyTreeModel.js';
 import PortraitCropEditor from './PortraitCropEditor.jsx';
 import {
   ensureFamilyPlace, familyPlacePeople, familyPlacePublishedBooks, familyPlaceVisibleBookProjects, addFamilyPlacePerson, updateFamilyPlacePerson,
-  familyPlaceRelations, familyRelationDecisions, saveFamilyRelationDecision,
+  familyPlaceRelations, familyRelationDecisions, readOwnFamilyRelationInputs, saveFamilyRelationDecision,
   saveFamilyPlaceRelation, updateFamilyPlaceSpouseEndReason, saveFamilyPlaceSharedParents, removeFamilyPlaceRelation,
   personNameParts, uploadFamilyPlacePortrait, downloadFamilyPlacePortrait, familyPlacePortraitUrl,
   familyPlaceFacts, saveFamilyPlaceFact, familyPlaceTimeline, familyPlaceStories, familyPlaceBookStories,
@@ -123,6 +123,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [people, setPeople] = useState([]);
   const [relations, setRelations] = useState([]);
   const [relationDecisions, setRelationDecisions] = useState([]);
+  const [ownRelationInputs, setOwnRelationInputs] = useState(null);
   const [promptAfterChange, setPromptAfterChange] = useState(null);
   const [treeCenterId, setTreeCenterId] = useState(null);
   const treeViewRef = useRef((() => {
@@ -224,7 +225,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
   const addingFamily = screen === 'add-person';
   const editingProfile = screen === 'profile' || addingFamily;
-  const relationshipSuggestions = familyRelationSuggestions(people,relations,relationDecisions);
+  const relationCandidates = familyRelationSuggestions(people,relations,relationDecisions);
+  const relationshipSuggestions = publicDemo ? relationCandidates
+    : canManageFamily && ownRelationInputs?.userId === user?.id && ownRelationInputs?.familyId === familyId
+      ? authoredFamilyRelationSuggestions(relationCandidates,ownRelationInputs.ids) : [];
 
   useLayoutEffect(() => {
     if (screen === 'tree' && restoreTreeScrollRef.current) {
@@ -308,12 +312,15 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       const {error} = await dataClient.rpc('ensure_initial_family_group',{input_family:id});
       if (error) throw error;
     }
-    const [persons, links, nextRelations, nextDecisions] = await Promise.all([
+    const [persons, links, nextRelations, relationReview] = await Promise.all([
       familyPlacePeople(dataClient, id),
       dataClient.from('user_person_links').select('person_id')
         .eq('user_id', currentUser.id).eq('role', 'self'),
       familyPlaceRelations(dataClient, id),
-      familyRelationDecisions(dataClient, id),
+      (publicDemo || !selected || selected.can_manage) ? Promise.all([
+        familyRelationDecisions(dataClient,id),
+        publicDemo ? [] : readOwnFamilyRelationInputs(dataClient,id)
+      ]).catch(() => [[],[]]) : [[],[]],
     ]);
     if (links.error) throw links.error;
     const portraits = await Promise.all(persons.map(async item => {
@@ -328,7 +335,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setFamilyId(id);
     setPeople(persons.map((item, index) => ({ ...item, portrait_url: portraits[index] })));
     setRelations(nextRelations);
+    const [nextDecisions,nextOwnInputs] = relationReview;
     setRelationDecisions(nextDecisions);
+    setOwnRelationInputs({userId:currentUser.id,familyId:id,ids:nextOwnInputs});
     setSelfId(links.data?.find(link => persons.some(item => item.id === link.person_id))?.person_id || null);
     if (!publicDemo && new URLSearchParams(window.location.search).get('return_trial') === '1'
       && links.data?.some(link => persons.some(item => item.id === link.person_id))) {
@@ -796,6 +805,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     finally { setBusy(false); }
   };
   const answerRelationshipSuggestion = async (suggestion, answer) => {
+    setPromptAfterChange(null);
+    if (!relationshipSuggestions.some(item => item.key === suggestion.key)) return false;
     setBusy(true); setError('');
     try {
       if (answer === 'yes') {
@@ -810,10 +821,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           answer === 'no' ? 'declined' : 'later');
       }
       await loadHome(user);
-      setPromptAfterChange(null);
       return true;
-    } catch (cause) {
-      setError(cause.message || '関係の確認を保存できませんでした');
+    } catch {
+      setError('家族関係の確認を保存できませんでした。家系図から関係を開き、再度お試しください。');
       return false;
     } finally { setBusy(false); }
   };

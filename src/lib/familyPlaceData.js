@@ -128,10 +128,16 @@ export async function updateFamilyPlacePerson(client, personId, fields,
 
 export async function familyPlaceRelations(client, familyId) {
   const { data, error } = await client.from('family_person_relations')
-    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason')
+    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason,created_at')
     .eq('family_id', familyId).order('created_at');
   if (error) throw error;
   return data || [];
+}
+
+export async function readOwnFamilyRelationInputs(client, familyId) {
+  const {data,error} = await client.rpc('read_own_family_relation_inputs',{input_family:familyId});
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
 }
 
 export async function familyRelationDecisions(client, familyId) {
