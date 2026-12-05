@@ -21499,7 +21499,8 @@ export function PhotoCorrectionFlow({
   onClose,
   onComplete,
   onSkipFailedPhoto,
-  awaitCompletion = false
+  awaitCompletion = false,
+  portalTarget = null
 }) {
   const libraryInputRef = useRef(null);
   const cameraInputRef = useRef(null);
@@ -21560,6 +21561,16 @@ export function PhotoCorrectionFlow({
       document.documentElement.style.overflow = previousHtmlOverflow;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !portalTarget) return;
+    const cancel = event => {
+      event.preventDefault();
+      if (!scanPreview?.processing) closeFlow();
+    };
+    portalTarget.addEventListener('cancel', cancel);
+    return () => portalTarget.removeEventListener('cancel', cancel);
+  }, [open, portalTarget, scanPreview, onClose]);
 
   const handleSourceSelect = async (files, inputRef) => {
     const originalFile = Array.from(files || []).find(file =>
@@ -22075,7 +22086,7 @@ export function PhotoCorrectionFlow({
         </div>
       )}
     </>
-  ), document.body);
+  ), portalTarget || document.body);
 }
 
 

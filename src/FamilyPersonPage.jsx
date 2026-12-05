@@ -6,7 +6,7 @@ import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Network, Plus, UserRo
 import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import FamilyDemoRing from './FamilyDemoRing.jsx';
-import { FamilyEventPhotoEditor, FamilyTimelineGallery, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
+import { FamilyEventPhotoEditor, FamilyTimelineGallery, FamilyTimelineThumbnails, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
 import { timelinePhotosForEvent } from './lib/familyTimelinePhotos.js';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
@@ -256,6 +256,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           <time>{item.year ? `${item.year}年${item.month ? item.month+'月' : ''}${item.day ? item.day+'日' : ''}` : '時期未登録'}
             {item.time && ` ${item.time}`}</time>
           <strong>{item.label}</strong>{onEditFact && !item.profileEvent && <button className="fp-event-photo-action" onClick={()=>onEditFact(item.id)}>編集</button>}{item.detail && <p>{item.detail}</p>}
+          {item.photos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient} photos={item.photos}/>}
           {item.photos.length > 0 && <details className="fp-event-gallery-details" onToggle={event => {
             const open = event.currentTarget.open;
             setExpandedPhotoEvents(previous => ({ ...previous, [item.id]: open }));
