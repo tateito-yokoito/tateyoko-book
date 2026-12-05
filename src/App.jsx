@@ -17342,9 +17342,7 @@ export function Scene_BookBuilder({
   const [includeGiftPackage, setIncludeGiftPackage] = useState(
     !commerceV2Project && Boolean(project?.gift_package_purchased)
   );
-  const [orderQuote, setOrderQuote] = useState(null);
-  const [orderQuoteStatus, setOrderQuoteStatus] = useState("idle");
-  const [orderQuoteError, setOrderQuoteError] = useState("");
+  const [orderQuoteResult, setOrderQuoteResult] = useState(null);
   const [orderDiscountDraft, setOrderDiscountDraft] = useState("");
   const [orderDiscountCode, setOrderDiscountCode] = useState("");
   const [orderDiscountExpanded, setOrderDiscountExpanded] = useState(false);
@@ -17381,6 +17379,18 @@ export function Scene_BookBuilder({
   const [loadedWorkProjectId, setLoadedWorkProjectId] = useState(null);
   const [workLoadAttempt, setWorkLoadAttempt] = useState(0);
   const completedBook = Boolean(bookWork?.confirmed_at || orderCompleted || orderCompletedAt);
+  const shouldLoadOrderQuote = !readOnly && mayPay && (onPurchase || commerceV2Project) && bookProjectId && !completedBook;
+  const orderQuoteKey = shouldLoadOrderQuote ? JSON.stringify([
+    bookProjectId, commerceV2Project, standardExtraCopyCount, premiumCopyCount,
+    includeGiftPackage, orderDiscountCode, completionReleaseKey
+  ]) : null;
+  const currentOrderQuote = orderQuoteKey && orderQuoteResult?.key === orderQuoteKey ? orderQuoteResult : null;
+  const orderQuote = currentOrderQuote?.value || null;
+  const orderQuoteError = currentOrderQuote?.error || "";
+  const orderQuoteStatus = orderQuoteError ? "error" : orderQuote ? "ready" : orderQuoteKey ? "loading" : "idle";
+  const quoteAmountLabel = amount => amount == null
+    ? orderQuoteError ? "金額未確認" : "金額を確認中…"
+    : formatYen(amount);
   useEffect(() => {
     if (finishedBookHref && (bookWork?.confirmed_at || orderCompleted)) {
       window.location.replace(finishedBookHref);
@@ -17796,12 +17806,10 @@ export function Scene_BookBuilder({
   ]);
 
   useEffect(() => {
-    if (readOnly || !mayPay || (!onPurchase && !commerceV2Project) || !bookProjectId || bookWork?.confirmed_at) return undefined;
+    if (!orderQuoteKey) return undefined;
     let cancelled = false;
     const loadQuote = async () => {
       try {
-        setOrderQuoteStatus("loading");
-        setOrderQuoteError("");
         const quote = commerceV2Project
           ? await (async () => {
             const { data, error } = await supabaseClient.functions.invoke("create-commerce-v2-additional-checkout", {
@@ -17826,22 +17834,15 @@ export function Scene_BookBuilder({
             premiumCopyCount,
             includeGiftPackage
           });
-        if (!cancelled) {
-          setOrderQuote(quote);
-          setOrderQuoteStatus("ready");
-        }
+        if (!cancelled) setOrderQuoteResult({key:orderQuoteKey,value:quote});
       } catch (error) {
-        if (!cancelled) {
-          setOrderQuote(null);
-          setOrderQuoteStatus("error");
-          setOrderQuoteError(error?.message || "金額を確認できませんでした。");
-        }
+        if (!cancelled) setOrderQuoteResult({key:orderQuoteKey,error:error?.message || "金額を確認できませんでした。"});
       }
     };
     loadQuote();
     return () => { cancelled = true; };
-  }, [readOnly, mayPay, onPurchase, commerceV2Project, bookProjectId, bookWork?.confirmed_at,
-    orderDiscountCode, standardExtraCopyCount, premiumCopyCount, includeGiftPackage, completionReleaseKey]);
+  }, [supabaseClient, orderQuoteKey, bookProjectId, commerceV2Project, orderDiscountCode,
+    standardExtraCopyCount, premiumCopyCount, includeGiftPackage]);
 
   const baseBookPurchased = commerceV2Project ||
     (orderQuote?.base_already_purchased ?? hasFullProjectAccess(project));
@@ -18786,7 +18787,7 @@ export function Scene_BookBuilder({
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[0.66rem] text-white/38">
                   <span>{commerceV2Project ? `追加 ${standardExtraCopyCount}冊` : `合計 ${1 + standardExtraCopyCount}冊（基本の1冊を含む）`}</span>
-                  <span>{formatYen(orderQuote?.standard_reprint_catalog_amount || 0)}</span>
+                  <span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : orderQuote?.standard_reprint_catalog_amount)}</span>
                 </div>
               </div>
 
@@ -18810,7 +18811,7 @@ export function Scene_BookBuilder({
                   </select>
                 </div>
                 <div className="mt-3 text-right text-[0.66rem] text-white/78">
-                  {formatYen(orderQuote?.premium_catalog_amount || premiumCopyCount * (commerceV2Project ? 35000 : 30000))}
+                  {quoteAmountLabel(premiumCopyCount === 0 ? 0 : orderQuote?.premium_catalog_amount)}
                 </div>
               </div>
 
@@ -19006,8 +19007,8 @@ export function Scene_BookBuilder({
                     ? "プレミアム冊子1冊を含む" : "スタンダード冊子1冊を含む"}</p></div>
                   <p className="text-[0.7rem] text-white/78">{baseBookPurchased ? "お支払い済み" : "49,800円"}</p>
                 </div>
-                {standardExtraCopyCount > 0 && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>縦糸横糸ブック-スタンダード冊子 増刷{standardExtraCopyCount}冊</span><span>{formatYen(orderQuote?.standard_reprint_catalog_amount || 0)}</span></div>}
-                {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">縦糸横糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">{premiumCoverStyle === "cloth" ? "布張りハードカバー" : "プリントハードカバー"}</p></div><span className="text-[0.7rem] text-white/78">{formatYen(orderQuote?.premium_catalog_amount ?? premiumCopyCount * (commerceV2Project ? 35000 : 30000))}</span></div>}
+                {standardExtraCopyCount > 0 && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>縦糸横糸ブック-スタンダード冊子 増刷{standardExtraCopyCount}冊</span><span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : orderQuote?.standard_reprint_catalog_amount)}</span></div>}
+                {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">縦糸横糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">{premiumCoverStyle === "cloth" ? "布張りハードカバー" : "プリントハードカバー"}</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(orderQuote?.premium_catalog_amount)}</span></div>}
                 {!commerceV2Project && includeGiftPackage && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>ギフトパッケージ</span><span className="text-white/78">3,000円</span></div>}
               </div>
 
@@ -19263,6 +19264,7 @@ export function Scene1_MyPage({
   onPhotoRetry,
   onPhotoRemove,
   onSavedPhotoRemove,
+  onSavedMediaRetry,
   onPhotoFinish,
   photoFinishing = false,
   beforePhotoFinish,
@@ -19318,13 +19320,19 @@ export function Scene1_MyPage({
   useEffect(()=>{setVoiceOptions(false);},[question.user_question_id]);
   return (
     <QuestionAnswerSurface question={question} userName={userName} storyProgress={storyProgress}
-      audio={savedAnswer && !savedAnswer.unavailable ? savedAnswer.audio : undefined}
+      audio={savedAnswer && !savedAnswer.unavailable && !savedAnswer.loading ? savedAnswer.audio : undefined}
       questionNavigation={questionNavigation && { ...questionNavigation, disabled:questionNavigation.disabled || Boolean(answerId && privacySavingId===answerId) }}
       reviewingAnswer={Boolean(savedAnswer && !savedAnswer.unavailable)}
-      compactHint={savedAnswer && (body.length>100 || savedAnswer.audio.length>0 || savedAnswer.photos.length>0)} onBack={onBack} brightAnswer={brightAnswer} skyOverride={skyOverride} footer={footer} sectionLabel={sectionLabel}
+      compactHint={savedAnswer && (savedAnswer.loading || body.length>100 || savedAnswer.audio.length>0 || savedAnswer.photos.length>0)} onBack={onBack} brightAnswer={brightAnswer} skyOverride={skyOverride} footer={footer} sectionLabel={sectionLabel}
       photos={brightAnswer && !savedAnswer && <AnswerPhotoStrip photos={photos}
         onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')} onRemove={onPhotoRemove} />}>
-      {savedAnswer ? <div className="recording-control-dock recording-control-dock--start recording-control-dock--choice">
+      {savedAnswer?.loading && !savedAnswer.unavailable
+        ? <p className="question-guidance-line" role="status">語りと添付を読み込んでいます…</p>
+        : savedAnswer ? <div className="recording-control-dock recording-control-dock--start recording-control-dock--choice">
+        {savedAnswer.error && <div className="answer-photo-recovery" role="alert">
+          <p>一部の添付を読み込めませんでした。</p>
+          {onSavedMediaRetry && <button type="button" onClick={onSavedMediaRetry}>添付をもう一度読み込む</button>}
+        </div>}
         {savedAnswer.unavailable && <p role="status">回答済みです。このアカウントで表示できる語りはありません。</p>}
         {!savedAnswer.unavailable && <BookAnswerContent key={question.user_question_id} editing={editingSaved} showFullBody={expandSavedBody} bodyEditor={draftBodyEditor} onPhotoRemove={onSavedPhotoRemove} body={body} photos={savedAnswer.photos}/>}
         {!editingSaved && (recordingControls || <>

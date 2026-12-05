@@ -96,7 +96,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const treeReturnKey = treePreview ? 'tateyoko.familyTreePreview.return.v1'
     : publicDemo ? 'tateyoko.publicDemo.familyTreeReturn.v1'
     : 'tateyoko.familyTreeReturn.v1';
-  const [user, setUser] = useState(() => publicDemo ? publicDemoUser : null);
+  const [user, setUser] = useState(() => publicDemo ? publicDemoUser : undefined);
   const [demoLoginOpen, setDemoLoginOpen] = useState(false);
   const [accessState, setAccessState] = useState('checking');
   const [verifiedUserId, setVerifiedUserId] = useState(null);
@@ -185,6 +185,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [accountBookStarted, setAccountBookStarted] = useState(null);
   const [projectsStatus, setProjectsStatus] = useState('loading');
   const [booksStatus, setBooksStatus] = useState('loading');
+  const [loadedPersonScope, setLoadedPersonScope] = useState(null);
+  const [failedPersonScope, setFailedPersonScope] = useState(null);
+  const [personLoadAttempt, retryPersonLoad] = useState(0);
   const [checkoutProjectId, setCheckoutProjectId] = useState(null);
   const [consultationProjectId, setConsultationProjectId] = useState(null);
   const [productionProjectId, setProductionProjectId] = useState(null);
@@ -221,6 +224,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return params.get('tab') === 'books' ? params.get('publication') : null;
   })());
   const person = people.find(item => item.id === selectedId) || null;
+  const personAccountScope = JSON.stringify([user?.id, familyId]);
+  const personScope = selectedId ? JSON.stringify([personAccountScope, selectedId]) : null;
+  const currentPersonScope = useRef(personScope);
+  useLayoutEffect(() => { currentPersonScope.current = personScope; }, [personScope]);
   const facts = factData?.personId === selectedId ? factData.items : [];
   const timelinePhotoScope = user && selectedId ? `${user.id}:${selectedId}` : null;
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
@@ -391,8 +398,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   }, [dataClient, familyId, groupPreview, homePreview, people, publicDemo, screen, selfId, user?.id]);
 
   const loadPerson = useCallback(async personId => {
+    const scope = JSON.stringify([personAccountScope, personId]);
+    if (currentPersonScope.current !== scope) return;
     const epoch = ++personLoadEpoch.current;
+    const isCurrent = () => epoch === personLoadEpoch.current && currentPersonScope.current === scope;
+    setLoadedPersonScope(previous => previous === scope ? previous : null);
     setBooksStatus('loading');
+    setProjectsStatus('loading');
     const [nextFacts, nextStories, bookResult, projectResult] = await Promise.all([
       familyPlaceFacts(dataClient, personId),
       familyPlaceStories(dataClient, personId),
@@ -414,7 +426,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       familyPlaceVisibleBookProjects(dataClient, personId)
         .then(data => ({ data })).catch(error => ({ error })),
     ]);
-    if (epoch !== personLoadEpoch.current) return;
+    if (!isCurrent()) return;
     setFacts({ personId, items: nextFacts });
     setStories(nextStories);
     setMemories(publicDemo ? demo.memories(personId) : []);
@@ -435,7 +447,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         return { ...project, productionPhase,
           mayReprint:Boolean(!context?.error && context?.data?.may_pay_for_book && context.data.purchased_edition_v2) };
       }));
-      if (epoch !== personLoadEpoch.current) return;
+      if (!isCurrent()) return;
       setVisibleBookProjects(projects);
       let nextBookStories = [];
       try {
@@ -443,28 +455,34 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           projectResult.data, nextStories, bookResult.data || []);
       } catch (error) {
         console.warn('BOOKの語りを読み込めませんでした', error);
-        if (epoch === personLoadEpoch.current) {
+        if (isCurrent()) {
           setBookStories([]);
           setProjectsStatus('error');
+          setLoadedPersonScope(scope);
         }
         return;
       }
-      if (epoch !== personLoadEpoch.current) return;
+      if (!isCurrent()) return;
       setBookStories(nextBookStories);
       setProjectsStatus('ready');
     }
-  }, [publicDemo,dataClient,demo,treePreview]);
+    setLoadedPersonScope(scope);
+  }, [publicDemo,dataClient,demo,treePreview,personAccountScope]);
   useEffect(() => {
     if (publicDemo) return undefined;
     let live = true;
+    let sessionChanged = false;
     dataClient.auth.getSession().then(({ data }) => {
-      if (live) setUser(data.session?.user || null);
-    }).catch(() => {});
+      if (live && !sessionChanged) setUser(data?.session?.user || null);
+    }).catch(() => {
+      if (live && !sessionChanged) setUser(null);
+    });
     const { data } = dataClient.auth.onAuthStateChange((_event, session) => {
+      sessionChanged = true;
       if (live) setUser(session?.user || null);
     });
     return () => { live = false; data.subscription.unsubscribe(); };
-  }, [publicDemo]);
+  }, [publicDemo,dataClient]);
   useEffect(() => {
     if (publicDemo || !user?.id) { setAccountBookStarted(null); return undefined; }
     let live = true;
@@ -517,8 +535,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   }, [user?.id, loadHome, publicDemo, showingInviteSetup, acceptingInvite, shelfProjectId]);
   useEffect(() => {
     if (!selectedId) return;
-    loadPerson(selectedId).catch(cause => setError(cause.message || '人物を開けませんでした'));
-  }, [selectedId, loadPerson]);
+    let active = true;
+    setFailedPersonScope(null);
+    loadPerson(selectedId).catch(() => {
+      if (active) setFailedPersonScope(personScope);
+    });
+    return () => { active = false; };
+  }, [selectedId, personScope, loadPerson, personLoadAttempt]);
   useEffect(() => {
     const returnParams = new URLSearchParams(window.location.search);
     const id = shelfReturnPerson.current || (returnParams.get('tab') === 'books'
@@ -668,7 +691,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setProfileReturnToTree(false);
     setPersonEntry(entry);
     setError(''); setReprintNotice(''); setSelectedId(id); setActiveTab('ring');
-    setPublishedBooks([]); setVisibleBookProjects([]); setBookStories([]); setBooksStatus('loading'); setProjectsStatus('loading'); setScreen('person');
+    if (id !== selectedId) setLoadedPersonScope(null);
+    setScreen('person');
   };
   const openFreeTrial = publicDemo ? null : id => window.location.assign(trialPersonUrl(id));
   const openBookIntroduction = (entry = 'home') => {
@@ -1373,6 +1397,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     }
   };
 
+  if (user === undefined) return <BookLoading message="ログイン状態を確認しています…"/>;
   if (!user) return <div className="fp-auth book-user-light">{demoLoginOpen
     ? <FamilyPlaceDemoLogin client={dataClient} onBack={() => setDemoLoginOpen(false)}
         onAuthenticated={setUser}/>
@@ -1699,7 +1724,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
 
       </>}
     </main>}
-    {screen === 'person' && person && <FamilyPersonPage onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={stories} bookStories={bookStories}
+    {screen === 'person' && person && (loadedPersonScope !== personScope || failedPersonScope === personScope) &&
+      <BookLoading message={failedPersonScope === personScope ? '人物ページを読み込めませんでした。' : '人物ページを読み込んでいます…'}
+        onRetry={failedPersonScope === personScope ? () => retryPersonLoad(attempt => attempt + 1) : undefined}
+        onBack={personEntry === 'tree' ? returnToTree : goHome}/>}
+    {screen === 'person' && person && loadedPersonScope === personScope && failedPersonScope !== personScope && <FamilyPersonPage key={person.id} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={stories} bookStories={bookStories}
       ringStories={[
         ...stories.filter(row => Boolean(row.body || row.transcript_raw || row.media_count)).map(row => ({
           source:'free', id:row.id, theme:CHILDHOOD_TRIAL_QUESTIONS.some(q => q.id === row.question_key) ? '幼い頃' : '無料3問', question:row.question_text,

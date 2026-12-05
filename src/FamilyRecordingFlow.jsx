@@ -163,21 +163,33 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   const existing = !continuation && question.answered
     ? workspace.answers?.filter(answer => answer.question_id === question.id && (!reviewAnswerId || answer.id===reviewAnswerId))
     : null;
-  const [resolvedMedia,setResolvedMedia]=useState({photos:[],audio:[]});
+  const savedMediaItems=useMemo(()=>(workspace.answers || [])
+    .filter(a=>a.question_id===question.id && (!reviewAnswerId || a.id===reviewAnswerId))
+    .flatMap(a=>a.media || []).filter(m=>['audio','photo'].includes(m.kind)),
+  [workspace.answers,question.id,reviewAnswerId]);
+  const [resolvedMedia,setResolvedMedia]=useState(null);
+  const [mediaAttempt,retryMedia]=useState(0);
+  const currentMedia=resolvedMedia?.items===savedMediaItems && resolvedMedia?.attempt===mediaAttempt
+    ? resolvedMedia : null;
+  const mediaLoading=Boolean(api && !savedMedia && savedMediaItems.length && !currentMedia);
   useEffect(()=>{
-    if (!api || savedMedia) return;
+    if (!api || savedMedia || !savedMediaItems.length) return;
     let active=true;
-    const items=(workspace.answers || []).filter(a=>a.question_id===question.id && (!reviewAnswerId || a.id===reviewAnswerId))
-      .flatMap(a=>a.media || []).filter(m=>['audio','photo'].includes(m.kind));
-    Promise.all(items.map(async m=>({...m,url:await api.mediaUrl(m.kind,m.path)})))
-      .then(rows=>{if(active)setResolvedMedia({photos:rows.filter(m=>m.kind==='photo'),audio:rows.filter(m=>m.kind==='audio')});})
-      .catch(()=>{if(active)setError('添付ファイルを読み込めませんでした。');});
+    Promise.allSettled(savedMediaItems.map(async m=>({...m,url:await api.mediaUrl(m.kind,m.path)})))
+      .then(results=>{
+        if (!active) return;
+        const rows=results.flatMap(result=>result.status==='fulfilled' ? [result.value] : []);
+        setResolvedMedia({items:savedMediaItems,attempt:mediaAttempt,photos:rows.filter(m=>m.kind==='photo'),
+          audio:rows.filter(m=>m.kind==='audio'),error:rows.length!==savedMediaItems.length});
+      });
     return ()=>{active=false;};
-  },[api,savedMedia,workspace.answers,question.id,reviewAnswerId]);
+  },[api,savedMedia,savedMediaItems,mediaAttempt]);
   const savedAnswerId = existing?.length === 1 ? existing[0].id : null;
   const savedReview = !continuation && question.answered ? {
     answer: { id:savedAnswerId, transcript_edited: (existing || []).map(answer => answer.text).filter(Boolean).join('\n\n') },
-    photos: savedMedia?.photos || resolvedMedia.photos, audio: savedMedia?.audio || resolvedMedia.audio,
+    photos: savedMedia?.photos || currentMedia?.photos || [], audio: savedMedia?.audio || currentMedia?.audio || [],
+    loading:phase==='question' && mediaLoading,
+    error:!savedMedia && currentMedia?.error,
     unavailable: !existing?.length,
   } : null;
   const startWriting=async()=>{
@@ -250,7 +262,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
           try{const r=await answerRpc('photo',{});if(r.error)throw r.error;await complete(r.data);}
           catch{setError('写真の回答を確定できませんでした。');}finally{lock.current=false;}
         }}
-        editingSaved={phase==="writing"} savedAnswer={savedReview || (phase==="writing" ? {audio:[],photos} : null)} savedFinishLabel={savedFinishLabel} onSavedAnswerNext={next} recordingControls={recorder} onAppendVoice={existing?.length && (renderVoice || canProduce(workspace)) ? startAppend : undefined}
+        onSavedMediaRetry={()=>retryMedia(attempt=>attempt+1)} editingSaved={phase==="writing"} savedAnswer={savedReview || (phase==="writing" ? {audio:[],photos} : null)} savedFinishLabel={savedFinishLabel} onSavedAnswerNext={next} recordingControls={recorder} onAppendVoice={existing?.length && (renderVoice || canProduce(workspace)) ? startAppend : undefined}
         onNext={()=>{if (!confirmVoiceStart || confirmVoiceStart()) setPhase('recording');}} onWrite={canWrite ? startWriting : undefined} onEndToday={()=>setPhase('end')}/>}
       {phase==='writing' && canWrite && <WrittenAnswerEditor inline inlineBackRef={inlineBackRef} lightMode client={client} userId={userId}
         projectId={workspace.project_id} question={current} answer={writingBase} progressLabel={`${progress.currentIndex+1} / ${progress.total}`}

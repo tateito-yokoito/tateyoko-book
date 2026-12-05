@@ -67,7 +67,7 @@ export default function LineNotificationConnection({ client, initialEnabled, rea
   if (compact) return <section className="book-delivery-channel" aria-label="LINEの受け取り設定">
     <BookDeliveryChannel label="LINE" status={busy ? '確認中' : state === 'active' ? '連携済み' : state==='error' ? '確認できません' : '未連携'}
       ready={state==='active'} enabled={state==='active' && enabled}
-      disabled={busy || (!enabled && !ready)} onToggle={()=>check(enabled ? 'disable' : 'enable')}/>
+      pending={busy} disabled={!enabled && !ready} onToggle={()=>check(enabled ? 'disable' : 'enable')}/>
     <div className="book-delivery-channel-actions">
       {state==='error' ? <button type="button" onClick={()=>check()}>もう一度確認</button>
         : state==='unlinked' ? <button type="button" onClick={connect}>LINEにつなぐ</button>
