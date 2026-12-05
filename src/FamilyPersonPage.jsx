@@ -92,6 +92,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   const resume = producingProject && onResumeBook
     ? () => onResumeBook(producingProject.id) : null;
   const showProductionStatus = person.book_in_production === true && !resume;
+  const familyJoined = person.family_joined === true;
   return <main className={`fp-person-page${ringDetailOpen && activeTab === 'ring' ? ' fp-person-page-detail' : ''}`}>
     <header className="fp-person-topbar">
       <button type="button" onClick={onBack} aria-label={`${backLabel}へ戻る`}><ChevronLeft/><span>{backLabel}</span></button>
@@ -112,11 +113,14 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         {person.notes && <p className="fp-person-bio">{person.notes}</p>}
         {showProductionStatus && <p className="fp-person-dates">BOOK制作中</p>}
       </div>
-      {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="基本情報を見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
+      {(onProfile || familyJoined) && <div className="fp-person-profile-actions">
+        {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="基本情報を見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
+        {familyJoined && <span className="fp-person-participation">参加済み</span>}
+      </div>}
     </section>
     {onMemberRelativeAdded && <FamilyMemberRelative key={person.id} client={supabaseClient} person={person} onAdded={onMemberRelativeAdded}/>}
     {!publicDemo && supabaseClient && !person.profile_read_only && <FamilyPrivateNote key={person.id} client={supabaseClient} personId={person.id}/>}
-    {onInvitePerson && <div className="fp-book-preview-entry">
+    {onInvitePerson && !familyJoined && <div className="fp-book-preview-entry">
       <button type="button" onClick={onInvitePerson}>本人を招待<ChevronRight aria-hidden="true"/></button>
     </div>}
     {booksStatus === 'ready' && books.length > 1 && <div className="fp-book-preview-entry">
