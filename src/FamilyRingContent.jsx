@@ -10,7 +10,7 @@ import './family-ring-preview.css';
 export default function FamilyRingContent({ stories, canEdit = false, onSave, onLock,
   onLoadMedia, onLoadListPhotos, onAddPhoto, onAddVoice, onPolish, onAddStory, onDetailChange,
   questions = [], loading = false, themeLabels = [], renderThemeActions }) {
-  const [openTheme, setOpenTheme] = useState('');
+  const [openTheme, setOpenTheme] = useState(null);
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -38,7 +38,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   const mediaRequest = useRef(0);
   const listPhotoLoader = useRef(onLoadListPhotos);
   listPhotoLoader.current = onLoadListPhotos;
-  const activeTheme = selected ? '' : openTheme === '-' ? '' : openTheme || themes[0] || '';
+  const activeTheme = selected ? null : openTheme;
   const listPhotoRows = stories.filter(story =>
     (story.theme || 'その他の語り') === activeTheme && story.photoCount > 0);
   const listPhotoKey = `${activeTheme}:${listPhotoRows.map(story =>
@@ -195,11 +195,11 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
       <div className="fp-ring-review-heading"><h2>これまでの語り</h2><p>テーマを開いて、語りを読み返す。</p></div>
       {loading && <p className="fp-ring-message" role="status">語りを読み込んでいます。</p>}
       {!loading && !themes.length && <div className="fp-person-story-empty">まだ語りはありません。<br/>声・文章・写真から、好きな方法で始められます。</div>}
-      <div className="fp-ring-themes">{themes.map((theme, index) => {
+      <div className="fp-ring-themes">{themes.map(theme => {
         const rows = stories.filter(story => (story.theme || 'その他の語り') === theme);
-        const opened = openTheme ? openTheme === theme : index === 0;
+        const opened = openTheme === theme;
         return <section className="fp-ring-theme" key={theme}>
-          <button type="button" className="fp-ring-theme-toggle" aria-expanded={opened} onClick={() => setOpenTheme(opened ? '-' : theme)}>
+          <button type="button" className="fp-ring-theme-toggle" aria-expanded={opened} onClick={() => setOpenTheme(opened ? null : theme)}>
             <strong>{theme}<small>（{rows.length}）</small></strong><ChevronDown aria-hidden="true"/>
           </button>
           {opened && <div className="fp-ring-theme-rows">{rows.map(story => <button className="fp-ring-story-row" key={`${story.source}-${story.id}`} type="button" onClick={() => openStory(story)}>
