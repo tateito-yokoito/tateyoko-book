@@ -21,7 +21,7 @@
 @media(min-width:621px){.fp-ring-preview-shell{padding:28px}.fp-ring-preview-banner{max-width:620px;margin:0 auto}.fp-ring-preview-shell .fp-person-page{box-shadow:0 12px 36px #243c2520}}
 
 .fp-ring-theme{box-shadow:none;border-color:#e3e7df;border-radius:12px}
-.fp-ring-story-row strong{font-family:"Noto Serif JP","Yu Mincho",serif;font-weight:550;font-size:15px;line-break:strict;overflow-wrap:anywhere;text-wrap:pretty}
+.fp-ring-story-row strong{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-weight:600;font-size:15px;line-break:strict;overflow-wrap:anywhere;text-wrap:pretty}
 .fp-ring-story-row small{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif;font-size:13px}
 .fp-ring-review-heading h2{font-size:18px;color:#2c4938}
 .fp-ring-detail-top{position:sticky;top:44px;z-index:4;margin:-17px 0 0;padding:2px 0;background:#faf9f5;border-bottom:1px solid #e3e7df}
