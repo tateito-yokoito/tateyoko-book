@@ -14,6 +14,9 @@ import { personLifeCaption, personDateCaption } from './lib/personAge.js';
 import './family-person-page.css';
 
 const hasAnswer = row => Boolean(row.body || row.transcript_raw || row.media_count);
+const timelineEventDate = ({ year, month, day }) => year
+  ? `${year}年${month ? `${month}月${day ? `${day}日` : ''}` : ''}` : '';
+
 const bookDate = value => value ? new Intl.DateTimeFormat('ja-JP', {
   year: 'numeric', month: 'long', timeZone: 'Asia/Tokyo',
 }).format(new Date(value)) : '';
@@ -234,7 +237,10 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {photoEvents.length > 0 && <div className="fp-person-memories">{photoEvents.map(event =>
         <article className="fp-person-memory fp-event-memories" key={event.id}>
-          <strong>{event.label}</strong>
+          <header className="fp-event-memory-heading">
+            <strong>{event.label}</strong>
+            {event.year && <time>{timelineEventDate(event)}</time>}
+          </header>
           <FamilyTimelineGallery client={timelinePhotoClient} photos={event.photos}/>
         </article>)}</div>}
       {memories.length ? <div className="fp-person-memories">{memories.map(item =>
@@ -253,7 +259,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {timeline.length ? <div className="fp-person-timeline">{timeline.map(item =>
         <article key={item.id} className="fp-person-event">
-          <time>{item.year ? `${item.year}年${item.month ? item.month+'月' : ''}${item.day ? item.day+'日' : ''}` : '時期未登録'}
+          <time>{timelineEventDate(item) || '時期未登録'}
             {item.time && ` ${item.time}`}</time>
           <strong>{item.label}</strong>{onEditFact && !item.profileEvent && <button className="fp-event-photo-action" onClick={()=>onEditFact(item.id)}>編集</button>}{item.detail && <p>{item.detail}</p>}
           {item.photos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient} photos={item.photos}/>}
