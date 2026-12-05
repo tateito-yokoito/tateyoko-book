@@ -38,6 +38,8 @@ const IndividualApplication = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' |
   ? React.lazy(() => import('./BankTransferApplicationPreview.jsx')) : null;
 const BookUiReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./BookUiReview.jsx')) : null;
+const FamilyRecordsPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./FamilyRecordsPreview.jsx')) : null;
 const FamilyRingPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./FamilyRingPreview.jsx')) : null;
 const FamilyHomePreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
@@ -118,6 +120,9 @@ function PurchaseHandoffGate({ token }) {
 
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
+  if (FamilyRecordsPreview && params.get('family_records_preview') === '1') {
+    return <React.Suspense fallback={<BookLoading message="記録を準備しています…"/>}><FamilyRecordsPreview/></React.Suspense>;
+  }
   if (FamilyHomePreview && (['small','large'].includes(params.get('family_home_preview')) ||
     ['new','spouse','cousin','solo'].includes(params.get('family_group_preview')))) {
     return <React.Suspense fallback={<p>家族ホームを準備しています…</p>}><FamilyHomePreview/></React.Suspense>;

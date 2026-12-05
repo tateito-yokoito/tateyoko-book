@@ -91,7 +91,7 @@ function EventDateFields({ value, onChange }) {
   </fieldset>;
 }
 
-export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false, homePreview = false, groupPreview = null }) {
+export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false, homePreview = false, groupPreview = null, renderRecords = null }) {
   const dataClient = publicDemo ? demo.client : supabaseClient;
   const isPublicDemoHome = publicDemo && !homePreview && !treePreview;
   const treeReturnKey = treePreview ? 'tateyoko.familyTreePreview.return.v1'
@@ -145,7 +145,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [selectedId, setSelectedId] = useState(null);
   const [personEntry, setPersonEntry] = useState('home');
   const [bookEntry, setBookEntry] = useState('home');
-  const [screen, setScreen] = useState(treePreview || (!homePreview && publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  const [screen, setScreen] = useState(renderRecords ? 'person' : treePreview || (!homePreview && publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && entryParams.get('view') === 'tree') ? 'tree' : ['spouse','cousin'].includes(groupPreview) ? 'family-invitation' : 'home');
   const [managementPerson,setManagementPerson] = useState('');
   const [profile, setProfile] = useState(null);
@@ -206,7 +206,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [recordingError, setRecordingError] = useState('');
   const [photoOpen, setPhotoOpen] = useState(false);
   const [storyQuestion, setStoryQuestion] = useState(null);
-  const [activeTab, setActiveTab] = useState('ring');
+  const [activeTab, setActiveTab] = useState(renderRecords ? 'memories' : 'ring');
   const [trialSavedNotice, setTrialSavedNotice] = useState(false);
   const storyRef = useRef(null);
   const textRef = useRef('');
@@ -350,7 +350,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const [nextDecisions,nextOwnInputs] = relationReview;
     setRelationDecisions(nextDecisions);
     setOwnRelationInputs({userId:currentUser.id,familyId:id,ids:nextOwnInputs});
-    setSelfId(links.data?.find(link => persons.some(item => item.id === link.person_id))?.person_id || null);
+    const linkedPersonId = links.data?.find(link => persons.some(item => item.id === link.person_id))?.person_id || null;
+    setSelfId(linkedPersonId);
+    if (renderRecords) setSelectedId(linkedPersonId);
     if (!publicDemo && new URLSearchParams(window.location.search).get('return_trial') === '1'
       && links.data?.some(link => persons.some(item => item.id === link.person_id))) {
       window.location.replace(guestTrialRingReturnUrl(window.location.search));
@@ -360,7 +362,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       window.history.replaceState(window.history.state, '',
         `/app${window.location.search}${window.location.hash}`);
     }
-  }, [publicDemo,dataClient]);
+  }, [publicDemo,dataClient,renderRecords]);
   useEffect(() => {
     if (!familyId || screen !== 'home') return;
     let active = true;
@@ -694,7 +696,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     personLoadEpoch.current++;
     setProfileReturnToTree(false);
     setPersonEntry(entry);
-    setError(''); setReprintNotice(''); setSelectedId(id); setActiveTab('ring');
+    setError(''); setReprintNotice(''); setSelectedId(id); setActiveTab(renderRecords ? 'memories' : 'ring');
     if (id !== selectedId) setLoadedPersonScope(null);
     setScreen('person');
   };
@@ -1759,7 +1761,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAddRingPhoto={addRingPhoto}
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
-      memories={memories} onAddMemory={publicDemo ? startMemory : null}
+      memories={memories} onAddMemory={publicDemo && !renderRecords ? startMemory : null}
+      recordsContent={activeTab === 'memories' && renderRecords?.({ person, people })} recordsPreview={Boolean(renderRecords)}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       books={publishedBooks} booksStatus={booksStatus} onRetryBooks={() => loadPerson(person.id)}
       publishedPublication={demoPublishedBook} publicDemo={publicDemo} demoPeople={publicDemo ? people : undefined}

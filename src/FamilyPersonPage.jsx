@@ -55,7 +55,7 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
 }
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], booksStatus = 'ready',
-  memories = [], onAddMemory = null,
+  memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
@@ -140,7 +140,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       <button type="button" onClick={() => onOpenBook('person')}>この人の人生を本にする<ChevronRight aria-hidden="true"/></button>
     </div>}
     <div className="fp-person-tabs" role="tablist" aria-label="人物ページ">
-      {[['ring','年輪'],['books','本棚'],['memories','思い出'],['timeline','年表']].map(([key,label]) =>
+      {(recordsPreview ? [['memories','記録'],['timeline','年表'],['ring','年輪'],['books','本棚']]
+        : [['ring','年輪'],['books','本棚'],['memories','思い出'],['timeline','年表']]).map(([key,label]) =>
         <button type="button" key={key} role="tab" aria-selected={activeTab===key}
           onClick={() => { setRingDetailOpen(false); onTabChange(key); }}>{label}</button>)}
     </div>
@@ -233,8 +234,9 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {books.length > 0 && onOpenBook && <a className="fp-person-add-story" href="/contact/">別のBOOK制作を相談する</a>}
     </section>}
     {activeTab === 'memories' && <section className="fp-person-content" role="tabpanel">
-      <h2>写真と思い出</h2>
+      {recordsContent || <h2>写真と思い出</h2>}
       {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
+      {recordsPreview && photoEvents.length > 0 && <h2>年表の添付</h2>}
       {photoEvents.length > 0 && <div className="fp-person-memories">{photoEvents.map(event =>
         <article className="fp-person-memory fp-event-memories" key={event.id}>
           <header className="fp-event-memory-heading">
@@ -250,7 +252,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
             {item.title && <strong>{item.title}</strong>}
             {item.comment && <p>{item.comment}</p>}</div>
         </article>)}</div>
-        : !photoEvents.length && !timelinePhotosError && <div className="fp-person-story-empty">年表に添えた写真や動画を、ここからも見返せます。</div>}
+        : !recordsPreview && !photoEvents.length && !timelinePhotosError && <div className="fp-person-story-empty">年表に添えた写真や動画を、ここからも見返せます。</div>}
       {onAddMemory && <button type="button" className="fp-person-add-story" onClick={onAddMemory}>
         <Plus aria-hidden="true"/>写真と思い出を残す</button>}
     </section>}

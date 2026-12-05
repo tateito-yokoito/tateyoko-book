@@ -18,6 +18,10 @@ export function timelinePhotosForEvent(photos, event) {
 export function validateTimelinePhotos(files, alreadyAttached = 0) {
   if (files.length && alreadyAttached + files.length > TIMELINE_ATTACHMENT_LIMIT)
     throw new Error(timelineAttachmentLimitMessage);
+  validateFamilyMediaFiles(files);
+}
+
+export function validateFamilyMediaFiles(files) {
   if (files.some(file => ![...photoTypes, ...videoTypes].includes(file.type) || !file.size || file.size > timelineMediaMaxBytes))
     throw new Error('JPEG・PNG・WebPの写真、またはMP4・MOV・WebMの動画を1ファイル20 MB以下で選んでください。');
 }
