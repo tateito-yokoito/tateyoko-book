@@ -45,5 +45,7 @@
 .book-delivery-switch[aria-checked="true"] .book-delivery-switch-track:after{transform:translateX(14px)}
 .book-delivery-switch:disabled{opacity:.65}
 .book-delivery-channel-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-height:30px;color:#4b5e52;font-size:13px}
+.book-delivery-contact{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.book-delivery-contact + button{margin-inline-start:6px}
 .book-delivery-channel-actions :is(button,a){min-height:30px;display:inline-flex;align-items:center;color:#315139;font-size:12px;text-decoration:underline;text-underline-offset:3px}
 .book-delivery-channel [role="alert"]{color:#923c34;font-size:13px}
