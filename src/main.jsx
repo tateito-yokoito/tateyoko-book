@@ -152,7 +152,8 @@ function RootScreen() {
     return <main className="min-h-screen p-8">家族の場所は準備中です。</main>;
   }
   const canonicalUrl = canonicalPurchaseUrl(window.location);
-  if (canonicalUrl) return <CanonicalPurchaseRedirect url={canonicalUrl} />;
+  if (canonicalUrl) return <CanonicalPurchaseRedirect url={canonicalUrl}
+    landingEntry={window.location.pathname === '/' && params.get('entry') !== 'purchase'} />;
   const purchaseIntent = params.get('entry') === 'purchase'
     ? readCommercePurchaseIntent(window.localStorage) : null;
 
@@ -234,9 +235,10 @@ function RootScreen() {
   return shouldOpenApplication() ? <App /> : <LandingPage />;
 }
 
-function CanonicalPurchaseRedirect({ url, label = '購入画面を開いています…', bookEntry = false }) {
+function CanonicalPurchaseRedirect({ url, label = '購入画面を開いています…', bookEntry = false, landingEntry = false }) {
   useEffect(() => { window.location.replace(url); }, [url]);
   if (bookEntry) return <BookLoading/>;
+  if (landingEntry) return <main className="hp-initial-redirect" aria-label="サービス紹介ページを開いています"/>;
   return <main className="flex min-h-screen items-center justify-center text-white">{label}</main>;
 }
 
