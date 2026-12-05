@@ -12,6 +12,7 @@ import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists,
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerReview, AnswerSaveStatus } from './AnswerInputUI.jsx';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
 import { guestTrialRingReturnUrl } from './lib/guestTrialApi.js';
+import { readFamilyPlaceHome, rememberFamilyPlaceHome, selectFamilyPlaceHome } from './lib/familyPlaceHome.js';
 import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
 import FamilyHome, { FamilyHomeNav, familyHomeDisplayGroups } from './FamilyHome.jsx';
 import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
@@ -100,6 +101,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [verifiedUserId, setVerifiedUserId] = useState(null);
   const [familyId, setFamilyId] = useState(null);
   const [households, setHouseholds] = useState([]);
+  const [homeChoice, setHomeChoice] = useState(null);
   const entryParams = new URLSearchParams(window.location.search);
   const shelfProjectId = !publicDemo && entryParams.get('book_shelf_project');
   const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
@@ -276,13 +278,29 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     // Scene_Login handles both email OTP and LINE. On an OAuth return the
     // session can exist before Scene_Login mounts, so finish the same profile
     // initialization here without creating a legacy BOOK project.
-    if (!publicDemo) await ensureProfileExists(currentUser);
+    const params = new URLSearchParams(window.location.search);
+    if (!publicDemo) {
+      await ensureProfileExists(currentUser);
+      const returnBook = window.location.pathname === '/login' ? params.get('return_book') : null;
+      if (/^[a-f0-9]{48}$/i.test(returnBook || '')) {
+        window.location.replace('/?book_family=' + encodeURIComponent(returnBook));
+        return;
+      }
+    }
     const { data: groups, error: groupsError } = publicDemo ? { data: [] }
       : await dataClient.rpc('list_family_place_households');
     if (groupsError) throw groupsError;
-    setHouseholds(groups || []);
-    const requested = new URLSearchParams(window.location.search).get('family_group');
-    const selected = groups?.find(group => group.id === requested) || groups?.[0];
+    const available = groups || [];
+    setHouseholds(available);
+    const requested = params.get('family_group');
+    const selected = publicDemo ? null
+      : selectFamilyPlaceHome(available, requested, readFamilyPlaceHome(currentUser.id));
+    if (!publicDemo && !selected && (requested || available.length)) {
+      setFamilyId(null);
+      setHomeChoice({ userId: currentUser.id, households: available, unavailable: Boolean(requested) });
+      return;
+    }
+    setHomeChoice(null);
     const id = selected?.id || await ensureFamilyPlace(dataClient, currentUser,
       currentUser.user_metadata?.display_name
         ? `${currentUser.user_metadata.display_name}さんの家族` : null);
@@ -306,6 +324,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       if (url) portraitUrlsRef.current.set(path, url);
       return url;
     }));
+    if (!publicDemo && (requested || !selected)) rememberFamilyPlaceHome(currentUser.id, id);
     setFamilyId(id);
     setPeople(persons.map((item, index) => ({ ...item, portrait_url: portraits[index] })));
     setRelations(nextRelations);
@@ -317,10 +336,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       return;
     }
     if (!publicDemo && window.location.pathname === '/login') {
-      const returnBook = new URLSearchParams(window.location.search).get('return_book');
-      if (/^[a-f0-9]{48}$/i.test(returnBook || ''))
-        window.location.replace(`/?book_family=${encodeURIComponent(returnBook)}`);
-      else window.history.replaceState(window.history.state, '',
+      window.history.replaceState(window.history.state, '',
         `/app${window.location.search}${window.location.hash}`);
     }
   }, [publicDemo,dataClient]);
@@ -450,6 +466,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   }, [publicDemo, user?.id]);
   useEffect(() => {
     if (showingInviteSetup || acceptingInvite || shelfProjectId) return;
+    setHomeChoice(null);
     if (!user) {
       setVerifiedUserId(null);
       setFamilyId(null);
@@ -1392,6 +1409,17 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {error && <p role="alert">{error}</p>}</main>;
   if (!publicDemo && entryParams.get('family_change')) return <FamilyChangeReview client={dataClient}
     id={entryParams.get('family_change')} userId={user.id}/>;
+  if (homeChoice?.userId === user.id) return <main className="fp-app fp-access-message">
+    <h1>表示する家族</h1>
+    {homeChoice.unavailable && <p role="status">指定された家系図をこのアカウントでは開けません。</p>}
+    {homeChoice.households.map(household => {
+      const destination = new URL(window.location.href);
+      destination.searchParams.set('family_group', household.id);
+      return <button key={household.id} type="button" className="fp-outline"
+        onClick={() => window.location.assign(destination.href)}>{household.name}</button>;
+    })}
+    <button type="button" onClick={() => dataClient.auth.signOut()}>別のアカウントで開く</button>
+  </main>;
   if (!familyId) return <main className="fp-app"><p>家族の場所を準備しています…</p>{error && <p role="alert">{error}</p>}</main>;
   if (!selfId && screen === 'onboarding') return <main className="fp-app fp-onboarding"><section className="fp-section">
     <h1>あなたのことを教えてください</h1>
