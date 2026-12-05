@@ -14,5 +14,6 @@
   "bookProductionJsAsset": "assets/FamilyProductionEntry-DbMrQTGh.js",
   "bookProductionJsSha256": "a9c946f5ed6bcc50eaeb0ce02b94d69cee8919faef7cd12c713277e0a4325732",
   "supabaseMigrationVersion": "20261205071232",
+  "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "verifyPhoneNumberVersion": 49
 }
