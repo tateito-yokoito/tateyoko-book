@@ -1,5 +1,5 @@
 import BookParticipantRoles from './BookParticipantRoles.jsx';
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPolishedStoryVariants, joinStoryPassages } from "./lib/storyParagraphs.js";
 import { paidConversationIndex, paidOnboardingApplies, paidOnboardingCheckpoint, resolvePaidOnboardingScene } from './lib/paidOnboarding.js';
 import { getThemeResumeContext } from './lib/themeResumeContext.js';
@@ -8,7 +8,7 @@ import { clearOnboardingNotificationDraft, clearOnboardingPreferenceDraft, clear
 import BookAnswerContent, {BookAnswerAudio} from './BookAnswerContent.jsx';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
 import BookChapterEnd from './BookChapterEnd.jsx';
-import {bookChapter,nextInChapter,previousInChapter,withChapterPositions} from './lib/bookChapter.js';
+import {adjacentBookQuestions,bookChapter,nextInChapter,withChapterPositions} from './lib/bookChapter.js';
 import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
@@ -50,7 +50,7 @@ import { AnswerBodyEditor, AnswerEntryChoices, AnswerPrivacyControl, AnswerPhoto
 import { saveBookAnswerWithPrivacy } from './lib/bookAnswerPrivacy.js';
 import { BookAnswerPhotoDraft } from './lib/bookAnswerPhotoDraft.js';
 import { draftStorageKey } from './lib/answerTextDraft.js';
-import QuestionFlowTopBar from "./QuestionFlowTopBar.jsx";
+import QuestionFlowTopBar, { BookQuestionFlow } from "./QuestionFlowTopBar.jsx";
 import { nextThemeQuestion } from "./lib/nextThemeQuestion.js";
 import { getFirstMainStoryIndex, firstMainStoryTransitionState } from "./lib/firstMainStoryQuestion.js";
 import { deleteAnswerRecordingDraft, listAnswerRecordingDrafts, saveAnswerRecordingDraft } from './lib/answerRecordingDraft.js';
@@ -3230,6 +3230,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const bookPhotoDraftRef = useRef(null);
   const carriedPhotoDraftRef=useRef(null);
   const recordingExitGuardRef = useRef(null);
+  const inlineBookWritingBackRef = useRef(null);
   const bookHeaderGuards = useBookHeaderGuards();
   const pendingVoiceNavigation = useRef(null);
   const [user, setUser] = useState(null);
@@ -7791,8 +7792,8 @@ onComplete={handleRecordComplete}
       setScene('carried_answer');
     } catch (error) { alert(error.message || '語りを開けませんでした。'); }
   };
-  const stepBookQuestion = async direction => {
-    const nextIndex = progress.currentIndex + direction;
+  const stepBookQuestion = async (direction, targetIndex = progress.currentIndex + direction) => {
+    const nextIndex = targetIndex;
     const next = questionsDB[nextIndex];
     if (!next || next.onboarding_group !== currentQ.onboarding_group ||
       (Number(currentQ.theme_order) > 0 && next.theme_order !== currentQ.theme_order)) {
@@ -7975,6 +7976,17 @@ onComplete={handleRecordComplete}
     }
     finishReturningHome();
   };
+  const bookQuestionFlow = showBookHeader && hasFullProjectAccess(foundation?.project);
+  const legacyBookNeighbors = bookQuestionFlow && questionsDB[progress.currentIndex]
+    ? adjacentBookQuestions(questionsDB.map(q => ({ ...q, available:q.is_active !== false && (q.status==='answered' || canWriteStoryQuestion(q)) })), currentQ)
+    : null;
+  const legacyQuestionNavigation = legacyBookNeighbors && !indexEntry && !writingQuestion ? {
+    disabled: bookPhotoSaveState === 'saving' || bookPhotoFinishing,
+    onPrevious: legacyBookNeighbors.previous && (()=>void stepBookQuestion(-1,
+      questionsDB.findIndex(q=>q.user_question_id===legacyBookNeighbors.previous.user_question_id))),
+    onNext: legacyBookNeighbors.next && (()=>void stepBookQuestion(1,
+      questionsDB.findIndex(q=>q.user_question_id===legacyBookNeighbors.next.user_question_id))),
+  } : null;
   const returnFromBookHeader = () => {
     if (bookHeaderHome) {
       const destination = showSupportedStoryHeader
@@ -7996,6 +8008,7 @@ onComplete={handleRecordComplete}
 
   return (
     <BookHeaderGuards.Provider value={showBookHeader ? bookHeaderGuards.register : null}>
+    <BookQuestionFlow.Provider value={bookQuestionFlow}>
     <div className={`app-container app-container--book-light ${scene === "family_invite_received" ? "app-container--family-invitation" : ""} ${TRIAL_CONVERSION_ENABLED && scene === "trial_complete" ? "app-container--trial-conversion" : ""} ${["onboarding_preferences", "notification_setup", "sharing_setup"].includes(scene) ? "app-container--desktop-setup" : ""} ${showBookHeader ? "app-container--supported-story" : ""}`}>
       <PersistentStorySkyBackdrop active={QUESTION_BACKGROUND === "sky" && (scene === 1 || scene === 3)} />
       {showBookHeader && <SupporterContextFrame
@@ -9730,7 +9743,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
         <Scene1_MyPage question={carriedReview.question} userName={user?.name}
           editingSaved={Boolean(writingQuestion)} lightMode sectionLabel="幼い頃" savedAnswer={carriedReview.review}
           storyProgress={{ currentIndex:Math.max(0, CHILDHOOD_TRIAL_QUESTIONS.findIndex(q => q.id === carriedReview.question.question_id)), total:3 }}
-          onBack={() => setScene(carriedReview.returnScene)}
+          onBack={writingQuestion && bookQuestionFlow ? ()=>inlineBookWritingBackRef.current?.() : ()=>setScene(carriedReview.returnScene)}
           savedExtraActions={<SavedAnswerPrivacyControl key={carriedReview.review.answer.id} client={supabaseClient}
             projectId={bookProjectId} answerId={carriedReview.review.answer.id}/>}
           savedFinishLabel="幼い頃に戻る" onSavedAnswerNext={() => setScene(carriedReview.returnScene)}
@@ -9742,7 +9755,10 @@ if (getProjectRoleInviteTokenFromUrl()) {
             carriedReview.review.audio.map(asset => asset.storage_path), carriedReview.returnScene)} />
       )}
       {scene === 1 && (currentQ.status==='answered' && bookSavedAnswerReview?.questionId!==currentQ.user_question_id ?
-        <section aria-live="polite" className="answer-light p-6"><button onClick={returnToHome}>← 戻る</button><p>{reviewError || '語りを読み込んでいます…'}</p>
+        <section aria-live="polite" className="answer-light p-6">
+          {bookQuestionFlow ? <QuestionFlowTopBar theme={recordingSectionLabel(currentQ)} position={currentQ.chapterPosition}
+            questionNavigation={legacyQuestionNavigation} onBack={indexEntry ? leaveIndexedQuestion : undefined}/>
+            : <button onClick={returnToHome}>← 戻る</button>}<p>{reviewError || '語りを読み込んでいます…'}</p>
           {reviewError && <button onClick={()=>setReviewAttempt(value=>value+1)}>もう一度読み込む</button>}</section> :
         <Scene1_MyPage
           progress={progress}
@@ -9750,7 +9766,8 @@ if (getProjectRoleInviteTokenFromUrl()) {
           question={currentQ}
           lightMode={hasFullProjectAccess(foundation?.project) || currentQ?.onboarding_group === 'trial_experience'}
           userName={user?.name || "あなた"}
-          onBack={() => indexEntry ? leaveIndexedQuestion() : bookPhotoEnabled && progress.currentIndex > 0
+          questionNavigation={legacyQuestionNavigation}
+          onBack={bookQuestionFlow && writingQuestion ? ()=>inlineBookWritingBackRef.current?.() : () => indexEntry ? leaveIndexedQuestion() : bookPhotoEnabled && progress.currentIndex > 0
             ? void stepBookQuestion(-1)
             : setScene(!isFormalOnboardingQuestion(currentQ) && !bookendKindForQuestion(currentQ) && resolvedThemeResumeContext ? "theme_resume" : 0)}
           editingSaved={Boolean(writingQuestion)}
@@ -9802,6 +9819,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
         } : addBookAnswerPhoto} />
       {writingQuestion && user?.id && foundation?.project?.id && (
         <WrittenAnswerEditor inline={scene==='carried_answer' || scene===1}
+          inlineBackRef={bookQuestionFlow ? inlineBookWritingBackRef : undefined}
           userId={user.id}
           projectId={foundation.project.id}
           question={writingQuestion}
@@ -9835,7 +9853,8 @@ if (getProjectRoleInviteTokenFromUrl()) {
       {scene === 3.5 && (
 
 <Scene3_5_VoiceCheck
-  questionView={{question:currentQ,userName:user?.name,storyProgress:getMainStoryProgress(questionsDB,progress.currentIndex)}}
+  questionView={{question:currentQ,userName:user?.name,storyProgress:getMainStoryProgress(questionsDB,progress.currentIndex),
+    onBack:bookQuestionFlow ? ()=>setScene(3) : undefined}}
   existingAudio={voiceData.editRecordingMode==='append' && bookSavedAnswerReview?.questionId===currentQ.user_question_id ? bookSavedAnswerReview.audio : []}
   data={voiceData}
   photos={bookAnswerPhotos}
@@ -10150,6 +10169,7 @@ onRetry={() => {
         }}
       />
     </div>
+    </BookQuestionFlow.Provider>
     </BookHeaderGuards.Provider>
   );
 }
@@ -16916,7 +16936,6 @@ function supportedQuestions(rows) {
 }
 
 export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyRows=[],media={},initialId,reviewEntry,onReturnFromReview,onSaved,onBack,onStories,registerExitGuard}) {
-  const previousQuestions = useRef([]);
   const questions = supportedQuestions(questionSet);
   const [id,setId] = useState(() => initialId || nextBookQuestion(questions)?.id || questions.at(-1)?.id);
   const [ended,setEnded]=useState(() => !initialId && !nextBookQuestion(questions));
@@ -16928,7 +16947,7 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   const advance = async (savedBook) => {
     const fresh = savedBook || await onSaved?.();
     const next = nextInChapter(fresh ? supportedQuestions(fresh.questionSet) : questions, question);
-    if (next) {previousQuestions.current.push(id);setFailure('');setId(next.id);}
+    if (next) {setFailure('');setId(next.id);}
     else {setEnded(true);}
   };
   if (!question) return <section><p>次の問いはありません。</p><button onClick={onBack}>制作ホームへ</button></section>;
@@ -16947,9 +16966,10 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
           catch {setFailure('次の章を開けませんでした。もう一度お試しください。');return;}
         }
         if(!later){onBack();return;}
-        previousQuestions.current.push(id);setId(later.id);setEnded(false);
+        setId(later.id);setEnded(false);
       }}/>;
   }
+  const neighbors=adjacentBookQuestions(questions,question,{acrossChapters:true});
   const answer = storyRows.find(row => row.id === (inReview ? reviewEntry.id || question.answer_id : question.answer_id));
   const attachments = (media[answer?.id] || []).filter(asset => asset.url);
   const flowQuestions = listedQuestion ? questions : [...questions, question].sort((a,b) => a.sequence_order - b.sequence_order);
@@ -16962,12 +16982,12 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
     savedFinishLabel={inReview ? bookContentsReturnLabels[reviewEntry.tab] : undefined}
     voiceSaveLabel={inReview ? '保存・戻る' : '保存・次へ'}
     savedMedia={{photos:attachments.filter(a => a.asset_type === 'photo'),audio:attachments.filter(a => a.asset_type === 'audio')}}
-    onBack={() => {
-      if(inReview){onReturnFromReview();return;}
-      const previous = previousQuestions.current.pop() || previousInChapter(questions,question)?.id;
-      if (questions.some(q => q.id === previous)) setId(previous);
-      else onBack();
-    }} onStories={onStories || onBack} onNext={inReview ? onReturnFromReview : advance}
+    onBack={inReview ? onReturnFromReview : onBack}
+    questionNavigation={!inReview ? {
+      onPrevious:neighbors.previous && (()=>setId(neighbors.previous.id)),
+      onNext:neighbors.next && (()=>setId(neighbors.next.id)),
+    } : null}
+    onStories={onStories || onBack} onNext={inReview ? onReturnFromReview : advance}
     onSaved={async (_answerId, {advance:afterVoiceSave}) => {
       const fresh = await onSaved?.();
       if (!afterVoiceSave) return false;
@@ -16976,7 +16996,10 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
       return true;
     }}
     renderVoice={props => <SupportedVoiceCapture {...props} user={user} project={project} nextQuestion={question}
-      questionIndex={flowQuestions.indexOf(question)} total={flowQuestions.length} registerExitGuard={registerExitGuard}/>}
+      questionIndex={flowQuestions.indexOf(question)} total={flowQuestions.length} registerExitGuard={guard=>{
+        props.registerExitGuard?.(guard);
+        registerExitGuard?.(guard);
+      }}/>}
   /></>;
 }
 
@@ -17016,6 +17039,15 @@ function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,on
     if (savingRef.current || phase==='processing') return 'busy';
     return recordingData?.audioBlob ? 'unsaved' : null;
   });
+  useEffect(() => {
+    if (!controlsOnly || phase === 'recording' || !registerExitGuard) return;
+    registerExitGuard(destination => {
+      if (phase === 'processing' || savingRef.current) return;
+      if (recordingData?.audioBlob && !window.confirm('未保存の録音があります。前の画面へ戻りますか？')) return;
+      destination();
+    });
+    return () => registerExitGuard(null);
+  }, [controlsOnly, phase, recordingData, registerExitGuard]);
   const processRecording = async (transcript, duration, audioUrl, audioBlob, details = {}, retryData = null) => {
     const draft = retryData || {
       answerId: crypto.randomUUID(),
@@ -17182,7 +17214,12 @@ function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,on
   if (phase === "review" && nextQuestion) {
     const reviewedText = selectedRecordingStyle === "essay" ? essayText
       : selectedRecordingStyle === "clean" ? recordingData?.transcript : reviewText;
-    return <Scene3_5_VoiceCheck questionView={!controlsOnly ? {question:nextQuestion,userName:project.subject_name,storyProgress:{currentIndex:questionIndex,total},onBack} : undefined} polishText={text=>polishBookText(supabaseClient,project.book_project_id || project.id,nextQuestion,text,true)} {...reviewPhotoProps}
+    const backFromReview = () => {
+      if (savingRef.current) return;
+      if (recordingData?.audioBlob && !window.confirm('未保存の録音があります。前の画面へ戻りますか？')) return;
+      onBack();
+    };
+    return <Scene3_5_VoiceCheck questionView={!controlsOnly ? {question:nextQuestion,userName:project.subject_name,storyProgress:{currentIndex:questionIndex,total},onBack:backFromReview} : undefined} polishText={text=>polishBookText(supabaseClient,project.book_project_id || project.id,nextQuestion,text,true)} {...reviewPhotoProps}
       data={{ ...recordingData,
         editedText: reviewedText || "",
         transcriptClean: recordingData?.transcript || "",
@@ -19131,12 +19168,12 @@ function RecordingQuestionPrompt({ question, compactHint, replacement, audio }) 
   );
 }
 
-function RecordingQuestionHeader({ question, userName, storyProgress, sectionLabel, isFormalOnboarding, onBack, progressOverride }) {
+function RecordingQuestionHeader({ question, userName, storyProgress, sectionLabel, isFormalOnboarding, onBack, progressOverride, questionNavigation }) {
   return (
     <>
       <h1 className="sr-only">{withHonorific(userName)}の物語</h1>
       <QuestionFlowTopBar
-        onBack={onBack}
+        onBack={onBack} questionNavigation={questionNavigation}
         theme={sectionLabel} position={question.chapterPosition}
         progress={progressOverride || (isFormalOnboarding && question.progress_label
           ? String(question.progress_label).replace(/\s*\/\s*/g, "/")
@@ -19170,7 +19207,7 @@ function recordingSectionLabel(question) {
 const questionScrollPositions = new WeakMap();
 
 export function QuestionAnswerSurface({ question, userName, storyProgress, onBack, brightAnswer,
-  skyOverride, photos, children, footer, sectionLabel, compactHint, replacement, audio, reviewingAnswer = false }) {
+  skyOverride, photos, children, footer, sectionLabel, compactHint, replacement, audio, questionNavigation, reviewingAnswer = false }) {
   const contentRef = useRef(null);
   useLayoutEffect(() => {
     if (contentRef.current) contentRef.current.scrollTop = questionScrollPositions.get(question) || 0;
@@ -19183,7 +19220,7 @@ export function QuestionAnswerSurface({ question, userName, storyProgress, onBac
     background={QUESTION_BACKGROUND}>
     <RecordingQuestionHeader question={question} userName={userName} storyProgress={storyProgress}
       sectionLabel={sectionLabel || recordingSectionLabel(question)} isFormalOnboarding={isFormalOnboardingQuestion(question)}
-      onBack={onBack} />
+      onBack={onBack} questionNavigation={questionNavigation} />
     <RecordingQuestionPrompt question={question} compactHint={compactHint} replacement={replacement} audio={audio} />
     <div className="question-paired-actions">
       {photos}
@@ -19241,14 +19278,16 @@ export function Scene1_MyPage({
   draftBodyEditor,
   recordingControls,
   onSavedAnswerNext,
+  questionNavigation,
   onSkip,
   onEndToday
 }) {
   const isOnboardingQuestion = isFormalOnboardingQuestion(question);
+  const bookFlow = useContext(BookQuestionFlow);
   const brightAnswer = lightMode || question?.onboarding_group !== 'trial_experience';
   const footer = !savedAnswer && !isTokenMode() && (
     <div className="question-flow-end-actions mt-5 flex shrink-0 items-center justify-center gap-3 pb-2">
-      {onSkip && (!isOnboardingQuestion || question?.onboarding_group === "starting_motivation") && (
+      {!bookFlow && !questionNavigation && onSkip && (!isOnboardingQuestion || question?.onboarding_group === "starting_motivation") && (
         <button onClick={onSkip}
           className="min-h-[48px] min-w-[120px] px-4 flex items-center justify-center text-white/42 text-[1rem] underline underline-offset-4">
           スキップ
@@ -19275,6 +19314,7 @@ export function Scene1_MyPage({
   return (
     <QuestionAnswerSurface question={question} userName={userName} storyProgress={storyProgress}
       audio={savedAnswer && !savedAnswer.unavailable ? savedAnswer.audio : undefined}
+      questionNavigation={questionNavigation && { ...questionNavigation, disabled:questionNavigation.disabled || Boolean(answerId && privacySavingId===answerId) }}
       reviewingAnswer={Boolean(savedAnswer && !savedAnswer.unavailable)}
       compactHint={savedAnswer && (body.length>100 || savedAnswer.audio.length>0 || savedAnswer.photos.length>0)} onBack={onBack} brightAnswer={brightAnswer} skyOverride={skyOverride} footer={footer} sectionLabel={sectionLabel}
       photos={brightAnswer && !savedAnswer && <AnswerPhotoStrip photos={photos}
@@ -19292,8 +19332,9 @@ export function Scene1_MyPage({
           {writtenReview && !savedAnswer.unavailable && voiceChoices}
           {savedExtraActions}
           {!writtenReview && privacyControl}
-          <button type="button" className="answer-review__finish" disabled={Boolean(answerId && privacySavingId===answerId)}
-            onClick={onSavedAnswerNext}>{savedFinishLabel ?? (writtenReview ? '保存して次へ' : '次の問いへ')}</button>
+          {(!questionNavigation?.onNext || savedFinishLabel || writtenReview) && <button type="button"
+            className="answer-review__finish" disabled={Boolean(answerId && privacySavingId===answerId)}
+            onClick={onSavedAnswerNext}>{savedFinishLabel ?? (writtenReview ? '保存して次へ' : '次の問いへ')}</button>}
           {writtenReview && privacyControl}
         </>)}
       </div> : brightAnswer ? <div className="recording-control-dock recording-control-dock--start recording-control-dock--choice">
@@ -19557,6 +19598,7 @@ export function Scene_Recording({
   onJourneyEvent = () => {},
   onComplete
 }) {
+  const bookFlow = useContext(BookQuestionFlow);
   const [step, setStep] = useState(autoStart ? "checking_mic" : 0);
   const [time, setTime] = useState(0);
   const [countdown, setCountdown] = useState(3);
@@ -20334,7 +20376,7 @@ const controls = <>
   if (controlsOnly) return <div className="answer-light-recorder">
     {controls}
     {step === 0 && preRecordNotice}
-    {step === 0 && onBack && <button type="button" className="recording-back-link" onClick={safeBack}>戻る</button>}
+    {!bookFlow && step === 0 && onBack && <button type="button" className="recording-back-link" onClick={safeBack}>戻る</button>}
   </div>;
   if (pairedQuestion) {
     return <QuestionAnswerSurface question={question} userName={userName} storyProgress={storyProgress}
@@ -20515,7 +20557,8 @@ export function Scene3_5_VoiceCheck({
       finally {setPolishBusy(false);}
     };
     return <Scene1_MyPage {...questionView} lightMode expandSavedBody
-      onBack={working ? undefined : isEditingTranscript ? cancelTranscriptEdit : questionView.onBack}
+      onBack={working ? undefined : comparison ? (data.wholeTextCandidate ? onDiscardWholeCandidate : ()=>setStyleCandidate(null))
+        : isEditingTranscript ? cancelTranscriptEdit : questionView.onBack}
       savedAnswer={{answer:{transcript_edited:reviewBody},photos,audio}}
       draftBodyEditor={isEditingTranscript && <AnswerBodyEditor value={draftTranscript}
         onChange={changeDraft} label="語りの本文" className="book-recording-text-edit"/>}

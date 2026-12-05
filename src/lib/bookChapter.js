@@ -23,6 +23,17 @@ export function previousInChapter(questions,current) {
 }
 
 
+// Browse the available questions in display order without changing their status.
+export function adjacentBookQuestions(questions, current, { acrossChapters = false } = {}) {
+  const ordered = acrossChapters
+    ? questions.filter(q => q.available).sort((left,right) => left.sequence_order - right.sequence_order)
+    : chapterQuestions(questions, current);
+  return {
+    previous: ordered.findLast(q => q.sequence_order < current.sequence_order),
+    next: ordered.find(q => q.sequence_order > current.sequence_order),
+  };
+}
+
 export function withChapterPositions(questions) {
   const counts = new Map();
   return questions.map(question => {

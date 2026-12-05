@@ -5,7 +5,7 @@ import {createFamilyApi, familyInvitationUrl, japaneseMobile, canProduce} from '
 import {familyAuthFeedback} from './lib/familyAuthFeedback.js';
 import './family-connection-test.css';
 import BookChapterEnd from './BookChapterEnd.jsx';
-import {bookChapter,nextInChapter,previousInChapter} from './lib/bookChapter.js';
+import {adjacentBookQuestions,bookChapter,nextInChapter} from './lib/bookChapter.js';
 import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import HomeInstall, {installWasShown} from './home/HomeInstall.jsx';
@@ -46,7 +46,6 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const [together, setTogether] = useState(false), [text, setText] = useState('');
   const [blob, setBlob] = useState(null), [recording, setRecording] = useState(false);
   const [continuation, setContinuation] = useState(null), [playback, setPlayback] = useState(null);
-  const previousQuestions = useRef([]);
   const recorder = useRef(null), stream = useRef(null), uploaded = useRef(null), cooldown = useRef(0);
   const [inviteToken, setInviteToken] = useState(() => {
     const token = new URLSearchParams(location.hash.slice(1)).get('connect');
@@ -74,7 +73,6 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const open = async p => {
     const userId=identity.current;
     const next = await api.workspace(p);if(identity.current!==userId)return;setWorkspace(next);
-    previousQuestions.current=[];
     setQuestion(familyJourney(next).next?.id || '');
     setTogether(false);setInviteUrl('');setIntent(false);
     setBlob(null); uploaded.current = null; setContinuation(null); setPlayback(null); setText('');
@@ -230,7 +228,6 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   };
   const selectRecording=(id,answerId=null)=>{
     if(!workspace?.questions.some(q=>q.id===id && q.available))return;
-    previousQuestions.current=[];
     setQuestion(id);setContinuation(answerId);setScene('record');
   };
   const homeAction=action=>{
@@ -255,7 +252,6 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         setContinuation(null);
         setContentsStory(null);
         setStoryReturn('home');
-        previousQuestions.current=[];
         returnToProductionHome();
       }}>
       {content}
@@ -274,6 +270,14 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setPlayback(null);
   };
   const recordingQuestion=workspace?.questions.find(q=>q.id===question && q.available);
+  const bookNeighbors=recordingQuestion && adjacentBookQuestions(workspace.questions,recordingQuestion,{acrossChapters:true});
+  const openNeighbor=id=>{
+    if(!id || actionLock.current)return;
+    setQuestion(id);
+    setContinuation(null);
+    setContentsStory(null);
+    setTogether(false);
+  };
   const advanceRecording=async(savedWorkspace)=>{
     const actor=identity.current;
     const refreshed=savedWorkspace || await api.workspace(workspace.project_id);
@@ -283,7 +287,6 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     if(next.stage==='inactive'){setScene('inactive');return;}
     const following=nextInChapter(next.pool,recordingQuestion);
     if(!following){setScene('chapterEnd');return;}
-    previousQuestions.current.push(question);
     setQuestion(following.id);setTogether(false);setScene('record');
   };
   const chapterLast=workspace?.questions.find(q=>q.id===question);
@@ -307,7 +310,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
           await api.themeNavigate(workspace.project_id,workspace.theme_navigation,final?'finish':'next');
           await open(workspace.project_id);setScene(final?'stories':'theme');return;
         }
-        if(destination){previousQuestions.current.push(question);setQuestion(destination.id);setScene('record');return;}
+        if(destination){setQuestion(destination.id);setScene('record');return;}
         if(journey.stage==='starting' && producer){await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');return;}
         if(journey.stage==='mainConsent' || workspace.theme_navigation){setScene(journey.stage==='mainConsent'?'mainConsent':'theme');return;}
         returnToProductionHome();
@@ -337,17 +340,15 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       },
       onBack:()=>run(async()=>{
         if(storyReturn!=='home'){returnFromContentsStory();return;}
-        const previous=previousQuestions.current.pop() || previousInChapter(workspace.questions,recordingQuestion)?.id;
-        if(previous && workspace.questions.some(q=>q.id===previous && q.available)){
-          setQuestion(previous);setContinuation(null);return;
-        }
         await open(workspace.project_id);setScene('home');
       }),
+      questionNavigation:storyReturn==='home' && !continuation ? {
+        disabled:busy,
+        onPrevious:bookNeighbors.previous && (()=>openNeighbor(bookNeighbors.previous.id)),
+        onNext:bookNeighbors.next && (()=>openNeighbor(bookNeighbors.next.id)),
+      } : null,
       onStories:()=>run(async()=>{await open(workspace.project_id);setScene('stories');}),
       onNext:storyReturn!=='home' ? returnFromContentsStory : advanceRecording,
-      onSkip:async()=>{await api.skipQuestion(workspace.project_id,question);
-        if(storyReturn!=='home')returnFromContentsStory();
-        else await advanceRecording();},
     }));
   if(session && !inviteToken && !install && producer && ['theme','mainConsent'].includes(scene) && renderTheme) return withSupporterContext(renderTheme({workspace,api,
     notificationLabel:productionDelivery ? undefined : allowProduction ? '' : 'TESTでは通知を送りません',

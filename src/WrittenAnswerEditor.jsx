@@ -15,7 +15,7 @@ const trialStatusLabels = {
 
 export default function WrittenAnswerEditor({ userId, projectId, question,
   answer = null, client, onClose, onSaved, onVoice, onPhoto, photos = [], photoSaveState = 'idle',
-  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, sharedPersistence = null, inline = false }) {
+  onPhotoRetry, progressLabel = '', themeLabel = '', lightMode = false, privacyChoice = null, sharedPersistence = null, inline = false, inlineBackRef }) {
   const initialText = answer?.transcript_edited || answer?.transcript_readable
     || answer?.transcript_clean || answer?.transcript_raw || answer?.snippet || '';
   const sharedKey=sharedPersistence ? `tateyoko:family-written-answer:${userId}:${projectId}:${question.user_question_id}${answer ? ':'+answer.id+':'+(answer.text_revision || 0) : ''}` : null;
@@ -66,7 +66,6 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
   const body = sharedKey ? localBody : snapshot?.state === 'active' ? snapshot.body || '' : '';
   const changed = body !== initialText;
   useBookHeaderGuard(() => busy ? 'busy' : changed ? 'unsaved' : null);
-  if (!userId || !projectId || !question?.sequence_order) return null;
   const light = lightMode || question?.onboarding_group !== 'trial_experience';
   const saveState = sharedKey ? 'device_only' : bookTextSaveState(snapshot);
   const leave = async (destination = onClose) => {
@@ -209,6 +208,18 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
     else setVersions(data || []);
   };
 
+  useLayoutEffect(() => {
+    if (!inlineBackRef) return;
+    inlineBackRef.current = () => {
+      if (busy) return;
+      if (candidate) setCandidate(null);
+      else if (review) setReview(false);
+      else void leave();
+    };
+    return () => { inlineBackRef.current = null; };
+  });
+  if (!userId || !projectId || !question?.sequence_order) return null;
+
   const photoDisabled=busy || photos.length>=STORY_PHOTO_LIMIT || ['loading','saving','failed'].includes(photoSaveState);
   if (inline && !snapshot?.conflict) {
     if (!inlineSlot) return null;
@@ -231,7 +242,7 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
         }}>
         元の文章に戻す
       </button>}
-      <button type="button" disabled={busy} onClick={()=>void leave()} className="min-h-11 underline">戻る</button>
+      {!inlineBackRef && <button type="button" disabled={busy} onClick={()=>void leave()} className="min-h-11 underline">戻る</button>}
       {error && <p role="alert">{error}</p>}
     </div>,inlineSlot);
   }
