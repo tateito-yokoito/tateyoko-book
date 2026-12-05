@@ -330,7 +330,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   ])];
   if (!ids.length) return [];
   const { data: answers, error } = await client.from('answers')
-    .select('id,book_project_id,user_question_id,question_id,sequence_order,transcript_edited,transcript_readable,transcript_clean,access_override,selected_style,text_revision')
+    .select('id,book_project_id,user_question_id,question_id,sequence_order,transcript_edited,transcript_readable,transcript_clean,access_override,answer_personal_only,selected_style,text_revision')
     .eq('subject_person_id', personId).in('book_project_id', ids)
     .order('sequence_order');
   if (error) throw error;
@@ -392,7 +392,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   const questionIds = [...new Set(saved.map(answer => answer.user_question_id).filter(Boolean))];
   const { data: questions, error: questionError } = questionIds.length
     ? await client.from('user_questions')
-      .select('id,question_id,question_text_snapshot,custom_question_text,chapter,status,answered_at,meta_json')
+      .select('id,question_id,question_text_snapshot,custom_question_text,chapter,status,answered_at')
       .in('id', questionIds)
     : { data: [], error: null };
   if (questionError) throw questionError;
@@ -418,6 +418,8 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   if (mirrorError) throw mirrorError;
   const mirroredAnswers = new Set((mirrors || []).map(row => row.answer_id));
   return saved.flatMap(answer => {
+    const visibility = answer.answer_personal_only || answer.access_override === 'private_forever'
+      ? 'private' : 'family';
     if (mirroredAnswers.has(answer.id) && !answer.ring_edition) return [];
     if (answer.ring_edition) return [{
       id:answer.id, book_project_id:answer.book_project_id,
@@ -434,18 +436,17 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
       return [{ id:answer.id, book_project_id:answer.book_project_id,
         question_text:question.content, chapter:question.chapter || 'その他の語り',
         body:answer.transcript_edited || answer.transcript_readable || answer.transcript_clean,
-        visibility:answer.access_override === 'private_forever' ? 'private' : 'family',
+        visibility,
         text_revision:answer.text_revision, selected_style:answer.selected_style,
         sequence_order:answer.sequence_order }];
     }
     const question = byId.get(answer.user_question_id);
-    if (!question || (question.status !== 'answered' && !question.answered_at)
-      || question.meta_json?.include_in_book_body === false
-      || question.meta_json?.include_in_book_body === 'false') return [];
+    // BOOK body inclusion does not control the visibility of saved stories in the family ring.
+    if (!question || (question.status !== 'answered' && !question.answered_at)) return [];
     return [{ id: answer.id, book_project_id: answer.book_project_id,
       question_text: question?.question_text_snapshot || question?.custom_question_text || '人生の語り',
       body: answer.transcript_edited || answer.transcript_readable || answer.transcript_clean,
-      visibility: answer.access_override === 'private_forever' ? 'private' : 'family',
+      visibility,
       chapter: question.chapter || 'その他の語り',
       text_revision: answer.text_revision, selected_style: answer.selected_style,
       sequence_order: answer.sequence_order }];
