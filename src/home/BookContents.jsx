@@ -85,7 +85,7 @@ export default function BookContents({initialTab = "questions",client,projectId,
   },[client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,revision]);
   const groups=new Map();
   for(const q of questions){
-    if(q.is_active===false)continue;
+    if(q.is_active===false || (q.group || q.onboarding_group)==='trial_experience')continue;
     const name=bookChapter(q).label;
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(q);
