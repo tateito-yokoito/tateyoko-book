@@ -29,19 +29,18 @@ export default function FamilyProductionEntry({ client, projectId, returnHref })
       }
       const { data: journey, error: journeyError } = await client.rpc('family_journey',{ p:projectId });
       if (!journeyError && journey?.project_id === projectId && ['subject','supporter'].includes(journey.role)) {
+        const {data:auth,error:authError}=await client.auth.getSession();
+        if (authError) throw authError;
+        const actorId=auth.session?.user.id;
         let supportRole;
         if (journey.role==='supporter') {
           const {data:roles,error:roleError}=await client.rpc('list_supported_story_projects');
           if(roleError)throw roleError;
           const membership=roles?.find(row=>row.book_project_id===projectId);
           supportRole=membership?.support_role;
-          if (project.owner_user_id) {
-            const {data,error}=await client.auth.getSession();
-            if (error) throw error;
-            if (data.session?.user.id===project.owner_user_id) supportRole='facilitator';
-          }
+          if (actorId && actorId===project.owner_user_id) supportRole='facilitator';
         }
-        if (live) setReadyProject({ id:projectId,shelf,legacy:false,supportRole });
+        if (live) setReadyProject({ id:projectId,shelf,legacy:false,supportRole,deliveryAllowed: project.owner_user_id === actorId || supportRole === 'facilitator' });
         return;
       }
       const { data: supported,error } = await client.rpc('list_supported_story_projects');
@@ -60,7 +59,7 @@ export default function FamilyProductionEntry({ client, projectId, returnHref })
     <a href={returnHref || '/app'}>家族アプリへ</a></main>;
   if (readyProject?.id !== projectId) return <p role="status">BOOKの制作状況を確認しています…</p>;
   if (readyProject.legacy) return <App familyManagedBookId={projectId} familyManagedBookHref={readyProject.shelf}/>;
-  return <FamilyConnectionTest client={client} allowProduction familyAppEntry supportRole={readyProject.supportRole} selectedProjectId={projectId} returnDestination="家族アプリ"
+  return <FamilyConnectionTest client={client} allowProduction familyAppEntry supportRole={readyProject.supportRole} deliveryAllowed={readyProject.deliveryAllowed} selectedProjectId={projectId} returnDestination="家族アプリ"
     returnHref={readyProject.shelf} onOwnStory={() => location.assign(readyProject.shelf)}
     renderBook={props => <FamilyBookFlow {...props} client={client} finishedBookHref={readyProject.shelf}/>}
     renderRecording={({key,...props}) => <FamilyRecordingFlow key={key} {...props}/>}

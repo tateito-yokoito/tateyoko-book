@@ -12,6 +12,8 @@ import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import SeasonalMemoryFlow from './SeasonalMemoryFlow.jsx';
+import BookDeliveryChannel from './BookDeliveryChannel.jsx';
+import './book-delivery.css';
 import LineNotificationConnection from './LineNotificationConnection.jsx';
 import SupporterContextFrame, { BookHeaderGuards, useBookHeaderGuard, useBookHeaderGuards } from './SupporterContextFrame.jsx';
 import { canFinalizeBookAsSupportRole, canPayForBookAsSupportRole, supportRoleLabel } from './lib/supportRole.js';
@@ -1349,6 +1351,17 @@ function getNextNotificationOccurrence(preference, now = new Date()) {
     a.daysUntil - b.daysUntil || a.targetMinutes - b.targetMinutes
   ));
   return occurrences[0];
+}
+
+export function formatBookDeliveryDate(preference, emailAvailable, now = new Date()) {
+  if (!preference?.schedules?.length || !(preference.line_enabled ||
+    (emailAvailable && preference.email_enabled !== false) ||
+    (preference.sms_enabled && preference.phone_number && preference.phone_verified_at))) return '';
+  const next = getNextNotificationOccurrence(preference, now);
+  if (!next) return '';
+  const {targetDate,hour,minute} = next;
+  const time = value => String(value).padStart(2,'0');
+  return `${targetDate.getUTCMonth()+1}/${targetDate.getUTCDate()}（${'日月火水木金土'[targetDate.getUTCDay()]}）${time(hour)}:${time(minute)}ごろ`;
 }
 
 function formatNextNotificationLabel(preference, now = new Date(), emailAvailable = true) {
@@ -8072,6 +8085,7 @@ onComplete={handleRecordComplete}
         name={showSupportedStoryHeader ? supportContext.project.subject_name : user?.name}
         role={showSupportedStoryHeader ? supportContext.project.support_role : undefined}
         returnDestination={bookHeaderHome ? '家族アプリ' : 'BOOKホーム'}
+        bookExitConfirmation
         confirmBeforeReturn={scene==='book_builder' || scene==='support_book_builder'}
         checkBeforeReturn={checkBookHeaderReturn}
         onReturn={returnFromBookHeader}
@@ -12503,42 +12517,26 @@ function ThemeMemoryVisual({ theme }) {
   );
 }
 
-function ThemeDeliveryChoices({ theme, notificationLabel, onChangeDelivery, onWait, onContinue }) {
-  const scheduleLabel = String(notificationLabel || "配信日時を確認しています")
-    .replace(/^次の問い[　\s]*/, "");
-
-  return (
-    <section className="mt-5 border-t border-white/[0.08] pt-5" aria-labelledby="theme-delivery-choice-title">
-      <div className="text-center">
-        <p id="theme-delivery-choice-title" className="text-[0.72rem] tracking-[0.16em] text-white/52">
-          次の進み方を選ぶ
-        </p>
-        <p className="mt-1 text-[0.66rem] text-white/30">2つから選べます</p>
-      </div>
-
-      <div className="theme-choice-cards">
-        <div className="theme-choice-card">
-          <button type="button" onClick={onWait} className="btn-quiet flex w-full items-center gap-3 px-4 pb-2 pt-4 text-left">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/25 text-[0.64rem] text-white/54">1</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm text-white/86">ここで終えて、次の問いを待つ</span>
-              <span className="mt-1 block text-[0.68rem] leading-relaxed text-white/42">次の配信予定　{scheduleLabel}</span>
-            </span>
-            <ChevronRight size={15} className="shrink-0 text-white/28" />
-          </button>
-          <button type="button" onClick={onChangeDelivery} className="mb-3 ml-14 text-[0.68rem] text-white/40 underline underline-offset-4">
-            配信日時を変更
-          </button>
-        </div>
-
-        <button type="button" onClick={onContinue} className="theme-choice-card btn-quiet flex w-full items-center gap-3 px-4 py-4 text-left">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/20 text-[0.64rem] text-white/42">2</span>
-          <span className="min-w-0 flex-1 text-sm text-white/68">このまま「{theme?.label || "次のテーマ"}」へ進む</span>
-          <ChevronRight size={15} className="shrink-0 text-white/24" />
+function ThemeDeliveryChoices({ notificationLabel, deliveryStatus, onChangeDelivery, onWait, onContinue }) {
+  const nextDelivery = String(notificationLabel || "").replace(/^次の問い[　\s]*/, "");
+  return <section className="theme-delivery" aria-labelledby="theme-delivery-choice-title">
+    <h3 id="theme-delivery-choice-title">次の進み方を選ぶ</h3>
+    <div className="theme-delivery-options">
+      <button type="button" onClick={onContinue} className="theme-delivery-card theme-delivery-choice">
+        <span className="theme-delivery-number">1</span><span>このまま 次のテーマへ進む</span><ChevronRight size={15} aria-hidden="true"/>
+      </button>
+      <div className="theme-delivery-card">
+        <button type="button" onClick={onWait} className="theme-delivery-choice">
+          <span className="theme-delivery-number">2</span><span>ここで終えて、次の問いを待つ</span><ChevronRight size={15} aria-hidden="true"/>
         </button>
+        <div className="theme-delivery-summary">
+          <span>次回の配信：{deliveryStatus ? (deliveryStatus==='loading' ? '確認中…' : '確認できませんでした')
+            : <strong className={nextDelivery ? undefined : 'theme-delivery-unset'}>{nextDelivery || '未設定'}</strong>}</span>
+          {onChangeDelivery && <button type="button" onClick={onChangeDelivery}><ChevronRight size={14} aria-hidden="true"/>配信設定を見る</button>}
+        </div>
       </div>
-    </section>
-  );
+    </div>
+  </section>;
 }
 
 function ThemeResumeAction({ questionNumber, onResume }) {
@@ -12561,6 +12559,7 @@ function ThemePreview({
   eyebrow,
   reviewNotice,
   notificationLabel,
+  deliveryStatus,
   onChangeDelivery,
   onWait,
   onContinue,
@@ -12595,8 +12594,8 @@ function ThemePreview({
         />
       ) : (
         <ThemeDeliveryChoices
-          theme={theme}
           notificationLabel={notificationLabel}
+          deliveryStatus={deliveryStatus}
           onChangeDelivery={onChangeDelivery}
           onWait={onWait}
           onContinue={onContinue}
@@ -12725,7 +12724,7 @@ function CarriedChildhoodTrialNotice({ theme, carriedTrial, onReview }) {
   </aside>;
 }
 
-export function Scene_ThemeIntro({ theme, isFirstTheme = false, carriedTrial, onReviewCarriedTrial, notificationLabel, onChangeDelivery, onWait, onContinue, onBack }) {
+export function Scene_ThemeIntro({ theme, isFirstTheme = false, carriedTrial, onReviewCarriedTrial, notificationLabel, deliveryStatus, onChangeDelivery, onWait, onContinue, onBack }) {
   if (!theme) return null;
   return (
     <div className="flow-scene-shell fade-enter theme-screen answer-light-page">
@@ -12736,6 +12735,7 @@ export function Scene_ThemeIntro({ theme, isFirstTheme = false, carriedTrial, on
           eyebrow="テーマ"
           reviewNotice={<CarriedChildhoodTrialNotice theme={theme} carriedTrial={carriedTrial} onReview={onReviewCarriedTrial} />}
           notificationLabel={notificationLabel}
+          deliveryStatus={deliveryStatus}
           onChangeDelivery={onChangeDelivery}
           onWait={onWait}
           onContinue={onContinue}
@@ -23324,9 +23324,12 @@ export function Scene_NotificationSetup({
   completeLabel = "次へ",
   showCompleteButton = false,
   adminReadOnly = false,
-  adminPreviewClient = null
+  adminPreviewClient = null,
+  bookDelivery = false,
+  deliveryClient,
+  onBeforeLineOauth
 }) {
-  const supabaseClient = adminPreviewClient || applicationSupabaseClient;
+  const supabaseClient = deliveryClient || adminPreviewClient || applicationSupabaseClient;
   const emailUnavailable = !user?.email;
   const weekdayOptions = [
     "日曜日",
@@ -23350,6 +23353,10 @@ export function Scene_NotificationSetup({
       : [{ localId: "schedule-initial", weekday: 0, hour: 20, minute: 0, sort_order: 1, is_active: true }]
   });
   const [saveState, setSaveState] = useState("idle");
+  const [emailEnabled,setEmailEnabled] = useState(initialPreference?.email_enabled !== false);
+  const [emailSaving,setEmailSaving] = useState(false);
+  const [emailMessage,setEmailMessage] = useState('');
+  const emailVerified = !emailUnavailable && Boolean(user?.email_confirmed_at);
   const [removedSchedule, setRemovedSchedule] = useState(null);
   const [scheduleReadyForLine, setScheduleReadyForLine] = useState(() =>
     initialPreference?.is_active !== false &&
@@ -23381,7 +23388,7 @@ export function Scene_NotificationSetup({
   const preferenceRef = useRef(initialPreference || {});
   const smsEnabledRef = useRef(initialSmsEnabled);
 
-  const publishPreference = (patch, nextSchedules = schedules) => {
+  const publishPreference = (patch, nextSchedules = bookDelivery ? preferenceRef.current.schedules || [] : schedules) => {
     const nextPreference = {
       ...preferenceRef.current,
       ...patch,
@@ -23450,7 +23457,7 @@ export function Scene_NotificationSetup({
           hour: first.hour,
           minute: first.minute,
           timezone: "Asia/Tokyo",
-          email_enabled: true,
+          email_enabled: preferenceRef.current.email_enabled !== false,
           sms_enabled: smsEnabledRef.current,
           delivery_channel: smsEnabledRef.current ? "both" : "email",
           is_active: true,
@@ -23488,7 +23495,7 @@ export function Scene_NotificationSetup({
   useEffect(() => {
     if (initialSaveStartedRef.current) return;
     initialSaveStartedRef.current = true;
-    persistSchedules(schedules);
+    if (!bookDelivery) persistSchedules(schedules);
     return () => {
       if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
       if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
@@ -23553,6 +23560,24 @@ export function Scene_NotificationSetup({
     applySchedules(next);
   };
 
+  const toggleBookEmail = async () => {
+    if (!emailVerified || emailSaving || !scheduleReadyForLine) return;
+    setEmailSaving(true);
+    setEmailMessage('');
+    const enabled = !emailEnabled;
+    try {
+      const {data,error} = await supabaseClient.from('notification_preferences')
+        .update({email_enabled:enabled}).eq('user_id',user.id).select('email_enabled').single();
+      if (error || data?.email_enabled !== enabled) throw error || Error('Email delivery not saved');
+      setEmailEnabled(enabled);
+      publishPreference({email_enabled:enabled},preferenceRef.current.schedules || []);
+    } catch {
+      setEmailMessage('メールの配信設定を変更できませんでした。');
+    } finally {
+      setEmailSaving(false);
+    }
+  };
+
   const saveSmsSetting = async enabled => {
     setPhoneState("saving");
     setPhoneMessage("");
@@ -23577,7 +23602,7 @@ export function Scene_NotificationSetup({
     setSmsEnabled(enabled);
     publishPreference({
       ...(saved || {}),
-      email_enabled: true,
+      email_enabled: saved?.email_enabled ?? preferenceRef.current.email_enabled ?? true,
       sms_enabled: enabled,
       delivery_channel: enabled ? "both" : "email"
     });
@@ -23667,7 +23692,7 @@ export function Scene_NotificationSetup({
     setSmsEnabled(true);
     publishPreference({
       ...saved,
-      email_enabled: true,
+      email_enabled: saved.email_enabled ?? preferenceRef.current.email_enabled ?? true,
       sms_enabled: true,
       delivery_channel: "both"
     });
@@ -23696,14 +23721,14 @@ export function Scene_NotificationSetup({
   };
 
   return (
-    <div className="notification-setup h-full flex flex-col fade-enter px-4 py-8 overflow-y-auto">
+    <div className={`notification-setup h-full flex flex-col fade-enter px-4 py-8 overflow-y-auto${bookDelivery ? " notification-setup--book" : ""}`}>
       {onBack ? (
         <div className="relative flex items-center justify-center h-10 mb-8 shrink-0">
           <button
             type="button"
             onClick={returnAfterSave}
             className="absolute left-0 w-10 h-10 rounded-full border border-white/10 bg-white/[0.04] flex items-center justify-center"
-            aria-label="設定へ戻る"
+            aria-label="戻る"
           >
             <ChevronLeft size={20} className="text-white/55" strokeWidth={1.8} />
           </button>
@@ -23721,7 +23746,7 @@ export function Scene_NotificationSetup({
 
           <p className="text-white/48 text-[1rem] leading-loose">
             {recipientMode === "facilitator"
-              ? "親御さんへの登録や配信はありません"
+              ? bookDelivery ? "このアカウントで受け取ります" : "親御さんへの登録や配信はありません"
               : "テーマに沿って、少しずつ進みます"}
           </p>
           <p className="mt-1 text-white/48 text-[1rem] leading-loose">
@@ -23730,7 +23755,8 @@ export function Scene_NotificationSetup({
         </div>
 
         <div className="notification-setup__schedule space-y-3">
-          <p className="notification-setup__schedule-title text-white/68 text-[1rem] text-narrative">受け取り時間</p>
+          <div className="book-delivery-schedule-title"><p className="notification-setup__schedule-title text-white/68 text-[1rem] text-narrative">受け取り時間</p>
+            {bookDelivery && <span>変更を自動保存します</span>}</div>
           {schedules.map((schedule, index) => (
             <div key={schedule.localId || schedule.id || index} className="glass-card px-4 py-4 flex items-center gap-2">
               <select
@@ -23769,8 +23795,11 @@ export function Scene_NotificationSetup({
         </div>
 
         <div className="notification-setup__schedule-note mt-4 space-y-1 text-center text-[1rem] leading-relaxed text-white/30">
-          <p>時間はあとで変更できます。</p>
-          <p>届くのを待たず、いつでも語れます。</p>
+          {bookDelivery ? <ul>
+            <li>受け取り時間は、<strong>設定</strong>から変更できます。</li>
+            <li><strong>BOOKホーム</strong>からは、配信を待たずに語れます。</li>
+          </ul> : <><p>時間はあとで変更できます。</p>
+            <p>届くのを待たず、いつでも語れます。</p></>}
         </div>
 
         <div className="notification-setup__channels mt-8 pt-7 border-t border-white/[0.08]">
@@ -23778,9 +23807,16 @@ export function Scene_NotificationSetup({
 
           <div className="space-y-3">
             {import.meta.env.VITE_LINE_AUTH_ENABLED === 'true' && !adminReadOnly && !notificationAccess && (
-              <LineNotificationConnection client={supabaseClient} initialEnabled={initialPreference?.line_enabled} ready={scheduleReadyForLine} onChanged={patch => publishPreference(patch)} />
+              <LineNotificationConnection client={supabaseClient} initialEnabled={initialPreference?.line_enabled} ready={scheduleReadyForLine}
+                compact={bookDelivery} onBeforeOauth={onBeforeLineOauth}
+                onChanged={patch => publishPreference(patch,preferenceRef.current.schedules || [])} />
             )}
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-4 flex items-center gap-3">
+            {bookDelivery ? <section className="book-delivery-channel" aria-label="メールの受け取り設定">
+              <BookDeliveryChannel label="メール" status={emailVerified ? '認証済み' : '未認証'} ready={emailVerified}
+                enabled={emailVerified && emailEnabled} disabled={emailSaving || !scheduleReadyForLine} onToggle={toggleBookEmail}/>
+              <div className="book-delivery-channel-actions">{emailVerified ? '登録メールアドレス' : 'メールの認証が必要です'}</div>
+              {emailMessage && <p role="alert">{emailMessage}</p>}
+            </section> : <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-4 flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-white/[0.07] flex items-center justify-center shrink-0">
                 <Mail size={17} className="text-white/62" strokeWidth={1.7} />
               </div>
@@ -23792,10 +23828,16 @@ export function Scene_NotificationSetup({
                 <p className="mt-1 text-white/34 text-[1rem] truncate">{emailUnavailable ? "メール未登録" : user?.email || "登録メールアドレス"}</p>
               </div>
               <span className="text-white/30 text-[1rem]">{emailUnavailable ? "—" : "常に受け取る"}</span>
-            </div>
+            </div>}
 
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-4">
-              <div className="flex items-center gap-3">
+            <div className={bookDelivery ? "book-delivery-channel" : "rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-4"}>
+              {bookDelivery ? <>
+                <BookDeliveryChannel label="SMS" status={verifiedPhone ? '認証済み' : '未認証'} ready={Boolean(verifiedPhone)}
+                  enabled={smsEnabled} disabled={phoneState==='saving' || !scheduleReadyForLine} onToggle={smsEnabled ? disableSms : enableVerifiedSms}/>
+                <div className="book-delivery-channel-actions">
+                  {!phoneSetupOpen && <button type="button" onClick={openPhoneSetup}>{verifiedPhone ? '電話番号を変更' : '電話番号を認証'}</button>}
+                </div>
+              </> : <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-white/[0.07] flex items-center justify-center shrink-0">
                   <Smartphone size={17} className="text-white/62" strokeWidth={1.7} />
                 </div>
@@ -23836,9 +23878,9 @@ export function Scene_NotificationSetup({
                     追加
                   </button>
                 )}
-              </div>
+              </div>}
 
-              {verifiedPhone && !phoneSetupOpen && (
+              {!bookDelivery && verifiedPhone && !phoneSetupOpen && (
                 <button
                   type="button"
                   onClick={openPhoneSetup}
@@ -23934,14 +23976,15 @@ export function Scene_NotificationSetup({
         </div>
 
         <div className="notification-setup__status mt-6 text-center min-h-[70px]">
-          <p className="text-white/40 text-[1rem] leading-loose">
-            {emailUnavailable ? 'メールの登録は不要です。使いやすい方法で受け取れます。' : '登録済みのメールでもお届けします。SMSも追加できます。'}
-          </p>
+          {bookDelivery ? <p>受け取り方法の変更は、同じアカウントで受け取る質問に適用されます。</p>
+            : <p className="text-white/40 text-[1rem] leading-loose">
+              {emailUnavailable ? 'メールの登録は不要です。使いやすい方法で受け取れます。' : '登録済みのメールでもお届けします。SMSも追加できます。'}
+            </p>}
 
           {saveState === "saving" && <p className="mt-3 text-white/28 text-[1rem]">保存しています...</p>}
           {saveState === "saved" && <p className="mt-3 text-white/42 text-[1rem]">✓ 保存しました</p>}
           {saveState === "error" && <button type="button" onClick={() => persistSchedules(schedules)} className="mt-3 text-rose-200/70 text-[1rem] underline underline-offset-4">保存できませんでした。もう一度</button>}
-          {saveState === "idle" && <p className="mt-3 text-white/28 text-[1rem] leading-loose">変更すると自動で保存されます</p>}
+          {!bookDelivery && saveState === "idle" && <p className="mt-3 text-white/28 text-[1rem] leading-loose">変更すると自動で保存されます</p>}
           {removedSchedule && <button type="button" onClick={undoRemove} className="mt-3 ml-4 text-white/48 text-[1rem] underline underline-offset-4">削除を元に戻す</button>}
         </div>
       </div>

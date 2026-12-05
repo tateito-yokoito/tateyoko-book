@@ -1,10 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Scene_HajimariComplete,Scene_ThemeComplete,Scene_ThemeIntro} from './App.jsx';
+import {Scene_HajimariComplete,Scene_ThemeComplete,Scene_ThemeIntro,formatBookDeliveryDate} from './App.jsx';
 import {STORY_THEMES} from './lib/storyThemes.js';
 
 // Existing screens, with persisted Person-scoped navigation instead of local
 // chapter counters. Delivery settings remain a caller-owned existing screen.
-export default function FamilyThemeFlow({api,workspace,notificationLabel,onDeliverySettings,onNavigate}) {
+export default function FamilyThemeFlow({api,workspace,notificationLabel,deliveryPreference,deliveryEmailAvailable,deliveryStatus,onDeliverySettings,onNavigate}) {
   const [current,setCurrent]=useState(workspace),[error,setError]=useState('');
   const lock=useRef(false),live=useRef(true);
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
@@ -27,15 +27,15 @@ export default function FamilyThemeFlow({api,workspace,notificationLabel,onDeliv
   const nav=current.theme_navigation;
   const completed=STORY_THEMES.find(t=>t.order===nav?.order);
   const intro=STORY_THEMES.find(t=>t.order===(nav?.phase==='first_intro'?1:Number(nav?.order)+1));
-  return <div className="fixed inset-0 bg-[#0f172a] text-white overflow-y-auto"><div className="max-w-[600px] mx-auto min-h-[100dvh] p-6">
+  return <div className="fixed inset-0 family-book-theme text-white overflow-y-auto"><div className="mx-auto min-h-[100dvh]">
     {error && <p role="alert" className="text-rose-200 text-sm py-3">{error}</p>}
     {!current.access?.main_started_at && canProduce(current)
       ? <Scene_HajimariComplete onContinue={()=>act('main')}/>
       : nav?.phase==='complete'
         ? <Scene_ThemeComplete completedTheme={completed} hasNextTheme={nav.order<9} onContinue={()=>act('next')} onFinish={()=>act('finish','stories')}/>
         : intro && ['intro','first_intro'].includes(nav?.phase)
-          ? <Scene_ThemeIntro theme={intro} isFirstTheme={nav.phase==='first_intro'} notificationLabel={notificationLabel}
-              onChangeDelivery={()=>act('delivery')} onWait={()=>act('enter','home')} onContinue={()=>act('enter','question')}/>
+          ? <Scene_ThemeIntro theme={intro} isFirstTheme={nav.phase==='first_intro'} notificationLabel={notificationLabel ?? formatBookDeliveryDate(deliveryPreference,deliveryEmailAvailable)} deliveryStatus={deliveryStatus}
+              onChangeDelivery={onDeliverySettings ? ()=>act('delivery') : undefined} onWait={()=>act('enter','home')} onContinue={()=>act('enter','question')}/>
           : <p role="alert">テーマを開けませんでした。ホームからもう一度お試しください。</p>}
   </div></div>;
 }

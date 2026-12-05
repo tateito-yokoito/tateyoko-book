@@ -15,10 +15,12 @@ import {familyApprovedHomeData} from './home/familyApprovedHomeData.js';
 import {configureSkyClient,subscribeDailySky,refreshDailySky} from './home/liveSkies.js';
 import {firstStoryGuideState, finishFirstStoryGuide, firstStoryDestination} from './home/firstStoryGuide.js';
 import VideoStoryFlow from './VideoStoryFlow.jsx';
+import {loadBookDeliveryPreference,rememberBookDeliveryReturn,takeBookDeliveryReturn} from './lib/familyDelivery.js';
+import {takeLineNotificationReturn} from './lib/lineAuth.js';
 import { familyInvitationEntry } from './FamilyInvitation.jsx';
 
 // TEST-only adapter. Do not mount App's legacy Person/Project bootstrap here.
-export default function FamilyConnectionTest({client, onOwnStory, returnDestination, returnHref, familyAppEntry = false, supportRole, selectedProjectId, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
+export default function FamilyConnectionTest({client, onOwnStory, returnDestination, returnHref, familyAppEntry = false, supportRole, deliveryAllowed = false, selectedProjectId, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
   const api = useMemo(() => createFamilyApi(client,{allowProduction}), [client,allowProduction]);
   const [session, setSession] = useState(undefined);
   const [list, setList] = useState([]), [workspace, setWorkspace] = useState(null);
@@ -30,6 +32,8 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const [scene,setScene]=useState(()=>new URLSearchParams(location.search).get('family_scene')==='book'?'book':'home'), [sky,setSky]=useState(null);
   const [install,setInstall]=useState(false), [intent,setIntent]=useState(false);
   const [deliveryReturn,setDeliveryReturn]=useState('settings');
+  const [bookDelivery,setBookDelivery]=useState(null);
+  const [deliveryAttempt,retryDelivery]=useState(0);
   const [guideActive,setGuideActive]=useState(false);
   const [,refreshGuide]=useState(0);
   const [seconds,setSeconds]=useState(0);
@@ -168,6 +172,30 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const journey=workspace? familyJourney(workspace):null;
   const approvedHomeData=workspace?familyApprovedHomeData(workspace,journey):null;
   const producer=canProduce(workspace);
+  const productionDelivery=allowProduction && familyAppEntry && deliveryAllowed;
+  const canOpenDelivery=Boolean(renderDelivery && (productionDelivery || (!allowProduction && workspace?.role==='subject')));
+  const deliveryUserId=session?.user?.id, deliveryProjectId=workspace?.project_id;
+  const scopedDelivery=bookDelivery?.userId===deliveryUserId && bookDelivery?.projectId===deliveryProjectId
+    ? bookDelivery : null;
+  useEffect(()=>{
+    if(!productionDelivery || !deliveryUserId || !deliveryProjectId)return;
+    let live=true;
+    setBookDelivery(null);
+    loadBookDeliveryPreference(client,deliveryUserId,deliveryProjectId)
+      .then(preference=>{if(live)setBookDelivery({userId:deliveryUserId,projectId:deliveryProjectId,preference});})
+      .catch(()=>{if(live)setBookDelivery({userId:deliveryUserId,projectId:deliveryProjectId,error:true});});
+    return ()=>{live=false;};
+  },[client,productionDelivery,deliveryUserId,deliveryProjectId,deliveryAttempt]);
+  useEffect(()=>{
+    if(!productionDelivery || !deliveryUserId || !deliveryProjectId)return;
+    const from=takeBookDeliveryReturn(sessionStorage,deliveryUserId,deliveryProjectId);
+    if(from && takeLineNotificationReturn(sessionStorage)){
+      setDeliveryReturn(from);
+      setInstall(false);
+      setScene('delivery');
+    }
+  },[productionDelivery,deliveryUserId,deliveryProjectId]);
+  const openDelivery=from=>{setDeliveryReturn(from);setScene('delivery');};
   const needsRecordingConsent = workspace?.role === 'supporter' && !producer;
   const loadVideoStories=async()=>{
     if(!workspace?.project_id)return;
@@ -221,7 +249,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       name={workspace.name} role={workspace.role==='supporter' ? supportRole || 'helper' : undefined}
       compactQuestion={scene==='record'} guardNavigation
       returnDestination={scene==='home' ? '家族アプリ' : 'BOOKホーム'}
-      confirmBeforeReturn={Boolean(recording || blob || scene==='book')}
+      confirmBeforeReturn bookExitConfirmation
       returnDisabled={busy}
       onReturn={scene==='home' ? leaveForFamilyApp : () => {
         setContinuation(null);
@@ -322,8 +350,13 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         else await advanceRecording();},
     }));
   if(session && !inviteToken && !install && producer && ['theme','mainConsent'].includes(scene) && renderTheme) return withSupporterContext(renderTheme({workspace,api,
-    notificationLabel:'TESTでは通知を送りません',
-    onDeliverySettings:async fresh=>{if(identity.current!==session.user.id)return;setWorkspace(fresh);setDeliveryReturn('theme');setScene(fresh.role==='subject'?'delivery':'settings');},
+    notificationLabel:productionDelivery ? undefined : allowProduction ? '' : 'TESTでは通知を送りません',
+    deliveryPreference:scopedDelivery?.preference,deliveryEmailAvailable:Boolean(session.user.email),
+    deliveryStatus:productionDelivery && !scopedDelivery ? 'loading' : scopedDelivery?.error ? 'error' : undefined,
+    onDeliverySettings:canOpenDelivery ? fresh=>{
+      if(identity.current!==session.user.id)return;
+      setWorkspace(fresh);openDelivery('theme');
+    } : undefined,
     onNavigate:async(fresh,destination)=>{
       if(identity.current!==session.user.id)return;
       setWorkspace(fresh);setContinuation(null);
@@ -334,8 +367,12 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       else setScene(destination==='question'?'stories':destination);
     },
   }));
-  if(session && !inviteToken && !install && workspace?.role==='subject' && scene==='delivery' && renderDelivery) return renderDelivery({workspace,client,session,
-    onBack:async()=>{const fresh=await open(workspace.project_id);if(fresh)setScene(deliveryReturn);},
+  if(session && workspace && !inviteToken && !install && canOpenDelivery && scene==='delivery') return renderDelivery({
+    workspace,client,session,production:productionDelivery,delivery:scopedDelivery,
+    onRetry:()=>retryDelivery(n=>n+1),
+    onPreferenceSaved:preference=>setBookDelivery({userId:deliveryUserId,projectId:deliveryProjectId,preference}),
+    onBeforeLineOauth:()=>rememberBookDeliveryReturn(sessionStorage,deliveryUserId,deliveryProjectId,deliveryReturn),
+    onBack:()=>{setScene(deliveryReturn);},
   });
   if(session && workspace && scene==='questions') return withSupporterContext(<BookContents initialTab={contentsTab} client={client} projectId={workspace.project_id} questions={workspace.questions} visibleAnswers={workspace.answers}
           canPrepare={producer} onRefresh={async()=>{const fresh=await api.workspace(workspace.project_id);setWorkspace(fresh);}}
@@ -383,6 +420,18 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   if(sharedAccountHome) return <main className="fp-section">
     <h1>家族アプリ</h1><a className="fp-primary" href="/app">家族アプリを開く</a>
   </main>;
+  if (familySupporterSettings) return withSupporterContext(<main className="book-delivery-page book-production-settings">
+    <button type="button" className="book-delivery-back" onClick={returnToProductionHome}>‹ 戻る</button>
+    <h1>設定</h1>
+    <div className="book-production-settings-list">
+      {canOpenDelivery && <button type="button" onClick={()=>openDelivery('settings')}>質問の配信設定 <span aria-hidden="true">›</span></button>}
+      <BookParticipantEntry client={client} projectId={workspace.project_id}/>
+      {workspace.role==='subject' && renderPrivacy && <button type="button" onClick={()=>setScene('privacy')}>語りごとの非公開設定 <span aria-hidden="true">›</span></button>}
+      <button type="button" onClick={()=>setInstall(true)}>ホーム画面への追加方法 <span aria-hidden="true">›</span></button>
+      <button type="button" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button>
+    </div>
+    {message && <p role="status">{message}</p>}
+  </main>);
   return withSupporterContext(<main className={`family-test${home?' family-home':''}`}>
     {familySupporterSettings && <button type="button" className="entry-back family-settings-back"
       disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>← 戻る</button>}
