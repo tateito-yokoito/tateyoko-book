@@ -1762,7 +1762,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
       memories={memories} onAddMemory={publicDemo && !renderRecords ? startMemory : null}
-      recordsContent={activeTab === 'memories' && renderRecords?.({ person, people })} recordsPreview={Boolean(renderRecords)}
+      recordsContent={activeTab === 'memories' && renderRecords?.({ person, people, relations, groups:familyHomeDisplayGroups(homeGroups) })} recordsPreview={Boolean(renderRecords)}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       books={publishedBooks} booksStatus={booksStatus} onRetryBooks={() => loadPerson(person.id)}
       publishedPublication={demoPublishedBook} publicDemo={publicDemo} demoPeople={publicDemo ? people : undefined}
