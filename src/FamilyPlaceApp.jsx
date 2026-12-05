@@ -50,7 +50,8 @@ import PersonNameFields from './PersonNameFields.jsx';
 import { isPersonDeceased } from './lib/personAge.js';
 import {
   editFamilyTimelinePhotoCaption, familyTimelinePhotos, familyTimelinePhotoUsage,
-  removeFamilyTimelinePhoto, saveFamilyTimelinePhoto,
+  removeFamilyTimelinePhoto, saveFamilyTimelinePhoto, timelinePhotosForEvent,
+  TIMELINE_ATTACHMENT_LIMIT_ERROR, timelineAttachmentLimitMessage,
 } from './lib/familyTimelinePhotos.js';
 import { publicFamilyDemo, publicDemoUser } from './lib/familyPlacePublicDemo.js';
 import { publicFamilyDemoHomeGroups } from './lib/familyTreeDemoData.js';
@@ -231,6 +232,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const facts = factData?.personId === selectedId ? factData.items : [];
   const timelinePhotoScope = user && selectedId ? `${user.id}:${selectedId}` : null;
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
+  const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
+  const draftTimelineEvent = factDraft?.id && (timelineEvents.find(item =>
+    item.id === factDraft.id || item.mergedFactIds?.includes(factDraft.id)) || { id:factDraft.id });
   const addingFamily = screen === 'add-person';
   const editingProfile = screen === 'profile' || addingFamily;
   const relationCandidates = familyRelationSuggestions(people,relations,relationDecisions);
@@ -1084,7 +1088,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       factId = await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
       setFactDraft(current => ({ ...current, id:factId }));
       for (const attachment of factDraft.attachments) {
-        await saveFamilyTimelinePhoto(dataClient, user.id, person, { id:factId }, attachment);
+        const photo = await saveFamilyTimelinePhoto(dataClient, user.id, person, { id:factId }, attachment);
+        updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
         remaining--;
         setFactDraft(current => ({ ...current,
           attachments:current.attachments.filter(item => item.id !== attachment.id) }));
@@ -1092,8 +1097,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       await loadPerson(person.id);
       setFactDraft(null);
       if (profileSection === 'facts') setScreen('person');
-    } catch {
-      const message = !factId ? '出来事を保存できませんでした。入力を残したまま再試行できます。'
+    } catch (cause) {
+      const message = cause.code === TIMELINE_ATTACHMENT_LIMIT_ERROR ? timelineAttachmentLimitMessage
+        : !factId ? '出来事を保存できませんでした。入力を残したまま再試行できます。'
         : remaining ? '出来事は保存済みです。残りの添付の保存をもう一度お試しください。'
           : '保存しましたが、年表を更新できませんでした。もう一度お試しください。';
       setFactError(message);
@@ -1762,7 +1768,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onReprintBook={publicDemo ? null : book => { setReprintBook(book); setScreen('book-reprint'); }}
       accountBookStarted={accountBookStarted}
       trialSavedNotice={trialSavedNotice}
-      facts={familyPlaceTimeline(person,facts,currentTimelinePhotos)} questions={personTrialQuestions} activeTab={activeTab}
+      facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
       onSaveTimelinePhoto={canManageFamily && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
@@ -1793,6 +1799,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         <label>補足（任意）<textarea value={factDraft.detail || ''}
           onChange={event => setFactDraft({...factDraft,detail:event.target.value})}/></label>
         <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
+          savedCount={draftTimelineEvent ? timelinePhotosForEvent(currentTimelinePhotos, draftTimelineEvent).length : 0}
           onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>
         {factError && <p className="fp-error" role="alert">{factError}</p>}
         <button className="fp-primary" disabled={busy}>{busy ? '保存中…' : '出来事を保存する'}</button>

@@ -7,6 +7,7 @@ import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import FamilyDemoRing from './FamilyDemoRing.jsx';
 import { FamilyEventPhotoEditor, FamilyTimelineGallery, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
+import { timelinePhotosForEvent } from './lib/familyTimelinePhotos.js';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import { personLifeCaption, personDateCaption } from './lib/personAge.js';
@@ -79,8 +80,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     if (!publishedChapters.has(title)) publishedChapters.set(title, []);
     publishedChapters.get(title).push(item);
   }
-  const timeline = facts.map(event => ({ ...event, photos: timelinePhotos.filter(photo =>
-    photo.profile_event === event.id || photo.fact_id === event.id || event.mergedFactIds?.includes(photo.fact_id)) }));
+  const timeline = facts.map(event => ({ ...event, photos:timelinePhotosForEvent(timelinePhotos, event) }));
   const photoEvents = timeline.filter(event => event.photos.length);
   const photoEvent = timeline.find(event => event.id === photoEventId);
   const { age, status } = personLifeCaption(person);

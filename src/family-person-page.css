@@ -107,3 +107,7 @@
 .fp-timeline-video-open{min-height:44px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
 .fp-timeline-video>a{font-size:11px;line-height:1.4;margin-top:4px}
 .fp-event-photo-edit-row .fp-timeline-video-open{height:68px}
+
+.fp-event-photo-limit{margin:0 0 6px;color:#51675b;font-size:.85rem}
+.fp-event-photo-picker[aria-disabled=true]{opacity:.55;cursor:default}
+.fp-event-photo-picker input:disabled{cursor:default}

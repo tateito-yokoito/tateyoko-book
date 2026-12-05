@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Lock } from 'lucide-react';
 import {
   downloadFamilyTimelinePhoto, timelineAssetType, timelinePhotoAccept, validateTimelinePhotos,
+  TIMELINE_ATTACHMENT_LIMIT, TIMELINE_ATTACHMENT_LIMIT_ERROR, timelineAttachmentLimitMessage,
 } from './lib/familyTimelinePhotos.js';
 
 function TimelinePhotoImage({ client, photo, file = null }) {
@@ -50,21 +51,24 @@ export function timelineMediaSummary(photos, videos) {
   return [photos ? `写真 ${photos}枚` : '', videos ? `動画 ${videos}本` : ''].filter(Boolean).join('・');
 }
 
-export function TimelineAttachmentPicker({ client, queue, onChange, busy }) {
+export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedCount = 0 }) {
   const [error, setError] = useState('');
+  const attachmentCount = savedCount + queue.length;
+  const isFull = attachmentCount >= TIMELINE_ATTACHMENT_LIMIT;
   const select = event => {
     const files = Array.from(event.target.files || []);
     event.target.value = '';
     try {
-      validateTimelinePhotos(files);
+      validateTimelinePhotos(files, attachmentCount);
       onChange([...queue, ...files.map(file => ({ id:crypto.randomUUID(), file, caption:'', asset_type:timelineAssetType(file) }))]);
       setError('');
     } catch (cause) { setError(cause.message); }
   };
   return <div className="fp-timeline-attachment-picker">
     <p className="fp-event-photo-privacy"><Lock aria-hidden="true"/>登録した人だけが見られます</p>
-    <label className="fp-event-photo-picker"><Camera aria-hidden="true"/>写真・動画を選ぶ
-      <input type="file" accept={timelinePhotoAccept} multiple onChange={select} disabled={busy}/>
+    <p className="fp-event-photo-limit">写真・動画 合計 {attachmentCount} / {TIMELINE_ATTACHMENT_LIMIT}件{isFull && '（上限）'}</p>
+    <label className="fp-event-photo-picker" aria-disabled={busy || isFull}><Camera aria-hidden="true"/>写真・動画を選ぶ
+      <input type="file" accept={timelinePhotoAccept} multiple onChange={select} disabled={busy || isFull}/>
     </label>
     {error && <p className="fp-error" role="alert">{error}</p>}
     {queue.length > 0 && <section className="fp-event-photo-edit-list" aria-label="保存前の添付">
@@ -75,7 +79,7 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy }) {
             <input type="text" value={photo.caption} maxLength={240} disabled={busy} onChange={event =>
               onChange(queue.map(item => item.id === photo.id ? { ...item, caption:event.target.value } : item))}/>
           </label>
-          <button type="button" disabled={busy} onClick={() => onChange(queue.filter(item => item.id !== photo.id))}>選択を外す</button>
+          <button type="button" disabled={busy} onClick={() => { setError(''); onChange(queue.filter(item => item.id !== photo.id)); }}>選択を外す</button>
         </div>
       </div>)}
     </section>}
@@ -108,7 +112,10 @@ export function FamilyEventPhotoEditor({ client, event, onSavePhoto, onEditCapti
         await onSavePhoto(event, photo);
         setQueue(previous => previous.filter(item => item.id !== photo.id));
       }
-    } catch { setError('一部の添付を保存できませんでした。画面に残っているファイルはもう一度保存できます。'); }
+    } catch (cause) {
+      setError(cause.code === TIMELINE_ATTACHMENT_LIMIT_ERROR ? timelineAttachmentLimitMessage
+        : '一部の添付を保存できませんでした。画面に残っているファイルはもう一度保存できます。');
+    }
     finally { setBusy(false); }
   };
   const editCaption = async photo => {
@@ -139,7 +146,7 @@ export function FamilyEventPhotoEditor({ client, event, onSavePhoto, onEditCapti
       <button type="button" onClick={close} disabled={busy}>← 戻る</button>
       <h2 id="fp-event-photo-title">{event.label}の写真・動画</h2>
     </header>
-    <TimelineAttachmentPicker client={client} queue={queue} onChange={setQueue} busy={busy}/>
+    <TimelineAttachmentPicker client={client} queue={queue} onChange={setQueue} busy={busy} savedCount={event.photos.length}/>
     {error && <p className="fp-error" role="alert">{error}</p>}
     {queue.length > 0 && <button className="fp-primary" type="button" onClick={save} disabled={busy}>{busy ? '保存中…' : `${queue.length}件の添付を保存する`}</button>}
     {event.photos.length > 0 && <section className="fp-event-photo-edit-list" aria-label="保存した添付">

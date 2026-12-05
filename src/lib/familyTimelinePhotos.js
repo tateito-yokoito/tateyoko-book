@@ -6,7 +6,18 @@ export const timelinePhotoAccept = [...photoTypes, ...videoTypes].join(',');
 const timelineMediaMaxBytes = 20_000_000;
 export const timelineAssetType = file => videoTypes.includes(file.type) ? 'video' : 'photo';
 
-export function validateTimelinePhotos(files) {
+export const TIMELINE_ATTACHMENT_LIMIT = 10;
+export const TIMELINE_ATTACHMENT_LIMIT_ERROR = 'PT409';
+export const timelineAttachmentLimitMessage = '写真・動画は1つの出来事につき、合わせて10件まで添付できます。';
+
+export function timelinePhotosForEvent(photos, event) {
+  return photos.filter(photo => photo.profile_event === event.id || photo.fact_id === event.id
+    || event.mergedFactIds?.includes(photo.fact_id));
+}
+
+export function validateTimelinePhotos(files, alreadyAttached = 0) {
+  if (files.length && alreadyAttached + files.length > TIMELINE_ATTACHMENT_LIMIT)
+    throw new Error(timelineAttachmentLimitMessage);
   if (files.some(file => ![...photoTypes, ...videoTypes].includes(file.type) || !file.size || file.size > timelineMediaMaxBytes))
     throw new Error('JPEG・PNG・WebPの写真、またはMP4・MOV・WebMの動画を1ファイル20 MB以下で選んでください。');
 }
@@ -40,7 +51,14 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
   }
   const updated = await client.from(table).update({ ready: true, caption: photo.caption.trim() })
     .eq('id', photo.id).select('id,fact_id,profile_event,caption,storage_path,asset_type').single();
-  if (updated.error) throw updated.error;
+  if (updated.error) {
+    if (updated.error.code === TIMELINE_ATTACHMENT_LIMIT_ERROR && !existing.data?.ready) {
+      // The database rejected this attachment after the upload. Remove the
+      // temporary file and row so a retry can start cleanly if a slot opens.
+      await removeFamilyTimelinePhoto(client, { id:photo.id, storage_path:storagePath }).catch(() => {});
+    }
+    throw updated.error;
+  }
   return updated.data;
 }
 
