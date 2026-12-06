@@ -3,13 +3,15 @@ import { ChevronLeft } from 'lucide-react';
 import RecordMedia from './FamilyRecordMedia.jsx';
 import './family-record-shelf.css';
 
-export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null }) {
+export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null, onlyRelated = false, ownedOnly = false }) {
   const dialog = useRef(null);
   const title = useId();
   const [records, setRecords] = useState(null);
   const [failed, setFailed] = useState(false);
   const [relatedOnly, setRelatedOnly] = useState(true);
   const [selected, setSelected] = useState([]);
+  const [saving,setSaving]=useState(false);
+  const [saveError,setSaveError]=useState('');
 
   useEffect(() => {
     const element = dialog.current;
@@ -24,20 +26,27 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
     return () => { active = false; };
   }, [store]);
 
-  const visible = records?.filter(record => (!kind || record.kind===kind) && (!relatedOnly || record.personIds.includes(personId)));
+  const visible = records?.filter(record => (!kind || record.kind===kind) && (!ownedOnly || record.canEdit)
+    && (!relatedOnly || record.personIds.includes(personId)));
+  const add=async()=>{
+    setSaving(true);setSaveError('');
+    try { await onAdd(selected.map(id=>records.find(record=>record.id===id))); }
+    catch (error) { setSaveError(error.message || 'この記録を添えられませんでした。'); }
+    finally {setSaving(false);}
+  };
   return <dialog className="fp-event-photo-dialog frs frs-picker" ref={dialog} aria-labelledby={title}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header>
       <button type="button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true"/>戻る</button>
       <h2 id={title}>記録から選ぶ</h2>
     </header>
-    <div className="frs-people-controls" aria-label="表示する記録">
+    {!onlyRelated && <div className="frs-people-controls" aria-label="表示する記録">
       <button type="button" aria-pressed={relatedOnly} onClick={() => setRelatedOnly(true)}>この人物の記録</button>
       <button type="button" aria-pressed={!relatedOnly} onClick={() => setRelatedOnly(false)}>すべての記録</button>
-    </div>
+    </div>}
     {failed ? <p className="fp-error" role="alert">記録を読み込めませんでした。開き直してください。</p>
       : !records ? <p className="frs-help" role="status">記録を読み込んでいます…</p>
-      : !visible.length ? <p className="frs-empty">選べる記録がありません。</p>
+      : !visible.length ? <p className="frs-empty">{ownedOnly ? 'この人物の記録に、ご自身で保存した写真がありません。' : '選べる記録がありません。'}</p>
       : <ul className="frs-grid">
         {visible.map((record,index) => {
           const attached = excludedIds.has(record.id);
@@ -55,9 +64,10 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
           </li>;
         })}
       </ul>}
+    {saveError && <p className="fp-error" role="alert">{saveError}</p>}
     <footer className="frs-picker-actions">
-      <button className="frs-primary" type="button" disabled={!selected.length}
-        onClick={() => onAdd(selected.map(id => records.find(record => record.id === id)))}>
+      <button className="frs-primary" type="button" disabled={!selected.length || saving}
+        onClick={add}>
         {selected.length ? `${selected.length}件を選ぶ` : '添える記録を選んでください'}
       </button>
     </footer>

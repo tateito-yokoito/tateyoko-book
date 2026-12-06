@@ -335,7 +335,12 @@ serve(async (req) => {
         const media = sourcePhotos[index];
         const extension = safeExtension(media.storage_path, ".jpg");
         const destinationPath = `published/${publication.id}/revisions/${revisionId}/${String(itemOrder).padStart(3, "0")}/${media.id}${extension}`;
-        await requireFamilyAssetAccess(serviceClient, PHOTO_BUCKET, media.storage_path, user.id, bookProjectId);
+        const fixedRecord = media.storage_path.startsWith(`book-record-snapshot/${bookProjectId}/`)
+          && (work.snapshot.media || []).some((row: any) =>
+            row.id === media.id && row.answer_id === media.answer_id && row.storage_path === media.storage_path);
+        if (!fixedRecord) {
+          await requireFamilyAssetAccess(serviceClient, PHOTO_BUCKET, media.storage_path, user.id, bookProjectId);
+        }
         await copyOnce(serviceClient, PHOTO_BUCKET, media.storage_path, destinationPath);
 
         copiedPhotos.push({

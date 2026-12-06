@@ -218,6 +218,7 @@ function RootScreen() {
 
   if (params.has("voice")) {
     const publicId = params.get("voice") || "";
+    const shelfPerson=params.get("shelf_person") || "";
     return (
       <PublishedWebBook
         supabaseClient={adminSupabaseClient}
@@ -225,7 +226,9 @@ function RootScreen() {
         returnHref={publicId === SAMPLE_WEB_BOOK_ID
           ? '/demo'
           : /^[a-f0-9]{48}$/i.test(publicId)
-          ? `/?book_family=${encodeURIComponent(publicId)}` : null}
+          ? `/?book_family=${encodeURIComponent(publicId)}`
+          : publicId.startsWith('family-shelf-') && /^[a-f0-9-]{36}$/i.test(shelfPerson)
+          ? `/app?person=${encodeURIComponent(shelfPerson)}&tab=books&family_record_sharing=1` : null}
       />
     );
   }

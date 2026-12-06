@@ -137,6 +137,18 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     } finally { setSaving(false); }
   };
 
+  const removeRecord = async () => {
+    if (saving || draft?.mode!=='edit' || !store.remove) return;
+    if (!window.confirm('この記録をすべての人物ページから削除しますか？ 完成済みBOOKに収録された写真は作品に残ります。')) return;
+    setError('');setSaving(true);
+    try {
+      await store.remove(draft.record.id);
+      setStored(rows=>(rows||[]).filter(row=>row.id!==draft.record.id));
+      setDraft(null);
+      setNotice('記録を削除しました。');
+    } catch {setError('記録を削除できませんでした。もう一度お試しください。');}
+    finally {setSaving(false);}
+  };
   const savePageScope = async () => {
     const broadens = pageDraft.scope==='tree' && pageScope.scope!=='tree'
       || pageDraft.scope==='group' && (pageScope.scope==='private'
@@ -264,6 +276,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           {saving ? '保存しています…' : draft.mode === 'add' ? `${draft.records.length}件をそのまま保存`
             : draft.mode === 'individual' ? draft.index + 1 < draft.records.length ? '保存して次へ' : '保存して完了' : '変更を保存する'}
         </button>
+        {draft.mode==='edit' && store.remove && <button type="button" className="frs-secondary"
+          disabled={saving} onClick={removeRecord}>記録を削除する</button>}
         {draft.mode === 'add' && <button className="frs-secondary" type="button" disabled={!draft.personIds.length || saving}
           onClick={beginIndividual}>1件ずつ整える</button>}
       </div>

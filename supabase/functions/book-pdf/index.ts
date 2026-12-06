@@ -39,10 +39,11 @@ serve(async request => {
     edition.webBookUrl = null;
     edition.editionId = null;
     const allowedIds = new Set(work.answer_ids || []);
-    if (edition.stories.some((story: { id: string; body: string; photos?: { url: string }[] }) =>
+    if (edition.stories.some((story: { id: string; body: string; photos?: { id: string; url: string }[] }) =>
       !allowedIds.has(story.id) || typeof story.body !== "string" || story.body.length > 250_000
       || !Array.isArray(story.photos || [])
-      || (story.photos || []).some(photo => !signedPhotoPath(photo.url, supabaseUrl)))) {
+      || (story.photos || []).some(photo => !signedPhotoPath(photo.url, supabaseUrl)
+        && (work.confirmed_at || !uuid(photo.id) || typeof photo.url !== "string" || !photo.url.startsWith("blob:"))))) {
       return json(400, "Draft content is not part of the selected work");
     }
 
@@ -105,9 +106,20 @@ serve(async request => {
     // Browser previews can stay open longer than their signed Storage URLs.
     // Authorize each photo against this work, then sign it again immediately
     // before rendering. Never trust a client-supplied URL as proof of access.
-    const requestedPhotos = edition.stories.flatMap((story: { id: string; photos?: { url: string }[] }) =>
+    const entries = edition.stories.flatMap((story: { id: string; photos?: { id: string; url: string }[] }) =>
       (story.photos || []).map(photo => ({ photo, path: signedPhotoPath(photo.url, supabaseUrl) || "", answerId: story.id })));
-    if (requestedPhotos.length > 300) return json(400, "Too many draft photos");
+    if (entries.length > 300) return json(400, "Too many draft photos");
+    const requestedPhotos = entries.filter(({path})=>path);
+    const recordPhotos = entries.filter(({path})=>!path);
+    for (const {photo,answerId} of recordPhotos) {
+      const {data:path,error}=await client.rpc("resolve_book_record_photo",{
+        input_reference:photo.id,input_project:body.projectId,input_answer:answerId,
+      });
+      if(error || !path) return json(403,"Draft photo is not part of the selected work");
+      const {data,error:signError}=await admin.storage.from("family-record-media").createSignedUrl(path,60);
+      if(signError || !data?.signedUrl) return json(503,"Draft photo is unavailable");
+      photo.url=data.signedUrl;
+    }
     let photoRows: { id: string; answer_id: string; asset_type: string; storage_path: string }[] = [];
     if (!work.confirmed_at && requestedPhotos.length) {
       const { data, error } = await admin.from("media_assets")

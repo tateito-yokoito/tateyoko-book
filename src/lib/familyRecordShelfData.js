@@ -28,6 +28,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
 
   return {
     contextual,
+    remove:contextual ? assetId=>rpc('remove_authored_family_record',{input_asset:assetId}) : undefined,
     async settings() {
       const value = await rpc('family_person_record_sharing_settings',{input_person:personId});
       if (!value) throw new Error('共有範囲を確認できません');

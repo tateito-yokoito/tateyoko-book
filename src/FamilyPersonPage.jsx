@@ -1,6 +1,7 @@
 import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import {FamilyMemberRelative} from './FamilyChangeReview.jsx';
 import FamilyPrivateNote from './FamilyPrivateNote.jsx';
+import FamilyBookShelfSharing from './FamilyBookShelfSharing.jsx';
 import React, { useEffect, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
@@ -54,7 +55,7 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
   </div>;
 }
 
-export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], booksStatus = 'ready',
+export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, canManageTimelineAttachments, timelineAreaSharing,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
@@ -66,7 +67,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile, onOpenTree,
   onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
-  ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing,
+  ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing, ringAreaSharing,
   onSaveRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
   onLoadRingListPhotos = null,
   onAddRingPhoto = null, onAddRingRecordPhotos = null, onAddRingVoice = null, onPolishRingStory = null }) {
@@ -146,6 +147,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           onClick={() => { setRingDetailOpen(false); onTabChange(key); }}>{label}</button>)}
     </div>
     {activeTab === 'ring' && <section className="fp-person-content" role="tabpanel">
+      {!ringDetailOpen && ringAreaSharing}
       {trialSavedNotice && <p className="fp-person-trial-saved" role="status">あなたの３つの物語が年輪に追加されました。</p>}
       {!publicDemo && accountBookStarted === false && !purchasedProject && ringCanEdit && saved.length < 3 && onTryFreeTrial &&
         <button type="button" className="fp-person-add-story" onClick={() => onTryFreeTrial(person.id)}>
@@ -202,7 +204,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       </>}
     </section>}
     {activeTab === 'books' && <section className="fp-person-content" role="tabpanel">
-      <h2>この人のBOOK</h2>
+      <h2>この人のBOOK</h2>{bookshelfAreaSharing}
       {import.meta.env.VITE_PUBLIC_TEST_MODE==='true' && !publicDemo && visibleBookProjects.filter(project=>project.productionPhase==='producing').map(project=><section key={project.id}>
         {visibleBookProjects.length>1 && <strong>{project.title}</strong>}
         <BookParticipantEntry client={supabaseClient} projectId={project.id}/>
@@ -219,8 +221,10 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
               {book.published_at && <time>{bookDate(book.published_at)} 公開</time>}
               <a href={publicDemo
                 ? `/?voice=${encodeURIComponent(book.public_id)}&demo_return=books`
-                : `/?voice=${encodeURIComponent(book.public_id)}`}>
+                : `/?voice=${encodeURIComponent(book.public_id)}${book.relationship==='family_group' ? '&shelf_person='+encodeURIComponent(person.id) : ''}`}>
                 Webブックを読む<ChevronRight aria-hidden="true"/></a>
+              {book.can_set_family_scope && <FamilyBookShelfSharing client={supabaseClient}
+                publicationId={book.publication_id}/>}
               {onReprintBook && visibleBookProjects.some(project => project.id === book.book_project_id && project.mayReprint) &&
                 <button type="button" className="fp-person-add-story" onClick={() => onReprintBook(book)}>増刷する</button>}
             </div>

@@ -15,8 +15,9 @@ export async function familyPlacePeople(client, familyId) {
   return data || [];
 }
 
-export async function familyPlacePublishedBooks(client, personId) {
-  const { data, error } = await client.rpc('list_family_place_person_books', {
+export async function familyPlacePublishedBooks(client, personId, contextual = false) {
+  const rpcName=contextual ? 'list_contextual_family_place_person_books' : 'list_family_place_person_books';
+  const { data, error } = await client.rpc(rpcName, {
     input_person_id: personId,
   });
   if (error) throw error;

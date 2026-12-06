@@ -4,7 +4,7 @@ import FamilyGroupSetup from './FamilyGroupSetup.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
 import FamilyProfileEditor from './FamilyProfileEditor.jsx';
 import FamilyStoryAudience from './FamilyStoryAudience.jsx';
-import FamilyTimelineAreaSharing from './FamilyTimelineAreaSharing.jsx';
+import FamilyPersonAreaSharing from './FamilyPersonAreaSharing.jsx';
 import FamilyStorySharing from './FamilyStorySharing.jsx';
 import FamilyRecordSharing from './FamilyRecordSharing.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
@@ -453,7 +453,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             published_at:data.publication.publishedAt,
           }], publication:data.publication };
         }).catch(error => ({ error }))
-        : familyPlacePublishedBooks(dataClient, personId)
+        : familyPlacePublishedBooks(dataClient, personId, contextualRecords)
           .then(data => ({ data })).catch(error => ({ error })),
       familyPlaceVisibleBookProjects(dataClient, personId)
         .then(data => ({ data })).catch(error => ({ error })),
@@ -1154,6 +1154,19 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           : '保存しましたが、年表を更新できませんでした。もう一度お試しください。';
       setFactError(message);
     } finally { factSaveLock.current = false; setBusy(false); }
+  };
+  const removeFact = async () => {
+    if (busy || !factDraft?.id || !factDraft.collaborative || factSaveLock.current) return;
+    if (!window.confirm('この出来事と添付を年表から削除しますか？ 記録タブの元の写真は残ります。')) return;
+    factSaveLock.current=true;
+    setBusy(true);setFactError('');
+    try {
+      const {error}=await dataClient.rpc('remove_family_collaborative_fact',{input_fact:factDraft.id});
+      if(error) throw error;
+      await loadPerson(person.id);
+      setFactDraft(null);
+    } catch { setFactError('出来事を削除できませんでした。もう一度お試しください。'); }
+    finally {factSaveLock.current=false;setBusy(false);}
   };
   const updateTimelinePhotos = change => setTimelinePhotos(previous => ({
     scope: timelinePhotoScope,
@@ -1860,6 +1873,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           completed:row.confirmed,
         })),
       ]}
+      ringAreaSharing={contextualRecords && person.id===selfId && <FamilyPersonAreaSharing kind='ring' key={person.id}
+        client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory}
       onLockRingStory={lockRingStory} onLoadRingMedia={loadRingMedia}
       renderRingStorySharing={contextualRecords && person.id===selfId ? selectedStory =>
@@ -1877,6 +1892,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)} contextual={contextualRecords}/>
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
+      bookshelfAreaSharing={contextualRecords && (person.id===selfId || (canManageFamily && !person.family_joined))
+        && <FamilyPersonAreaSharing kind='bookshelf' key={person.id} client={dataClient}
+          personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       books={publishedBooks} booksStatus={booksStatus} onRetryBooks={() => loadPerson(person.id)}
       publishedPublication={demoPublishedBook} publicDemo={publicDemo} demoPeople={publicDemo ? people : undefined}
       visibleBookProjects={visibleBookProjects} projectsStatus={projectsStatus}
@@ -1886,7 +1904,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       trialSavedNotice={trialSavedNotice}
       facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={timelineRecordStore}
-      timelineAreaSharing={contextualRecords && <FamilyTimelineAreaSharing key={person.id}
+      timelineAreaSharing={contextualRecords && <FamilyPersonAreaSharing key={person.id}
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
       onSaveTimelinePhoto={(canManageFamily || contextualRecords) && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
@@ -1932,6 +1950,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
 
         {factError && <p className="fp-error" role="alert">{factError}</p>}
         <button className="fp-primary" disabled={busy || (factDraft.audience?.scope==='group' && !factDraft.audience.groupIds.length)}>{busy ? '保存中…' : '出来事を保存する'}</button>
+        {contextualRecords && factDraft.id && factDraft.collaborative && <button type="button"
+          className="fp-event-photo-action" onClick={removeFact}>出来事を削除する</button>}
         </fieldset>
       </form>}/>}
     {screen === 'memory' && publicDemo && person && <main className="fp-section fp-memory-editor">

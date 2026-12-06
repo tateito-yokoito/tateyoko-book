@@ -1,5 +1,5 @@
 // Shared source for paper preview, production rendering, and Web Book publication.
-export async function loadBookWork(client, projectId) {
+export async function loadBookWork(client, projectId, recordPhotosEnabled = false) {
   const {data:work,error}=await client.rpc('get_book_work',{input_project_id:projectId});
   if(error)throw error;
   let answers,media;
@@ -26,9 +26,29 @@ export async function loadBookWork(client, projectId) {
   for(const m of media) {
     if(!['photo','audio'].includes(m.asset_type))continue;
     const bucket=m.asset_type==='photo'?'photos':'audio';
-    const {data,error}=await client.storage.from(bucket).createSignedUrl(m.storage_path,3600);
+    const frozenRecord=m.storage_path.startsWith('book-record-snapshot/');
+    const {data,error}=frozenRecord
+      ? await client.functions.invoke('book-record-photo',{body:{ action:'frozen', projectId, path:m.storage_path }})
+      : await client.storage.from(bucket).createSignedUrl(m.storage_path,3600);
     if(error)throw error;
-    (grouped[m.answer_id]||=[]).push({...m,url:data?.signedUrl});
+    (grouped[m.answer_id]||=[]).push({...m,url:data?.signedUrl || data?.url});
+
   }
-  return {work,answers,mediaByAnswerId:grouped};
+  const recordUrls=[];
+  if(recordPhotosEnabled && !work.confirmed_at) {
+    const {data:refs,error}=await client.rpc('book_record_photos_for_preview',{input_project:projectId});
+    if(error) throw error;
+    for(const ref of refs || []) {
+      let url=null;
+      if(ref.available) {
+        const {data,error,response}=await client.functions.invoke('book-record-photo',{body:{action:'read',referenceId:ref.id}});
+        if(!error && data instanceof Blob) {
+          url=URL.createObjectURL(data.slice(0,data.size,response?.headers.get('X-Media-Type') || 'image/jpeg'));
+          recordUrls.push(url);
+        }
+      }
+      (grouped[ref.answer_id]||=[]).push({id:ref.id,asset_type:'photo',url,caption:ref.caption,recordReference:true,recordAssetId:ref.asset_id});
+    }
+  }
+  return {work,answers,mediaByAnswerId:grouped,recordUrls};
 }

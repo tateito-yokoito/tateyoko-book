@@ -50,6 +50,8 @@ import { QuestionCopy, QuestionGuidanceLine, questionGuidance } from './Question
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerPrivacyControl, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, SavedAnswerPrivacyControl, VoiceAnswerOptions } from './AnswerInputUI.jsx';
 import { saveBookAnswerWithPrivacy } from './lib/bookAnswerPrivacy.js';
 import { BookAnswerPhotoDraft } from './lib/bookAnswerPhotoDraft.js';
+import FamilyRecordPicker from './FamilyRecordPicker.jsx';
+import { createFamilyRecordShelfStore } from './lib/familyRecordShelfData.js';
 import { draftStorageKey } from './lib/answerTextDraft.js';
 import QuestionFlowTopBar, { BookQuestionFlow } from "./QuestionFlowTopBar.jsx";
 import { nextThemeQuestion } from "./lib/nextThemeQuestion.js";
@@ -17315,6 +17317,12 @@ export function Scene_BookBuilder({
 }) {
   const supabaseClient = adminPreviewClient || applicationSupabaseClient;
   const commerceV2Project = Boolean(project?.purchased_edition_v2);
+  const recordPhotosEnabled=commerceV2Project && import.meta.env.VITE_PUBLIC_TEST_MODE==='true';
+  const [recordPhotoAnswer,setRecordPhotoAnswer]=useState(null);
+  const recordPhotoStore=useMemo(()=>recordPhotosEnabled && project?.subject_person_id && project?.family_id && user?.id
+    ? createFamilyRecordShelfStore(supabaseClient,user.id,project.family_id,project.subject_person_id,true) : null,
+  [recordPhotosEnabled,supabaseClient,user?.id,project?.family_id,project?.subject_person_id]);
+
   // A purchased V2 story uses the same five existing BOOK screens regardless
   // of whether its creator bought it for themselves or received it as a gift.
   const [stepIndex, setStepIndex] = useState(() => Math.max(
@@ -17379,6 +17387,33 @@ export function Scene_BookBuilder({
   const [loadedWorkProjectId, setLoadedWorkProjectId] = useState(null);
   const [workLoadAttempt, setWorkLoadAttempt] = useState(0);
   const completedBook = Boolean(bookWork?.confirmed_at || orderCompleted || orderCompletedAt);
+
+  const addRecordPhoto=async entries=>{
+    const selected=entries[0];
+    if(!selected || !recordPhotoAnswer) return;
+    if(!window.confirm('この写真をBOOKに添えます。完成を確定すると、この時点の写真が作品に残ります。')) return;
+    const {error}=await supabaseClient.rpc('add_book_record_photo',{
+      input_answer:recordPhotoAnswer,input_asset:selected.id,
+    });
+    if(error) throw new Error(error.message || '写真を添えられませんでした。');
+    setRecordPhotoAnswer(null);
+    setWorkLoadAttempt(value=>value+1);
+  };
+  const removeRecordPhoto=async referenceId=>{
+    const {error}=await supabaseClient.rpc('remove_book_record_photo',{input_reference:referenceId});
+    if(error) setWorkError('記録から選んだ写真を外せませんでした。');
+    else setWorkLoadAttempt(value=>value+1);
+  };
+  const prepareRecordPhotos=async revision=>{
+    if(!recordPhotosEnabled || !includedStoryIds.some(id=>
+      (bookMediaByAnswerId[id]||[]).some(media=>media.recordReference))) return;
+    const {data,error}=await supabaseClient.functions.invoke('book-record-photo',{
+      body:{action:'prepare',projectId:bookProjectId,revision},
+    });
+    if(error || !data?.success) throw Error(await getFunctionInvokeErrorMessage(error,
+      '記録から添えた写真を固定できませんでした。紙面と共有範囲をご確認ください。'));
+  };
+
   const shouldLoadOrderQuote = !readOnly && mayPay && (onPurchase || commerceV2Project) && bookProjectId && !completedBook;
   const orderQuoteKey = shouldLoadOrderQuote ? JSON.stringify([
     bookProjectId, commerceV2Project, standardExtraCopyCount, premiumCopyCount,
@@ -17453,7 +17488,7 @@ export function Scene_BookBuilder({
   }, [commerceV2Project, bookProjectId, project?.access_status, orderCompleted, orderCompletedAt]);
   const saveSelection = async ids => {
     if (completedBook) throw new Error("完成したBOOKの収録内容は変更できません");
-    if (bookWork && ids.length === (bookWork.answer_ids || []).length
+    if (bookWork?.id && ids.length === (bookWork.answer_ids || []).length
       && ids.every((id, index) => id === bookWork.answer_ids[index])) return bookWork;
     const {data,error}=await supabaseClient.rpc("save_book_selection",{
       input_project_id:bookProjectId,input_answer_ids:ids,input_expected_revision:bookWork?.revision ?? 0
@@ -17865,6 +17900,7 @@ export function Scene_BookBuilder({
   const getStoryBody = selectedBookText;
   useEffect(() => {
     let cancelled=false;
+    let recordUrls=[];
     setLoadedWorkProjectId(null);setBookWork(null);setBookStories([]);setBookContributions([]);setIncludedStoryIds([]);setBookMediaByAnswerId({});
     const load=async()=>{
       if(!bookProjectId && initialBookStories) {
@@ -17874,7 +17910,10 @@ export function Scene_BookBuilder({
       if(!user?.id||!bookProjectId)return;
       setStoriesLoading(true);setWorkError("");
       try {
-        const {work,answers,mediaByAnswerId}=await loadBookWork(supabaseClient,bookProjectId);
+        const result=await loadBookWork(supabaseClient,bookProjectId,recordPhotosEnabled);
+        recordUrls=result.recordUrls;
+        if(cancelled) {recordUrls.forEach(url=>URL.revokeObjectURL(url));return;}
+        const {work,answers,mediaByAnswerId}=result;
         const frozen = work.confirmed_at ? (work.snapshot?.contributions || []).map(item => ({
           id: item.id, responderName: item.responder_name, relationship: item.relationship,
           sourceUserQuestionId: item.source_question_id, question: item.question, body: item.body
@@ -17897,8 +17936,8 @@ export function Scene_BookBuilder({
       }catch(error){if(!cancelled)setWorkError(error.message||"作品を読み込めませんでした。");}
       finally{if(!cancelled)setStoriesLoading(false);}
     };
-    load();return()=>{cancelled=true;};
-  },[supabaseClient,user?.id,bookProjectId,initialBookStories,initialBookMediaByAnswerId,workLoadAttempt]);
+    load();return()=>{cancelled=true;recordUrls.forEach(url=>URL.revokeObjectURL(url));};
+  },[supabaseClient,user?.id,bookProjectId,initialBookStories,initialBookMediaByAnswerId,workLoadAttempt,recordPhotosEnabled]);
 
   const handleCoverPhotoSelect = async draft => {
     if (!draft?.url) return;
@@ -18025,7 +18064,8 @@ export function Scene_BookBuilder({
         // A retry must carry the same design as the prepared payment. The
         // cover row's save timestamp is bookkeeping, not part of that design.
         const { updated_at: _savedAt, ...designSnapshot } = cover;
-        await saveSelection(includedStoryIds);
+        const selection=await saveSelection(includedStoryIds);
+        await prepareRecordPhotos(selection.revision);
         const { data, error } = await supabaseClient.functions.invoke("create-commerce-v2-additional-checkout", {
           body: { action: "completion_checkout", projectId: bookProjectId,
             standardExtraCount: standardExtraCopyCount, premiumExtraCount: premiumCopyCount,
@@ -18155,6 +18195,7 @@ export function Scene_BookBuilder({
     setCoverSettingsSaveError("");
     try {
       const selection = await saveSelection(includedStoryIds);
+      await prepareRecordPhotos(selection.revision);
       const { data, error } = await supabaseClient.functions.invoke("create-commerce-v2-additional-checkout", {
         body: { action: "completion_without_payment", projectId: bookProjectId,
           expectedRevision: selection.revision, requestKey: crypto.randomUUID() }
@@ -18544,6 +18585,16 @@ export function Scene_BookBuilder({
                           語り・添付素材を編集
                         </button>
                       )}
+                      {!viewerOnly && recordPhotoStore && !answer.answer_personal_only && answer.access_override!=='private_forever'
+                        && (bookMediaByAnswerId[answer.id]||[]).filter(item=>item.asset_type==='photo').length<STORY_PHOTO_LIMIT &&
+                        <button type="button" onClick={()=>setRecordPhotoAnswer(answer.id)}
+                          className="ml-4 mt-3 text-xs text-white/65 underline underline-offset-4">記録から写真を添える</button>}
+                      {!viewerOnly && (bookMediaByAnswerId[answer.id]||[]).filter(item=>item.recordReference).map((item,index)=>
+                        <div className="mt-3 flex items-center gap-2" key={item.id}>
+                          {item.url && <img src={item.url} alt="" className="h-9 w-9 rounded object-cover"/>}
+                          <span className="text-xs">{item.url ? (item.caption || `記録の写真 ${index+1}`) : '閲覧できない記録の写真'}</span>
+                          <button className="text-xs underline" type="button" onClick={()=>removeRecordPhoto(item.id)}>BOOKから外す</button>
+                        </div>)}
                       {included && <button type="button" onClick={() => { setPaperPreviewStoryId(answer.id); setPaperPreviewOpen(true); }}
                         className="ml-4 mt-3 text-xs text-white/65 underline underline-offset-4">この語りの紙面を見る</button>}
 
@@ -18591,6 +18642,10 @@ export function Scene_BookBuilder({
             )}
           </div>
         )}
+
+        {recordPhotoAnswer && recordPhotoStore && <FamilyRecordPicker store={recordPhotoStore} personId={project.subject_person_id}
+          kind="photo" max={1} onlyRelated ownedOnly excludedIds={new Set((bookMediaByAnswerId[recordPhotoAnswer]||[]).map(item=>item.recordAssetId).filter(Boolean))}
+          onAdd={addRecordPhoto} onClose={()=>setRecordPhotoAnswer(null)}/>}
 
         {stepIndex === 2 && (
           <div className="space-y-5">
