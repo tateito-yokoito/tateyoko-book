@@ -31,8 +31,9 @@ const developmentPreview = import.meta.env.DEV
 const purchasePreviewEnabled = false;
 const giftToken = new URLSearchParams(window.location.search).get('gift_trial_token') || null;
 const trialPersonId = new URLSearchParams(window.location.search).get('person') || null;
-const contextualSharing = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
-  && new URLSearchParams(window.location.search).get('family_record_sharing') === '1';
+const contextualSharing = import.meta.env.VITE_FAMILY_SHARING_ENABLED === 'true'
+  || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+    && new URLSearchParams(window.location.search).get('family_record_sharing') === '1');
 const questions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) => ({
   ...question, question_id: question.id, onboarding_group: 'trial_experience',
   content: question.content, prompt_hint: question.hint,

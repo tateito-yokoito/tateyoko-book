@@ -111,16 +111,15 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [households, setHouseholds] = useState([]);
   const [homeChoice, setHomeChoice] = useState(null);
   const entryParams = new URLSearchParams(window.location.search);
-  const householdPicker = !publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
-    && entryParams.get('family_household_picker') === '1';
-  const contextualRecords = !publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
-    && entryParams.get('family_record_sharing') === '1';
+  const familySharingEnabled = import.meta.env.VITE_FAMILY_SHARING_ENABLED === 'true';
+  const publicTestMode = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true';
+  const householdPicker = !publicDemo && (familySharingEnabled
+    || (publicTestMode && entryParams.get('family_household_picker') === '1'));
+  const contextualRecords = !publicDemo && (familySharingEnabled
+    || (publicTestMode && entryParams.get('family_record_sharing') === '1'));
   const accountRecords = !publicDemo && (contextualRecords || import.meta.env.VITE_FAMILY_RECORDS_ENABLED === 'true'
     || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && entryParams.get('family_records') === '1'));
   const recordsEnabled = Boolean(renderRecords) || accountRecords;
-  const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
-    ? createFamilyRecordShelfStore(dataClient, user.id, familyId) : null,
-    [accountRecords, dataClient, user?.id, familyId]);
   const shelfProjectId = !publicDemo && entryParams.get('book_shelf_project');
   const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
   const lineVerificationInvite = acceptingInvite && entryParams.get('invite_method') === 'line';
@@ -162,6 +161,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [homeBooks, setHomeBooks] = useState([]);
   const [selfId, setSelfId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const timelineRecordPersonId = contextualRecords ? selectedId : null;
+  const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
+    && (!contextualRecords || timelineRecordPersonId)
+    ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords) : null,
+  [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId]);
   const [personEntry, setPersonEntry] = useState('home');
   const [bookEntry, setBookEntry] = useState('home');
   const [screen, setScreen] = useState(renderRecords ? 'person' : treePreview || (!homePreview && publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'

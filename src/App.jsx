@@ -17317,7 +17317,8 @@ export function Scene_BookBuilder({
 }) {
   const supabaseClient = adminPreviewClient || applicationSupabaseClient;
   const commerceV2Project = Boolean(project?.purchased_edition_v2);
-  const recordPhotosEnabled=commerceV2Project && import.meta.env.VITE_PUBLIC_TEST_MODE==='true';
+  const recordPhotosEnabled=commerceV2Project && (import.meta.env.VITE_FAMILY_SHARING_ENABLED==='true'
+    || import.meta.env.VITE_PUBLIC_TEST_MODE==='true');
   const [recordPhotoAnswer,setRecordPhotoAnswer]=useState(null);
   const recordPhotoStore=useMemo(()=>recordPhotosEnabled && project?.subject_person_id && project?.family_id && user?.id
     ? createFamilyRecordShelfStore(supabaseClient,user.id,project.family_id,project.subject_person_id,true) : null,
