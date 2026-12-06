@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import RecordMedia from './FamilyRecordMedia.jsx';
 import './family-record-shelf.css';
 
-export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null, onlyRelated = false, bookReuse = false }) {
+export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null, onlyRelated = false }) {
   const dialog = useRef(null);
   const title = useId();
   const [records, setRecords] = useState(null);
@@ -21,13 +21,12 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
 
   useEffect(() => {
     let active = true;
-    Promise.all([store.load(),bookReuse ? store.bookUseOptions() : null]).then(([rows,approved])=>{
+    store.load().then(rows=>{
       if(!active) return;
-      const ids=approved ? new Set(approved) : null;
-      setRecords(ids ? rows.filter(row=>ids.has(row.id)) : rows);
+      setRecords(rows);
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [store,bookReuse]);
+  }, [store]);
 
   const visible = records?.filter(record => (!kind || record.kind===kind)
     && (!relatedOnly || record.personIds.includes(personId)));
@@ -49,7 +48,7 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
     </div>}
     {failed ? <p className="fp-error" role="alert">記録を読み込めませんでした。開き直してください。</p>
       : !records ? <p className="frs-help" role="status">記録を読み込んでいます…</p>
-      : !visible.length ? <p className="frs-empty">{bookReuse ? 'この人物の記録に、BOOKに使える写真がありません。' : '選べる記録がありません。'}</p>
+      : !visible.length ? <p className="frs-empty">選べる記録がありません。</p>
       : <ul className="frs-grid">
         {visible.map((record,index) => {
           const attached = excludedIds.has(record.id);

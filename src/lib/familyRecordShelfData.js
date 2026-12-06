@@ -28,10 +28,6 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
 
   return {
     contextual,
-    bookUseOptions:()=>rpc('family_record_book_use_options',{input_person:personId}),
-    setBookReuseAllowed:contextual ? (assetId,allowed)=>rpc('set_family_record_book_reuse',{
-      input_asset:assetId,input_allowed:allowed,
-    }) : undefined,
     remove:contextual ? assetId=>rpc('remove_authored_family_record',{input_asset:assetId}) : undefined,
     async settings() {
       const value = await rpc('family_person_record_sharing_settings',{input_person:personId});
@@ -48,14 +44,14 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     async forEdit(record) {
       if (!contextual) return record;
       const [result, scope] = await Promise.all([
-        client.from(table).select('adjustment_id,book_reuse_allowed,family_record_people(person_id)')
+        client.from(table).select('adjustment_id,family_record_people(person_id)')
           .eq('owner_user_id',userId).eq('id',record.id).single(),
         rpc('family_record_asset_sharing_settings',{input_asset:record.id}),
       ]);
       if (result.error) throw result.error;
       if (!scope) throw new Error('記録を編集できません');
       return { ...record, adjustmentId:result.data.adjustment_id, personIds:result.data.family_record_people.map(row=>row.person_id),
-        sharing:mapScope(scope), bookReuseAllowed:result.data.book_reuse_allowed };
+        sharing:mapScope(scope) };
     },
 
     async load() {

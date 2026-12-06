@@ -17391,11 +17391,11 @@ export function Scene_BookBuilder({
   const addRecordPhoto=async entries=>{
     const selected=entries[0];
     if(!selected || !recordPhotoAnswer) return;
-    if(!window.confirm('この写真をBOOKに添えます。完成を確定すると、この時点の写真が作品に残ります。')) return;
     const {error}=await supabaseClient.rpc('add_book_record_photo',{
       input_answer:recordPhotoAnswer,input_asset:selected.id,
     });
-    if(error) throw new Error(error.message || '写真を添えられませんでした。');
+    if(error) throw new Error(error.code==='42501' ? 'この写真を添えられません。閲覧できる写真を選び直してください。'
+      : error.message || '写真を添えられませんでした。');
     setRecordPhotoAnswer(null);
     setWorkLoadAttempt(value=>value+1);
   };
@@ -17411,7 +17411,7 @@ export function Scene_BookBuilder({
       body:{action:'prepare',projectId:bookProjectId,revision},
     });
     if(error || !data?.success) throw Error(await getFunctionInvokeErrorMessage(error,
-      '記録から添えた写真を固定できませんでした。紙面と共有範囲をご確認ください。'));
+      '記録から添えた写真を固定できませんでした。紙面をご確認ください。'));
   };
 
   const shouldLoadOrderQuote = !readOnly && mayPay && (onPurchase || commerceV2Project) && bookProjectId && !completedBook;
@@ -18644,7 +18644,7 @@ export function Scene_BookBuilder({
         )}
 
         {recordPhotoAnswer && recordPhotoStore && <FamilyRecordPicker store={recordPhotoStore} personId={project.subject_person_id}
-          kind="photo" max={1} onlyRelated bookReuse excludedIds={new Set((bookMediaByAnswerId[recordPhotoAnswer]||[]).map(item=>item.recordAssetId).filter(Boolean))}
+          kind="photo" max={1} onlyRelated excludedIds={new Set((bookMediaByAnswerId[recordPhotoAnswer]||[]).map(item=>item.recordAssetId).filter(Boolean))}
           onAdd={addRecordPhoto} onClose={()=>setRecordPhotoAnswer(null)}/>}
 
         {stepIndex === 2 && (

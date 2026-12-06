@@ -137,20 +137,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     } finally { setSaving(false); }
   };
 
-  const changeBookReuse = async allowed => {
-    if (saving || draft?.mode!=='edit' || !store.setBookReuseAllowed) return;
-    const record=draft.record;
-    setError('');setSaving(true);
-    try {
-      await store.setBookReuseAllowed(record.id,allowed);
-      setDraft(current=>current?.record?.id===record.id
-        ? {...current,record:{...current.record,bookReuseAllowed:allowed}} : current);
-    } catch {setError('BOOKへの利用設定を保存できませんでした。');}
-    finally {setSaving(false);}
-  };
   const removeRecord = async () => {
     if (saving || draft?.mode!=='edit' || !store.remove) return;
-    if (!window.confirm('この記録をすべての人物ページから削除しますか？ 完成済みBOOKに収録された写真は作品に残ります。')) return;
+    if (!window.confirm('この記録をすべての人物ページから削除しますか？ BOOKに添えた写真は、BOOK側に残ります。')) return;
     setError('');setSaving(true);
     try {
       await store.remove(draft.record.id);
@@ -280,14 +269,6 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           onChange={sharing => setDraft(current=>({ ...current, sharing:{...sharing,individual:true},sharingChanged:true }))}
           saving={saving}/>
       </details>}
-      {draft.mode==='edit' && draft.record.kind==='photo' && store.setBookReuseAllowed && <div className="frs-sharing">
-        <label>
-          <input type="checkbox" disabled={saving} checked={draft.record.bookReuseAllowed===true}
-            onChange={event=>changeBookReuse(event.target.checked)}/>
-          閲覧できる家族に、完成するBOOKへの収録を許可する
-        </label>
-        <p className="frs-help">許可すると、完成したBOOKの共有先でもこの写真が見られます。完成後は作品に写真が残ります。</p>
-      </div>}
       {!draft.personIds.length && <p className="frs-help">関連する人物を1人以上選んでください。</p>}
       {error && <p className="fp-error" role="alert">{error}</p>}
       <div className="frs-save-actions">
