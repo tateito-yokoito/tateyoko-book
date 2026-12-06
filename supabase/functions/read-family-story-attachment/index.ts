@@ -22,8 +22,14 @@ Deno.serve(async req => {
   const caller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: authorization } }, auth: { persistSession: false },
   });
-  const resolver = body.kind === "timeline" ? "resolve_family_timeline_attachment" : "resolve_family_story_attachment";
-  const { data, error } = await caller.rpc(resolver, { input_media: body.id }).maybeSingle();
+  const personRecord = body.kind === "person-record";
+  if (personRecord && (typeof body.personId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.personId))) {
+    return fail(400);
+  }
+  const resolver = personRecord ? "resolve_family_record_context"
+    : body.kind === "timeline" ? "resolve_family_timeline_attachment" : "resolve_family_story_attachment";
+  const args = personRecord ? { input_person: body.personId, input_asset: body.id } : { input_media: body.id };
+  const { data, error } = await caller.rpc(resolver, args).maybeSingle();
   if (error || !data) return fail(404);
   const { data: blob, error: downloadError } = await service.storage.from(data.bucket).download(data.path);
   if (downloadError || !blob) return fail(404);
