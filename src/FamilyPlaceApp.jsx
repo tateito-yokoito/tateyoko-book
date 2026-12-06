@@ -1177,6 +1177,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
   };
   const editTimelineCaption = async (photo, caption) => {
+    if (photo.record_asset_id) {
+      const saved=await saveFamilyTimelinePhoto(dataClient,user.id,person,
+        {id:photo.fact_id,profileEvent:photo.profile_event},{
+          id:photo.id,record:{id:photo.record_asset_id},caption,
+        });
+      updateTimelinePhotos(photos=>photos.map(item=>item.id===photo.id?saved:item));
+      return;
+    }
     await editFamilyTimelinePhotoCaption(dataClient, photo.id, caption);
     updateTimelinePhotos(photos => photos.map(item => item.id === photo.id ? { ...item, caption: caption.trim() } : item));
   };

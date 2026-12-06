@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import RecordMedia from './FamilyRecordMedia.jsx';
 import './family-record-shelf.css';
 
-export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null, onlyRelated = false, ownedOnly = false }) {
+export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null, onlyRelated = false, bookReuse = false }) {
   const dialog = useRef(null);
   const title = useId();
   const [records, setRecords] = useState(null);
@@ -21,12 +21,15 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
 
   useEffect(() => {
     let active = true;
-    store.load().then(rows => { if (active) setRecords(rows); })
-      .catch(() => { if (active) setFailed(true); });
+    Promise.all([store.load(),bookReuse ? store.bookUseOptions() : null]).then(([rows,approved])=>{
+      if(!active) return;
+      const ids=approved ? new Set(approved) : null;
+      setRecords(ids ? rows.filter(row=>ids.has(row.id)) : rows);
+    }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [store]);
+  }, [store,bookReuse]);
 
-  const visible = records?.filter(record => (!kind || record.kind===kind) && (!ownedOnly || record.canEdit)
+  const visible = records?.filter(record => (!kind || record.kind===kind)
     && (!relatedOnly || record.personIds.includes(personId)));
   const add=async()=>{
     setSaving(true);setSaveError('');
@@ -46,7 +49,7 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
     </div>}
     {failed ? <p className="fp-error" role="alert">記録を読み込めませんでした。開き直してください。</p>
       : !records ? <p className="frs-help" role="status">記録を読み込んでいます…</p>
-      : !visible.length ? <p className="frs-empty">{ownedOnly ? 'この人物の記録に、ご自身で保存した写真がありません。' : '選べる記録がありません。'}</p>
+      : !visible.length ? <p className="frs-empty">{bookReuse ? 'この人物の記録に、BOOKに使える写真がありません。' : '選べる記録がありません。'}</p>
       : <ul className="frs-grid">
         {visible.map((record,index) => {
           const attached = excludedIds.has(record.id);
