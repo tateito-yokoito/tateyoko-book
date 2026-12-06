@@ -107,8 +107,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [households, setHouseholds] = useState([]);
   const [homeChoice, setHomeChoice] = useState(null);
   const entryParams = new URLSearchParams(window.location.search);
-  const accountRecords = !publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
-    && entryParams.get('family_records') === '1';
+  const accountRecords = !publicDemo && (import.meta.env.VITE_FAMILY_RECORDS_ENABLED === 'true'
+    || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && entryParams.get('family_records') === '1'));
   const recordsEnabled = Boolean(renderRecords) || accountRecords;
   const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
     ? createFamilyRecordShelfStore(dataClient, user.id, familyId) : null,
