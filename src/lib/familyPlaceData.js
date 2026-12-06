@@ -1,4 +1,4 @@
-import { uploadFamilyMedia } from './familyStorage.js';
+import { familyMediaMime, uploadFamilyMedia } from './familyStorage.js';
 // Free family-place records are person-centred. They never create or update a
 // BOOK project, answer, purchase, or question-progress row.
 export async function ensureFamilyPlace(client, user, label) {
@@ -656,11 +656,15 @@ export function revokeFamilyPlaceMediaUrls(items) {
 
 export async function addFamilyPlaceMedia(client, userId, storyId, file, kind, durationSeconds = null) {
   if (!['photo', 'audio'].includes(kind) || !file?.size) throw new Error('ファイルを選んでください');
-  const ext = kind === 'photo'
-    ? (file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg')
-    : (file.type.includes('webm') ? 'webm' : 'mp4');
+  const mime = familyMediaMime(file);
+  const ext = kind === 'photo' ? ({ 'image/png':'png', 'image/webp':'webp', 'image/jpeg':'jpg' })[mime]
+    : ({ 'audio/mp4':'mp4', 'audio/webm':'webm', 'audio/mpeg':'mp3', 'audio/aac':'aac',
+      'audio/ogg':'ogg', 'audio/wav':'wav', 'audio/x-wav':'wav' })[mime];
+  if (!ext) throw new Error('対応する形式のファイルを選んでください。');
   const path = `${userId}/${storyId}/${crypto.randomUUID()}.${ext}`;
-  const bucket = kind === 'photo' ? 'photos' : 'audio';
+  // Large family recordings use the existing story bucket. The shared BOOK
+  // audio bucket retains its pre-quota limits and the legacy projection.
+  const bucket = kind === 'photo' ? 'photos' : file.size > 50 * 1024 * 1024 ? 'family-free-media' : 'audio';
   await uploadFamilyMedia(client, bucket, path, file);
   const { data, error } = await client.from('family_free_story_media').insert({
     story_id: storyId, asset_type: kind, storage_bucket: bucket, storage_path: path,

@@ -88,6 +88,9 @@ serve(async request => {
     }
 
     if (mode === 'analyze') {
+      const { data:allowed,error:slotError } = await service.rpc('reserve_family_story_ai',{input_actor:user.id});
+      if (slotError) return reply({success:false,error:'一時的に利用できません。'},503);
+      if (!allowed) return reply({success:false,error:'時間を置いてから、もう一度お試しください。'},429);
       const duration = Number(form.get('durationSeconds'));
       if (!Number.isFinite(duration) || duration <= 0 || duration > 600)
         return reply({success:false,error:'録音時間を確認してください。'},400);

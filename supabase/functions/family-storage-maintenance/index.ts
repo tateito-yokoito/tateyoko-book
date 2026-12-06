@@ -20,6 +20,32 @@ Deno.serve(async request => {
   const bearer = request.headers.get("Authorization");
   const input = await request.json().catch(() => null);
   if (!bearer || !input) return reply(400);
+  if (input.action === "sweep") {
+    // The grant on this RPC is service_role-only. Let PostgREST verify
+    // the caller's signed credential rather than comparing rotated keys.
+    const scheduler = createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{
+      auth,global:{headers:{Authorization:bearer}},
+    });
+    const { data:candidates, error:listError } = await scheduler.rpc("family_storage_cleanup_candidates");
+    if (listError) return reply(403);
+    if (input.preview === true)
+      return reply(200, { candidates:(candidates || []).length });
+    let removed = 0;
+    let failed = 0;
+    for (const { bucket, path } of candidates || []) {
+      const { data:claim, error:claimError } = await admin.rpc("claim_family_storage_cleanup", {
+        input_bucket:bucket, input_path:path,
+      });
+      if (claimError) { failed++; continue; }
+      if (!claim) continue;
+      const result = await admin.storage.from(bucket).remove([path]);
+      if (result.error || result.data?.length !== 1) {
+        failed++;
+        await admin.rpc("finish_family_storage_cleanup",{input_bucket:bucket,input_path:path});
+      } else removed++;
+    }
+    return reply(failed ? 503 : 200, { removed, failed });
+  }
   if (!["verify","discard-record"].includes(input.action)) return reply(400);
   const client = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
     auth, global: { headers:{ Authorization:bearer } },
