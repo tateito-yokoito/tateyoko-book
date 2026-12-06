@@ -1,19 +1,19 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-06",
-  "vercelDeploymentId": "dpl_8fbf6VuyBGYLFdC5iDevabc3RbHu",
-  "previousVercelDeploymentId": "dpl_R6wjc4CCqEiSBE1jHC6JEfcmkJ7K",
+  "vercelDeploymentId": "dpl_3YCxd57XcGJPLft6Tt6NbAZ7DCbp",
+  "previousVercelDeploymentId": "dpl_8fbf6VuyBGYLFdC5iDevabc3RbHu",
   "sourceBranch": "codex/family-relation-confirmation-author",
-  "sourceCommit": "ab06ebd518b333e254dbb8858b86645c04c32aae",
-  "mainJsAsset": "assets/app-B6CI5diE.js",
-  "mainJsSha256": "b5e4267d77048a127977416beb1215d05a8ba16b85e6a3f5cd16dae900ae6620",
-  "entryJsAsset": "assets/app-B6CI5diE.js",
-  "entryJsSha256": "b5e4267d77048a127977416beb1215d05a8ba16b85e6a3f5cd16dae900ae6620",
-  "familyJsAsset": "assets/FamilyPlaceApp-DkVkDu0D.js",
-  "familyJsSha256": "c7e00838db79d4e28413a536e980ffa77fc8be877514628b35004f09c9c8f7fb",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-C92k3Fc6.js",
-  "bookProductionJsSha256": "daa48d3b475afa610ba90e0434ae45f9655386e911a1bed233e77a508ad40d3d",
-  "supabaseMigrationVersion": "20261206103012",
+  "sourceCommit": "ff61e95f95ef3a86e04a4975596014f89672ecb1",
+  "mainJsAsset": "assets/app-BDYAHg1e.js",
+  "mainJsSha256": "8729f095245c1daf98be05e162305e2af4188c3fcc06be9e18778df18e839b81",
+  "entryJsAsset": "assets/app-BDYAHg1e.js",
+  "entryJsSha256": "8729f095245c1daf98be05e162305e2af4188c3fcc06be9e18778df18e839b81",
+  "familyJsAsset": "assets/FamilyPlaceApp-BBR6wVQk.js",
+  "familyJsSha256": "63da3a6cd499e69394a99ac48176b9666a8601d38ae6d894bd12a954c95fc02a",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-Emt8uZXC.js",
+  "bookProductionJsSha256": "04c7f30c18ce907a6d7dc13453cdae773c6b66bc49c4609a89e534c07f394f41",
+  "supabaseMigrationVersion": "20261206134538",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
   "startPhoneVerificationVersion": 49,
@@ -71,5 +71,6 @@
       "status": "ACTIVE",
       "verify_jwt": true
     }
-  ]
+  ],
+  "familyHouseholdRegisteredPeopleMigrationVersion": "20261206134538"
 }
