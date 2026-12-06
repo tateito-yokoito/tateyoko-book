@@ -37,7 +37,7 @@ export default function FamilyHouseholdPicker({ households, onOpen, onToggle, on
             onClick={() => toggle(household)}>{household.is_hidden ? '表示する' : '非表示にする'}</button>
         </div> : <button type="button" className="fp-household-choice" onClick={() => onOpen(household.id)}>
           <div><strong>{baseName(household)}</strong>{label(household) && <small>{label(household)}</small>}</div>
-          <span className="fp-household-count">家系図参加 {household.participant_count}人</span>
+          <span className="fp-household-count">家系図登録人数 {household.registered_person_count}人</span>
           <ChevronRight size={16} aria-hidden="true"/>
         </button>}
       </li>)}

@@ -331,7 +331,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }
     }
     const { data: groups, error: groupsError } = publicDemo ? { data: [] }
-      : await dataClient.rpc(householdPicker ? 'list_family_household_picker' : 'list_family_place_households');
+      : await dataClient.rpc(householdPicker ? 'list_family_household_picker_registered_people' : 'list_family_place_households');
     if (groupsError) throw groupsError;
     const available = groups || [];
     setHouseholds(available);
