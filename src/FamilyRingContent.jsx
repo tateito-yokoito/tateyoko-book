@@ -11,7 +11,7 @@ const FamilyRecordPicker = React.lazy(() => import('./FamilyRecordPicker.jsx'));
 // The same reading surface is used by the family app and its isolated review.
 export default function FamilyRingContent({ stories, canEdit = false, onSave, onLock,
   onLoadMedia, onLoadListPhotos, onAddPhoto, onAddRecordPhotos, recordStore, personId, onAddVoice, onPolish, onAddStory, onDetailChange,
-  questions = [], loading = false, themeLabels = [], renderThemeActions }) {
+  questions = [], loading = false, themeLabels = [], renderThemeActions, renderStorySharing }) {
   const [openTheme, setOpenTheme] = useState(null);
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -35,6 +35,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   const orderedStories = themes.flatMap(theme => stories.filter(story => (story.theme || 'その他の語り') === theme));
   const canEditSelected = Boolean(selected?.canEdit || (canEdit && selected?.readOnly !== true));
   const canLockSelected = Boolean(selected?.canLock || (canEdit && selected?.readOnly !== true));
+  const sharing = selected && canLockSelected ? renderStorySharing?.(selected) : null;
   const selectedIndex = selected ? orderedStories.findIndex(story => story.source === selected.source && story.id === selected.id) : -1;
   const listScroll = useRef(0);
   const restoreListScroll = useRef(false);
@@ -231,12 +232,13 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
         {showQuestions && <div className="fp-person-questions">{questions.map(question => <button type="button" key={question.id} onClick={() => onAddStory(question)}>{question.slot}問目：{question.text}<ChevronRight size={16}/></button>)}</div>}</>}
     </> : <>
       <div className="fp-ring-detail-top"><button type="button" onClick={goBack}><ChevronLeft size={20}/>年輪へ</button><span>{selected.theme}</span>
-        {((onSave && canEditSelected) || (onLock && canLockSelected)) && <div className="fp-ring-detail-menu"><button type="button" aria-label="語りの操作" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Ellipsis/></button>
+        {((onSave && canEditSelected) || (onLock && canLockSelected && !sharing)) && <div className="fp-ring-detail-menu"><button type="button" aria-label="語りの操作" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Ellipsis/></button>
           {menuOpen && <div role="menu">{onSave && canEditSelected && <button type="button" role="menuitem" onClick={() => { setDraft(selected.body || ''); setCandidate(null); setEditing(true); setMenuOpen(false); }}>語りを編集</button>}
-            {onLock && canLockSelected && <button type="button" role="menuitem" onClick={toggleLock}>
+            {onLock && canLockSelected && !sharing && <button type="button" role="menuitem" onClick={toggleLock}>
               {selected.visibility === 'private' ? 'ロックを外す' : canEdit ? '自分だけにロックする' : '本人だけにロックする'}</button>}</div>}
         </div>}
       </div>
+      {sharing}
       <nav className="fp-ring-story-navigation" aria-label="前後の語り">
         <button type="button" disabled={selectedIndex <= 0} onClick={() => openStory(orderedStories[selectedIndex - 1], true)}>〈 前の語り</button>
         <span>{selectedIndex + 1} / {orderedStories.length}</span>

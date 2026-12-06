@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PhotoCorrectionFlow, QuestionAnswerSurface, Scene1_MyPage, Scene_Recording, ensureUserFoundation, ensureUserQuestions, supabaseClient } from './App.jsx';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
 import TrialCompletionExperience, { StoryCard } from './TrialCompletionExperience.jsx';
+import FamilyRecordSharing from './FamilyRecordSharing.jsx';
+import './family-record-shelf.css';
 import ChildhoodTrialIntro from './ChildhoodTrialIntro.jsx';
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerPrivacyControl } from './AnswerInputUI.jsx';
 import { AnswerPolishButton, AnswerTextCandidate, AnswerTextFields } from './AnswerTextShared.jsx';
@@ -29,6 +31,8 @@ const developmentPreview = import.meta.env.DEV
 const purchasePreviewEnabled = false;
 const giftToken = new URLSearchParams(window.location.search).get('gift_trial_token') || null;
 const trialPersonId = new URLSearchParams(window.location.search).get('person') || null;
+const contextualSharing = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  && new URLSearchParams(window.location.search).get('family_record_sharing') === '1';
 const questions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) => ({
   ...question, question_id: question.id, onboarding_group: 'trial_experience',
   content: question.content, prompt_hint: question.hint,
@@ -132,6 +136,24 @@ function GuestTrialExperience() {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [savePeople, setSavePeople] = useState([]);
   const [selectedSavePerson, setSelectedSavePerson] = useState(trialPersonId || '');
+  const [ringSharing,setRingSharing]=useState(null);
+  const [ringSharingOpen,setRingSharingOpen]=useState(false);
+  const [ringScopeDraft,setRingScopeDraft]=useState(null);
+  useEffect(()=>{
+    if (!contextualSharing || !selectedSavePerson || screen!=='choose_person') return;
+    let active=true;
+    supabaseClient.rpc('family_trial_story_sharing_choices',{input_person:selectedSavePerson}).then(({data,error})=>{
+      if (!active) return;
+      if (error || !data) setError('共有範囲を読み込めませんでした。');
+      else {
+        setRingSharing({personId:selectedSavePerson,groups:data.groups});
+        setRingScopeDraft({scope:data.scope,groupIds:data.group_ids});
+        setRingSharingOpen(!data.configured);
+      }
+    });
+    return ()=>{active=false;};
+  },[selectedSavePerson,screen]);
+
   const [confirmReplace, setConfirmReplace] = useState(false);
   const pendingSaveOpen = useRef(false);
 
@@ -436,12 +458,12 @@ function GuestTrialExperience() {
     try {
       const { data: auth } = await supabaseClient.auth.getSession();
       if (!auth?.session) {
-        window.location.assign(guestTrialRingLoginUrl(trialPersonId));
+        window.location.assign(guestTrialRingLoginUrl(trialPersonId,window.location.search));
         return;
       }
       const people = await selfTrialPeople(supabaseClient);
       if (!people.length) {
-        window.location.assign(guestTrialRingLoginUrl(trialPersonId));
+        window.location.assign(guestTrialRingLoginUrl(trialPersonId,window.location.search));
         return;
       }
       if (trialPersonId && !people.some(item => item.id === trialPersonId)) {
@@ -464,10 +486,10 @@ function GuestTrialExperience() {
     setBusy(true); setError('');
     try {
       const saved = await saveGuestTrialToRing(supabaseClient,TRIAL_API,session,selectedSavePerson,3,
-        { replaceExisting });
+        { replaceExisting, audience:contextualSharing ? ringScopeDraft : null });
       if (saved.length !== 3) throw new Error('3問すべての保存を確認できませんでした。');
       setConfirmReplace(false);
-      window.location.assign(`/app?person=${encodeURIComponent(selectedSavePerson)}&tab=ring&trial_saved=1`);
+      window.location.assign(`/app?person=${encodeURIComponent(selectedSavePerson)}&tab=ring&trial_saved=1${contextualSharing ? '&family_record_sharing=1' : ''}`);
     } catch (cause) {
       if (cause.code === 'BOOK_ALREADY_STARTED') {
         setConfirmReplace(false);
@@ -727,7 +749,18 @@ function GuestTrialExperience() {
           className="flex min-h-14 items-center gap-3 rounded-xl border border-white/30 px-5">
           <input type="radio" name="save-person" checked={selectedSavePerson===item.id}
             onChange={() => setSelectedSavePerson(item.id)}/>{item.display_name}</label>)}</div>
-        <button type="button" disabled={busy || !selectedSavePerson} onClick={() => confirmRingSave()}
+        {contextualSharing && ringSharing?.personId===selectedSavePerson && ringScopeDraft && <>
+          {!ringSharingOpen && <button type="button" className="mt-5 underline" onClick={()=>setRingSharingOpen(true)}>
+            語りの共有範囲</button>}
+          {ringSharingOpen && <FamilyRecordSharing label="語りの共有範囲"
+            value={ringScopeDraft} onChange={setRingScopeDraft} groups={ringSharing.groups} saving={busy}
+            help={ringSharing.groups.length
+              ? '保存する3問を読む相手を選べます。語りごとにあとから変更できます。'
+              : '家族グループがまだありません。非公開で残してから、設定でグループを作れます。'}/>}
+        </>}
+        <button type="button" disabled={busy || !selectedSavePerson || (contextualSharing && (
+          ringSharing?.personId!==selectedSavePerson || !ringScopeDraft
+          || (ringScopeDraft.scope==='group' && !ringScopeDraft.groupIds.length)))} onClick={() => confirmRingSave()}
           className="mt-9 min-h-14 w-full rounded-full bg-[#e9e5d9] text-[#15243a] disabled:opacity-50">{busy ? '保存しています…' : 'この人の年輪に保存する'}</button>
         {confirmReplace && <div role="dialog" aria-modal="true" aria-labelledby="trial-replace-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-6">

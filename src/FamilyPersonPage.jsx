@@ -56,7 +56,7 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
-  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null,
+  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, canManageTimelineAttachments, timelineAreaSharing,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
   visibleBookProjects = [], projectsStatus = 'ready',
@@ -64,9 +64,9 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   accountBookStarted = null,
   trialSavedNotice = false,
   facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile, onOpenTree,
-  onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
+  onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
-  ringPreviewContent = null, ringStories = null, ringCanEdit = false,
+  ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing,
   onSaveRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
   onLoadRingListPhotos = null,
   onAddRingPhoto = null, onAddRingRecordPhotos = null, onAddRingVoice = null, onPolishRingStory = null }) {
@@ -160,7 +160,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
         onDetailChange={setRingDetailOpen}
         canEdit={ringCanEdit} onSave={onSaveRingStory}
-        onLock={onLockRingStory} onLoadMedia={onLoadRingMedia}
+        onLock={onLockRingStory} onLoadMedia={onLoadRingMedia} renderStorySharing={renderRingStorySharing}
         onLoadListPhotos={onLoadRingListPhotos}
         onAddPhoto={onAddRingPhoto} onAddRecordPhotos={onAddRingRecordPhotos} recordStore={timelineRecordStore} personId={person.id}
         onAddVoice={onAddRingVoice}
@@ -257,13 +257,13 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         <Plus aria-hidden="true"/>写真と思い出を残す</button>}
     </section>}
     {activeTab === 'timeline' && <section className="fp-person-content" role="tabpanel">
-      <h2>人生の年表</h2>
+      <h2>人生の年表</h2>{timelineAreaSharing}
       {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {timeline.length ? <div className="fp-person-timeline">{timeline.map(item =>
         <article key={item.id} className="fp-person-event">
           <time>{timelineEventDate(item) || '時期未登録'}
             {item.time && ` ${item.time}`}</time>
-          <strong>{item.label}</strong>{onEditFact && !item.profileEvent && <button className="fp-event-photo-action" onClick={()=>onEditFact(item.id)}>編集</button>}{item.detail && <p>{item.detail}</p>}
+          <strong>{item.label}</strong>{onEditFact && (!canEditFact || canEditFact(item.id)) && !item.profileEvent && <button className="fp-event-photo-action" onClick={()=>onEditFact(item.id)}>編集</button>}{item.detail && <p>{item.detail}</p>}
           {item.photos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient} photos={item.photos}/>}
           {item.photos.length > 0 && <details className="fp-event-gallery-details" onToggle={event => {
             const open = event.currentTarget.open;
@@ -273,7 +273,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
               item.photos.filter(photo => photo.asset_type === 'video').length)}</summary>
             {expandedPhotoEvents[item.id] && <FamilyTimelineGallery client={timelinePhotoClient} photos={item.photos}/>}
           </details>}
-          {onSaveTimelinePhoto && <button type="button" className="fp-event-photo-action" onClick={() => setPhotoEventId(item.id)}>
+          {onSaveTimelinePhoto && (!canManageTimelineAttachments || canManageTimelineAttachments(item))
+            && <button type="button" className="fp-event-photo-action" onClick={() => setPhotoEventId(item.id)}>
             {item.photos.length ? '添付を管理する' : '写真・動画を添える'}</button>}
         </article>)}</div> : <div className="fp-person-story-empty">生まれた年や家族との出来事から、年表が育っていきます。<br/>思い出したことから少しずつ残せます。</div>}
       {factEditor}

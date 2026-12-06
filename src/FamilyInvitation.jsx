@@ -18,11 +18,14 @@ export function familyInvitationEntry({ personId, projectId, kind } = {}) {
   return '/?' + params;
 }
 
-export default function FamilyInvitation({ client, familyId, projectId, initialPersonId, kind, preview = false, groupOnly = false }) {
+export default function FamilyInvitation({ client, familyId, projectId, initialPersonId, kind, preview = false, groupOnly = false, branchInvites = false }) {
   const [options, setOptions] = useState(null);
   const [personId, setPersonId] = useState(initialPersonId || '');
   const [groups,setGroups]=useState([]);
   const [chosenGroups,setChosenGroups]=useState(null);
+  const [groupMode,setGroupMode]=useState(null);
+  const [branchName,setBranchName]=useState(null);
+  const [branchPeople,setBranchPeople]=useState(null);
   const [family, setFamily] = useState(false);
   const [selected, setSelected] = useState({});
   const [showOther, setShowOther] = useState(kind === 'collaborator');
@@ -37,9 +40,14 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
 
   useEffect(() => {
     let active = true;
-    const request = groupOnly
-      ? inviteRpc(client, 'family_group_invitation_options', { input_family: familyId })
-      : inviteRpc(client, 'family_invitation_options', { input_family: familyId, input_project: projectId });
+    const request = branchInvites && !projectId
+      ? Promise.all([
+          inviteRpc(client,'family_branch_invitation_options',{input_family:familyId}),
+          groupOnly ? null : inviteRpc(client,'family_invitation_options',{input_family:familyId,input_project:projectId}),
+        ]).then(([branch,legacy])=>branch && ({ ...legacy, ...branch, books:legacy?.books || [] }))
+      : groupOnly
+        ? inviteRpc(client, 'family_group_invitation_options', { input_family: familyId })
+        : inviteRpc(client, 'family_invitation_options', { input_family: familyId, input_project: projectId });
     request
       .then(result => {
         if (!active) return;
@@ -58,25 +66,36 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
           const person = result.people.find(item => item.id === initialPersonId);
           const book = result.books.find(item => item.subject_person_id === initialPersonId && !item.subject_joined);
           if (book) setSelected({ [book.id]: 'subject' });
-          if (person && result.family_manager && !person.family_joined) setFamily(true);
+          if (person && (result.family_manager || person.can_invite_tree) && !person.family_joined) setFamily(true);
         }
         return inviteRpc(client, 'list_issued_family_invitations', { input_family: result.family_id })
           .then(rows => { if (active) setNotices(rows); });
       }).catch(cause => { if (active) setError(cause.message); });
     return () => { active = false; };
-  }, [client, familyId, projectId, initialPersonId, kind, groupOnly]);
+  }, [client, familyId, projectId, initialPersonId, kind, groupOnly, branchInvites]);
 
   const person = options?.people.find(item => item.id === personId);
-  const selectedGroups = chosenGroups ?? (kind === 'self' || kind === 'collaborator' ? []
-    : groups.filter(group => group.person_ids?.includes(personId)).map(group => group.id));
+  const ordinaryInvite = kind!=='self' && kind!=='collaborator';
+  const matchingGroups = groups.filter(group => group.person_ids?.includes(personId));
+  const branchPossible = branchInvites && ordinaryInvite && groupOnly && person?.branch_candidate && !person.branch_self;
+  const suggestedGroupMode = branchPossible && !matchingGroups.length ? 'new' : groups.length ? 'existing' : 'tree';
+  const mode = groupMode ?? suggestedGroupMode;
+  const branchCandidates = options?.people.filter(item=>item.branch_candidate) || [];
+  const selectedBranchPeople = branchPeople ?? branchCandidates.map(item=>item.id);
+  const self = branchCandidates.find(item=>item.branch_self);
+  const proposedGroupName = branchName ?? (self ? [...self.name.replace(/\s/g,'')].slice(0,77).join('')+'の家族' : '');
+  const defaults = matchingGroups.length || !branchInvites ? matchingGroups
+    : groups.filter(group=>group.is_initial).slice(0,1);
+  const selectedGroups = branchInvites && mode!=='existing' ? []
+    : chosenGroups ?? (ordinaryInvite ? defaults.map(group=>group.id) : []);
   const usesLineVerification = lineEnabled && sendWithLine && person && !person.linked;
   const own = options?.books.filter(book => book.subject_person_id === personId) || [];
   const others = options?.books.filter(book => book.subject_person_id !== personId) || [];
   const choosePerson = id => {
     const next = options.people.find(item => item.id === id);
-    setPersonId(id);setChosenGroups(null);
+    setPersonId(id);setChosenGroups(null);setGroupMode(null);setBranchName(null);setBranchPeople(null);
     setEmail('');
-    setFamily(Boolean(next && options.family_manager && !next.family_joined && kind !== 'collaborator'));
+    setFamily(Boolean(next && (options.family_manager || next.can_invite_tree) && !next.family_joined && kind !== 'collaborator'));
     const ownBook = options.books.find(book => book.subject_person_id === id && !book.subject_joined);
     setSelected(ownBook ? { [ownBook.id]: 'subject' } :
       kind === 'collaborator' && projectId ? { [projectId]: 'supporter' } : {});
@@ -104,7 +123,12 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
         input_person: personId, input_include_family: family,
         input_books: Object.entries(selected).map(([project_id, role]) => ({ project_id, role })),
       };
-      const issued = selectedGroups.length
+      const issued = branchPossible && mode==='new'
+        ? await inviteRpc(client,'issue_family_branch_invitation',{
+            input_person:personId,input_name:proposedGroupName.trim(),input_people:selectedBranchPeople,
+            input_include_family:family,input_email:person.linked ? null : email,input_line:Boolean(usesLineVerification),
+          })
+        : selectedGroups.length
         ? await inviteRpc(client,'issue_family_group_invitation',{...input,input_email:person.linked?null:email,
             input_line:Boolean(usesLineVerification),input_groups:selectedGroups})
         : usesLineVerification
@@ -112,6 +136,7 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
         : await inviteRpc(client, 'issue_family_invitation', { ...input, input_email: person.linked ? null : email });
       const url = new URL('/?app=family_place&family_invite=1', location.origin);
       if (usesLineVerification) url.searchParams.set('invite_method', 'line');
+      if (branchInvites) url.searchParams.set('family_record_sharing', '1');
       url.hash = 'invite=' + issued.token;
       setLink(url.href);
       setLineCode(issued.line_code || '');
@@ -144,12 +169,31 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
         </select>
       </label>
       {person && <>
-        {(options.family_manager || person.family_joined) && <label className="fp-invite-choice">
+        {(options.family_manager || person.can_invite_tree || person.family_joined) && <label className="fp-invite-choice">
           <input type="checkbox" checked={family || person.family_joined} disabled={person.family_joined}
-            onChange={event => {setFamily(event.target.checked);if(!event.target.checked)setChosenGroups([]);}}/>
+            onChange={event => {setFamily(event.target.checked);if(!event.target.checked){setChosenGroups([]);setGroupMode('tree');}else {setChosenGroups(null);setGroupMode(null);}}}/>
           家系図への参加{person.family_joined && '（参加済み）'}
         </label>}
-        {(family || person.family_joined) && groups.map(group=><label className="fp-invite-choice" key={group.id}>
+        {(family || person.family_joined) && branchPossible && <fieldset className="fp-invite-book">
+          <legend>共有する家族グループ</legend>
+          <label className="fp-invite-choice"><input type="radio" name="branch-mode" checked={mode==='new'}
+            onChange={()=>setGroupMode('new')}/>自分の家族グループを作って招待する</label>
+          {groups.length>0 && <label className="fp-invite-choice"><input type="radio" name="branch-mode" checked={mode==='existing'}
+            onChange={()=>setGroupMode('existing')}/>既存の家族グループに招待する</label>}
+          <label className="fp-invite-choice"><input type="radio" name="branch-mode" checked={mode==='tree'}
+            onChange={()=>setGroupMode('tree')}/>家系図のみに招待する</label>
+          {mode==='new' && <>
+            <label>グループ名<input maxLength={80} required value={proposedGroupName} onChange={event=>setBranchName(event.target.value)}/></label>
+            <p className="fp-note">人物を選びます。閲覧権限は招待を承諾した方に付きます。</p>
+            {branchCandidates.map(item=><label className="fp-invite-choice" key={item.id}>
+              <input type="checkbox" checked={selectedBranchPeople.includes(item.id)}
+                disabled={item.branch_self || item.id===personId}
+                onChange={event=>setBranchPeople(event.target.checked ? [...selectedBranchPeople,item.id] : selectedBranchPeople.filter(id=>id!==item.id))}/>
+              {item.name}{item.branch_self ? '（自分）' : item.id===personId ? '（招待する人）' : ''}
+            </label>)}
+          </>}
+        </fieldset>}
+        {(family || person.family_joined) && (!branchInvites || mode==='existing') && groups.map(group=><label className="fp-invite-choice" key={group.id}>
           <input type="checkbox" checked={selectedGroups.includes(group.id)} onChange={e=>setChosenGroups(
             e.target.checked?[...selectedGroups,group.id]:selectedGroups.filter(id=>id!==group.id))}/>
           <span>家族グループへの参加：{group.name}<small>このグループで既に共有している記録も閲覧できるようになります。</small></span>
@@ -193,7 +237,7 @@ export default function FamilyInvitation({ client, familyId, projectId, initialP
           <input type="email" autoComplete="off" required value={email} onChange={event => setEmail(event.target.value)}/>
           <small>招待を受け取る方は、このアドレスでログインします。</small>
         </label>}
-        <button className="fp-primary" disabled={busy || (!family && !selectedGroups.length && !Object.keys(selected).length)}>
+        <button className="fp-primary" disabled={busy || (!family && !selectedGroups.length && !Object.keys(selected).length && !(branchPossible && mode==='new' && person.family_joined))}>
           {busy ? '作成しています…' : preview ? '招待内容を確認する' : '招待リンクを作る'}</button>
       </>}
     </form>}

@@ -4,6 +4,9 @@ import FamilyGroupSetup from './FamilyGroupSetup.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
 import FamilyProfileEditor from './FamilyProfileEditor.jsx';
 import FamilyStoryAudience from './FamilyStoryAudience.jsx';
+import FamilyTimelineAreaSharing from './FamilyTimelineAreaSharing.jsx';
+import FamilyStorySharing from './FamilyStorySharing.jsx';
+import FamilyRecordSharing from './FamilyRecordSharing.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
 import { BirthDateFields, YearSelect } from './PersonDateFields.jsx';
@@ -134,6 +137,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const canManageFamily = publicDemo || households.length === 0
     || households.some(row => row.id === familyId && row.can_manage);
   const [onboarding, setOnboarding] = useState(emptyPersonDraft);
+  const [firstStoryScopePending,setFirstStoryScopePending]=useState(false);
+  const [firstStoryScopeOpen,setFirstStoryScopeOpen]=useState(false);
+  const [factSharingOpen,setFactSharingOpen]=useState(false);
   const [birthPlace, setBirthPlace] = useState('');
   const [people, setPeople] = useState([]);
   const [relations, setRelations] = useState([]);
@@ -251,6 +257,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const draftTimelinePhotos = draftTimelineEvent ? timelinePhotosForEvent(currentTimelinePhotos, draftTimelineEvent) : [];
   const addingFamily = screen === 'add-person';
   const editingProfile = screen === 'profile' || addingFamily;
+  const branchInvitePeople = contextualRecords && selfId ? treeNeighbors(selfId,people,relations) : null;
+  const branchInviteIds = new Set(branchInvitePeople
+    ? [...branchInvitePeople.parents,...branchInvitePeople.siblings].map(item=>item.person.id) : []);
   const relationCandidates = familyRelationSuggestions(people,relations,relationDecisions);
   const relationshipSuggestions = publicDemo ? relationCandidates
     : canManageFamily && ownRelationInputs?.userId === user?.id && ownRelationInputs?.familyId === familyId
@@ -1091,10 +1100,23 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   };
   const canDiscardFactAttachments = () => !factDraft?.attachments?.length
     || window.confirm('保存していない添付があります。閉じますか？');
-  const openFact = item => {
+  const openFact = async item => {
     if (busy || !canDiscardFactAttachments()) return;
     setFactError('');
-    setFactDraft(item ? { ...item, attachments:[] } : emptyFactDraft());
+    setFactSharingOpen(false);
+    let audience=null;
+    if(contextualRecords && !item) {
+      const {data,error}=await dataClient.rpc('family_person_timeline_area',{input_person:person.id});
+      if(error || !data) {setError('年表の基本共有範囲を読み込めませんでした。');return;}
+      const groupIds=data.groups.filter(group=>group.can_select && data.group_ids.includes(group.id)).map(group=>group.id);
+      audience={scope:data.scope==='group' && groupIds.length===0 ? 'private' : data.scope,groupIds};
+    }
+    if (contextualRecords && item?.collaborative) {
+      const {data,error} = await dataClient.rpc('family_collaborative_fact_scope',{input_fact:item.id});
+      if(error || !data) { setError('この出来事の共有範囲を読み込めませんでした。'); return; }
+      audience={scope:data.scope,groupIds:data.group_ids};
+    }
+    setFactDraft({ ...(item || emptyFactDraft()), attachments:[], audience });
   };
   const saveFact = async event => {
     event.preventDefault();
@@ -1104,8 +1126,17 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     let factId;
     let remaining = factDraft.attachments.length;
     try {
-      factId = await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
-      setFactDraft(current => ({ ...current, id:factId }));
+      if (factDraft.audience) {
+        const {data,error} = await dataClient.rpc('save_family_collaborative_fact',{
+          input_person:person.id,input_fact:factDraft.id || factDraft.draft_id,input_kind:factDraft.fact_type,
+          input_label:factDraft.label,input_year:Number(factDraft.event_year)||null,input_month:Number(factDraft.event_month)||null,
+          input_day:Number(factDraft.event_day)||null,input_detail:factDraft.detail||'',
+          input_scope:factDraft.audience.scope,input_groups:factDraft.audience.groupIds,
+        });
+        if(error || !data) throw error || new Error('出来事を保存できませんでした。');
+        factId=data;
+      } else factId = await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
+      setFactDraft(current => ({ ...current, id:factId, collaborative:Boolean(current.audience) }));
       for (const attachment of factDraft.attachments) {
         const photo = await saveFamilyTimelinePhoto(dataClient, user.id, person, { id:factId }, attachment);
         updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
@@ -1140,15 +1171,38 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     await removeFamilyTimelinePhoto(dataClient, photo);
     updateTimelinePhotos(photos => photos.filter(item => item.id !== photo.id));
   };
+  const finishStoryWithSharing = async () => {
+    if (!firstStoryScopePending) return leaveStory();
+    try {
+      const {data:defaultScope,error}=await dataClient.rpc('family_first_story_sharing',{
+        input_story:storyRef.current.id,
+      });
+      if (error) throw error;
+      if (!defaultScope) { setFirstStoryScopeOpen(true); return; }
+      const {data,error:saveError}=await dataClient.rpc('set_family_story_sharing',{
+        input_story:storyRef.current.id,input_scope:defaultScope.scope,input_groups:defaultScope.group_ids,
+      });
+      if (saveError || !data) throw saveError || new Error('共有範囲を保存できませんでした。');
+      storyRef.current=data;
+      setActiveStory(data);
+      setFirstStoryScopePending(false);
+      await leaveStory();
+    } catch {
+      setError('共有範囲を保存できませんでした。もう一度お試しください。');
+    }
+  };
   const openStory = async question => {
     if (!person || !user) return;
     setBusy(true); setError('');
     try {
       // Only new stories use this default; opening an existing story keeps
       // its stored visibility, including a previously set private key.
-      const visibility = 'family';
+      const visibility = contextualRecords ? 'private' : 'family';
+      const existing = stories.some(story=>story.question_slot===question.slot);
       const row = await getOrCreateFamilyPlaceStory(dataClient, user.id, person, question, visibility);
       const items = await familyPlaceMedia(dataClient, row.id);
+      setFirstStoryScopeOpen(false);
+      setFirstStoryScopePending(contextualRecords && !existing);
       storyRef.current = row; setActiveStory(row); setStoryQuestion(question);
       textRef.current = row.body || ''; savedTextRef.current = row.body || '';
       setBody(row.body || ''); replaceMedia(items); setSaveState('saved');
@@ -1451,7 +1505,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         window.location.replace(familyBookProjectShelfHref(project.project_id));
       } else {
         const params = new URLSearchParams({ app: 'family_place', family_group: result.family_id });
-        if (result.include_family) params.set('group_setup','1');
+        if (contextualRecords) params.set('family_record_sharing','1');
+        else if (result.include_family) params.set('group_setup','1');
         if (project || !result.include_family) {
           params.set('person',result.person_id); params.set('tab',project ? 'books' : 'ring');
         }
@@ -1602,7 +1657,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           : timelinePhotoUsage ? <><strong>{formatTimelinePhotoUsage(timelinePhotoUsage.bytes)}</strong> / {timelineMediaSummary(timelinePhotoUsage.count,timelinePhotoUsage.videos) || '0件'}</>
             : '使用量を読み込み中…'}</p>
       </section>
-      {(!publicDemo || groupPreview) && (canManageFamily || homeGroups.some(group => group.is_admin)) && <button className="fp-primary" type="button" onClick={() => {
+      {(!publicDemo || groupPreview) && (canManageFamily || homeGroups.some(group => group.is_admin) || branchInviteIds.size>0) && <button className="fp-primary" type="button" onClick={() => {
         setSelectedId(null); setScreen('family-invitation');
       }}>家族の招待</button>}
       {householdPicker && households.length > 0 && <React.Suspense fallback={<p role="status">家系図を読み込んでいます…</p>}>
@@ -1616,7 +1671,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       {!publicDemo && <button className="fp-secondary" type="button" onClick={() => dataClient.auth.signOut()}>別のアカウントで開く</button>}
     </section>}
     {screen === 'family-invitation' && <FamilyInvitation client={dataClient} familyId={familyId}
-      preview={Boolean(groupPreview)} groupOnly={!canManageFamily}
+      preview={Boolean(groupPreview)} groupOnly={!canManageFamily} branchInvites={contextualRecords}
       initialPersonId={(selectedId === selfId ? null : selectedId) || (groupPreview === 'spouse' ? 'spouse' : groupPreview === 'cousin' ? 'cousin' : null)}
       kind={selectedId && selectedId !== selfId ? 'person' : 'family'}/>}
     {screen === 'home' && offerGroupSetup && people.some(item => item.id === selfId) && (() => {
@@ -1807,6 +1862,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       ]}
       ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory}
       onLockRingStory={lockRingStory} onLoadRingMedia={loadRingMedia}
+      renderRingStorySharing={contextualRecords && person.id===selfId ? selectedStory =>
+        selectedStory.source==='free' ? <FamilyStorySharing key={selectedStory.id} client={dataClient}
+          story={selectedStory} onSaved={()=>loadPerson(person.id)}/> : null : null}
       onLoadRingListPhotos={loadRingListPhotos}
       onAddRingPhoto={addRingPhoto} onAddRingRecordPhotos={contextualRecords ? addRingRecordPhotos : null}
       onAddRingVoice={publicDemo ? null : addRingVoice}
@@ -1828,20 +1886,25 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       trialSavedNotice={trialSavedNotice}
       facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={timelineRecordStore}
+      timelineAreaSharing={contextualRecords && <FamilyTimelineAreaSharing key={person.id}
+        client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
-      onSaveTimelinePhoto={canManageFamily && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
+      onSaveTimelinePhoto={(canManageFamily || contextualRecords) && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
+      canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)
+        ? facts.some(fact=>fact.id===item.id && fact.created_by===user.id) : canManageFamily}
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
       onTabChange={tab => { if (!canDiscardFactAttachments()) return; setFactDraft(null); setTrialSavedNotice(false); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
       onOpenTree={() => openTreeAt(person.id)}
       onProfile={!person.profile_read_only && (canManageFamily || !publicDemo) ? () => startProfile() : null}
-      onInvitePerson={(publicDemo && !groupPreview) || !canManageFamily || person.id === selfId ? null : () => setScreen('family-invitation')}
+      onInvitePerson={(publicDemo && !groupPreview) || (!canManageFamily && !branchInviteIds.has(person.id)) || person.id === selfId ? null : () => setScreen('family-invitation')}
       onOpenBook={publicDemo || !canManageFamily ? null : openBookIntroduction}
       onTryFreeTrial={openFreeTrial}
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
-      onAddFact={canManageFamily ? () => openFact() : null}
-      onEditFact={canManageFamily ? id => openFact(facts.find(f=>f.id===id)) : null}
+      onAddFact={canManageFamily || contextualRecords ? () => openFact() : null}
+      canEditFact={id=>facts.some(fact=>fact.id===id && (fact.collaborative ? fact.created_by===user.id : canManageFamily))}
+      onEditFact={id => openFact(facts.find(f=>f.id===id))}
       factEditor={factDraft && <form className="fp-form fp-card fp-event-form" onSubmit={saveFact} ref={factForm}>
         <fieldset className="fp-form fp-event-fields" disabled={busy}>
         <legend>{factDraft.id ? '出来事を編集' : '出来事を登録'}</legend>
@@ -1856,12 +1919,19 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         <EventDateFields value={factDraft} onChange={setFactDraft}/>
         <label>補足（任意）<textarea value={factDraft.detail || ''}
           onChange={event => setFactDraft({...factDraft,detail:event.target.value})}/></label>
-        <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
+        {factDraft.audience && <button className="fp-event-photo-action" type="button"
+          onClick={()=>setFactSharingOpen(value=>!value)}>出来事の共有範囲</button>}
+        {factDraft.audience && factSharingOpen && <FamilyRecordSharing label="出来事の共有範囲"
+          help="年表の基本共有範囲内で、出来事を読む相手を選べます。"
+          value={factDraft.audience} onChange={audience=>setFactDraft(current=>({...current,audience}))}
+          groups={homeGroups.map(group=>({...group,can_select:true}))} saving={busy}/>}
+        {(canManageFamily || factDraft.audience) && <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
           recordStore={timelineRecordStore} personId={person.id}
           savedPhotos={draftTimelinePhotos} savedCount={draftTimelinePhotos.length}
-          onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>
+          onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>}
+
         {factError && <p className="fp-error" role="alert">{factError}</p>}
-        <button className="fp-primary" disabled={busy}>{busy ? '保存中…' : '出来事を保存する'}</button>
+        <button className="fp-primary" disabled={busy || (factDraft.audience?.scope==='group' && !factDraft.audience.groupIds.length)}>{busy ? '保存中…' : '出来事を保存する'}</button>
         </fieldset>
       </form>}/>}
     {screen === 'memory' && publicDemo && person && <main className="fp-section fp-memory-editor">
@@ -1909,7 +1979,15 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <h1>{activeStory.question_text}</h1>
       <p className="fp-note">保存先：{person.display_name}さんの人物ページ
         {publicDemo && (activeStory.visibility === 'private' ? '・🔒自分だけ' : '・家族の場所')}</p>
-      {!publicDemo && <FamilyStoryAudience key={activeStory.id} client={dataClient} familyId={familyId} story={activeStory} canEdit={person.id===selfId} onLock={changeVisibility}/>}
+      {contextualRecords && person.id===selfId && <FamilyStorySharing key={activeStory.id} client={dataClient}
+        story={activeStory} decidingFirst={firstStoryScopeOpen} flush={flushText} onOpen={()=>setFirstStoryScopeOpen(false)}
+        onClose={()=>setFirstStoryScopeOpen(false)} onSaved={async updated=>{
+          storyRef.current=updated;setActiveStory(updated);
+          const finished=firstStoryScopeOpen;
+          setFirstStoryScopePending(false);setFirstStoryScopeOpen(false);
+          if(finished) await leaveStory();
+        }}/>}
+      {!publicDemo && !contextualRecords && <FamilyStoryAudience key={activeStory.id} client={dataClient} familyId={familyId} story={activeStory} canEdit={person.id===selfId} onLock={changeVisibility}/>}
       {publicDemo && person.id === selfId && <label className="fp-visibility">この語りの公開範囲
         <select value={activeStory.visibility} disabled={saveState === 'saving'} onChange={event => changeVisibility(event.target.value)}>
           <option value="private">🔒自分だけ</option><option value="family">家族に共有</option>
@@ -1925,7 +2003,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         onVoice={() => setScreen('recording')} onWrite={() => document.querySelector('.answer-body-editor')?.focus()}
         onPhoto={() => setPhotoOpen(true)} showChoices={media.length>0 || Boolean(body)}
         finishLabel="人物ページに戻る" canFinish={saveState==='saved' && !pendingAudioRef.current}
-        onFinish={leaveStory}/>
+        onFinish={contextualRecords ? finishStoryWithSharing : leaveStory}/>
       {recordingError && <div className="fp-error" role="alert">{recordingError}
         {media.some(item => item.asset_type === 'audio') && <button onClick={() => {
           const latest = [...media].reverse().find(item => item.asset_type === 'audio');
