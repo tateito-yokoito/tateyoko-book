@@ -21,7 +21,8 @@ import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
 import FamilyHome, { FamilyHomeNav, familyHomeDisplayGroups } from './FamilyHome.jsx';
 import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
-import { formatTimelinePhotoUsage, TimelineAttachmentPicker, timelineMediaSummary } from './FamilyTimelinePhotos.jsx';
+import { TimelineAttachmentPicker } from './FamilyTimelinePhotos.jsx';
+import { familyStorageFullMessage, familyStorageQuota, formatFamilyStorage } from './lib/familyStorage.js';
 import { familyBookProjectShelfHref, familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook, loadBookProductionProject, loadSupportedBookProductionProject } from './lib/bookProductionEntry.js';
 import FamilyBookReprint from './FamilyBookReprint.jsx';
 import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
@@ -52,7 +53,7 @@ import PersonGenderField from './PersonGenderField.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import { isPersonDeceased } from './lib/personAge.js';
 import {
-  editFamilyTimelinePhotoCaption, familyTimelinePhotos, familyTimelinePhotoUsage,
+  editFamilyTimelinePhotoCaption, familyTimelinePhotos,
   removeFamilyTimelinePhoto, saveFamilyTimelinePhoto, timelinePhotosForEvent,
   TIMELINE_ATTACHMENT_LIMIT_ERROR, timelineAttachmentLimitMessage,
 } from './lib/familyTimelinePhotos.js';
@@ -197,7 +198,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const factForm = useRef(null);
   const factSaveLock = useRef(false);
   const [timelinePhotos, setTimelinePhotos] = useState(null);
-  const [timelinePhotoUsage, setTimelinePhotoUsage] = useState(null);
+  const [storageQuota, setStorageQuota] = useState(null);
   const [factData, setFacts] = useState(null);
   const [stories, setStories] = useState([]);
   const [bookStories, setBookStories] = useState([]);
@@ -299,14 +300,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return () => { active = false; };
   }, [dataClient, selectedId, screen, timelinePhotoScope, accountRecords]);
   useEffect(() => {
-    if (screen !== 'settings' || !familyId) return;
+    if (screen !== 'settings' || !familyId || publicDemo) return;
     let active = true;
-    setTimelinePhotoUsage(null);
-    familyTimelinePhotoUsage(dataClient, familyId).then(usage => {
-      if (active) setTimelinePhotoUsage(usage);
-    }).catch(() => { if (active) setTimelinePhotoUsage({ error: true }); });
+    setStorageQuota(null);
+    familyStorageQuota(dataClient, familyId).then(usage => {
+      if (active) setStorageQuota(usage);
+    }).catch(() => { if (active) setStorageQuota({ error: true }); });
     return () => { active = false; };
-  }, [dataClient, familyId, screen, user?.id]);
+  }, [dataClient, familyId, publicDemo, screen, user?.id]);
   useEffect(() => {
     if (profileSaveStatus !== 'saved') return;
     const timer = setTimeout(() => setProfileSaveStatus(current => current === 'saved' ? 'idle' : current), 2400);
@@ -1148,7 +1149,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       setFactDraft(null);
       if (profileSection === 'facts') setScreen('person');
     } catch (cause) {
-      const message = cause.code === TIMELINE_ATTACHMENT_LIMIT_ERROR ? timelineAttachmentLimitMessage
+      const message = cause.message === familyStorageFullMessage ? familyStorageFullMessage
+        : cause.code === TIMELINE_ATTACHMENT_LIMIT_ERROR ? timelineAttachmentLimitMessage
         : !factId ? '出来事を保存できませんでした。入力を残したまま再試行できます。'
         : remaining ? '出来事は保存済みです。残りの添付の保存をもう一度お試しください。'
           : '保存しましたが、年表を更新できませんでした。もう一度お試しください。';
@@ -1364,7 +1366,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       form.append('style',options.style || 'readable');
     }
     const { data, error } = await dataClient.functions.invoke('family-ring-voice',{body:form});
-    if (error || !data?.success) throw new Error(data?.error || '声を処理できませんでした。');
+    if (error || !data?.success) {
+      const detail = await error?.context?.json?.().catch(() => null);
+      throw new Error(detail?.error || data?.error || '声を処理できませんでした。');
+    }
     if (options.analyzeOnly) return {
       raw:data.transcript_raw,readable:data.transcript_readable,essay:data.transcript_essay,
     };
@@ -1656,13 +1661,20 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       </details>}
       {!publicDemo && <FamilyChangeInbox client={dataClient}/>}
       {(!publicDemo || homePreview) && <div id="fp-sharing-groups"><FamilySharingGroups key={familyId} client={dataClient} familyId={familyId} userId={user.id} people={people}/></div>}
-      <section className="fp-card fp-timeline-usage" aria-labelledby="fp-timeline-usage-title">
-        <h2 id="fp-timeline-usage-title">保存容量</h2>
-        <p className="fp-note">この家族の年表に自分が添付した写真・動画</p>
-        <p role="status">{timelinePhotoUsage?.error ? '使用量を取得できませんでした。'
-          : timelinePhotoUsage ? <><strong>{formatTimelinePhotoUsage(timelinePhotoUsage.bytes)}</strong> / {timelineMediaSummary(timelinePhotoUsage.count,timelinePhotoUsage.videos) || '0件'}</>
-            : '使用量を読み込み中…'}</p>
-      </section>
+      {!publicDemo && <section className="fp-card fp-timeline-usage" aria-labelledby="fp-timeline-usage-title">
+        <h2 id="fp-timeline-usage-title">家族の保存容量</h2>
+        <p className="fp-note">この容量は、同じ家系図に参加している家族で共有しています。</p>
+        {storageQuota?.error ? <p role="status">使用量を取得できませんでした。</p> : storageQuota ? <>
+          <p><strong>{formatFamilyStorage(storageQuota.used)}</strong> / {formatFamilyStorage(storageQuota.limit)}
+            <span className="fp-storage-percent">{Math.round(storageQuota.used / storageQuota.limit * 100)}% 使用</span></p>
+          <progress aria-label="家族の保存容量の使用割合" value={storageQuota.used} max={storageQuota.limit}/>
+          <p className="fp-note">BOOK購入による追加容量 {formatFamilyStorage(storageQuota.additional)}</p>
+          {storageQuota.used >= storageQuota.limit
+            ? <p role="status">{familyStorageFullMessage}</p>
+            : storageQuota.used >= storageQuota.limit * 0.9 && <p role="status">保存容量の空きが少なくなっています。</p>}
+        </> : <p role="status">使用量を読み込み中…</p>}
+        <p className="fp-note">BOOKを1作品購入するごとに、家族の保存容量が4GB増えます。</p>
+      </section>}
       {(!publicDemo || groupPreview) && (canManageFamily || homeGroups.some(group => group.is_admin) || branchInviteIds.size>0) && <button className="fp-primary" type="button" onClick={() => {
         setSelectedId(null); setScreen('family-invitation');
       }}>家族の招待</button>}

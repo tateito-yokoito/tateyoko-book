@@ -1,5 +1,6 @@
-// Preserve an editable, metadata-free source within the existing private 5 MB bucket.
+// Preserve an editable, metadata-free source for the private profile bucket.
 export async function preparePortraitSource(file) {
+  if (file.size > 20_000_000) throw new Error('20MB以下の写真を選んでください。');
   const url = URL.createObjectURL(file);
   const image = new Image();
   try {

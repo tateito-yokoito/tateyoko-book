@@ -1,10 +1,11 @@
+import { familyMediaSizeLimit, uploadFamilyMedia } from './familyStorage.js';
+
 const table = 'family_timeline_photos';
 const bucket = 'family-timeline-photos';
 const attachmentFields = 'id,fact_id,profile_event,caption,storage_path,asset_type';
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
 export const timelinePhotoAccept = [...photoTypes, ...videoTypes].join(',');
-const timelineMediaMaxBytes = 20_000_000;
 export const timelineAssetType = file => videoTypes.includes(file.type) ? 'video' : 'photo';
 
 export const TIMELINE_ATTACHMENT_LIMIT = 10;
@@ -23,8 +24,8 @@ export function validateTimelinePhotos(files, alreadyAttached = 0) {
 }
 
 export function validateFamilyMediaFiles(files) {
-  if (files.some(file => ![...photoTypes, ...videoTypes].includes(file.type) || !file.size || file.size > timelineMediaMaxBytes))
-    throw new Error('JPEG・PNG・WebPの写真、またはMP4・MOV・WebMの動画を1ファイル20 MB以下で選んでください。');
+  if (files.some(file => ![...photoTypes, ...videoTypes].includes(file.type) || !file.size || file.size > familyMediaSizeLimit(file.type)))
+    throw new Error('JPEG・PNG・WebPの写真、またはMP4・MOV・WebMの動画を選んでください。写真は1枚30MB、動画は1本500MBまでです。');
 }
 
 export async function familyTimelinePhotos(client, personId, includeRecordReference = false) {
@@ -58,10 +59,7 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
     if (created.error) throw created.error;
   }
   if (!existing.data?.ready) {
-    const upload = await client.storage.from(bucket).upload(storagePath, photo.file, {
-      contentType: photo.file.type, upsert: true, cacheControl: '0',
-    });
-    if (upload.error) throw upload.error;
+    await uploadFamilyMedia(client, bucket, storagePath, photo.file, { upsert:true });
   }
   const updated = await client.from(table).update({ ready: true, caption: photo.caption.trim() })
     .eq('id', photo.id).select('id,fact_id,profile_event,caption,storage_path,asset_type').single();
