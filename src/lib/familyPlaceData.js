@@ -473,7 +473,7 @@ export async function familyPlaceBookMedia(client, answerId, options = {}) {
     .eq('source_answer_id', answerId);
   if (videoError) throw videoError;
   const { data: ringPhotos, error: ringPhotoError } = await client.from('family_ring_story_media')
-    .select('id,answer_id,storage_path').eq('answer_id', answerId);
+    .select('id,answer_id,storage_path' + (options.recordReuse ? ',record_asset_id' : '')).eq('answer_id', answerId);
   if (ringPhotoError) throw ringPhotoError;
   const sources = [
     ...[...byId.values()].filter(item => ['photo','audio'].includes(item.asset_type))
@@ -482,16 +482,20 @@ export async function familyPlaceBookMedia(client, answerId, options = {}) {
       .map(item => ({ id:item.id, kind:'video', bucket:'videos', path:item.video_storage_path })),
     ...(ringPhotos || []).map(item => ({ id:item.id,
       kind:/\.(?:m4a|webm|aac|mp3|wav|ogg)$/i.test(item.storage_path || '') ? 'audio' : 'photo',
-      bucket:'family-ring-media', path:item.storage_path })),
+      bucket:'family-ring-media', path:item.storage_path, recordAssetId:item.record_asset_id })),
   ];
   const selected = sources.filter(source => !options.kind || source.kind === options.kind)
     .slice(0, options.limit || undefined);
   const opened = [];
   try {
     for (const source of selected) {
-      const { data, error: downloadError } = await client.storage.from(source.bucket).download(source.path);
-      if (downloadError || !data) throw downloadError || new Error('メディアを開けませんでした');
-      opened.push({ ...source, url:URL.createObjectURL(data) });
+      const result = source.bucket==='family-ring-media' && source.path.startsWith('record-ref/')
+        ? await client.functions.invoke('read-family-story-attachment',{body:{id:source.id,kind:'ring-record-book'}})
+        : await client.storage.from(source.bucket).download(source.path);
+      if (result.error || !result.data) throw result.error || new Error('メディアを開けませんでした');
+      const mime = result.response?.headers.get('X-Media-Type');
+      const blob = mime ? result.data.slice(0,result.data.size,mime) : result.data;
+      opened.push({ ...source, url:URL.createObjectURL(blob) });
     }
     return opened;
   } catch (cause) {
@@ -620,7 +624,7 @@ export async function setFamilyPlaceStoryVisibility(client, story, visibility) {
 
 export async function familyPlaceMedia(client, storyId, options = {}) {
   const { data, error } = await client.from('family_free_story_media')
-    .select('id,story_id,asset_type,storage_bucket,storage_path,duration_seconds,created_at')
+    .select('id,story_id,asset_type,storage_bucket,storage_path,duration_seconds,created_at' + (options.recordReuse ? ',record_asset_id' : ''))
     .eq('story_id', storyId).order('created_at');
   if (error) throw error;
   const selected = (data || []).filter(item => !options.kind || item.asset_type === options.kind)
@@ -630,11 +634,13 @@ export async function familyPlaceMedia(client, storyId, options = {}) {
     for (const item of selected) {
       // Download through the caller's JWT each time. A signed URL would remain
       // usable after a key or collaborator permission changes.
-      const downloaded = await client.functions.invoke('read-family-story-attachment', { body: { id: item.id } });
+      const downloaded = await client.functions.invoke('read-family-story-attachment', {
+        body: { id:item.id, ...(item.storage_path.startsWith('record-ref/') ? { kind:'ring-record-free' } : {}) },
+      });
       if (downloaded.error || !downloaded.data) throw downloaded.error || new Error('メディアを開けません');
       const mime = downloaded.response?.headers.get('X-Media-Type');
       const blob = mime ? downloaded.data.slice(0, downloaded.data.size, mime) : downloaded.data;
-      opened.push({ ...item, url: URL.createObjectURL(blob) });
+      opened.push({ ...item, recordAssetId:item.record_asset_id, url: URL.createObjectURL(blob) });
     }
     return opened;
   } catch (cause) {

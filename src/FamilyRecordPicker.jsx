@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import RecordMedia from './FamilyRecordMedia.jsx';
 import './family-record-shelf.css';
 
-export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose }) {
+export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null }) {
   const dialog = useRef(null);
   const title = useId();
   const [records, setRecords] = useState(null);
@@ -24,7 +24,7 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
     return () => { active = false; };
   }, [store]);
 
-  const visible = records?.filter(record => !relatedOnly || record.personIds.includes(personId));
+  const visible = records?.filter(record => (!kind || record.kind===kind) && (!relatedOnly || record.personIds.includes(personId)));
   return <dialog className="fp-event-photo-dialog frs frs-picker" ref={dialog} aria-labelledby={title}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <header>

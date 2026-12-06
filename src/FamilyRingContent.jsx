@@ -6,9 +6,11 @@ import { PhotoCorrectionFlow, Scene_Recording } from './App.jsx';
 import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './lib/storyPhotoLimit.js';
 import './family-ring-preview.css';
 
+const FamilyRecordPicker = React.lazy(() => import('./FamilyRecordPicker.jsx'));
+
 // The same reading surface is used by the family app and its isolated review.
 export default function FamilyRingContent({ stories, canEdit = false, onSave, onLock,
-  onLoadMedia, onLoadListPhotos, onAddPhoto, onAddVoice, onPolish, onAddStory, onDetailChange,
+  onLoadMedia, onLoadListPhotos, onAddPhoto, onAddRecordPhotos, recordStore, personId, onAddVoice, onPolish, onAddStory, onDetailChange,
   questions = [], loading = false, themeLabels = [], renderThemeActions }) {
   const [openTheme, setOpenTheme] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -23,6 +25,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   const [showQuestions, setShowQuestions] = useState(false);
   const [recording, setRecording] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [recordPickerOpen, setRecordPickerOpen] = useState(false);
   const [stylesOpen, setStylesOpen] = useState(false);
   const [candidate, setCandidate] = useState(null);
   const [voiceReview, setVoiceReview] = useState(null);
@@ -135,6 +138,18 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
     } catch (cause) { setMessage(cause.message || '写真を追加できませんでした。'); }
     finally { setBusy(false); }
   };
+  const addRecordPhotos = async records => {
+    setRecordPickerOpen(false);
+    setBusy(true);
+    setMessage('');
+    try {
+      await onAddRecordPhotos(selected,records);
+      const opened = await onLoadMedia(selected);
+      setMedia(opened);
+      setMessage('記録から写真を添えました。');
+    } catch (cause) { setMessage(cause.message || '記録の写真を添えられませんでした。'); }
+    finally { setBusy(false); }
+  };
   const polish = async style => {
     setStylesOpen(false);
     if (style === 'clean' || !onPolish || !draft.trim() || busy) return;
@@ -233,6 +248,15 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
           onWrite={() => document.querySelector('.fp-ring-editor .answer-body-editor')?.focus()}
           hasBody={Boolean(draft.trim())}
           onPhoto={onAddPhoto ? () => setPhotoOpen(true) : null}/>
+        {onAddRecordPhotos && recordStore && (selected.source==='free' || selected.completed) && <button
+          className="fp-ring-cancel" type="button" disabled={busy || media.filter(item=>item.kind==='photo').length>=STORY_PHOTO_LIMIT}
+          onClick={() => setRecordPickerOpen(true)}>記録から選ぶ</button>}
+        {recordPickerOpen && <React.Suspense fallback={<p role="status">記録を開いています…</p>}>
+          <FamilyRecordPicker store={recordStore} kind="photo" personId={personId}
+            excludedIds={new Set(media.map(item=>item.recordAssetId).filter(Boolean))}
+            max={STORY_PHOTO_LIMIT-media.filter(item=>item.kind==='photo').length}
+            onAdd={addRecordPhotos} onClose={() => setRecordPickerOpen(false)}/>
+        </React.Suspense>}
         {voiceReview ? <div className="fp-ring-voice-review">
           <h3>声と文章を確認</h3>
           <p>録音を文字にして、文章を整えました。選んでから保存できます。</p>

@@ -60,3 +60,14 @@
 .frs-picker-tile:has(input:checked){border-color:#315b45}
 .frs-picker-tile input{position:absolute;top:8px;right:8px;width:21px;height:21px;accent-color:#315b45}
 .frs-picker-actions{position:sticky;bottom:-16px;display:flex;justify-content:flex-end;margin:0 -16px -16px;padding:10px 16px 16px;background:#fffefa}
+.frs-toolbar .frs-primary{margin-left:auto}
+.frs-scope-button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:8px;background:#edf1e9;color:#315b45}
+.frs-sharing{border:1px solid #dbe3d7;border-radius:9px;margin:9px 0;padding:10px;background:#fffefa}
+.frs-sharing h3{margin:0;font-size:15px}
+.frs-sharing fieldset{margin:0 0 8px;padding:0;border:0}
+.frs-sharing label,.frs-sharing-details summary{min-height:44px;display:flex;align-items:center;gap:7px}
+.frs-sharing label input{accent-color:#315b45}
+.frs-sharing-group{padding-left:20px}
+.frs-caption{position:relative}
+.frs-item-scope{position:absolute;right:7px;top:7px;color:#315b45;background:#fffefa;padding:2px}
+.frs-caption:has(.frs-item-scope){padding-right:30px}

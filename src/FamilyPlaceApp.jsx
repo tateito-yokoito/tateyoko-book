@@ -110,7 +110,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const entryParams = new URLSearchParams(window.location.search);
   const householdPicker = !publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && entryParams.get('family_household_picker') === '1';
-  const accountRecords = !publicDemo && (import.meta.env.VITE_FAMILY_RECORDS_ENABLED === 'true'
+  const contextualRecords = !publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+    && entryParams.get('family_record_sharing') === '1';
+  const accountRecords = !publicDemo && (contextualRecords || import.meta.env.VITE_FAMILY_RECORDS_ENABLED === 'true'
     || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && entryParams.get('family_records') === '1'));
   const recordsEnabled = Boolean(renderRecords) || accountRecords;
   const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
@@ -1212,14 +1214,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return updated;
   };
   const loadRingMedia = async story => story.source === 'book'
-    ? familyPlaceBookMedia(dataClient, story.id,{ delegated:story.canEdit && person.id !== selfId })
-    : (await familyPlaceMedia(dataClient, story.id)).map(item => ({
+    ? familyPlaceBookMedia(dataClient, story.id,{ delegated:story.canEdit && person.id !== selfId, recordReuse:contextualRecords })
+    : (await familyPlaceMedia(dataClient, story.id,{recordReuse:contextualRecords})).map(item => ({
       ...item, kind:item.asset_type,
     }));
   const loadRingListPhotos = async story => story.source === 'book'
     ? familyPlaceBookMedia(dataClient, story.id, { kind:'photo', limit:3,
-      delegated:story.canEdit && person.id !== selfId })
-    : familyPlaceMedia(dataClient, story.id, { kind:'photo', limit:3 });
+      delegated:story.canEdit && person.id !== selfId, recordReuse:contextualRecords })
+    : familyPlaceMedia(dataClient, story.id, { kind:'photo', limit:3, recordReuse:contextualRecords });
   const addRingPhoto = async (story, file) => {
     if (!user || !person || (person.id !== selfId && !story.canEdit)) throw new Error('この語りを編集できません。');
     const count = async (table, column, kind = null) => {
@@ -1258,6 +1260,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         await createFamilyStoryAccess(dataClient,api,story.projectId).addPhoto(file,story.id);
       } else await addPersonalBookStoryPhoto(dataClient,user,story,person,file);
     }
+    await loadPerson(person.id);
+  };
+  const addRingRecordPhotos = async (story, records) => {
+    const { error } = await dataClient.rpc('attach_family_record_to_ring',{
+      input_kind:story.source, input_story:story.id, input_assets:records.map(record=>record.id),
+    });
+    if (error) throw new Error(error.code==='22023' ? storyPhotoLimitMessage : 'この語りに記録を添えられませんでした。');
     await loadPerson(person.id);
   };
   const addRingVoice = async (story, blob, seconds, options = {}) => {
@@ -1799,7 +1808,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory}
       onLockRingStory={lockRingStory} onLoadRingMedia={loadRingMedia}
       onLoadRingListPhotos={loadRingListPhotos}
-      onAddRingPhoto={addRingPhoto}
+      onAddRingPhoto={addRingPhoto} onAddRingRecordPhotos={contextualRecords ? addRingRecordPhotos : null}
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
       memories={memories} onAddMemory={publicDemo && !renderRecords ? startMemory : null}
@@ -1807,7 +1816,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         person, people, relations, groups:familyHomeDisplayGroups(homeGroups),
       }) || (accountRecords && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
         <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
-          person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)}/>
+          person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)} contextual={contextualRecords}/>
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       books={publishedBooks} booksStatus={booksStatus} onRetryBooks={() => loadPerson(person.id)}

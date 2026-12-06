@@ -4,7 +4,7 @@ const shelfFields = 'id,asset_type,adjustment_id,title,caption,event_year,event_
 const originalPath = id => id + '/original';
 const adjustmentPath = (id, adjustmentId) => id + '/adjusted-' + adjustmentId;
 
-export function createFamilyRecordShelfStore(client, userId, familyId, personId) {
+export function createFamilyRecordShelfStore(client, userId, familyId, personId, contextual = false) {
   const storage = client.storage.from(bucket);
   const path = name => userId + '/' + name;
 
@@ -19,11 +19,54 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId)
     return data;
   }
 
+  const mapScope = row => ({ scope:row.scope, groupIds:row.group_ids, individual:row.is_override });
+  async function rpc(name, args) {
+    const { data, error } = await client.rpc(name,args);
+    if (error) throw error;
+    return data;
+  }
+
   return {
+    contextual,
+    async settings() {
+      const value = await rpc('family_person_record_sharing_settings',{input_person:personId});
+      if (!value) throw new Error('共有範囲を確認できません');
+      return { ...mapScope(value), canEdit:value.can_edit, groups:value.groups };
+    },
+
+    async saveSettings(sharing) {
+      await rpc('set_family_person_record_scope',{
+        input_person:personId, input_scope:sharing.scope, input_groups:sharing.groupIds,
+      });
+    },
+
+    async forEdit(record) {
+      if (!contextual) return record;
+      const [result, scope] = await Promise.all([
+        client.from(table).select('adjustment_id,family_record_people(person_id)')
+          .eq('owner_user_id',userId).eq('id',record.id).single(),
+        rpc('family_record_asset_sharing_settings',{input_asset:record.id}),
+      ]);
+      if (result.error) throw result.error;
+      if (!scope) throw new Error('記録を編集できません');
+      return { ...record, adjustmentId:result.data.adjustment_id, personIds:result.data.family_record_people.map(row=>row.person_id),
+        sharing:mapScope(scope) };
+    },
+
     async load() {
       const pageSize = 100;
       const result = [];
       for (let offset = 0;; offset += pageSize) {
+        if (contextual) {
+          const rows = await rpc('family_record_shelf_for_person',{input_person:personId,input_offset:offset});
+          result.push(...rows.map(row=>({
+            id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
+            year:row.event_year, month:row.event_month, day:row.event_day, createdAt:row.created_at,
+            canEdit:row.can_edit, individualScope:row.individual_scope, existing:true, personIds:[personId],
+          })));
+          if (rows.length < pageSize) return result;
+          continue;
+        }
         const fields = personId ? shelfFields + ',selected_person:family_record_people!inner(person_id)' : shelfFields;
         const query = client.from(table).select(fields)
           .eq('owner_user_id',userId).eq('family_id',familyId).eq('ready',true);
@@ -43,7 +86,15 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId)
       return download(originalPath(record.id));
     },
 
-    loadMedia(record) {
+    async loadMedia(record) {
+      if (contextual) {
+        const { data, error, response } = await client.functions.invoke('read-family-story-attachment', {
+          body:{kind:'person-record',personId,id:record.id},
+        });
+        if (error) throw error;
+        const mime = response?.headers.get('X-Media-Type');
+        return mime ? data.slice(0,data.size,mime) : data;
+      }
       return download(record.adjustmentId ? adjustmentPath(record.id, record.adjustmentId) : originalPath(record.id));
     },
 
@@ -66,12 +117,12 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId)
         updates.push({
           id:record.id, title:record.title || '', caption:record.memo || '', adjustment_id:adjustmentId,
           event_year:Number(record.year) || null, event_month:Number(record.month) || null, event_day:Number(record.day) || null,
+          ...(contextual && record.saveSharing ? { sharing:record.saveSharing } : {}),
         });
       }
-      const { error } = await client.rpc('save_family_record_shelf',{
-        input_records:updates, input_people:records[0].personIds,
+      await rpc(contextual ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',{
+        input_records:updates, input_people:records[0].personIds, ...(contextual ? { input_person:personId } : {}),
       });
-      if (error) throw error;
       return records.map((record,index) => ({
         ...record, file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
       }));

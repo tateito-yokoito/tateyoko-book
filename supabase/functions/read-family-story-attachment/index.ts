@@ -26,9 +26,12 @@ Deno.serve(async req => {
   if (personRecord && (typeof body.personId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.personId))) {
     return fail(400);
   }
-  const resolver = personRecord ? "resolve_family_record_context"
+  const ringRecord = body.kind === "ring-record-free" || body.kind === "ring-record-book";
+  const resolver = personRecord ? "resolve_family_record_context" : ringRecord ? "resolve_family_ring_record"
     : body.kind === "timeline" ? "resolve_family_timeline_attachment" : "resolve_family_story_attachment";
-  const args = personRecord ? { input_person: body.personId, input_asset: body.id } : { input_media: body.id };
+  const args = personRecord ? { input_person: body.personId, input_asset: body.id }
+    : ringRecord ? { input_kind: body.kind === "ring-record-book" ? "book" : "free", input_media: body.id }
+    : { input_media: body.id };
   const { data, error } = await caller.rpc(resolver, args).maybeSingle();
   if (error || !data) return fail(404);
   const { data: blob, error: downloadError } = await service.storage.from(data.bucket).download(data.path);

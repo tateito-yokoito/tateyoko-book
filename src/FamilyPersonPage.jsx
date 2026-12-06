@@ -69,7 +69,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   ringPreviewContent = null, ringStories = null, ringCanEdit = false,
   onSaveRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
   onLoadRingListPhotos = null,
-  onAddRingPhoto = null, onAddRingVoice = null, onPolishRingStory = null }) {
+  onAddRingPhoto = null, onAddRingRecordPhotos = null, onAddRingVoice = null, onPolishRingStory = null }) {
   const [showQuestions, setShowQuestions] = useState(false);
   const [ringDetailOpen, setRingDetailOpen] = useState(false);
   const [showResumeDialog, setShowResumeDialog] = useState(false);
@@ -162,7 +162,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         canEdit={ringCanEdit} onSave={onSaveRingStory}
         onLock={onLockRingStory} onLoadMedia={onLoadRingMedia}
         onLoadListPhotos={onLoadRingListPhotos}
-        onAddPhoto={onAddRingPhoto}
+        onAddPhoto={onAddRingPhoto} onAddRecordPhotos={onAddRingRecordPhotos} recordStore={timelineRecordStore} personId={person.id}
         onAddVoice={onAddRingVoice}
         onPolish={onPolishRingStory}
         onAddStory={purchasedProject ? onOpenStory : null} questions={questions}/>) || <>
