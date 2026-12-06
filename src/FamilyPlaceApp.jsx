@@ -61,6 +61,7 @@ const personTrialQuestions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) =>
   ({ id: question.id, slot: index + 1, text: question.content }));
 const BookPurchaseJourney = React.lazy(() => import('./BookPurchaseJourneyPreview.jsx'));
 const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.jsx'));
+const FamilyHouseholdPicker = React.lazy(() => import('./FamilyHouseholdPicker.jsx'));
 const FamilyAccountRecords = React.lazy(() => import('./FamilyAccountRecords.jsx'));
 const FamilyBookAccess = React.lazy(() => import('./FamilyBookAccess.jsx'));
 
@@ -107,6 +108,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [households, setHouseholds] = useState([]);
   const [homeChoice, setHomeChoice] = useState(null);
   const entryParams = new URLSearchParams(window.location.search);
+  const householdPicker = !publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+    && entryParams.get('family_household_picker') === '1';
   const accountRecords = !publicDemo && (import.meta.env.VITE_FAMILY_RECORDS_ENABLED === 'true'
     || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && entryParams.get('family_records') === '1'));
   const recordsEnabled = Boolean(renderRecords) || accountRecords;
@@ -313,12 +316,15 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }
     }
     const { data: groups, error: groupsError } = publicDemo ? { data: [] }
-      : await dataClient.rpc('list_family_place_households');
+      : await dataClient.rpc(householdPicker ? 'list_family_household_picker' : 'list_family_place_households');
     if (groupsError) throw groupsError;
     const available = groups || [];
     setHouseholds(available);
     const requested = params.get('family_group');
-    const selected = publicDemo ? null
+    const visible = householdPicker ? available.filter(household => !household.is_hidden) : available;
+    const selected = publicDemo ? null : householdPicker
+      ? requested ? available.find(household => household.id === requested)
+        : visible.length === 1 && params.get('family_choose') !== '1' ? visible[0] : null
       : selectFamilyPlaceHome(available, requested, readFamilyPlaceHome(currentUser.id));
     if (!publicDemo && !selected && (requested || available.length)) {
       setFamilyId(null);
@@ -371,7 +377,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       window.history.replaceState(window.history.state, '',
         `/app${window.location.search}${window.location.hash}`);
     }
-  }, [publicDemo,dataClient,renderRecords]);
+  }, [publicDemo,dataClient,renderRecords,householdPicker]);
   useEffect(() => {
     if (!familyId || screen !== 'home') return;
     let active = true;
@@ -1462,6 +1468,29 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {error && <p role="alert">{error}</p>}</main>;
   if (!publicDemo && entryParams.get('family_change')) return <FamilyChangeReview client={dataClient}
     id={entryParams.get('family_change')} userId={user.id}/>;
+  const openHousehold = id => {
+    const destination = new URL(window.location.href);
+    if (id) {
+      destination.searchParams.set('family_group', id);
+      destination.searchParams.delete('family_choose');
+    } else {
+      destination.searchParams.delete('family_group');
+      destination.searchParams.set('family_choose', '1');
+    }
+    window.location.assign(destination.href);
+  };
+  const setHouseholdHidden = async (id, hidden) => {
+    const { error } = await dataClient.rpc('set_family_household_picker_hidden', { input_family:id, input_hidden:hidden });
+    if (error) throw error;
+    setHouseholds(current => current.map(item => item.id === id ? { ...item, is_hidden:hidden } : item));
+  };
+  if (householdPicker && homeChoice?.userId === user.id) return <main className="fp-app fp-access-message">
+    {homeChoice.unavailable && <p role="status">指定された家系図をこのアカウントでは開けません。</p>}
+    <React.Suspense fallback={<BookLoading/>}>
+      <FamilyHouseholdPicker households={households} onOpen={openHousehold} onToggle={setHouseholdHidden}
+        onSignOut={() => dataClient.auth.signOut()}/>
+    </React.Suspense>
+  </main>;
   if (homeChoice?.userId === user.id) return <main className="fp-app fp-access-message">
     <h1>表示する家族</h1>
     {homeChoice.unavailable && <p role="status">指定された家系図をこのアカウントでは開けません。</p>}
@@ -1567,7 +1596,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       {(!publicDemo || groupPreview) && (canManageFamily || homeGroups.some(group => group.is_admin)) && <button className="fp-primary" type="button" onClick={() => {
         setSelectedId(null); setScreen('family-invitation');
       }}>家族の招待</button>}
-      {households.length > 1 && <label>表示する家族
+      {householdPicker && households.length > 0 && <React.Suspense fallback={<p role="status">家系図を読み込んでいます…</p>}>
+        <FamilyHouseholdPicker embedded households={households} onOpen={openHousehold} onToggle={setHouseholdHidden}/>
+      </React.Suspense>}
+      {!householdPicker && households.length > 1 && <label>表示する家族
         <select value={familyId} onChange={event => window.location.assign('/?app=family_place&family_group=' + encodeURIComponent(event.target.value))}>
           {households.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
         </select>
