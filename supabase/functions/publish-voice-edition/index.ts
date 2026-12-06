@@ -191,7 +191,7 @@ serve(async (req) => {
     if (!isUuid(bookProjectId)) throw new HttpError("bookProjectId is required", 400);
     if (!internalOrder) await requireProjectAccess(serviceClient, bookProjectId, user.id);
 
-    await requireExperienceProcessing(serviceClient, bookProjectId, user.id);
+    await requireExperienceProcessing(serviceClient, bookProjectId, user.id, "", "", "publication");
 
     // Paper and Web Book are rendered from one explicitly confirmed work.
     // Never re-query living answers here, including during publication retries.
@@ -319,7 +319,7 @@ serve(async (req) => {
         const part = numericPart(media.meta_json?.part, index + 1);
         const extension = safeExtension(media.storage_path);
         const destinationPath = `published/${publication.id}/revisions/${revisionId}/${String(itemOrder).padStart(3, "0")}/${media.id}${extension}`;
-        await requireFamilyAssetAccess(serviceClient, AUDIO_BUCKET, media.storage_path, user.id, bookProjectId);
+        await requireFamilyAssetAccess(serviceClient, AUDIO_BUCKET, media.storage_path, user.id, bookProjectId, "publication");
         await copyOnce(serviceClient, AUDIO_BUCKET, media.storage_path, destinationPath);
 
         copiedAssets.push({
@@ -339,7 +339,7 @@ serve(async (req) => {
           && (work.snapshot.media || []).some((row: any) =>
             row.id === media.id && row.answer_id === media.answer_id && row.storage_path === media.storage_path);
         if (!fixedRecord) {
-          await requireFamilyAssetAccess(serviceClient, PHOTO_BUCKET, media.storage_path, user.id, bookProjectId);
+          await requireFamilyAssetAccess(serviceClient, PHOTO_BUCKET, media.storage_path, user.id, bookProjectId, "publication");
         }
         await copyOnce(serviceClient, PHOTO_BUCKET, media.storage_path, destinationPath);
 
@@ -411,20 +411,20 @@ serve(async (req) => {
     for (const videoStory of videoRows || []) {
       const destinationRoot = `published/${publication.id}/videos/${revisionId}/${String(videoStory.slot_order).padStart(2, "0")}`;
       const videoDestination = `${destinationRoot}/video${safeExtension(videoStory.video_storage_path)}`;
-      await requireFamilyAssetAccess(serviceClient, VIDEO_BUCKET, videoStory.video_storage_path, user.id, bookProjectId);
+      await requireFamilyAssetAccess(serviceClient, VIDEO_BUCKET, videoStory.video_storage_path, user.id, bookProjectId, "publication");
       await copyOnce(serviceClient, VIDEO_BUCKET, videoStory.video_storage_path, videoDestination);
 
       let audioDestination = null;
       if (videoStory.audio_storage_path) {
         audioDestination = `${destinationRoot}/audio${safeExtension(videoStory.audio_storage_path)}`;
-        await requireFamilyAssetAccess(serviceClient, VIDEO_BUCKET, videoStory.audio_storage_path, user.id, bookProjectId);
+        await requireFamilyAssetAccess(serviceClient, VIDEO_BUCKET, videoStory.audio_storage_path, user.id, bookProjectId, "publication");
         await copyOnce(serviceClient, VIDEO_BUCKET, videoStory.audio_storage_path, audioDestination);
       }
 
       let posterDestination = null;
       if (videoStory.poster_storage_path) {
         posterDestination = `${destinationRoot}/poster${safeExtension(videoStory.poster_storage_path, ".jpg")}`;
-        await requireFamilyAssetAccess(serviceClient, VIDEO_BUCKET, videoStory.poster_storage_path, user.id, bookProjectId);
+        await requireFamilyAssetAccess(serviceClient, VIDEO_BUCKET, videoStory.poster_storage_path, user.id, bookProjectId, "publication");
         await copyOnce(serviceClient, VIDEO_BUCKET, videoStory.poster_storage_path, posterDestination);
       }
 
@@ -490,7 +490,7 @@ async function requireProjectAccess(
   projectId: string,
   userId: string
 ) {
-  if (await requireFamilyProjectAccess(client, projectId, userId)) return;
+  if (await requireFamilyProjectAccess(client, projectId, userId, "manage", "", "publication")) return;
   const { data: project, error: projectError } = await client
     .from("book_projects")
     .select("owner_user_id")

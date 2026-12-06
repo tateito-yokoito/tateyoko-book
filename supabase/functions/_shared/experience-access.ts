@@ -1,5 +1,5 @@
 import { requireFamilyProjectAccess } from "./family-access.ts";
-export async function requireExperienceProcessing(admin: any, projectId: string, actorId: string, answerId = "", userQuestionId = "") {
+export async function requireExperienceProcessing(admin: any, projectId: string, actorId: string, answerId = "", userQuestionId = "", context: "default" | "publication" = "default") {
   if (!projectId) throw new Error("bookProjectId is required");
   let storedQuestionId = "";
   // Never let a supplied active project mask an existing answer from a stopped project.
@@ -21,7 +21,7 @@ export async function requireExperienceProcessing(admin: any, projectId: string,
     if (questionError) throw questionError;
     if (allowedQuestion !== true) throw new Error("本編は購入後に利用できます");
   }
-  if (await requireFamilyProjectAccess(admin, projectId, actorId, "process", answerId)) {
+  if (await requireFamilyProjectAccess(admin, projectId, actorId, "process", answerId, context)) {
     const {data, error} = await admin.rpc("experience_data_allowed", {input_project_id: projectId, input_write: true});
     if (error || data !== true) throw new Error("Production access suspended");
     return;
