@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Camera, Image, Lock, Play } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
 import {
@@ -56,7 +56,6 @@ function TimelineThumbnail({ client, photo }) {
   const [frameUnavailable, setFrameUnavailable] = useState(false);
   const isVideo = photo.asset_type === 'video';
   const { url } = useTimelineMediaUrl(client, photo.id, null, visible);
-  const label = photo.caption || (isVideo ? '出来事の動画' : '出来事の写真');
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
@@ -69,23 +68,27 @@ function TimelineThumbnail({ client, photo }) {
     return () => observer.disconnect();
   }, []);
 
-  return <li ref={tile} className="fp-timeline-thumbnail">
-    {url ? <a href={url} target="_blank" rel="noopener noreferrer"
-      aria-label={`${label}${isVideo ? 'を再生' : 'を拡大'}`}>
-      {isVideo ? <>
-        {!frameUnavailable && <video src={url + '#t=0.001'} muted playsInline preload="auto"
-          aria-hidden="true" onError={() => setFrameUnavailable(true)}/>}
-        <span className="fp-timeline-thumbnail-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span>
-      </> : <img src={url} alt="" onError={() => setFrameUnavailable(true)} hidden={frameUnavailable}/>}
-      {!isVideo && frameUnavailable && <Image size={17} aria-hidden="true"/>}
-    </a> : isVideo ? <Play size={17} aria-hidden="true"/> : <Image size={17} aria-hidden="true"/>}
-  </li>;
+  return <span ref={tile} className="fp-timeline-thumbnail">
+    {isVideo ? <>
+      {url && !frameUnavailable && <video src={url + '#t=0.001'} muted playsInline preload="auto"
+        aria-hidden="true" onError={() => setFrameUnavailable(true)}/>}
+      <span className="fp-timeline-thumbnail-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span>
+    </> : url && !frameUnavailable
+      ? <img src={url} alt="" onError={() => setFrameUnavailable(true)}/>
+      : <Image size={17} aria-hidden="true"/>}
+  </span>;
 }
 
-export function FamilyTimelineThumbnails({ client, photos }) {
-  return <ul className="fp-timeline-thumbnails" aria-label="写真・動画のサムネイル">
-    {photos.map(photo => <TimelineThumbnail key={photo.id} client={client} photo={photo}/>)}
-  </ul>;
+export function FamilyTimelineThumbnails({ client, photos, onOpen }) {
+  const summary = timelineMediaSummary(photos.filter(photo => photo.asset_type !== 'video').length,
+    photos.filter(photo => photo.asset_type === 'video').length);
+  return <button type="button" className="fp-timeline-thumbnails" aria-label={summary + 'を見る'} onClick={onOpen}>
+    {photos.slice(0,2).map((photo,index) =>
+      <span key={photo.id} className="fp-timeline-preview" aria-hidden="true">
+        <TimelineThumbnail client={client} photo={photo}/>
+        {index === 1 && photos.length > 2 && <span className="fp-timeline-preview-count">+{photos.length - 2}</span>}
+      </span>)}
+  </button>;
 }
 
 function TimelinePhotoCorrection({ file, onComplete, onClose }) {
@@ -108,6 +111,24 @@ export function FamilyTimelineGallery({ client, photos }) {
       {photo.caption && <figcaption>{photo.caption}</figcaption>}
     </figure>
   )}</div>;
+}
+
+export function FamilyTimelineGalleryDialog({ client, event, onClose }) {
+  const dialog = useRef(null);
+  const title = useId();
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return <dialog className="fp-event-photo-dialog" ref={dialog} aria-labelledby={title}
+    onCancel={cancel => { cancel.preventDefault(); onClose(); }}>
+    <header>
+      <button type="button" onClick={onClose}>閉じる</button>
+      <h2 id={title}>{event.label}の写真・動画</h2>
+    </header>
+    <FamilyTimelineGallery client={client} photos={event.photos}/>
+  </dialog>;
 }
 
 export function timelineMediaSummary(photos, videos) {
