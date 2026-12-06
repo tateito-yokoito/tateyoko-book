@@ -66,6 +66,7 @@ const BookPurchaseJourney = React.lazy(() => import('./BookPurchaseJourneyPrevie
 const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.jsx'));
 const FamilyHouseholdPicker = React.lazy(() => import('./FamilyHouseholdPicker.jsx'));
 const FamilyAccountRecords = React.lazy(() => import('./FamilyAccountRecords.jsx'));
+const FamilyRecordShelf = React.lazy(() => import('./FamilyRecordShelf.jsx'));
 const FamilyBookAccess = React.lazy(() => import('./FamilyBookAccess.jsx'));
 
 const emptyPersonDraft = () => ({ family_name: '', given_name: '', family_name_kana: '', given_name_kana: '',
@@ -119,7 +120,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     || (publicTestMode && entryParams.get('family_record_sharing') === '1'));
   const accountRecords = !publicDemo && (contextualRecords || import.meta.env.VITE_FAMILY_RECORDS_ENABLED === 'true'
     || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && entryParams.get('family_records') === '1'));
-  const recordsEnabled = Boolean(renderRecords) || accountRecords;
+  const recordsEnabled = publicDemo || Boolean(renderRecords) || accountRecords;
   const shelfProjectId = !publicDemo && entryParams.get('book_shelf_project');
   const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
   const lineVerificationInvite = acceptingInvite && entryParams.get('invite_method') === 'line';
@@ -161,6 +162,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [homeBooks, setHomeBooks] = useState([]);
   const [selfId, setSelfId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const demoRecordStore = useMemo(() => publicDemo && !renderRecords && selectedId
+    ? demo.recordShelf(selectedId) : null, [publicDemo, renderRecords, selectedId, demo]);
   const timelineRecordPersonId = contextualRecords ? selectedId : null;
   const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
     && (!contextualRecords || timelineRecordPersonId)
@@ -198,11 +201,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [factData, setFacts] = useState(null);
   const [stories, setStories] = useState([]);
   const [bookStories, setBookStories] = useState([]);
-  const [memories, setMemories] = useState([]);
-  const [memoryDraft, setMemoryDraft] = useState({ title:'', event_date:'', comment:'' });
-  const [memoryPhotoFile, setMemoryPhotoFile] = useState(null);
-  const [memoryPhotoPreview, setMemoryPhotoPreview] = useState('');
-  const [memoryPhotoOpen, setMemoryPhotoOpen] = useState(false);
   const [publishedBooks, setPublishedBooks] = useState([]);
   const [demoPublishedBook, setDemoPublishedBook] = useState(null);
   const [visibleBookProjects, setVisibleBookProjects] = useState([]);
@@ -229,7 +227,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [recordingError, setRecordingError] = useState('');
   const [photoOpen, setPhotoOpen] = useState(false);
   const [storyQuestion, setStoryQuestion] = useState(null);
-  const [activeTab, setActiveTab] = useState(renderRecords ? 'memories' : 'ring');
+  const [activeTab, setActiveTab] = useState(recordsEnabled ? 'memories' : 'ring');
   const [trialSavedNotice, setTrialSavedNotice] = useState(false);
   const storyRef = useRef(null);
   const textRef = useRef('');
@@ -314,7 +312,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const timer = setTimeout(() => setProfileSaveStatus(current => current === 'saved' ? 'idle' : current), 2400);
     return () => clearTimeout(timer);
   }, [profileSaveStatus]);
-  useEffect(() => () => { if (memoryPhotoPreview) URL.revokeObjectURL(memoryPhotoPreview); }, [memoryPhotoPreview]);
   useEffect(() => () => { portraitUrlsRef.current.forEach(url => URL.revokeObjectURL(url)); }, []);
 
   const loadHome = useCallback(async currentUser => {
@@ -465,7 +462,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (!isCurrent()) return;
     setFacts({ personId, items: nextFacts });
     setStories(nextStories);
-    setMemories(publicDemo ? demo.memories(personId) : []);
     if (bookResult.error) { setPublishedBooks([]); setDemoPublishedBook(null); setBooksStatus('error'); }
     else { setPublishedBooks(bookResult.data); setDemoPublishedBook(bookResult.publication || null); setBooksStatus('ready'); }
     if (projectResult.error) { setVisibleBookProjects([]); setBookStories([]); setProjectsStatus('error'); }
@@ -1436,20 +1432,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     try { await saveMedia(file, 'photo'); setPhotoOpen(false); }
     catch (cause) { setSaveState('failed'); setError(cause.message || '写真を保存できませんでした'); throw cause; }
   };
-  const startMemory = () => {
-    setMemoryDraft({ title:'', event_date:'', comment:'' });
-    setMemoryPhotoFile(null); setMemoryPhotoPreview(''); setScreen('memory');
-  };
-  const saveMemory = async event => {
-    event.preventDefault(); setBusy(true); setError('');
-    try {
-      await demo.saveMemory(person.id, memoryDraft, memoryPhotoFile);
-      await loadPerson(person.id);
-      setMemoryPhotoFile(null); setMemoryPhotoPreview('');
-      setActiveTab('memories'); setScreen('person');
-    } catch (cause) { setError(cause.message || '思い出を保存できませんでした'); }
-    finally { setBusy(false); }
-  };
   const processAudio = async (path, durationSeconds = null) => {
     const story = storyRef.current;
     let raw = '';
@@ -1657,7 +1639,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <button onClick={() => screen === 'story' ? leaveStory()
           : screen === 'profile' ? leaveProfile(profileReturnToTree ? returnToTree : () => setScreen('person'))
           : addingFamily ? leaveProfile(newPersonAnchorId ? returnToTree : goHome)
-          : screen === 'memory' ? setScreen('person')
           : screen === 'family-invitation' ? setScreen(selectedId ? 'person' : 'settings')
           : screen === 'person' ? goHome() : setScreen('home')}><ChevronLeft/>{(screen === 'profile' && profileReturnToTree) || (addingFamily && newPersonAnchorId) ? '家系図に戻る' : '戻る'}</button>
       {screen === 'profile' && profileReturnToTree
@@ -1896,12 +1877,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAddRingPhoto={addRingPhoto} onAddRingRecordPhotos={contextualRecords ? addRingRecordPhotos : null}
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
-      memories={memories} onAddMemory={publicDemo && !renderRecords ? startMemory : null}
       recordsContent={activeTab === 'memories' && (renderRecords?.({
         person, people, relations, groups:familyHomeDisplayGroups(homeGroups),
-      }) || (accountRecords && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
-        <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
-          person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)} contextual={contextualRecords}/>
+      }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
+        {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations}
+          groups={familyHomeDisplayGroups(homeGroups)} store={demoRecordStore}/>
+          : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
+            person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)} contextual={contextualRecords}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       bookshelfAreaSharing={contextualRecords && (person.id===selfId || (canManageFamily && !person.family_joined))
@@ -1966,28 +1948,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           className="fp-event-photo-action" onClick={removeFact}>出来事を削除する</button>}
         </fieldset>
       </form>}/>}
-    {screen === 'memory' && publicDemo && person && <main className="fp-section fp-memory-editor">
-      <h1>{person.display_name}さんの思い出</h1>
-      <p className="fp-note">写真と一緒に、この日のことを残しましょう。</p>
-      <form className="fp-form" onSubmit={saveMemory}>
-        {memoryPhotoPreview && <img className="fp-memory-preview" src={memoryPhotoPreview} alt="選んだ写真"/>}
-        <button className="fp-outline" type="button" onClick={() => setMemoryPhotoOpen(true)}>
-          {memoryPhotoFile ? '写真を選び直す' : '写真を撮る・選ぶ'}</button>
-        <label>タイトル<input maxLength={100} required value={memoryDraft.title}
-          onChange={event => setMemoryDraft({...memoryDraft,title:event.target.value})}/></label>
-        <label>日付（任意）<input type="date" value={memoryDraft.event_date}
-          onChange={event => setMemoryDraft({...memoryDraft,event_date:event.target.value})}/></label>
-        <label>コメント（任意）<textarea maxLength={1000} value={memoryDraft.comment}
-          onChange={event => setMemoryDraft({...memoryDraft,comment:event.target.value})}/></label>
-        <button className="fp-primary" disabled={busy || !memoryPhotoFile || !memoryDraft.title.trim()}>
-          {busy ? '保存しています…' : '思い出に保存する'}</button>
-      </form>
-      <PhotoCorrectionFlow open={memoryPhotoOpen} awaitCompletion title="思い出の写真"
-        onClose={() => setMemoryPhotoOpen(false)} onComplete={file => {
-          setMemoryPhotoFile(file); setMemoryPhotoPreview(URL.createObjectURL(file));
-          setMemoryPhotoOpen(false);
-        }}/>
-    </main>}
     {screen === 'book-preview' && <React.Suspense fallback={<p>BOOK紹介を読み込んでいます…</p>}><BookPurchaseJourney
       key={`${bookEntry}:${bookEntry === 'home' ? '' : person?.id || ''}`}
       person={bookEntry === 'home' ? null : person} people={people} client={dataClient}
