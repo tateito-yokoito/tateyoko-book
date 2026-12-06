@@ -1,19 +1,19 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-05",
-  "vercelDeploymentId": "dpl_R6wjc4CCqEiSBE1jHC6JEfcmkJ7K",
-  "previousVercelDeploymentId": "dpl_ANR6gPtc8mSGgT4gnchV73Jou5oL",
+  "deployedAt": "2026-12-06",
+  "vercelDeploymentId": "dpl_8fbf6VuyBGYLFdC5iDevabc3RbHu",
+  "previousVercelDeploymentId": "dpl_R6wjc4CCqEiSBE1jHC6JEfcmkJ7K",
   "sourceBranch": "codex/family-relation-confirmation-author",
-  "sourceCommit": "414ae3bc5ae238347d3bb3f305b27fe7ff24ac92",
-  "mainJsAsset": "assets/app-CIWajMzo.js",
-  "mainJsSha256": "3850bda650fbb0b4f31ba1611efaa8a7515783b87b2b79da8bcd5faebfb29098",
-  "entryJsAsset": "assets/app-CIWajMzo.js",
-  "entryJsSha256": "3850bda650fbb0b4f31ba1611efaa8a7515783b87b2b79da8bcd5faebfb29098",
-  "familyJsAsset": "assets/FamilyPlaceApp-BeYuMK3h.js",
-  "familyJsSha256": "34ea9795c53e2077ab2c7947c3ef185b35b1e21c599048691ae57e2c593a72fa",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-CV0EqRYX.js",
-  "bookProductionJsSha256": "a0ee271443e682ef92c6e4669cae6f84df6cdaa7bf886981f1a3d750c15f7374",
-  "supabaseMigrationVersion": "20261205071232",
+  "sourceCommit": "ab06ebd518b333e254dbb8858b86645c04c32aae",
+  "mainJsAsset": "assets/app-B6CI5diE.js",
+  "mainJsSha256": "b5e4267d77048a127977416beb1215d05a8ba16b85e6a3f5cd16dae900ae6620",
+  "entryJsAsset": "assets/app-B6CI5diE.js",
+  "entryJsSha256": "b5e4267d77048a127977416beb1215d05a8ba16b85e6a3f5cd16dae900ae6620",
+  "familyJsAsset": "assets/FamilyPlaceApp-DkVkDu0D.js",
+  "familyJsSha256": "c7e00838db79d4e28413a536e980ffa77fc8be877514628b35004f09c9c8f7fb",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-C92k3Fc6.js",
+  "bookProductionJsSha256": "daa48d3b475afa610ba90e0434ae45f9655386e911a1bed233e77a508ad40d3d",
+  "supabaseMigrationVersion": "20261206103012",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
   "startPhoneVerificationVersion": 49,
@@ -25,5 +25,51 @@
   "publicDemoAiVersion": 8,
   "bookOpeningSelectionMigrationVersion": "20261205094044",
   "bookChildhoodTrialMergeMigrationVersion": "20261205094118",
-  "familyTimelineAttachmentLimitMigrationVersion": "20261205123040"
+  "familyTimelineAttachmentLimitMigrationVersion": "20261205123040",
+  "familySharingReleaseMigrations": [
+    {
+      "version": "20261206100734",
+      "name": "release_approved_family_sharing_and_book_records"
+    },
+    {
+      "version": "20261206101432",
+      "name": "preserve_existing_paid_book_publication"
+    },
+    {
+      "version": "20261206103012",
+      "name": "use_book_permissions_for_publication"
+    }
+  ],
+  "familySharingEdgeFunctions": [
+    {
+      "slug": "book-record-photo",
+      "version": 1,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "public-voice",
+      "version": 58,
+      "status": "ACTIVE",
+      "verify_jwt": false
+    },
+    {
+      "slug": "read-family-story-attachment",
+      "version": 6,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "book-pdf",
+      "version": 21,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "publish-voice-edition",
+      "version": 62,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    }
+  ]
 }
