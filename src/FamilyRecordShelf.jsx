@@ -296,7 +296,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         </label>
       </div>
       {pageDraft && <FamilyRecordSharing label="この人物ページの基本共有範囲"
-        help="この人物ページで記録を見られる範囲です。写真・動画自体の共有範囲と両方が適用されます。"
+        scopeLegend={null}
         value={pageDraft} onChange={setPageDraft} groups={pageScope.groups} canEdit={pageScope.canEdit}
         onSave={savePageScope} onClose={() => setPageDraft(null)} saving={saving}/>}
       <p className="frs-help">年代やメモは、あとから追加できます。</p>

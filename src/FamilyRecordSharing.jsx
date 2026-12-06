@@ -10,14 +10,14 @@ export function RecordScopeIcon({ scope, size = 17 }) {
 }
 
 export default function FamilyRecordSharing({ value, onChange, groups, onSave, onClose, label,
-  help, saving, canEdit = true }) {
+  help, saving, canEdit = true, scopeLegend = '共有する相手' }) {
   const selectedGroups = groups.filter(group=>value.groupIds.includes(group.id));
   return <section className="frs-sharing" aria-label={label}>
     <h3>{label}</h3>
-    <p className="frs-help">{help}</p>
+    {help && <p className="frs-help">{help}</p>}
     {!canEdit ? <p><RecordScopeIcon scope={value.scope}/> {recordScopeLabels[value.scope]}
-      {selectedGroups.length > 0 && `（${selectedGroups.map(group=>group.name).join('・')}）`}</p> : <fieldset disabled={saving}>
-      <legend className="frs-help">共有する相手</legend>
+      {selectedGroups.length > 0 && `（${selectedGroups.map(group=>group.name).join('・')}）`}</p> : <fieldset disabled={saving} aria-label={scopeLegend ? undefined : label}>
+      {scopeLegend && <legend className="frs-help">{scopeLegend}</legend>}
       {Object.entries(recordScopeLabels).map(([scope,text]) => <React.Fragment key={scope}>
         <label>
           <input type="radio" name={onSave ? 'record-page-scope' : 'record-file-scope'} value={scope} checked={value.scope===scope}
