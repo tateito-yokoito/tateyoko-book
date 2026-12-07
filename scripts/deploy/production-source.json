@@ -1,19 +1,19 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-06",
-  "vercelDeploymentId": "dpl_2GL7otViGHt64LC1ZndpJf3S48Ra",
-  "previousVercelDeploymentId": "dpl_3YCxd57XcGJPLft6Tt6NbAZ7DCbp",
-  "sourceBranch": "codex/family-relation-confirmation-author",
-  "sourceCommit": "6079985ebb3726cfe6d11ffe24392c42f15a8f29",
-  "mainJsAsset": "assets/app-BlHjCT_z.js",
-  "mainJsSha256": "d66453af67a7acc9ec0eeb44fc64157557ed78816648d7e19bf82a18568fe2b4",
-  "entryJsAsset": "assets/app-BlHjCT_z.js",
-  "entryJsSha256": "d66453af67a7acc9ec0eeb44fc64157557ed78816648d7e19bf82a18568fe2b4",
-  "familyJsAsset": "assets/FamilyPlaceApp-BhCrmsP2.js",
-  "familyJsSha256": "5643ab972fd9078b78dacb12522fab415c4426eda4720d19527331f1aca1967e",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-BkZ6Z2N1.js",
-  "bookProductionJsSha256": "2bfbbc30102b1cb81babf34fa45363663eb43113d201edc3944d3a4bf74b30f3",
-  "supabaseMigrationVersion": "20261206134538",
+  "deployedAt": "2026-12-07",
+  "vercelDeploymentId": "dpl_GJRbE9PgDAkoAkTmdQ5VEyxf99Nb",
+  "previousVercelDeploymentId": "dpl_2GL7otViGHt64LC1ZndpJf3S48Ra",
+  "sourceBranch": "codex/family-record-timeline-production",
+  "sourceCommit": "c6491fe72182ec8556c87105d4733131b4309343",
+  "mainJsAsset": "assets/app-C5SbrcIi.js",
+  "mainJsSha256": "911ffb4e787077169f1ccb9d583d0b65c336e90e4fc74033fac4bdb04d91ca7d",
+  "entryJsAsset": "assets/app-C5SbrcIi.js",
+  "entryJsSha256": "911ffb4e787077169f1ccb9d583d0b65c336e90e4fc74033fac4bdb04d91ca7d",
+  "familyJsAsset": "assets/FamilyPlaceApp-BEycf_ye.js",
+  "familyJsSha256": "4c9968d74fbcb063708cce391a5704bd27d3e452b053b87e6b9ec9afc7b933f0",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-fYi19SgD.js",
+  "bookProductionJsSha256": "68d0d4cf317833f00ad77ee7d7f38fc68cbc7450e267919b37dd1cca9cbc3cb2",
+  "supabaseMigrationVersion": "20261207001103",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
   "startPhoneVerificationVersion": 49,
@@ -72,5 +72,6 @@
       "verify_jwt": true
     }
   ],
-  "familyHouseholdRegisteredPeopleMigrationVersion": "20261206134538"
+  "familyHouseholdRegisteredPeopleMigrationVersion": "20261206134538",
+  "familyRecordTimelineMigrationVersion": "20261207001103"
 }
