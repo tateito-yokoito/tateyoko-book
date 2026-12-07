@@ -56,6 +56,7 @@ import {
   removeFamilyTimelinePhoto, saveFamilyTimelinePhoto, timelinePhotosForEvent,
   TIMELINE_ATTACHMENT_LIMIT_ERROR, timelineAttachmentLimitMessage,
 } from './lib/familyTimelinePhotos.js';
+import { loadPreviewRecords } from './lib/familyRecordsPreviewStore.js';
 import { createFamilyRecordShelfStore } from './lib/familyRecordShelfData.js';
 import { publicFamilyDemo, publicDemoUser } from './lib/familyPlacePublicDemo.js';
 import { publicFamilyDemoHomeGroups } from './lib/familyTreeDemoData.js';
@@ -169,6 +170,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     && (!contextualRecords || timelineRecordPersonId)
     ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords) : null,
   [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId]);
+  const timelineSource = useMemo(() => {
+    if (renderRecords) return { load:loadPreviewRecords };
+    if (demoRecordStore) return demoRecordStore;
+    if (!accountRecords || !user?.id || !familyId || !selectedId) return null;
+    return contextualRecords ? timelineRecordStore
+      : createFamilyRecordShelfStore(dataClient,user.id,familyId,selectedId,true);
+  }, [renderRecords, demoRecordStore, accountRecords, user?.id, familyId, selectedId, contextualRecords, timelineRecordStore, dataClient]);
   const [personEntry, setPersonEntry] = useState('home');
   const [bookEntry, setBookEntry] = useState('home');
   const [screen, setScreen] = useState(renderRecords ? 'person' : treePreview || (!homePreview && publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
@@ -254,6 +262,21 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const timelinePhotoScope = user && selectedId ? `${user.id}:${selectedId}` : null;
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
+  const [recordTimeline, setRecordTimeline] = useState(null);
+  useEffect(() => {
+    setRecordTimeline(null);
+    if (activeTab !== 'timeline' || screen !== 'person' || !selectedId || !timelineSource) return;
+    let active = true;
+    const load = timelineSource.loadTimeline?.() || timelineSource.load().then(rows => rows.filter(record =>
+      record.timelinePersonId === selectedId && record.personIds.includes(selectedId) && record.title && record.year));
+    load.then(records => {
+      if (active) setRecordTimeline({ source:timelineSource, records });
+    }).catch(() => {
+      if (active) setRecordTimeline({ source:timelineSource, error:true });
+    });
+    return () => { active = false; };
+  }, [activeTab, screen, selectedId, timelineSource]);
+  const currentRecordTimeline = activeTab === 'timeline' && recordTimeline?.source === timelineSource ? recordTimeline : null;
   const draftTimelineEvent = factDraft?.id && (timelineEvents.find(item =>
     item.id === factDraft.id || item.mergedFactIds?.includes(factDraft.id)) || { id:factDraft.id });
   const draftTimelinePhotos = draftTimelineEvent ? timelinePhotosForEvent(currentTimelinePhotos, draftTimelineEvent) : [];
@@ -1878,12 +1901,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
       recordsContent={activeTab === 'memories' && (renderRecords?.({
-        person, people, relations, groups:familyHomeDisplayGroups(homeGroups),
+        person, people, relations, timelineEvents, groups:familyHomeDisplayGroups(homeGroups),
       }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
         {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations}
-          groups={familyHomeDisplayGroups(homeGroups)} store={demoRecordStore}/>
+          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={timelineEvents} store={demoRecordStore}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
-            person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)} contextual={contextualRecords}/>}
+            person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)}
+            timelineEvents={timelineEvents} contextual={contextualRecords}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       bookshelfAreaSharing={contextualRecords && (person.id===selfId || (canManageFamily && !person.family_joined))
@@ -1897,6 +1921,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       accountBookStarted={accountBookStarted}
       trialSavedNotice={trialSavedNotice}
       facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
+      timelineRecords={currentRecordTimeline?.records} timelineRecordsError={currentRecordTimeline?.error}
+      loadTimelineRecord={timelineSource?.loadMedia}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={timelineRecordStore}
       timelineAreaSharing={contextualRecords && <FamilyPersonAreaSharing key={person.id}
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}

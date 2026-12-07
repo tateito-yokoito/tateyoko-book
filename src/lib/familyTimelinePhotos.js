@@ -102,3 +102,28 @@ export async function familyTimelinePhotoUsage(client, familyId) {
   if (error) throw error;
   return { count: Number(data[0]?.photo_count || 0), videos: Number(data[0]?.video_count || 0), bytes: Number(data[0]?.used_bytes || 0) };
 }
+
+export function addTimelineRecordMedia(events, records, loadRecord) {
+  if (!records.length) return events;
+  const timeline = events.map(event => ({ ...event, galleryPhotos:[...event.photos] }));
+  const eventKey = ({ year, month, day }, label) => JSON.stringify([label, +year || 0, +month || 0, +day || 0]);
+  const byDateAndLabel = new Map(timeline.map(event => [eventKey(event,event.label),event]));
+  for (const record of records) {
+    const { title, year, month, day } = record;
+    const key = eventKey(record,title);
+    let event = byDateAndLabel.get(key);
+    if (!event) {
+      event = { id:'record-' + record.id, label:title, year, month, day, photos:[], galleryPhotos:[], fromRecord:true };
+      byDateAndLabel.set(key,event);
+      timeline.push(event);
+    }
+    if (!event.photos.some(photo => photo.record_asset_id === record.id)) {
+      event.galleryPhotos.push({
+        id:'record-' + record.id, caption:record.memo, asset_type:record.kind,
+        record, loadRecord, file:record.adjustedFile || record.file,
+      });
+    }
+  }
+  return timeline.sort((a,b) => (a.year ?? 9999)-(b.year ?? 9999)
+    || (a.month ?? 0)-(b.month ?? 0) || (a.day ?? 0)-(b.day ?? 0));
+}

@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Crop, ImagePlus, LockKeyhole } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
+import { PartialDateFields } from './PersonDateFields.jsx';
 import { orderRecordPeople } from './lib/familyRecordPeople.js';
 import { timelineAssetType, timelinePhotoAccept, validateFamilyMediaFiles } from './lib/familyTimelinePhotos.js';
 import { loadPreviewRecords, savePreviewRecords } from './lib/familyRecordsPreviewStore.js';
 import RecordMedia from './FamilyRecordMedia.jsx';
 import FamilyRecordSharing, { RecordScopeIcon, recordScopeLabels } from './FamilyRecordSharing.jsx';
 import './family-record-shelf.css';
+
+const recordTitleLimit = 100;
 
 const previewStore = {
   load:loadPreviewRecords,
@@ -71,7 +74,7 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], samples = [], store = previewStore }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], samples = [], store = previewStore }) {
   const [stored, setStored] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -101,6 +104,17 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     });
     return () => { active = false; };
   }, [store]);
+
+  const record = draft?.record;
+  const hasTimelineDate = Boolean(record?.title?.trim() && Number.isInteger(Number(record.year))
+    && Number(record.year) >= 1 && Number(record.year) <= 9999);
+  const canSetTimeline = record && (!record.timelinePersonId || record.timelinePersonId === person.id);
+  const selectedEvent = draft?.selectedEvent;
+  const matchesSelectedEvent = Boolean(record && selectedEvent
+    && (record.title || '').trim() === selectedEvent.title.trim()
+    && ['year','month','day'].every(part => Number(record[part] || 0) === Number(selectedEvent[part] || 0)));
+  const showOnTimeline = matchesSelectedEvent || (record?.showOnTimeline
+    ?? (draft?.mode === 'individual' || record?.timelinePersonId === person.id));
 
   const records = [...new Map([...samples, ...(stored || [])].map(record => [record.id, record])).values()]
     .filter(record => record.personIds.includes(person.id))
@@ -167,10 +181,46 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   };
 
   const beginIndividual = () => setDraft(current => ({
-    ...current, mode:'individual', index:0, record:current.records[0],
+    ...current, mode:'individual', index:0, record:current.records[0], savedCount:0,
   }));
 
+  const finishIndividualItem = savedCount => {
+    const index = draft.index + 1;
+    if (index < draft.records.length) {
+      setDraft({
+        ...draft, index, record:draft.records[index], savedCount,
+        sharing:pageScope && {scope:pageScope.scope, groupIds:pageScope.groupIds, individual:false},
+        sharingChanged:false, eventTitleShortened:false, selectedEvent:null,
+      });
+      return;
+    }
+    setNotice(savedCount ? `${savedCount}件を保存しました。` : '保存せずに終了しました。');
+    setDraft(null);
+  };
+
+  const skipIndividualItem = () => {
+    if (draft.mode !== 'individual' || saving || openingCorrection || correctionFile) return;
+    setError('');
+    finishIndividualItem(draft.savedCount);
+  };
+
   const changeDetails = patch => setDraft(current => ({ ...current, record:{ ...current.record, ...patch } }));
+  const useTimelineEvent = id => {
+    const event = timelineEvents.find(item => item.id === id);
+    if (!event) return;
+    const { year, month, day } = event;
+    const title = Array.from(event.label);
+    const selectedEvent = {
+      title:title.slice(0,recordTitleLimit).join(''),
+      year:year || '', month:year && month || '', day:year && month && day || '',
+    };
+    setDraft(current => ({
+      ...current, dateSelection:(current.dateSelection || 0) + 1, selectedEvent,
+      eventTitleShortened:title.length > recordTitleLimit,
+      record:{ ...current.record, ...selectedEvent },
+    }));
+  };
+
   const openCorrection = async () => {
     setOpeningCorrection(true);
     setError('');
@@ -186,6 +236,11 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const save = async event => {
     event.preventDefault();
     if (!draft.personIds.length || saving) return;
+    const displayOnTimeline = hasTimelineDate && showOnTimeline;
+    if (canSetTimeline && displayOnTimeline && !draft.personIds.includes(person.id)) {
+      setError('年表に表示するには、このページの人物を「関連する人物」に追加してください。');
+      return;
+    }
     const changed = draft.sharingChanged;
     if (draft.mode==='edit' && changed && !window.confirm('この写真・動画自体の共有範囲を変更します。紐づいているすべての人物ページに反映されます。保存しますか？')) return;
     const saveSharing = draft.mode==='edit' && !changed ? undefined : draft.sharing;
@@ -195,14 +250,19 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       const updates = draft.mode === 'add'
         ? draft.records.map(record => ({ ...record, personIds:draft.personIds }))
         : [{ ...draft.record, personIds:draft.personIds, title:(draft.record.title || '').trim(), memo:(draft.record.memo || '').trim() }];
-      const saved = await store.save(updates.map(record=>({ ...record, saveSharing })));
+      const saved = await store.save(updates.map(item => ({
+        ...item, saveSharing, showOnTimeline:undefined,
+        ...(canSetTimeline && {
+          displayOnTimeline,
+          timelinePersonId:displayOnTimeline ? person.id : null,
+        }),
+      })));
       if (store.contextual) {
         try { setStored(await store.load()); }
         catch { setError('記録は保存しました。一覧を表示するには画面を開き直してください。'); }
       } else setStored(previous => [...previous.filter(record => !saved.some(update => update.id === record.id)), ...saved]);
-      if (draft.mode === 'individual' && draft.index + 1 < draft.records.length) {
-        const index = draft.index + 1;
-        setDraft({ ...draft, index, record:draft.records[index], sharing:pageScope && {scope:pageScope.scope,groupIds:pageScope.groupIds,individual:false}, sharingChanged:false });
+      if (draft.mode === 'individual') {
+        finishIndividualItem(draft.savedCount + 1);
         return;
       }
       setNotice(draft.mode === 'edit' ? '記録を更新しました。' : `${draft.records.length}件を保存しました。`);
@@ -248,16 +308,29 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         relations={relations} groups={groups} compact={draft.mode !== 'add'}
         selected={draft.personIds} disabled={saving} onChange={personIds => setDraft(current => ({ ...current, personIds }))}/>
       {draft.record && <fieldset className="frs-metadata" disabled={saving}>
-        <label>出来事名（任意）<input maxLength={100} value={draft.record.title || ''} onChange={event => changeDetails({title:event.target.value})}/></label>
-        <fieldset className="frs-date">
-          <legend>年月日（分かる範囲で）</legend>
-          <label>年<input type="number" min={1} max={9999} inputMode="numeric" placeholder="例 1983"
-            value={draft.record.year || ''} onChange={event => changeDetails(event.target.value ? {year:event.target.value} : {year:'',month:'',day:''})}/></label>
-          <label>月<input type="number" min={1} max={12} inputMode="numeric" value={draft.record.month || ''} disabled={!draft.record.year}
-            onChange={event => changeDetails({month:event.target.value,day:''})}/></label>
-          <label>日<input type="number" min={1} max={draft.record.month ? new Date(Number(draft.record.year) || 2000,Number(draft.record.month),0).getDate() : 31}
-            inputMode="numeric" value={draft.record.day || ''} disabled={!draft.record.month} onChange={event => changeDetails({day:event.target.value})}/></label>
-        </fieldset>
+        <label>出来事名（任意）<input maxLength={recordTitleLimit} value={draft.record.title || ''} onChange={event => changeDetails({title:event.target.value})}/></label>
+        {timelineEvents.length > 0 && <label className="frs-event-picker">
+          <select aria-label="年表から選ぶ" value="" onChange={event => useTimelineEvent(event.target.value)}>
+            <option value="" disabled>年表から選ぶ</option>
+            {timelineEvents.map(event => <option key={event.id} value={event.id}>
+              {[dateLabel(event), event.label].filter(Boolean).join('　')}
+            </option>)}
+          </select>
+          <small>選んだ出来事名と日付は、この記録の共有範囲で表示されます。</small>
+          {draft.eventTitleShortened && <small>年表の出来事名が長いため、先頭の100文字を入力しました。</small>}
+        </label>}
+        <PartialDateFields key={`${draft.record.id}:${draft.dateSelection || 0}`} label="年月日（分かる範囲で）" prefix="event"
+          minYear={1} maxYear={9999} sequential
+          value={{ event_year:draft.record.year, event_month:draft.record.month, event_day:draft.record.day }}
+          onChange={({ event_year:year, event_month:month, event_day:day }) => changeDetails({ year, month, day })}/>
+        {canSetTimeline && (hasTimelineDate || matchesSelectedEvent) && <label className="frs-timeline-option">
+          <input type="checkbox" checked={showOnTimeline} disabled={matchesSelectedEvent}
+            onChange={event => changeDetails({showOnTimeline:event.target.checked})}/>
+          年表に表示する
+        </label>}
+        {canSetTimeline && matchesSelectedEvent && !hasTimelineDate && <small className="frs-help">
+          この写真・動画を年表にも表示するには、年の入力が必要です。
+        </small>}
         <label>キャプション（任意）<textarea maxLength={1000} rows={2} value={draft.record.memo || ''}
           onChange={event => changeDetails({memo:event.target.value})}/></label>
       </fieldset>}
@@ -271,6 +344,10 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       </details>}
       {!draft.personIds.length && <p className="frs-help">関連する人物を1人以上選んでください。</p>}
       {error && <p className="fp-error" role="alert">{error}</p>}
+      {draft.mode === 'individual' && <button className="frs-secondary frs-skip" type="button"
+        disabled={saving || openingCorrection || Boolean(correctionFile)} onClick={skipIndividualItem}>
+        {draft.record.kind === 'video' ? 'この動画は' : 'この1枚は'}保存せず{draft.index + 1 < draft.records.length ? '次へ' : '終了'}
+      </button>}
       <div className="frs-save-actions">
         <button className="frs-primary" type="submit" disabled={saving || openingCorrection || !draft.personIds.length || (draft.sharing?.scope==='group' && !draft.sharing.groupIds.length)}>
           {saving ? '保存しています…' : draft.mode === 'add' ? `${draft.records.length}件をそのまま保存`

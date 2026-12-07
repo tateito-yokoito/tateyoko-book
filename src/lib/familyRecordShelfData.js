@@ -1,6 +1,6 @@
 const table = 'family_record_assets';
 const bucket = 'family-record-media';
-const shelfFields = 'id,asset_type,adjustment_id,title,caption,event_year,event_month,event_day,created_at,family_record_people(person_id)';
+const shelfFields = 'id,asset_type,adjustment_id,timeline_person_id,title,caption,event_year,event_month,event_day,created_at,family_record_people(person_id)';
 const originalPath = id => id + '/original';
 const adjustmentPath = (id, adjustmentId) => id + '/adjusted-' + adjustmentId;
 
@@ -44,14 +44,14 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     async forEdit(record) {
       if (!contextual) return record;
       const [result, scope] = await Promise.all([
-        client.from(table).select('adjustment_id,family_record_people(person_id)')
+        client.from(table).select('adjustment_id,timeline_person_id,family_record_people(person_id)')
           .eq('owner_user_id',userId).eq('id',record.id).single(),
         rpc('family_record_asset_sharing_settings',{input_asset:record.id}),
       ]);
       if (result.error) throw result.error;
       if (!scope) throw new Error('記録を編集できません');
       return { ...record, adjustmentId:result.data.adjustment_id, personIds:result.data.family_record_people.map(row=>row.person_id),
-        sharing:mapScope(scope) };
+        timelinePersonId:result.data.timeline_person_id, sharing:mapScope(scope) };
     },
 
     async load() {
@@ -75,11 +75,23 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         const { data, error } = await query.order('created_at',{ascending:false}).order('id').range(offset,offset + pageSize - 1);
         if (error) throw error;
         result.push(...data.map(row => ({
-          id:row.id, kind:row.asset_type, adjustmentId:row.adjustment_id, existing:true,
+          id:row.id, kind:row.asset_type, adjustmentId:row.adjustment_id, existing:true, timelinePersonId:row.timeline_person_id,
           title:row.title, memo:row.caption, year:row.event_year, month:row.event_month, day:row.event_day,
           createdAt:row.created_at, personIds:row.family_record_people.map(person => person.person_id),
         })));
         if (data.length < pageSize) return result;
+      }
+    },
+
+    async loadTimeline() {
+      const result = [];
+      for (let offset = 0;; offset += 100) {
+        const rows = await rpc('list_family_record_timeline',{input_person:personId,input_offset:offset});
+        result.push(...rows.map(row => ({
+          id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
+          year:row.event_year, month:row.event_month, day:row.event_day,
+        })));
+        if (rows.length < 100) return result;
       }
     },
 
@@ -118,11 +130,12 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         updates.push({
           id:record.id, title:record.title || '', caption:record.memo || '', adjustment_id:adjustmentId,
           event_year:Number(record.year) || null, event_month:Number(record.month) || null, event_day:Number(record.day) || null,
+          ...(typeof record.displayOnTimeline === 'boolean' && { display_on_timeline:record.displayOnTimeline }),
           ...(contextual && record.saveSharing ? { sharing:record.saveSharing } : {}),
         });
       }
-      await rpc(contextual ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',{
-        input_records:updates, input_people:records[0].personIds, ...(contextual ? { input_person:personId } : {}),
+      await rpc(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',{
+        input_records:updates, input_people:records[0].personIds, ...(personId ? { input_person:personId } : {}),
       });
       return records.map((record,index) => ({
         ...record, file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,

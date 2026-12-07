@@ -32,7 +32,7 @@ function useTimelineMediaUrl(client, id, file, enabled, record, loadRecord) {
   return { url, error };
 }
 
-function TimelinePhotoImage({ client, photo, file = null, loadRecord }) {
+function TimelinePhotoImage({ client, photo, file = photo.file || null, loadRecord = photo.loadRecord }) {
   const isVideo = photo.asset_type === 'video';
   const [play, setPlay] = useState(false);
   const { url, error } = useTimelineMediaUrl(client, photo.id, file, !isVideo || Boolean(file) || play,
@@ -55,7 +55,7 @@ function TimelineThumbnail({ client, photo }) {
   const [visible, setVisible] = useState(false);
   const [frameUnavailable, setFrameUnavailable] = useState(false);
   const isVideo = photo.asset_type === 'video';
-  const { url } = useTimelineMediaUrl(client, photo.id, null, visible);
+  const { url } = useTimelineMediaUrl(client, photo.id, photo.file, visible, photo.record, photo.loadRecord);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
@@ -113,7 +113,7 @@ export function FamilyTimelineGallery({ client, photos }) {
   )}</div>;
 }
 
-export function FamilyTimelineGalleryDialog({ client, event, onClose }) {
+export function FamilyTimelineGalleryDialog({ client, event, photos = event.photos, onClose }) {
   const dialog = useRef(null);
   const title = useId();
   useEffect(() => {
@@ -127,7 +127,7 @@ export function FamilyTimelineGalleryDialog({ client, event, onClose }) {
       <button type="button" onClick={onClose}>閉じる</button>
       <h2 id={title}>{event.label}の写真・動画</h2>
     </header>
-    <FamilyTimelineGallery client={client} photos={event.photos}/>
+    <FamilyTimelineGallery client={client} photos={photos}/>
   </dialog>;
 }
 

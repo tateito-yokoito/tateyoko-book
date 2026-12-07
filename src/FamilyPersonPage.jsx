@@ -8,7 +8,7 @@ import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import FamilyDemoRing from './FamilyDemoRing.jsx';
 import { FamilyEventPhotoEditor, FamilyTimelineGallery, FamilyTimelineGalleryDialog, FamilyTimelineThumbnails } from './FamilyTimelinePhotos.jsx';
-import { timelinePhotosForEvent } from './lib/familyTimelinePhotos.js';
+import { addTimelineRecordMedia, timelinePhotosForEvent } from './lib/familyTimelinePhotos.js';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import { personLifeCaption, personDateCaption } from './lib/personAge.js';
@@ -57,6 +57,7 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
+  timelineRecords = [], timelineRecordsError = false, loadTimelineRecord,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, canManageTimelineAttachments, timelineAreaSharing,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
@@ -84,8 +85,11 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     if (!publishedChapters.has(title)) publishedChapters.set(title, []);
     publishedChapters.get(title).push(item);
   }
-  const timeline = facts.map(event => ({ ...event, photos:timelinePhotosForEvent(timelinePhotos, event) }));
-  const photoEvents = timeline.filter(event => event.photos.length);
+  const timeline = addTimelineRecordMedia(
+    facts.map(event => ({ ...event, photos:timelinePhotosForEvent(timelinePhotos, event) })),
+    timelineRecords, loadTimelineRecord,
+  );
+  const photoEvents = timeline.filter(event => (event.galleryPhotos || event.photos).length);
   const photoEvent = timeline.find(event => event.id === photoEventId);
   const galleryEvent = photoEvents.find(event => event.id === galleryEventId);
   const { age, status } = personLifeCaption(person);
@@ -263,18 +267,19 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </section>}
     {activeTab === 'timeline' && <section className="fp-person-content" role="tabpanel">
       <h2>人生の年表</h2>{timelineAreaSharing}
-      {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
+      {(timelinePhotosError || timelineRecordsError) && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {timeline.length ? <div className="fp-person-timeline">{timeline.map(item => {
-        const editEvent = onEditFact && (!canEditFact || canEditFact(item.id)) && !item.profileEvent;
-        const managePhotos = onSaveTimelinePhoto && (!canManageTimelineAttachments || canManageTimelineAttachments(item));
+        const galleryPhotos = item.galleryPhotos || item.photos;
+        const editEvent = !item.fromRecord && onEditFact && (!canEditFact || canEditFact(item.id)) && !item.profileEvent;
+        const managePhotos = !item.fromRecord && onSaveTimelinePhoto && (!canManageTimelineAttachments || canManageTimelineAttachments(item));
         return <article key={item.id} className="fp-person-event">
           <div className="fp-timeline-event-row">
             <div className="fp-timeline-event-text">
               <time>{timelineEventDate(item) || '時期未登録'}{item.time && ` ${item.time}`}</time>
               <strong>{item.label}</strong>
             </div>
-            {item.photos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient}
-              photos={item.photos} onOpen={() => setGalleryEventId(item.id)}/>}
+            {galleryPhotos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient}
+              photos={galleryPhotos} onOpen={() => setGalleryEventId(item.id)}/>}
             {(editEvent || managePhotos) && <details className="fp-timeline-event-menu"
               onBlur={event => {
                 if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
@@ -303,7 +308,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {factEditor}
       {!factEditor && onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
-    {galleryEvent && <FamilyTimelineGalleryDialog client={timelinePhotoClient} event={galleryEvent}
+    {galleryEvent && <FamilyTimelineGalleryDialog client={timelinePhotoClient} event={galleryEvent} photos={galleryEvent.galleryPhotos || galleryEvent.photos}
       onClose={() => setGalleryEventId(null)}/>}
     {photoEvent && <FamilyEventPhotoEditor client={timelinePhotoClient} event={photoEvent} onSavePhoto={onSaveTimelinePhoto}
       recordStore={timelineRecordStore} personId={person.id}
