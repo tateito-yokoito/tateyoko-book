@@ -25,13 +25,14 @@ const showOrder = () => `<dl class="totals">
   ${state.support ? `<div><dt>聞き取り・制作サポート</dt><dd>${yen(catalog.interview.amount)}</dd></div>` : ''}
   <div><dt>お支払い合計（税込）</dt><dd><strong>${yen(price())}</strong></dd></div></dl>`;
 const receipt = (status, heading) => `${title(heading)}<p>受付番号　DEMO-001</p><p>お支払い状況　${status}</p>${showOrder()}`;
+const fixtures = new URLSearchParams(location.search);
 let state = {};
 let step = 'entry';
 
 function begin(entry) {
   state = {
     entry, edition: entry === 'individual' ? 'premium' : 'standard',
-    support: entry === 'individual', role: 'personal', relation: 'ご本人',
+    support: entry === 'individual' && fixtures.get('offer') !== 'book', role: 'personal', relation: 'ご本人',
     person: 'self', purchase: 'self', contact: entry === 'family' ? people.self : '',
     channel: 'line',
   };
@@ -99,7 +100,7 @@ function review() {
 function paid() {
   const next = state.purchase === 'gift'
     ? actions(button('今すぐ贈る','gift-compose'),button('あとで贈る','gift-later',true))
-    : actions(button(state.support ? '聞き取りの案内を見る' : 'BOOK制作を始める','activation'));
+    : actions(button(state.support ? '聞き取りの案内を見る' : 'BOOK制作を続ける','activate'));
   return `${receipt('お支払い済み（模擬）','お支払いを確認しました')}${next}`;
 }
 
@@ -131,20 +132,53 @@ const screens = {
     <p>${state.channel === 'line' ? 'LINE' : 'メール'}で贈る操作を再現します。</p>
     ${actions(button('贈呈を再現する','gift-received'),button('メッセージを編集する','gift-compose',true))}`,
   'gift-received': () => `${title('あなたへ、人生のBOOKが届きました')}${giftCard()}
-    ${actions(button('贈り物を受け取る','activation'))}`,
-  activation: () => `${title('BOOKを受け取ってはじめる','アカウントの確認後に、このBOOKの制作へ進みます。')}
-    ${actions(button(state.entry === 'family' && state.purchase !== 'gift' ? 'ログイン中のアカウントで続ける' : '既存のアカウントで続ける','start'),
-      ...(state.entry === 'family' && state.purchase !== 'gift' ? [] : [button('はじめて利用する','start',true)]))}`,
-  start: () => state.support
-    ? `${title('聞き取りについてのご案内','電話またはオンラインで、お話を聞く日程をご相談します。')}
-      ${actions(button('日程相談の案内を確認する','interview'))}`
-    : `${title('BOOK制作をはじめる')}
-      ${state.relation !== 'ご本人' || state.person !== 'self' ?
-        '<p>ご本人の承諾を確認したうえで、ご本人かご家族の端末で制作を始めます。</p>' : ''}
-      ${actions(button('BOOK制作ホームへ','book'))}`,
-  interview: () => `${title('日程相談のご案内','担当者からの連絡を受け、初回の聞き取り日時を調整します。')}`,
+    ${actions(button('贈り物を受け取る','activate'))}`,
+  activation: () => `${title('ご本人を確認する','このBOOKの制作へ進むため、ご利用の方法で続けてください。')}
+    ${actions(button('LINEで続ける','auth-line'),button('メールで続ける','auth-email',true))}`,
+  'email-auth': () => `${title('メールで続ける')}
+    <form class="stack" data-form="email">
+      <label>メールアドレス<input type="email" name="authEmail" required value="${escape(state.authEmail)}" autocomplete="email"></label>
+      ${actions(submit('確認コードを送る（模擬）'),button('認証方法を選び直す','activation',true))}
+    </form>`,
+  'email-code': () => `${title('メールの確認コードを入力')}
+    <p>確認用コードは 123456 です。</p>
+    <form class="stack" data-form="code">
+      <label>確認コード<input name="code" inputmode="numeric" maxlength="6" pattern="123456" required></label>
+      ${actions(submit('確認する'),button('メールアドレスに戻る','email-auth',true))}
+    </form>`,
+  'auth-result': () => `${title(`${state.authMethod}認証後の画面を確認`)}
+    <p>確認用の分岐です。実際の画面は認証結果に応じて進みます。</p>
+    ${actions(button('既存アカウントが見つかった','existing-account'),button('初めて利用する','new-account',true))}`,
+  'new-account': () => `${title('はじめての方')}
+    <form class="stack" data-form="profile">
+      <label>ご自身の表示名<input name="displayName" maxlength="60" required value="${escape(state.displayName || (state.purchase === 'self' && state.role !== 'company' ? state.contact : ''))}"></label>
+      <small>BOOKの利用に必要な情報です。</small>
+      ${actions(submit('続ける'))}
+    </form>`,
+  'production-role': () => `${title('どなたが制作を進めますか？')}
+    ${actions(button('ご本人が制作する','subject-handoff'),button('家族が制作をサポートする','consent',true))}`,
+  'subject-handoff': () => `${title('ご本人へ制作の案内を渡す','ご本人が案内を開き、認証してから制作を始めます。')}
+    ${actions(button('ご本人が案内を開いた場合を再現','authenticate-subject'),button('制作する人に戻る','production-role',true))}`,
+  consent: () => `${title('ご本人に制作の確認をお願いする','BOOK制作を始める前に、主人公ご本人の承諾が必要です。')}
+    ${actions(button('確認リンクを作る（模擬）','consent-pending'),button('制作する人に戻る','production-role',true))}`,
+  'consent-pending': () => `${title('ご本人の承諾を待っています','承諾の確認後、制作へ進めます。')}
+    ${actions(button('ご本人の承諾が確認できた場合を再現','consent-confirmed'),button('制作する人に戻る','production-role',true))}`,
+  start: () => `${title('BOOK制作をはじめる','制作を始める操作をした日から1年間、制作できます。')}
+    ${actions(button('このBOOKの制作を始める','begin-production'),button('あとで始める','book',true))}`,
+  trial: () => `${title('無料の3問で語ったことを、本編に引き継ぎますか？')}
+    <p>引き継ぐと「幼い頃」に収録され、同じ内容を語り直さずに進めます。</p>
+    ${actions(button('引き継ぐ','carry-trial'),button('引き継がない','skip-trial',true))}`,
+  interview: () => `${title('聞き取りの日程を相談する','電話やオンラインで、担当者がお話を伺います。')}
+    <form class="stack" data-form="interview">
+      <label>ご希望の時間帯（任意）<input name="availability" maxlength="100" placeholder="例 平日の午後"></label>
+      ${actions(submit('日程相談を申し込む（模擬）'))}
+    </form>`,
+  'interview-pending': () => `${title('日程相談を受け付けました','担当者からのご案内で日時を調整します。制作期間は初回の聞き取り実施日から始まります。')}`,
   book: () => `${title(`${protectedName()}さんの人生の物語`)}
-    ${actions(button('人生を語る','story'),button('質問と収録内容','questions',true),button('BOOKを仕上げる','finish',true))}`,
+    ${state.trialCarried ? '<p role="status">無料3問の語りを3件、引き継ぎました。</p>' : ''}
+    ${state.productionStarted
+      ? actions(button('人生を語る','story'),button('質問と収録内容','questions',true),button('BOOKを仕上げる','finish',true))
+      : actions(button('制作開始の確認へ','start'))}`,
   questions: () => `${title('質問と収録内容')}<p>お名前をフルネームで教えてください。</p>${actions(button('この質問に答える','story'),button('制作ホームへ','book',true))}`,
   finish: () => `${title('BOOKを仕上げる','語りがたまったら、収録内容と表紙を確認して完成へ進めます。')}${actions(button('制作ホームへ','book',true))}`,
   story: () => `${title('お名前をフルネームで教えてください。')}
@@ -178,8 +212,9 @@ function updateForm(form) {
 
 function go(next) {
   step = next;
+  const recipientScreen = state.purchase === 'gift' && !['plan','contact','review','payment','paid','gift-later','gift-compose','gift-send','bank-pending'].includes(step);
   const showSummary = ['contact','review','payment','bank-pending','paid','gift-later'].includes(step);
-  app.innerHTML = (step !== 'entry' ? `<nav class="breadcrumb" aria-label="入口">
+  app.innerHTML = (step !== 'entry' && !recipientScreen ? `<nav class="breadcrumb" aria-label="入口">
     <a href="./">${entries[state.entry]}</a></nav>` : '') +
     `<div class="${showSummary ? 'layout' : ''}"><section class="panel">${screens[step]()}</section>
       ${showSummary ? `<aside class="summary" aria-label="申込みの概要"><h2>選択内容</h2>
@@ -194,6 +229,57 @@ function go(next) {
 app.addEventListener('input', event => {
   if (event.target.form) updateForm(event.target.form);
 });
+function afterAuthentication() {
+  if (state.support) { go('interview'); return; }
+  go(state.purchase === 'assisted' && !state.subjectHandoff ? 'production-role' : 'start');
+}
+
+function authAction(action) {
+  switch (action) {
+    case 'activate':
+      if (state.entry === 'family' && state.purchase !== 'gift') {
+        state.accountKind = 'existing';
+        afterAuthentication();
+      } else go('activation');
+      return true;
+    case 'authenticate-subject':
+      state.subjectHandoff = true;
+      state.authEmail = '';
+      state.displayName = '';
+      go('activation');
+      return true;
+    case 'auth-line':
+      state.authMethod = 'LINE';
+      go('auth-result');
+      return true;
+    case 'auth-email':
+      state.authMethod = 'メール';
+      state.authEmail ??= state.purchase === 'gift' ? '' : state.email || '';
+      go('email-auth');
+      return true;
+    case 'existing-account':
+      state.accountKind = 'existing';
+      afterAuthentication();
+      return true;
+    case 'consent-confirmed':
+      go('start');
+      return true;
+    case 'begin-production':
+      if (fixtures.get('trial') === '1' && state.accountKind === 'existing' &&
+          (state.purchase !== 'assisted' || state.subjectHandoff)) go('trial');
+      else { state.productionStarted = true; go('book'); }
+      return true;
+    case 'carry-trial':
+    case 'skip-trial':
+      state.trialCarried = action === 'carry-trial';
+      state.productionStarted = true;
+      go('book');
+      return true;
+    default:
+      return false;
+  }
+}
+
 app.addEventListener('click', event => {
   const trigger = event.target.closest('button');
   if (!trigger) return;
@@ -206,7 +292,7 @@ app.addEventListener('click', event => {
     fields.email.value = 'sample@example.test';
     fields.company.value = '見本商事';
     if (fields.subject) fields.subject.value = state.relation === '母' ? people.mother : people.parent;
-  } else if (action && screens[action]) go(action);
+  } else if (action && !authAction(action) && screens[action]) go(action);
 });
 app.addEventListener('submit', event => {
   const form = event.target;
@@ -215,7 +301,7 @@ app.addEventListener('submit', event => {
   switch (form.dataset.form) {
     case 'plan': {
       const self = fields.person ? fields.person === 'self' : fields.relation === 'ご本人';
-      state = {...state,...fields,purchase:self ? 'self' : fields.purchase, support:state.entry === 'individual' || fields.support === 'on'};
+      state = {...state,...fields,purchase:self ? 'self' : fields.purchase, support:state.entry === 'individual' ? state.support : fields.support === 'on'};
       go('contact');
       break;
     }
@@ -229,6 +315,21 @@ app.addEventListener('submit', event => {
     case 'gift':
       state = {...state,...fields};
       go('gift-send');
+      break;
+    case 'email':
+      state.authEmail = fields.authEmail;
+      go('email-code');
+      break;
+    case 'code':
+      go('auth-result');
+      break;
+    case 'profile':
+      state.accountKind = 'new';
+      state.displayName = fields.displayName;
+      afterAuthentication();
+      break;
+    case 'interview':
+      go('interview-pending');
       break;
     case 'story':
       go('saved');
