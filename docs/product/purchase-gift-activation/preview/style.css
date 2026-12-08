@@ -1,0 +1,80 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f6ef;
+  --surface: #fffefa;
+  --ink: #243a31;
+  --muted: #53675e;
+  --accent: #2d553f;
+  --line: #d7dfd2;
+  --border: #859789;
+  font: 16px/1.65 system-ui, "Hiragino Sans", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--accent); text-underline-offset: .2em; }
+.site-header {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 68px; padding: 8px max(16px, calc((100vw - 980px) / 2));
+  gap: 12px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 750; text-decoration: none; }
+.brand img { width: 31px; height: 31px; }
+.preview-label, .eyebrow, .breadcrumb, small { color: var(--muted); font-size: .85rem; }
+.preview-label { white-space: nowrap; }
+main { width: min(100% - 32px, 920px); margin: 30px auto 34px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: clamp(1.66rem, 4.4vw, 2.38rem); line-height: 1.34; font-weight: 600; }
+h2, legend { font-size: 1.12rem; font-weight: 700; }
+h3 { font-size: 1rem; }
+p, .eyebrow + h1, h1 + p, h2 + p { margin-top: 8px; }
+.breadcrumb { min-height: 25px; margin-bottom: 10px; }
+.choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 20px; }
+.choice {
+  text-align: left; padding: 17px; border-radius: 13px; min-height: 112px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.choice small { display: block; margin-top: 4px; font-weight: 400; }
+.layout { display: grid; grid-template-columns: minmax(0,1fr) 240px; gap: 18px; align-items: start; }
+.panel, .summary, .gift-note {
+  padding: clamp(16px, 3.5vw, 26px); border-radius: 14px;
+  border: 1px solid var(--line); background: var(--surface);
+}
+.summary { padding: 16px; }
+.summary strong { display: block; margin-top: 5px; font-size: 1.22rem; }
+.summary p { color: var(--muted); }
+.stack { display: grid; gap: 17px; margin-top: 19px; }
+label { display: grid; gap: 4px; font-weight: 600; }
+input:not([type=checkbox]), select, textarea {
+  min-height: 46px; padding: 9px 10px; width: 100%; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 400;
+}
+textarea { resize: vertical; min-height: 100px; }
+fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: none; min-width: 0; }
+fieldset legend { margin-bottom: 7px; }
+.tick { display: flex; align-items: start; gap: 9px; }
+.tick input { margin: .35em 0 0; accent-color: var(--accent); width: 17px; height: 17px; flex: none; }
+.actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 20px; }
+button { min-height: 44px; cursor: pointer; font: inherit; font-weight: 650; }
+.primary, .secondary {
+  border-radius: 9px; border: 1px solid var(--accent); padding: 8px 16px;
+}
+.primary { color: white; background: var(--accent); }
+.secondary { color: var(--accent); background: var(--surface); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #365c46; outline-offset: 3px;
+}
+.totals { margin: 10px 0 0; }
+.totals div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.totals dd { margin: 0; text-align: right; }
+.gift-note { margin-top: 15px; background: #f0f2e8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gift-photo { display: block; width: 100%; aspect-ratio: 3/1; object-fit: cover; border-radius: 8px; margin-bottom: 16px; }
+.site-footer { width: min(100% - 32px, 920px); margin: 0 auto 22px; color: var(--muted); font-size: .82rem; }
+[hidden] { display: none !important; }
+@media(max-width:640px) {
+  .choices, .layout { grid-template-columns: 1fr; }
+  .choice { min-height: 72px; }
+  main { margin-top: 19px; }
+  .actions > button { flex: 1 1 auto; }
+}
