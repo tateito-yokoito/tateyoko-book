@@ -74,7 +74,7 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], samples = [], store = previewStore }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onTimelineChanged, samples = [], store = previewStore }) {
   const [stored, setStored] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -157,6 +157,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     setError('');setSaving(true);
     try {
       await store.remove(draft.record.id);
+      onTimelineChanged?.();
       setStored(rows=>(rows||[]).filter(row=>row.id!==draft.record.id));
       setDraft(null);
       setNotice('記録を削除しました。');
@@ -257,6 +258,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           timelinePersonId:displayOnTimeline ? person.id : null,
         }),
       })));
+      onTimelineChanged?.();
       if (store.contextual) {
         try { setStored(await store.load()); }
         catch { setError('記録は保存しました。一覧を表示するには画面を開き直してください。'); }

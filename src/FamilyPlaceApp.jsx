@@ -52,7 +52,7 @@ import PersonGenderField from './PersonGenderField.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import { isPersonDeceased } from './lib/personAge.js';
 import {
-  editFamilyTimelinePhotoCaption, familyTimelinePhotos, familyTimelinePhotoUsage,
+  addTimelineRecordMedia, editFamilyTimelinePhotoCaption, familyTimelinePhotos, familyTimelinePhotoUsage,
   removeFamilyTimelinePhoto, saveFamilyTimelinePhoto, timelinePhotosForEvent,
   TIMELINE_ATTACHMENT_LIMIT_ERROR, timelineAttachmentLimitMessage,
 } from './lib/familyTimelinePhotos.js';
@@ -263,9 +263,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
   const [recordTimeline, setRecordTimeline] = useState(null);
+  const [recordTimelineVersion, setRecordTimelineVersion] = useState(0);
+  const refreshRecordTimeline = () => setRecordTimelineVersion(version => version + 1);
   useEffect(() => {
     setRecordTimeline(null);
-    if (activeTab !== 'timeline' || screen !== 'person' || !selectedId || !timelineSource) return;
+    if (!['timeline','memories'].includes(activeTab) || screen !== 'person' || !selectedId || !timelineSource) return;
     let active = true;
     const load = timelineSource.loadTimeline?.() || timelineSource.load().then(rows => rows.filter(record =>
       record.timelinePersonId === selectedId && record.personIds.includes(selectedId) && record.title && record.year));
@@ -275,8 +277,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       if (active) setRecordTimeline({ source:timelineSource, error:true });
     });
     return () => { active = false; };
-  }, [activeTab, screen, selectedId, timelineSource]);
-  const currentRecordTimeline = activeTab === 'timeline' && recordTimeline?.source === timelineSource ? recordTimeline : null;
+  }, [activeTab, screen, selectedId, timelineSource, recordTimelineVersion]);
+  const currentRecordTimeline = recordTimeline?.source === timelineSource ? recordTimeline : null;
+  const recordPickerEvents = activeTab === 'memories' && currentRecordTimeline?.records?.length
+    ? addTimelineRecordMedia(timelineEvents.map(event => ({ ...event, photos:[] })), currentRecordTimeline.records)
+    : timelineEvents;
   const draftTimelineEvent = factDraft?.id && (timelineEvents.find(item =>
     item.id === factDraft.id || item.mergedFactIds?.includes(factDraft.id)) || { id:factDraft.id });
   const draftTimelinePhotos = draftTimelineEvent ? timelinePhotosForEvent(currentTimelinePhotos, draftTimelineEvent) : [];
@@ -1901,13 +1906,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
       recordsContent={activeTab === 'memories' && (renderRecords?.({
-        person, people, relations, timelineEvents, groups:familyHomeDisplayGroups(homeGroups),
+        person, people, relations, timelineEvents:recordPickerEvents, onTimelineChanged:refreshRecordTimeline,
+        groups:familyHomeDisplayGroups(homeGroups),
       }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
         {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations}
-          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={timelineEvents} store={demoRecordStore}/>
+          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} store={demoRecordStore}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)}
-            timelineEvents={timelineEvents} contextual={contextualRecords}/>}
+            timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} contextual={contextualRecords}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       bookshelfAreaSharing={contextualRecords && (person.id===selfId || (canManageFamily && !person.family_joined))
@@ -1921,7 +1927,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       accountBookStarted={accountBookStarted}
       trialSavedNotice={trialSavedNotice}
       facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
-      timelineRecords={currentRecordTimeline?.records} timelineRecordsError={currentRecordTimeline?.error}
+      timelineRecords={activeTab === 'timeline' ? currentRecordTimeline?.records : undefined}
+      timelineRecordsError={activeTab === 'timeline' && currentRecordTimeline?.error}
       loadTimelineRecord={timelineSource?.loadMedia}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={timelineRecordStore}
       timelineAreaSharing={contextualRecords && <FamilyPersonAreaSharing key={person.id}
