@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApplicationCopy, paymentOptions } from '../BankTransferApplicationPreview.jsx';
+import { individualPurchaseEndpoint, isIndividualInterviewQuote } from '../lib/individualPurchaseEndpoint.js';
 import { formatIndividualApplicationDeadline } from '../../supabase/functions/_shared/individualApplicationDeadline.js';
 
 const dateTime = new Intl.DateTimeFormat('ja-JP', { timeZone:'Asia/Tokyo', dateStyle:'medium', timeStyle:'short' });
@@ -11,6 +12,101 @@ const button = 'rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm te
 const primary = 'rounded-xl bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50';
 const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2';
 const card = 'rounded-2xl border border-slate-200 bg-white p-5';
+const candidate = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  && import.meta.env.VITE_TEST_PURCHASE_RELAY === 'true'
+  && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
+
+function CandidateQuote({ request }) {
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function issue(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    setUrl('');
+    try {
+      const result = await request('issue', {
+        standardExtraCount: Number(form.get('standardExtraCount')),
+        premiumExtraCount: Number(form.get('premiumExtraCount')),
+        validUntil: new Date(`${form.get('validDate')}T23:59:59+09:00`).toISOString(),
+      });
+      setUrl(result.applicationUrl);
+    } catch (cause) {
+      setError(cause.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <details className={card}>
+    <summary className="cursor-pointer font-medium">TEST用の個別申込みリンクを作る</summary>
+    <form className="mt-3 space-y-3" onSubmit={issue}>
+      <p className="text-sm">プレミアムBOOKと聞き取り制作サポート</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="text-sm">スタンダード追加冊子
+          <input className={input} name="standardExtraCount" type="number" min="0" max="30" defaultValue="0" required />
+        </label>
+        <label className="text-sm">プレミアム追加冊子
+          <input className={input} name="premiumExtraCount" type="number" min="0" max="30" defaultValue="0" required />
+        </label>
+        <label className="text-sm">申込み期限
+          <input className={input} name="validDate" type="date" min={today.format(new Date())} required />
+        </label>
+      </div>
+      <button className={primary} type="submit" disabled={busy}>リンクを作る</button>
+      {error && <p role="alert">{error}</p>}
+      {url && <label className="block text-sm">TEST申込みリンク<input className={input} value={url} readOnly /></label>}
+    </form>
+  </details>;
+}
+
+function LinkedInterview({ client, interview, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function save(event) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      const result = interview.production_consent_at
+        ? await client.rpc('record_individual_interview_started', {
+          input_consultation_id: interview.id,
+          input_occurred_at: new Date(`${values.get('occurred')}+09:00`).toISOString(),
+        })
+        : await client.functions.invoke('admin-commerce-v2-consultations', {
+          body: { action: 'record_production_consent', consultationId: interview.id,
+            consentEvidence: String(values.get('evidence')).trim() },
+        });
+      if (result.error || result.data?.error) throw Error(result.data?.error || result.error?.message);
+      await onChange();
+    } catch (cause) {
+      setError(cause.message || '聞き取り制作の状況を保存できませんでした。');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className={`${card} space-y-3`}>
+    <h3 className="font-medium">聞き取り制作</h3>
+    {interview.status === 'in_production' ? <p role="status">初回インタビュー実施済み・制作中</p>
+      : <form className="grid gap-3" onSubmit={save}>
+        {interview.production_consent_at
+          ? <label>初回インタビューを実施した日時（日本時間）
+            <input className={input} name="occurred" type="datetime-local" required />
+          </label>
+          : <label>本人承諾の確認記録
+            <textarea className={input} name="evidence" minLength="10" maxLength="1000" required />
+          </label>}
+        <button className={primary} type="submit" disabled={busy}>
+          {interview.production_consent_at ? '実施日時を記録して制作を開始する' : '本人承諾を記録する'}
+        </button>
+      </form>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}
 
 function PaymentStatus({ paidAt }) {
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${paidAt
@@ -35,7 +131,7 @@ function downloadDocument(text, receptionNumber, name) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ApplicationDetail({ id, request, onBack }) {
+function ApplicationDetail({ id, request, client, onBack }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -45,6 +141,7 @@ function ApplicationDetail({ id, request, onBack }) {
   const [reference, setReference] = useState('');
   const [delivered, setDelivered] = useState(false);
   const [documents, setDocuments] = useState(null);
+  const [testReceiptUrl, setTestReceiptUrl] = useState('');
   const resendKey = useRef(null);
 
   useEffect(() => {
@@ -62,7 +159,10 @@ function ApplicationDetail({ id, request, onBack }) {
       const result = await request(action, { id, ...data });
       if (action === 'payment_notice') setDocuments(result);
       else {
-        if (action === 'resend_customer_mail') resendKey.current = null;
+        if (action === 'resend_customer_mail') {
+          resendKey.current = null;
+          setTestReceiptUrl(result.testReceiptUrl || '');
+        }
         setDetail(action === 'status' ? result : await request('status', { id }));
       }
       if (message) setNotice(message);
@@ -73,7 +173,22 @@ function ApplicationDetail({ id, request, onBack }) {
   const receipt = detail?.receipt;
   const applicant = receipt?.applicant;
   const confirmedDate = detail?.receivedOn;
+  async function approveInterviewBook() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const { error: approvalError } = await client.rpc('approve_individual_interview_book', { input_application_id: id });
+      if (approvalError) throw approvalError;
+      setNotice('申込み控えからBOOKと日程相談に進めるようになりました。');
+    } catch (cause) { setError(cause.message); }
+    finally { setBusy(false); }
+  }
+
   const isBank = receipt?.paymentKey === 'bank';
+  const canApproveInterview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+    && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co'
+    && receipt?.paidAt && isBank && isIndividualInterviewQuote(receipt.offer);
   const minDate = receipt ? today.format(new Date(receipt.acceptedAt)) : '';
   const latestDate = receipt?.paidAt ? today.format(new Date(receipt.paidAt)) : today.format(new Date());
 
@@ -81,6 +196,7 @@ function ApplicationDetail({ id, request, onBack }) {
     <div className="flex flex-wrap gap-2">
       <button type="button" className={button} onClick={onBack}>一覧に戻る</button>
       <button type="button" className={button} disabled={busy} onClick={() => run('status')}>再読み込み</button>
+      {canApproveInterview && <button type="button" className={button} disabled={busy} onClick={approveInterviewBook}>BOOKへの接続を許可する</button>}
     </div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
@@ -107,7 +223,7 @@ function ApplicationDetail({ id, request, onBack }) {
           ['納品時期',receipt.offer.service.delivery],
         ]}/>
         <p className="mt-4 text-sm">{receipt.offer.service.summary}</p>
-        <div className="mt-4"><DetailFields fields={receipt.offer.service.details.map(({label,value}) => [label,value])}/></div>
+        {Array.isArray(receipt.offer.service.details) && <div className="mt-4"><DetailFields fields={receipt.offer.service.details.map(({label,value}) => [label,value])}/></div>}
       </section>
       <section className={card} aria-labelledby="individual-consents">
         <h3 id="individual-consents" className="mb-2 font-medium">同意記録</h3>
@@ -123,14 +239,17 @@ function ApplicationDetail({ id, request, onBack }) {
             payment:paymentOptions.find(option => option.key === receipt.paymentKey)}} summary="お客様向け申込控えを見る"/>
         </div>
       </section>
+      {detail.interview && <LinkedInterview key={detail.interview.id} client={client} interview={detail.interview}
+        onChange={() => run('status')} />}
       <section className={`${card} space-y-4`} aria-labelledby="individual-actions">
         <h3 id="individual-actions" className="font-medium">管理操作</h3>
         <div className="space-y-2">
-          <p className="text-sm">承諾メールの送信先 {receipt.confirmationEmail || applicant.email}</p>
+          <p className="text-sm">承諾メールの送信先 {candidate ? 'TESTメール受信先' : receipt.confirmationEmail || applicant.email}</p>
           <button type="button" className={button} disabled={busy} onClick={() => {
             resendKey.current ??= crypto.randomUUID();
             run('resend_customer_mail', { requestKey:resendKey.current }, '承諾メールを再送しました。');
           }}>承諾メールを再送する</button>
+          {testReceiptUrl && <a className="block text-sm underline" href={testReceiptUrl}>再送したTEST控えを開く</a>}
         </div>
         {isBank && !receipt.paidAt && <form className="grid gap-3 border-t border-slate-100 pt-4" onSubmit={event => {
           event.preventDefault();
@@ -171,6 +290,18 @@ export default function IndividualApplicationReview({ client }) {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const request = useCallback(async (action, parameters) => {
+    if (candidate) {
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) throw new Error('ログインが必要です。');
+      const response = await fetch(individualPurchaseEndpoint('individual-application'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ action, ...parameters }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '個別申込みの処理を確認できませんでした。');
+      return result;
+    }
     const {data,error} = await client.functions.invoke('individual-application', {body:{action,...parameters}});
     if (error) {
       const result = await error.context?.json().catch(() => null);
@@ -198,9 +329,10 @@ export default function IndividualApplicationReview({ client }) {
     return () => { active = false; window.clearInterval(timer); };
   }, [id,page,reload,request]);
 
-  if (id) return <ApplicationDetail key={id} id={id} request={request} onBack={()=>setId(null)}/>;
+  if (id) return <ApplicationDetail key={id} id={id} request={request} client={client} onBack={()=>setId(null)}/>;
   function goPage(next) { setResult(null); setPage(next); }
   return <div className="space-y-3">
+    {candidate && <CandidateQuote request={request} />}
     <button type="button" className={button} onClick={()=>setReload(current=>current+1)}>再読み込み</button>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {!result && !error ? <p role="status" className="text-sm text-slate-500">申込みを読み込んでいます…</p> : null}

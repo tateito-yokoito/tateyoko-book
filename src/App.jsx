@@ -79,7 +79,7 @@ import ThemeMorePicker from "./ThemeMorePicker.jsx";
 import FamilyStoryInviteFlow from "./FamilyStoryInviteFlow.jsx";
 import CommerceV2Purchase from "./CommerceV2Purchase.jsx";
 import PurchaseSelectionEntry from "./PurchaseSelectionEntry.jsx";
-import { claimedManagedGiftProject, giftPurchaseMode } from './lib/giftPurchaseMode.js';
+import { claimedManagedGiftProject, giftPurchaseMode, giftReceiptOrderId, loadGiftPurchaseReceipt } from './lib/giftPurchaseMode.js';
 import { preserveCheckoutReturnForAuth } from './lib/checkoutReturnNavigation.js';
 import ProjectRoleInvitePanel from './ProjectRoleInvitePanel.jsx';
 import FamilyInvitation from './FamilyInvitation.jsx';
@@ -538,6 +538,8 @@ function getAuthReturnUrlFromCurrentLocation() {
 
   const appMode = params.get("app");
   if (appMode) url.searchParams.set("app", appMode);
+  const giftReceipt = giftReceiptOrderId(window.location.search);
+  if (giftReceipt) url.searchParams.set("gift_receipt", giftReceipt);
 
   const entryMode = params.get("entry");
   if (entryMode) url.searchParams.set("entry", entryMode);
@@ -3475,6 +3477,31 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [commerceV2Invitation, setCommerceV2Invitation] = useState(null);
   const [purchaseResult, setPurchaseResult] = useState(null);
   const pendingManagedGiftKey = 'tateyoko:pending-family-managed-gift:v1';
+
+  async function openGiftPurchaseReceipt(purchaser) {
+    const orderId = giftReceiptOrderId(window.location.search);
+    if (!orderId) return false;
+    try {
+      const result = await loadGiftPurchaseReceipt(supabaseClient, orderId, purchaser.id);
+      if (!result) {
+        setScene('gift_receipt_unavailable');
+        return true;
+      }
+      if (result.familyManaged && result.gift.claimed_at) {
+        const projects = await loadSupportedStoryProjects({ required: true });
+        const project = claimedManagedGiftProject(result.gift, projects);
+        window.location.replace(familyBookProjectShelfHref(project.book_project_id));
+        return true;
+      }
+      setUser(purchaser);
+      setPurchaseResult(result);
+      setPurchaseStatus('paid');
+      setScene('gift_purchase_success');
+    } catch {
+      setScene('gift_receipt_unavailable');
+    }
+    return true;
+  }
   const [bookBuilderOrderCompletedAt, setBookBuilderOrderCompletedAt] = useState(null);
   const [bookBuilderResumeStep, setBookBuilderResumeStep] = useState(0);
   const [storyPagesReturnScene, setStoryPagesReturnScene] = useState("home");
@@ -3656,6 +3683,7 @@ if (!session) {
           return;
         }
 
+        if (await openGiftPurchaseReceipt(currentUser)) return;
         let pendingManagedGift = null;
         try { pendingManagedGift = JSON.parse(window.localStorage.getItem(pendingManagedGiftKey) || 'null'); }
         catch { window.localStorage.removeItem(pendingManagedGiftKey); }
@@ -7560,6 +7588,14 @@ setScene(1);
 
   if (scene === 'support_entry_error') return <BookLoading
     message="お手伝いする物語を開けませんでした。" onRetry={()=>location.reload()} backHref="/app"/>;
+  if (scene === 'gift_receipt_unavailable') return <main className="mx-auto max-w-lg space-y-4 p-6">
+    <h1>贈りものの控えを開けませんでした</h1>
+    <p>購入時のアカウントでログインしていることをご確認ください。</p>
+    <button type="button" onClick={async () => {
+      await supabaseClient.auth.signOut();
+      window.location.reload();
+    }}>別のアカウントで開く</button>
+  </main>;
   if (scene === 'book_resume_unavailable') return <BookLoading
     message="BOOKの制作状況を確認できませんでした。" onRetry={()=>location.reload()} backHref="/app"/>;
   if (isInitializing) return <BookLoading/>;
@@ -8061,6 +8097,7 @@ onComplete={handleRecordComplete}
             setIsInitializing(true);
             try {
               setUser(u);
+              if (await openGiftPurchaseReceipt(u)) return;
 
 const resumeSelection = await checkOwnBookResume(u.id).catch(() => ({ failed:true }));
 if (resumeSelection?.failed) { setScene('book_resume_unavailable'); return; }
@@ -10400,9 +10437,9 @@ function Scene_TokenInvalid({ onBack, issue = "invalid", onRetry }) {
 
 export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   existingAccountOnly = false, familyPlaceLogin = false, familyTrialSave = false,
-  familyLineInvite = false }) {
+  familyLineInvite = false, authReturnUrlOverride = null, paidReceiptEmail = null }) {
   const supporterInvitationUrl = getSupporterInvitationUrlFromCurrentLocation();
-  const authReturnUrl = getAuthReturnUrlFromCurrentLocation();
+  const authReturnUrl = authReturnUrlOverride || getAuthReturnUrlFromCurrentLocation();
   const isSupporterInviteLogin = Boolean(supporterInvitationUrl);
   const isTrialEntry = getEntryModeFromUrl() === "trial";
   const isGiftEntry = Boolean(getGiftClaimTokenFromUrl()) && Boolean(
@@ -10416,10 +10453,10 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   const lineAuthEnabled = import.meta.env.VITE_LINE_AUTH_ENABLED === "true"
     && !isTrialEntry && !isGiftEntry && !isFamilyInviteEntry && !isSupporterInviteLogin;
   const [mode, setMode] = useState(
-    isSupporterInviteLogin ? "supporter" : existingAccountOnly ? "returning" : "entry"
+    paidReceiptEmail ? "paid_receipt" : isSupporterInviteLogin ? "supporter" : existingAccountOnly ? "returning" : "entry"
   ); // entry | new | returning | supporter | pin
   const [authMode, setAuthMode] = useState(null); // new | returning | supporter
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(paidReceiptEmail || "");
   const [familyName, setFamilyName] = useState("");
   const [givenName, setGivenName] = useState("");
   const [pin, setPin] = useState("");
@@ -10596,7 +10633,9 @@ if (isNewMode) {
                 ? supporterInvitationUrl
                 : authReturnUrl
             }
-          : undefined
+            : targetMode === "paid_receipt"
+              ? { emailRedirectTo: authReturnUrl }
+              : undefined
     });
 
     setLoading(false);
@@ -10682,6 +10721,12 @@ if (isNewMode) {
       return;
     }
 
+    if (authMode === "paid_receipt") {
+      setLoading(false);
+      onLogin(session.user);
+      return;
+    }
+
     const userId = session.user.id;
     const fullName = `${familyName} ${givenName}`.trim();
     const preferredName = givenName ? `${givenName}さん` : fullName || "あなた";
@@ -10749,6 +10794,16 @@ if (isNewMode) {
 
   return (
     <div className={`h-full flex flex-col items-center justify-center fade-enter px-4 text-center overflow-y-auto ${mode === 'entry' && !isFamilyInviteEntry && !isGiftEntry && !isTrialEntry && !familyPlaceLogin ? 'book-auth-entry' : ''}`}>
+      {mode === "paid_receipt" && (
+        <section className="w-full max-w-[320px] space-y-4 py-8">
+          <h2>申込みの本人確認</h2>
+          <p>申込時のメールアドレスに認証コードを送ります。</p>
+          <button type="button" className="btn-quiet w-full rounded-full py-4"
+            onClick={() => handleSendPin("paid_receipt")} disabled={loading}>
+            {loading ? "送信中…" : "認証メールを送る"}
+          </button>
+        </section>
+      )}
       {mode === "supporter" && (
         <div className="w-full max-w-[320px] space-y-8 py-10 fade-enter">
           <div className="space-y-5 text-narrative">
@@ -11068,6 +11123,8 @@ if (isNewMode) {
             <p className="ui-small">
               {authMode === "supporter"
                 ? "お手伝いの依頼メールに記載された認証コードを入力してください"
+                : authMode === "paid_receipt"
+                  ? "メールに記載された認証コードを入力してください。"
                 : commercePurchaseReviewRequested() && getEntryModeFromUrl() === 'purchase'
                   ? "購入内容と無料3問の語りを引き継ぐため、メールに記載された数字をこの画面に入力してください。メールのURLは開かないでください。"
                   : familyPlaceLogin
@@ -11099,6 +11156,8 @@ if (isNewMode) {
               ? "確認中..."
               : authMode === "supporter"
                 ? "依頼を確認する"
+                : authMode === "paid_receipt"
+                  ? "本人確認する"
                 : authMode === "returning"
                   ? isTrialEntry
                     ? "体験の続きを開く"
@@ -11114,6 +11173,8 @@ if (isNewMode) {
               setMode(
                 authMode === "supporter"
                   ? "supporter"
+                  : authMode === "paid_receipt"
+                    ? "paid_receipt"
                   : authMode === "returning"
                     ? "returning"
                     : "new"
@@ -11122,7 +11183,7 @@ if (isNewMode) {
             disabled={loading}
             className="w-full py-3 text-white/45 text-sm underline underline-offset-4"
           >
-            メールアドレスを修正する
+            {authMode === "paid_receipt" ? "認証メールを送り直す" : "メールアドレスを修正する"}
           </button>
 
           {isDevMode() && (
@@ -11646,6 +11707,7 @@ export function Scene_PurchaseSuccess({ hasTrial, onContinue }) {
 
 export function Scene_GiftPurchaseSuccess({ order, gift, familyManaged = false, onStartManaged, onFinish }) {
   const [copied, setCopied] = useState(false);
+  const [receiptCopied, setReceiptCopied] = useState(false);
   const [consent, setConsent] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
@@ -11668,6 +11730,8 @@ export function Scene_GiftPurchaseSuccess({ order, gift, familyManaged = false, 
       console.error("gift url copy error", copyError);
     }
   };
+  const receiptUrl = order?.id && ['recipient_led', 'family_managed'].includes(order?.metadata?.gift_mode)
+    ? new URL(`/?app=1&gift_receipt=${encodeURIComponent(order.id)}`, window.location.origin).href : null;
 
   return (
     <div className="h-full overflow-y-auto fade-enter px-6 py-12 text-center">
@@ -11680,7 +11744,7 @@ export function Scene_GiftPurchaseSuccess({ order, gift, familyManaged = false, 
           お預かりしました
         </h1>
         <p className="mt-7 text-[0.92rem] leading-[2] text-white/50">
-          {familyManaged ? 'ご本人のスマホ操作なしで、購入者が制作を始められます。' : gift?.package_selected
+          {gift?.claimed_at ? 'この贈りものは受け取り済みです。' : familyManaged ? 'ご本人のスマホ操作なしで、購入者が制作を始められます。' : gift?.package_selected
             ? "パッケージを整え、発送の準備を進めます。"
             : "下の受取リンクから、贈られた方が物語を始められます。"}
         </p>
@@ -11710,6 +11774,14 @@ export function Scene_GiftPurchaseSuccess({ order, gift, familyManaged = false, 
           <br />
           受取リンクには贈りものを開くための情報が含まれます。大切にお取り扱いください。
         </p>
+        {receiptUrl && <div className="mt-4 space-y-2">
+          <p className="text-sm text-white/70">あとで贈るときは、購入者用の控えから開けます。</p>
+          <button type="button" className="min-h-11 underline underline-offset-4 text-sm text-white/80"
+            onClick={async () => {
+              try { await navigator.clipboard.writeText(receiptUrl); setReceiptCopied(true); }
+              catch { window.location.assign(receiptUrl); }
+            }}>{receiptCopied ? '控えのリンクをコピーしました' : '購入者用の控えをコピーする'}</button>
+        </div>}
 
         {familyManaged && <div className="mt-8 text-left">
           <label className="flex gap-3 text-sm leading-7 text-white/85">
@@ -11729,7 +11801,7 @@ export function Scene_GiftPurchaseSuccess({ order, gift, familyManaged = false, 
           onClick={onFinish}
           className="btn-quiet mt-10 w-full rounded-full bg-white py-4 text-slate-900"
         >
-          {familyManaged ? '後で制作を始める' : '完了'}
+          {familyManaged ? '後で制作を始める' : gift?.claimed_at ? '完了' : 'あとで贈る'}
         </button>
       </div>
     </div>

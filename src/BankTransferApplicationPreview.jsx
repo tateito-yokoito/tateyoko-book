@@ -1,6 +1,8 @@
+import { individualPurchaseEndpoint, isIndividualInterviewQuote } from './lib/individualPurchaseEndpoint.js';
 import { bookReturnClause, bookRefundPolicy } from './lib/bookReturnPolicy.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, CreditCard, Landmark } from 'lucide-react';
+import IndividualBookHandoff, { individualResumeKey } from './IndividualBookHandoff.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import documents from '../legal/documents.json';
 import { formatIndividualApplicationDeadline, individualApplicationDeadline } from '../supabase/functions/_shared/individualApplicationDeadline.js';
@@ -16,7 +18,7 @@ const consents = [
   { key:'agreement', text:previewDataNotice.agreement },
   { key:'recording', text:'制作に必要なインタビューの録音、文字起こし・文章編集、および制作スタッフによる情報の取り扱いに同意します。' },
 ];
-const initialContact = {company_name:'', family_name:'', given_name:'', family_name_kana:'', given_name_kana:'', email:'', phone:'', agreement:false, recording:false};
+const initialContact = {company_name:'', family_name:'', given_name:'', family_name_kana:'', given_name_kana:'', email:'', phone:'', agreement:false, recording:false, productionTerms:false};
 const previewReceptionNumber = 'BOOK-K7M4R8';
 
 function OrderSummary({ offer, payment }) {
@@ -33,7 +35,7 @@ function ServiceDetails({ service }) {
     <p>{service.summary}</p>
     <details>
       <summary>詳しいサービス提供条件を見る</summary>
-      <dl>{service.details.map(({label,value}) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {Array.isArray(service.details) && <dl>{service.details.map(({label,value}) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
     </details>
   </section>;
 }
@@ -45,6 +47,7 @@ function documentUrl(document, section = '') {
 function KeyConditions({ service, paymentKey, policies, paymentTerms }) {
   const returns = !service.returnsSummary && bookReturnClause(policies);
   const refundPolicy = policies.find(document => document.key === 'refund') || bookRefundPolicy;
+  const cancellation = service.cancellation || [];
   return <dl className="transfer-preview-conditions">
     <div><dt>お支払い時期</dt><dd>
       {paymentTerms?.deadline || 'お申込日の翌営業日から3営業日以内にお支払いください。営業日は土日・祝日を除く平日です。'}
@@ -54,14 +57,15 @@ function KeyConditions({ service, paymentKey, policies, paymentTerms }) {
     <div><dt>キャンセル・返金条件</dt><dd className="transfer-preview-refund-rules">
       {service.returnsSummary ? <>
         <ul>
-          {service.cancellation.map(({ title, text }) => <li key={title}><strong>{title}</strong>：{text}</li>)}
+          {cancellation.map(({ title, text }) => <li key={title}><strong>{title}</strong>：{text}</li>)}
           <li><strong>冊子</strong>：{service.returnsSummary}</li>
         </ul>
         <p>{service.rights}</p>
         <p>詳しくは「<a href={documentUrl(refundPolicy)} target="_blank" rel="noopener noreferrer">{refundPolicy.title}</a>」をご確認ください。</p>
-      </> : service.cancellation.map(({ title, text }) => <div key={text}>
+      </> : cancellation.map(({ title, text }) => <div key={text}>
         {title && <h3>{title}</h3>}<p>{text}</p>
       </div>)}
+      {paymentTerms?.productionPeriod && <p>制作期間は{paymentTerms.productionPeriod}です。購入者都合の任意返金保証はありません。</p>}
     </dd></div>
     {returns && <div><dt>{returns[0]}</dt><dd className="transfer-preview-refund-rules">
       {returns[1].split('\n\n').map(paragraph => <p key={paragraph}>{paragraph}</p>)}
@@ -151,15 +155,18 @@ export default function BankTransferApplicationPreview({ transactional = false }
   const [contact, setContact] = useState(initialContact);
   const [application, setApplication] = useState(null);
   const [submitError, setSubmitError] = useState('');
+  const [receiptCopied, setReceiptCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [expiredAt, setExpiredAt] = useState(null);
   const [rules, setRules] = useState({ documents, consents, dataNotice:previewDataNotice });
   const capability = useRef(transactional ? new URLSearchParams(window.location.hash.slice(1)) : null);
+  const canUseBookHandoff = transactional && test
+    && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
   const heading = useRef(null);
   const payment = paymentOptions.find(option => option.key === paymentKey);
 
   async function request(action, data, signal) {
-    const response = await fetch(import.meta.env.VITE_SUPABASE_URL + '/functions/v1/individual-application', {
+    const response = await fetch(individualPurchaseEndpoint('individual-application'), {
       method:'POST', signal, headers:{ 'Content-Type':'application/json' },
       body:JSON.stringify({action, ...data}),
     });
@@ -179,6 +186,11 @@ export default function BankTransferApplicationPreview({ transactional = false }
   useEffect(() => {
     const controller = new AbortController();
     if (transactional) {
+      if (canUseBookHandoff && !capability.current.has('receipt')
+        && new URLSearchParams(window.location.search).get('individual_resume') === '1') {
+        const saved = sessionStorage.getItem(individualResumeKey);
+        if (saved) capability.current.set('receipt', saved);
+      }
       const offerToken = capability.current.get('offer');
       const receiptToken = capability.current.get('receipt');
       const retryToken = offerToken && sessionStorage.getItem('individual-application-retry:' + offerToken);
@@ -197,6 +209,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
           if (result.receipt) showReceipt(result.receipt);
           else {
             setOffer(result.offer);
+            if (result.offer?.source === 'hp_guest_checkout_test') setPaymentKey('card');
             setRules(result);
             setExpiredAt(result.validUntil);
           }
@@ -283,6 +296,15 @@ export default function BankTransferApplicationPreview({ transactional = false }
     finally { setBusy(false); }
   }
 
+  async function copyReceipt() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setReceiptCopied(true);
+    } catch {
+      setSubmitError('控えのURLをブラウザのアドレス欄からコピーしてください。');
+    }
+  }
+
   const receiptNumber = application?.receptionNumber || '—';
 
   function reset() {
@@ -293,6 +315,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
     go('application');
   }
 
+  const hpCheckout = canUseBookHandoff && offer?.source === 'hp_guest_checkout_test';
   const title = { application:'お申込み内容', bank_receipt:application?.paidAt ? 'お支払いを確認しました' : 'お申込みを受け付けました',
     card_checkout:'クレジットカード決済', card_pending:'お申込みを受け付けました', card_paid:'お支払いを確認しました' }[step];
 
@@ -316,7 +339,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <p>冊子の国内送料は合計金額に含まれます。追加冊子は後日ご注文いただけます。</p>
           <ServiceDetails service={offer.service}/>
           <h2 className="transfer-preview-section-label">お客様情報</h2>
-          <div>
+          {!hpCheckout && <div>
             <label>法人名（任意）
               <input autoComplete="organization" maxLength={200} value={contact.company_name}
                 aria-describedby="transfer-company-help" onChange={event => update('company_name', event.target.value)} />
@@ -324,7 +347,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
             <small id="transfer-company-help" className="transfer-preview-company-help">
               法人名義でお申し込みの場合のみご入力ください。以下の氏名欄にはご担当者のお名前をご入力ください。
             </small>
-          </div>
+          </div>}
           <div className="transfer-preview-name-fields">
             <PersonNameFields value={contact} onChange={setContact} showMaidenName={false} requireName requireKana />
           </div>
@@ -332,7 +355,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
             value={contact.email} onChange={event => update('email',event.target.value)} /></label>
           <label>電話番号<input required type="tel" autoComplete="tel" maxLength={32} pattern={'.*\\S.*'}
             value={contact.phone} onChange={event => update('phone',event.target.value)} /></label>
-          <PaymentMethods paymentKey={paymentKey} onChange={setPaymentKey}/>
+          {hpCheckout ? <p>お支払い方法　クレジットカード</p> : <PaymentMethods paymentKey={paymentKey} onChange={setPaymentKey}/>}
           <KeyConditions service={offer.service} paymentKey={paymentKey} policies={rules.documents} paymentTerms={rules.paymentTerms}/>
           <div className="transfer-preview-policy">
             <h2>ご確認・同意事項</h2>
@@ -358,7 +381,9 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · {application?.paidAt ? '入金済み' : '入金待ち'}</p>
           <ConfirmationEmailNotice application={application} transactional={transactional}/>
           {transactional && <p>当社が申込みを承諾する旨のメールがお客様に届いた時点で、契約が成立します。</p>}
-          {application.paidAt ? <p>制作の進め方を別途ご案内します。</p> : <>
+          {application.paidAt ? canUseBookHandoff && isIndividualInterviewQuote(offer) ? (
+            <IndividualBookHandoff receiptToken={capability.current.get('receipt')} applicant={application.applicant}/>
+          ) : <p>制作の進め方を別途ご案内します。</p> : <>
             <p>お支払いは銀行振込です。入金を確認後、制作の進め方をご案内します。</p>
             <section className="transfer-preview-bank" aria-labelledby="transfer-bank-title">
               <h2 id="transfer-bank-title">お振込先{test && <> <small>見本</small></>}</h2>
@@ -391,6 +416,12 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <OrderSummary offer={offer} payment={payment}/>
           {submitError && <p role="alert">{submitError}</p>}
           <button className="transfer-preview-primary" type="button" disabled={busy} onClick={openCardPayment}>カードで支払う</button>
+          {hpCheckout && <div>
+            <p>控えを保存すると、別の端末でも本人確認して続きを開けます。</p>
+            <button className="transfer-preview-secondary" type="button" onClick={copyReceipt}>
+              {receiptCopied ? '控えのリンクをコピーしました' : '控えのリンクをコピーする'}
+            </button>
+          </div>}
           <ApplicationCopy application={application}/>
           {!transactional && <button className="transfer-preview-secondary" type="button" onClick={reset}>最初から試す</button>}
         </>}
@@ -398,7 +429,8 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · 入金済み{!transactional && '（模擬）'}</p>
           <ConfirmationEmailNotice application={application} transactional={transactional}/>
           <OrderSummary offer={offer} payment={payment}/>
-          <p>制作の進め方を別途ご案内します。</p>
+          {hpCheckout ? <IndividualBookHandoff receiptToken={capability.current.get('receipt')}
+            applicant={application.applicant} hpCheckout/> : <p>制作の進め方を別途ご案内します。</p>}
           <ApplicationCopy application={application}/>
           {!transactional && <button className="transfer-preview-secondary" type="button" onClick={reset}>最初から試す</button>}
         </>}
