@@ -100,3 +100,7 @@ verify_jwt = false
 # the handler. An anonymous or user JWT cannot authorize notification delivery.
 [functions.deliver-family-change]
 verify_jwt = false
+
+# TEST offer issuance is public. The handoff verifies the buyer JWT in the handler.
+[functions.individual-book-handoff]
+verify_jwt = false
