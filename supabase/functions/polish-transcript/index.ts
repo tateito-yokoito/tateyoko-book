@@ -64,6 +64,9 @@ serve(async (req) => {
     const userQuestionId = String(body.userQuestionId || "").trim();
     if (freeStoryId) {
       await editableFreeStory(serviceClient, authClient, freeStoryId);
+      const {data:reserved,error:rateError}=await serviceClient.rpc("reserve_family_story_ai",{input_actor:user.id});
+      if (rateError) throw new Error("Service unavailable");
+      if (!reserved) throw new Error("時間を置いてから、もう一度お試しください。");
     } else if (seasonalRecordId) {
       await editableSeasonalMemory(authClient, serviceClient, seasonalRecordId, bookProjectId);
     } else if (bookProjectId && !pendingVoice) {

@@ -7,9 +7,7 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
 };
 const url = Deno.env.get("SUPABASE_URL")!;
-const service = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
-  auth: { persistSession: false },
-});
+const storageKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 Deno.serve(async req => {
   const fail = (status: number) => new Response(null, { status, headers });
@@ -34,8 +32,14 @@ Deno.serve(async req => {
     : { input_media: body.id };
   const { data, error } = await caller.rpc(resolver, args).maybeSingle();
   if (error || !data) return fail(404);
-  const { data: blob, error: downloadError } = await service.storage.from(data.bucket).download(data.path);
-  if (downloadError || !blob) return fail(404);
-  return new Response(blob, { headers: { ...headers, "Content-Type": "application/octet-stream",
-    "X-Media-Type": blob.type, "Access-Control-Expose-Headers": "X-Media-Type" } });
+  const objectPath = [data.bucket, ...data.path.split("/")].map(encodeURIComponent).join("/");
+  const object = await fetch(`${url}/storage/v1/object/authenticated/${objectPath}`, {
+    headers: { apikey:storageKey, Authorization:`Bearer ${storageKey}` },
+  });
+  if (!object.ok || !object.body) {
+    await object.body?.cancel();
+    return fail(404);
+  }
+  return new Response(object.body, { headers: { ...headers, "Content-Type": "application/octet-stream",
+    "X-Media-Type": object.headers.get("Content-Type") || "", "Access-Control-Expose-Headers": "X-Media-Type" } });
 });

@@ -100,3 +100,7 @@ verify_jwt = false
 # the handler. An anonymous or user JWT cannot authorize notification delivery.
 [functions.deliver-family-change]
 verify_jwt = false
+
+# Maintenance validates the user JWT and only removes that user’s retired originals.
+[functions.family-storage-maintenance]
+verify_jwt = false

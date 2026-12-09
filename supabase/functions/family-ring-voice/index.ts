@@ -2,6 +2,8 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.50.0';
 import { buildAnswerPrompt, buildTranscriptionPrompt, readStoryParagraphs, storyEditingRules } from '../_shared/story-ai-prompts.ts';
 
+import { hasMediaHeader } from '../_shared/family-media-header.js';
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -42,6 +44,8 @@ serve(async request => {
       || !/^[0-9a-f-]{36}$/i.test(answerId)
       || !(audio instanceof File) || !ext || !audio.size || audio.size > 15*1024*1024)
       return reply({success:false,error:'録音を確認してください。15MB以内の音声に対応しています。'},400);
+    if (!hasMediaHeader(new Uint8Array(await audio.slice(0,32).arrayBuffer()),mime))
+      return reply({success:false,error:'録音したファイルの形式を確認できませんでした。'},422);
     if (source === 'free') {
       const {data:story,error:storyError} = await service.from('family_free_stories')
         .select('id,person_id,created_by').eq('id',answerId).maybeSingle();
@@ -84,6 +88,9 @@ serve(async request => {
     }
 
     if (mode === 'analyze') {
+      const { data:allowed,error:slotError } = await service.rpc('reserve_family_story_ai',{input_actor:user.id});
+      if (slotError) return reply({success:false,error:'一時的に利用できません。'},503);
+      if (!allowed) return reply({success:false,error:'時間を置いてから、もう一度お試しください。'},429);
       const duration = Number(form.get('durationSeconds'));
       if (!Number.isFinite(duration) || duration <= 0 || duration > 600)
         return reply({success:false,error:'録音時間を確認してください。'},400);
@@ -257,6 +264,8 @@ serve(async request => {
       throw error;
     }
   } catch (error) {
+    if (error instanceof Error && /FAMILY_STORAGE_LIMIT|PT413/.test(error.message))
+      return reply({success:false,error:'家系図の保存容量がいっぱいです。不要な記録を削除するか、BOOKを購入すると保存容量を追加できます。'},413);
     console.error('family-ring-voice failed',error instanceof Error ? error.message : 'Unknown error');
     return reply({success:false,error:'声を処理・保存できませんでした。録音を残したまま、もう一度お試しください。'},500);
   }

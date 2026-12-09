@@ -79,6 +79,9 @@ serve(async (req) => {
     let freeStoryAudioBuckets: string[] = [];
     if (freeStoryId) {
       await editableFreeStory(serviceClient, authClient, freeStoryId);
+      const {data:reserved,error:rateError}=await serviceClient.rpc("reserve_family_story_ai",{input_actor:user.id});
+      if (rateError) throw new Error("Service unavailable");
+      if (!reserved) throw new Error("時間を置いてから、もう一度お試しください。");
       freeStoryAudioBuckets = await assertFreeStoryAudioPaths(serviceClient, freeStoryId, audioPaths);
     }
     if (!bookProjectId && !seasonalRecordId && !freeStoryId) {
