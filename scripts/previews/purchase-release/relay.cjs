@@ -1,6 +1,7 @@
 // This function is packaged only in the isolated TEST review deployment.
 const testUrl = 'https://zpswxefgfabzvxdbtyvq.supabase.co';
 const testOrigin = 'https://tateyoko-book-test.vercel.app';
+const contractsHost = 'tateyoko-book-purchase-contracts.vercel.app';
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -48,6 +49,8 @@ module.exports = async (req, res) => {
       signal: AbortSignal.timeout(15000),
       headers: {
         'Content-Type': 'application/json', Origin: testOrigin,
+        ...(upstream === 'individual-application-candidate-checkout' && req.headers.host === contractsHost
+          ? { 'X-Tateyoko-Test-Checkout-Origin': 'https://' + contractsHost } : {}),
         ...(typeof authorization === 'string' && (endpoint === 'individual-book-handoff' || staffAction) ? { Authorization: authorization } : {}),
       },
       body: payload,
