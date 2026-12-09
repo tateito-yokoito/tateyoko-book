@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApplicationCopy, paymentOptions } from '../BankTransferApplicationPreview.jsx';
+import { individualPurchaseEndpoint, isIndividualInterviewQuote } from '../lib/individualPurchaseEndpoint.js';
 import { formatIndividualApplicationDeadline } from '../../supabase/functions/_shared/individualApplicationDeadline.js';
 
 const dateTime = new Intl.DateTimeFormat('ja-JP', { timeZone:'Asia/Tokyo', dateStyle:'medium', timeStyle:'short' });
@@ -11,6 +12,56 @@ const button = 'rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm te
 const primary = 'rounded-xl bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50';
 const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2';
 const card = 'rounded-2xl border border-slate-200 bg-white p-5';
+const candidate = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  && import.meta.env.VITE_TEST_PURCHASE_RELAY === 'true'
+  && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
+
+function CandidateQuote({ request }) {
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function issue(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    setUrl('');
+    try {
+      const result = await request('issue', {
+        standardExtraCount: Number(form.get('standardExtraCount')),
+        premiumExtraCount: Number(form.get('premiumExtraCount')),
+        validUntil: new Date(`${form.get('validDate')}T23:59:59+09:00`).toISOString(),
+      });
+      setUrl(result.applicationUrl);
+    } catch (cause) {
+      setError(cause.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <details className={card}>
+    <summary className="cursor-pointer font-medium">TEST用の個別申込みリンクを作る</summary>
+    <form className="mt-3 space-y-3" onSubmit={issue}>
+      <p className="text-sm">プレミアムBOOKと聞き取り制作サポート</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="text-sm">スタンダード追加冊子
+          <input className={input} name="standardExtraCount" type="number" min="0" max="30" defaultValue="0" required />
+        </label>
+        <label className="text-sm">プレミアム追加冊子
+          <input className={input} name="premiumExtraCount" type="number" min="0" max="30" defaultValue="0" required />
+        </label>
+        <label className="text-sm">申込み期限
+          <input className={input} name="validDate" type="date" min={today.format(new Date())} required />
+        </label>
+      </div>
+      <button className={primary} type="submit" disabled={busy}>リンクを作る</button>
+      {error && <p role="alert">{error}</p>}
+      {url && <label className="block text-sm">TEST申込みリンク<input className={input} value={url} readOnly /></label>}
+    </form>
+  </details>;
+}
 
 function PaymentStatus({ paidAt }) {
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${paidAt
@@ -88,7 +139,7 @@ function ApplicationDetail({ id, request, client, onBack }) {
   const isBank = receipt?.paymentKey === 'bank';
   const canApproveInterview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co'
-    && receipt?.paidAt && isBank && receipt.offer.total === 95000;
+    && receipt?.paidAt && isBank && isIndividualInterviewQuote(receipt.offer);
   const minDate = receipt ? today.format(new Date(receipt.acceptedAt)) : '';
   const latestDate = receipt?.paidAt ? today.format(new Date(receipt.paidAt)) : today.format(new Date());
 
@@ -187,6 +238,18 @@ export default function IndividualApplicationReview({ client }) {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const request = useCallback(async (action, parameters) => {
+    if (candidate) {
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) throw new Error('ログインが必要です。');
+      const response = await fetch(individualPurchaseEndpoint('individual-application'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ action, ...parameters }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '個別申込みの処理を確認できませんでした。');
+      return result;
+    }
     const {data,error} = await client.functions.invoke('individual-application', {body:{action,...parameters}});
     if (error) {
       const result = await error.context?.json().catch(() => null);
@@ -217,6 +280,7 @@ export default function IndividualApplicationReview({ client }) {
   if (id) return <ApplicationDetail key={id} id={id} request={request} client={client} onBack={()=>setId(null)}/>;
   function goPage(next) { setResult(null); setPage(next); }
   return <div className="space-y-3">
+    {candidate && <CandidateQuote request={request} />}
     <button type="button" className={button} onClick={()=>setReload(current=>current+1)}>再読み込み</button>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {!result && !error ? <p role="status" className="text-sm text-slate-500">申込みを読み込んでいます…</p> : null}

@@ -27,8 +27,11 @@ module.exports = async (req, res) => {
   } catch {
     return fail(400, '申込み情報をご確認ください。');
   }
+  const staffAction = endpoint === 'individual-application'
+    && ['list', 'issue', 'status', 'confirm_bank', 'resend_customer_mail', 'payment_notice'].includes(body?.action);
+  if (staffAction && typeof req.headers.authorization !== 'string') return fail(401, 'ログインが必要です。');
   const allowed = endpoint === 'individual-application'
-    ? ['offer', 'submit', 'receipt', 'checkout'].includes(body?.action)
+    ? staffAction || ['offer', 'submit', 'receipt', 'checkout'].includes(body?.action)
     : endpoint === 'individual-book-handoff'
       && (body?.action === 'issue_hp_offer' || typeof body?.receiptToken === 'string');
   if (!allowed) return fail(404, 'このTEST経路は利用できません。');
@@ -36,7 +39,7 @@ module.exports = async (req, res) => {
   if (payload.length > 16000) return fail(413, '入力が長すぎます。');
   try {
     const authorization = req.headers.authorization;
-    const upstream = endpoint === 'individual-application' && body.action === 'checkout'
+    const upstream = endpoint === 'individual-application' && (['checkout', 'submit'].includes(body.action) || staffAction)
       ? 'individual-application-candidate-checkout'
       : endpoint;
     const response = await fetch(testUrl + '/functions/v1/' + upstream, {
@@ -45,7 +48,7 @@ module.exports = async (req, res) => {
       signal: AbortSignal.timeout(15000),
       headers: {
         'Content-Type': 'application/json', Origin: testOrigin,
-        ...(typeof authorization === 'string' && endpoint === 'individual-book-handoff' ? { Authorization: authorization } : {}),
+        ...(typeof authorization === 'string' && (endpoint === 'individual-book-handoff' || staffAction) ? { Authorization: authorization } : {}),
       },
       body: payload,
     });

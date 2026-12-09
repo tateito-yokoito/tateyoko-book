@@ -1,4 +1,4 @@
-import { individualPurchaseEndpoint } from './lib/individualPurchaseEndpoint.js';
+import { individualPurchaseEndpoint, isIndividualInterviewQuote } from './lib/individualPurchaseEndpoint.js';
 import { bookReturnClause, bookRefundPolicy } from './lib/bookReturnPolicy.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, CreditCard, Landmark } from 'lucide-react';
@@ -381,7 +381,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · {application?.paidAt ? '入金済み' : '入金待ち'}</p>
           <ConfirmationEmailNotice application={application} transactional={transactional}/>
           {transactional && <p>当社が申込みを承諾する旨のメールがお客様に届いた時点で、契約が成立します。</p>}
-          {application.paidAt ? canUseBookHandoff && offer.total === 95000 ? (
+          {application.paidAt ? canUseBookHandoff && isIndividualInterviewQuote(offer) ? (
             <IndividualBookHandoff receiptToken={capability.current.get('receipt')} applicant={application.applicant}/>
           ) : <p>制作の進め方を別途ご案内します。</p> : <>
             <p>お支払いは銀行振込です。入金を確認後、制作の進め方をご案内します。</p>

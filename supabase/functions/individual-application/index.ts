@@ -43,7 +43,7 @@ function json(value: unknown, status = 200) {
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 const newToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const digest = async (token: string) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))));
-const customerUrl = (kind: string, token: string) => `${app}/?individual_application=1#${kind}=${token}`;
+const customerUrl = (kind: string, token: string, origin = app) => `${origin}/?individual_application=1#${kind}=${token}`;
 const applications = (admin: Admin) => admin.from("individual_web_applications");
 
 // Owner-initiated resends get a second, signed link without storing or replacing the original receipt token.
@@ -127,7 +127,7 @@ function parseApplicant(contact: Row) {
     ...(company_name ? { company_name, contract_name: company_name } : {}) };
 }
 
-async function sendReceipts(admin: Admin, row: Row, receiptToken: string, resendRequestKey?: string) {
+async function sendReceipts(admin: Admin, row: Row, receiptToken: string, resendRequestKey?: string, origin = app) {
   const key = live ? liveMailKey
     : Deno.env.get("INDIVIDUAL_APPLICATION_TEST_MAIL_KEY") || Deno.env.get("FAMILY_APPROVAL_RESEND_API_KEY");
   const from = live ? liveMailFrom : Deno.env.get("INDIVIDUAL_APPLICATION_TEST_MAIL_FROM")
@@ -135,9 +135,9 @@ async function sendReceipts(admin: Admin, row: Row, receiptToken: string, resend
   // Only an owner can opt a TEST offer into real delivery to the fixed company mailbox.
   // Form inputs never determine a TEST recipient.
   if (!key || !from || (!resendRequestKey && Date.now() - Date.parse(row.accepted_at) > 23 * 60 * 60 * 1000)) return false;
-  const deliveryCheck = row.snapshot.deliveryCheck === true;
+  const deliveryCheck = origin === app && row.snapshot.deliveryCheck === true;
   const subjectPrefix = live ? "" : "【TEST】";
-  const receiptUrl = customerUrl("receipt", receiptToken);
+  const receiptUrl = customerUrl("receipt", receiptToken, origin);
   const companyName = row.applicant.company_name;
   const receptionNumber = resendRequestKey || row.snapshot.useShortReceiptNumberInMail ? row.reception_number : undefined;
   const organizationDetails = companyName ? [`契約名義 ${companyName}`, `ご担当者 ${row.applicant.name}`] : [];
@@ -274,7 +274,7 @@ async function openCheckout(admin: Admin, row: Row, key: string, secret: string,
   return json({ checkoutUrl: created.url });
 }
 
-async function ownerAction(admin: Admin, request: Request, body: Row, secret: string): Promise<Response> {
+async function ownerAction(admin: Admin, request: Request, body: Row, secret: string, origin = app): Promise<Response> {
   const jwt = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
   if (!jwt) return json({ error: "ログインが必要です。" }, 401);
   const { data: auth, error } = await admin.auth.getUser(jwt);
@@ -313,13 +313,29 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     if (!Number.isFinite(validUntil.getTime()) || validUntil.getTime() <= Date.now()) {
       return json({ error: "申込期限をご確認ください。" }, 400);
     }
+    const candidate = origin !== app;
+    const snapshot = issueSnapshot(!candidate && body.deliveryCheck === true);
+    if (candidate) {
+      const extras = [
+        { productCode: "standard_extra_v2", label: "スタンダード追加冊子", quantity: body.standardExtraCount, unit: 5000 },
+        { productCode: "premium_extra_v2", label: "プレミアム追加冊子", quantity: body.premiumExtraCount, unit: 35000 },
+      ];
+      if (extras.some(extra => !Number.isInteger(extra.quantity) || extra.quantity < 0 || extra.quantity > 30)) {
+        return json({ error: "追加冊子の冊数は0〜30冊でご入力ください。" }, 400);
+      }
+      const items = extras.filter(extra => extra.quantity > 0).map(({ unit, ...item }) => ({
+        ...item, amount: unit * item.quantity,
+      }));
+      snapshot.offer = { ...snapshot.offer, items: [...snapshot.offer.items, ...items],
+        total: snapshot.offer.total + items.reduce((total, item) => total + item.amount, 0) };
+    }
     const token = newToken();
     const { data, error } = await applications(admin).insert({
       token_hash: await digest(token), valid_until: validUntil.toISOString(),
-      snapshot: issueSnapshot(body.deliveryCheck === true),
+      snapshot,
     }).select("id").single();
     if (error) throw error;
-    return json({ id: data.id, applicationUrl: customerUrl("offer", token) }, 201);
+    return json({ id: data.id, applicationUrl: customerUrl("offer", token, origin) }, 201);
   }
 
   if (typeof body.id !== "string" || !uuidPattern.test(body.id)) return json({ error: "申込みが見つかりません。" }, 404);
@@ -337,7 +353,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       return json({ error: "再送情報を確認してください。" }, 400);
     }
     const token = await signedReceiptToken(row.id, secret);
-    const sent = await sendReceipts(admin, row, token, body.requestKey);
+    const sent = await sendReceipts(admin, row, token, body.requestKey, origin);
     return sent ? json({ sent }) : json({ error: "承諾メールの再送を確認できませんでした。もう一度お試しください。" }, 503);
   }
   if (body.action === "retry_mail") {
@@ -426,11 +442,12 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return json({ error: "申込み情報をご確認ください。" }, 400);
     const { action, token, receiptToken } = body;
-    if (checkoutReturnOrigin !== app && action !== "checkout")
+    const candidate = checkoutReturnOrigin !== app;
+    if (candidate && !["checkout", "submit", "list", "issue", "status", "confirm_bank", "resend_customer_mail", "payment_notice"].includes(action))
       return json({ error: "このTEST経路は利用できません。" }, 404);
 
     if (["list", "issue", "confirm_bank", "status", "retry_mail", "resend_customer_mail", "payment_notice"].includes(action)) {
-      return await ownerAction(admin, request, body, key);
+      return await ownerAction(admin, request, body, key, checkoutReturnOrigin);
     }
     const receiptAction = action === "receipt" || action === "checkout";
     if (!["offer", "submit", "receipt", "checkout"].includes(action) || typeof token !== "string" ||
@@ -500,7 +517,7 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
     if (acceptedRow.receipt_hash !== receiptHash) {
       return json({ error: "この申込みリンクの受付は終了しました。申込みの控えをご確認ください。" }, 409);
     }
-    await sendReceipts(admin, acceptedRow, receiptToken);
+    await sendReceipts(admin, acceptedRow, receiptToken, undefined, checkoutReturnOrigin);
     const updated = await getRow(admin, "id", acceptedRow.id).catch(() => null);
     return json({ receipt: receipt(updated ?? acceptedRow) });
   } catch {
@@ -508,4 +525,4 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
   }
 }
 
-if (import.meta.main) Deno.serve(handleIndividualApplication);
+if (import.meta.main) Deno.serve(request => handleIndividualApplication(request));
