@@ -29,6 +29,7 @@ function CandidateQuote({ request }) {
     setUrl('');
     try {
       const result = await request('issue', {
+        versionedConditionsTest: window.location.origin === 'https://tateyoko-book-purchase-contracts.vercel.app',
         standardExtraCount: Number(form.get('standardExtraCount')),
         premiumExtraCount: Number(form.get('premiumExtraCount')),
         validUntil: new Date(`${form.get('validDate')}T23:59:59+09:00`).toISOString(),

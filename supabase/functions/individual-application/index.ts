@@ -333,7 +333,8 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     const token = newToken();
     const { data, error } = await applications(admin).insert({
       token_hash: await digest(token), valid_until: validUntil.toISOString(),
-      snapshot: Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version
+      snapshot: (!live && candidate && body.versionedConditionsTest === true)
+        || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version
         ? { ...snapshot, paymentTerms: { ...snapshot.paymentTerms, purchaseConditions } }
         : snapshot,
     }).select("id").single();

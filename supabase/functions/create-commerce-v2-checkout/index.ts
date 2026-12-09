@@ -40,11 +40,13 @@ serve(async (request) => {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SERVICE_ROLE_KEY");
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
   if (!url || !key) return json({ success: false, error: "決済の準備が完了していません" }, 503);
-  const candidate = "https://tateyoko-book-purchase-rc.vercel.app";
-  const candidateTest = url === "https://zpswxefgfabzvxdbtyvq.supabase.co"
-    && request.headers.get("Origin") === candidate;
-  const conditionsEnabled = Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
-  const appUrl = candidateTest ? candidate : Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/";
+  const testProject = url === "https://zpswxefgfabzvxdbtyvq.supabase.co";
+  const origin = request.headers.get("Origin") || "";
+  const versionedTest = testProject && origin === "https://tateyoko-book-purchase-contracts.vercel.app";
+  const candidateTest = versionedTest || (testProject && origin === "https://tateyoko-book-purchase-rc.vercel.app");
+  const conditionsEnabled = versionedTest
+    || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
+  const appUrl = candidateTest ? origin : Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/";
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   let body: Record<string, unknown>;
   try { body = await request.json(); }
