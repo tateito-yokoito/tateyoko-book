@@ -6,6 +6,7 @@ import {
   calculateCommerceV2AdditionalCopyQuote,
   calculateCommerceV2CompletionQuote,
   calculateCommerceV2Quote,
+  calculateInterviewAddonQuote,
   checkoutSessionDisposition,
   routeAfterCommerceV2Purchase,
 } from '../../supabase/functions/_shared/commerce-v2.ts';
@@ -214,4 +215,15 @@ test('explicit onboarding steps still resume for an otherwise completed BOOK', (
   assert.equal(resolveOnboardingRitualEntryScene(1, project), 'sharing_setup');
   assert.equal(resolveOnboardingRitualEntryScene('question_library', project), 'question_library');
   assert.equal(resolveOnboardingRitualEntryScene('notification_setup', project), 'notification_setup');
+});
+
+
+test('interview add-on charges only support at the current catalog price', () => {
+  const products = catalog.map(product => product.product_code === 'interview_support_v1'
+    ? { ...product, amount_jpy: 30000 } : product);
+  assert.deepEqual(calculateInterviewAddonQuote(products), {
+    lines: [{ productCode: 'interview_support_v1', quantity: 1, unitAmountJpy: 30000, lineAmountJpy: 30000 }],
+    subtotalJpy: 30000, totalJpy: 30000,
+  });
+  assert.throws(() => calculateInterviewAddonQuote(products.filter(product => product.product_code !== 'interview_support_v1')));
 });

@@ -2,6 +2,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 import documents from "../../../legal/documents.json" with { type: "json" };
 
+import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+
 const testProject = "https://zpswxefgfabzvxdbtyvq.supabase.co";
 const testApp = "https://tateyoko-book-test.vercel.app";
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -35,10 +37,13 @@ Deno.serve(async (request) => {
       { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const remoteAddress = request.headers.get("cf-connecting-ip") || "unknown";
     const fingerprint = hex(new Uint8Array(await crypto.subtle.sign("HMAC", hashKey, encoder.encode(remoteAddress))));
-    const { error } = await client.rpc("issue_test_hp_book_offer", {
+    const versioned = body.versionedConditionsTest === true
+      || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
+    const { error } = await client.rpc(versioned ? "issue_versioned_test_hp_book_offer" : "issue_test_hp_book_offer", {
       input_offer_hash: tokenHash,
       input_fingerprint: fingerprint,
       input_edition: body.edition,
+      ...(versioned ? { input_conditions: purchaseConditions } : {}),
       input_documents: documents,
       input_data_notice: documents.find(document => document.key === "privacy")?.applicationDataNotice,
     });

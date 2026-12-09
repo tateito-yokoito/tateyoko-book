@@ -4,6 +4,7 @@ import { individualApplicationDeadline } from "../_shared/individualApplicationD
 import { confirmationEmail } from "./confirmation-email.ts";
 import documents from "./documents.test.json" with { type: "json" };
 import fixture from "./offer.test.json" with { type: "json" };
+import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
 
 const testApp = "https://tateyoko-book-test.vercel.app";
 const testProject = "https://zpswxefgfabzvxdbtyvq.supabase.co";
@@ -332,7 +333,10 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     const token = newToken();
     const { data, error } = await applications(admin).insert({
       token_hash: await digest(token), valid_until: validUntil.toISOString(),
-      snapshot,
+      snapshot: (!live && candidate && body.versionedConditionsTest === true)
+        || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version
+        ? { ...snapshot, paymentTerms: { ...snapshot.paymentTerms, purchaseConditions } }
+        : snapshot,
     }).select("id").single();
     if (error) throw error;
     return json({ id: data.id, applicationUrl: customerUrl("offer", token, origin) }, 201);
