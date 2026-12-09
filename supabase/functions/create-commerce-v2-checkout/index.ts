@@ -4,6 +4,7 @@ import {
   commerceMode, finalizeExperienceCheckout, requireCheckoutEnabled,
   requireStripeEnvironment, stripeRequest,
 } from "../_shared/experience-commerce.ts";
+import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
 import { kickBookProduction } from "../_shared/book-production.ts";
 import { requireCommerceV2CheckoutEnabled } from "../_shared/commerce-v2-checkout-gate.ts";
 import {
@@ -42,6 +43,7 @@ serve(async (request) => {
   const candidate = "https://tateyoko-book-purchase-rc.vercel.app";
   const candidateTest = url === "https://zpswxefgfabzvxdbtyvq.supabase.co"
     && request.headers.get("Origin") === candidate;
+  const conditionsEnabled = Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
   const appUrl = candidateTest ? candidate : Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/";
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   let body: Record<string, unknown>;
@@ -92,7 +94,7 @@ serve(async (request) => {
         return json({ success: false, error: "サポート料金を確認できませんでした" }, 503);
       supportAmount = support.amount_jpy;
     }
-    return json({ success: true, quote: {
+    return json({ success: true, purchaseConditions: conditionsEnabled ? purchaseConditions : null, quote: {
       amount_subtotal: estimate.amount_subtotal + supportAmount,
       discount_amount: estimate.discount_amount,
       amount_total: estimate.amount_total + supportAmount,
@@ -220,8 +222,13 @@ serve(async (request) => {
         || line.lineAmountJpy !== quote.lines[index].line_amount_jpy)) {
       throw new Error("見積の整合性を確認できません");
     }
-    if (body.action === "quote") return json({ success: true, quote });
+    if (body.action === "quote") return json({ success: true, quote,
+      purchaseConditions: conditionsEnabled ? purchaseConditions : null });
     if (body.action !== "checkout") return json({ success: false, error: "操作が正しくありません" }, 400);
+    const acceptedVersion = conditionsEnabled ? purchaseConditions.version : null;
+    if ((body.acceptedPurchaseConditionsVersion ?? null) !== acceptedVersion) {
+      return json({ success: false, error: "最新の購入条件を確認し、同意してからお進みください" }, 409);
+    }
     const requestKey = String(body.requestKey || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)) {
       return json({ success: false, error: "再試行キーが正しくありません" }, 400);
@@ -279,10 +286,16 @@ serve(async (request) => {
     const explicitSelfStart = orderType === "self" && method === "self_or_family" && !familyPersonId
       && (candidateTest || Deno.env.get("EXPERIENCE_EXPLICIT_SELF_START") === "true");
     const { data: contract, error: contractError } = await admin.rpc(
-      explicitSelfStart ? "register_explicit_self_experience" : "register_experience_contract", {
-      input_order_id: order.id,
-    });
+      conditionsEnabled ? "register_versioned_book_purchase"
+        : explicitSelfStart ? "register_explicit_self_experience" : "register_experience_contract", {
+        input_order_id: order.id,
+        ...(conditionsEnabled ? { input_conditions: purchaseConditions } : {}),
+      });
     if (contractError) throw contractError;
+    if ((contract.accepted_purchase_conditions?.version ?? null) !== acceptedVersion) {
+      return json({ success: false, retryRequired: true,
+        message: "以前のお申し込みは元の契約条件で保持しています。新しく申し込む場合は、もう一度お支払いへお進みください。" });
+    }
     const policy = String(contract.policy_version || "");
     if (!["2.0", "2.1"].includes(policy)) throw new Error("購入条件を確認できません");
 

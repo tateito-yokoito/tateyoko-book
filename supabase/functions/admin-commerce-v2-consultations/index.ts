@@ -35,7 +35,16 @@ serve(async (request) => {
         .select("id,order_type,product_preference,agreed_edition,standard_extra_count,premium_extra_count,contact_name,contact_email,contact_phone,consultation_text,status,requester_user_id,order_id,created_at,updated_at,production_consent_at")
         .order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
-      return json({ success: true, consultations: data || [] });
+      const consultations = data || [];
+      const orderIds = consultations.flatMap(item => item.order_id ? [item.order_id] : []);
+      if (!orderIds.length) return json({ success: true, consultations });
+      const { data: contracts, error: contractError } = await admin.from("experience_contracts")
+        .select("order_id").in("order_id", orderIds).not("accepted_purchase_conditions", "is", null);
+      if (contractError) throw contractError;
+      const versioned = new Set(contracts?.map(item => item.order_id));
+      return json({ success: true, consultations: consultations.map(item => ({
+        ...item, usesVersionedStart: versioned.has(item.order_id),
+      })) });
     }
     const id = String(body.consultationId || "");
     if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ success: false, error: "相談申込が見つかりません" }, 400);
