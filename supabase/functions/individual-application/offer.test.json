@@ -22,7 +22,9 @@
       { "label": "制作内容", "value": "TEST専用の合成見積もりです。" }
     ],
     "delivery": "TEST用",
-    "cancellation": "TEST用",
+    "cancellation": [
+      { "title": "TEST見本", "text": "この申込みで実際の決済や制作は発生しません。" }
+    ],
     "returnsSummary": "TEST用",
     "rights": "TEST用"
   },
