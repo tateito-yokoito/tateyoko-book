@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { buildAnswerPrompt, buildTranscriptionPrompt } from '../_shared/story-ai-prompts.ts';
+import { buildAnswerPrompt, buildTranscriptionPrompt, readStoryParagraphs, storyEditingRules } from '../_shared/story-ai-prompts.ts';
 
 const allowedOrigins = new Set([
   'https://www.tateito-yokoito.jp',
@@ -78,7 +78,7 @@ serve(async request => {
     const polishResponse = await fetch('https://api.openai.com/v1/responses', {
       method:'POST', headers:{ Authorization:`Bearer ${openaiKey}`, 'Content-Type':'application/json' },
       body:JSON.stringify({ model:'gpt-4.1-mini', input:[
-        { role:'system', content:'あなたは家族の語りを本にする日本語編集者です。必ずJSONのみを返してください。' },
+        { role:'system', content:`必ずJSONのみを返してください。\n\n${storyEditingRules}` },
         { role:'user', content:buildAnswerPrompt(questionText, transcriptRaw) },
       ], temperature:0.4, max_output_tokens:3300 }),
       signal:AbortSignal.timeout(25000),
@@ -88,8 +88,8 @@ serve(async request => {
     try { polished = JSON.parse(outputText(await polishResponse.json())); }
     catch { /* The raw transcript remains available if the editor's JSON is invalid. */ }
     return respond({ success:true, transcript_raw:transcriptRaw,
-      transcript_readable:String(polished.transcript_readable || transcriptRaw),
-      transcript_essay:String(polished.transcript_essay || '') });
+      transcript_readable:readStoryParagraphs(polished.transcript_readable) || transcriptRaw,
+      transcript_essay:readStoryParagraphs(polished.transcript_essay) });
   } catch (error) {
     console.error('public-demo-ai failed', error instanceof Error ? error.name : 'Unknown error');
     return respond({ error:'AIを利用できませんでした。音声はブラウザ内に残っています。' }, 503);

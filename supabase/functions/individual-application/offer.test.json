@@ -1,0 +1,33 @@
+{
+  "revision": "TEST-004",
+  "subject": "TEST 架空の主人公",
+  "items": [
+    {
+      "label": "プレミアムBOOK（1冊）",
+      "amount": 65000
+    },
+    {
+      "label": "聞き取り・制作サポート（交通費込み）",
+      "amount": 30000
+    }
+  ],
+  "total": 95000,
+  "paymentTerms": {
+    "deadline": "申込み後7日以内",
+    "bankFee": "振込手数料は申込者負担"
+  },
+  "service": {
+    "summary": "TEST プレミアムBOOKと聞き取り制作サポート",
+    "details": "TEST専用の合成見積もりです。",
+    "delivery": "TEST用",
+    "cancellation": "TEST用",
+    "returnsSummary": "TEST用",
+    "rights": "TEST用"
+  },
+  "bank": {
+    "name": "TEST見本銀行",
+    "branch": "TEST支店",
+    "account": "普通 0000000",
+    "holder": "TEST口座名義"
+  }
+}

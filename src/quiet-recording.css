@@ -33,7 +33,7 @@
 }
 
 .story-sky-content.question-flow-content>header.question-flow-top-bar{
-  margin-bottom:28px;
+  margin-bottom:14px;
   padding-top:0;
 }
 .story-sky-content.question-flow-content>header.question-flow-top-bar p{
@@ -155,7 +155,7 @@
     padding:64px 30px 72px;
   }
   .story-sky-content.question-flow-content>header.question-flow-top-bar{
-    margin-bottom:48px;
+    margin-bottom:24px;
   }
   .story-sky-content.question-flow-content .reading-question>.recording-question-card{
     padding:34px 36px;

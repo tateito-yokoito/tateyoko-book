@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import JourneyGuideGate from '../JourneyGuideGate.jsx';
-import { ArrowRight, ChevronRight, Image, List, Files, BookOpen, Users, Mail, Settings, Video } from 'lucide-react';
+import { ArrowRight, ChevronRight, List, BookOpen, Users, Mail, Settings } from 'lucide-react';
 import { useDailySky } from './useDailySky.js';
-import { countAnsweredStories, countAnsweredStoryThemes } from '../lib/storyPages.js';
 import './approved-home.css';
 import { homeQuestionHeading } from './homeQuestionHeading.js';
 import { SeasonalHomeCards } from '../SeasonalMemoryFlow.jsx';
@@ -33,13 +32,6 @@ function ApprovedHomeContent({ themeProgress, questionSet = [], currentIndex = 0
   onOpenLineDelivery, supportedActions = null, settingsActions = [], bookPhase = 'editing',
   bookProjectId, supabaseClient, onOpenSeasonal, returnToFamilyHref }) {
   const liveSky = useDailySky('home', Boolean(skyOverride)), sky = skyOverride || liveSky, [failedSrc, setFailedSrc] = useState(null);
-  const count = countAnsweredStories(questionSet);
-  const themeCount = countAnsweredStoryThemes(questionSet);
-  const unviewedCount = storyRequestSummary?.unviewedCount || 0;
-  const includedCount = storyRequestSummary?.includedCount || 0;
-  const contributorCount = storyRequestSummary?.contributorCount || 0;
-  const contributionBadge = unviewedCount ? `未確認${unviewedCount}件`
-    : includedCount && contributorCount ? `採用${includedCount}件／${contributorCount}人` : `採用${includedCount}件`;
   const heading = homeQuestionHeading(questionSet, currentIndex, themeProgress);
   const canCreate = bookPhase === 'editing';
   const canReview = bookPhase === 'review';
@@ -54,10 +46,12 @@ function ApprovedHomeContent({ themeProgress, questionSet = [], currentIndex = 0
         onShelf={() => window.location.assign(returnToFamilyHref || '/app?tab=books')} />}
       {canCreate && (heading || !supportedActions || supportedActions.record) && <section className="ah-journey" aria-label="現在のテーマと次の問い">
         {heading && <div className="ah-theme"><span>{heading.eyebrow}</span>{heading.progress && <span className="ah-trial-progress">{heading.progress}</span>}<h1>{heading.title}</h1></div>}
-        {(!supportedActions || supportedActions.record) && <button type="button" className="ah-primary" onClick={onStartTalking}>次の問いに語る<ArrowRight size={19} aria-hidden="true" /></button>}
+        {(!supportedActions || supportedActions.record) && <button type="button" className="ah-primary" onClick={onStartTalking}><span><strong>人生を語る</strong><small>質問に答えながら、人生の歩みや想いを残す。</small></span><ArrowRight size={19} aria-hidden="true" /></button>}
       </section>}
-      {canCreate && (!supportedActions || supportedActions.photo || supportedActions.questionList || supportedActions.video) && <div className="ah-rows">{(!supportedActions || supportedActions.photo) && <Row icon={Image} onClick={onStartPhotoStory}>写真から語る</Row>}{supportedActions?.video && <Row icon={Video} onClick={onStartVideoStory}>動画で語る</Row>}{(!supportedActions || supportedActions.questionList) && <Row icon={List} onClick={onOpenQuestionLibrary}>問いの一覧</Row>}</div>}
-      {(canCreate || canReview) && (!supportedActions || supportedActions.stories || supportedActions.book) && <Group title={canReview ? "仕上がりを確認しています" : "これまでの語り"}>{canCreate && (!supportedActions || supportedActions.stories) && <Row icon={Files} badge={`${count}件／${themeCount}テーマ`} onClick={onOpenStoryPages}>語りを見る</Row>}{canCreate && !supportedActions && canOpenThemeMemories && <Row icon={Users} badge={contributionBadge} attention={unviewedCount > 0} onClick={onOpenThemeMemories}>大切な人からの語り</Row>}{(!supportedActions || supportedActions.book) && <Row icon={BookOpen} onClick={onOpenBookBuilder}>本に仕上げる</Row>}</Group>}
+      {(canCreate || canReview) && <div className="ah-rows">
+        {canCreate && (!supportedActions || supportedActions.questionList || supportedActions.stories) && <Row icon={List} onClick={onOpenQuestionLibrary}>質問と収録内容<small>質問の確認・調整や、これまでの語りの編集をする。</small></Row>}
+        {(!supportedActions || supportedActions.book) && <Row icon={BookOpen} onClick={onOpenBookBuilder}>BOOKを仕上げる<small>表紙や装丁を選び、冊子とWeb BOOKを完成させる。</small></Row>}
+      </div>}
       {returnToFamilyHref && <div className="ah-rows"><Row icon={Users} href={returnToFamilyHref}>家族アプリへ</Row></div>}
       {invitationCards}
       {onOpenLineDelivery && <Group title="問いの受け取り"><Row icon={Mail} onClick={onOpenLineDelivery}>LINEでも問いを受け取る</Row></Group>}

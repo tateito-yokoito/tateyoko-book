@@ -1,3 +1,4 @@
+import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import FamilyProductionEntry from './FamilyProductionEntry.jsx';
 import { familyBookProjectShelfHref, familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook, loadBookProductionProject } from './lib/bookProductionEntry.js';
@@ -60,6 +61,7 @@ export default function FamilyBookAccess({ client, projectId, userId }) {
     {error ? <p role="alert">{error}</p> : book?.project?.id === projectId ? <section className="fp-card">
       <h2>{book.project.title || '招待されたBOOK'}</h2>
       {book.phase === 'producing' && <button className="fp-primary" type="button" onClick={() => setProducing(true)}>BOOK制作を再開する</button>}
+      {book.phase === 'producing' && <BookParticipantEntry client={client} projectId={projectId}/>}
       {book.phase === 'confirmed' && <p>BOOKの仕上がりを確認しています。</p>}
       {book.publicId && <a className="fp-primary" href={`/?voice=${encodeURIComponent(book.publicId)}`}>Webブックを読む</a>}
     </section> : <p role="status">BOOKを確認しています…</p>}

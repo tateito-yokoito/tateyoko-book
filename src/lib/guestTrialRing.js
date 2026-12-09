@@ -14,7 +14,7 @@ async function tokenHash(token) {
 }
 
 export async function saveGuestTrialToRing(client, supabaseUrl, session, personId, throughSlot = 3,
-  { replaceExisting = false } = {}) {
+  { replaceExisting = false, audience = null } = {}) {
   if (!uuidPattern.test(personId || '') || !Number.isInteger(throughSlot)
     || throughSlot < 1 || throughSlot > 3) throw new Error('保存先の人物を選んでください。');
   const { data: identity, error: identityError } = await client.auth.getUser();
@@ -104,6 +104,13 @@ export async function saveGuestTrialToRing(client, supabaseUrl, session, personI
       await client.storage.from(media.bucket).remove([media.path]).catch(() => {});
     }
   }
+  if (audience) {
+    const {error:sharingError}=await client.rpc('set_saved_family_trial_sharing',{
+      input_person:personId,input_token_hash:await tokenHash(session.token),
+      input_scope:audience.scope,input_groups:audience.groupIds,
+    });
+    if (sharingError) throw new Error('語りは保存しました。共有範囲を設定できませんでした。もう一度お試しください。');
+  }
   return stories;
 }
 
@@ -131,6 +138,8 @@ export function trialPersonUrl(personId, location = window.location) {
   const url = new URL('/',location.origin);
   url.searchParams.set('guest_trial','1');
   url.searchParams.set('person',personId);
+  if (new URLSearchParams(location.search).get('family_record_sharing') === '1')
+    url.searchParams.set('family_record_sharing','1');
   return url.toString();
 }
 

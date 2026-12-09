@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { treeNeighbors, familyRelationSuggestions, relationCandidates,
+import { treeNeighbors, familyRelationSuggestions, authoredFamilyRelationSuggestions, familyRelationPrompt, relationCandidates,
   spouseParentsOfChild, nextMatchingRelationSuggestion, familyTreeScope } from '../../src/lib/familyTreeModel.js';
 import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { createFamilyTreeBranches } from '../../src/lib/familyTreeBranches.js';
@@ -254,4 +254,35 @@ test('declining a parent continues through the same child’s other possible par
   assert.equal(nextMatchingRelationSuggestion(familyRelationSuggestions(members,links,[
     ...decisions,{...second,status:'declined'},
   ]),third,'no'),null);
+});
+
+
+test('a shared-parent prompt belongs to the person who entered the triggering link', () => {
+  const links = [
+    {id:'older',relation_type:'parent_child',person_a_id:'father',person_b_id:'self',created_at:'2026-12-04T00:51:40Z'},
+    {id:'newer',relation_type:'parent_child',person_a_id:'mother',person_b_id:'self',created_at:'2026-12-04T00:55:38Z'},
+  ];
+  const candidates = familyRelationSuggestions(people,links);
+  assert.equal(candidates.length,1);
+  assert.deepEqual(authoredFamilyRelationSuggestions(candidates,[]),[]);
+  assert.deepEqual(authoredFamilyRelationSuggestions(candidates,['older']),[]);
+  const owned = authoredFamilyRelationSuggestions(candidates,['newer']);
+  assert.equal(owned[0].source_relation_id,'newer');
+  assert.equal(familyRelationPrompt(owned,null),null);
+  assert.equal(familyRelationPrompt(owned,'unrelated'),null);
+  assert.equal(familyRelationPrompt(owned,'self'),owned[0]);
+  const declined = [{kind:'shared_child_spouse',person_a_id:'father',person_b_id:'mother',status:'declined'}];
+  assert.deepEqual(authoredFamilyRelationSuggestions(familyRelationSuggestions(people,links,declined),['newer']),[]);
+});
+
+test('a deferred suggestion is kept for authored review without opening a modal', () => {
+  const links = [
+    {id:'spouse',relation_type:'spouse',person_a_id:'self',person_b_id:'spouse',created_at:'2026-12-04T00:00:00Z'},
+    {id:'child',relation_type:'parent_child',person_a_id:'self',person_b_id:'child',created_at:'2026-12-05T00:00:00Z'},
+  ];
+  const decisions = [{kind:'spouse_child_parent',person_a_id:'spouse',person_b_id:'child',status:'later'}];
+  const owned = authoredFamilyRelationSuggestions(familyRelationSuggestions(people,links,decisions),['child']);
+  assert.equal(owned.length,1);
+  assert.equal(owned[0].status,'later');
+  assert.equal(familyRelationPrompt(owned,'child'),null);
 });

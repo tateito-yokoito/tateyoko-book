@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApplicationCopy, paymentOptions } from '../BankTransferApplicationPreview.jsx';
+import { formatIndividualApplicationDeadline } from '../../supabase/functions/_shared/individualApplicationDeadline.js';
+
+const dateTime = new Intl.DateTimeFormat('ja-JP', { timeZone:'Asia/Tokyo', dateStyle:'medium', timeStyle:'short' });
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Asia/Tokyo', dateStyle:'short' });
+const yen = value => `${Number(value).toLocaleString('ja-JP')}円`;
+const methodLabel = key => paymentOptions.find(option => option.key === key)?.label || '—';
+const dateLabel = date => date ? formatIndividualApplicationDeadline(date) : '—';
+const button = 'rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 disabled:opacity-50';
+const primary = 'rounded-xl bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50';
+const input = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2';
+const card = 'rounded-2xl border border-slate-200 bg-white p-5';
+
+function PaymentStatus({ paidAt }) {
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${paidAt
+    ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{paidAt ? '入金済み' : '入金待ち'}</span>;
+}
+
+function DetailFields({ fields }) {
+  return <dl className="grid gap-4 text-sm sm:grid-cols-2">
+    {fields.map(([label,value]) => <div className="min-w-0" key={label}>
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words">{value}</dd>
+    </div>)}
+  </dl>;
+}
+
+function downloadDocument(text, receptionNumber, name) {
+  const url = URL.createObjectURL(new Blob([text], { type:'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${receptionNumber}-${name}.txt`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function ApplicationDetail({ id, request, client, onBack }) {
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [receivedOn, setReceivedOn] = useState(today.format(new Date()));
+  const [reference, setReference] = useState('');
+  const [delivered, setDelivered] = useState(false);
+  const [documents, setDocuments] = useState(null);
+  const resendKey = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    request('status', { id }).then(value => { if (active) setDetail(value); })
+      .catch(cause => { if (active) setError(cause.message); });
+    return () => { active = false; };
+  }, [id, request]);
+
+  async function run(action, data, message) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await request(action, { id, ...data });
+      if (action === 'payment_notice') setDocuments(result);
+      else {
+        if (action === 'resend_customer_mail') resendKey.current = null;
+        setDetail(action === 'status' ? result : await request('status', { id }));
+      }
+      if (message) setNotice(message);
+    } catch (cause) { setError(cause.message); }
+    finally { setBusy(false); }
+  }
+
+  const receipt = detail?.receipt;
+  const applicant = receipt?.applicant;
+  const confirmedDate = detail?.receivedOn;
+  async function approveInterviewBook() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const { error: approvalError } = await client.rpc('approve_individual_interview_book', { input_application_id: id });
+      if (approvalError) throw approvalError;
+      setNotice('申込み控えからBOOKと日程相談に進めるようになりました。');
+    } catch (cause) { setError(cause.message); }
+    finally { setBusy(false); }
+  }
+
+  const isBank = receipt?.paymentKey === 'bank';
+  const canApproveInterview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+    && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co'
+    && receipt?.paidAt && isBank && receipt.offer.total === 95000;
+  const minDate = receipt ? today.format(new Date(receipt.acceptedAt)) : '';
+  const latestDate = receipt?.paidAt ? today.format(new Date(receipt.paidAt)) : today.format(new Date());
+
+  return <div className="space-y-4">
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={button} onClick={onBack}>一覧に戻る</button>
+      <button type="button" className={button} disabled={busy} onClick={() => run('status')}>再読み込み</button>
+      {canApproveInterview && <button type="button" className={button} disabled={busy} onClick={approveInterviewBook}>BOOKへの接続を許可する</button>}
+    </div>
+    {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+    {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+    {!receipt && !error && <p role="status" className="text-sm text-slate-500">申込みを読み込んでいます…</p>}
+    {receipt && <>
+      <section className={card} aria-labelledby="individual-detail">
+        <h3 id="individual-detail" className="mb-4 text-lg font-medium">受付番号 {receipt.receptionNumber}</h3>
+        <DetailFields fields={[
+          [applicant.company_name ? 'ご担当者名' : 'お申込者名', applicant.name],
+          ...(applicant.company_name ? [['法人名（契約名義）', applicant.company_name]] : []),
+          ['ふりがな', [applicant.family_name_kana,applicant.given_name_kana].filter(Boolean).join(' ') || '—'],
+          ['メールアドレス', applicant.email], ['電話番号', applicant.phone],
+          ['申込日時', dateTime.format(new Date(receipt.acceptedAt))],
+          ['申込金額（税込）', yen(receipt.offer.total)], ['支払方法', methodLabel(receipt.paymentKey)],
+          ['支払期限', dateLabel(receipt.dueDate)], ['支払状況', <PaymentStatus paidAt={receipt.paidAt}/>],
+          ['入金日', confirmedDate ? dateLabel(confirmedDate) : receipt.paidAt ? '未記録' : '—'],
+          ['承諾メール', detail.customerMailId ? '送信済み' : '送信確認なし'],
+        ]}/>
+      </section>
+      <section className={card} aria-labelledby="individual-order">
+        <h3 id="individual-order" className="mb-4 font-medium">商品・金額・提供条件</h3>
+        <DetailFields fields={[
+          ...receipt.offer.items.map(({label, amount}) => [label,yen(amount)]),
+          ['納品時期',receipt.offer.service.delivery],
+        ]}/>
+        <p className="mt-4 text-sm">{receipt.offer.service.summary}</p>
+        <div className="mt-4"><DetailFields fields={receipt.offer.service.details.map(({label,value}) => [label,value])}/></div>
+      </section>
+      <section className={card} aria-labelledby="individual-consents">
+        <h3 id="individual-consents" className="mb-2 font-medium">同意記録</h3>
+        <p className="mb-3 text-sm">同意日時 {dateTime.format(new Date(receipt.acceptedAt))}（日本時間）</p>
+        <ul className="list-disc space-y-1 pl-5 text-sm">{receipt.accepted.map(({key,text}) => <li key={key}>{text}</li>)}</ul>
+        <dl className="mt-3 space-y-1 text-sm">{receipt.versions.map(({key,title,version}) =>
+          <div key={key}><dt className="inline font-medium">{title}</dt> <dd className="inline">{version}</dd></div>)}</dl>
+        {receipt.dataNotice && <p className="mt-2 text-sm">国外提供の案内 {receipt.dataNotice.version}</p>}
+      </section>
+      <section className="book-user-light transfer-preview rounded-2xl border border-slate-200 bg-white">
+        <div className="transfer-preview-inner">
+          <ApplicationCopy application={{...receipt,acceptedAt:new Date(receipt.acceptedAt),
+            payment:paymentOptions.find(option => option.key === receipt.paymentKey)}} summary="お客様向け申込控えを見る"/>
+        </div>
+      </section>
+      <section className={`${card} space-y-4`} aria-labelledby="individual-actions">
+        <h3 id="individual-actions" className="font-medium">管理操作</h3>
+        <div className="space-y-2">
+          <p className="text-sm">承諾メールの送信先 {receipt.confirmationEmail || applicant.email}</p>
+          <button type="button" className={button} disabled={busy} onClick={() => {
+            resendKey.current ??= crypto.randomUUID();
+            run('resend_customer_mail', { requestKey:resendKey.current }, '承諾メールを再送しました。');
+          }}>承諾メールを再送する</button>
+        </div>
+        {isBank && !receipt.paidAt && <form className="grid gap-3 border-t border-slate-100 pt-4" onSubmit={event => {
+          event.preventDefault();
+          run('confirm_bank', {amount:Number(amount),receivedOn,reference:reference.trim()}, '銀行振込の入金を記録しました。');
+        }}>
+          <h4 className="text-sm font-medium">銀行振込の入金確認</h4>
+          <label className="grid gap-1 text-sm">実際の入金額（円）<input className={input} type="number" min="0" step="1" required value={amount} onChange={event=>setAmount(event.target.value)} /></label>
+          <label className="grid gap-1 text-sm">入金日<input className={input} type="date" required min={minDate} max={latestDate} value={receivedOn} onChange={event=>setReceivedOn(event.target.value)} /></label>
+          <label className="grid gap-1 text-sm">入金照合番号（半角英数字・ハイフン・アンダースコア）<input className={input} required
+            minLength={3} maxLength={100} pattern={'[a-zA-Z0-9_\\-]{3,100}'} value={reference} onChange={event=>setReference(event.target.value)} /></label>
+          <button className={primary} disabled={busy}>入金を確認する</button>
+        </form>}
+        {receipt.paidAt && <form className="grid gap-3 border-t border-slate-100 pt-4" onSubmit={event => {
+          event.preventDefault();
+          run('payment_notice', {acceptanceDelivered:delivered,receivedOn:confirmedDate || receivedOn}, '入金後の書面を作成しました。');
+        }}>
+          {isBank && !confirmedDate && <label className="grid gap-1 text-sm">実際の入金日<input className={input}
+            type="date" min={minDate} max={latestDate} required value={receivedOn} onChange={event=>setReceivedOn(event.target.value)} /></label>}
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" required checked={delivered}
+            onChange={event=>setDelivered(event.target.checked)} />お客様に承諾メールが届いたことを確認しました</label>
+          <button className={primary} disabled={busy}>入金後通知書・領収書を発行する</button>
+        </form>}
+        {documents && [
+          ['前払代金の受領通知書',documents.notice], ['領収書',documents.receipt],
+        ].map(([label,text]) => <div key={label} className="space-y-2">
+          <label className="grid gap-2 text-sm">{label}<textarea rows={8} readOnly className={input} value={text}/></label>
+          <button className={button} type="button" onClick={()=>downloadDocument(text,receipt.receptionNumber,label)}>{label}をダウンロード</button>
+        </div>)}
+      </section>
+    </>}
+  </div>;
+}
+
+export default function IndividualApplicationReview({ client }) {
+  const [id, setId] = useState(null);
+  const [page, setPage] = useState(0);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const request = useCallback(async (action, parameters) => {
+    const {data,error} = await client.functions.invoke('individual-application', {body:{action,...parameters}});
+    if (error) {
+      const result = await error.context?.json().catch(() => null);
+      throw new Error(result?.error || '個別申込みの処理を確認できませんでした。');
+    }
+    return data;
+  }, [client]);
+
+  useEffect(() => {
+    if (id) return;
+    let active = true;
+    let inFlight = false;
+    async function load() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await request('list', {page});
+        if (active) { setResult(response); setError(''); }
+      } catch (cause) {
+        if (active) setError(cause.message);
+      } finally { inFlight = false; }
+    }
+    void load();
+    const timer = window.setInterval(load, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [id,page,reload,request]);
+
+  if (id) return <ApplicationDetail key={id} id={id} request={request} client={client} onBack={()=>setId(null)}/>;
+  function goPage(next) { setResult(null); setPage(next); }
+  return <div className="space-y-3">
+    <button type="button" className={button} onClick={()=>setReload(current=>current+1)}>再読み込み</button>
+    {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+    {!result && !error ? <p role="status" className="text-sm text-slate-500">申込みを読み込んでいます…</p> : null}
+    {result && (result.rows.length ? <div className={`${card} overflow-x-auto`}>
+      <table className="w-full min-w-[52rem] text-left text-sm" aria-label="個別申込み一覧">
+        <thead className="border-b border-slate-200 text-xs text-slate-500">
+          <tr>{['受付番号','お申込者名','法人名','申込日','申込金額（税込）','支払方法','支払期限','支払状況'].map(label =>
+            <th className="px-2 py-3 font-medium" scope="col" key={label}>{label}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">{result.rows.map(row =>
+          <tr key={row.id} onClick={()=>setId(row.id)} className="cursor-pointer hover:bg-slate-50">
+            <td className="px-2 py-3"><button type="button" className="whitespace-nowrap font-medium underline underline-offset-4"
+              aria-label={`${row.receptionNumber} ${row.name}の申込み詳細`} onClick={event=>{event.stopPropagation();setId(row.id);}}>{row.receptionNumber}</button></td>
+            <td className="px-2 py-3">{row.name}</td><td className="px-2 py-3">{row.company || '—'}</td>
+            <td className="whitespace-nowrap px-2 py-3">{dateTime.format(new Date(row.acceptedAt))}</td>
+            <td className="whitespace-nowrap px-2 py-3">{yen(row.amount)}</td><td className="px-2 py-3">{methodLabel(row.paymentKey)}</td>
+            <td className="whitespace-nowrap px-2 py-3">{dateLabel(row.dueDate)}</td>
+            <td className="px-2 py-3"><PaymentStatus paidAt={row.paidAt}/></td>
+          </tr>)}</tbody>
+      </table>
+    </div> : <p className={card}>申込みはまだありません。</p>)}
+    {(page>0 || result?.hasMore) && <div className="flex gap-2">
+      {page>0 && <button type="button" className={button} onClick={()=>goPage(page-1)}>前の一覧</button>}
+      {result?.hasMore && <button type="button" className={button} onClick={()=>goPage(page+1)}>次の一覧</button>}
+    </div>}
+  </div>;
+}

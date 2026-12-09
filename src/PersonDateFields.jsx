@@ -14,16 +14,23 @@ export function YearSelect({ value, onChange, allowFuture = false }) {
 const digits = (text, length) => text.normalize('NFKC').replace(/\D/g, '').slice(0, length);
 const inEra = (era, year, month, day) => !era ||
   japaneseYearLabels(year, month, day).some(label => label.startsWith(era));
-const lastDay = (year, month) => month ? new Date(year || 2000,month,0).getDate() : 31;
+const lastDay = (year, month) => {
+  const date = new Date(0);
+  date.setFullYear(year || 2000, month, 0);
+  return month ? date.getDate() : 31;
+};
 
-export function PartialDateFields({ label, prefix, value, onChange, parts = "all" }) {
+export function PartialDateFields({
+  label, prefix, value, onChange, parts = "all", minYear = 1800,
+  maxYear = new Date().getFullYear(), sequential = false,
+}) {
   const yearKey = `${prefix}_year`;
   const monthKey = `${prefix}_month`;
   const dayKey = `${prefix}_day`;
   const year = Number(value[yearKey]) || 0;
   const month = Number(value[monthKey]) || 0;
   const day = Number(value[dayKey]) || 0;
-  const latestYear = Math.max(new Date().getFullYear(), year);
+  const latestYear = Math.max(maxYear, year);
   const feedbackId = useId();
   const [useEra, setUseEra] = useState(false);
   const [westernDraft, setWesternDraft] = useState(null);
@@ -41,8 +48,8 @@ export function PartialDateFields({ label, prefix, value, onChange, parts = "all
     .filter(part => inEra(selectedEra,shownYear,shownMonth,part));
 
   const saveYear = (next,era = '') => {
-    const nextMonth = inEra(era,next,month) ? month : 0;
-    const keepDay = day <= lastDay(next,nextMonth) && inEra(era,next,nextMonth,day);
+    const nextMonth = (!sequential || next) && inEra(era,next,month) ? month : 0;
+    const keepDay = (!sequential || nextMonth) && day <= lastDay(next,nextMonth) && inEra(era,next,nextMonth,day);
     if (next === year && nextMonth === month && (keepDay || !day)) return;
     onChange({
       ...value,
@@ -51,10 +58,11 @@ export function PartialDateFields({ label, prefix, value, onChange, parts = "all
       [dayKey]: keepDay ? value[dayKey] : '',
     });
   };
+  const validWesternYear = text => Number(text) >= minYear && Number(text) <= latestYear;
   const editWesternYear = text => {
     const next = digits(text,4);
     const candidate = Number(next);
-    if (next.length === 4 && candidate >= 1800 && candidate <= latestYear) {
+    if (next.length === 4 && validWesternYear(next)) {
       setWesternDraft(null);
       saveYear(candidate);
     } else {
@@ -62,8 +70,8 @@ export function PartialDateFields({ label, prefix, value, onChange, parts = "all
     }
   };
   const finishYear = () => {
-    if (!useEra && westernDraft === '') {
-      saveYear(0);
+    if (!useEra && westernDraft !== null && (westernDraft === '' || validWesternYear(westernDraft))) {
+      saveYear(Number(westernDraft));
       setWesternDraft(null);
     } else if (useEra && eraEdited && (convertedYear || eraDigits === '')) {
       saveYear(convertedYear || 0,convertedYear ? eraName : '');
@@ -88,14 +96,16 @@ export function PartialDateFields({ label, prefix, value, onChange, parts = "all
     setUseEra(!useEra);
   };
   const changeMonth = next => {
-    const keepDay = day <= lastDay(shownYear,Number(next)) && inEra(selectedEra,shownYear,Number(next),day);
+    const keepDay = !sequential && day <= lastDay(shownYear,Number(next)) && inEra(selectedEra,shownYear,Number(next),day);
     onChange({ ...value,[monthKey]:next,[dayKey]:keepDay ? value[dayKey] : '' });
     if (useEra) setEraEdited(false);
   };
   const yearError = useEra
     ? eraEdited && eraDigits && !convertedYear ? '元号と年を確認してください。' : ''
-    : westernDraft?.length === 4 ? `1800年から${latestYear}年まで入力できます。` : '';
-  const yearHint = useEra ? '元年は 1 を入力' : westernDraft ? '西暦4桁を入力' : '分かる項目だけ入力できます。';
+    : (westernDraft?.length === 4 || (sequential && westernDraft)) && !validWesternYear(westernDraft)
+      ? `${minYear}年から${latestYear}年まで入力できます。` : '';
+  const yearHint = useEra ? '元年は 1 を入力'
+    : westernDraft && minYear >= 1000 ? '西暦4桁を入力' : '分かる項目だけ入力できます。';
   const equivalent = westernDraft !== null ? '' : selectedEra && shownYear
     ? `${shownYear}年/${selectedEra}${Number(eraDigits) === 1 ? '元' : Number(eraDigits)}年`
     : yearWithEra(shownYear,shownMonth,shownDay);
@@ -114,17 +124,19 @@ export function PartialDateFields({ label, prefix, value, onChange, parts = "all
         </select></label>
         <label>和暦の年<input type="text" inputMode="numeric" autoComplete="off" placeholder="例 29"
           disabled={!eraName} value={eraDigits} aria-describedby={feedbackId} aria-invalid={Boolean(yearError)}
+          ref={element => { if (sequential) element?.setCustomValidity(yearError); }}
           onChange={event => {
             setEraDigits(digits(event.target.value,2));
             setEraEdited(true);
           }} onBlur={finishYear} onKeyDown={onYearKey}/></label>
       </div> : <label>西暦の年<input type="text" inputMode="numeric" autoComplete="off" placeholder="例 1954"
         value={westernDraft ?? (year || '')} aria-describedby={feedbackId} aria-invalid={Boolean(yearError)}
+        ref={element => { if (sequential) element?.setCustomValidity(yearError); }}
         onChange={event => editWesternYear(event.target.value)} onBlur={finishYear} onKeyDown={onYearKey}/></label>)}
-      {parts !== "year" && <><label>月<select value={shownMonth || ''} onChange={event => changeMonth(event.target.value)}>
+      {parts !== "year" && <><label>月<select disabled={sequential && !shownYear} value={shownMonth || ''} onChange={event => changeMonth(event.target.value)}>
         <option value="">未登録</option>{months.map(part => <option value={part} key={part}>{part}月</option>)}
       </select></label>
-      <label>日<select value={shownDay || ''} onChange={event => onChange({
+      <label>日<select disabled={sequential && !shownMonth} value={shownDay || ''} onChange={event => onChange({
         ...value,[dayKey]:event.target.value,
       })}><option value="">未登録</option>{days.map(part => <option value={part} key={part}>{part}日</option>)}</select></label></>}
     </div>

@@ -29,7 +29,7 @@ test('a failed photo upload keeps its ID for an explicit retry and cannot comple
   assert.equal(result.id, pendingId);
   assert.equal(uploaded.length, 2);
   assert.equal(uploaded[0], uploaded[1]);
-  assert.equal(registered[0].name, 'register_book_answer_photo_draft');
+  assert.equal(registered[0].name, 'register_shared_question_photo');
   assert.equal(registered[0].input.input_storage_path, uploaded[0]);
   assert.equal((await draft.completePhotoOnly(1, [result.id])).answer_id, 'answer-1');
 });

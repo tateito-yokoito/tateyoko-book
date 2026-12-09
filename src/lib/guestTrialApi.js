@@ -21,9 +21,11 @@ export function guestTrialSelfStorageKey(personId = null) {
   return personId ? `tateyoko:guest-trial:person:${personId}:v1` : 'tateyoko:guest-trial:self:v1';
 }
 
-export function guestTrialRingLoginUrl(personId) {
+export function guestTrialRingLoginUrl(personId,search='') {
   const params = new URLSearchParams({ return_trial: '1' });
   if (personIdPattern.test(personId || '')) params.set('person', personId);
+  if (new URLSearchParams(search).get('family_record_sharing') === '1')
+    params.set('family_record_sharing','1');
   return `/login?${params}`;
 }
 
@@ -31,6 +33,8 @@ export function guestTrialRingReturnUrl(search) {
   const personId = new URLSearchParams(search).get('person');
   const params = new URLSearchParams({ guest_trial: '1', save: '1' });
   if (personIdPattern.test(personId || '')) params.set('person', personId);
+  if (new URLSearchParams(search).get('family_record_sharing') === '1')
+    params.set('family_record_sharing','1');
   return `/?${params}`;
 }
 

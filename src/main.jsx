@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
 import { SupporterSmsEntry } from './SupporterSms.jsx';
 import LandingPage from "./LandingPage.jsx";
+import BookLoading from "./BookLoading.jsx";
 import PurchaseSelectionEntry from './PurchaseSelectionEntry.jsx';
 import { commercePurchaseReviewRequested, readCommercePurchaseIntent, saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { purchaseHandoffToken, restorePurchaseHandoff, savePendingGuestHandoff } from './lib/commercePurchaseHandoff.js';
@@ -33,8 +34,16 @@ const AdminReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? null : React.lazy(() => import('./admin/AdminReview.jsx'));
 const guestTrialEnabled = import.meta.env.VITE_GUEST_TRIAL_ENABLED === 'true';
 const GuestTrialFlow = guestTrialEnabled ? React.lazy(() => import('./GuestTrialFlow.jsx')) : null;
+const hpCheckoutTestEnabled = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
+const GuestBookCheckoutEntry = hpCheckoutTestEnabled
+  ? React.lazy(() => import('./GuestBookCheckoutEntry.jsx')) : null;
+const IndividualApplication = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' || import.meta.env.VITE_INDIVIDUAL_APPLICATION_ENABLED === 'true'
+  ? React.lazy(() => import('./BankTransferApplicationPreview.jsx')) : null;
 const BookUiReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./BookUiReview.jsx')) : null;
+const FamilyRecordsPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./FamilyRecordsPreview.jsx')) : null;
 const FamilyRingPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./FamilyRingPreview.jsx')) : null;
 const FamilyHomePreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
@@ -115,6 +124,9 @@ function PurchaseHandoffGate({ token }) {
 
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
+  if (FamilyRecordsPreview && params.get('family_records_preview') === '1') {
+    return <React.Suspense fallback={<BookLoading message="記録を準備しています…"/>}><FamilyRecordsPreview/></React.Suspense>;
+  }
   if (FamilyHomePreview && (['small','large'].includes(params.get('family_home_preview')) ||
     ['new','spouse','cousin','solo'].includes(params.get('family_group_preview')))) {
     return <React.Suspense fallback={<p>家族ホームを準備しています…</p>}><FamilyHomePreview/></React.Suspense>;
@@ -123,9 +135,15 @@ function RootScreen() {
     return <React.Suspense fallback={<p>家系図を準備しています…</p>}><FamilyTreeViewsPreview/></React.Suspense>;
   }
   const bookReturnHref = legacyFamilyBookHref(params);
-  if (bookReturnHref) return <CanonicalPurchaseRedirect url={bookReturnHref} label="家族アプリを開いています…" />;
+  if (bookReturnHref) return <CanonicalRedirect url={bookReturnHref} label="家族アプリを開いています"/>;
   if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {
     return <React.Suspense fallback={<p>年輪を準備しています…</p>}><FamilyRingPreview /></React.Suspense>;
+  }
+  if (GuestBookCheckoutEntry && params.get('hp_checkout_test') === '1') {
+    return <React.Suspense fallback={<p>画面を準備しています…</p>}><GuestBookCheckoutEntry /></React.Suspense>;
+  }
+  if (IndividualApplication && params.has('individual_application')) {
+    return <React.Suspense fallback={<p>画面を準備しています…</p>}><IndividualApplication transactional /></React.Suspense>;
   }
   if (BookUiReview && params.has('book_ui_review')) {
     return <React.Suspense fallback={<p>画面を準備しています…</p>}><BookUiReview screen={params.get('book_ui_review')} /></React.Suspense>;
@@ -138,14 +156,14 @@ function RootScreen() {
     || window.location.pathname === '/app' || window.location.pathname === '/login'
     || window.location.pathname === '/demo') {
     if (FamilyPlaceApp) {
-      return <React.Suspense fallback={<p>家族の場所を準備しています…</p>}>
+      return <React.Suspense fallback={<BookLoading message="家族アプリを読み込んでいます…"/>}>
         <FamilyPlaceApp publicDemo={window.location.pathname === '/demo'}/>
       </React.Suspense>;
     }
-    return <main className="min-h-screen p-8">家族の場所は準備中です。</main>;
+    return <BookLoading message="家族の場所は準備中です。"/>;
   }
   const canonicalUrl = canonicalPurchaseUrl(window.location);
-  if (canonicalUrl) return <CanonicalPurchaseRedirect url={canonicalUrl} />;
+  if (canonicalUrl) return <CanonicalRedirect url={canonicalUrl} label="ページを開いています"/>;
   const purchaseIntent = params.get('entry') === 'purchase'
     ? readCommercePurchaseIntent(window.localStorage) : null;
 
@@ -162,7 +180,7 @@ function RootScreen() {
   if (import.meta.env.VITE_COMMERCE_V2_ENABLED === 'true'
     && params.get('entry') === 'purchase' && commercePurchaseReviewRequested()
     && !params.has('checkout') && !purchaseIntent) {
-    return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-7 py-16 text-center text-white">
+    return <main className="book-user-light mx-auto flex min-h-screen max-w-lg flex-col justify-center px-7 py-16 text-center">
       <h1 className="text-2xl leading-relaxed">購入内容を引き継げませんでした</h1>
       <p className="mt-7 leading-8 text-white/75">メールのURLが別のタブで開いた場合は、元の認証画面に戻り、メールに記載された数字を入力してください。無料3問の語りも元のタブに残っています。</p>
       <p className="mt-5 text-sm leading-7 text-white/60">元のタブがない場合は、無料3問の再開URLから開き直してください。</p>
@@ -207,14 +225,17 @@ function RootScreen() {
 
   if (params.has("voice")) {
     const publicId = params.get("voice") || "";
+    const shelfPerson=params.get("shelf_person") || "";
     return (
       <PublishedWebBook
         supabaseClient={adminSupabaseClient}
-        publicId={publicId}
+        publicId={publicId} demo={params.has('demo_return')}
         returnHref={publicId === SAMPLE_WEB_BOOK_ID
           ? '/demo'
           : /^[a-f0-9]{48}$/i.test(publicId)
-          ? `/?book_family=${encodeURIComponent(publicId)}` : null}
+          ? `/?book_family=${encodeURIComponent(publicId)}`
+          : publicId.startsWith('family-shelf-') && /^[a-f0-9-]{36}$/i.test(shelfPerson)
+          ? `/app?person=${encodeURIComponent(shelfPerson)}&tab=books&family_record_sharing=1` : null}
       />
     );
   }
@@ -227,9 +248,9 @@ function RootScreen() {
   return shouldOpenApplication() ? <App /> : <LandingPage />;
 }
 
-function CanonicalPurchaseRedirect({ url, label = '購入画面を開いています…' }) {
+function CanonicalRedirect({url, label}) {
   useEffect(() => { window.location.replace(url); }, [url]);
-  return <main className="flex min-h-screen items-center justify-center text-white">{label}</main>;
+  return <main className="app-initial-redirect"><span className="sr-only" role="status">{label}</span></main>;
 }
 
 function FamilyTestGate({params}) {
@@ -271,6 +292,7 @@ createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     {import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && <aside style={{background:'#fff4ce',color:'#342f22',padding:'8px 12px',fontSize:12,textAlign:'center'}}>
       TEST専用・本番の記録には接続しません　<a href="/app" style={{textDecoration:'underline'}}>家族アプリを開く</a>
+      {hpCheckoutTestEnabled && <a href="/?hp_checkout_test=1" style={{marginLeft:12,textDecoration:'underline'}}>BOOKの未認証購入を試す</a>}
     </aside>}
     <RootScreen />
   </React.StrictMode>

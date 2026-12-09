@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
+import PersonNameFields from './PersonNameFields.jsx';
+import { dictionaryNameReading, kanaFieldForName, knownFamilyReading, normalizeKanaReading } from './lib/nameReading.js';
 
 const yen = amount => Number.isInteger(amount) ? `${amount.toLocaleString('ja-JP')}円` : '価格を確認中';
 
@@ -27,7 +29,7 @@ async function checkoutErrorMessage(invokeError, data, fallback) {
 export default function CommerceV2Purchase({ client, projectId, initialOrderType = 'self', familyInvitation = null, onTryFree,
   phase, initialSelection = null, onProceed, onCompleted, projectAccessStatus = null,
   previewSubjectName = null, onPreviewCheckout, onPreviewBack, onSelectionBack,
-  familySubject = null, onFamilyCheckoutCompleted = null, onSubjectNameConfirmed = null }) {
+  familySubject = null, familyPeople = [], onFamilyCheckoutCompleted = null, onSubjectNameConfirmed = null }) {
   const isPreview = Boolean(previewSubjectName);
   const isSelection = phase === 'selection';
   const isReview = phase === 'review';
@@ -48,12 +50,15 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const [approvedConsultation, setApprovedConsultation] = useState(null);
   const [consultationLoading, setConsultationLoading] = useState(Boolean(linkedConsultationId));
   const [consultationOpen, setConsultationOpen] = useState(false);
-  const [subjectFamilyName, setSubjectFamilyName] = useState('');
-  const [subjectGivenName, setSubjectGivenName] = useState('');
+  const [subjectName, setSubjectName] = useState({});
+  const [suggestedReadings, setSuggestedReadings] = useState([]);
   const [subjectPersonId, setSubjectPersonId] = useState(null);
   const [subjectNameStatus, setSubjectNameStatus] = useState('loading');
   const [subjectNameError, setSubjectNameError] = useState('');
   const [confirmedSubjectName, setConfirmedSubjectName] = useState('');
+  const subjectNameRevision = useRef(0);
+  const familyPeopleRef = useRef(familyPeople);
+  familyPeopleRef.current = familyPeople;
   const requestKey = useRef(newRequestKey());
   const orderType = approvedConsultation?.orderType || purchaseFor;
   const requiresSubjectName = isReview && !isPreview && orderType === 'self'
@@ -76,15 +81,26 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         || (familySubject?.id && familySubject.id !== project.subject_person_id))
         throw projectError || new Error('BOOKとご本人の対応を確認できません');
       const [{ data: person, error: personError }, { data: profile, error: profileError }] = await Promise.all([
-        client.from('persons').select('id,family_name,given_name').eq('id',project.subject_person_id).maybeSingle(),
+        client.from('persons').select('id,family_name,given_name,family_name_kana,given_name_kana')
+          .eq('id',project.subject_person_id).maybeSingle(),
         client.from('profiles').select('family_name,given_name').eq('id',userResult.user.id).maybeSingle(),
       ]);
       if (personError || profileError || !person || !profile)
         throw personError || profileError || new Error('ご本人のプロフィールを確認できません');
+      const name = { family_name: person.family_name || profile.family_name || '',
+        given_name: person.given_name || profile.given_name || '' };
+      const candidates = await Promise.all(Object.keys(name).map(async key => {
+        const kanaKey = kanaFieldForName(key);
+        const existing = person[kanaKey]?.trim();
+        const reading = existing || normalizeKanaReading(name[key])
+          || knownFamilyReading(familyPeopleRef.current,key,name[key])
+          || await dictionaryNameReading(key,name[key]).catch(() => '');
+        return {kanaKey, reading, suggested: !existing && Boolean(reading)};
+      }));
       if (!active) return;
       setSubjectPersonId(person.id);
-      setSubjectFamilyName(person.family_name || profile.family_name || '');
-      setSubjectGivenName(person.given_name || profile.given_name || '');
+      setSubjectName({...name, ...Object.fromEntries(candidates.map(({kanaKey, reading}) => [kanaKey,reading]))});
+      setSuggestedReadings(candidates.filter(candidate => candidate.suggested).map(candidate => candidate.kanaKey));
       setSubjectNameStatus('editing');
     })().catch(cause => {
       if (active) { setSubjectNameError(cause.message || 'お名前を確認できません'); setSubjectNameStatus('error'); }
@@ -93,21 +109,31 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   }, [client, projectId, requiresSubjectName, familySubject?.id]);
 
   const confirmSubjectName = async () => {
-    if (!subjectFamilyName.trim() || !subjectGivenName.trim() || !subjectPersonId || subjectNameStatus === 'saving') return;
+    if (!subjectName.family_name?.trim() || !subjectName.given_name?.trim() || !subjectPersonId || subjectNameStatus === 'saving') return;
+    const revision = subjectNameRevision.current;
+    const savedName = {
+      family_name:subjectName.family_name.trim(), given_name:subjectName.given_name.trim(),
+      family_name_kana:subjectName.family_name_kana?.trim() || null,
+      given_name_kana:subjectName.given_name_kana?.trim() || null,
+    };
     setSubjectNameStatus('saving'); setSubjectNameError('');
-    const { data, error: saveError } = await client.rpc('confirm_own_book_subject_name', {
-      input_project_id:projectId,
-      input_family_name:subjectFamilyName.trim(),
-      input_given_name:subjectGivenName.trim(),
-    });
-    if (saveError || data?.person_id !== subjectPersonId) {
-      setSubjectNameError(saveError?.message || 'BOOKとご本人の対応を確認できません');
+    try {
+      const { data, error: saveError } = await client.rpc('confirm_book_subject_name_readings', {
+        input_project_id:projectId,
+        input_family_name:savedName.family_name,
+        input_given_name:savedName.given_name,
+        input_family_name_kana:savedName.family_name_kana,
+        input_given_name_kana:savedName.given_name_kana,
+      });
+      if (saveError || data?.person_id !== subjectPersonId)
+        throw saveError || new Error('BOOKとご本人の対応を確認できません');
+      setConfirmedSubjectName(data.display_name);
+      setSubjectNameStatus(revision === subjectNameRevision.current ? 'confirmed' : 'editing');
+      onSubjectNameConfirmed?.(data.display_name, savedName);
+    } catch (cause) {
+      setSubjectNameError(cause.message || 'お名前とふりがなを保存できませんでした');
       setSubjectNameStatus('editing');
-      return;
     }
-    setConfirmedSubjectName(data.display_name);
-    setSubjectNameStatus('confirmed');
-    onSubjectNameConfirmed?.(data.display_name);
   };
 
   // Derive the displayed product prices from the same server quote used for
@@ -417,15 +443,18 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
       <p className="mt-3 text-sm leading-7 text-white/75">お支払いの前に、選んだ内容と認証後の金額をご確認ください。</p>
       {requiresSubjectName && <section className="commerce-v2-subject-name" aria-label="BOOKの主人公のお名前">
         <h2>BOOKの主人公のお名前</h2>
-        <p>このお名前をBOOKと家族アプリの本人プロフィールに共通で使用します。</p>
+        <p>お名前はBOOKと家族アプリで共通です。ふりがなは家族アプリの本人プロフィールに保存します。</p>
         {subjectNameStatus === 'loading' ? <p role="status">お名前を確認しています…</p> : <>
-          <div className="commerce-v2-subject-name-fields">
-            <label>姓<input autoComplete="family-name" value={subjectFamilyName} maxLength={80}
-              onChange={event => { setSubjectFamilyName(event.target.value); setSubjectNameStatus('editing'); }} /></label>
-            <label>名<input autoComplete="given-name" value={subjectGivenName} maxLength={80}
-              onChange={event => { setSubjectGivenName(event.target.value); setSubjectNameStatus('editing'); }} /></label>
-          </div>
-          <button type="button" disabled={subjectNameStatus === 'saving' || !subjectFamilyName.trim() || !subjectGivenName.trim()}
+          <fieldset className="commerce-v2-subject-name-fields" disabled={subjectNameStatus === 'saving'}>
+            <PersonNameFields value={subjectName} people={familyPeople} showMaidenName={false}
+              initialAutoFields={suggestedReadings} nameMaxLength={80} onChange={value => {
+                subjectNameRevision.current += 1;
+                setSubjectName(value);
+                setSubjectNameStatus(current => current === 'saving' ? current : 'editing');
+              }}/>
+          </fieldset>
+          <button type="button" disabled={subjectNameStatus === 'saving' || !subjectPersonId
+            || !subjectName.family_name?.trim() || !subjectName.given_name?.trim()}
             onClick={confirmSubjectName}>{subjectNameStatus === 'saving' ? '保存しています…' : subjectNameStatus === 'confirmed' ? '確認済み・変更する' : 'この名前で保存する'}</button>
           {subjectNameStatus === 'confirmed' && <p role="status">{confirmedSubjectName}さんのお名前で、家族アプリとBOOKを揃えました。</p>}
         </>}

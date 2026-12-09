@@ -1,0 +1,11 @@
+.fp-household-picker{width:100%;max-width:520px;margin-inline:auto;color:#23362d}
+.fp-household-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fp-household-heading :is(h1,h2){margin:0;text-align:left}
+.fp-household-picker ul{list-style:none;padding:0;margin:14px 0 10px;display:grid;gap:9px}
+.fp-household-choice{width:100%;min-height:60px;padding:8px 12px;display:flex;align-items:center;gap:8px;
+  text-align:left;color:inherit;background:#fffefa;border:1px solid #d8dfd3;border-radius:11px}
+.fp-household-choice>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.fp-household-choice small{display:block;font-size:12px;color:#526458}
+.fp-household-count{font-size:13px;color:#526458;white-space:nowrap}
+.fp-household-link{min-height:44px;color:#315a43;background:none;border:0;font-size:14px}
+.fp-household-picker :focus-visible{outline:2px solid #416847;outline-offset:3px}

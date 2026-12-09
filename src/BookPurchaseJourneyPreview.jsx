@@ -6,7 +6,7 @@ import './book-purchase-journey-preview.css';
 // TEST-only visual journey. No project, order, payment, or auth handoff is created.
 export default function BookPurchaseJourneyPreview({ person, people = [], client, onBack, onTryFree,
   livePurchase = false, checkoutProjectId = null, initialProjectId = null, onOpenProduction = null,
-  selfPersonId = null, subjectAddress = null }) {
+  selfPersonId = null, subjectAddress = null, onSubjectNameConfirmed }) {
   const [step, setStep] = useState(checkoutProjectId ? 'setup' : initialProjectId ? 'selection' : 'intro');
   const [selectedPerson, setSelectedPerson] = useState(person || null);
   const [selection, setSelection] = useState(null);
@@ -18,6 +18,7 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
   const [joinSubject, setJoinSubject] = useState(true);
   const [consentLink, setConsentLink] = useState('');
   const subject = selectedPerson?.display_name || '';
+  const isSelf = Boolean(selfPersonId && selectedPerson?.id === selfPersonId);
   const trialPersonId = selectedPerson?.id || selfPersonId;
   const subjectLabel = subjectAddress?.(selectedPerson) || (subject ? subject + 'さん' : 'ご本人');
   const canTryFree = onTryFree && trialPersonId && trialPersonId === selfPersonId;
@@ -146,7 +147,7 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
     {step === 'selection' && <CommerceV2Purchase key="preview-selection" client={client}
       phase="selection" projectId={projectId} previewSubjectName={livePurchase ? null : subject}
       onSelectionBack={back}
-      familySubject={livePurchase ? { id:selectedPerson.id,name:subject,isSelf:selectedPerson.id===selfPersonId } : null}
+      familySubject={livePurchase ? { id:selectedPerson.id,name:subject,isSelf } : null}
       initialSelection={selection}
       onProceed={async value => {
         if (livePurchase) {
@@ -161,9 +162,14 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
 
     {step === 'review' && <CommerceV2Purchase key="preview-review" client={client}
       phase="review" previewSubjectName={livePurchase ? null : subject}
-      familySubject={livePurchase ? { id:selectedPerson.id,name:subject,isSelf:selectedPerson.id===selfPersonId } : null}
+      familySubject={livePurchase ? { id:selectedPerson.id,name:subject,isSelf } : null}
+      familyPeople={people}
       projectId={projectId} initialSelection={selection}
-      onSubjectNameConfirmed={name => setSelectedPerson(current => current ? {...current,display_name:name} : current)}
+      onSubjectNameConfirmed={(name, fields) => {
+        const patch = {...fields, display_name:name};
+        setSelectedPerson(current => current ? {...current,...patch} : current);
+        onSubjectNameConfirmed?.(selectedPerson.id, patch);
+      }}
       onFamilyCheckoutCompleted={livePurchase ? () => setStep('setup') : null}
       onPreviewCheckout={() => setStep('payment')}
       onPreviewBack={() => setStep('selection')}/>}
@@ -185,17 +191,18 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
         <button type="button" aria-pressed={startingPhone === 'family'} onClick={() => setStartingPhone('family')}><Users/>ご家族のスマホ</button>
       </div>
       <p className="book-journey-note">最初の操作担当を選ぶだけです。家族の参加を制限しません。本人への案内は後から行えます。</p>
-      {livePurchase && <label className="book-journey-note"><input type="checkbox" checked={setupConsent}
+      {livePurchase && !isSelf && <label className="book-journey-note"><input type="checkbox" checked={setupConsent}
         onChange={event => setSetupConsent(event.target.checked)}/>ご本人が録音を含むBOOK制作に同意していることを確認しました。</label>}
       {chooseError && <p role="alert" className="book-journey-note">{chooseError}</p>}
       <button type="button" className="book-journey-primary" disabled={!startingPhone}
         onClick={async () => {
           if (!livePurchase) { setStep('home'); return; }
-          if (!setupConsent) { setChooseError('ご本人の同意確認が必要です。'); return; }
+          const consentConfirmed = isSelf || setupConsent;
+          if (!consentConfirmed) { setChooseError('ご本人の同意確認が必要です。'); return; }
           setChoosing(true); setChooseError('');
           try {
             const { data, error } = await client.rpc('family_place_start_paid_book', {
-              input_project_id:projectId,input_subject_consent_confirmed:true,
+              input_project_id:projectId,input_subject_consent_confirmed:consentConfirmed,
             });
             if (error || !data) throw error || new Error('制作を開始できませんでした');
             onOpenProduction?.(data.project_id);

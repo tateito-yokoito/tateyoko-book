@@ -1,0 +1,26 @@
+body:has(.book-loading),
+.book-loading {
+  background: var(--book-page, #f8f7f2);
+  color: var(--book-muted, #53665b);
+}
+
+.book-loading {
+  display: grid;
+  min-height: calc(100dvh - var(--supporter-context-height, 0px));
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font: 1rem/1.65 var(--book-ui-font, sans-serif);
+}
+
+.book-loading :is(button,a) {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--book-line, #c9cfc5);
+  border-radius: 10px;
+  color: var(--book-primary, #284c40);
+}

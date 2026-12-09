@@ -91,12 +91,10 @@ serve(async (request) => {
 
   const verifiedAt = new Date().toISOString();
   const preferenceValues = {
-    email_enabled: true,
     sms_enabled: true,
     phone_number: challenge.phone_number,
     phone_verified_at: verifiedAt,
     sms_consent_at: verifiedAt,
-    line_enabled: false,
     timezone: "Asia/Tokyo",
     delivery_channel: "both",
     is_active: true,
@@ -119,6 +117,8 @@ serve(async (request) => {
       .from("notification_preferences")
       .insert({
         user_id: authData.user.id,
+        email_enabled: true,
+        line_enabled: false,
         ...preferenceValues,
         weekday: 0,
         hour: 20,

@@ -100,9 +100,9 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   }, [open, desktop, total, zoom, onClose]);
 
   if (!open) return null;
-  return createPortal(<div className="fixed inset-0 z-[9998] flex flex-col bg-[#0f172a] text-white" role="dialog" aria-modal="true" aria-label="本の紙面を見る">
-    <header className="flex flex-wrap items-center gap-3 border-b border-white/10 px-4 py-3">
-      <button type="button" onClick={onClose} className="rounded-full border border-white/20 px-4 py-2 text-sm">閉じる</button>
+  return createPortal(<div className="fixed inset-0 z-[9998] flex flex-col book-user-light" role="dialog" aria-modal="true" aria-label="本の紙面を見る">
+    <header className="flex flex-wrap items-center gap-3 border-b border-[var(--book-line)] px-4 py-3">
+      <button type="button" onClick={onClose} className="rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">閉じる</button>
       <span className="flex-1 text-center text-sm" aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>
       <button type="button" onClick={() => setZoom(value => Math.max(1, value - .5))} aria-label="縮小" className="px-2">−</button>
       <button type="button" onClick={() => setZoom(value => Math.min(3, value + .5))} aria-label="拡大" className="px-2">＋</button>
@@ -119,9 +119,9 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
         <PageFrame html={viewerPages[first - 1]?.html || ""} scale={scale} />
         {desktop && first > 1 && last > first && <PageFrame html={viewerPages[last - 1]?.html || ""} scale={scale} />}
       </div>
-      <button type="button" onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full bg-slate-900/80 px-3 py-3 text-xl">‹</button>
-      <button type="button" onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full bg-slate-900/80 px-3 py-3 text-xl">›</button>
+      <button type="button" onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
+      <button type="button" onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
     </div>
-    {onDownload && <footer className="border-t border-white/10 p-3 text-center"><button type="button" onClick={onDownload} disabled={downloading} className="rounded-full bg-white/10 px-5 py-2 text-xs">{downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）"}</button>{downloadError && <p role="alert" className="mt-1 text-xs text-rose-200">{downloadError}</p>}</footer>}
+    {onDownload && <footer className="border-t border-[var(--book-line)] p-3 text-center"><button type="button" onClick={onDownload} disabled={downloading} className="rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] px-5 py-2 text-xs">{downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）"}</button>{downloadError && <p role="alert" className="mt-1 text-xs text-[var(--book-error)]">{downloadError}</p>}</footer>}
   </div>, document.body);
 }

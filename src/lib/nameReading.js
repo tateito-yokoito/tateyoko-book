@@ -33,6 +33,10 @@ export function suggestNameReading(people, field, name, imeReading = '') {
 export async function dictionaryNameReading(field, name) {
   const category = field === 'maiden_name' ? 'family_name' : field;
   if (!['family_name', 'given_name'].includes(category) || !hasKanji(name)) return '';
-  const { default: dictionary } = await import('./nameReadingDictionary.json', { with:{ type:'json' } });
+  // Vite serves the dictionary as JavaScript. Direct Node imports use JSON attributes.
+  const nodeDictionaryPath = './nameReadingDictionary.json';
+  const { default: dictionary } = import.meta.env
+    ? await import('./nameReadingDictionary.json')
+    : await import(/* @vite-ignore */ nodeDictionaryPath, { with:{ type:'json' } });
   return normalizeKanaReading(dictionary[category]?.[String(name).trim()]);
 }

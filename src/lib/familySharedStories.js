@@ -18,9 +18,10 @@ export async function loadFamilySharedStories(api, projectId) {
     storyRows.push({id: answer.id, transcript_edited: answer.text || '',
       sequence_order: question?.sequence_order ?? questions.size + 1});
     const photos = (answer.media || []).filter(item => item.kind === 'photo');
-    mediaByAnswerId[answer.id] = await Promise.all(photos.map(async item => ({
+    const signed = await Promise.allSettled(photos.map(async item => ({
       id: item.path, asset_type: 'photo', url: await api.mediaUrl('photo', item.path),
     })));
+    mediaByAnswerId[answer.id] = signed.filter(item => item.status === 'fulfilled').map(item => item.value);
   }
   return {project: {subject_name: workspace.name}, questionSet: [...questions.values()],
     storyRows, mediaByAnswerId};

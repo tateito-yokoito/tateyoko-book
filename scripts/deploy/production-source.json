@@ -1,11 +1,77 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-01",
-  "vercelDeploymentId": "dpl_FDL1Hznpeuh2XmevMyVhdR4gVP5Z",
-  "sourceBranch": "codex/hp-menu-contact-production-20261201",
-  "sourceCommit": "a0950561cf776541153008281e01728e6688a80b",
-  "mainJsAsset": "assets/app-DyBm0B28.js",
-  "mainJsSha256": "b910ac1e7c64f61a27eb2c07625f6455e71eb16cfcb0a3ecd16bc0ef68c85f25",
-  "entryJsAsset": "assets/index-Deohz_30.js",
-  "entryJsSha256": "a47c06c867e057c9ec8bfc2e3ca8ed0a35efdd2dc8d1c4d5797d2faaf1031ec8"
+  "deployedAt": "2026-12-07",
+  "vercelDeploymentId": "dpl_GJRbE9PgDAkoAkTmdQ5VEyxf99Nb",
+  "previousVercelDeploymentId": "dpl_2GL7otViGHt64LC1ZndpJf3S48Ra",
+  "sourceBranch": "codex/family-record-timeline-production",
+  "sourceCommit": "c6491fe72182ec8556c87105d4733131b4309343",
+  "mainJsAsset": "assets/app-C5SbrcIi.js",
+  "mainJsSha256": "911ffb4e787077169f1ccb9d583d0b65c336e90e4fc74033fac4bdb04d91ca7d",
+  "entryJsAsset": "assets/app-C5SbrcIi.js",
+  "entryJsSha256": "911ffb4e787077169f1ccb9d583d0b65c336e90e4fc74033fac4bdb04d91ca7d",
+  "familyJsAsset": "assets/FamilyPlaceApp-BEycf_ye.js",
+  "familyJsSha256": "4c9968d74fbcb063708cce391a5704bd27d3e452b053b87e6b9ec9afc7b933f0",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-fYi19SgD.js",
+  "bookProductionJsSha256": "68d0d4cf317833f00ad77ee7d7f38fc68cbc7450e267919b37dd1cca9cbc3cb2",
+  "supabaseMigrationVersion": "20261207001103",
+  "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
+  "polishTranscriptVersion": 77,
+  "startPhoneVerificationVersion": 49,
+  "questionDeliveryFunctionVersion": 91,
+  "verifyPhoneNumberVersion": 49,
+  "bookAnswerLockDefaultMigrationVersion": "20261205080331",
+  "polishWrittenAnswerVersion": 19,
+  "familyRingVoiceVersion": 8,
+  "publicDemoAiVersion": 8,
+  "bookOpeningSelectionMigrationVersion": "20261205094044",
+  "bookChildhoodTrialMergeMigrationVersion": "20261205094118",
+  "familyTimelineAttachmentLimitMigrationVersion": "20261205123040",
+  "familySharingReleaseMigrations": [
+    {
+      "version": "20261206100734",
+      "name": "release_approved_family_sharing_and_book_records"
+    },
+    {
+      "version": "20261206101432",
+      "name": "preserve_existing_paid_book_publication"
+    },
+    {
+      "version": "20261206103012",
+      "name": "use_book_permissions_for_publication"
+    }
+  ],
+  "familySharingEdgeFunctions": [
+    {
+      "slug": "book-record-photo",
+      "version": 1,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "public-voice",
+      "version": 58,
+      "status": "ACTIVE",
+      "verify_jwt": false
+    },
+    {
+      "slug": "read-family-story-attachment",
+      "version": 6,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "book-pdf",
+      "version": 21,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "publish-voice-edition",
+      "version": 62,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    }
+  ],
+  "familyHouseholdRegisteredPeopleMigrationVersion": "20261206134538",
+  "familyRecordTimelineMigrationVersion": "20261207001103"
 }

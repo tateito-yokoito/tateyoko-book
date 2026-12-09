@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { createPublicFamilyDemo, publicDemoClient as client, publicDemoUser, resetPublicDemo,
-  publicDemoMemories, savePublicDemoMemory } from '../../src/lib/familyPlacePublicDemo.js';
+  publicDemoRecordShelf } from '../../src/lib/familyPlacePublicDemo.js';
 import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations, personNameParts,
   uploadFamilyPlacePortrait, downloadFamilyPlacePortrait,
@@ -130,11 +130,44 @@ test('public demo uses the production person and relation operations with local 
   assert.equal(media.length,1);
   assert.equal(media[0].asset_type,'photo');
   revokeFamilyPlaceMediaUrls(media);
-  await savePublicDemoMemory('self',{title:'庭の思い出',event_date:'2020-04-01',comment:'春の一日'},photo);
-  assert.equal(publicDemoMemories('self')[0].title,'庭の思い出');
+  const shelf = publicDemoRecordShelf('self');
+  await shelf.save([{id:'local-record',kind:'photo',file:photo,personIds:['self']}]);
+  assert.equal((await shelf.load()).length,1);
   resetPublicDemo();
   assert.equal((await familyPlaceStories(client,'self')).length,0);
-  assert.equal(publicDemoMemories('self').length,0);
+  assert.equal((await shelf.load()).length,0);
+});
+
+test('legacy demo memories move to the shared record shelf and keep their file, date and caption', async () => {
+  const key = 'test.record-shelf';
+  const photoUrl = `data:image/jpeg;base64,${Buffer.from('original image').toString('base64')}`;
+  const previous = { ...publicFamilyDemoTree(), memories:[{ id:'old-photo',person_id:'self',
+    photo_url:photoUrl,title:'庭の思い出',comment:'春の一日',event_date:'2020-04-01',created_at:'2020-04-01T12:00:00Z' }] };
+  values.set(key,JSON.stringify(previous));
+
+  const demo = createPublicFamilyDemo(publicFamilyDemoTree,key);
+  const shelf = demo.recordShelf('self');
+  const [original] = await shelf.load();
+  assert.deepEqual([original.title,original.memo,original.year,original.month,original.day],
+    ['庭の思い出','春の一日',2020,4,1]);
+  assert.equal(await (await shelf.loadMedia(original)).text(),'original image');
+  assert.deepEqual(await demo.recordShelf('spouse').load(),[]);
+
+  const corrected = new File(['corrected image'],'crop.jpg',{type:'image/jpeg'});
+  const video = new File(['demo video'],'video.mp4',{type:'video/mp4'});
+  await shelf.save([{...original,adjustedFile:corrected,personIds:['self','spouse']},
+    {id:'new-video',kind:'video',file:video,createdAt:'2020-04-02T00:00:00Z',personIds:['self']}]);
+
+  const reloaded = createPublicFamilyDemo(publicFamilyDemoTree,key);
+  const [shared] = await reloaded.recordShelf('spouse').load();
+  const again = reloaded.recordShelf('self');
+  assert.equal(await (await again.loadMedia(shared)).text(),'corrected image');
+  assert.equal(await (await again.loadOriginal(shared)).text(),'original image');
+  assert.equal((await again.loadMedia({id:'new-video'})).type,'video/mp4');
+  await again.remove(shared.id);
+  assert.deepEqual(await reloaded.recordShelf('spouse').load(),[]);
+  assert.deepEqual((await createPublicFamilyDemo(publicFamilyDemoTree,key).recordShelf('self').load())
+    .map(record=>record.id),['new-video']);
 });
 
 test('a new relative can be saved with a portrait before any name or dates', async () => {

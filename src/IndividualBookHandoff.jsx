@@ -1,3 +1,4 @@
+import { individualPurchaseEndpoint } from './lib/individualPurchaseEndpoint.js';
 import { useEffect, useState } from 'react';
 import { ensureProfileExists, ensureUserFoundation, Scene_Login, supabaseClient } from './App.jsx';
 
@@ -43,13 +44,13 @@ export default function IndividualBookHandoff({ receiptToken, applicant, hpCheck
         givenName: applicant.given_name,
       });
       const { project } = await ensureUserFoundation(session.user.id, profile);
-      const { data, error: requestError } = await supabaseClient.functions.invoke('individual-book-handoff', {
-        body: { receiptToken, projectId: project.id, availability },
+      const response = await fetch(individualPurchaseEndpoint('individual-book-handoff'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ receiptToken, projectId: project.id, availability }),
       });
-      if (requestError) {
-        const details = await requestError.context?.json?.().catch(() => null);
-        throw new Error(details?.error || 'BOOKへの接続を完了できませんでした。');
-      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'BOOKへの接続を完了できませんでした。');
       if (!data?.project_id || (!hpCheckout && !data?.consultation_id)) throw new Error('BOOKへの接続を確認できませんでした。');
       sessionStorage.removeItem(individualResumeKey);
       setCompleted(data);

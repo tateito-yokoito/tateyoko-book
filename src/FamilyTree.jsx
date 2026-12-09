@@ -2,7 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
-import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
+import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption } from './lib/personAge.js';
 import { layoutWholeFamily, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
@@ -89,7 +89,7 @@ function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, cent
       </span>}
       <span className="ft-avatar-ring"><FamilyAvatar person={person}/></span>
     </button>
-    {center && onEditProfile && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
+    {center && onEditProfile && !person.profile_read_only && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
       aria-label={`${person.display_name}さんの編集先を選ぶ`} title="編集先を選ぶ"><Pencil/></button>}
     {center && <button type="button" className="ft-page-open" onClick={() => onOpenPage(person.id)}
       aria-label={`${person.display_name}さんの個人ページを開く`} title="個人ページを開く"><BookOpen/></button>}
@@ -223,10 +223,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   };
   useEffect(() => {
     if (suggestionShown.current) return;
-    const pending = suggestions.filter(item => !item.status);
-    const next = pending.find(item => promptPersonId
-      && [item.person_a_id,item.person_b_id,item.child_id,item.anchor_parent_id]
-        .includes(promptPersonId)) || pending[0];
+    const next = familyRelationPrompt(suggestions,promptPersonId);
     if (next) { suggestionShown.current = true; setSuggestionToConfirm(next); }
   }, [promptPersonId,suggestions]);
   useLayoutEffect(() => {
@@ -554,8 +551,9 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     {suggestionToConfirm && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-suggestion-sheet" role="dialog" aria-modal="true" aria-label="家族関係の確認">
         <FamilyRelationQuestion item={suggestionToConfirm} busy={busy} onAnswer={async (item,answer) => {
-          if (await onAnswerSuggestion(item,answer))
-            setSuggestionToConfirm(nextMatchingRelationSuggestion(suggestions,item,answer));
+          const saved = await onAnswerSuggestion(item,answer);
+          setSuggestionToConfirm(saved && answer !== 'later'
+            ? nextMatchingRelationSuggestion(suggestions,item,answer) : null);
         }}/>
       </div>
     </div>}

@@ -1,3 +1,4 @@
+import { individualPurchaseEndpoint } from './lib/individualPurchaseEndpoint.js';
 import { useState } from 'react';
 import './bank-transfer-application-preview.css';
 
@@ -11,7 +12,7 @@ export default function GuestBookCheckoutEntry() {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(import.meta.env.VITE_SUPABASE_URL + '/functions/v1/individual-book-handoff', {
+      const response = await fetch(individualPurchaseEndpoint('individual-book-handoff'), {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },

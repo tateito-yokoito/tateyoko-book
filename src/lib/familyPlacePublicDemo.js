@@ -10,6 +10,17 @@ const USER_ID = 'demo-user';
 const uid = () => crypto.randomUUID();
 const clone = value => structuredClone(value);
 const demoTreeVersion = 1;
+const publicDemoPortraits = new Map([
+  ['self','/site/tsumugi-demo-makoto.jpg'],
+  ['spouse','/site/tsumugi-demo-yumi.jpg'],
+  ['child','/site/tsumugi-demo-haru.jpg'],
+  ['daughter','/site/tsumugi-demo-aoi.jpg'],
+  ['father','/site/tsumugi-demo-kenichi.jpg'],
+  ['fathers-father','/site/tsumugi-demo-giichi.jpg'],
+  ['fathers-mother','/site/tsumugi-demo-shizue.jpg'],
+  ['great-grandfather','/site/tsumugi-demo-konosuke.jpg'],
+  ['great-grandmother','/site/tsumugi-demo-toki.jpg'],
+]);
 
 export { publicFamilyDemoTree };
 
@@ -27,7 +38,7 @@ function expandDemoTree(state) {
 }
 
 function createDemoStore(tree,storageKey,upgrade) {
-  const seed = () => ({ ...tree(), decisions:[], facts:[], stories:[], mediaRows:[], memories:[],
+  const seed = () => ({ ...tree(), decisions:[], facts:[], stories:[], mediaRows:[], records:[],
     timelinePhotos:[], media:{}, sessionId:uid() });
   let memory = null;
   const read = () => {
@@ -38,7 +49,21 @@ function createDemoStore(tree,storageKey,upgrade) {
       memory = upgrade ? upgrade(previous) : previous;
       memory.stories ||= [];
       memory.mediaRows ||= [];
-      memory.memories ||= [];
+      if (Array.isArray(memory.memories)) {
+        memory.records ||= [];
+        const imported = new Set(memory.records.map(record => record.id));
+        for (const item of memory.memories) {
+          if (imported.has(item.id)) continue;
+          const [year,month,day] = (item.event_date || '').split('-').map(Number);
+          memory.records.push({
+            id:item.id, kind:'photo', title:item.title, memo:item.comment, year, month, day,
+            createdAt:item.created_at, personIds:[item.person_id], sourceUrl:item.photo_url,
+          });
+          imported.add(item.id);
+        }
+        delete memory.memories;
+      }
+      memory.records ||= [];
       memory.timelinePhotos ||= [];
       if (raw && memory !== previous) {
         try { write(); } catch { /* Keep the upgraded data in memory if storage is full. */ }
@@ -179,9 +204,58 @@ function dataUrlToBlob(url) {
   return new Blob([bytes], { type });
 }
 
+function createDemoRecordShelf(store, personId) {
+  const { read,write } = store;
+  const metadata = ({sourceUrl, adjustedUrl, ...record}) => ({...clone(record), existing:true});
+  const find = record => read().records.find(item => item.id === record.id);
+  const saveRecords = records => {
+    const state = read();
+    const previous = state.records;
+    state.records = records;
+    try { write(); }
+    catch (error) { state.records = previous; throw error; }
+  };
+  const loadFile = (record, adjusted) => {
+    const item = find(record);
+    const url = adjusted && item?.adjustedUrl || item?.sourceUrl;
+    if (!url) throw new Error('記録のファイルがありません');
+    return dataUrlToBlob(url);
+  };
+  return {
+    async load() { return read().records.filter(record => record.personIds.includes(personId)).map(metadata); },
+    async loadOriginal(record) { return loadFile(record,false); },
+    async loadMedia(record) { return loadFile(record,true); },
+    async remove(id) { saveRecords(read().records.filter(record => record.id !== id)); },
+    async save(records) {
+      const prepared = await Promise.all(records.map(async ({file, adjustedFile, saveSharing, existing, ...record}) => ({
+        ...record,
+        sourceUrl:file ? await fileToDataUrl(file) : undefined,
+        adjustedUrl:adjustedFile ? await fileToDataUrl(adjustedFile) : undefined,
+      })));
+      const state = read();
+      const people = new Set(state.people.map(person => person.id));
+      if (prepared.some(record => !record.personIds.length || record.personIds.some(id => !people.has(id)))) {
+        throw new Error('関連する人物を確認してください');
+      }
+      const updated = new Map(state.records.map(item => [item.id,item]));
+      const saved = prepared.map(record => {
+        const before = updated.get(record.id);
+        const next = {...record, sourceUrl:record.sourceUrl || before?.sourceUrl,
+          adjustedUrl:record.adjustedUrl || before?.adjustedUrl};
+        if (!next.sourceUrl) throw new Error('記録のファイルがありません');
+        updated.set(record.id,next);
+        return metadata(next);
+      });
+      saveRecords([...updated.values()]);
+      return saved;
+    },
+  };
+}
+
 export const publicDemoUser = { id:USER_ID, email:null, user_metadata:{} };
-function createDemoClient(store) {
+function createDemoClient(store, portraits) {
   const { read,write,restore } = store;
+  const defaultPortraits = new Set(portraits.values());
   return {
     from(table) { return {
       select:() => new Query(store,table), insert:payload => new Query(store,table,'insert',payload),
@@ -193,7 +267,16 @@ function createDemoClient(store) {
       const before = clone(read());
       try {
         const state = read();
-        if (name === 'read_family_tree_people') return {data:state.people.filter(p=>p.family_id===args.input_family),error:null};
+        if (name === 'read_family_tree_people') {
+          const people = state.people.filter(person => person.family_id === args.input_family)
+            .map(person => {
+              const portrait = portraits.get(person.id);
+              return portrait && !person.portrait_storage_path
+                ? { ...person, portrait_storage_path:portrait, portrait_source_storage_path:portrait }
+                : person;
+            });
+          return {data:people,error:null};
+        }
         if (name === 'ensure_family_group_home') return { data:FAMILY_ID, error:null };
         if (name === 'list_family_place_person_books') return { data:[], error:null };
         if (name === 'family_timeline_media_usage') {
@@ -231,10 +314,17 @@ function createDemoClient(store) {
         return { data:person.id, error:null };
       } catch (error) { restore(before); return { data:null,error }; }
     },
-    storage:{ from:() => ({
+    storage:{ from:bucket => ({
       async upload(path,file) { try { read().media[path] = await fileToDataUrl(file); write(); return { error:null }; }
         catch (error) { delete read().media[path]; return { error }; } },
-      async download(path) { const value = read().media[path];
+      async download(path) {
+        if (bucket === 'family-person-portraits' && defaultPortraits.has(path)) {
+          try {
+            const response = await fetch(path);
+            if (response.ok) return {data:await response.blob(),error:null};
+          } catch { /* The shared avatar falls back to an illustration. */ }
+        }
+        const value = read().media[path];
         return value ? { data:dataUrlToBlob(value), error:null }
           : { data:null,error:new Error('写真がありません') }; },
       async remove(paths) { paths.forEach(path => { delete read().media[path]; }); write(); return { error:null }; },
@@ -251,11 +341,11 @@ function createDemoClient(store) {
   };
 }
 
-export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY, upgrade) {
+export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY, upgrade, portraits = new Map()) {
   const store = createDemoStore(tree,storageKey,upgrade);
   const { read,write } = store;
   return {
-    client:createDemoClient(store),
+    client:createDemoClient(store,portraits),
     reset:store.reset,
     sessionId() {
       const key = storageKey === KEY ? 'tateyoko.public-family-demo.ai-browser.v1' : storageKey+'.ai-browser';
@@ -265,25 +355,12 @@ export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey =
         return id;
       } catch { return read().sessionId; }
     },
-    memories(personId) {
-      return clone(read().memories.filter(item => item.person_id === personId));
-    },
-    async saveMemory(personId, values, photoFile) {
-      if (!read().people.some(person => person.id === personId)) throw new Error('人物を確認できません');
-      if (!photoFile?.type?.startsWith('image/')) throw new Error('写真を選んでください');
-      const photoUrl = await fileToDataUrl(photoFile);
-      const item = { id:uid(), person_id:personId, title:values.title.trim().slice(0, 100),
-        event_date:values.event_date || null, comment:values.comment.trim().slice(0, 1000),
-        photo_url:photoUrl, created_at:new Date().toISOString() };
-      read().memories.unshift(item);
-      try { write(); } catch (error) { read().memories.shift(); throw error; }
-      return clone(item);
-    },
+    recordShelf:personId => createDemoRecordShelf(store,personId),
   };
 }
 
 export const publicFamilyDemo = createPublicFamilyDemo(
-  () => ({ ...extendedPublicFamilyDemoTree(), demoTreeVersion }),KEY,expandDemoTree,
+  () => ({ ...extendedPublicFamilyDemoTree(), demoTreeVersion }),KEY,expandDemoTree,publicDemoPortraits,
 );
 export const { client:publicDemoClient, reset:resetPublicDemo, sessionId:publicDemoSessionId,
-  memories:publicDemoMemories, saveMemory:savePublicDemoMemory } = publicFamilyDemo;
+  recordShelf:publicDemoRecordShelf } = publicFamilyDemo;

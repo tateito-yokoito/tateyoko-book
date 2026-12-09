@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { buildAnswerPrompt, buildCandidateRules } from "../_shared/story-ai-prompts.ts";
+import { buildAnswerPrompt, buildCandidateRules, readStoryParagraphs, storyEditingRules } from "../_shared/story-ai-prompts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireExperienceProcessing } from "../_shared/experience-access.ts";
 import { requireFamilyProjectAccess, familyPendingVoiceScope } from "../_shared/family-access.ts";
@@ -60,16 +60,25 @@ serve(async (req) => {
 
     if (!answerId) throw new Error("answerId is required");
     const pendingVoice = seasonalRecordId || freeStoryId ? null : await familyPendingVoiceScope(serviceClient, body, user.id);
+    let processingAnswerId = answerId;
+    const userQuestionId = String(body.userQuestionId || "").trim();
     if (freeStoryId) {
       await editableFreeStory(serviceClient, authClient, freeStoryId);
     } else if (seasonalRecordId) {
       await editableSeasonalMemory(authClient, serviceClient, seasonalRecordId, bookProjectId);
     } else if (bookProjectId && !pendingVoice) {
-      await requireProjectAccess(serviceClient, bookProjectId, user.id);
-      await assertHelperAnswerVisible(serviceClient, bookProjectId, user.id, answerId, true);
+      const familyProject = await requireProjectAccess(serviceClient, bookProjectId, user.id);
+      if (familyProject && userQuestionId) {
+        processingAnswerId = await resolveBookPolishAnswer(serviceClient, bookProjectId, userQuestionId, answerId);
+      }
+      if (processingAnswerId) {
+        await assertHelperAnswerVisible(serviceClient, bookProjectId, user.id, processingAnswerId, true);
+      }
     }
 
-    if (!seasonalRecordId && !freeStoryId && !pendingVoice) await requireExperienceProcessing(serviceClient, bookProjectId, user.id, answerId, String(body.userQuestionId || ""));
+    if (!seasonalRecordId && !freeStoryId && !pendingVoice) {
+      await requireExperienceProcessing(serviceClient, bookProjectId, user.id, processingAnswerId, userQuestionId);
+    }
 
     if (!transcriptRaw) {
       return jsonResponse({
@@ -100,11 +109,12 @@ serve(async (req) => {
         input: [
           {
             role: "system",
-            content: "あなたは家族の語りを本にする日本語編集者です。必ずJSONのみを返してください。"
+            content: mode === "life_outline" ? "あなたは家族の語りを本にする日本語編集者です。必ずJSONのみを返してください。"
+              : `必ずJSONのみを返してください。\n\n${storyEditingRules}`
           },
           { role: "user", content: prompt }
         ],
-        temperature: 0.4,
+        temperature: mode === "life_outline" ? 0.4 : 0.2,
         max_output_tokens: mode === "life_outline" ? 2500 : 3300
       })
     }).finally(() => clearTimeout(timeoutId));
@@ -127,10 +137,8 @@ serve(async (req) => {
     const transcriptClean = mode === "life_outline"
       ? ""
       : String(parsed.transcript_clean || transcriptRaw).trim();
-    const transcriptReadable = String(
-      parsed.transcript_readable || transcriptClean || transcriptRaw
-    ).trim();
-    const transcriptEssay = String(parsed.transcript_essay || "").trim();
+    const transcriptReadable = readStoryParagraphs(parsed.transcript_readable) || transcriptClean || transcriptRaw;
+    const transcriptEssay = readStoryParagraphs(parsed.transcript_essay);
     const extractedSnippet = String(
       parsed.extracted_snippet || makeSnippet(transcriptRaw)
     ).trim();
@@ -205,12 +213,37 @@ ${buildCandidateRules()}
 `.trim();
 }
 
+// The text editor supplies a request UUID until an answer exists. Only fall
+// back to a question scope for a real, available question in this BOOK.
+async function resolveBookPolishAnswer(
+  admin: ReturnType<typeof createClient>, projectId: string, questionId: string, answerId: string
+) {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(answerId) || !uuid.test(questionId)) return answerId;
+  const { data: answer, error: answerError } = await admin.from("answers")
+    .select("id").eq("id", answerId).maybeSingle();
+  if (answerError) throw answerError;
+  if (answer) return answerId;
+
+  const { data: question, error: questionError } = await admin.from("user_questions")
+    .select("id").eq("id", questionId).eq("book_project_id", projectId).eq("is_active", true).maybeSingle();
+  if (questionError || !question) throw new Error("Forbidden");
+  const { data: allowed, error: accessError } = await admin.rpc("family_question_allowed", { q: questionId });
+  if (accessError || allowed !== true) throw new Error("Forbidden");
+
+  const { data: existing, error: existingError } = await admin.from("answers")
+    .select("id").eq("book_project_id", projectId).eq("user_question_id", questionId)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (existingError) throw existingError;
+  return existing?.id || "";
+}
+
 async function requireProjectAccess(
   serviceClient: ReturnType<typeof createClient>,
   bookProjectId: string,
   userId: string
 ) {
-  if (await requireFamilyProjectAccess(serviceClient, bookProjectId, userId)) return;
+  if (await requireFamilyProjectAccess(serviceClient, bookProjectId, userId)) return true;
   const { data: project, error: projectError } = await serviceClient
     .from("book_projects")
     .select("owner_user_id")
@@ -218,7 +251,7 @@ async function requireProjectAccess(
     .maybeSingle();
   if (projectError) throw projectError;
   if (!project) throw new Error("Forbidden");
-  if (project.owner_user_id === userId) return;
+  if (project.owner_user_id === userId) return false;
 
   const { data: supporter, error: supporterError } = await serviceClient
     .from("project_supporters")
@@ -230,6 +263,7 @@ async function requireProjectAccess(
     .maybeSingle();
   if (supporterError) throw supporterError;
   if (!supporter) throw new Error("Forbidden");
+  return false;
 }
 
 function sanitizeCandidates(value: unknown): ProperNounCandidate[] {

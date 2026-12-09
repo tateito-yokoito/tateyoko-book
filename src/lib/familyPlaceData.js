@@ -15,8 +15,9 @@ export async function familyPlacePeople(client, familyId) {
   return data || [];
 }
 
-export async function familyPlacePublishedBooks(client, personId) {
-  const { data, error } = await client.rpc('list_family_place_person_books', {
+export async function familyPlacePublishedBooks(client, personId, contextual = false) {
+  const rpcName=contextual ? 'list_contextual_family_place_person_books' : 'list_family_place_person_books';
+  const { data, error } = await client.rpc(rpcName, {
     input_person_id: personId,
   });
   if (error) throw error;
@@ -128,10 +129,16 @@ export async function updateFamilyPlacePerson(client, personId, fields,
 
 export async function familyPlaceRelations(client, familyId) {
   const { data, error } = await client.from('family_person_relations')
-    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason')
+    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason,created_at')
     .eq('family_id', familyId).order('created_at');
   if (error) throw error;
   return data || [];
+}
+
+export async function readOwnFamilyRelationInputs(client, familyId) {
+  const {data,error} = await client.rpc('read_own_family_relation_inputs',{input_family:familyId});
+  if (error) throw error;
+  return Array.isArray(data) ? data : [];
 }
 
 export async function familyRelationDecisions(client, familyId) {
@@ -312,14 +319,19 @@ export async function familyPlaceStories(client, personId) {
 // Read only formally saved BOOK answers. The caller's BOOK RLS decides which
 // answers are visible; local recording and writing drafts are never queried.
 export async function familyPlaceBookStories(client, personId, projects, freeStories = [], publishedBooks = []) {
+  const { data: delegated, error: roleError } = await client.rpc('family_ring_delegated_book_answers', {
+    input_person_id: personId,
+  });
+  if (roleError) throw roleError;
   const ids = [...new Set([
     ...(projects || []).filter(project => project.status === 'active'
       && ['paid', 'gifted', 'legacy'].includes(project.access_status)).map(project => project.id),
     ...publishedBooks.map(book => book.book_project_id).filter(Boolean),
+    ...(delegated || []).map(answer => answer.book_project_id),
   ])];
   if (!ids.length) return [];
   const { data: answers, error } = await client.from('answers')
-    .select('id,book_project_id,user_question_id,question_id,sequence_order,transcript_edited,transcript_readable,transcript_clean,access_override,selected_style,text_revision')
+    .select('id,book_project_id,user_question_id,question_id,sequence_order,transcript_edited,transcript_readable,transcript_clean,access_override,answer_personal_only,selected_style,text_revision')
     .eq('subject_person_id', personId).in('book_project_id', ids)
     .order('sequence_order');
   if (error) throw error;
@@ -328,6 +340,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   });
   if (editionError) throw editionError;
   const byAnswerId = new Map((answers || []).map(answer => [answer.id, answer]));
+  for (const answer of delegated || []) byAnswerId.set(answer.id, { ...answer, ring_can_edit:true });
   for (const edition of editions || []) {
     if (!ids.includes(edition.book_project_id)) continue;
     byAnswerId.set(edition.answer_id, {
@@ -355,7 +368,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   }
   const saved = [...byAnswerId.values()].filter(answer =>
     String(answer.transcript_edited || answer.transcript_readable || answer.transcript_clean || '').trim()
-      || mediaAnswerIds.has(answer.id));
+      || mediaAnswerIds.has(answer.id) || answer.ring_has_media);
   if (!saved.length) return [];
   const [mediaResult, ringMediaResult] = await Promise.all([
     client.from('media_assets').select('answer_id,asset_type')
@@ -380,14 +393,18 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   const questionIds = [...new Set(saved.map(answer => answer.user_question_id).filter(Boolean))];
   const { data: questions, error: questionError } = questionIds.length
     ? await client.from('user_questions')
-      .select('id,question_id,question_text_snapshot,custom_question_text,chapter,status,answered_at,meta_json')
+      .select('id,question_id,question_text_snapshot,custom_question_text,chapter,status,answered_at')
       .in('id', questionIds)
     : { data: [], error: null };
   if (questionError) throw questionError;
   const byId = new Map((questions || []).map(question => [question.id, question]));
+  for (const answer of delegated || []) {
+    if (answer.ring_question) byId.set(answer.ring_question.id, answer.ring_question);
+  }
   const publishedIds = new Set(publishedBooks.map(book => book.book_project_id));
+  const isFrozen = answer => answer.ring_frozen ?? publishedIds.has(answer.book_project_id);
   const legacyQuestionIds = [...new Set(saved.filter(answer =>
-    !answer.user_question_id && publishedIds.has(answer.book_project_id))
+    !answer.user_question_id && isFrozen(answer))
     .map(answer => answer.question_id).filter(Boolean))];
   const { data: legacyQuestions, error: legacyError } = legacyQuestionIds.length
     ? await client.from('questions').select('id,chapter,content').in('id',legacyQuestionIds)
@@ -402,6 +419,8 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   if (mirrorError) throw mirrorError;
   const mirroredAnswers = new Set((mirrors || []).map(row => row.answer_id));
   return saved.flatMap(answer => {
+    const visibility = answer.answer_personal_only || answer.access_override === 'private_forever'
+      ? 'private' : 'family';
     if (mirroredAnswers.has(answer.id) && !answer.ring_edition) return [];
     if (answer.ring_edition) return [{
       id:answer.id, book_project_id:answer.book_project_id,
@@ -412,29 +431,32 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
       text_revision:answer.ring_edition.revision,
       selected_style:answer.selected_style || 'readable', sequence_order:answer.sequence_order,
     }];
-    if (!answer.user_question_id && publishedIds.has(answer.book_project_id)) {
+    if (!answer.user_question_id && isFrozen(answer)) {
       const question = legacyById.get(answer.question_id);
       if (!question) return [];
       return [{ id:answer.id, book_project_id:answer.book_project_id,
         question_text:question.content, chapter:question.chapter || 'その他の語り',
         body:answer.transcript_edited || answer.transcript_readable || answer.transcript_clean,
-        visibility:answer.access_override === 'private_forever' ? 'private' : 'family',
+        visibility,
         text_revision:answer.text_revision, selected_style:answer.selected_style,
         sequence_order:answer.sequence_order }];
     }
     const question = byId.get(answer.user_question_id);
-    if (!question || (question.status !== 'answered' && !question.answered_at)
-      || question.meta_json?.include_in_book_body === false
-      || question.meta_json?.include_in_book_body === 'false') return [];
+    // BOOK body inclusion does not control the visibility of saved stories in the family ring.
+    if (!question || (question.status !== 'answered' && !question.answered_at)) return [];
     return [{ id: answer.id, book_project_id: answer.book_project_id,
       question_text: question?.question_text_snapshot || question?.custom_question_text || '人生の語り',
       body: answer.transcript_edited || answer.transcript_readable || answer.transcript_clean,
-      visibility: answer.access_override === 'private_forever' ? 'private' : 'family',
+      visibility,
       chapter: question.chapter || 'その他の語り',
       text_revision: answer.text_revision, selected_style: answer.selected_style,
       sequence_order: answer.sequence_order }];
-  }).map(row => ({ ...row, has_audio: audioAnswerIds.has(row.id),
-    photo_count: photoCounts.get(row.id) || 0 }));
+  }).map(row => ({ ...row, can_edit:byAnswerId.get(row.id).ring_can_edit === true,
+    can_lock:byAnswerId.get(row.id).ring_can_lock === true && isFrozen(byAnswerId.get(row.id)),
+    question_id:byAnswerId.get(row.id).user_question_id,
+    confirmed:isFrozen(byAnswerId.get(row.id)),
+    has_audio: audioAnswerIds.has(row.id) || Boolean(byAnswerId.get(row.id).ring_has_audio),
+    photo_count: Math.max(photoCounts.get(row.id) || 0, byAnswerId.get(row.id).ring_photo_count || 0) }));
 }
 
 // A signed URL outlives a privacy change. Keep media behind the current JWT
@@ -443,36 +465,50 @@ export async function familyPlaceBookMedia(client, answerId, options = {}) {
   const { data: assets, error } = await client.from('media_assets')
     .select('id,answer_id,asset_type,storage_path').eq('answer_id', answerId);
   if (error) throw error;
+  const byId = new Map((assets || []).map(asset => [asset.id,asset]));
+  if (options.delegated) {
+    for (const asset of await familyPlaceDelegatedAnswerMedia(client,answerId)) byId.set(asset.id,asset);
+  }
   const { data: videos, error: videoError } = await client.from('video_stories')
     .select('id,source_answer_id,video_storage_path,status')
     .eq('source_answer_id', answerId);
   if (videoError) throw videoError;
   const { data: ringPhotos, error: ringPhotoError } = await client.from('family_ring_story_media')
-    .select('id,answer_id,storage_path').eq('answer_id', answerId);
+    .select('id,answer_id,storage_path' + (options.recordReuse ? ',record_asset_id' : '')).eq('answer_id', answerId);
   if (ringPhotoError) throw ringPhotoError;
   const sources = [
-    ...(assets || []).filter(item => ['photo','audio'].includes(item.asset_type))
+    ...[...byId.values()].filter(item => ['photo','audio'].includes(item.asset_type))
       .map(item => ({ id:item.id, kind:item.asset_type, bucket:item.asset_type === 'photo' ? 'photos' : 'audio', path:item.storage_path })),
     ...(videos || []).filter(item => item.status === 'ready' && item.video_storage_path)
       .map(item => ({ id:item.id, kind:'video', bucket:'videos', path:item.video_storage_path })),
     ...(ringPhotos || []).map(item => ({ id:item.id,
       kind:/\.(?:m4a|webm|aac|mp3|wav|ogg)$/i.test(item.storage_path || '') ? 'audio' : 'photo',
-      bucket:'family-ring-media', path:item.storage_path })),
+      bucket:'family-ring-media', path:item.storage_path, recordAssetId:item.record_asset_id })),
   ];
   const selected = sources.filter(source => !options.kind || source.kind === options.kind)
     .slice(0, options.limit || undefined);
   const opened = [];
   try {
     for (const source of selected) {
-      const { data, error: downloadError } = await client.storage.from(source.bucket).download(source.path);
-      if (downloadError || !data) throw downloadError || new Error('メディアを開けませんでした');
-      opened.push({ ...source, url:URL.createObjectURL(data) });
+      const result = source.bucket==='family-ring-media' && source.path.startsWith('record-ref/')
+        ? await client.functions.invoke('read-family-story-attachment',{body:{id:source.id,kind:'ring-record-book'}})
+        : await client.storage.from(source.bucket).download(source.path);
+      if (result.error || !result.data) throw result.error || new Error('メディアを開けませんでした');
+      const mime = result.response?.headers.get('X-Media-Type');
+      const blob = mime ? result.data.slice(0,result.data.size,mime) : result.data;
+      opened.push({ ...source, url:URL.createObjectURL(blob) });
     }
     return opened;
   } catch (cause) {
     revokeFamilyPlaceMediaUrls(opened);
     throw cause;
   }
+}
+
+export async function familyPlaceDelegatedAnswerMedia(client,answerId) {
+  const {data,error} = await client.rpc('family_ring_delegated_answer_media',{input_answer_id:answerId});
+  if (error) throw error;
+  return data || [];
 }
 
 export async function addFamilyRingPhoto(client, userId, story, personId, file) {
@@ -535,6 +571,15 @@ export async function updateFamilyPlaceBookStory(client, story, body, locked) {
     text_revision:data.text_revision };
 }
 
+export async function setCompletedBookStoryVisibility(client, story, locked) {
+  const { data, error } = await client.rpc('family_ring_set_completed_visibility', {
+    input_answer_id:story.id, input_expected_revision:story.text_revision, input_private:locked,
+  });
+  if (error?.code === '40001') throw new Error('語りが更新されました。開き直してからお試しください。');
+  if (error || !data) throw error || new Error('公開範囲を変更できませんでした。');
+  return { ...story, visibility:data.private ? 'private' : 'family', text_revision:data.text_revision };
+}
+
 export async function getOrCreateFamilyPlaceStory(client, userId, person, question, visibility) {
   const existing = await client.from('family_free_stories').select('*')
     .eq('person_id', person.id).eq('question_slot', question.slot).maybeSingle();
@@ -580,7 +625,7 @@ export async function setFamilyPlaceStoryVisibility(client, story, visibility) {
 
 export async function familyPlaceMedia(client, storyId, options = {}) {
   const { data, error } = await client.from('family_free_story_media')
-    .select('id,story_id,asset_type,storage_bucket,storage_path,duration_seconds,created_at')
+    .select('id,story_id,asset_type,storage_bucket,storage_path,duration_seconds,created_at' + (options.recordReuse ? ',record_asset_id' : ''))
     .eq('story_id', storyId).order('created_at');
   if (error) throw error;
   const selected = (data || []).filter(item => !options.kind || item.asset_type === options.kind)
@@ -590,11 +635,13 @@ export async function familyPlaceMedia(client, storyId, options = {}) {
     for (const item of selected) {
       // Download through the caller's JWT each time. A signed URL would remain
       // usable after a key or collaborator permission changes.
-      const downloaded = await client.functions.invoke('read-family-story-attachment', { body: { id: item.id } });
+      const downloaded = await client.functions.invoke('read-family-story-attachment', {
+        body: { id:item.id, ...(item.storage_path.startsWith('record-ref/') ? { kind:'ring-record-free' } : {}) },
+      });
       if (downloaded.error || !downloaded.data) throw downloaded.error || new Error('メディアを開けません');
       const mime = downloaded.response?.headers.get('X-Media-Type');
       const blob = mime ? downloaded.data.slice(0, downloaded.data.size, mime) : downloaded.data;
-      opened.push({ ...item, url: URL.createObjectURL(blob) });
+      opened.push({ ...item, recordAssetId:item.record_asset_id, url: URL.createObjectURL(blob) });
     }
     return opened;
   } catch (cause) {

@@ -1,31 +1,97 @@
+import {polishBookText} from './lib/polishBookText.js';
+import {chapterQuestions} from './lib/bookChapter.js';
 import React, {useEffect,useMemo,useRef,useState} from 'react';
-import {Scene1_MyPage,Scene_Recording,Scene3_5_VoiceCheck,Scene6_Completion,Scene_EndToday,canWriteStoryQuestion,derivePhotoStoryTitle} from './App.jsx';
-import FamilyWrittenAnswer from './FamilyWrittenAnswer.jsx';
+import {PhotoCorrectionFlow,Scene1_MyPage,Scene_Recording,Scene3_5_VoiceCheck,Scene6_Completion,Scene_EndToday,canWriteStoryQuestion,derivePhotoStoryTitle} from './App.jsx';
+import {BookAnswerPhotoDraft} from './lib/bookAnswerPhotoDraft.js';
+import {createPortal} from 'react-dom';
+import WrittenAnswerEditor from './WrittenAnswerEditor.jsx';
 import {canProduce} from './lib/familyConnection.js';
 import {createFamilyVoiceService,familyQuestion} from './lib/familyVoice.js';
+import {AnswerPrivacyControl,SavedAnswerPrivacyControl,useBookAnswerLock} from './AnswerInputUI.jsx';
+import {useBookHeaderGuard} from './SupporterContextFrame.jsx';
+import {BookQuestionFlow} from './QuestionFlowTopBar.jsx';
+
+const sharedSaveOperations = {
+  save_supported_story_text: 'text',
+  family_commit_voice: 'family_voice',
+  family_commit_photo_voice: 'photo_voice',
+  append_supporter_recording: 'legacy_voice',
+  photo: 'photo',
+};
 
 // No independent family recorder/review markup. Data belongs to the selected
 // Person; authentication continues to identify the real operating Account.
-export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,continuation=null,photo=null,edit=null,onSaved,onBack,onNext,onSkip,onStories}) {
-  const service=useMemo(()=>createFamilyVoiceService(client,api,workspace.project_id),[client,api,workspace.project_id]);
+export default function FamilyRecordingFlow({client,api,workspace,userId,question,confirmVoiceStart,canWriteText,renderVoice,canEditSavedText,canAttachPhoto,onRefresh,savedMedia,reviewAnswerId=null,continuation=null,photo=null,edit:initialEdit=null,onSaved,onBack,onNext,questionNavigation,onStories,savedFinishLabel,voiceSaveLabel}) {
+
+  const [edit,setEdit]=useState(initialEdit);
+  const [writingBase,setWritingBase]=useState(null);
+  const [writtenReview,setWrittenReview]=useState(false);
+  const isNewAnswer = !question.answered && !continuation && !edit;
+  const privacy = useBookAnswerLock(client, userId && isNewAnswer ? workspace.project_id : null);
+  const [privateQuestion,setPrivateQuestion]=useState(null);
+  const initialLock = privacy.value === null ? null : privateQuestion === question.id;
+  const draftPrivacyControl = initialLock !== null &&
+    <AnswerPrivacyControl locked={initialLock} onChange={locked=>setPrivateQuestion(locked ? question.id : null)}/>;
   const current=familyQuestion(question);
-  const available=workspace.questions.filter(q=>q.available && q.group===question.group && (!question.theme_code || q.theme_code===question.theme_code));
+  current.sequence_order ||= workspace.questions.findIndex(q=>q.id===question.id)+1;
+  const available=chapterQuestions(workspace.questions,question);
   const progress={currentIndex:Math.max(0,available.findIndex(q=>q.id===question.id)),total:available.length};
-  const photoData=()=>({...(edit ? {editRecordingMode:edit.mode,existingAudioPaths:edit.audioPaths} : {}),...(photo ? {photoItems:[photo],storyOrigin:'photo',photoStoryTitle:'この一枚のこと',photoStoryTitleSource:'fallback'} : {})});
+  const photoData=()=>({...(edit ? {editRecordingMode:edit.mode,editBaseText:edit.baseText,existingAudioPaths:edit.audioPaths} : {}),...(photo ? {photoItems:[photo],storyOrigin:'photo',photoStoryTitle:'この一枚のこと',photoStoryTitleSource:'fallback'} : {})});
   const [phase,setPhase]=useState(photo || edit?'recording':'question'),[data,setData]=useState(photoData),[error,setError]=useState('');
   const parts=useRef([]),lock=useRef(false),live=useRef(true),generation=useRef(0);
   const savedAnswer=useRef(null);
-  const canWrite = userId && workspace.role === 'supporter' && canProduce(workspace)
-    && !question.answered && !continuation && canWriteStoryQuestion(current);
-  const complete = async answerId => {
+  const inlineBackRef=useRef(null), recordingBackRef=useRef(null);
+  const canWrite = userId && (canWriteText ?? (canProduce(workspace)))
+    && (!question.answered || ((canEditSavedText || (api && canProduce(workspace))) && workspace.answers?.some(a=>a.question_id===question.id))) && !continuation && canWriteStoryQuestion(current);
+  const photoEnabled=Boolean(userId && !continuation && !edit && !photo &&
+    (canAttachPhoto ?? (workspace.access?.paid && canProduce(workspace))) && canWriteStoryQuestion(current));
+  const adapter=useMemo(()=>photoEnabled ? new BookAnswerPhotoDraft({client,userId,projectId:workspace.project_id,
+    questionId:question.id}) : null,[client,userId,workspace.project_id,question.id,photoEnabled]);
+  const [photos,setPhotos]=useState([]),[photoState,setPhotoState]=useState('loading'),[picker,setPicker]=useState(false);
+  useBookHeaderGuard(() => {
+    if (lock.current || photoState==='saving') return 'busy';
+    if (parts.current.length || photos.length || photo) return 'unsaved';
+    return null;
+  });
+  useEffect(()=>{
+    if(!adapter)return;
+    let active=true;
+    adapter.list().then(rows=>{if(active){setPhotos(rows);setPhotoState('saved');}})
+      .catch(()=>{if(active)setPhotoState('failed');});
+    return ()=>{active=false;};
+  },[adapter]);
+  const changePhoto=async action=>{
+    setPhotoState('saving');
+    try {await action();setPhotos(await adapter.list());setPhotoState('saved');}
+    catch(e){setPhotoState('failed');throw e;}
+  };
+  const answerRpc=(name,args)=>{
+    if(adapter && photoState!=='saved') throw Error('写真の下書きを確認してください。');
+    const operation=sharedSaveOperations[name];
+    if (initialLock !== null && operation) {
+      return client.rpc('save_shared_book_answer_with_lock',{p:workspace.project_id,q:question.id,
+        photos:photos.map(row=>row.id),operation,
+        payload:initialLock ? {...args, explicit_answer_lock:true} : args,locked:initialLock});
+    }
+    if(!photos.length) return client.rpc(name,args);
+    if(!operation)throw Error('写真の保存先を確認してください。');
+    return client.rpc('finish_shared_question_photos',{p:workspace.project_id,q:question.id,
+      photos:photos.map(row=>row.id),operation,payload:args});
+  };
+  const service=createFamilyVoiceService(client,api,workspace.project_id,answerRpc);
+  const choosePhoto=adapter && (!question.answered || workspace.answers?.some(a=>a.question_id===question.id && a.id)) ? ()=>setPicker(true) : undefined;
+  const complete = async (answerId, {advance=false,written=false} = {}) => {
     savedAnswer.current = answerId;
     if (!live.current) return;
-    let navigated = false;
-    try { navigated = await onSaved?.(answerId); } catch { /* Refresh on home. */ }
+    const navigated = await onSaved?.(answerId,{advance});
     if (navigated || !live.current) return;
-    if (edit) onStories?.();
-    else setPhase('done');
+    releaseParts();setData(photoData());setPhotos([]);savedAnswer.current=null;
+    setEdit(initialEdit);
+    setWrittenReview(written);
+    if (initialEdit) onStories?.();
+    else setPhase('question');
   };
+  const completeVoice = answerId => complete(answerId,{advance:Boolean(voiceSaveLabel)});
   const releaseParts=()=>{parts.current.forEach(part=>{if(part.audioUrl?.startsWith('blob:'))URL.revokeObjectURL(part.audioUrl);});parts.current=[];};
   useEffect(()=>{live.current=true;return()=>{live.current=false;generation.current++;releaseParts();};},[]);
   useEffect(()=>{
@@ -43,7 +109,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
       const result=await service.process(parts.current,question.text,edit);
       if(!live.current || generation.current!==operation)return;
       const title=photo ? derivePhotoStoryTitle(result.transcriptReadable || result.transcript) : null;
-      setData(prev=>({...prev,...result,editedText:result.transcriptReadable,selectedStyle:'readable',transcriptionStatus:'done',
+      setData(prev=>({...prev,...result,editedText:result.transcript,selectedStyle:'readable',transcriptionStatus:'done',
         ...(photo ? {photoStoryTitle:title,photoStoryTitleSource:title==='この一枚のこと'?'fallback':'generated'} : {})}));
     } catch {
       if(live.current && generation.current===operation)setData(prev=>({...prev,transcriptionStatus:'error',polishStatus:'error'}));
@@ -62,26 +128,151 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     if(lock.current)return;lock.current=true;setError('');
     try {
       const answerId = savedAnswer.current || await service.save(parts.current,question.id,data,continuation,photo,edit);
-      await complete(answerId);
-    } catch(e) {if(live.current)setError(e.message);}
+      await completeVoice(answerId);
+    } catch(e) {
+      if(live.current)setError(savedAnswer.current
+        ? '語りは保存済みです。画面を移動できなかったため、もう一度お試しください。'
+        : e.message);
+    }
     finally {lock.current=false;}
   };
-  const skip=async()=>{
-    if(lock.current)return;lock.current=true;setError('');
-    try{await (onSkip || onNext)?.();}
-    catch{if(live.current)setError('次の問いへ進めませんでした。もう一度お試しください。');}
+  const next=async()=>{
+    if(lock.current)return;
+    lock.current=true;setError('');
+    try{await onNext?.();}catch{setError('次の問いを読み込めませんでした。もう一度お試しください。');}
     finally{lock.current=false;}
   };
-  return <div className="family-recording-flow fixed inset-0 text-white overflow-y-auto"><div className="max-w-[600px] mx-auto min-h-[100dvh] p-6 flex flex-col">
-    {error && <p role="alert" className="text-rose-200 text-sm py-3">{error}</p>}
-    <div className="flex-1 min-h-0">
-      {phase==='question' && <Scene1_MyPage question={current} progress={progress} userName={workspace.name}
-        onNext={()=>{if (!confirmVoiceStart || confirmVoiceStart()) setPhase('recording');}} onWrite={canWrite ? () => setPhase('writing') : undefined} onSkip={skip} onEndToday={()=>setPhase('end')}/>}
-      {phase==='writing' && canWrite && <FamilyWrittenAnswer client={client} userId={userId}
-        projectId={workspace.project_id} question={current} progress={progress}
-        onBack={()=>setPhase('question')} onSaved={complete}/>}
-      {phase==='recording' && <Scene_Recording question={current} progress={progress} userName={workspace.name} autoStart pairedQuestion onBack={()=>setPhase('question')} onComplete={recorded}/>}
-      {phase==='review' && <Scene3_5_VoiceCheck data={data}
+  const moveQuestion = destination => {
+    if (lock.current || photoState === 'saving') return;
+    if (parts.current.length && !window.confirm('未保存の録音があります。問いを移動しますか？')) return;
+    destination();
+  };
+  const rootQuestion = phase === 'question' && !continuation && !edit && !photo;
+  const navigation = rootQuestion && questionNavigation ? {
+    disabled: questionNavigation.disabled || photoState === 'saving',
+    onPrevious: questionNavigation.onPrevious && (()=>moveQuestion(questionNavigation.onPrevious)),
+    onNext: questionNavigation.onNext && (()=>moveQuestion(questionNavigation.onNext)),
+  } : null;
+  const closeRecording = () => setPhase('question');
+  const backFromQuestion = phase === 'writing' ? ()=>inlineBackRef.current?.()
+    : phase === 'recording' ? ()=>{
+      if (recordingBackRef.current) recordingBackRef.current(closeRecording);
+      else closeRecording();
+    } : onBack;
+  // Use only the answers returned for this operator by the workspace RPC.
+  const existing = !continuation && question.answered
+    ? workspace.answers?.filter(answer => answer.question_id === question.id && (!reviewAnswerId || answer.id===reviewAnswerId))
+    : null;
+  const savedMediaItems=useMemo(()=>(workspace.answers || [])
+    .filter(a=>a.question_id===question.id && (!reviewAnswerId || a.id===reviewAnswerId))
+    .flatMap(a=>a.media || []).filter(m=>['audio','photo'].includes(m.kind)),
+  [workspace.answers,question.id,reviewAnswerId]);
+  const [resolvedMedia,setResolvedMedia]=useState(null);
+  const [mediaAttempt,retryMedia]=useState(0);
+  const currentMedia=resolvedMedia?.items===savedMediaItems && resolvedMedia?.attempt===mediaAttempt
+    ? resolvedMedia : null;
+  const mediaLoading=Boolean(api && !savedMedia && savedMediaItems.length && !currentMedia);
+  useEffect(()=>{
+    if (!api || savedMedia || !savedMediaItems.length) return;
+    let active=true;
+    Promise.allSettled(savedMediaItems.map(async m=>({...m,url:await api.mediaUrl(m.kind,m.path)})))
+      .then(results=>{
+        if (!active) return;
+        const rows=results.flatMap(result=>result.status==='fulfilled' ? [result.value] : []);
+        setResolvedMedia({items:savedMediaItems,attempt:mediaAttempt,photos:rows.filter(m=>m.kind==='photo'),
+          audio:rows.filter(m=>m.kind==='audio'),error:rows.length!==savedMediaItems.length});
+      });
+    return ()=>{active=false;};
+  },[api,savedMedia,savedMediaItems,mediaAttempt]);
+  const savedAnswerId = existing?.length === 1 ? existing[0].id : null;
+  const savedReview = !continuation && question.answered ? {
+    answer: { id:savedAnswerId, transcript_edited: (existing || []).map(answer => answer.text).filter(Boolean).join('\n\n') },
+    photos: savedMedia?.photos || currentMedia?.photos || [], audio: savedMedia?.audio || currentMedia?.audio || [],
+    loading:phase==='question' && mediaLoading,
+    error:!savedMedia && currentMedia?.error,
+    unavailable: !existing?.length,
+  } : null;
+  const startWriting=async()=>{
+    if(question.answered){
+      const {data,error}=await client.rpc('book_story_text_edit_context',{p:workspace.project_id,target:existing[0].id});
+      if(error || !data){setError('保存済みの語りを読み込めませんでした。');return;}
+      setWritingBase(data);
+    }else setWritingBase(null);
+    setPhase('writing');
+  };
+  const startAppend=async()=>{
+    if(confirmVoiceStart && !confirmVoiceStart())return;
+    if(api){
+      const {data,error}=await client.rpc('family_voice_edit_context',{p:workspace.project_id,target:existing[0].id});
+      if(error || data?.questionId!==question.id || data.audioPaths.length>=5){setError('録音を追加できませんでした。');return;}
+      setEdit({...data,mode:'append'});
+    }
+    setPhase('recording');
+  };
+  const retryPhoto=()=>changePhoto(async()=>{
+    if (question.answered && existing?.[0]) {
+      const file=adapter.attachment?.file || adapter.pending?.file;
+      if (file) await adapter.attachToAnswer(file,existing[0].id,savedReview.photos.length);
+      await onRefresh?.();
+    } else if(adapter.pending) await adapter.add(adapter.pending.file,photos.length);
+  }).catch(()=>{});
+  const continueWithoutFailedPhoto=()=>{
+    adapter.pending=null;
+    adapter.attachment=null;
+    setPhotoState('saved');
+  };
+  const reviewPhotoProps={photos,onAddPhoto:choosePhoto,canCommitMedia:!adapter || photoState==='saved',
+    photoSaveState:photoState,onPhotoRetry:retryPhoto,beforeProceed:draftPrivacyControl,saveLabel:voiceSaveLabel};
+  const photoPicker=picker && createPortal(<PhotoCorrectionFlow open lightMode awaitCompletion onSkipFailedPhoto={continueWithoutFailedPhoto}
+    onClose={()=>setPicker(false)} onComplete={file=>changePhoto(async()=>{
+      if(!question.answered) return adapter.add(file,photos.length);
+      await adapter.attachToAnswer(file,existing[0].id,savedReview.photos.length);
+      await onRefresh?.();
+    })}/>,document.body);
+  const recorder=phase==='recording' && (renderVoice ? renderVoice({
+    onBack:closeRecording,onSaved:completeVoice,answerRpc,reviewPhotoProps,controlsOnly:Boolean(savedReview),
+    registerExitGuard:guard=>{recordingBackRef.current=guard;},
+  }) : <Scene_Recording question={current} progress={progress} userName={workspace.name} controlsOnly={Boolean(savedReview)}
+      pairedQuestion onBack={closeRecording} registerExitGuard={guard=>{recordingBackRef.current=guard;}} onComplete={recorded}/>);
+  const afterAnswer = phase === 'done' || phase === 'end';
+  return <BookQuestionFlow.Provider value={true}><div className="family-recording-flow fixed inset-0 text-white overflow-y-auto"><div className={`max-w-[600px] mx-auto min-h-[100dvh] pb-6 flex flex-col${afterAnswer ? ' pt-6' : ''}`}>
+    {error && <p role="alert" className="answer-flow-column text-rose-200 text-sm py-3">{error}</p>}
+    {adapter && photoState==='failed' && !picker && <div className="answer-flow-column"><div className="answer-photo-recovery" role="alert">
+      <p>写真の保存状態を確認できませんでした。</p>
+      <button type="button" onClick={retryPhoto}>写真を再試行する</button>
+      <button type="button" onClick={continueWithoutFailedPhoto}>未確認の写真を含めずに続ける</button>
+    </div></div>}
+    <div className={`flex-1 min-h-0${afterAnswer ? ' px-6' : ''}`}>
+      {(phase==='question' || phase==='writing' || (phase==='recording' && savedReview)) && <Scene1_MyPage question={current} progress={progress} userName={workspace.name} onBack={backFromQuestion} questionNavigation={navigation}
+        lightMode onPhoto={choosePhoto} photos={photos} photoSaveState={photoState}
+        photoDisabled={photoState!=='saved' || photos.length>=3}
+        onPhotoRetry={retryPhoto}
+        onPhotoRemove={row=>changePhoto(()=>adapter.remove(row.id)).catch(()=>{})}
+        beforePhotoFinish={draftPrivacyControl}
+        writtenReview={writtenReview}
+        savedPrivacyControl={savedAnswerId ? onSavingChange => <SavedAnswerPrivacyControl key={savedAnswerId}
+          client={client} projectId={workspace.project_id} answerId={savedAnswerId} onChanged={onRefresh}
+          onSavingChange={onSavingChange}/> : undefined}
+        onPhotoFinish={async()=>{
+          if(lock.current)return;
+          if(sessionStorage.getItem(`tateyoko:family-written-answer:${userId}:${workspace.project_id}:${question.id}`)){
+            setPhase('writing');return;
+          }
+          lock.current=true;
+          try{const r=await answerRpc('photo',{});if(r.error)throw r.error;await complete(r.data);}
+          catch{setError('写真の回答を確定できませんでした。');}finally{lock.current=false;}
+        }}
+        onSavedMediaRetry={()=>retryMedia(attempt=>attempt+1)} editingSaved={phase==="writing"} savedAnswer={savedReview || (phase==="writing" ? {audio:[],photos} : null)} savedFinishLabel={savedFinishLabel} onSavedAnswerNext={next} recordingControls={recorder} onAppendVoice={existing?.length && (renderVoice || canProduce(workspace)) ? startAppend : undefined}
+        onNext={()=>{if (!confirmVoiceStart || confirmVoiceStart()) setPhase('recording');}} onWrite={canWrite ? startWriting : undefined} onEndToday={()=>setPhase('end')}/>}
+      {phase==='writing' && canWrite && <WrittenAnswerEditor inline inlineBackRef={inlineBackRef} lightMode client={client} userId={userId}
+        projectId={workspace.project_id} question={current} answer={writingBase} progressLabel={`${progress.currentIndex+1} / ${progress.total}`}
+        photos={photos} photoSaveState={photoState} onPhoto={choosePhoto} onPhotoRetry={retryPhoto}
+        sharedPersistence={{save:text=>writingBase ? client.rpc('family_edit_story',{p:workspace.project_id,answer_id:writingBase.id,style:'readable',body:text,expected:{style:writingBase.selected_style,body:writingBase.transcript_edited}}).then(result=>({...result,data:result.error?null:writingBase.id})) : answerRpc('save_supported_story_text',{input_book_project_id:workspace.project_id,
+          input_user_question_id:question.id,input_text:text}),refresh:async()=>{await onRefresh?.();setPhase('question');}}}
+        onClose={()=>setPhase('question')} onSaved={answerId=>complete(answerId,{written:true})}/>}
+      {!savedReview && recorder}
+      {phase==='review' && <Scene3_5_VoiceCheck questionView={{question:current,userName:workspace.name,storyProgress:progress,onBack:()=>setPhase('recording')}}
+        existingAudio={edit?.mode==='append' ? savedReview?.audio : undefined} polishText={text=>polishBookText(client,workspace.project_id,current,text,true)} light {...reviewPhotoProps} data={data}
         onRetry={()=>{if(lock.current)return;releaseParts();setData(photoData());setPhase('recording');}}
         onAddMore={()=>{if(!lock.current && parts.current.length<5)setPhase('recording');}}
         onRetryTranscription={process}
@@ -89,8 +280,10 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
         onUpdateText={(style,text)=>setData(prev=>({...prev,selectedStyle:style,editedText:text,
           [({clean:'transcriptClean',readable:'transcriptReadable',essay:'transcriptEssay'})[style]]:text}))}
         onProceed={save}/>}
-      {phase==='done' && <Scene6_Completion onTalkMore={onNext} onHome={onBack} onEndToday={()=>setPhase('end')}/>}
+      {phase==='done' && <button onClick={()=>setPhase('question')}>← 戻る</button>}
+      {phase==='done' && <Scene6_Completion onTalkMore={next} onHome={onBack} onEndToday={()=>setPhase('end')}/>}
       {phase==='end' && <Scene_EndToday hasSavedAnswer={Boolean(savedAnswer.current)} onResume={()=>setPhase('question')} onOpenStoryPages={onStories || onBack}/>}
     </div>
-  </div></div>;
+    {photoPicker}
+  </div></div></BookQuestionFlow.Provider>;
 }
