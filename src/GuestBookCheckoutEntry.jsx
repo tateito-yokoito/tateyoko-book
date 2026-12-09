@@ -16,7 +16,8 @@ export default function GuestBookCheckoutEntry() {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'issue_hp_offer', edition }),
+        body: JSON.stringify({ action: 'issue_hp_offer', edition,
+          versionedConditionsTest: window.location.origin === 'https://tateyoko-book-purchase-contracts.vercel.app' }),
       });
       const data = await response.json();
       if (!response.ok || !/^\/\?individual_application=1#offer=[a-f0-9]{64}$/.test(data.applicationPath))

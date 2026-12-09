@@ -37,7 +37,8 @@ Deno.serve(async (request) => {
       { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const remoteAddress = request.headers.get("cf-connecting-ip") || "unknown";
     const fingerprint = hex(new Uint8Array(await crypto.subtle.sign("HMAC", hashKey, encoder.encode(remoteAddress))));
-    const versioned = Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
+    const versioned = body.versionedConditionsTest === true
+      || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
     const { error } = await client.rpc(versioned ? "issue_versioned_test_hp_book_offer" : "issue_test_hp_book_offer", {
       input_offer_hash: tokenHash,
       input_fingerprint: fingerprint,
