@@ -71,11 +71,11 @@ test('mixed timeline attachments and a new event keep the same IDs on retry', as
   birthFact.id = await saveFamilyPlaceFact(client, publicDemoUser.id, person, birthFact);
   assert.equal(birthFact.id,factId);
   assert.equal((await client.from('family_person_profile_facts').select().eq('person_id',person.id)).data.length,1);
-  const file = new File(['fictional-photo'],'birth.png',{ type:'image/png' });
+  const file = new File([Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),'fictional-photo'],'birth.png',{ type:'image/png' });
   const draft = { id:crypto.randomUUID(), file, caption:'母子手帳の出生記録' };
   const saved = await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact, draft);
   await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact, draft);
-  const clip = new File(['fictional-video'],'birth.webm',{ type:'video/webm' });
+  const clip = new File([Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3),'fictional-video'],'birth.webm',{ type:'video/webm' });
   const video = await saveFamilyTimelinePhoto(client, publicDemoUser.id, person, birthFact,
     {id:crypto.randomUUID(),file:clip,caption:'動画'});
   assert.equal(video.asset_type,'video');
@@ -124,7 +124,7 @@ test('public demo uses the production person and relation operations with local 
     body:'小さな町で育ちました。',transcript_raw:'',transcript_readable:'',transcript_essay:'',
   });
   assert.equal((await familyPlaceStories(client,'self'))[0].body,'小さな町で育ちました。');
-  const photo = new File(['fictional-photo'],'demo.jpg',{type:'image/jpeg'});
+  const photo = new File([Uint8Array.of(0xff, 0xd8, 0xff),'fictional-photo'],'demo.jpg',{type:'image/jpeg'});
   await addFamilyPlaceMedia(client,'demo-user',saved.id,photo,'photo');
   const media = await familyPlaceMedia(client,saved.id);
   assert.equal(media.length,1);
@@ -183,7 +183,7 @@ test('a new relative can be saved with a portrait before any name or dates', asy
   assert.ok((await familyPlaceRelations(client,'demo-family')).some(row =>
     row.person_a_id === 'self' && row.person_b_id === id && row.relation_type === 'parent_child'));
 
-  const photo = new File(['synthetic portrait'],'portrait.png',{ type:'image/png' });
+  const photo = new File([Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),'synthetic portrait'],'portrait.png',{ type:'image/png' });
   const path = await uploadFamilyPlacePortrait(client,publicDemoUser.id,id,photo);
   await updateFamilyPlacePerson(client,id,null,path);
   const partial = { ...draft, given_name_kana:'はる', birth_month:4, birth_day:28, notes:'人物紹介' };
@@ -191,7 +191,7 @@ test('a new relative can be saved with a portrait before any name or dates', asy
   const person = await reload();
   assert.deepEqual(personNameParts(person),draft);
   assert.equal(person.portrait_storage_path,path);
-  assert.equal(await (await downloadFamilyPlacePortrait(client,path)).text(),'synthetic portrait');
+  assert.equal(await (await downloadFamilyPlacePortrait(client,path)).text(),await photo.text());
   assert.deepEqual([person.birth_year,person.birth_month,person.birth_day],[null,4,28]);
   assert.equal(person.given_name_kana,'はる');
   assert.equal(person.notes,'人物紹介');

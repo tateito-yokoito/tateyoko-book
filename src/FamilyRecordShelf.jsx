@@ -1,3 +1,4 @@
+import { familyStorageFullMessage } from './lib/familyStorage.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Crop, ImagePlus, LockKeyhole } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
@@ -277,7 +278,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           setDraft(current=>({ ...current, sharing:{scope:latest.scope,groupIds:latest.groupIds,individual:false} }));
         }
         setError('登録元の共有範囲が変わりました。表示された範囲を確認して、もう一度保存してください。');
-      } else setError('記録を保存できませんでした。選んだ内容はこの画面に残っています。もう一度お試しください。');
+      } else setError(cause.message === familyStorageFullMessage ? familyStorageFullMessage
+        : '記録を保存できませんでした。選んだ内容はこの画面に残っています。もう一度お試しください。');
     }
     finally { setSaving(false); }
   };

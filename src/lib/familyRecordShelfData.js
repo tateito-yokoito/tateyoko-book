@@ -1,3 +1,5 @@
+import { uploadFamilyMedia } from './familyStorage.js';
+
 const table = 'family_record_assets';
 const bucket = 'family-record-media';
 const shelfFields = 'id,asset_type,adjustment_id,timeline_person_id,title,caption,event_year,event_month,event_day,created_at,family_record_people(person_id)';
@@ -7,11 +9,6 @@ const adjustmentPath = (id, adjustmentId) => id + '/adjusted-' + adjustmentId;
 export function createFamilyRecordShelfStore(client, userId, familyId, personId, contextual = false) {
   const storage = client.storage.from(bucket);
   const path = name => userId + '/' + name;
-
-  async function upload(name, file) {
-    const { error } = await storage.upload(path(name), file, { contentType:file.type, cacheControl:'0' });
-    if (error && String(error.statusCode) !== '409' && error.error !== 'Duplicate') throw error;
-  }
 
   async function download(name) {
     const { data, error } = await storage.download(path(name));
@@ -28,7 +25,13 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
 
   return {
     contextual,
-    remove:contextual ? assetId=>rpc('remove_authored_family_record',{input_asset:assetId}) : undefined,
+    remove:contextual ? async assetId => {
+      await rpc('remove_authored_family_record',{input_asset:assetId});
+      // Referenced files stay available for their existing destinations.
+      await client.functions.invoke('family-storage-maintenance',{
+        body:{ action:'discard-record', assetId },
+      }).catch(() => {});
+    } : undefined,
     async settings() {
       const value = await rpc('family_person_record_sharing_settings',{input_person:personId});
       if (!value) throw new Error('共有範囲を確認できません');
@@ -120,12 +123,12 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
             { onConflict:'id', ignoreDuplicates:true },
           );
           if (error) throw error;
-          await upload(originalPath(record.id),record.file);
+          await uploadFamilyMedia(client, bucket, path(originalPath(record.id)), record.file);
         }
         let adjustmentId = record.adjustmentId || null;
         if (record.adjustedFile) {
           adjustmentId = crypto.randomUUID();
-          await upload(adjustmentPath(record.id,adjustmentId),record.adjustedFile);
+          await uploadFamilyMedia(client, bucket, path(adjustmentPath(record.id,adjustmentId)), record.adjustedFile);
         }
         updates.push({
           id:record.id, title:record.title || '', caption:record.memo || '', adjustment_id:adjustmentId,

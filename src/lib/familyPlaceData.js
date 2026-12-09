@@ -1,3 +1,4 @@
+import { uploadFamilyMedia } from './familyStorage.js';
 // Free family-place records are person-centred. They never create or update a
 // BOOK project, answer, purchase, or question-progress row.
 export async function ensureFamilyPlace(client, user, label) {
@@ -204,13 +205,11 @@ export async function saveFamilyPlaceSharedParents(client, familyId, childId, pa
 
 export async function uploadFamilyPlacePortrait(client, userId, personId, file) {
   const extension = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp' }[file?.type];
-  if (!extension || !file.size || file.size > 5_000_000) {
-    throw new Error('5MB以下のJPEG・PNG・WebP画像を選んでください');
+  if (!extension || !file.size || file.size > 20_000_000) {
+    throw new Error('20MB以下のJPEG・PNG・WebP画像を選んでください');
   }
   const path = `${userId}/${personId}/${crypto.randomUUID()}.${extension}`;
-  const { error } = await client.storage.from('family-person-portraits')
-    .upload(path, file, { contentType:file.type, upsert: false, cacheControl: '0' });
-  if (error) throw error;
+  await uploadFamilyMedia(client, 'family-person-portraits', path, file);
   return path;
 }
 
@@ -514,12 +513,11 @@ export async function familyPlaceDelegatedAnswerMedia(client,answerId) {
 export async function addFamilyRingPhoto(client, userId, story, personId, file) {
   const mime = file.type.split(';')[0];
   const ext = ({ 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp' })[mime];
-  if (!ext || !file.size || file.size > 25 * 1024 * 1024)
-    throw new Error('JPEG・PNG・WebPの写真を25MB以内で選んでください。');
+  if (!ext || !file.size || file.size > 30_000_000)
+    throw new Error('JPEG・PNG・WebPの写真を30MB以内で選んでください。');
   const path = `${userId}/${story.id}/${crypto.randomUUID()}.${ext}`;
   const bucket = client.storage.from('family-ring-media');
-  const uploaded = await bucket.upload(path,file,{ contentType:mime,upsert: false, cacheControl: '0' });
-  if (uploaded.error) throw uploaded.error;
+  await uploadFamilyMedia(client, 'family-ring-media', path, file);
   const { error } = await client.from('family_ring_story_media').insert({
     answer_id:story.id, person_id:personId, storage_path:path, uploaded_by:userId,
   });
@@ -663,10 +661,7 @@ export async function addFamilyPlaceMedia(client, userId, storyId, file, kind, d
     : (file.type.includes('webm') ? 'webm' : 'mp4');
   const path = `${userId}/${storyId}/${crypto.randomUUID()}.${ext}`;
   const bucket = kind === 'photo' ? 'photos' : 'audio';
-  const uploaded = await client.storage.from(bucket).upload(path, file, {
-    contentType: file.type, upsert: false, cacheControl: '0',
-  });
-  if (uploaded.error) throw uploaded.error;
+  await uploadFamilyMedia(client, bucket, path, file);
   const { data, error } = await client.from('family_free_story_media').insert({
     story_id: storyId, asset_type: kind, storage_bucket: bucket, storage_path: path,
     uploaded_by: userId, duration_seconds: durationSeconds,
