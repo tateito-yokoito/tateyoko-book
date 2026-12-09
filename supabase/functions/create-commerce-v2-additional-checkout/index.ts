@@ -4,10 +4,11 @@ import {
   commerceMode, requireCheckoutEnabled, requireStripeEnvironment, stripeRequest,
 } from "../_shared/experience-commerce.ts";
 import { requireCommerceV2CheckoutEnabled } from "../_shared/commerce-v2-checkout-gate.ts";
+import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
 import { kickBookProduction } from "../_shared/book-production.ts";
 import {
   assertStripePriceMatchesLine, calculateCommerceV2AdditionalCopyQuote,
-  calculateCommerceV2CompletionQuote,
+  calculateCommerceV2CompletionQuote, calculateInterviewAddonQuote,
   checkoutSessionDisposition,
 } from "../_shared/commerce-v2.ts";
 
@@ -104,12 +105,20 @@ serve(async (request) => {
       if (releaseError) throw releaseError;
       return json({ success: true, released: true });
     }
-    const standardCount = Number(body.standardExtraCount);
-    const premiumCount = Number(body.premiumExtraCount);
+    const interviewAddon = ["interview_quote", "interview_checkout"].includes(body.action);
+    const interviewPreviewOrigin = "https://tateyoko-book-purchase-contracts.vercel.app";
+    const testInterview = url === "https://zpswxefgfabzvxdbtyvq.supabase.co"
+      && request.headers.get("Origin") === interviewPreviewOrigin;
+    if (interviewAddon && !testInterview
+      && Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") !== purchaseConditions.version) {
+      return json({ success: false, error: "聞き取り制作サポートの追加受付を準備しています" }, 503);
+    }
+    const standardCount = Number(body.standardExtraCount ?? (interviewAddon ? 0 : NaN));
+    const premiumCount = Number(body.premiumExtraCount ?? (interviewAddon ? 0 : NaN));
     const initialCompletion = ["completion_quote", "completion_checkout"].includes(body.action);
     if (!uuid.test(projectId) || !Number.isInteger(standardCount) || !Number.isInteger(premiumCount)
       || standardCount < 0 || premiumCount < 0 || standardCount > 30 || premiumCount > 30
-      || (!initialCompletion && standardCount + premiumCount === 0)
+      || (!initialCompletion && !interviewAddon && standardCount + premiumCount === 0)
       || body.discountCode || body.includeGiftPackage) {
       return json({ success: false, error: "追加冊子の選択を確認してください" }, 400);
     }
@@ -118,16 +127,21 @@ serve(async (request) => {
       input_standard_count: standardCount,
       input_premium_count: premiumCount,
     };
-    const { data: quote, error: quoteError } = initialCompletion
+    const { data: quote, error: quoteError } = interviewAddon
+      ? await admin.rpc("get_book_interview_addon_quote", { input_project: projectId, input_actor: auth.user.id })
+      : initialCompletion
       ? await admin.rpc("get_commerce_v2_completion_quote", { ...args, input_actor_id: auth.user.id })
       : await admin.rpc("get_commerce_v2_additional_quote", { ...args, input_purchaser_user_id: auth.user.id });
     if (quoteError) throw quoteError;
+    if (interviewAddon && (body.action === "interview_quote" || quote.status !== "available")) {
+      return json({ success: true, quote, purchaseConditions });
+    }
     const codes = quote.lines.map((line: { product_code: string }) => line.product_code);
     const { data: catalog, error: catalogError } = codes.length ? await admin.from("commerce_products")
       .select("product_code,amount_jpy,currency,tax_included,is_active,stripe_price_id,stripe_product_id,stripe_mode")
       .in("product_code", codes) : { data: [], error: null };
     if (catalogError) throw catalogError;
-    const calculated = initialCompletion
+    const calculated = interviewAddon ? calculateInterviewAddonQuote(catalog || []) : initialCompletion
       ? calculateCommerceV2CompletionQuote(standardCount, premiumCount, catalog || [])
       : calculateCommerceV2AdditionalCopyQuote(standardCount, premiumCount, catalog || []);
     if (calculated.totalJpy !== quote.amount_total || calculated.subtotalJpy !== quote.amount_subtotal
@@ -140,14 +154,21 @@ serve(async (request) => {
       throw new Error("見積の整合性を確認できません");
     }
     if (["quote", "completion_quote"].includes(body.action)) return json({ success: true, quote });
-    if (!["checkout", "completion_checkout"].includes(body.action)) return json({ success: false, error: "操作が正しくありません" }, 400);
+    if (!["checkout", "completion_checkout", "interview_checkout"].includes(body.action)) return json({ success: false, error: "操作が正しくありません" }, 400);
+    if (interviewAddon && body.acceptedPurchaseConditionsVersion !== purchaseConditions.version) {
+      return json({ success: false, error: "購入条件を確認し、同意してからお進みください" }, 409);
+    }
     const requestKey = String(body.requestKey || "");
-    if (!uuid.test(requestKey)) return json({ success: false, error: "再試行キーが正しくありません" }, 400);
+    if (!interviewAddon && !uuid.test(requestKey)) return json({ success: false, error: "再試行キーが正しくありません" }, 400);
     if (JSON.stringify(body.expectedQuote) !== JSON.stringify(quote)) {
       return json({ success: false, error: "お申し込み内容・金額が変更されました。再確認してください" }, 409);
     }
     const shippingAddress = body.shippingAddress;
-    const { data: created, error: createError } = initialCompletion
+    const { data: created, error: createError } = interviewAddon
+      ? await admin.rpc("create_book_interview_addon_order", {
+        input_project: projectId, input_actor: auth.user.id, input_quote: quote, input_conditions: purchaseConditions,
+      })
+      : initialCompletion
       ? await admin.rpc("create_commerce_v2_completion_order", {
         ...args, input_actor_id: auth.user.id, input_request_key: requestKey,
         input_expected_quote: quote, input_shipping_address: shippingAddress,
@@ -158,7 +179,7 @@ serve(async (request) => {
         input_expected_quote: quote, input_shipping_address: shippingAddress,
       });
     if (createError) throw createError;
-    const order = created?.order;
+    const order = interviewAddon ? created : created?.order;
     if (!order || order.purchaser_user_id !== auth.user.id
       || order.book_project_id !== projectId || order.includes_base_book
       || order.quote_snapshot_v2?.amount_total !== quote.amount_total
@@ -168,7 +189,8 @@ serve(async (request) => {
     if (order.status !== "checkout_pending") {
       return json({ success: false, error: "この注文は既に終了しています。注文履歴を確認してください" }, 409);
     }
-    const { error: prepareError } = await admin.rpc("prepare_book_order_work", { input_order_id: order.id });
+    const { error: prepareError } = interviewAddon ? { error: null }
+      : await admin.rpc("prepare_book_order_work", { input_order_id: order.id });
     if (prepareError) {
       if (initialCompletion && !order.stripe_checkout_session_id)
         await admin.rpc("expire_commerce_order", { input_order_id: order.id });
@@ -205,8 +227,16 @@ serve(async (request) => {
     if (ownerError) throw ownerError;
     const supported = projectOwner.owner_user_id !== auth.user.id;
     const returnFamilyId = !initialCompletion && body.returnToFamilyApp === true ? projectOwner.family_id : undefined;
-    form.set("success_url", returnUrl("success", projectId, supported, returnFamilyId));
-    form.set("cancel_url", returnUrl("cancelled", projectId, supported, returnFamilyId));
+    if (interviewAddon) {
+      const destination = new URL("/", testInterview ? interviewPreviewOrigin : Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/");
+      destination.searchParams.set("interview_addon_project", projectId);
+      form.set("cancel_url", destination.toString());
+      destination.searchParams.set("session_id", "{CHECKOUT_SESSION_ID}");
+      form.set("success_url", destination.toString().replace(/%7BCHECKOUT_SESSION_ID%7D/g, "{CHECKOUT_SESSION_ID}"));
+    } else {
+      form.set("success_url", returnUrl("success", projectId, supported, returnFamilyId));
+      form.set("cancel_url", returnUrl("cancelled", projectId, supported, returnFamilyId));
+    }
     if (auth.user.email?.trim()) form.set("customer_email", auth.user.email.trim());
     form.set("expires_at", String(Math.floor(Date.now() / 1000) + 60 * 60));
     form.set("client_reference_id", order.id);

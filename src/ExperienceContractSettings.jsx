@@ -1,3 +1,4 @@
+import { interviewAddonHref } from './BookInterviewAddon.jsx';
 import React,{useEffect,useState} from 'react';
 
 export default function ExperienceContractSettings({client,onBack}) {
@@ -39,6 +40,8 @@ export default function ExperienceContractSettings({client,onBack}) {
    {c.refund_status && <p>{states[c.refund_status]}</p>}
    {c.refund_status==='failed' ? <p>返金状況を運営が確認するため、記録を保持しています。新しい制作は停止中です。</p> : c.export_available_until && <p>記録の取得期限：{date(c.export_available_until)}</p>}
    {c.guarantee_days>0 && c.can_request_refund && <button disabled={busy} className="block py-3 underline" onClick={()=>refund(c)}>{c.refund_status?'返金状況を再確認':'返金を申請する'}</button>}
+   {c.is_owner && !c.book_confirmed && !c.interview_support && interviewAddonHref(c.book_project_id) &&
+     <a className="block py-3 underline" href={interviewAddonHref(c.book_project_id)}>聞き取り制作サポートを追加する</a>}
    {c.is_owner && <button disabled={busy} className="block py-3 underline" onClick={()=>getData(c)}>わたしのデータを保存する</button>}
   </section>)}
   {exported && <section className="space-y-3 my-6"><h2>保存するデータ</h2><button className="py-3 underline" onClick={saveText}>文章・記録を保存（JSON）</button>

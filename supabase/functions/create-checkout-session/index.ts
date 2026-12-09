@@ -5,6 +5,8 @@ import {requireFamilyRelease} from '../_shared/family-release.ts';
 import { requireStripeEnvironment, commerceMode, requireCheckoutEnabled, requireEventMode, finalizeExperienceCheckout } from "../_shared/experience-commerce.ts";
 import { assertLegacyCheckoutAllowedForProject } from "../_shared/commerce-v2.ts";
 
+import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -227,6 +229,12 @@ serve(async request => {
       : body.orderType === "family_trial_package"
         ? "family_trial_package"
         : "self";
+    const versionedSales = Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version
+      || (supabaseUrl === "https://zpswxefgfabzvxdbtyvq.supabase.co"
+        && request.headers.get("Origin") === "https://tateyoko-book-purchase-contracts.vercel.app");
+    if (versionedSales && orderType === "gift") {
+      return json({ success: false, error: "新しい購入画面から商品と購入条件をご確認ください。" }, 409);
+    }
     const familyInvitationId = String(body.familyInvitationId || "").trim();
     let discountCode = String(body.discountCode || "").trim();
     const standardExtraCopyCount = orderType === "self"
@@ -350,6 +358,11 @@ serve(async request => {
       if(managedFamily)await requireFamilyRelease(admin,projectId,authData.user.id);
       if (result.error || !project || (!managedFamily && project.owner_user_id !== authData.user.id)) {
         return json({ success: false, error: "この物語の購入手続きを開始できません" }, 403);
+      }
+      // Existing Stripe sessions continue through the payment confirmation
+      // endpoint. Stale screens cannot create new base orders under old terms.
+      if (versionedSales && !["paid", "gifted", "legacy"].includes(project.access_status)) {
+        return json({ success: false, error: "新しい購入画面から商品と購入条件をご確認ください。" }, 409);
       }
       try {
         assertLegacyCheckoutAllowedForProject(project);

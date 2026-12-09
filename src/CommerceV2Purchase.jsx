@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
+import { checkoutErrorMessage } from './lib/checkoutErrorMessage.js';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import { dictionaryNameReading, kanaFieldForName, knownFamilyReading, normalizeKanaReading } from './lib/nameReading.js';
@@ -13,17 +14,6 @@ function newRequestKey() {
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-async function checkoutErrorMessage(invokeError, data, fallback) {
-  if (data?.error) return data.error;
-  const response = invokeError?.context;
-  if (typeof response?.json === 'function') {
-    const details = await (typeof response.clone === 'function' ? response.clone() : response)
-      .json().catch(() => null);
-    if (details?.error) return details.error;
-  }
-  return fallback;
 }
 
 export default function CommerceV2Purchase({ client, projectId, initialOrderType = 'self', familyInvitation = null, onTryFree,
