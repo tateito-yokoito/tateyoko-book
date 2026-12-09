@@ -108,3 +108,7 @@ verify_jwt = false
 # The TEST-only source snapshot serves guest receipts and verifies staff actions in the handler.
 [functions.individual-application]
 verify_jwt = false
+
+# TEST Stripe checkout requires an accepted application receipt capability.
+[functions.individual-application-candidate-checkout]
+verify_jwt = false

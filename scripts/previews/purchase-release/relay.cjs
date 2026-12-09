@@ -36,7 +36,10 @@ module.exports = async (req, res) => {
   if (payload.length > 16000) return fail(413, '入力が長すぎます。');
   try {
     const authorization = req.headers.authorization;
-    const response = await fetch(testUrl + '/functions/v1/' + endpoint, {
+    const upstream = endpoint === 'individual-application' && body.action === 'checkout'
+      ? 'individual-application-candidate-checkout'
+      : endpoint;
+    const response = await fetch(testUrl + '/functions/v1/' + upstream, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(15000),

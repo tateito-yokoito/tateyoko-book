@@ -229,7 +229,8 @@ async function refreshCardPayment(admin: Admin, row: Row, key: string) {
   return { row, checkout };
 }
 
-async function openCheckout(admin: Admin, row: Row, key: string, secret: string): Promise<Response> {
+async function openCheckout(admin: Admin, row: Row, key: string, secret: string,
+  returnOrigin: string): Promise<Response> {
   if (row.payment_method !== "card") return json({ error: "この申込みのお支払い方法は銀行振込です。" }, 409);
   const refreshed = await refreshCardPayment(admin, row, key);
   row = refreshed.row;
@@ -251,9 +252,10 @@ async function openCheckout(admin: Admin, row: Row, key: string, secret: string)
     return json({ error: "過去の決済状況を確認するため、運営にお問い合わせください。" }, 409);
   }
   // Keep the Stripe request identical when the initial and resent receipt links are both used.
-  const returnUrl = customerUrl("receipt", await signedReceiptToken(row.id, secret));
+  const returnUrl = new URL("/?individual_application=1", returnOrigin);
+  returnUrl.hash = "receipt=" + await signedReceiptToken(row.id, secret);
   const form = new URLSearchParams({
-    mode: "payment", "payment_method_types[0]": "card", success_url: returnUrl, cancel_url: returnUrl,
+    mode: "payment", "payment_method_types[0]": "card", success_url: returnUrl.href, cancel_url: returnUrl.href,
     "metadata[individual_application_id]": row.id, client_reference_id: row.id,
   });
   row.snapshot.offer.items.forEach(({ amount, label }: { amount: number; label: string }, index: number) => {
@@ -410,7 +412,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
   return json({ receipt: receipt(row) });
 }
 
-Deno.serve(async request => {
+export async function handleIndividualApplication(request: Request, checkoutReturnOrigin = app) {
   if (projectUrl !== testProject) return new Response(null, { status: 404 });
   if (request.method === "OPTIONS") return new Response(null, { headers });
   if (request.method !== "POST") return json({ error: "POST required" }, 405);
@@ -424,6 +426,8 @@ Deno.serve(async request => {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return json({ error: "申込み情報をご確認ください。" }, 400);
     const { action, token, receiptToken } = body;
+    if (checkoutReturnOrigin !== app && action !== "checkout")
+      return json({ error: "このTEST経路は利用できません。" }, 404);
 
     if (["list", "issue", "confirm_bank", "status", "retry_mail", "resend_customer_mail", "payment_notice"].includes(action)) {
       return await ownerAction(admin, request, body, key);
@@ -441,7 +445,7 @@ Deno.serve(async request => {
     if (receiptAction) {
       if (!row.accepted_at) return json({ error: "申込みリンクをご確認ください。" }, 404);
       const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") || "";
-      if (action === "checkout") return await openCheckout(admin, row, stripeKey, key);
+      if (action === "checkout") return await openCheckout(admin, row, stripeKey, key, checkoutReturnOrigin);
       const current = row.payment_method === "card" && row.stripe_session_id && !row.paid_at
         ? (await refreshCardPayment(admin, row, stripeKey)).row : row;
       return json({ receipt: receipt(current) });
@@ -502,4 +506,6 @@ Deno.serve(async request => {
   } catch {
     return json({ error: "処理できませんでした。時間をおいて再度お試しください。" }, 503);
   }
-});
+}
+
+if (import.meta.main) Deno.serve(handleIndividualApplication);
