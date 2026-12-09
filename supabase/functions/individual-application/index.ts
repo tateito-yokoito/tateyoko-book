@@ -370,7 +370,12 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     }
     const token = await signedReceiptToken(row.id, secret);
     const sent = await sendReceipts(admin, row, token, body.requestKey, origin);
-    return sent ? json({ sent }) : json({ error: "承諾メールの再送を確認できませんでした。もう一度お試しください。" }, 503);
+    if (!sent) return json({ error: "承諾メールの再送を確認できませんでした。もう一度お試しください。" }, 503);
+    // The candidate sends to the TEST mailbox. A verified owner may open the
+    // exact reissued link for a synthetic application without sharing a mailbox.
+    const testReceiptUrl = origin !== app && /@example\.(invalid|test)$/i.test(row.applicant?.email ?? "")
+      ? customerUrl("receipt", token, origin) : undefined;
+    return json({ sent, testReceiptUrl });
   }
   if (body.action === "retry_mail") {
     if (typeof body.receiptToken !== "string" || !tokenPattern.test(body.receiptToken) ||

@@ -141,6 +141,7 @@ function ApplicationDetail({ id, request, client, onBack }) {
   const [reference, setReference] = useState('');
   const [delivered, setDelivered] = useState(false);
   const [documents, setDocuments] = useState(null);
+  const [testReceiptUrl, setTestReceiptUrl] = useState('');
   const resendKey = useRef(null);
 
   useEffect(() => {
@@ -158,7 +159,10 @@ function ApplicationDetail({ id, request, client, onBack }) {
       const result = await request(action, { id, ...data });
       if (action === 'payment_notice') setDocuments(result);
       else {
-        if (action === 'resend_customer_mail') resendKey.current = null;
+        if (action === 'resend_customer_mail') {
+          resendKey.current = null;
+          setTestReceiptUrl(result.testReceiptUrl || '');
+        }
         setDetail(action === 'status' ? result : await request('status', { id }));
       }
       if (message) setNotice(message);
@@ -245,6 +249,7 @@ function ApplicationDetail({ id, request, client, onBack }) {
             resendKey.current ??= crypto.randomUUID();
             run('resend_customer_mail', { requestKey:resendKey.current }, '承諾メールを再送しました。');
           }}>承諾メールを再送する</button>
+          {testReceiptUrl && <a className="block text-sm underline" href={testReceiptUrl}>再送したTEST控えを開く</a>}
         </div>
         {isBank && !receipt.paidAt && <form className="grid gap-3 border-t border-slate-100 pt-4" onSubmit={event => {
           event.preventDefault();

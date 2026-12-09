@@ -22,8 +22,8 @@ function json(value: Record<string, unknown>, status = 200) {
     status, headers: { ...cors, "Content-Type": "application/json" },
   });
 }
-function returnUrl(parameters: Record<string, string>) {
-  const url = new URL(Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/");
+function returnUrl(parameters: Record<string, string>, appUrl: string) {
+  const url = new URL(appUrl);
   url.search = "";
   for (const [key, value] of Object.entries(parameters)) url.searchParams.set(key, value);
   return url.toString().replace(/%7BCHECKOUT_SESSION_ID%7D/g, "{CHECKOUT_SESSION_ID}");
@@ -39,6 +39,10 @@ serve(async (request) => {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SERVICE_ROLE_KEY");
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
   if (!url || !key) return json({ success: false, error: "決済の準備が完了していません" }, 503);
+  const candidate = "https://tateyoko-book-purchase-rc.vercel.app";
+  const candidateTest = url === "https://zpswxefgfabzvxdbtyvq.supabase.co"
+    && request.headers.get("Origin") === candidate;
+  const appUrl = candidateTest ? candidate : Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/";
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   let body: Record<string, unknown>;
   try { body = await request.json(); }
@@ -272,7 +276,10 @@ serve(async (request) => {
         }
       }
     }
-    const { data: contract, error: contractError } = await admin.rpc("register_experience_contract", {
+    const explicitSelfStart = orderType === "self" && method === "self_or_family" && !familyPersonId
+      && (candidateTest || Deno.env.get("EXPERIENCE_EXPLICIT_SELF_START") === "true");
+    const { data: contract, error: contractError } = await admin.rpc(
+      explicitSelfStart ? "register_explicit_self_experience" : "register_experience_contract", {
       input_order_id: order.id,
     });
     if (contractError) throw contractError;
@@ -329,13 +336,13 @@ serve(async (request) => {
     form.set("mode", "payment");
     form.set("success_url", familyPersonId
       ? returnUrl({ app: "family_place", family_purchase_project: projectId!,
-        checkout: "success", session_id: "{CHECKOUT_SESSION_ID}" })
+        checkout: "success", session_id: "{CHECKOUT_SESSION_ID}" }, appUrl)
       : returnUrl({ app: "1", entry: "purchase", purchase_for: orderType,
-        checkout_context: "purchase", checkout: "success", session_id: "{CHECKOUT_SESSION_ID}" }));
+        checkout_context: "purchase", checkout: "success", session_id: "{CHECKOUT_SESSION_ID}" }, appUrl));
     form.set("cancel_url", familyPersonId
-      ? returnUrl({ app: "family_place", family_purchase_project: projectId!, checkout: "cancelled" })
+      ? returnUrl({ app: "family_place", family_purchase_project: projectId!, checkout: "cancelled" }, appUrl)
       : returnUrl({ app: "1", entry: "purchase", purchase_for: orderType,
-        checkout_context: "purchase", checkout: "cancelled" }));
+        checkout_context: "purchase", checkout: "cancelled" }, appUrl));
     if (auth.user.email?.trim()) form.set("customer_email", auth.user.email.trim());
     form.set("expires_at", String(Math.floor(Date.now() / 1000) + 60 * 60));
     form.set("client_reference_id", order.id);
