@@ -2,10 +2,11 @@ import { useState } from "react";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
 import BrandLogo from "../BrandLogo.jsx";
 
-export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true }) {
+export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true, emailCodeEnabled = false }) {
   const [method, setMethod] = useState("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [emailCode, setEmailCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [messageTone, setMessageTone] = useState("neutral");
@@ -50,7 +51,27 @@ export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true 
     });
     setBusy(false);
     setMessageTone(error ? "error" : "success");
-    setMessage(error ? "認証メールを送信できませんでした。" : "管理者用の認証メールを送信しました。");
+    setMessage(error ? "認証メールを送信できませんでした。"
+      : emailCodeEnabled ? "認証メールを送信しました。メールに記載された認証コードをこの画面に入力してください。"
+        : "管理者用の認証メールを送信しました。");
+  }
+
+  async function handleVerifyCode(event) {
+    event.preventDefault();
+    if (!email.trim() || !/^\d{6,8}$/.test(emailCode)) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await supabaseClient.auth.verifyOtp({
+        email: email.trim(), token: emailCode, type: "email",
+      });
+      if (error) throw error;
+    } catch {
+      setMessageTone("error");
+      setMessage("認証コードを確認できませんでした。最新のメールの番号をご確認ください。");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handlePasswordReset() {
@@ -146,6 +167,19 @@ export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true 
             {method === "password" ? "ログイン" : "認証メールを送る"}
           </button>
         </form>
+        {method === "email" && emailCodeEnabled && (
+          <form onSubmit={handleVerifyCode} className="mt-5 space-y-3 border-t border-slate-200 pt-5 text-sm">
+            <label className="block" htmlFor="admin-email-code">メールに記載された認証コード</label>
+            <input id="admin-email-code" type="text" value={emailCode}
+              onChange={event => setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
+              inputMode="numeric" autoComplete="one-time-code" maxLength={8}
+              className="w-full rounded-xl border border-slate-200 px-4 py-3" />
+            <button type="submit" disabled={busy || !email.trim() || !/^\d{6,8}$/.test(emailCode)}
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 disabled:opacity-40">
+              認証コードでログイン
+            </button>
+          </form>
+        )}
         {method === "password" && allowPasswordSetup && (
           <div className="mt-5 space-y-3 text-sm">
             <button

@@ -27,7 +27,7 @@ export default function PurchaseTestReview({ client }) {
   }, [client]);
 
   if (access === 'loading') return <p role="status">管理者権限を確認しています…</p>;
-  if (access === 'signed-out') return <AdminSignIn supabaseClient={client} allowPasswordSetup={false} />;
+  if (access === 'signed-out') return <AdminSignIn supabaseClient={client} allowPasswordSetup={false} emailCodeEnabled />;
   if (access === 'denied') return <main className="mx-auto max-w-xl p-6">
     <p>TEST環境の管理者アカウントでログインしてください。</p>
     <button type="button" onClick={() => client.auth.signOut()}>ログアウト</button>
