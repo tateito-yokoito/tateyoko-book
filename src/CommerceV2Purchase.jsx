@@ -483,12 +483,18 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         <legend className="px-2">制作期間とキャンセル・返金</legend>
         <p>{purchaseConditions.production}</p>
         <p>{orderType === 'gift' ? purchaseConditions.gift : purchaseConditions.self}</p>
+        {orderType === 'gift' && purchaseConditions.giftAmount && <p>{purchaseConditions.giftAmount}</p>}
         {orderType === 'gift' && method === 'interview_staff' && <p>{purchaseConditions.interview}</p>}
+        {method === 'interview_staff' && purchaseConditions.support && <p>{purchaseConditions.support}</p>}
+        {purchaseConditions.documents && <nav className="flex flex-wrap gap-x-4" aria-label="適用文書">
+          {purchaseConditions.documents.map(({key,title,path,version}) => <a key={key}
+            href={`${path}versions/${version}/`} target="_blank" rel="noopener noreferrer" className="underline">{title}</a>)}
+        </nav>}
         <p>{purchaseConditions.statutory}</p>
         <label className="flex min-h-11 items-center gap-3">
           <input type="checkbox" checked={termsAccepted} onChange={event =>
             setAcceptedConditionsVersion(event.target.checked ? purchaseConditions.version : null)} />
-          購入条件に同意する
+          {purchaseConditions.agreement || '購入条件に同意する'}
         </label>
       </fieldset>}
       <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || !quote || (!isPreview && !termsAccepted) || (requiresSubjectName && subjectNameStatus !== 'confirmed')} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>

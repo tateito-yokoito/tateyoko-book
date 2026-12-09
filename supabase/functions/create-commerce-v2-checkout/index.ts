@@ -4,6 +4,7 @@ import {
   commerceMode, finalizeExperienceCheckout, requireCheckoutEnabled,
   requireStripeEnvironment, stripeRequest,
 } from "../_shared/experience-commerce.ts";
+import prices from "../_shared/book-product-prices.json" with { type: "json" };
 import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
 import { kickBookProduction } from "../_shared/book-production.ts";
 import { requireCommerceV2CheckoutEnabled } from "../_shared/commerce-v2-checkout-gate.ts";
@@ -92,7 +93,8 @@ serve(async (request) => {
       const { data: support, error: supportError } = await admin.from("commerce_products")
         .select("amount_jpy,is_active")
         .eq("product_code", "interview_support_v1").maybeSingle();
-      if (supportError || !support?.is_active || !Number.isInteger(support.amount_jpy))
+      if (supportError || !support?.is_active || !Number.isInteger(support.amount_jpy) ||
+        (conditionsEnabled && support.amount_jpy !== prices.interviewSupport))
         return json({ success: false, error: "サポート料金を確認できませんでした" }, 503);
       supportAmount = support.amount_jpy;
     }

@@ -16,7 +16,7 @@ const selection = {
 test('pre-auth selection keeps options and coupon without trusting local prices for payment', () => {
   assert.equal(provisionalCommerceSubtotal(selection), 105000);
   assert.equal(normalizeCommercePurchaseSelection(selection).discountCode, 'PHASE2FAKE1000');
-  assert.equal(provisionalCommerceSubtotal({ ...selection, productionMethod: 'interview_staff' }), 125000);
+  assert.equal(provisionalCommerceSubtotal({ ...selection, productionMethod: 'interview_staff' }), 135000);
 });
 
 test('selection survives auth return and expires without extending its lifetime', () => {

@@ -1,3 +1,4 @@
+import purchaseConditions from '../supabase/functions/_shared/purchase-conditions.json';
 import React from "react";
 import { StoryOrigin } from "./landing/StoryIntro.jsx";
 import "./postcta-preview.css";
@@ -15,7 +16,7 @@ const FAQS = [
   ["家族が制作を手伝えますか？", "ご本人の同意のもと、一緒に思い出を辿り、制作を手伝えます。信頼する方をサポーターとして招く方法もあります。ご本人のアカウントがない場合の始め方は、現在ご案内を準備しています。"],
   ["語った内容は誰に見えますか？", "完成した物語を家族に見せる範囲は、自分たちで選べます。本づくりを手伝うサポーターは、制作に必要な語りや写真などを扱います。完成した物語を見る家族とは役割が異なります。"],
   ["家族へのギフトはどう進めますか？", "購入画面からギフトを選べます。ご本人が制作する方法と、ご家族が制作を管理する方法から選んで進められます。"],
-  ["ギフトの返金保証はありますか？", "ギフト購入には、決済日から45日以内かつ本編開始前までの返金保証があります。適用条件は、お申し込み前にご確認ください。"],
+  ["ギフトの返金保証はありますか？", import.meta.env.VITE_VERSIONED_BOOK_SALES === 'true' ? purchaseConditions.gift : "ギフト購入には、決済日から45日以内かつ本編開始前までの返金保証があります。適用条件は、お申し込み前にご確認ください。"],
 ];
 
 export default function PostCtaProduction() {

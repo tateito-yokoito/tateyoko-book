@@ -81,9 +81,14 @@ export default function BookInterviewAddon({ client, projectId, sessionId }) {
       : <>
         <p className="text-lg font-semibold">{offer.quote.amount_total.toLocaleString('ja-JP')}円（税込）</p>
         <p>{offer.purchaseConditions.addon}</p>
+        <p>{offer.purchaseConditions.statutory}</p>
+        {offer.purchaseConditions.documents && <nav className="flex flex-wrap gap-x-4" aria-label="適用文書">
+          {offer.purchaseConditions.documents.map(({key,title,path,version}) => <a key={key}
+            href={`${path}versions/${version}/`} target="_blank" rel="noopener noreferrer" className="underline">{title}</a>)}
+        </nav>}
         <label className="flex min-h-11 gap-3 items-center">
           <input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} />
-          購入条件に同意する
+          {offer.purchaseConditions.agreement || '購入条件に同意する'}
         </label>
         <button disabled={!accepted || busy} onClick={checkout}
           className="min-h-11 rounded-lg bg-[#315a49] px-5 text-white disabled:opacity-50">

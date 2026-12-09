@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import documents from "../../../legal/documents.json" with { type: "json" };
 
 import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+import { individualPurchaseAgreement, versionedPurchaseDocuments } from "../_shared/versioned-purchase-documents.js";
 
 const testProject = "https://zpswxefgfabzvxdbtyvq.supabase.co";
 const testApp = "https://tateyoko-book-test.vercel.app";
@@ -39,13 +40,15 @@ Deno.serve(async (request) => {
     const fingerprint = hex(new Uint8Array(await crypto.subtle.sign("HMAC", hashKey, encoder.encode(remoteAddress))));
     const versioned = body.versionedConditionsTest === true
       || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
+    const shownDocuments = versioned ? versionedPurchaseDocuments(documents) : documents;
+    const notice = shownDocuments.find(document => document.key === "privacy")?.applicationDataNotice;
     const { error } = await client.rpc(versioned ? "issue_versioned_test_hp_book_offer" : "issue_test_hp_book_offer", {
       input_offer_hash: tokenHash,
       input_fingerprint: fingerprint,
       input_edition: body.edition,
       ...(versioned ? { input_conditions: purchaseConditions } : {}),
-      input_documents: documents,
-      input_data_notice: documents.find(document => document.key === "privacy")?.applicationDataNotice,
+      input_documents: shownDocuments,
+      input_data_notice: versioned && notice ? { ...notice, agreement: individualPurchaseAgreement } : notice,
     });
     if (error) return reply({ error: "購入を準備できませんでした。時間をおいてお試しください。" }, error.code === "54000" ? 429 : 409);
     return reply({ applicationPath: "/?individual_application=1#offer=" + offerToken }, 201);

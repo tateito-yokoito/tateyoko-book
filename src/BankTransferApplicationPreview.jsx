@@ -66,7 +66,7 @@ function KeyConditions({ service, paymentKey, policies, paymentTerms }) {
         {title && <h3>{title}</h3>}<p>{text}</p>
       </div>)}
       {paymentTerms?.purchaseConditions
-        ? <><p>{paymentTerms.purchaseConditions.production}</p><p>{paymentTerms.purchaseConditions.statutory}</p></>
+        ? <><p>{paymentTerms.purchaseConditions.production}</p><p>{paymentTerms.purchaseConditions.self}</p><p>{paymentTerms.purchaseConditions.statutory}</p></>
         : paymentTerms?.productionPeriod && <p>制作期間は{paymentTerms.productionPeriod}です。購入者都合の任意返金保証はありません。</p>}
     </dd></div>
     {returns && <div><dt>{returns[0]}</dt><dd className="transfer-preview-refund-rules">
@@ -263,6 +263,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
         const refundPolicyVersion = rules.documents.find(document => document.key === 'refund')?.version;
         const result = await request('submit', {
           token, receiptToken, paymentKey, contact, dataNoticeVersion:rules.dataNotice?.version, refundPolicyVersion,
+          purchaseConditionsVersion:rules.paymentTerms?.purchaseConditions?.version,
         });
         const hash = 'receipt=' + receiptToken;
         window.history.replaceState(null, '', '#' + hash);

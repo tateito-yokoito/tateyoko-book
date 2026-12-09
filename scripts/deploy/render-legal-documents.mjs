@@ -1,7 +1,8 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { versionedPurchaseDocuments } from '../../supabase/functions/_shared/versioned-purchase-documents.js';
 
-const documents = JSON.parse(readFileSync(new URL('../../legal/documents.json', import.meta.url), 'utf8'));
+const previousDocuments = JSON.parse(readFileSync(new URL('../../legal/documents.json', import.meta.url), 'utf8'));
 const archivedDocuments = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-04-initial-draft.json', import.meta.url), 'utf8'));
 const archivedTermsR2 = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-04-r2-terms.json', import.meta.url), 'utf8'));
 const archivedPrivacyR2 = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-04-r2-privacy.json', import.meta.url), 'utf8'));
@@ -10,26 +11,29 @@ const archivedCommerceAndRefund = JSON.parse(readFileSync(new URL('../../legal/v
 const archivedCommerceR4 = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-05-commerce-r4.json', import.meta.url), 'utf8'));
 const previousPublishedPrivacy = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-05-privacy-original.json', import.meta.url), 'utf8'));
 const previousPublishedRefundAndCommerce = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-05-published-refund-commerce.json', import.meta.url), 'utf8'));
-const publishedArchives = [...previousPublishedPrivacy, ...previousPublishedRefundAndCommerce];
+const publishedArchives = [...new Map([...previousPublishedPrivacy, ...previousPublishedRefundAndCommerce,
+  ...previousDocuments.filter(document => document.key !== 'privacy')]
+  .map(document => [document.path + document.version, document])).values()];
 const escape = value => value.replace(/[&<>"']/g, character => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
 })[character]);
 
-export function writeDraftLegalPages(outDir, { publishOn } = {}) {
+export function writeDraftLegalPages(outDir, { publishOn, versioned = true } = {}) {
   if (publishOn !== undefined) {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(publishOn) ? new Date(`${publishOn}T00:00:00Z`) : null;
     if (!date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== publishOn) {
       throw new Error('A valid legal publication date is required');
     }
   }
+  const documents = versioned ? versionedPurchaseDocuments(previousDocuments, publishOn) : previousDocuments;
   const editions = publishOn ? [...publishedArchives, ...documents] : [...archivedDocuments, ...archivedTermsR2, ...archivedPrivacyR2,
     ...archivedCommerceR2, ...archivedCommerceAndRefund, ...archivedCommerceR4, ...publishedArchives, ...documents];
-  for (const document of editions) {
+  for (const document of new Map(editions.map(document => [document.path + document.version, document])).values()) {
     const { title, path, version, approved, finalDraft, company, enactedDate, revisedDate, effectiveDate,
       sections, introduction, applicationDataNotice: notice, relatedDocumentKeys = [] } = document;
     const current = documents.includes(document);
     const publishedArchive = publishedArchives.includes(document);
-    const related = publishedArchive ? publishedArchives : documents;
+    const related = current ? documents : publishedArchive ? publishedArchives : documents;
     const dates = [(enactedDate || publishOn) && `制定日 ${enactedDate || publishOn}`, revisedDate && `改定日 ${revisedDate}`,
       (effectiveDate || publishOn) && `適用開始日 ${effectiveDate || publishOn}`].filter(Boolean);
     const status = approved ? '確定文案（未施行・TEST）' : finalDraft ? '最終文案（未施行・TEST）' : '確認用の文案';
@@ -64,7 +68,7 @@ export function writeDraftLegalPages(outDir, { publishOn } = {}) {
       .map(paragraph => `<p>${escape(paragraph).replaceAll('\n', '<br>')}</p>`).join('')}</section>`
       + (heading === '第三者への提供・広告等への利用' ? noticeHtml : '')).join('\n    ')}
     ${related.filter(item => relatedDocumentKeys.includes(item.key))
-      .map(item => `<p><a href="${escape(publishedArchive ? `${item.path}versions/${item.version}/` : item.path)}">${escape(item.title)}</a></p>`).join('')}
+      .map(item => `<p><a href="${escape(!current && publishedArchive ? `${item.path}versions/${item.version}/` : item.path)}">${escape(item.title)}</a></p>`).join('')}
     ${signature ? `<p>${escape(signature)}</p>` : ''}
   </main>
 </body>

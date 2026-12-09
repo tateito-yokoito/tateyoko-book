@@ -5,6 +5,8 @@ import { confirmationEmail } from "./confirmation-email.ts";
 import documents from "./documents.test.json" with { type: "json" };
 import fixture from "./offer.test.json" with { type: "json" };
 import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+import { individualPurchaseAgreement, versionedPurchaseDocuments } from "../_shared/versioned-purchase-documents.js";
+import publishedDocuments from "../../../legal/documents.json" with { type: "json" };
 
 const testApp = "https://tateyoko-book-test.vercel.app";
 const testProject = "https://zpswxefgfabzvxdbtyvq.supabase.co";
@@ -335,7 +337,12 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       token_hash: await digest(token), valid_until: validUntil.toISOString(),
       snapshot: (!live && candidate && body.versionedConditionsTest === true)
         || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version
-        ? { ...snapshot, paymentTerms: { ...snapshot.paymentTerms, purchaseConditions } }
+        ? { ...snapshot, documents: versionedPurchaseDocuments(publishedDocuments,
+          Deno.env.get("INDIVIDUAL_APPLICATION_EFFECTIVE_ON")),
+          consents: snapshot.consents.map(consent => consent.key === "agreement"
+            ? { ...consent, text: individualPurchaseAgreement } : consent),
+          dataNotice: publishedDocuments.find(document => document.key === "privacy")!.applicationDataNotice,
+          paymentTerms: { ...snapshot.paymentTerms, purchaseConditions } }
         : snapshot,
     }).select("id").single();
     if (error) throw error;
@@ -510,7 +517,10 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
       if (!accepting) return json({ error: "新しいお申込みの受付を停止しています。" }, 503);
       if (expired) return json({ error: "この申込みリンクの受付は終了しました。" }, 410);
       const refundPolicy = row.snapshot.documents.find((document: Row) => document.key === "refund");
-      if ((live && !row.snapshot.dataNotice) ||
+      const expectedConditions = row.snapshot.paymentTerms?.purchaseConditions;
+      const requiresConditionsVersion = Boolean(expectedConditions?.documents);
+      if ((requiresConditionsVersion && body.purchaseConditionsVersion !== expectedConditions.version) ||
+        (live && !row.snapshot.dataNotice) ||
         (row.snapshot.dataNotice && body.dataNoticeVersion !== row.snapshot.dataNotice.version) ||
         (refundPolicy?.requireVersionOnSubmit && body.refundPolicyVersion !== refundPolicy.version)) {
         return json({ error: "ご案内が更新されました。申込画面を読み直し、同意事項をご確認ください。" }, 409);

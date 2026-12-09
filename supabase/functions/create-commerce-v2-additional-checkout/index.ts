@@ -4,6 +4,7 @@ import {
   commerceMode, requireCheckoutEnabled, requireStripeEnvironment, stripeRequest,
 } from "../_shared/experience-commerce.ts";
 import { requireCommerceV2CheckoutEnabled } from "../_shared/commerce-v2-checkout-gate.ts";
+import prices from "../_shared/book-product-prices.json" with { type: "json" };
 import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
 import { kickBookProduction } from "../_shared/book-production.ts";
 import {
@@ -133,6 +134,9 @@ serve(async (request) => {
       ? await admin.rpc("get_commerce_v2_completion_quote", { ...args, input_actor_id: auth.user.id })
       : await admin.rpc("get_commerce_v2_additional_quote", { ...args, input_purchaser_user_id: auth.user.id });
     if (quoteError) throw quoteError;
+    if (interviewAddon && quote.status === "available" && quote.amount_total !== prices.interviewSupport) {
+      return json({ success: false, error: "サポート料金を確認できませんでした" }, 503);
+    }
     if (interviewAddon && (body.action === "interview_quote" || quote.status !== "available")) {
       return json({ success: true, quote, purchaseConditions });
     }

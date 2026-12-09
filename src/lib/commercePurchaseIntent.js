@@ -1,3 +1,5 @@
+import prices from '../../supabase/functions/_shared/book-product-prices.json' with { type: 'json' };
+
 const key = 'tateyoko:commerce-v2:purchase-intent:v1';
 const lifetime = 24 * 60 * 60 * 1000;
 
@@ -25,9 +27,10 @@ export function normalizeCommercePurchaseSelection(value) {
 export function provisionalCommerceSubtotal(selection) {
   const value = normalizeCommercePurchaseSelection(selection);
   if (!value) return null;
-  return (value.edition === 'standard' ? 35000 : 65000)
-    + value.standardExtraCount * 5000 + value.premiumExtraCount * 35000
-    + (value.productionMethod === 'interview_staff' ? 20000 : 0);
+  const interviewSupport = import.meta.env?.VITE_VERSIONED_BOOK_SALES === 'false' ? 20000 : prices.interviewSupport;
+  return prices[value.edition] + value.standardExtraCount * prices.standardExtra
+    + value.premiumExtraCount * prices.premiumExtra
+    + (value.productionMethod === 'interview_staff' ? interviewSupport : 0);
 }
 
 export function saveCommercePurchaseIntent(storage, selection, now = Date.now()) {

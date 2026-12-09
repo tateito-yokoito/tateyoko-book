@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {build} from 'vite';
+import prices from '../../supabase/functions/_shared/book-product-prices.json' with {type:'json'};
 import {writeDraftLegalPages} from './render-legal-documents.mjs';
 execFileSync('node',['scripts/deploy/check-production-source.mjs', '--live'],{stdio:'inherit'});
 execFileSync('node',['--test',
@@ -19,6 +20,8 @@ assert.equal(process.env.RELEASE_PRODUCTION_REF,ref);
 const enableBookProduction=process.env.RELEASE_ENABLE_BOOK_V2==='true';
 const webBookPreview=process.env.RELEASE_WEB_BOOK_PREVIEW==='true';
 const legalPublishOn=process.env.RELEASE_LEGAL_PUBLISH_ON;
+const newSales=process.env.RELEASE_ENABLE_VERSIONED_BOOK_SALES==='true';
+if(newSales)assert.ok(legalPublishOn,'New BOOK sales require published legal pages');
 const individualApplicationEnabled=process.env.RELEASE_INDIVIDUAL_APPLICATION_ENABLED==='true';
 if(individualApplicationEnabled)assert.ok(legalPublishOn,'The individual application requires published legal pages');
 const cli=process.env.QA_SUPABASE_CLI;
@@ -30,6 +33,7 @@ for(const key of Object.keys(process.env))if(key.startsWith('VITE_'))delete proc
 Object.assign(process.env,{
  VITE_PUBLIC_TEST_MODE:'false',VITE_SUPABASE_URL:`https://${ref}.supabase.co`,VITE_SUPABASE_ANON_KEY:anon,
  VITE_LEGAL_PAGES_PUBLISHED:String(Boolean(legalPublishOn)),
+ VITE_VERSIONED_BOOK_SALES:String(newSales),
  VITE_INDIVIDUAL_APPLICATION_ENABLED:String(individualApplicationEnabled),
  VITE_BOOK_VERSIONED_REFUNDS_ENABLED:String(process.env.RELEASE_ENABLE_BOOK_VERSIONED_REFUNDS==='true'),
  VITE_EXPERIENCE_V2_TEST_ONLY:'false',VITE_EXPERIENCE_V2_ENABLED:'true',VITE_TRIAL_CONVERSION_ENABLED:'true',
@@ -87,7 +91,8 @@ for(const relative of ['product-section-nov8-after.html','product-section-nov8-p
  const source=path.join(root,'public',relative);
  assert.ok(fs.existsSync(source),`Missing landing product asset ${relative}`);
  if(relative==='product-section-nov8-after.html'){
-  const html=fs.readFileSync(source,'utf8')
+  const priceLabel=(newSales?prices.interviewSupport:20000).toLocaleString('ja-JP');
+  const html=fs.readFileSync(source,'utf8').replace('＋30,000円',`＋${priceLabel}円`)
    .replace('<title>今回案｜商品・価格セクション比較</title>','<title>商品と価格｜縦糸横糸</title>')
    .replace('<body class="refined">','<body class="refined embedded">')
    .replace(/<script>\s*if\(new URLSearchParams\(location.search\).has\('embedded'\)\)document.body.classList.add\('embedded'\);\s*<\/script>/,'');
@@ -108,7 +113,7 @@ for(const compiled of filesUnder(outDir).filter(p=>/\.(?:html|js|css)$/.test(p))
  }
 }
 const config=JSON.parse(fs.readFileSync('scripts/deploy/public-test.vercel.json','utf8').replaceAll('zpswxefgfabzvxdbtyvq',ref));
-if(legalPublishOn)writeDraftLegalPages(outDir,{publishOn:legalPublishOn});
+if(legalPublishOn)writeDraftLegalPages(outDir,{publishOn:legalPublishOn,versioned:newSales});
 config.rewrites=JSON.parse(fs.readFileSync('vercel.json','utf8')).rewrites;
 assert.equal(config.rewrites.find(route=>route.source==='/demo')?.destination,'/index.html',
  'The public demo must use the production app entrypoint');
