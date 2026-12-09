@@ -517,7 +517,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       let nextBookStories = [];
       try {
         if (!publicDemo) nextBookStories = await familyPlaceBookStories(dataClient, personId,
-          projectResult.data, nextStories, bookResult.data || []);
+          projects.filter(project => directIds.has(project.id)), nextStories, bookResult.data || []);
       } catch (error) {
         console.warn('BOOKの語りを読み込めませんでした', error);
         if (isCurrent()) {
