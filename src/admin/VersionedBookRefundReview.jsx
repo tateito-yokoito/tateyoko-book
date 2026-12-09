@@ -1,0 +1,77 @@
+import { useState } from 'react';
+import { checkoutErrorMessage } from '../lib/checkoutErrorMessage.js';
+
+const initial = { orderNumber: '', scope: 'book', requestedAt: '', deliveredAt: '', bookingConfirmedAt: '',
+  scheduledAt: '', noBooking: false, note: '' };
+const toTimestamp = value => value ? new Date(value + '+09:00').toISOString() : null;
+const states = { eligible: '返金対象です。金額を確認してください。', approved: '返金承認済みです。',
+  pending: 'Stripeの返金処理中です。', succeeded: '返金を確認しました。',
+  failed: 'Stripeの返金処理が失敗しました。運営でご確認ください。' };
+const yen = amount => Number(amount).toLocaleString('ja-JP') + '円';
+
+export default function VersionedBookRefundReview({ client }) {
+  const [draft, setDraft] = useState(initial);
+  const [review, setReview] = useState(null);
+  const [amount, setAmount] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (key, value) => { setDraft(current => ({ ...current, [key]: value })); setReview(null); setMessage(''); };
+
+  const run = async action => {
+    if (busy) return;
+    if (action === 'refund' && !window.confirm(`注文 ${draft.orderNumber} の返金 ${yen(amount)} を処理しますか？`)) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const { data, error } = await client.functions.invoke('admin-versioned-book-refund', { body: {
+        action, orderNumber: draft.orderNumber, scope: draft.scope,
+        requestedAt: toTimestamp(draft.requestedAt), amount: Number(amount),
+        evidence: { delivered_at: toTimestamp(draft.deliveredAt), booking_confirmed_at: toTimestamp(draft.bookingConfirmedAt),
+          scheduled_at: toTimestamp(draft.scheduledAt), no_booking: draft.noBooking, note: draft.note.trim() },
+      } });
+      if (error || data?.error) throw new Error(await checkoutErrorMessage(error, data, '返金条件を確認できませんでした。'));
+      setReview(data);
+      setAmount(String(data.amount ?? data.maximum ?? ''));
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <section className="max-w-xl space-y-4 rounded-xl bg-white p-5 text-slate-900">
+    <h2 className="text-lg font-medium">新しい契約のキャンセル・返金</h2>
+    <label className="block">注文番号<input className="ml-2 rounded border p-2" value={draft.orderNumber}
+      onChange={event => set('orderNumber', event.target.value)} /></label>
+    <label className="block">返金する明細<select className="ml-2 rounded border p-2" value={draft.scope}
+      onChange={event => set('scope', event.target.value)}>
+      <option value="book">ギフトのBOOK代金</option><option value="support">聞き取り制作サポート料</option>
+    </select></label>
+    {[['requestedAt', 'お申し出を受けた日時'], ['deliveredAt', '外部での贈呈が確認できた日時（任意）'],
+      ['bookingConfirmedAt', '初回日程を双方で確定した日時（任意）'],
+      ['scheduledAt', '合意済みの初回予定日時（任意）']].map(([key, label]) =>
+      <label className="block" key={key}>{label}（日本時間）<input type="datetime-local"
+        className="mt-1 block rounded border p-2" value={draft[key]} onChange={event => set(key, event.target.value)} /></label>)}
+    {draft.scope === 'support' && <label className="block"><input className="mr-2" type="checkbox" checked={draft.noBooking}
+      onChange={event => set('noBooking', event.target.checked)} /> 初回が未予約であることを確認した</label>}
+    <label className="block">確認した根拠・申し出内容<textarea className="mt-1 block w-full rounded border p-2" maxLength={1000}
+      value={draft.note} onChange={event => set('note', event.target.value)} /></label>
+    <button type="button" disabled={busy || !draft.orderNumber.trim() || !draft.requestedAt}
+      onClick={() => run('quote')} className="min-h-11 rounded border px-4 disabled:opacity-50">返金条件を確認する</button>
+    {message && <p role="alert">{message}</p>}
+    {review && <div className="space-y-3 border-t pt-4">
+      <p role="status">{states[review.status]}</p>
+      {review.deadline && <p>保証の期限 {new Date(review.deadline).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}</p>}
+      {review.maximum !== undefined && <p>返金対象額 {yen(review.maximum)}</p>}
+      {['eligible', 'approved', 'pending'].includes(review.status) && <>
+        <label className="block">返金する額（円）<input type="number" min="1" max={review.maximum || review.amount}
+          readOnly={review.status !== 'eligible' || draft.scope === 'book'} value={amount}
+          onChange={event => setAmount(event.target.value)} className="ml-2 rounded border p-2" /></label>
+        <button type="button" disabled={busy || draft.note.trim().length < 8 || Number(amount) < 1}
+          onClick={() => run('refund')} className="min-h-11 rounded bg-[#315a49] px-4 text-white disabled:opacity-50">
+          {review.status === 'eligible' ? 'Stripeで返金する' : 'Stripeの処理状況を確認する'}
+        </button>
+      </>}
+    </div>}
+  </section>;
+}

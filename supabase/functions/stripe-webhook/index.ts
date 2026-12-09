@@ -156,6 +156,21 @@ serve(async request => {
       await applyRefundObject(admin, refund, new Date().toISOString());
     }
 
+    if (["refund.created", "refund.updated", "refund.failed"].includes(event.type)
+      && event.data.object.metadata?.versioned_book_refund_review_id) {
+      const refund = await stripeRequest(Deno.env.get("STRIPE_SECRET_KEY") || "",
+        `refunds/${encodeURIComponent(event.data.object.id)}`);
+      if (refund.currency !== "jpy" || refund.object !== "refund") throw new Error("Invalid refund object");
+      const status = refund.status === "succeeded" ? "succeeded"
+        : ["failed", "canceled"].includes(refund.status) ? "failed" : "pending";
+      const { error } = await admin.rpc("confirm_versioned_book_refund", {
+        input_review: refund.metadata.versioned_book_refund_review_id,
+        input_processor_id: refund.id, input_status: status,
+        input_amount: refund.amount, input_payment_intent: refund.payment_intent,
+      });
+      if (error) throw error;
+    }
+
     const { error: receiptError } = await admin.from("stripe_event_receipts").insert({
       stripe_event_id: event.id,
       event_type: event.type,

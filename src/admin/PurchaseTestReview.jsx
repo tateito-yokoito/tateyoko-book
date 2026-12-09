@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import AdminSignIn from './AdminSignIn.jsx';
 import IndividualApplicationReview from './IndividualApplicationReview.jsx';
+import VersionedBookRefundReview from './VersionedBookRefundReview.jsx';
 import ConsultationReview from './ConsultationReview.jsx';
 
 export default function PurchaseTestReview({ client }) {
@@ -37,8 +38,11 @@ export default function PurchaseTestReview({ client }) {
     <nav className="flex flex-wrap gap-4" aria-label="購入・制作の管理">
       <button type="button" aria-pressed={section === 'applications'} onClick={() => setSection('applications')}>個別申込み</button>
       <button type="button" aria-pressed={section === 'consultations'} onClick={() => setSection('consultations')}>聞き取り制作</button>
+      <button type="button" aria-pressed={section === 'refunds'} onClick={() => setSection('refunds')}>返金管理</button>
       <button type="button" onClick={() => client.auth.signOut()}>ログアウト</button>
     </nav>
-    {section === 'applications' ? <IndividualApplicationReview client={client} /> : <ConsultationReview client={client} />}
+    {section === 'applications' && <IndividualApplicationReview client={client} />}
+    {section === 'consultations' && <ConsultationReview client={client} />}
+    {section === 'refunds' && <VersionedBookRefundReview client={client} />}
   </main>;
 }
