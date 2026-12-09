@@ -37,7 +37,8 @@ export const bookContentsReturnLabels = {questions: "質問一覧に戻る", sto
 export default function BookContents({initialTab = "questions",client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,onRefresh,onAnswer,onStory,onBack,onPhoto,onVideo,onMemories}) {
   const [tab,setTab]=useState(initialTab),[detail,setDetail]=useState(null);
   const [openQuestions,setOpenQuestions]=useState(() => new Set());
-  const [openStories,setOpenStories]=useState(null);
+  const [openStories,setOpenStories]=useState(() => new Set());
+  const [mayDelete,setMayDelete]=useState(false),[notice,setNotice]=useState('');
   const [draft,setDraft]=useState(''),[chapter,setChapter]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [rows,setRows]=useState([]),[work,setWork]=useState(null),[mayPrepare,setMayPrepare]=useState(false),[ready,setReady]=useState(false),[revision,reload]=useState(0);
   useBookHeaderGuard(() => {
@@ -48,13 +49,14 @@ export default function BookContents({initialTab = "questions",client,projectId,
     let live=true;
     setReady(false);setError('');
     const load=async()=>{
-      const [answers,media,videos,selection,permissions,states]=await Promise.all([
-        client.from('answers').select('id,user_question_id,sequence_order,selected_style,transcript_essay,transcript_edited,transcript_readable,transcript_clean,transcript_raw,answer_personal_only,access_override').eq('book_project_id',projectId).order('created_at'),
+      const [answers,media,videos,selection,permissions,states,deletion]=await Promise.all([
+        client.from('answers').select('id,user_question_id,sequence_order,text_revision,selected_style,transcript_essay,transcript_edited,transcript_readable,transcript_clean,transcript_raw,answer_personal_only,access_override').eq('book_project_id',projectId).order('created_at'),
         client.from('media_assets').select('answer_id,asset_type,storage_path').eq('book_project_id',projectId).order('created_at'),
         client.from('video_stories').select('source_answer_id').eq('book_project_id',projectId),
         client.rpc('get_book_work',{input_project_id:projectId}),
         client.rpc('book_question_preparation_allowed',{p:projectId}),
-        client.rpc('book_visible_content_states',{p:projectId})]);
+        client.rpc('book_visible_content_states',{p:projectId}),
+        client.rpc('book_story_deletion_allowed',{input_project_id:projectId})]);
       if(answers.error || media.error || videos.error || states.error)throw Error('収録内容を読み込めませんでした。');
       if(selection.error && selection.error.code!=='42501')throw Error('収録設定を読み込めませんでした。');
       const statesById=new Map(states.data.map(s=>[s.answer_id,s]));
@@ -78,7 +80,7 @@ export default function BookContents({initialTab = "questions",client,projectId,
         const state=statesById.get(a.id);
         return {...a,questionId,kinds,photos,included:state?.included,locked:state?.locked || a.private || a.answer_personal_only || a.access_override==='private_forever'};
       });
-      if(live){setRows(list);setWork(selection.data);setMayPrepare(canPrepare && permissions.data===true);setReady(true);}
+      if(live){setRows(list);setWork(selection.data);setMayPrepare(canPrepare && permissions.data===true);setMayDelete(deletion.data===true);setReady(true);}
     };
     load().catch(e=>{if(live)setError(e.message);});
     return()=>{live=false;};
@@ -90,8 +92,7 @@ export default function BookContents({initialTab = "questions",client,projectId,
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(q);
   }
-  const firstTheme=groups.keys().next().value;
-  const active=tab==='questions' ? openQuestions : openStories ?? new Set(firstTheme ? [firstTheme] : []);
+  const active=tab==='questions' ? openQuestions : openStories;
   const toggle=name=>{
     const next=new Set(active);
     if(next.has(name))next.delete(name);else next.add(name);
@@ -110,9 +111,27 @@ export default function BookContents({initialTab = "questions",client,projectId,
   });
   const a=rows.find(row=>row.id===detail?.a?.id) || detail?.a,q=detail?.q;
   const guidance=q && !a ? questionGuidance(q) : [];
+  const deleteStory=()=>{
+    if (busy || !a || !q || !ready || !mayDelete) return;
+    if (!window.confirm('この語りを削除しますか？\n\n削除されるのはこの語りだけです。元には戻せません。\n同じ質問に、また最初から語りを残せます。')) return;
+    void run(async()=>{
+      const result=await client.rpc('delete_editable_book_story',{
+        input_project_id:projectId,input_answer_id:a.id,input_question_id:keyOf(q),input_text_revision:a.text_revision ?? 0,
+      });
+      if(result.error)throw Error(result.error.code==='PT409' ? '語りが更新されています。一覧を開き直してご確認ください。'
+        : '語りを削除できませんでした。一覧を開き直してご確認ください。');
+      setRows(previous=>previous.filter(row=>row.id!==a.id));
+      setDetail(null);
+      setNotice('語りを削除しました。');
+      reload(v=>v+1);
+      try { await onRefresh(); }
+      catch { setError('最新の質問一覧を読み込めませんでした。画面を開き直してご確認ください。'); }
+    });
+  };
   return <main className="book-contents">
     <header><button type="button" disabled={busy} onClick={()=>{if(detail){setDetail(null);setError('');}else onBack();}}>← 戻る</button><h1>{detail?.add?'質問を追加':a?'収録内容':q?'質問の確認':'質問と収録内容'}</h1></header>
     {error && <p role="alert">{error} <button onClick={()=>reload(v=>v+1)}>再読み込み</button></p>}
+    {notice && !detail && <p role="status">{notice}</p>}
     {detail ? <section className="bc-detail">
       {a ? <><h2>{textOf(q)}</h2>{badge(a)}<p className="bc-body">{bodyOf(a)}</p>
         {a.photos.length>0 && <StoryPhotos client={client} photos={a.photos}/>}
@@ -120,7 +139,8 @@ export default function BookContents({initialTab = "questions",client,projectId,
         {work && !work.confirmed_at && !a.locked && <button disabled={busy} onClick={()=>run(async()=>{
           const ids=included(a)?work.answer_ids.filter(id=>id!==a.id):[...work.answer_ids,a.id];
           const r=await client.rpc('save_book_selection',{input_project_id:projectId,input_answer_ids:ids,input_expected_revision:work.revision});if(r.error)throw Error('収録設定を保存できませんでした。再読み込みしてください。');setWork(r.data);
-        })}>{included(a)?'BOOKの収録から外す':'BOOKに収録する'}</button>}</>
+        })}>{included(a)?'BOOKの収録から外す':'BOOKに収録する'}</button>}
+        {ready && mayDelete && <button className="bc-delete" type="button" disabled={busy} onClick={deleteStory}>この語りを削除</button>}</>
       : <>{detail.add && <label>テーマ<select value={chapter} onChange={e=>setChapter(e.target.value)}>{[...groups.keys()].map(n=><option key={n}>{n}</option>)}</select></label>}
         {mayPrepare ? <><label>このBOOKの質問文<textarea rows={4} value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)}/></label>
           <button disabled={busy || draft.trim().length<(detail.add?4:1) || (q && draft.trim()===textOf(q))} onClick={saveQuestion}>{detail.add?'追加する':'質問文を保存する'}</button></>:<h2>{textOf(q)}</h2>}

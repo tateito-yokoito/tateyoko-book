@@ -11,3 +11,5 @@
 .bc-hint{padding:12px 14px;border:1px solid #d3d8cc;border-radius:10px;background:#eef0e9}
 .bc-hint h3{font-weight:650;margin:0 0 4px}
 .bc-hint p{white-space:pre-wrap;margin:0}
+
+.book-contents .bc-delete{color:#9a3733;border-color:#dfc9c2}

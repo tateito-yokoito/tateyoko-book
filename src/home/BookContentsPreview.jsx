@@ -24,7 +24,12 @@ export default function BookContentsPreview({initialTab}){
     },
     storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/site/theme-childhood-classroom.jpg'}})})},
     async rpc(name,args){
-      if(name==='book_question_preparation_allowed')return {data:true};
+      if(name==='book_question_preparation_allowed' || name==='book_story_deletion_allowed')return {data:true};
+      if(name==='delete_editable_book_story'){
+        book.answers=book.answers.filter(answer=>answer.id!==args.input_answer_id);
+        book.work={answer_ids:book.work.answer_ids.filter(id=>id!==args.input_answer_id),revision:book.work.revision+1};
+        return {data:null};
+      }
       if(name==='book_visible_content_states')return {data:book.answers.map(a=>({answer_id:a.id,locked:Boolean(a.answer_personal_only),included:book.work.answer_ids.includes(a.id)}))};
       if(name==='get_book_work')return {data:book.work};
       if(name==='save_book_selection'){book.work={answer_ids:args.input_answer_ids,revision:book.work.revision+1};return {data:book.work};}
