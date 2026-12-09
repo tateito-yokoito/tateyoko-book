@@ -32,6 +32,10 @@ import { legacyFamilyBookHref } from './lib/bookProductionEntry.js';
 
 const AdminReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? null : React.lazy(() => import('./admin/AdminReview.jsx'));
+const PurchaseTestReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  && import.meta.env.VITE_TEST_PURCHASE_RELAY === 'true'
+  && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co'
+  ? React.lazy(() => import('./admin/PurchaseTestReview.jsx')) : null;
 const guestTrialEnabled = import.meta.env.VITE_GUEST_TRIAL_ENABLED === 'true';
 const GuestTrialFlow = guestTrialEnabled ? React.lazy(() => import('./GuestTrialFlow.jsx')) : null;
 const hpCheckoutTestEnabled = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
@@ -241,6 +245,9 @@ function RootScreen() {
   }
 
   if (params.has("admin")) {
+    if (PurchaseTestReview) return <React.Suspense fallback={<BookLoading message="管理画面を読み込んでいます…"/>}>
+      <PurchaseTestReview client={adminSupabaseClient} />
+    </React.Suspense>;
     if (!AdminReview) return <p>この確認用サイトではご利用いただけません。</p>;
     return <React.Suspense fallback={null}><AdminReview supabaseClient={adminSupabaseClient} /></React.Suspense>;
   }

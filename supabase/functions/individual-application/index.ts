@@ -345,8 +345,24 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     if (row.payment_method === "card" && row.stripe_session_id && !row.paid_at) {
       ({ row } = await refreshCardPayment(admin, row, Deno.env.get("STRIPE_SECRET_KEY") || ""));
     }
+    let interview = null;
+    if (origin !== app && row.paid_at && row.payment_method === "bank") {
+      const { data: order, error } = await admin.from("commerce_orders")
+        .select("id,consultation_id_v2")
+        .eq("status", "paid")
+        .contains("metadata", { source: "individual_application", application_id: row.id })
+        .not("consultation_id_v2", "is", null).maybeSingle();
+      if (error) throw error;
+      if (order) {
+        const { data, error: interviewError } = await admin.from("commerce_v2_consultations")
+          .select("id,status,production_consent_at").eq("id", order.consultation_id_v2)
+          .eq("order_id", order.id).maybeSingle();
+        if (interviewError) throw interviewError;
+        interview = data;
+      }
+    }
     return json({ receipt: receipt(row), receivedOn: receivedDate(row),
-      customerMailId: row.customer_mail_id, operatorMailId: row.operator_mail_id });
+      customerMailId: row.customer_mail_id, operatorMailId: row.operator_mail_id, interview });
   }
   if (body.action === "resend_customer_mail") {
     if (typeof body.requestKey !== "string" || !uuidPattern.test(body.requestKey)) {

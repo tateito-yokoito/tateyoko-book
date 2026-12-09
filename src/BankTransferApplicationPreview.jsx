@@ -35,7 +35,7 @@ function ServiceDetails({ service }) {
     <p>{service.summary}</p>
     <details>
       <summary>詳しいサービス提供条件を見る</summary>
-      <dl>{service.details.map(({label,value}) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {Array.isArray(service.details) && <dl>{service.details.map(({label,value}) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
     </details>
   </section>;
 }

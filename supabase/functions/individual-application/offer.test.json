@@ -18,7 +18,9 @@
   },
   "service": {
     "summary": "TEST プレミアムBOOKと聞き取り制作サポート",
-    "details": "TEST専用の合成見積もりです。",
+    "details": [
+      { "label": "制作内容", "value": "TEST専用の合成見積もりです。" }
+    ],
     "delivery": "TEST用",
     "cancellation": "TEST用",
     "returnsSummary": "TEST用",

@@ -101,7 +101,7 @@ export default function IndividualBookHandoff({ receiptToken, applicant, hpCheck
     returnUrl.searchParams.set('individual_application', '1');
     returnUrl.searchParams.set('individual_resume', '1');
     return <div className="book-user-light">
-      <Scene_Login authReturnUrlOverride={returnUrl.href} onLogin={async () => {
+      <Scene_Login paidReceiptEmail={email} authReturnUrlOverride={returnUrl.href} onLogin={async () => {
         const { data } = await supabaseClient.auth.getSession();
         setSession(data.session);
         setShowLogin(false);

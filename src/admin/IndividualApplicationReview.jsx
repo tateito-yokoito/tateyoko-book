@@ -63,6 +63,51 @@ function CandidateQuote({ request }) {
   </details>;
 }
 
+function LinkedInterview({ client, interview, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function save(event) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      const result = interview.production_consent_at
+        ? await client.rpc('record_individual_interview_started', {
+          input_consultation_id: interview.id,
+          input_occurred_at: new Date(`${values.get('occurred')}+09:00`).toISOString(),
+        })
+        : await client.functions.invoke('admin-commerce-v2-consultations', {
+          body: { action: 'record_production_consent', consultationId: interview.id,
+            consentEvidence: String(values.get('evidence')).trim() },
+        });
+      if (result.error || result.data?.error) throw Error(result.data?.error || result.error?.message);
+      await onChange();
+    } catch (cause) {
+      setError(cause.message || '聞き取り制作の状況を保存できませんでした。');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className={`${card} space-y-3`}>
+    <h3 className="font-medium">聞き取り制作</h3>
+    {interview.status === 'in_production' ? <p role="status">初回インタビュー実施済み・制作中</p>
+      : <form className="grid gap-3" onSubmit={save}>
+        {interview.production_consent_at
+          ? <label>初回インタビューを実施した日時（日本時間）
+            <input className={input} name="occurred" type="datetime-local" required />
+          </label>
+          : <label>本人承諾の確認記録
+            <textarea className={input} name="evidence" minLength="10" maxLength="1000" required />
+          </label>}
+        <button className={primary} type="submit" disabled={busy}>
+          {interview.production_consent_at ? '実施日時を記録して制作を開始する' : '本人承諾を記録する'}
+        </button>
+      </form>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}
+
 function PaymentStatus({ paidAt }) {
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${paidAt
     ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{paidAt ? '入金済み' : '入金待ち'}</span>;
@@ -174,7 +219,7 @@ function ApplicationDetail({ id, request, client, onBack }) {
           ['納品時期',receipt.offer.service.delivery],
         ]}/>
         <p className="mt-4 text-sm">{receipt.offer.service.summary}</p>
-        <div className="mt-4"><DetailFields fields={receipt.offer.service.details.map(({label,value}) => [label,value])}/></div>
+        {Array.isArray(receipt.offer.service.details) && <div className="mt-4"><DetailFields fields={receipt.offer.service.details.map(({label,value}) => [label,value])}/></div>}
       </section>
       <section className={card} aria-labelledby="individual-consents">
         <h3 id="individual-consents" className="mb-2 font-medium">同意記録</h3>
@@ -190,10 +235,12 @@ function ApplicationDetail({ id, request, client, onBack }) {
             payment:paymentOptions.find(option => option.key === receipt.paymentKey)}} summary="お客様向け申込控えを見る"/>
         </div>
       </section>
+      {detail.interview && <LinkedInterview key={detail.interview.id} client={client} interview={detail.interview}
+        onChange={() => run('status')} />}
       <section className={`${card} space-y-4`} aria-labelledby="individual-actions">
         <h3 id="individual-actions" className="font-medium">管理操作</h3>
         <div className="space-y-2">
-          <p className="text-sm">承諾メールの送信先 {receipt.confirmationEmail || applicant.email}</p>
+          <p className="text-sm">承諾メールの送信先 {candidate ? 'TESTメール受信先' : receipt.confirmationEmail || applicant.email}</p>
           <button type="button" className={button} disabled={busy} onClick={() => {
             resendKey.current ??= crypto.randomUUID();
             run('resend_customer_mail', { requestKey:resendKey.current }, '承諾メールを再送しました。');
