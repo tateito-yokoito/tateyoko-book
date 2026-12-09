@@ -75,7 +75,7 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onTimelineChanged, samples = [], store = previewStore }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onTimelineChanged, initialRecordId, samples = [], store = previewStore }) {
   const [stored, setStored] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -99,12 +99,18 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   useEffect(() => {
     let active = true;
     Promise.all([store.load(),store.contextual ? store.settings() : null]).then(([rows,settings]) => {
-      if (active) { setStored(rows); setPageScope(settings); }
+      if (!active) return;
+      setStored(rows); setPageScope(settings);
+      if (initialRecordId) {
+        const record = rows.find(row => row.id === initialRecordId && row.personIds.includes(person.id));
+        if (record) setReading(record);
+        else setError('この記録を開けませんでした。');
+      }
     }).catch(() => {
       if (active) setError('記録を読み込めませんでした。画面を開き直して、もう一度お試しください。');
     });
     return () => { active = false; };
-  }, [store]);
+  }, [store, initialRecordId, person.id]);
 
   const record = draft?.record;
   const hasTimelineDate = Boolean(record?.title?.trim() && Number.isInteger(Number(record.year))

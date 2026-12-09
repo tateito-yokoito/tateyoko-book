@@ -57,7 +57,7 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
-  timelineRecords = [], timelineRecordsError = false, loadTimelineRecord,
+  timelineRecords = [], timelineRecordsError = false, loadTimelineRecord, onOpenTimelineRecord,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, canManageTimelineAttachments, timelineAreaSharing,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
@@ -270,6 +270,10 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {(timelinePhotosError || timelineRecordsError) && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {timeline.length ? <div className="fp-person-timeline">{timeline.map(item => {
         const galleryPhotos = item.galleryPhotos || item.photos;
+        const recordIds = new Map(galleryPhotos.flatMap(photo => {
+          const id = photo.record?.id || photo.record_asset_id;
+          return id ? [[id,photo.asset_type]] : [];
+        }));
         const editEvent = !item.fromRecord && onEditFact && (!canEditFact || canEditFact(item.id)) && !item.profileEvent;
         const managePhotos = !item.fromRecord && onSaveTimelinePhoto && (!canManageTimelineAttachments || canManageTimelineAttachments(item));
         return <article key={item.id} className="fp-person-event">
@@ -280,7 +284,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
             </div>
             {galleryPhotos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient}
               photos={galleryPhotos} onOpen={(photoId,trigger) => setTimelineViewer({eventId:item.id,photoId,trigger})}/>}
-            {(editEvent || managePhotos) && <details className="fp-timeline-event-menu"
+            {(editEvent || managePhotos || Boolean(onOpenTimelineRecord && recordIds.size)) && <details className="fp-timeline-event-menu"
               onBlur={event => {
                 if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
               }}
@@ -291,6 +295,11 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
               }}>
               <summary aria-label={item.label + 'の操作'}><Ellipsis size={20} aria-hidden="true"/></summary>
               <div>
+                {onOpenTimelineRecord && [...recordIds].map(([id,kind],index) =>
+                  <button key={id} type="button" onClick={event => {
+                    event.currentTarget.closest('details').open = false;
+                    onOpenTimelineRecord(id);
+                  }}>{recordIds.size === 1 ? '元の記録を開く' : `${index+1}件目の${kind === 'video' ? '動画' : '写真'}の記録を開く`}</button>)}
                 {managePhotos && <button type="button" onClick={event => {
                   event.currentTarget.closest('details').open = false;
                   setPhotoEventId(item.id);

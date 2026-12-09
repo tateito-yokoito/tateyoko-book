@@ -82,7 +82,7 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
           <BookOpen aria-hidden="true"/><span><strong>{book.name}さんのBOOK</strong><small>制作を再開する</small></span><ChevronRight aria-hidden="true"/>
         </button>)}
         {producingPeople.map(person => <button key={person.id} type="button" className="fp-home-book-row"
-          onClick={() => onOpenPerson(person.id, 'books')} aria-label={`${person.display_name}さんの本棚を見る（BOOK制作中）`}>
+          onClick={() => onOpenPerson(person.id)} aria-label={`${person.display_name}さんの人物ページを開く（BOOK制作中）`}>
           <BookOpen aria-hidden="true"/><span><strong>{person.display_name}さんのBOOK</strong><small>BOOK制作中</small></span><ChevronRight aria-hidden="true"/>
         </button>)}
         {!books.length && (onOpenBook ? <button type="button" className="fp-home-book-row" onClick={onOpenBook}>

@@ -238,6 +238,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [photoOpen, setPhotoOpen] = useState(false);
   const [storyQuestion, setStoryQuestion] = useState(null);
   const [activeTab, setActiveTab] = useState(recordsEnabled ? 'memories' : 'ring');
+  const [timelineSourceRecord, setTimelineSourceRecord] = useState(null);
   const [trialSavedNotice, setTrialSavedNotice] = useState(false);
   const storyRef = useRef(null);
   const textRef = useRef('');
@@ -754,7 +755,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     personLoadEpoch.current++;
     setProfileReturnToTree(false);
     setPersonEntry(entry);
-    setError(''); setReprintNotice(''); setSelectedId(id); setActiveTab(recordsEnabled ? 'memories' : 'ring');
+    setError(''); setReprintNotice(''); setTimelineSourceRecord(null); setSelectedId(id); setActiveTab(recordsEnabled ? 'memories' : 'ring');
     if (id !== selectedId) setLoadedPersonScope(null);
     setScreen('person');
   };
@@ -1930,14 +1931,18 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAddRingPhoto={addRingPhoto} onAddRingRecordPhotos={contextualRecords ? addRingRecordPhotos : null}
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
+      onOpenTimelineRecord={recordsEnabled ? id => {
+        if (!canDiscardFactAttachments()) return;
+        setFactDraft(null); setTimelineSourceRecord(id); setActiveTab('memories');
+      } : null}
       recordsContent={activeTab === 'memories' && (renderRecords?.({
-        person, people, relations, timelineEvents:recordPickerEvents, onTimelineChanged:refreshRecordTimeline,
+        person, people, relations, initialRecordId:timelineSourceRecord, timelineEvents:recordPickerEvents, onTimelineChanged:refreshRecordTimeline,
         groups:familyHomeDisplayGroups(homeGroups),
       }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
-        {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations}
+        {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord}
           groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} store={demoRecordStore}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
-            person={person} people={people} relations={relations} groups={familyHomeDisplayGroups(homeGroups)}
+            person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} contextual={contextualRecords}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
@@ -1963,7 +1968,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)
         ? facts.some(fact=>fact.id===item.id && fact.created_by===user.id) : canManageFamily}
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
-      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setFactDraft(null); setTrialSavedNotice(false); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
+      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setFactDraft(null); setTrialSavedNotice(false); setTimelineSourceRecord(null); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
       onOpenTree={() => openTreeAt(person.id)}
       onProfile={!person.profile_read_only && (canManageFamily || !publicDemo) ? () => startProfile() : null}
