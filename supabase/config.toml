@@ -104,3 +104,17 @@ verify_jwt = false
 # Maintenance validates the user JWT and only removes that user’s retired originals.
 [functions.family-storage-maintenance]
 verify_jwt = false
+# TEST offer issuance is public. The handoff verifies the buyer JWT in the handler.
+[functions.individual-book-handoff]
+verify_jwt = false
+
+# The TEST-only source snapshot serves guest receipts and verifies staff actions in the handler.
+[functions.individual-application]
+verify_jwt = false
+
+# TEST Stripe checkout requires an accepted application receipt capability.
+[functions.individual-application-candidate-checkout]
+verify_jwt = false
+
+[functions.admin-versioned-book-refund]
+verify_jwt = true

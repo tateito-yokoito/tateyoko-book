@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
+import { checkoutErrorMessage } from './lib/checkoutErrorMessage.js';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import { dictionaryNameReading, kanaFieldForName, knownFamilyReading, normalizeKanaReading } from './lib/nameReading.js';
@@ -13,17 +14,6 @@ function newRequestKey() {
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-async function checkoutErrorMessage(invokeError, data, fallback) {
-  if (data?.error) return data.error;
-  const response = invokeError?.context;
-  if (typeof response?.json === 'function') {
-    const details = await (typeof response.clone === 'function' ? response.clone() : response)
-      .json().catch(() => null);
-    if (details?.error) return details.error;
-  }
-  return fallback;
 }
 
 export default function CommerceV2Purchase({ client, projectId, initialOrderType = 'self', familyInvitation = null, onTryFree,
@@ -44,6 +34,9 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const [gift, setGift] = useState({ recipient_name: familyInvitation?.recipient_name || initialSelection?.recipientName || '',
     recipient_email: familyInvitation?.recipient_email || '', gift_message: '' });
   const [quote, setQuote] = useState(null);
+  const [purchaseConditions, setPurchaseConditions] = useState(null);
+  const [acceptedConditionsVersion, setAcceptedConditionsVersion] = useState(null);
+  const termsAccepted = !purchaseConditions || acceptedConditionsVersion === purchaseConditions.version;
   const [catalogPrices, setCatalogPrices] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -237,7 +230,10 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         setQuote(null);
         const message = await checkoutErrorMessage(invokeError, data, '金額を確認できませんでした');
         if (active) setError(message);
-      } else setQuote(data.quote);
+      } else {
+        setQuote(data.quote);
+        setPurchaseConditions(data.purchaseConditions || null);
+      }
     });
     const timer = isSelection ? window.setTimeout(load, 300) : null;
     if (!isSelection) void load();
@@ -245,7 +241,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   }, [client, orderType, projectId, familySubject?.id, edition, method, standardExtraCount, premiumExtraCount, discountCode, approvedConsultation?.id, isSelection, isPreview, alreadyPurchased]);
 
   const checkout = async () => {
-    if (!quote || busy) return;
+    if (!quote || busy || (!isPreview && !termsAccepted)) return;
     if (isPreview) { onPreviewCheckout?.({ ...selection, quotedAmountTotal: quote.amount_total }); return; }
     if (requiresSubjectName && subjectNameStatus !== 'confirmed') {
       setSubjectNameError('BOOKの主人公のお名前を確認してください。');
@@ -260,6 +256,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
     try {
       const { data, error: invokeError } = await client.functions.invoke('create-commerce-v2-checkout', { body: {
         action: 'checkout', requestKey: requestKey.current,
+        acceptedPurchaseConditionsVersion: acceptedConditionsVersion,
         expectedQuote: quote, orderType, projectId,
         familyPersonId: familySubject?.id || null, edition,
         productionMethod: method, standardExtraCount, premiumExtraCount,
@@ -366,8 +363,9 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
                   ? ['ご本人のスマホ操作・会員登録は不要です。', 'あなたのスマホで、質問の回答や写真追加などを進められます。', '後からご本人のスマホを招待し、一緒に進めることもできます。']
                   : ['贈られた方、本人のスマホで登録し、作品づくりを進めます。', 'ご家族も招待を受けて、お手伝いできます。']).map(item => <li key={item}>{item}</li>)}
               </ul>
-              <p className="mt-4 font-semibold text-[#a34b35]">45日間の返金保証で安心して贈ることができます</p>
-              <p className="mt-1 text-sm leading-6 text-[#6b5d57]">決済日から45日以内、かつ本編開始前まで。追加冊子・聞き取り制作サポートを含む、お支払い総額が対象です。</p>
+              {purchaseConditions
+                ? <p className="mt-4 text-sm leading-6">{purchaseConditions.gift}</p>
+                : quote && <p className="mt-4 text-sm leading-6">決済日から45日以内、かつ本編開始前までは、お支払い総額の返金保証があります。</p>}
             </div>
           </div>}
         </div>}
@@ -481,7 +479,19 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         <p role="status" className="mt-5 rounded-xl border border-amber-200/50 p-4 text-sm leading-6 text-amber-100">認証後の割引条件または商品価格が変わりました。選択時のお支払い合計は{initialSelection.quotedAmountTotal.toLocaleString('ja-JP')}円、現在は{Number(quote.amount_total).toLocaleString('ja-JP')}円です。新しい金額を確認してからお進みください。</p>}
       {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
       {method === 'interview_staff' && <p role="note" className="mt-5 text-sm font-semibold leading-7 text-rose-200">聞き取り制作サポートにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
-      <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || !quote || (requiresSubjectName && subjectNameStatus !== 'confirmed')} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>
+      {!isPreview && purchaseConditions && <fieldset className="mt-6 space-y-3 rounded-xl border border-white/20 p-4 text-sm leading-7">
+        <legend className="px-2">制作期間とキャンセル・返金</legend>
+        <p>{purchaseConditions.production}</p>
+        <p>{orderType === 'gift' ? purchaseConditions.gift : purchaseConditions.self}</p>
+        {orderType === 'gift' && method === 'interview_staff' && <p>{purchaseConditions.interview}</p>}
+        <p>{purchaseConditions.statutory}</p>
+        <label className="flex min-h-11 items-center gap-3">
+          <input type="checkbox" checked={termsAccepted} onChange={event =>
+            setAcceptedConditionsVersion(event.target.checked ? purchaseConditions.version : null)} />
+          購入条件に同意する
+        </label>
+      </fieldset>}
+      <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || !quote || (!isPreview && !termsAccepted) || (requiresSubjectName && subjectNameStatus !== 'confirmed')} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>
       <button type="button" className="mt-5 w-full text-sm text-white/70 underline" onClick={() => {
         if (isPreview || familySubject) { onPreviewBack?.(); return; }
         const url = new URL(window.location.href);

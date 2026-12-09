@@ -43,6 +43,7 @@ import FamilyAccountPreview from './FamilyAccountPreview.jsx';
 import QuestionWorkbench from './QuestionWorkbench.jsx';
 import OpsErrorHistory from './OpsErrorHistory.jsx';
 import TodaySkyAdmin from './TodaySkyAdmin.jsx';
+import VersionedBookRefundReview from './VersionedBookRefundReview.jsx';
 import ConsultationReview from './ConsultationReview.jsx';
 import GeneralInquiryReview from './GeneralInquiryReview.jsx';
 import FixedLineTestReset from './FixedLineTestReset.jsx';
@@ -67,6 +68,8 @@ const TAB_ITEMS = [
   { id: "individual-applications", label: "個別申込み", icon: Files },
   { id: "book-ops", label: "完成作品", icon: PackageCheck },
   { id: "consultations", label: "事前相談", icon: Mail },
+  ...(import.meta.env.VITE_BOOK_VERSIONED_REFUNDS_ENABLED === "true"
+    ? [{ id: "book-refunds", label: "返金管理", icon: Mail }] : []),
   { id: "general-inquiries", label: "お問い合わせ", icon: Mail },
   { id: "sales", label: "販売", icon: BadgePercent }
 ];
@@ -3050,6 +3053,7 @@ export default function AdminReview({ supabaseClient }) {
             {tab === "individual-applications" && adminRole === "owner" && <IndividualApplicationReview client={supabaseClient} />}
             {tab === "book-ops" && <BookOpsReview client={supabaseClient} role={adminRole} />}
             {tab === "consultations" && adminRole === "owner" && <ConsultationReview client={supabaseClient} />}
+            {tab === "book-refunds" && adminRole === "owner" && <VersionedBookRefundReview client={supabaseClient} />}
             {tab === "general-inquiries" && ["owner", "operator"].includes(adminRole) && <GeneralInquiryReview client={supabaseClient} onCountChange={setInquiryCount} />}
             {tab === "sales" && (
               <CommercePanel

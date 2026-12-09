@@ -4,6 +4,7 @@ import {
   commerceMode, finalizeExperienceCheckout, requireCheckoutEnabled,
   requireStripeEnvironment, stripeRequest,
 } from "../_shared/experience-commerce.ts";
+import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
 import { kickBookProduction } from "../_shared/book-production.ts";
 import { requireCommerceV2CheckoutEnabled } from "../_shared/commerce-v2-checkout-gate.ts";
 import {
@@ -22,8 +23,8 @@ function json(value: Record<string, unknown>, status = 200) {
     status, headers: { ...cors, "Content-Type": "application/json" },
   });
 }
-function returnUrl(parameters: Record<string, string>) {
-  const url = new URL(Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/");
+function returnUrl(parameters: Record<string, string>, appUrl: string) {
+  const url = new URL(appUrl);
   url.search = "";
   for (const [key, value] of Object.entries(parameters)) url.searchParams.set(key, value);
   return url.toString().replace(/%7BCHECKOUT_SESSION_ID%7D/g, "{CHECKOUT_SESSION_ID}");
@@ -39,6 +40,13 @@ serve(async (request) => {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SERVICE_ROLE_KEY");
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
   if (!url || !key) return json({ success: false, error: "決済の準備が完了していません" }, 503);
+  const testProject = url === "https://zpswxefgfabzvxdbtyvq.supabase.co";
+  const origin = request.headers.get("Origin") || "";
+  const versionedTest = testProject && origin === "https://tateyoko-book-purchase-contracts.vercel.app";
+  const candidateTest = versionedTest || (testProject && origin === "https://tateyoko-book-purchase-rc.vercel.app");
+  const conditionsEnabled = versionedTest
+    || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
+  const appUrl = candidateTest ? origin : Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/";
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   let body: Record<string, unknown>;
   try { body = await request.json(); }
@@ -88,7 +96,7 @@ serve(async (request) => {
         return json({ success: false, error: "サポート料金を確認できませんでした" }, 503);
       supportAmount = support.amount_jpy;
     }
-    return json({ success: true, quote: {
+    return json({ success: true, purchaseConditions: conditionsEnabled ? purchaseConditions : null, quote: {
       amount_subtotal: estimate.amount_subtotal + supportAmount,
       discount_amount: estimate.discount_amount,
       amount_total: estimate.amount_total + supportAmount,
@@ -216,8 +224,13 @@ serve(async (request) => {
         || line.lineAmountJpy !== quote.lines[index].line_amount_jpy)) {
       throw new Error("見積の整合性を確認できません");
     }
-    if (body.action === "quote") return json({ success: true, quote });
+    if (body.action === "quote") return json({ success: true, quote,
+      purchaseConditions: conditionsEnabled ? purchaseConditions : null });
     if (body.action !== "checkout") return json({ success: false, error: "操作が正しくありません" }, 400);
+    const acceptedVersion = conditionsEnabled ? purchaseConditions.version : null;
+    if ((body.acceptedPurchaseConditionsVersion ?? null) !== acceptedVersion) {
+      return json({ success: false, error: "最新の購入条件を確認し、同意してからお進みください" }, 409);
+    }
     const requestKey = String(body.requestKey || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)) {
       return json({ success: false, error: "再試行キーが正しくありません" }, 400);
@@ -272,10 +285,19 @@ serve(async (request) => {
         }
       }
     }
-    const { data: contract, error: contractError } = await admin.rpc("register_experience_contract", {
-      input_order_id: order.id,
-    });
+    const explicitSelfStart = orderType === "self" && method === "self_or_family" && !familyPersonId
+      && (candidateTest || Deno.env.get("EXPERIENCE_EXPLICIT_SELF_START") === "true");
+    const { data: contract, error: contractError } = await admin.rpc(
+      conditionsEnabled ? "register_versioned_book_purchase"
+        : explicitSelfStart ? "register_explicit_self_experience" : "register_experience_contract", {
+        input_order_id: order.id,
+        ...(conditionsEnabled ? { input_conditions: purchaseConditions } : {}),
+      });
     if (contractError) throw contractError;
+    if ((contract.accepted_purchase_conditions?.version ?? null) !== acceptedVersion) {
+      return json({ success: false, retryRequired: true,
+        message: "以前のお申し込みは元の契約条件で保持しています。新しく申し込む場合は、もう一度お支払いへお進みください。" });
+    }
     const policy = String(contract.policy_version || "");
     if (!["2.0", "2.1"].includes(policy)) throw new Error("購入条件を確認できません");
 
@@ -329,13 +351,13 @@ serve(async (request) => {
     form.set("mode", "payment");
     form.set("success_url", familyPersonId
       ? returnUrl({ app: "family_place", family_purchase_project: projectId!,
-        checkout: "success", session_id: "{CHECKOUT_SESSION_ID}" })
+        checkout: "success", session_id: "{CHECKOUT_SESSION_ID}" }, appUrl)
       : returnUrl({ app: "1", entry: "purchase", purchase_for: orderType,
-        checkout_context: "purchase", checkout: "success", session_id: "{CHECKOUT_SESSION_ID}" }));
+        checkout_context: "purchase", checkout: "success", session_id: "{CHECKOUT_SESSION_ID}" }, appUrl));
     form.set("cancel_url", familyPersonId
-      ? returnUrl({ app: "family_place", family_purchase_project: projectId!, checkout: "cancelled" })
+      ? returnUrl({ app: "family_place", family_purchase_project: projectId!, checkout: "cancelled" }, appUrl)
       : returnUrl({ app: "1", entry: "purchase", purchase_for: orderType,
-        checkout_context: "purchase", checkout: "cancelled" }));
+        checkout_context: "purchase", checkout: "cancelled" }, appUrl));
     if (auth.user.email?.trim()) form.set("customer_email", auth.user.email.trim());
     form.set("expires_at", String(Math.floor(Date.now() / 1000) + 60 * 60));
     form.set("client_reference_id", order.id);

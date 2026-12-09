@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomBytes,randomUUID} from 'node:crypto';
+// Manual TEST integration. The fixture uses confirmed synthetic buyer/staff/other
+// accounts and an unpaid self BOOK on the isolated TEST project.
+const fixturePath = process.argv[2];
+assert.ok(fixturePath, 'Pass the path to a private TEST fixture JSON');
+const f=JSON.parse(await readFile(fixturePath));
+const receiptToken = randomBytes(32).toString('hex');
+assert.equal(f.url,'https://zpswxefgfabzvxdbtyvq.supabase.co');
+assert.ok([f.buyerEmail,f.staffEmail,f.otherEmail].every(email=>email.endsWith('@example.invalid')));
+const call=async(path,body,token)=>{
+  const r=await fetch(f.url+path,{method:'POST',headers:{apikey:f.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+  return {status:r.status,data:r.status===204?{}:await r.json()};
+};
+function expected(out,status,step){
+  assert.equal(out.status,status,step+': '+(out.data.error_description||out.data.message||out.data.error||''));
+  console.log('PASS',step);
+  return out.data;
+}
+const sign=async label=>expected(await call('/auth/v1/token?grant_type=password',{email:f[label+'Email'],password:f.password}),200,'auth '+label).access_token;
+const [staff,buyer,other]=await Promise.all(['staff','buyer','other'].map(sign));
+const ind=(action,body,auth)=>call('/functions/v1/individual-application',{action,...body},auth);
+const repo=(name,body,auth)=>call('/rest/v1/rpc/'+name,body,auth);
+const handoff=(body,auth)=>call('/functions/v1/individual-book-handoff',body,auth);
+const issued=expected(await ind('issue',{deliveryCheck:false,validUntil:new Date(Date.now()+86400000).toISOString()},staff),201,'TEST offer issued');
+const token=new URLSearchParams(new URL(issued.applicationUrl).hash.slice(1)).get('offer');
+const offer=expected(await ind('offer',{token}),200,'offer accessible before auth');
+assert.equal(offer.offer.total,95000);
+assert.deepEqual(offer.offer.items.map(item=>item.amount),[65000,30000]);
+const contact={company_name:'架空検証法人',email:f.buyerEmail,phone:'0000000000',family_name:'検証',given_name:'利用者',family_name_kana:'けんしょう',given_name_kana:'りようしゃ'};
+for (const consent of offer.consents) contact[consent.key]=true;
+const submission={token,receiptToken:receiptToken,paymentKey:'bank',contact,dataNoticeVersion:offer.dataNotice.version,refundPolicyVersion:offer.documents.find(d=>d.key==='refund')?.version};
+const accepted=expected(await ind('submit',submission),200,'corporate offer submitted and consented without login');
+assert.equal(accepted.receipt.applicant.company_name,'架空検証法人');
+const repeated=expected(await ind('submit',submission),200,'repeat submission recovers same application');
+assert.equal(accepted.receipt.id,repeated.receipt.id);
+const application=accepted.receipt.id;
+const c={receiptToken:receiptToken,projectId:f.project,availability:'平日の午前を希望します。'};
+expected(await handoff(c,buyer),409,'unpaid claim rejected');
+const confirm={id:application,amount:95000,reference:'test-interview-'+application};
+const paid=expected(await ind('confirm_bank',confirm,staff),200,'operator confirmed 95,000 JPY bank transfer');
+assert.ok(paid.receipt.paidAt);
+expected(await ind('confirm_bank',confirm,staff),200,'bank confirmation safe to retry');
+expected(await repo('approve_individual_interview_book',{input_application_id:application},staff),204,'operator approved interview entitlement');
+expected(await repo('claim_individual_bank_book',{input_receipt_token:receiptToken,input_project_id:f.project},buyer),400,'interview entitlement rejected by book-only path');
+expected(await handoff(c,other),403,'other account with receipt cannot acquire BOOK');
+const buyerAgain=await sign('buyer');
+const [a,b]=await Promise.all([handoff(c,buyer),handoff(c,buyerAgain)]);
+const linked=expected(a,200,'receipt connected BOOK and interview consultation');
+assert.deepEqual(expected(b,200,'second device recovered same order and consultation'),linked);
+assert.ok(linked.consultation_id);
+const view=expected(await repo('get_experience_access',{input_project_id:f.project},buyer),200,'existing access API sees paid BOOK');
+assert.equal(view.paid,true);
+assert.equal(view.production_started_at,null);
+const start=await repo('start_paid_starting_chapter',{input_project_id:f.project,input_subject_intent_confirmed:true},buyer);
+expected(start,403,'interview booking cannot start production');
+const resend=await ind('resend_customer_mail',{id:application,requestKey:randomUUID()},staff);
+assert.ok([200,503].includes(resend.status));
+console.log('TEST mail provider and resend acceptance:',JSON.stringify({initial:accepted.receipt.confirmationEmailSent,resend:resend.status===200}));

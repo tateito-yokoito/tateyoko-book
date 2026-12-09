@@ -1,3 +1,4 @@
+import { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from './BookLoading.jsx';
 import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
@@ -428,6 +429,8 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     <div className="book-production-settings-list">
       {canOpenDelivery && <button type="button" onClick={()=>openDelivery('settings')}>質問の配信設定 <span aria-hidden="true">›</span></button>}
       <BookParticipantEntry client={client} projectId={workspace.project_id}/>
+      {canProduce(workspace) && interviewAddonHref(workspace.project_id) &&
+        <a href={interviewAddonHref(workspace.project_id)}>聞き取り制作サポートを追加する <span aria-hidden="true">›</span></a>}
       {workspace.role==='subject' && renderPrivacy && <button type="button" onClick={()=>setScene('privacy')}>語りごとの非公開設定 <span aria-hidden="true">›</span></button>}
       <button type="button" onClick={()=>setInstall(true)}>ホーム画面への追加方法 <span aria-hidden="true">›</span></button>
       <button type="button" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button>

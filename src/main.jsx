@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
 import { SupporterSmsEntry } from './SupporterSms.jsx';
 import LandingPage from "./LandingPage.jsx";
+import BookInterviewAddon, { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from "./BookLoading.jsx";
 import PurchaseSelectionEntry from './PurchaseSelectionEntry.jsx';
 import { commercePurchaseReviewRequested, readCommercePurchaseIntent, saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
@@ -32,8 +33,16 @@ import { legacyFamilyBookHref } from './lib/bookProductionEntry.js';
 
 const AdminReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? null : React.lazy(() => import('./admin/AdminReview.jsx'));
+const PurchaseTestReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  && import.meta.env.VITE_TEST_PURCHASE_RELAY === 'true'
+  && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co'
+  ? React.lazy(() => import('./admin/PurchaseTestReview.jsx')) : null;
 const guestTrialEnabled = import.meta.env.VITE_GUEST_TRIAL_ENABLED === 'true';
 const GuestTrialFlow = guestTrialEnabled ? React.lazy(() => import('./GuestTrialFlow.jsx')) : null;
+const hpCheckoutTestEnabled = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
+const GuestBookCheckoutEntry = hpCheckoutTestEnabled
+  ? React.lazy(() => import('./GuestBookCheckoutEntry.jsx')) : null;
 const IndividualApplication = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' || import.meta.env.VITE_INDIVIDUAL_APPLICATION_ENABLED === 'true'
   ? React.lazy(() => import('./BankTransferApplicationPreview.jsx')) : null;
 const BookUiReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
@@ -135,6 +144,12 @@ function RootScreen() {
   if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {
     return <React.Suspense fallback={<p>年輪を準備しています…</p>}><FamilyRingPreview /></React.Suspense>;
   }
+  const interviewProject = params.get('interview_addon_project');
+  if (interviewAddonHref(interviewProject)) return <BookInterviewAddon client={adminSupabaseClient}
+    projectId={interviewProject} sessionId={params.get('session_id')}/>;
+  if (GuestBookCheckoutEntry && params.get('hp_checkout_test') === '1') {
+    return <React.Suspense fallback={<p>画面を準備しています…</p>}><GuestBookCheckoutEntry /></React.Suspense>;
+  }
   if (IndividualApplication && params.has('individual_application')) {
     return <React.Suspense fallback={<p>画面を準備しています…</p>}><IndividualApplication transactional /></React.Suspense>;
   }
@@ -234,6 +249,9 @@ function RootScreen() {
   }
 
   if (params.has("admin")) {
+    if (PurchaseTestReview) return <React.Suspense fallback={<BookLoading message="管理画面を読み込んでいます…"/>}>
+      <PurchaseTestReview client={adminSupabaseClient} />
+    </React.Suspense>;
     if (!AdminReview) return <p>この確認用サイトではご利用いただけません。</p>;
     return <React.Suspense fallback={null}><AdminReview supabaseClient={adminSupabaseClient} /></React.Suspense>;
   }
@@ -285,6 +303,7 @@ createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     {import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && <aside style={{background:'#fff4ce',color:'#342f22',padding:'8px 12px',fontSize:12,textAlign:'center'}}>
       TEST専用・本番の記録には接続しません　<a href="/app" style={{textDecoration:'underline'}}>家族アプリを開く</a>
+      {hpCheckoutTestEnabled && <a href="/?hp_checkout_test=1" style={{marginLeft:12,textDecoration:'underline'}}>BOOKの未認証購入を試す</a>}
     </aside>}
     <RootScreen />
   </React.StrictMode>

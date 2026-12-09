@@ -17,3 +17,26 @@ export function claimedManagedGiftProject(gift, supportedProjects) {
   if (!project) throw new Error('購入済みの作品を開けませんでした');
   return project;
 }
+
+export function giftReceiptOrderId(search) {
+  const id = new URLSearchParams(search).get('gift_receipt');
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || '') ? id : null;
+}
+
+export async function loadGiftPurchaseReceipt(client, orderId, purchaserId) {
+  const { data: order, error: orderError } = await client.from('commerce_orders')
+    .select('id,metadata,status').eq('id', orderId).eq('purchaser_user_id', purchaserId)
+    .eq('order_type', 'gift').in('status', ['paid', 'zero_paid']).maybeSingle();
+  if (orderError) throw orderError;
+  if (!['recipient_led', 'family_managed'].includes(order?.metadata?.gift_mode)) return null;
+  const { data: gift, error: giftError } = await client.from('gift_orders')
+    .select('claim_token,recipient_name,claimed_at,recipient_project_id,package_selected')
+    .eq('commerce_order_id', order.id).maybeSingle();
+  if (giftError) throw giftError;
+  if (!gift) return null;
+  return {
+    order,
+    gift: { ...gift, claim_token: gift.claimed_at ? null : gift.claim_token },
+    familyManaged: giftPurchaseMode(order) === 'family_managed',
+  };
+}

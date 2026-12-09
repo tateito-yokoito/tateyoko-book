@@ -232,10 +232,12 @@ export default function WrittenAnswerEditor({ userId, projectId, question,
           onUse={()=>{edit(candidate.text);setCandidate(null);}} onDiscard={()=>setCandidate(null)}/>
       </> :
         <AnswerTextFields boxBody value={body} onChange={edit} busy={busy} inputDisabled={busy || (!sharedKey && !snapshot)}
-          onToggleStyles={()=>polish('narrative')} onSave={()=>{if(window.confirm('編集した内容に置き換えますか？'))void save();}}
+          onToggleStyles={()=>polish('narrative')} onSave={()=>{
+            if (!answer || window.confirm('編集した内容に置き換えますか？')) void save();
+          }}
           saveDisabled={['loading','saving','failed'].includes(photoSaveState) || (!sharedKey && !snapshot)}
           beforeActions={photoSaveState==='failed' && <AnswerSaveStatus state="failed" onRetry={onPhotoRetry}/>}
-          saveLabel="保存" status={changed && (sharedKey ? 'この端末に下書き保存済み' : trialStatusLabels[snapshot?.remoteStatus])} />}
+          saveLabel={answer ? '保存' : '回答を保存する'} status={changed && (sharedKey ? 'この端末に下書き保存済み' : trialStatusLabels[snapshot?.remoteStatus])} />}
       {!candidate && <button type="button" className="voice-review-secondary w-full mt-2 min-h-11 rounded-xl border border-current"
         disabled={busy || (!sharedKey && !snapshot)} onClick={()=>{
           if(window.confirm('今回の編集を取り消して、元の文章に戻りますか？')) void discard();
