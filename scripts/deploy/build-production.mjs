@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {build} from 'vite';
-execFileSync('node',['scripts/deploy/check-production-source.mjs'],{stdio:'inherit'});
+execFileSync('node',['scripts/deploy/check-production-source.mjs', '--live'],{stdio:'inherit'});
 execFileSync('node',['--test',
  'scripts/tests/answer-text-draft.test.mjs',
  'scripts/tests/trial-written-retention.test.mjs',
