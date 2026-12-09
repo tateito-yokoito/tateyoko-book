@@ -41,7 +41,11 @@ serve(async (request) => {
       const { data: contracts, error: contractError } = await admin.from("experience_contracts")
         .select("order_id").in("order_id", orderIds).not("accepted_purchase_conditions", "is", null);
       if (contractError) throw contractError;
+      const { data: addons, error: addonError } = await admin.from("commerce_orders")
+        .select("id").in("id", orderIds).contains("metadata", { order_kind: "interview_support_addon" });
+      if (addonError) throw addonError;
       const versioned = new Set(contracts?.map(item => item.order_id));
+      for (const addon of addons || []) versioned.add(addon.id);
       return json({ success: true, consultations: consultations.map(item => ({
         ...item, usesVersionedStart: versioned.has(item.order_id),
       })) });

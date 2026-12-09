@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
 import { SupporterSmsEntry } from './SupporterSms.jsx';
 import LandingPage from "./LandingPage.jsx";
+import BookInterviewAddon, { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from "./BookLoading.jsx";
 import PurchaseSelectionEntry from './PurchaseSelectionEntry.jsx';
 import { commercePurchaseReviewRequested, readCommercePurchaseIntent, saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
@@ -143,6 +144,9 @@ function RootScreen() {
   if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {
     return <React.Suspense fallback={<p>年輪を準備しています…</p>}><FamilyRingPreview /></React.Suspense>;
   }
+  const interviewProject = params.get('interview_addon_project');
+  if (interviewAddonHref(interviewProject)) return <BookInterviewAddon client={adminSupabaseClient}
+    projectId={interviewProject} sessionId={params.get('session_id')}/>;
   if (GuestBookCheckoutEntry && params.get('hp_checkout_test') === '1') {
     return <React.Suspense fallback={<p>画面を準備しています…</p>}><GuestBookCheckoutEntry /></React.Suspense>;
   }

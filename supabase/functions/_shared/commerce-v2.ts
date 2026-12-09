@@ -77,6 +77,11 @@ function calculateCopyOnlyQuote(
     discountJpy: 0, totalJpy, currency: "jpy" as const, taxIncluded: true as const };
 }
 
+export function calculateInterviewAddonQuote(catalog: ReadonlyArray<ProductV2>) {
+  const line = catalogLine(OPTIONAL.interview, 1, new Map(catalog.map(product => [product.product_code, product])));
+  return { lines: [line], subtotalJpy: line.lineAmountJpy, totalJpy: line.lineAmountJpy };
+}
+
 export function calculateCommerceV2CompletionQuote(
   standardExtraCount: number,
   premiumExtraCount: number,
