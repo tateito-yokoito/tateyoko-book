@@ -25,13 +25,16 @@ function send(res, status, message) {
 }
 
 function validAssetUrls(edition) {
-  for (const story of edition.stories || []) for (const photo of story.photos || []) {
+  const isSignedPhoto = (photo, buckets) => {
     const url = new URL(photo.url);
-    if (url.protocol !== "https:" || !allowedHosts.has(url.host)
-      || !url.pathname.startsWith("/storage/v1/object/sign/photos/")
-      || !url.searchParams.has("token")) return false;
-  }
-  return true;
+    return url.protocol === "https:" && allowedHosts.has(url.host)
+      && !url.username && !url.password && Boolean(url.searchParams.get("token"))
+      && buckets.some(bucket => url.pathname.startsWith(`/storage/v1/object/sign/${bucket}/`));
+  };
+  return (edition.stories || []).every(story => (story.photos || [])
+    .every(photo => isSignedPhoto(photo, ["photos", "family-record-media"])))
+    && (edition.contributions || []).every(contribution => (contribution.photos || [])
+      .every(photo => isSignedPhoto(photo, ["memory-contributions"])));
 }
 
 createServer(async (req, res) => {

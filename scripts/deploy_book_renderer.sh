@@ -13,13 +13,14 @@ repository="${BOOK_ARTIFACT_REPOSITORY:-book-renderer}"
 runtime_account_name="${BOOK_RENDER_RUNTIME_ACCOUNT:-book-render-runtime}"
 context="$(mktemp -d)"
 trap 'rm -rf "$context"' EXIT
-mkdir -p "$context/scripts" "$context/src/lib"
+mkdir -p "$context/scripts" "$context/src/lib" "$context/public/site/hp-renewal"
 cp Dockerfile.book-renderer "$context/Dockerfile"
 cp package.json "$context/"
+cp public/site/hp-renewal/tateito-yokoito-wordmark.png "$context/public/site/hp-renewal/"
 cp scripts/book_pdf_server.mjs scripts/render_book_pdf.mjs scripts/book_qr_svg.py \
   scripts/preflight_book_pdf.py "$context/scripts/"
 cp src/lib/bookEdition.js src/lib/bookPagination.js src/lib/bookPrintHtml.js \
-  src/lib/bookPhotoLayout.js "$context/src/lib/"
+  src/lib/bookPhotoLayout.js src/lib/bookEditionLegacy.js src/lib/bookPrintHtmlLegacy.js "$context/src/lib/"
 
 # Tag the image by the actual build inputs, including uncommitted edits.
 image_tag="$(python3 - "$context" <<'PY'

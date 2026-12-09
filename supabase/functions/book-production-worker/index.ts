@@ -87,7 +87,7 @@ serve(async request => {
       snapshot = revision.snapshot;
     }
     const { data: items, error: itemError } = await admin.from("voice_publication_items")
-      .select("source_answer_id,question_text,transcript_text,photo_assets,metadata")
+      .select("source_answer_id,question_text,transcript_text,audio_assets,photo_assets,metadata")
       .eq("publication_id", publication.publicationId).order("item_order");
     if (itemError || !items?.length) throw new Error("Published stories missing");
     const frozenAnswers = Array.isArray(snapshot.answers) ? snapshot.answers : [];
@@ -103,6 +103,8 @@ serve(async request => {
       })) {
       throw new Error("Web Book differs from the paid snapshot");
     }
+    const paper = snapshot.cover?.paper_layout;
+    const photoFirst = paper?.version === "photo-first-v1";
     const stories = [];
     for (const item of items.slice(0, frozenAnswers.length)) {
       const photos = [];
@@ -110,12 +112,15 @@ serve(async request => {
         const { data: signed, error: signError } = await admin.storage.from("photos")
           .createSignedUrl(photo.storagePath, 600);
         if (signError || !signed?.signedUrl) throw new Error("Photo signing failed");
+        const size = paper?.photoSizes?.[photo.sourceMediaId];
         photos.push({ id: photo.sourceMediaId, url: signed.signedUrl,
+          width: size?.width ?? photo.width, height: size?.height ?? photo.height,
           caption: photo.caption || "", bookLayout: photo.bookLayout || null });
       }
       stories.push({ id: item.source_answer_id, question: item.question_text || "",
         sourceUserQuestionId: item.metadata?.sourceUserQuestionId || null,
-        body: item.transcript_text || "", photos });
+        body: item.transcript_text || "", photos, photoLayout: paper?.choices?.[item.source_answer_id] || null,
+        hasAudio: photoFirst && Boolean(item.audio_assets?.length) });
     }
     const appendix = [];
     for (const [index, contribution] of frozenContributions.entries()) {
@@ -136,7 +141,7 @@ serve(async request => {
     const questions = new Map((Array.isArray(snapshot.questions) ? snapshot.questions : [])
       .map((question: Record<string, any>) => [question.id, question]));
     const edition = {
-      schemaVersion: 1, mode: "proof", editionId: opsCase?.current_revision_id || work.id,
+      schemaVersion: 1, mode: "proof", paperLayout: photoFirst ? paper.version : "legacy-v1", editionId: opsCase?.current_revision_id || work.id,
       title: snapshot.cover?.title || snapshot.project?.title || "わたしの物語",
       subtitle: snapshot.cover?.subtitle || "",
       subjectName: snapshot.subject?.display_name || snapshot.subject?.preferred_name || "",
@@ -146,9 +151,13 @@ serve(async request => {
       stories: stories.map(story => {
         const question = questions.get(story.sourceUserQuestionId) as Record<string, any> | undefined;
         const code = String(question?.meta_json?.theme_code || "");
-        return { ...story, themeCode: code,
-          themeLabel: themeLabels[code] || String(question?.meta_json?.theme_label || question?.chapter || ""),
-          themeOrder: Number(question?.meta_json?.theme_order) || null };
+        const heading = photoFirst ? paper?.storyHeadings?.[story.id] : null;
+        return { ...story,
+          question: typeof heading?.question === "string" ? heading.question : story.question,
+          themeCode: typeof heading?.themeCode === "string" ? heading.themeCode : code,
+          themeLabel: typeof heading?.themeLabel === "string" ? heading.themeLabel
+            : themeLabels[code] || String(question?.meta_json?.theme_label || question?.chapter || ""),
+          themeOrder: heading ? heading.themeOrder : Number(question?.meta_json?.theme_order) || null };
       }),
       contributions: appendix
     };

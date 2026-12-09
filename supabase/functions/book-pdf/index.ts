@@ -38,6 +38,13 @@ serve(async request => {
     // Drafts may contain unsaved text, but never claim a permanent QR or a final print approval.
     edition.webBookUrl = null;
     edition.editionId = null;
+    if (work.confirmed_at) {
+      edition.paperLayout = work.snapshot?.cover?.paper_layout?.version === "photo-first-v1"
+        ? "photo-first-v1" : "legacy-v1";
+    } else if (edition.paperLayout !== "photo-first-v1") {
+      // Cached pre-release clients request proofs without a layout version.
+      edition.paperLayout = "legacy-v1";
+    }
     const allowedIds = new Set(work.answer_ids || []);
     if (edition.stories.some((story: { id: string; body: string; photos?: { id: string; url: string }[] }) =>
       !allowedIds.has(story.id) || typeof story.body !== "string" || story.body.length > 250_000

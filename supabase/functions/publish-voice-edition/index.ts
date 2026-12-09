@@ -305,12 +305,14 @@ serve(async (req) => {
       // The ordered Web Book carries the same chosen photos as the paper book.
       // A photo kept only as a private story attachment stays out of both.
       const sourcePhotos = (photosByAnswerId.get(answer.id) || [])
-        .filter((media: any) => media.meta_json?.book_layout?.placement !== "excluded")
-        .sort((a: any, b: any) => {
+        .filter((media: any) => media.meta_json?.book_layout?.placement !== "excluded");
+      if (cover?.paper_layout?.version !== "photo-first-v1") {
+        sourcePhotos.sort((a: any, b: any) => {
           const rank = (media: any) => ({ opener: 0, after_full: 1, after_half: 2 }[
             media.meta_json?.book_layout?.placement as "opener" | "after_full" | "after_half"] ?? 1);
           return rank(a) - rank(b);
         });
+      }
       const copiedAssets = [];
       const copiedPhotos = [];
 
@@ -530,7 +532,8 @@ function groupAndSortMedia(mediaRows: any[]) {
     media.sort((a, b) => {
       const partDifference = numericPart(a.meta_json?.part, 999999) - numericPart(b.meta_json?.part, 999999);
       if (partDifference !== 0) return partDifference;
-      return String(a.created_at || "").localeCompare(String(b.created_at || ""));
+      return String(a.created_at || "").localeCompare(String(b.created_at || ""))
+        || String(a.id).localeCompare(String(b.id));
     });
   }
   return grouped;

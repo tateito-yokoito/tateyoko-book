@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { paginateBookBody } from "../../src/lib/bookPagination.js";
+import { paginateBookBody, paginatePrintBody } from "../../src/lib/bookPagination.js";
 
 const flatten = pages => pages.flat().join("");
 const long = "幼いころの記憶を、これからも大切に残したい。".repeat(70);
@@ -12,3 +12,11 @@ assert.deepEqual(paginateBookBody(["あいうえお"], { charsPerLine: 2, linesP
 assert.equal(flatten(paginateBookBody(["👨‍👩‍👧‍👦🌸"], { charsPerLine: 1, linesPerPage: 1 })), "👨‍👩‍👧‍👦🌸");
 assert.throws(() => paginateBookBody(["本文"], { linesPerPage: 0 }), RangeError);
 console.log("book pagination: OK");
+
+const printPages = paginatePrintBody([long, "最後の言葉。"], {
+  charsPerLine: 22, linesPerPage: 21, firstPageLines: 18
+});
+assert.equal(printPages.flatMap(page => page.paragraphs).join(""), long + "最後の言葉。");
+assert.ok(printPages.slice(1).every(page => page.continuesParagraph));
+assert.equal(printPages.at(-1).paragraphs.at(-1), "最後の言葉。");
+assert.ok(printPages.at(-1).paragraphs.join("").length > 66);

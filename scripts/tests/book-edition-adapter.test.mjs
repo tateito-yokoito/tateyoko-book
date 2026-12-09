@@ -29,7 +29,7 @@ const introEdition = editionFromBookWork({
   title: "導入の本", answers: [{ id: "intro", transcript_edited: "短い語り。" }],
   questionForAnswer: () => ({ content: "今の暮らしは？", chapter_label: "はじめの会話" })
 });
-assert.deepEqual([introEdition.stories[0].themeLabel, introEdition.stories[0].themeOrder], ["はじまり", 0]);
+assert.deepEqual([introEdition.stories[0].themeLabel, introEdition.stories[0].themeOrder], ["はじまりの章", 0]);
 assert.match(renderBookPrintHtml(introEdition), /class="theme-index-mark" style="top:24mm"/);
 const pages = buildBookPages(edition);
 assert.equal(pages[0].kind, "title");
@@ -38,7 +38,7 @@ assert.equal(pages.length % 4, 0);
 const html = renderBookPrintHtml(edition);
 assert.ok(html.includes("後の語り。"));
 assert.ok(html.includes("最初の語り。"));
-assert.ok(html.includes("QR未確定"));
+assert.ok(html.includes("QRコードは完成時に表示"));
 assert.ok(html.includes('class="theme-heading">家族の記憶</span>'));
 assert.ok(html.includes('class="theme-index-mark" style="top:122mm"'));
 assert.ok(!html.includes("Story 01"));
@@ -47,7 +47,7 @@ const withoutQr = editionFromBookWork({
   title: "QRなし", answers, questionForAnswer: () => null, includeWebBookQr: false
 });
 assert.ok(!buildBookPages(withoutQr).some(page => page.kind === "web-entry"));
-assert.ok(!renderBookPrintHtml(withoutQr).includes("QR未確定"));
+assert.ok(!renderBookPrintHtml(withoutQr).includes("QRコードは完成時に表示"));
 
 const photoOnly = editionFromBookWork({
   title: "写真だけの本", includeWebBookQr: false,
