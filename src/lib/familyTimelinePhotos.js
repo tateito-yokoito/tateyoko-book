@@ -59,7 +59,7 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
     if (created.error) throw created.error;
   }
   if (!existing.data?.ready) {
-    await uploadFamilyMedia(client, bucket, storagePath, photo.file, { upsert:true });
+    await uploadFamilyMedia(client, bucket, storagePath, photo.file);
   }
   const updated = await client.from(table).update({ ready: true, caption: photo.caption.trim() })
     .eq('id', photo.id).select('id,fact_id,profile_event,caption,storage_path,asset_type').single();

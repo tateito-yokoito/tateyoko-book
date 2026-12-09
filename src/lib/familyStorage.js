@@ -46,7 +46,7 @@ export async function uploadFamilyMedia(client, bucket, path, file, { upsert = f
       const body = error.originalResponse?.getBody?.() || '';
       const duplicate = error.error === 'Duplicate' || (String(error.statusCode) === '409' && /already exists|duplicate/i.test(error.message))
         || /already exists|duplicate/i.test(body);
-      if (!duplicate || bucket !== 'family-record-media') throw error;
+      if (!duplicate || !['family-record-media', 'family-timeline-photos'].includes(bucket)) throw error;
     }
     if (client.supabaseUrl && ['family-record-media', 'family-timeline-photos'].includes(bucket)) {
       const { data, error } = await client.functions.invoke('family-storage-maintenance',{
