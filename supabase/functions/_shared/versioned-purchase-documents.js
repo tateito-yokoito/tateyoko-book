@@ -1,6 +1,8 @@
 import conditions from './purchase-conditions.json' with { type: 'json' };
 import prices from './book-product-prices.json' with { type: 'json' };
 
+export const individualPaymentDeadline = 'お申込日の翌営業日から3営業日以内にお支払いください。営業日は土日・祝日を除く平日です。';
+
 export const individualPurchaseAgreement =
   '申込み内容・提供条件・制作期間・返金条件・利用規約・プライバシーポリシーを確認し、国外提供を含む個人情報の取り扱いに同意します。';
 

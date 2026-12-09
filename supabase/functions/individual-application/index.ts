@@ -5,7 +5,7 @@ import { confirmationEmail } from "./confirmation-email.ts";
 import documents from "./documents.test.json" with { type: "json" };
 import fixture from "./offer.test.json" with { type: "json" };
 import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
-import { individualPurchaseAgreement, versionedPurchaseDocuments } from "../_shared/versioned-purchase-documents.js";
+import { individualPaymentDeadline, individualPurchaseAgreement, versionedPurchaseDocuments } from "../_shared/versioned-purchase-documents.js";
 import publishedDocuments from "../../../legal/documents.json" with { type: "json" };
 
 const testApp = "https://tateyoko-book-test.vercel.app";
@@ -342,7 +342,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
           consents: snapshot.consents.map(consent => consent.key === "agreement"
             ? { ...consent, text: individualPurchaseAgreement } : consent),
           dataNotice: publishedDocuments.find(document => document.key === "privacy")!.applicationDataNotice,
-          paymentTerms: { ...snapshot.paymentTerms, purchaseConditions } }
+          paymentTerms: { ...snapshot.paymentTerms, deadline: individualPaymentDeadline, purchaseConditions } }
         : snapshot,
     }).select("id").single();
     if (error) throw error;
