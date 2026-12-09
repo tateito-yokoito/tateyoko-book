@@ -1,0 +1,13 @@
+{
+  "previousDeploymentId": "dpl_7a5Pe9xDswKFsc2UnuaEKPESzPan",
+  "previousRevision": "tateyoko-book-renderer-prod-00007-28l",
+  "liveAssets": {
+    "assets/app-DJ_1Wg6z.js": "8be8165c06de0f88ed1579643ddd2346db47208e70fe109e9b84ee8d479b5ff2",
+    "assets/FamilyPlaceApp-DuDivMue.js": "b5c960af175ceb61861aba6682f202715e62b5e1c20faa2e1ba98a55babc207d"
+  },
+  "verifiedCandidate": "1feeed2d8a8ddeb9eb44a769818f9e2cb8fa169b",
+  "testDeploymentId": "dpl_GEevZudHmLH764unCcZsZYodB27Z",
+  "testRendererRevision": "tateyoko-book-renderer-staging-00020-665",
+  "testProofSha256": "550c31068e135593185a204176d121a955f829aa73f57f9aa417ee68856d1590",
+  "evidence": "https://github.com/tateito-yokoito/tateyoko-book/pull/79"
+}
