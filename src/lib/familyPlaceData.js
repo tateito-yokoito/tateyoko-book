@@ -453,6 +453,8 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   }).map(row => ({ ...row, can_edit:byAnswerId.get(row.id).ring_can_edit === true,
     can_lock:byAnswerId.get(row.id).ring_can_lock === true && isFrozen(byAnswerId.get(row.id)),
     question_id:byAnswerId.get(row.id).user_question_id,
+    can_delete:projects.some(project => project.id === row.book_project_id && project.canDeleteStory)
+      && Boolean(byAnswerId.get(row.id).user_question_id) && !isFrozen(byAnswerId.get(row.id)),
     confirmed:isFrozen(byAnswerId.get(row.id)),
     has_audio: audioAnswerIds.has(row.id) || Boolean(byAnswerId.get(row.id).ring_has_audio),
     photo_count: Math.max(photoCounts.get(row.id) || 0, byAnswerId.get(row.id).ring_photo_count || 0) }));

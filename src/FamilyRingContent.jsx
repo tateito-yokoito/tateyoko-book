@@ -1,3 +1,4 @@
+import BookStoryDeletionConfirmation from './BookStoryDeletionConfirmation.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, LockKeyhole, Volume2 } from 'lucide-react';
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerPhotoStrip } from './AnswerInputUI.jsx';
@@ -9,7 +10,7 @@ import './family-ring-preview.css';
 const FamilyRecordPicker = React.lazy(() => import('./FamilyRecordPicker.jsx'));
 
 // The same reading surface is used by the family app and its isolated review.
-export default function FamilyRingContent({ stories, canEdit = false, onSave, onLock,
+export default function FamilyRingContent({ stories, canEdit = false, onSave, onLock, onDelete,
   onLoadMedia, onLoadListPhotos, onAddPhoto, onAddRecordPhotos, recordStore, personId, onAddVoice, onPolish, onAddStory, onDetailChange,
   questions = [], loading = false, themeLabels = [], renderThemeActions, renderStorySharing }) {
   const [openTheme, setOpenTheme] = useState(null);
@@ -17,6 +18,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [media, setMedia] = useState([]);
   const [listPhotos, setListPhotos] = useState({});
   const [mediaError, setMediaError] = useState('');
@@ -35,6 +37,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   const orderedStories = themes.flatMap(theme => stories.filter(story => (story.theme || 'その他の語り') === theme));
   const canEditSelected = Boolean(selected?.canEdit || (canEdit && selected?.readOnly !== true));
   const canLockSelected = Boolean(selected?.canLock || (canEdit && selected?.readOnly !== true));
+  const canDeleteSelected = Boolean(onDelete && selected?.source === 'book' && selected.canDelete && !selected.completed && !editing);
   const sharing = selected && canLockSelected ? renderStorySharing?.(selected) : null;
   const selectedIndex = selected ? orderedStories.findIndex(story => story.source === selected.source && story.id === selected.id) : -1;
   const listScroll = useRef(0);
@@ -86,7 +89,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
     const request = ++mediaRequest.current;
     if (!keepListScroll) listScroll.current = window.scrollY;
     setSelected(story); setEditing(false); setRecording(false); setPhotoOpen(false);
-    setCandidate(null); setVoiceReview(null); setPendingVoice(null); setStylesOpen(false); setMenuOpen(false); setMessage('');
+    setCandidate(null); setVoiceReview(null); setPendingVoice(null); setStylesOpen(false); setMenuOpen(false); setConfirmDelete(false); setMessage('');
     onDetailChange?.(true);
     setMediaError(''); setMedia([]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -100,9 +103,23 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   const goBack = () => {
     mediaRequest.current += 1;
     setSelected(null); setEditing(false); setRecording(false); setPhotoOpen(false);
-    setCandidate(null); setVoiceReview(null); setPendingVoice(null); setMenuOpen(false); setMedia([]);
+    setCandidate(null); setVoiceReview(null); setPendingVoice(null); setMenuOpen(false); setConfirmDelete(false); setMessage(''); setMedia([]);
     onDetailChange?.(false);
     restoreListScroll.current = true;
+  };
+  const deleteStory = async () => {
+    if (!confirmDelete || !canDeleteSelected || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await onDelete(selected);
+      goBack();
+      setMessage('語りを削除しました。');
+    } catch (cause) {
+      setMessage(cause.message || '語りを削除できませんでした。');
+    } finally {
+      setBusy(false);
+    }
   };
   const save = async () => {
     if (!draft.trim() || !onSave || busy) return;
@@ -209,6 +226,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   return <div className="fp-ring-review">
     {!selected ? <>
       <div className="fp-ring-review-heading"><h2>これまでの語り</h2><p>テーマを開いて、語りを読み返す。</p></div>
+      {message && <p className="fp-ring-message" role="status">{message}</p>}
       {loading && <p className="fp-ring-message" role="status">語りを読み込んでいます。</p>}
       {!loading && !themes.length && <div className="fp-person-story-empty">まだ語りはありません。<br/>声・文章・写真から、好きな方法で始められます。</div>}
       <div className="fp-ring-themes">{themes.map(theme => {
@@ -231,18 +249,23 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
       {onAddStory && questions.length > 0 && <><button type="button" className="fp-ring-continue" onClick={() => setShowQuestions(value => !value)}>{stories.length ? '新しい語りを追加する' : '最初の語りを残す'} <ChevronDown size={18}/></button>
         {showQuestions && <div className="fp-person-questions">{questions.map(question => <button type="button" key={question.id} onClick={() => onAddStory(question)}>{question.slot}問目：{question.text}<ChevronRight size={16}/></button>)}</div>}</>}
     </> : <>
-      <div className="fp-ring-detail-top"><button type="button" onClick={goBack}><ChevronLeft size={20}/>年輪へ</button><span>{selected.theme}</span>
-        {((onSave && canEditSelected) || (onLock && canLockSelected && !sharing)) && <div className="fp-ring-detail-menu"><button type="button" aria-label="語りの操作" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Ellipsis/></button>
+      <div className="fp-ring-detail-top"><button type="button" disabled={confirmDelete && busy} onClick={goBack}><ChevronLeft size={20}/>年輪へ</button><span>{selected.theme}</span>
+        {!confirmDelete && ((onSave && canEditSelected) || (onLock && canLockSelected && !sharing) || canDeleteSelected) && <div className="fp-ring-detail-menu"><button type="button" aria-label="語りの操作" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Ellipsis/></button>
           {menuOpen && <div role="menu">{onSave && canEditSelected && <button type="button" role="menuitem" onClick={() => { setDraft(selected.body || ''); setCandidate(null); setEditing(true); setMenuOpen(false); }}>語りを編集</button>}
             {onLock && canLockSelected && !sharing && <button type="button" role="menuitem" onClick={toggleLock}>
-              {selected.visibility === 'private' ? 'ロックを外す' : canEdit ? '自分だけにロックする' : '本人だけにロックする'}</button>}</div>}
+              {selected.visibility === 'private' ? 'ロックを外す' : canEdit ? '自分だけにロックする' : '本人だけにロックする'}</button>}
+            {canDeleteSelected && <button type="button" role="menuitem" className="fp-ring-delete" disabled={busy}
+              onClick={() => { setMenuOpen(false); setConfirmDelete(true); setMessage(''); }}>この語りを削除</button>}
+          </div>}
         </div>}
       </div>
+      {confirmDelete && canDeleteSelected && <BookStoryDeletionConfirmation fromRing busy={busy}
+        onCancel={() => { setConfirmDelete(false); setMessage(''); }} onConfirm={deleteStory}/>}
       {sharing}
       <nav className="fp-ring-story-navigation" aria-label="前後の語り">
-        <button type="button" disabled={selectedIndex <= 0} onClick={() => openStory(orderedStories[selectedIndex - 1], true)}>〈 前の語り</button>
+        <button type="button" disabled={confirmDelete || selectedIndex <= 0} onClick={() => openStory(orderedStories[selectedIndex - 1], true)}>〈 前の語り</button>
         <span>{selectedIndex + 1} / {orderedStories.length}</span>
-        <button type="button" disabled={selectedIndex < 0 || selectedIndex >= orderedStories.length - 1} onClick={() => openStory(orderedStories[selectedIndex + 1], true)}>次の語り 〉</button>
+        <button type="button" disabled={confirmDelete || selectedIndex < 0 || selectedIndex >= orderedStories.length - 1} onClick={() => openStory(orderedStories[selectedIndex + 1], true)}>次の語り 〉</button>
       </nav>
       {editing ? <div className="fp-ring-editor answer-light"><p className="fp-ring-editor-eyebrow">語りを編集</p><h2>{selected.question}</h2>
         <p className="fp-ring-editor-note">思い出したことを、声や文章で書き足せます。</p>

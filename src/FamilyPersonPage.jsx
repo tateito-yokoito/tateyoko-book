@@ -7,7 +7,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Ellipsis, LockKeyhole, Network, Pl
 import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import FamilyDemoRing from './FamilyDemoRing.jsx';
-import { FamilyEventPhotoEditor, FamilyTimelineGallery, FamilyTimelineGalleryDialog, FamilyTimelineThumbnails } from './FamilyTimelinePhotos.jsx';
+import { FamilyEventPhotoEditor, FamilyTimelineGallery, FamilyTimelineViewer, FamilyTimelineThumbnails } from './FamilyTimelinePhotos.jsx';
 import { addTimelineRecordMedia, timelinePhotosForEvent } from './lib/familyTimelinePhotos.js';
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
@@ -69,14 +69,14 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
   ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing, ringAreaSharing,
-  onSaveRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
+  onSaveRingStory = null, onDeleteRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
   onLoadRingListPhotos = null,
   onAddRingPhoto = null, onAddRingRecordPhotos = null, onAddRingVoice = null, onPolishRingStory = null }) {
   const [showQuestions, setShowQuestions] = useState(false);
   const [ringDetailOpen, setRingDetailOpen] = useState(false);
   const [showResumeDialog, setShowResumeDialog] = useState(false);
   const [photoEventId, setPhotoEventId] = useState(null);
-  const [galleryEventId, setGalleryEventId] = useState(null);
+  const [timelineViewer, setTimelineViewer] = useState(null);
   const saved = stories.filter(hasAnswer);
   const savedCount = saved.length + bookStories.length;
   const publishedChapters = new Map();
@@ -91,7 +91,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   );
   const photoEvents = timeline.filter(event => (event.galleryPhotos || event.photos).length);
   const photoEvent = timeline.find(event => event.id === photoEventId);
-  const galleryEvent = photoEvents.find(event => event.id === galleryEventId);
+  const galleryEvent = photoEvents.find(event => event.id === timelineViewer?.eventId);
   const { age, status } = personLifeCaption(person);
   const birthDate = personDateCaption(person, 'birth', 'long');
   const deathDate = personDateCaption(person, 'death', 'long');
@@ -162,11 +162,11 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {ringPreviewContent || (publicDemo && demoPeople.length > 0 && publishedPublication && <FamilyDemoRing
         publication={publishedPublication} person={person} people={demoPeople} client={supabaseClient}
         onDetailChange={setRingDetailOpen} localStories={ringStories || []}
-        canEdit={ringCanEdit} onSave={onSaveRingStory} onLock={onLockRingStory}
+        canEdit={ringCanEdit} onSave={onSaveRingStory} onLock={onLockRingStory} onDelete={onDeleteRingStory}
         onLoadLocalMedia={onLoadRingMedia} onLoadLocalPhotos={onLoadRingListPhotos}
         onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
         onDetailChange={setRingDetailOpen}
-        canEdit={ringCanEdit} onSave={onSaveRingStory}
+        canEdit={ringCanEdit} onSave={onSaveRingStory} onDelete={onDeleteRingStory}
         onLock={onLockRingStory} onLoadMedia={onLoadRingMedia} renderStorySharing={renderRingStorySharing}
         onLoadListPhotos={onLoadRingListPhotos}
         onAddPhoto={onAddRingPhoto} onAddRecordPhotos={onAddRingRecordPhotos} recordStore={timelineRecordStore} personId={person.id}
@@ -279,7 +279,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
               <strong>{item.label}</strong>
             </div>
             {galleryPhotos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient}
-              photos={galleryPhotos} onOpen={() => setGalleryEventId(item.id)}/>}
+              photos={galleryPhotos} onOpen={(photoId,trigger) => setTimelineViewer({eventId:item.id,photoId,trigger})}/>}
             {(editEvent || managePhotos) && <details className="fp-timeline-event-menu"
               onBlur={event => {
                 if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
@@ -308,8 +308,9 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {factEditor}
       {!factEditor && onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
-    {galleryEvent && <FamilyTimelineGalleryDialog client={timelinePhotoClient} event={galleryEvent} photos={galleryEvent.galleryPhotos || galleryEvent.photos}
-      onClose={() => setGalleryEventId(null)}/>}
+    {galleryEvent && <FamilyTimelineViewer client={timelinePhotoClient} label={galleryEvent.label} photos={galleryEvent.galleryPhotos || galleryEvent.photos}
+      initialPhotoId={timelineViewer.photoId} returnFocus={timelineViewer.trigger}
+      onClose={() => setTimelineViewer(null)}/>}
     {photoEvent && <FamilyEventPhotoEditor client={timelinePhotoClient} event={photoEvent} onSavePhoto={onSaveTimelinePhoto}
       recordStore={timelineRecordStore} personId={person.id}
       onEditCaption={onEditTimelineCaption} onRemovePhoto={onRemoveTimelinePhoto} onClose={() => setPhotoEventId(null)}/>}

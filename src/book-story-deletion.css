@@ -1,0 +1,23 @@
+.book-story-deletion-confirmation {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #dfc9c2;
+  border-radius: 10px;
+  background: #fffefa;
+  color: #263d32;
+  text-align: left;
+}
+.book-story-deletion-confirmation h3, .book-story-deletion-confirmation p { margin: 0; }
+.book-story-deletion-confirmation h3 { font-weight: 650; }
+.book-story-deletion-confirmation > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.book-story-deletion-confirmation button {
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid #b9c4b7;
+  border-radius: 10px;
+}
+.book-story-deletion-confirmation button:last-child { color: #9a3733; border-color: #dfc9c2; }
+.book-story-deletion-confirmation button:disabled { opacity: .5; }
+.fp-ring-review .book-story-deletion-confirmation { margin: 0 0 16px; }
+.fp-ring-detail-menu [role=menu] .fp-ring-delete { color: #9a3733; }

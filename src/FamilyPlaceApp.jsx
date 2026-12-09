@@ -1,3 +1,4 @@
+import { deleteEditableBookStory } from './lib/deleteBookStory.js';
 import BookLoading from './BookLoading.jsx';
 import FamilyPortraitField from './FamilyPortraitField.jsx';
 import FamilyGroupSetup from './FamilyGroupSetup.jsx';
@@ -505,7 +506,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           : isActivePurchasedBook(project) ? await getBookProductionPhase(dataClient,project.id).catch(() => 'unknown') : null;
         const context = productionPhase === 'published'
           ? await dataClient.rpc('get_supported_book_purchase_context',{ input_book_project_id:project.id }) : null;
-        return { ...project, productionPhase,
+        const deletion = !publicDemo && productionPhase === 'producing' && project.owner_user_id === user?.id
+          ? await dataClient.rpc('book_story_deletion_allowed', { input_project_id:project.id }) : null;
+        return { ...project, productionPhase, canDeleteStory:deletion?.data === true,
           mayReprint:Boolean(!context?.error && context?.data?.may_pay_for_book && context.data.purchased_edition_v2) };
       }));
       if (!isCurrent()) return;
@@ -528,7 +531,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       setProjectsStatus('ready');
     }
     setLoadedPersonScope(scope);
-  }, [publicDemo,dataClient,demo,treePreview,personAccountScope]);
+  }, [publicDemo,dataClient,demo,treePreview,personAccountScope,user?.id]);
   useEffect(() => {
     if (publicDemo) return undefined;
     let live = true;
@@ -1279,6 +1282,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     await loadPerson(person.id);
     return updated;
   };
+  const deleteRingStory = async story => {
+    if (!person || story.source !== 'book' || !story.canDelete || story.completed) {
+      throw new Error('この語りは削除できません。');
+    }
+    await deleteEditableBookStory(dataClient, {
+      projectId:story.projectId, answerId:story.id, questionId:story.questionId, textRevision:story.text_revision,
+    });
+    setBookStories(previous => previous.filter(row => row.id !== story.id));
+    loadPerson(person.id).catch(cause => console.warn('年輪の再読み込みに失敗しました', cause));
+  };
   const polishRingStory = async (story, body, style) => {
     if (!user || !person || (person.id !== selfId && !story.canEdit)) throw new Error('この語りを編集できません。');
     const source = body.trim();
@@ -1896,7 +1909,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           photoCount:row.photo_count,
         })),
         ...bookStories.map(row => ({ source:'book', id:row.id, projectId:row.book_project_id,
-          questionId:row.question_id, canEdit:row.can_edit, canLock:row.can_lock,
+          questionId:row.question_id, canEdit:row.can_edit, canLock:row.can_lock, canDelete:row.can_delete,
           theme:row.chapter, question:row.question_text, body:row.body,
           sequenceOrder:row.sequence_order,
           visibility:row.visibility, text_revision:row.text_revision,
@@ -1908,7 +1921,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       ]}
       ringAreaSharing={contextualRecords && person.id===selfId && <FamilyPersonAreaSharing kind='ring' key={person.id}
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
-      ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory}
+      ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory} onDeleteRingStory={publicDemo ? null : deleteRingStory}
       onLockRingStory={lockRingStory} onLoadRingMedia={loadRingMedia}
       renderRingStorySharing={contextualRecords && person.id===selfId ? selectedStory =>
         selectedStory.source==='free' ? <FamilyStorySharing key={selectedStory.id} client={dataClient}

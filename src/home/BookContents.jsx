@@ -1,3 +1,5 @@
+import BookStoryDeletionConfirmation from '../BookStoryDeletionConfirmation.jsx';
+import { deleteEditableBookStory } from '../lib/deleteBookStory.js';
 import React,{useEffect,useState} from 'react';
 import {Check,ChevronDown,ChevronRight,Lock,Mic,Camera,Video,BookOpen,Minus} from 'lucide-react';
 import {bookChapter} from '../lib/bookChapter.js';
@@ -39,6 +41,7 @@ export default function BookContents({initialTab = "questions",client,projectId,
   const [openQuestions,setOpenQuestions]=useState(() => new Set());
   const [openStories,setOpenStories]=useState(() => new Set());
   const [mayDelete,setMayDelete]=useState(false),[notice,setNotice]=useState('');
+  const [confirmDelete,setConfirmDelete]=useState(false);
   const [draft,setDraft]=useState(''),[chapter,setChapter]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [rows,setRows]=useState([]),[work,setWork]=useState(null),[mayPrepare,setMayPrepare]=useState(false),[ready,setReady]=useState(false),[revision,reload]=useState(0);
   useBookHeaderGuard(() => {
@@ -113,13 +116,12 @@ export default function BookContents({initialTab = "questions",client,projectId,
   const guidance=q && !a ? questionGuidance(q) : [];
   const deleteStory=()=>{
     if (busy || !a || !q || !ready || !mayDelete) return;
-    if (!window.confirm('この語りを削除しますか？\n\n削除されるのはこの語りだけです。元には戻せません。\n同じ質問に、また最初から語りを残せます。')) return;
+    if (!confirmDelete) return;
     void run(async()=>{
-      const result=await client.rpc('delete_editable_book_story',{
-        input_project_id:projectId,input_answer_id:a.id,input_question_id:keyOf(q),input_text_revision:a.text_revision ?? 0,
+      await deleteEditableBookStory(client, {
+        projectId, answerId:a.id, questionId:keyOf(q), textRevision:a.text_revision,
       });
-      if(result.error)throw Error(result.error.code==='PT409' ? '語りが更新されています。一覧を開き直してご確認ください。'
-        : '語りを削除できませんでした。一覧を開き直してご確認ください。');
+      setConfirmDelete(false);
       setRows(previous=>previous.filter(row=>row.id!==a.id));
       setDetail(null);
       setNotice('語りを削除しました。');
@@ -129,7 +131,7 @@ export default function BookContents({initialTab = "questions",client,projectId,
     });
   };
   return <main className="book-contents">
-    <header><button type="button" disabled={busy} onClick={()=>{if(detail){setDetail(null);setError('');}else onBack();}}>← 戻る</button><h1>{detail?.add?'質問を追加':a?'収録内容':q?'質問の確認':'質問と収録内容'}</h1></header>
+    <header><button type="button" disabled={busy} onClick={()=>{if(detail){setConfirmDelete(false);setDetail(null);setError('');}else onBack();}}>← 戻る</button><h1>{detail?.add?'質問を追加':a?'収録内容':q?'質問の確認':'質問と収録内容'}</h1></header>
     {error && <p role="alert">{error} <button onClick={()=>reload(v=>v+1)}>再読み込み</button></p>}
     {notice && !detail && <p role="status">{notice}</p>}
     {detail ? <section className="bc-detail">
@@ -140,7 +142,9 @@ export default function BookContents({initialTab = "questions",client,projectId,
           const ids=included(a)?work.answer_ids.filter(id=>id!==a.id):[...work.answer_ids,a.id];
           const r=await client.rpc('save_book_selection',{input_project_id:projectId,input_answer_ids:ids,input_expected_revision:work.revision});if(r.error)throw Error('収録設定を保存できませんでした。再読み込みしてください。');setWork(r.data);
         })}>{included(a)?'BOOKの収録から外す':'BOOKに収録する'}</button>}
-        {ready && mayDelete && <button className="bc-delete" type="button" disabled={busy} onClick={deleteStory}>この語りを削除</button>}</>
+        {ready && mayDelete && !confirmDelete && <button className="bc-delete" type="button" disabled={busy} onClick={()=>setConfirmDelete(true)}>この語りを削除</button>}
+        {ready && mayDelete && confirmDelete && <BookStoryDeletionConfirmation busy={busy}
+          onCancel={()=>{setConfirmDelete(false);setError('');}} onConfirm={deleteStory}/>}</>
       : <>{detail.add && <label>テーマ<select value={chapter} onChange={e=>setChapter(e.target.value)}>{[...groups.keys()].map(n=><option key={n}>{n}</option>)}</select></label>}
         {mayPrepare ? <><label>このBOOKの質問文<textarea rows={4} value={draft} maxLength={1000} onChange={e=>setDraft(e.target.value)}/></label>
           <button disabled={busy || draft.trim().length<(detail.add?4:1) || (q && draft.trim()===textOf(q))} onClick={saveQuestion}>{detail.add?'追加する':'質問文を保存する'}</button></>:<h2>{textOf(q)}</h2>}

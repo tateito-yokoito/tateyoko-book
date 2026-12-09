@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Camera, Image, Lock, Play } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Image, Lock, Play } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
 import {
   downloadFamilyTimelinePhoto, timelineAssetType, timelinePhotoAccept, validateTimelinePhotos,
@@ -82,13 +82,14 @@ function TimelineThumbnail({ client, photo }) {
 export function FamilyTimelineThumbnails({ client, photos, onOpen }) {
   const summary = timelineMediaSummary(photos.filter(photo => photo.asset_type !== 'video').length,
     photos.filter(photo => photo.asset_type === 'video').length);
-  return <button type="button" className="fp-timeline-thumbnails" aria-label={summary + 'を見る'} onClick={onOpen}>
-    {photos.slice(0,2).map((photo,index) =>
-      <span key={photo.id} className="fp-timeline-preview" aria-hidden="true">
-        <TimelineThumbnail client={client} photo={photo}/>
-        {index === 1 && photos.length > 2 && <span className="fp-timeline-preview-count">+{photos.length - 2}</span>}
-      </span>)}
-  </button>;
+  return <div className="fp-timeline-thumbnails" role="group" aria-label={summary}>
+    {photos.slice(0,2).map((photo,index) => <button key={photo.id} type="button" className="fp-timeline-preview"
+      aria-label={`${index+1}件目の${photo.asset_type === 'video' ? '動画' : '写真'}を開く`}
+      onClick={event => onOpen(photo.id,event.currentTarget)}>
+      <TimelineThumbnail client={client} photo={photo}/>
+      {index === 1 && photos.length > 2 && <span className="fp-timeline-preview-count" aria-hidden="true">+{photos.length - 2}</span>}
+    </button>)}
+  </div>;
 }
 
 function TimelinePhotoCorrection({ file, onComplete, onClose }) {
@@ -113,21 +114,67 @@ export function FamilyTimelineGallery({ client, photos }) {
   )}</div>;
 }
 
-export function FamilyTimelineGalleryDialog({ client, event, photos = event.photos, onClose }) {
+function TimelineViewerMedia({ client, photo }) {
+  const [playbackError, setPlaybackError] = useState(false);
+  const { url, error } = useTimelineMediaUrl(client, photo.id, photo.file, true, photo.record, photo.loadRecord);
+  const isVideo = photo.asset_type === 'video';
+  const canDownload = isVideo && url && !error && !playbackError && !photo.file;
+  const description = photo.caption || (isVideo ? '出来事の動画' : '出来事の写真');
+  return <>
+    <div className="fp-timeline-viewer-media">
+      {error || playbackError ? <p role="alert">ファイルを開けませんでした。</p>
+        : !url ? <p role="status">読み込み中…</p>
+        : isVideo ? <video src={url} controls playsInline preload="metadata" aria-label={description}
+          onError={() => setPlaybackError(true)}/>
+        : <img src={url} alt={description} onError={() => setPlaybackError(true)}/>}
+    </div>
+    {(photo.caption || canDownload) && <footer>
+      {photo.caption && <p>{photo.caption}</p>}
+      {canDownload && <a href={url} download>動画をダウンロード</a>}
+    </footer>}
+  </>;
+}
+
+export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, returnFocus, onClose }) {
   const dialog = useRef(null);
   const title = useId();
+  const [index, setIndex] = useState(() => Math.max(0, photos.findIndex(photo => photo.id === initialPhotoId)));
+  const shown = Math.min(index, photos.length - 1);
+  const current = photos[shown];
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
     return () => element.close();
   }, []);
-  return <dialog className="fp-event-photo-dialog" ref={dialog} aria-labelledby={title}
-    onCancel={cancel => { cancel.preventDefault(); onClose(); }}>
+  const close = () => {
+    dialog.current.close();
+    returnFocus?.focus({preventScroll:true});
+    onClose();
+  };
+  function move(delta) {
+    setIndex(Math.min(Math.max(shown + delta, 0), photos.length - 1));
+  }
+  return <dialog className="fp-timeline-viewer" ref={dialog} aria-labelledby={title}
+    onCancel={event => { event.preventDefault(); close(); }}
+    onKeyDown={event => {
+      if (event.target instanceof HTMLVideoElement) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
+      }
+    }}>
     <header>
-      <button type="button" onClick={onClose}>閉じる</button>
-      <h2 id={title}>{event.label}の写真・動画</h2>
+      <button type="button" onClick={close} autoFocus><ChevronLeft aria-hidden="true"/>年表へ戻る</button>
+      <h2 id={title}>{label}</h2>
+      {photos.length > 1 && <span className="fp-timeline-viewer-position">{shown + 1} / {photos.length}</span>}
     </header>
-    <FamilyTimelineGallery client={client} photos={photos}/>
+    <div className="fp-timeline-viewer-stage">
+      {current && <TimelineViewerMedia key={current.id} client={client} photo={current}/>}
+      {photos.length > 1 && <>
+        <button type="button" className="fp-timeline-viewer-prev" aria-label="前の写真・動画" disabled={shown <= 0} onClick={() => move(-1)}><ChevronLeft aria-hidden="true"/></button>
+        <button type="button" className="fp-timeline-viewer-next" aria-label="次の写真・動画" disabled={shown >= photos.length - 1} onClick={() => move(1)}><ChevronRight aria-hidden="true"/></button>
+      </>}
+    </div>
   </dialog>;
 }
 
