@@ -115,3 +115,6 @@ verify_jwt = false
 # TEST Stripe checkout requires an accepted application receipt capability.
 [functions.individual-application-candidate-checkout]
 verify_jwt = false
+
+[functions.admin-versioned-book-refund]
+verify_jwt = true
