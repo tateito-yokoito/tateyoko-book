@@ -29,6 +29,9 @@ export default function ConsultationReview({ client }) {
   const [error, setError] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
   const [linking, setLinking] = useState(false);
+  const [evidence, setEvidence] = useState("");
+  const [interviewAt, setInterviewAt] = useState("");
+  const [savingInterview, setSavingInterview] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,6 +73,30 @@ export default function ConsultationReview({ client }) {
     setLinking(false);
   };
 
+  const recordInterview = async () => {
+    if (!selected || savingInterview) return;
+    setSavingInterview(true);
+    setError("");
+    try {
+      const { error: requestError } = selected.production_consent_at
+        ? await client.rpc("record_individual_interview_started", {
+          input_consultation_id: selected.id,
+          input_occurred_at: new Date(interviewAt + "+09:00").toISOString(),
+        })
+        : await client.functions.invoke("admin-commerce-v2-consultations", {
+          body: { action: "record_production_consent", consultationId: selected.id, consentEvidence: evidence.trim() },
+        });
+      if (requestError) throw requestError;
+      setEvidence("");
+      setInterviewAt("");
+      await load();
+    } catch (cause) {
+      setError(cause.message || "聞き取り制作の開始を確認できませんでした。");
+    } finally {
+      setSavingInterview(false);
+    }
+  };
+
   return <div className="space-y-4">
     <div className="rounded-2xl border border-slate-200 bg-white p-5">
       <p className="text-sm text-slate-600">聞き取り制作サポートの事前相談です。最新100件を表示します。相談内容は管理者のみ閲覧できます。</p>
@@ -84,7 +111,7 @@ export default function ConsultationReview({ client }) {
       : filtered.length === 0 ? <p className="rounded-2xl bg-white p-5 text-sm text-slate-600">該当する相談はありません。</p>
       : <div className="space-y-2">{filtered.map(item => <div key={item.id} className="rounded-2xl border border-slate-200 bg-white">
         <button type="button"
-          onClick={() => { setSelectedId(current => current === item.id ? "" : item.id); setOrderNumber(""); }}
+          onClick={() => { setSelectedId(current => current === item.id ? "" : item.id); setOrderNumber(""); setEvidence(""); setInterviewAt(""); }}
           aria-expanded={selectedId === item.id} aria-controls={selectedId === item.id ? `consultation-detail-${item.id}` : undefined}
           className="block w-full rounded-2xl p-4 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700">
           <span className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium text-slate-900">{item.contact_name || "お名前なし"}</span><span className="text-sm text-slate-600">{statusLabel[item.status] || item.status || "状態不明"}</span></span>
@@ -102,7 +129,25 @@ export default function ConsultationReview({ client }) {
         {selected.admin_notification_status && <div><dt className="text-slate-600">運営通知</dt><dd>{selected.admin_notification_status === "sent" ? "送信済み" : selected.admin_notification_status === "failed" ? "未送信・確認が必要" : "処理中／未確認"}</dd></div>}
       </dl>
       <div className="mt-5 border-t border-slate-200 pt-4"><h4 className="font-medium">質問と回答</h4><pre className="mt-3 whitespace-pre-wrap break-words font-sans text-sm leading-7 text-slate-800">{selected.consultation_text || "記録なし"}</pre></div>
-      {selected.order_id ? <p className="mt-4 text-sm text-slate-600">決済済み注文に紐付け済みです。</p>
+      {selected.order_id ? <>
+        <p className="mt-4 text-sm text-slate-600">決済済み注文に紐付け済みです。</p>
+        {selected.status === "paid" && selected.usesVersionedStart && <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
+          {selected.production_consent_at
+            ? <label className="block text-sm">初回の聞き取り実施日時（日本時間）
+                <input className="ml-2 rounded border p-2" type="datetime-local" value={interviewAt}
+                  onChange={event => setInterviewAt(event.target.value)} />
+              </label>
+            : <label className="block text-sm">本人同意の確認記録
+                <textarea className="mt-2 block w-full rounded border p-2" value={evidence}
+                  maxLength={1000} onChange={event => setEvidence(event.target.value)} />
+              </label>}
+          <button type="button" onClick={recordInterview}
+            disabled={savingInterview || (selected.production_consent_at ? !interviewAt : evidence.trim().length < 10)}
+            className="rounded-lg border border-slate-700 px-4 py-2 text-sm disabled:opacity-50">
+            {selected.production_consent_at ? "初回の聞き取り実施を記録する" : "本人同意を記録する"}
+          </button>
+        </div>}
+      </>
         : ["submitted", "in_review"].includes(selected.status) && <div className="mt-5 border-t border-slate-200 pt-4">
           <p className="text-sm font-medium">先に決済した注文との紐付け</p>
           <p className="mt-1 text-sm text-slate-600">購入者・商品・受付内容を照合してから注文番号を入力してください。</p>

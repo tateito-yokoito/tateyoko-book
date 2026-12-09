@@ -28,6 +28,12 @@ export default function ExperienceContractSettings({client,onBack}) {
   {contracts.map(c=><section key={c.order_id} className="border border-white/15 rounded-2xl p-5 my-4 space-y-3">
    <h2>{c.purchase_kind==='gift'?'ギフト':'ご本人用'}の購入情報</h2>
    {c.guarantee_days>0 && <p>{c.full_order_guarantee ? 'お支払い総額' : '本体代金'} 全額返金保証：{c.guarantee_days}日以内・本編開始前／期限 {date(c.guarantee_expires_at)}</p>}
+   {c.production_expires_at && <p>制作期限 {date(c.production_expires_at)}</p>}
+   {c.voluntary_gift_guarantee && <p>{c.book_confirmed ? 'BOOKの完成を確定しました。'
+     : `BOOKの通常返金保証期限 ${date(c.guarantee_expires_at)}`}</p>}
+   {c.purchase_conditions_version && c.interview_support && <p>聞き取り制作サポートの返金条件や保証期間の延長は、運営がご契約を確認してご案内します。</p>}
+   {c.purchase_conditions_version && c.is_purchaser && (c.voluntary_gift_guarantee || c.interview_support) &&
+     <p>注文番号 {c.order_number} <a className="underline" href="/contact/?source=app">キャンセル・返金について相談する</a></p>}
    {c.main_started_at && <p>本編開始済み：{date(c.main_started_at)}</p>}
    {c.guarantee_days>0 && c.guarantee_previously_used && <p>この語り手の返金保証は利用済みです。</p>}
    {c.refund_status && <p>{states[c.refund_status]}</p>}
