@@ -94,7 +94,7 @@ Deno.serve(async (request) => {
 
     const hpCheckout = receipt.offer?.source === (live ? "hp_guest_checkout" : "hp_guest_checkout_test");
     const newConditions = receipt.paymentTerms?.purchaseConditions?.version === purchaseConditions.version;
-    if (live && (!newConditions || (!hpCheckout && receipt.paymentKey !== "bank"))) {
+    if (live && !newConditions && (hpCheckout || receipt.paymentKey !== "card")) {
       return reply({ error: "この申込みの制作方法は運営にご確認ください。" }, 409);
     }
     const versionedHp = hpCheckout && newConditions;

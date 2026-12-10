@@ -1,0 +1,42 @@
+# インタビュー音声を既存BOOKへ登録する手順
+
+録音の通し文字起こしから編集済みの語りと対応する音声を組み立て、既存のBOOKに登録するための運用スクリプトです。
+
+語りの構成・本文編集・確認には、[連続インタビューの編集基準とプロンプト](editing-standard.md)を使います。
+
+## 基準音声の照合
+
+[収録手順](interview-operator-guide.md)で控えた時刻と文字起こしの照合対象を、当該BOOKの非公開作業領域に用意します。既存のローカル環境の NumPy、sherpa-onnx、話者埋め込みモデルを使います。
+
+```sh
+python review_speakers.py --manifest /path/to/private-inputs/speakers.json \
+  --pcm /path/to/private-inputs/pcm --model /path/to/speaker.onnx \
+  --output /path/to/private-review/speaker-review.json
+```
+
+JSONの `references` に `speaker`（`narrator` または `interviewer`）、`part`、`start`、`end` を持つ配列を入れます。任意の `calibration` には、基準や照合対象に含めていない別の単独発話を同じ形式で指定します。`intervals` に `id`、`part`、`start`、`end` を入れます。時刻は録音ファイルの先頭からの秒数です。PCMは `part-N.wav`、16 kHz、モノラルのPCM16です。
+
+出力は、区間ごとの双方基準と本人のみの照合、確認が必要な短い区間・区間内での判定の割れです。校正用の区間が揃わない場合は類似度を手がかりとして確認します。音声や特徴ベクトルは出力せず、照合結果も当該BOOKの非公開レビューでのみ使います。従来の自動話者識別、文字起こし、文脈との照合後に本文の採否を決めます。
+
+## 準備から登録まで
+
+1. 利用権限があるローカルの作業領域に録音、文字起こし、編集データ、対象BOOKの設定を置きます。長時間の録音はタイムスタンプ付きで文字起こしし、話者情報を重ねます。話者を判断できない箇所は推定として扱います。
+2. Python と `imageio-ffmpeg` を用意します。各録音の16 kHz・モノラルWAVを `pcm/part-N.wav` に置きます。`timeline.json` は `part/start/end/text`、`chunks.json` は `part/duration`、`questions.json` は `seq/id/chapter` を持つオブジェクトの配列です。時刻の単位は秒です。
+3. `revision-stories.txt` に一話ごとのデータを記入します。各見出し行は `テーマ|タイトル|質問番号|1:00:00-00:30,2:00:15-00:35|確認メモ`、その次の行から本文です。質問番号の先頭に `+` を付けると独立したタイトルを使い、後続の番号を関連質問として保持します。語り同士は単独行の `===` で区切ります。補足の `production-extra-stories.txt` は `テーマ|タイトル|出典範囲` と本文を同じ区切りで記入します。
+4. `stage_book_interview.py --work /path/to/private-inputs --output /path/to/private-batch/audio --batch <uuid>` で音声とマニフェストを作ります。音声のデコードと長さを検証します。マニフェストには本文、元音声の時刻、対応する質問ID、音声のサイズとハッシュが含まれます。
+5. 承認済みの音声だけを対象BOOKの非公開音声バケットにアップロードします。フォルダは `{owner_id}/{project_id}/interview-{batch}`。Storage APIかダッシュボードのファイル操作を使い、個々の音声ファイルの存在とサイズを確認します。
+6. private configに `project_id`、`owner_id`、`subject_id`、`batch_id`、`prefix`、`themes` を設定します。`themes` はテーマ名から `[theme_code, theme_order]` へのマッピングです。必要なら `story_order` にタイトルの配列、`title_for_order` に表示順を扱うため追加の問いとして載せるタイトルを指定します。
+7. `build_book_import_sql.py --manifest <private-json> --config <private-config> --template import_book_interview.sql --output <private-sql>` でロールバック版を生成します。質問IDと順番の両方で保存衝突を確認し、既存回答があれば追加の問いを使います。登録前に同じSQLのロールバック版で検証します。検証後に `--commit` でコミット版を生成して実行し、件数、音声、年輪、収録選択を確認します。
+8. 制作画面から語りの編集、再生、写真添付、紙面プレビューを確認します。完成確定は制作管理者が通常の画面で行います。
+
+家族アプリの標準パス `family/<project_id>/<actor_id>/<file>` にアップロードする場合は、通常のアップロードが作る `family_uploads` の相当レコードも必要です。音声オブジェクトの存在とサイズを確認した上で、該当のBOOK・担当者・回答IDに紐づく確定済みの音声として登録し、制作管理者の権限で再生を確認します。オブジェクトの公開設定や既存のアクセス規則を変更する必要はありません。
+
+録音、個人情報を含む入力・生成物・SQL、事業者の認証情報はこのディレクトリやGitに入れません。
+
+## レビューの出力と本番反映
+
+`export_editor_review.py --stories <private-json> --coverage <private-json> --output <private-md>` で、本文と録音順の対応表を一つのMarkdownに出せます。本文は `id/theme/title/body/spans`、対応表は `part/from/to/speaker/text/status/reason/story_ids` の配列です。 `spans` は `part/from/to` の配列で、時刻は元録音の先頭からの秒数です。元ファイルとの対応と再生先は、非公開のレビューで管理します。
+
+既存のBOOKを差し替えるときは、現行の回答、質問、版履歴、写真・音声の参照、公開範囲、収録順、制作確定の状態を先に取得します。承認済み本文と音声を別の収録候補として用意し、変更前の質問の状態と収録選択を復元できる形で保管します。変更後は制作管理者として新しい収録内容と紙面プレビューの元データを確認します。
+
+実案件では、文字起こしからレビューまでの処理時間と、担当者が試聴・訂正に使った時間を別々に記録します。判定した発言のうち、本人の取りこぼしと他の話者の混入を件数と分母で記載します。

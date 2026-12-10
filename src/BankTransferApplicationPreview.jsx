@@ -321,6 +321,10 @@ export default function BankTransferApplicationPreview({ transactional = false }
   }
 
   const hpCheckout = canUseBookHandoff && isGuestBookOffer(offer);
+  const interviewHandoff = canUseBookHandoff && (test || liveBankHandoff)
+    && application?.paidAt && isIndividualInterviewQuote(offer)
+    && (application.paymentKey === 'card' || !liveBankHandoff
+      || application.paymentTerms?.purchaseConditions?.version === 'book-2026-12-r1');
   const title = { application:'お申込み内容', bank_receipt:application?.paidAt ? 'お支払いを確認しました' : 'お申込みを受け付けました',
     card_checkout:'クレジットカード決済', card_pending:'お申込みを受け付けました', card_paid:'お支払いを確認しました' }[step];
 
@@ -386,8 +390,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · {application?.paidAt ? '入金済み' : '入金待ち'}</p>
           <ConfirmationEmailNotice application={application} transactional={transactional}/>
           {transactional && <p>当社が申込みを承諾する旨のメールがお客様に届いた時点で、契約が成立します。</p>}
-          {application.paidAt ? canUseBookHandoff && (test || liveBankHandoff) && isIndividualInterviewQuote(offer)
-            && (!liveBankHandoff || application.paymentTerms?.purchaseConditions?.version === 'book-2026-12-r1') ? (
+          {application.paidAt ? interviewHandoff ? (
             <IndividualBookHandoff receiptToken={capability.current.get('receipt')} applicant={application.applicant}/>
           ) : <p>制作の進め方を別途ご案内します。</p> : <>
             <p>お支払いは銀行振込です。入金を確認後、制作の進め方をご案内します。</p>
@@ -435,8 +438,8 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · 入金済み{!transactional && '（模擬）'}</p>
           <ConfirmationEmailNotice application={application} transactional={transactional}/>
           <OrderSummary offer={offer} payment={payment}/>
-          {hpCheckout ? <IndividualBookHandoff receiptToken={capability.current.get('receipt')}
-            applicant={application.applicant} hpCheckout/> : <p>制作の進め方を別途ご案内します。</p>}
+          {hpCheckout || interviewHandoff ? <IndividualBookHandoff receiptToken={capability.current.get('receipt')}
+            applicant={application.applicant} hpCheckout={hpCheckout}/> : <p>制作の進め方を別途ご案内します。</p>}
           <ApplicationCopy application={application}/>
           {!transactional && <button className="transfer-preview-secondary" type="button" onClick={reset}>最初から試す</button>}
         </>}
