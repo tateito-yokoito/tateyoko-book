@@ -27,10 +27,9 @@ export function normalizeCommercePurchaseSelection(value) {
 export function provisionalCommerceSubtotal(selection) {
   const value = normalizeCommercePurchaseSelection(selection);
   if (!value) return null;
-  const interviewSupport = import.meta.env?.VITE_VERSIONED_BOOK_SALES === 'false' ? 20000 : prices.interviewSupport;
   return prices[value.edition] + value.standardExtraCount * prices.standardExtra
     + value.premiumExtraCount * prices.premiumExtra
-    + (value.productionMethod === 'interview_staff' ? interviewSupport : 0);
+    + (value.productionMethod === 'interview_staff' ? prices.interviewSupport : 0);
 }
 
 export function saveCommercePurchaseIntent(storage, selection, now = Date.now()) {

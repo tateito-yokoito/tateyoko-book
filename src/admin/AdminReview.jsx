@@ -689,7 +689,7 @@ function CommercePanel({
               <p className="text-sm text-slate-500">{product.display_name}</p>
               <p className="mt-2 text-2xl font-medium">{formatAdminYen(product.amount_jpy)}</p>
               <p className="mt-2 text-xs text-slate-400">{product.product_code}</p>
-              {salesModeActive && (
+              {salesModeActive && product.product_code !== 'interview_support_v1' && (
                 <button
                   type="button"
                   disabled={busy}

@@ -26,3 +26,15 @@
 現行本番に対応する元のコミットを取得できなかったため、通常の照合は停止する。今回の復旧時に限り、`RELEASE_RECOVERY_DEPLOYMENT` に直前の公開配備IDを指定する。照合は公開中の配備IDと主要アセットのハッシュ、TESTの配備から得られる候補SHA、候補のGitHub参照、検証後の差分を確認する。検証後の変更は復旧手順と照合コードに限定する。
 
 Cloud Runの復旧先は `tateyoko-book-renderer-prod-00007-28l`。新リビジョンは現行トラフィックを維持したまま配置し、認証、アセットホスト、既存版の生成を照合してから切り替える。公開ドメインの復旧先は `dpl_7a5Pe9xDswKFsc2UnuaEKPESzPan`。切替後は新配備とGitHubのSHAを通常記録へ更新する。
+
+## 聞き取り制作サポートの価格切替
+
+対象商品は Stripe の `prod_VY2lDOBPyXldmt` と商品マスターの `interview_support_v1`。既存契約と個別WEB申込みの発行済み見積もりは、保存済みの明細を使う。
+
+1. 承認後、新規の購入・相談からの決済・個別見積発行を止める。既存のお支払いの照合、控え、Webhook、返金は継続する。
+2. 旧価格の進行中の決済と合意済みの相談を照合し、元の金額で完了または合意済みの方法で処理する。別に発行したStripeリンクがある場合も、旧Priceとの関連を確認する。
+3. 同じStripe Productに税込30,000円の買い切りPriceを追加する。`node scripts/deploy/check-interview-support-price.mjs live prod_VY2lDOBPyXldmt <新Price ID>` で、金額、税込区分、通貨、決済環境、商品を照合する。読み取り鍵は実行環境で設定する。
+4. 価格編集の制限を含む追加マイグレーションを適用する。運営の承認済みDB接続で `psql -v new_stripe_price_id=<新Price ID> -f scripts/deploy/switch-interview-support-price.sql` を実行する。この操作は商品マスターの価格とPrice IDだけを同時に切り替える。
+5. 新しい決済・通知処理と、公開文書・アプリの候補版を反映する。通常購入、個別WEB申込み、追加購入の税込30,000円、および既存控えの金額を確認する。Stripe側の既定Priceも新価格に変更し、旧20,000円のPriceはアーカイブする。確認後、新規受付を再開する。
+
+切替に失敗した場合は新規受付を停止したまま直前の配備を復旧する。新条件で成立した契約はその時点の条件のまま処理し、Webhookや返金処理も継続する。旧Priceの再有効化と商品マスターの復旧が必要な場合は、旧Price、新Price、成立済み注文を照合し、運営承認後に行う。

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import prices from '../../supabase/functions/_shared/book-product-prices.json' with {type:'json'};
 import {
   assertLegacyCheckoutAllowedForProject,
   assertStripePriceMatchesLine,
@@ -21,7 +22,7 @@ const catalog = [
   ['premium_bundle_v2', 65000],
   ['standard_extra_v2', 5000],
   ['premium_extra_v2', 35000],
-  ['interview_support_v1', 20000],
+  ['interview_support_v1', prices.interviewSupport],
 ].map(([product_code, amount_jpy]) => ({
   product_code, amount_jpy, currency: 'jpy', tax_included: true, is_active: true,
 }));
@@ -100,13 +101,13 @@ test('interview support can be paid before consultation and is charged once', ()
   const quote = calculateCommerceV2Quote(input({
     edition: 'premium', productionMethod: 'interview_staff',
   }), catalog);
-  assert.equal(quote.totalJpy, 85000);
+  assert.equal(quote.totalJpy, 95000);
   assert.equal(quote.lines.at(-1).productCode, 'interview_support_v1');
 });
 
 test('all four base-edition and production-method totals use the approved prices', () => {
   for (const [edition, base] of [['standard', 35000], ['premium', 65000]]) {
-    for (const [productionMethod, support] of [['self_or_family', 0], ['interview_staff', 20000]]) {
+    for (const [productionMethod, support] of [['self_or_family', 0], ['interview_staff', 30000]]) {
       const quote = calculateCommerceV2Quote(input({ edition, productionMethod }), catalog);
       assert.equal(quote.subtotalJpy, base + support);
       assert.equal(quote.totalJpy, base + support);
@@ -121,8 +122,8 @@ test('mixed extra copies and a book-only legacy discount leave interview support
     standardExtraCount: 1, premiumExtraCount: 1,
     discountScope: 'entire_order', discountAmount: 75000,
   }), catalog);
-  assert.equal(quote.subtotalJpy, 95000);
-  assert.equal(quote.totalJpy, 20000);
+  assert.equal(quote.subtotalJpy, 105000);
+  assert.equal(quote.totalJpy, 30000);
 });
 
 test('trusted discount amount is bounded by base bundle', () => {

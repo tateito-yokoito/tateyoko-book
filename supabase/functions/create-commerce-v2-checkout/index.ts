@@ -94,7 +94,7 @@ serve(async (request) => {
         .select("amount_jpy,is_active")
         .eq("product_code", "interview_support_v1").maybeSingle();
       if (supportError || !support?.is_active || !Number.isInteger(support.amount_jpy) ||
-        (conditionsEnabled && support.amount_jpy !== prices.interviewSupport))
+        support.amount_jpy !== prices.interviewSupport)
         return json({ success: false, error: "サポート料金を確認できませんでした" }, 503);
       supportAmount = support.amount_jpy;
     }
@@ -209,6 +209,11 @@ serve(async (request) => {
       .select("product_code,amount_jpy,currency,tax_included,is_active,stripe_price_id,stripe_product_id,stripe_mode")
       .in("product_code", codes);
     if (catalogError) throw catalogError;
+    if (method === "interview_staff" &&
+      !catalog?.some(product => product.product_code === "interview_support_v1"
+        && product.amount_jpy === prices.interviewSupport)) {
+      return json({ success: false, error: "サポート料金を確認できませんでした" }, 503);
+    }
     // Independently check the RPC's immutable quote against catalog prices.
     const calculated = calculateCommerceV2Quote({
       edition, productionMethod: method, standardExtraCount: standardCount,

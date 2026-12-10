@@ -4,6 +4,8 @@ import { individualApplicationDeadline } from "../_shared/individualApplicationD
 import { confirmationEmail } from "./confirmation-email.ts";
 import documents from "./documents.test.json" with { type: "json" };
 import fixture from "./offer.test.json" with { type: "json" };
+import prices from "../_shared/book-product-prices.json" with { type: "json" };
+import { assertStripePriceMatchesLine } from "../_shared/commerce-v2.ts";
 import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
 import { individualPaymentDeadline, individualPurchaseAgreement, versionedPurchaseDocuments } from "../_shared/versioned-purchase-documents.js";
 import publishedDocuments from "../../../legal/documents.json" with { type: "json" };
@@ -82,8 +84,18 @@ function isReceivedDate(value: unknown, row: Row, latestDate: string) {
     && value >= dateInJapan.format(new Date(row.accepted_at)) && value <= latestDate;
 }
 
+const supportProductCode = "interview_support_v1";
+const supportLabel = "聞き取り・制作サポート（交通費込み）";
+
 function issueSnapshot(deliveryCheck: boolean) {
-  if (!live) return { offer: sampleOffer, documents, consents, paymentTerms, dataNotice, deliveryCheck, bank: sampleBank, customerMailFormat };
+  if (!live) {
+    const items = sampleOffer.items.map(item => ({
+      ...item,
+      amount: item.label === supportLabel ? prices.interviewSupport : prices.premium,
+    }));
+    return { offer: { ...sampleOffer, items, total: items.reduce((sum, item) => sum + item.amount, 0) },
+      documents, consents, paymentTerms, dataNotice, deliveryCheck, bank: sampleBank, customerMailFormat };
+  }
   const effectiveOn = Deno.env.get("INDIVIDUAL_APPLICATION_EFFECTIVE_ON") || "";
   const effectiveDate = /^\d{4}-\d{2}-\d{2}$/.test(effectiveOn) ? new Date(`${effectiveOn}T00:00:00Z`) : null;
   const revision = Deno.env.get("INDIVIDUAL_APPLICATION_OFFER_REVISION");
@@ -261,13 +273,25 @@ async function openCheckout(admin: Admin, row: Row, key: string, secret: string,
     mode: "payment", "payment_method_types[0]": "card", success_url: returnUrl.href, cancel_url: returnUrl.href,
     "metadata[individual_application_id]": row.id, client_reference_id: row.id,
   });
-  row.snapshot.offer.items.forEach(({ amount, label }: { amount: number; label: string }, index: number) => {
+  const items = row.snapshot.offer.items;
+  for (const [index, item] of items.entries()) {
+    const { amount, label, stripeSupportPrice } = item;
     const prefix = `line_items[${index}]`;
+    if (stripeSupportPrice) {
+      const price = await stripeRequest(key, `prices/${encodeURIComponent(stripeSupportPrice.id)}`);
+      const priceId = assertStripePriceMatchesLine(
+        { productCode: supportProductCode, unitAmountJpy: amount, lineAmountJpy: amount, quantity: 1 },
+        price, commerceMode(), stripeSupportPrice.product,
+      );
+      form.set(`${prefix}[price]`, priceId);
+      form.set(`${prefix}[quantity]`, "1");
+      continue;
+    }
     form.set(`${prefix}[price_data][currency]`, "jpy");
     form.set(`${prefix}[price_data][unit_amount]`, String(amount));
     form.set(`${prefix}[price_data][product_data][name]`, label);
     form.set(`${prefix}[quantity]`, "1");
-  });
+  }
   const created = await stripeRequest(key, "checkout/sessions", form, `individual-application-${row.id}-${row.stripe_attempt}`);
   verifyCheckout(row, created);
   const { data, error } = await applications(admin).update({ stripe_session_id: created.id })
@@ -320,8 +344,8 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     const snapshot = issueSnapshot(!candidate && body.deliveryCheck === true);
     if (candidate) {
       const extras = [
-        { productCode: "standard_extra_v2", label: "スタンダード追加冊子", quantity: body.standardExtraCount, unit: 5000 },
-        { productCode: "premium_extra_v2", label: "プレミアム追加冊子", quantity: body.premiumExtraCount, unit: 35000 },
+        { productCode: "standard_extra_v2", label: "スタンダード追加冊子", quantity: body.standardExtraCount, unit: prices.standardExtra },
+        { productCode: "premium_extra_v2", label: "プレミアム追加冊子", quantity: body.premiumExtraCount, unit: prices.premiumExtra },
       ];
       if (extras.some(extra => !Number.isInteger(extra.quantity) || extra.quantity < 0 || extra.quantity > 30)) {
         return json({ error: "追加冊子の冊数は0〜30冊でご入力ください。" }, 400);
@@ -332,12 +356,24 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       snapshot.offer = { ...snapshot.offer, items: [...snapshot.offer.items, ...items],
         total: snapshot.offer.total + items.reduce((total, item) => total + item.amount, 0) };
     }
+    const versioned = (!live && candidate && body.versionedConditionsTest === true)
+      || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
+    if (versioned) {
+      const { data: product, error } = await admin.from("commerce_products")
+        .select("amount_jpy,currency,tax_included,is_active,stripe_price_id,stripe_product_id,stripe_mode")
+        .eq("product_code", supportProductCode).single();
+      if (error || !product?.is_active || !product.tax_included || product.currency !== "jpy"
+        || product.amount_jpy !== prices.interviewSupport || product.stripe_mode !== commerceMode()
+        || !product.stripe_price_id || !product.stripe_product_id) {
+        return json({ error: "聞き取り制作サポートの価格を確認できませんでした。" }, 503);
+      }
+      snapshot.offer = { ...snapshot.offer, items: snapshot.offer.items.map(item => item.label === supportLabel
+        ? { ...item, stripeSupportPrice: { id: product.stripe_price_id, product: product.stripe_product_id } } : item) };
+    }
     const token = newToken();
     const { data, error } = await applications(admin).insert({
       token_hash: await digest(token), valid_until: validUntil.toISOString(),
-      snapshot: (!live && candidate && body.versionedConditionsTest === true)
-        || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version
-        ? { ...snapshot, documents: versionedPurchaseDocuments(publishedDocuments,
+      snapshot: versioned ? { ...snapshot, documents: versionedPurchaseDocuments(publishedDocuments,
           Deno.env.get("INDIVIDUAL_APPLICATION_EFFECTIVE_ON")),
           consents: snapshot.consents.map(consent => consent.key === "agreement"
             ? { ...consent, text: individualPurchaseAgreement } : consent),
