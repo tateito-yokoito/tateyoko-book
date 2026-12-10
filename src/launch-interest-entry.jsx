@@ -44,7 +44,7 @@ function LaunchInterestPage() {
     finally { setBusy(false); lock.current = false; }
   }
   return <div className="gi-page">
-    <header className="gi-header"><a href="/" aria-label="縦糸横糸 トップへ"><img src="/brand-logo-official.svg" alt="縦糸横糸" /></a></header>
+    <header className="gi-header"><a href="/" aria-label="たて糸♾️よこ糸 トップへ"><img src="/site/hp-renewal/tateito-yokoito-wordmark.png" alt="たて糸♾️よこ糸" /></a></header>
     <main className="gi-main">
       {registered ? <section className="gi-complete" role="status">
         <h1>登録を受け付けました。</h1>
@@ -67,7 +67,7 @@ function LaunchInterestPage() {
         </form>
       </>}
     </main>
-    <footer className="gi-footer"><a href="/">縦糸横糸へ戻る</a></footer>
+    <footer className="gi-footer"><a href="/">たて糸♾️よこ糸へ戻る</a></footer>
   </div>;
 }
 

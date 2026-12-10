@@ -134,7 +134,7 @@ serve(async (request) => {
   const twilioBody = new URLSearchParams();
   twilioBody.set("MessagingServiceSid", messagingServiceSid);
   twilioBody.set("To", phoneNumber);
-  twilioBody.set("Body", `たて糸∞よこ糸の認証コードは ${code} です。10分以内に入力してください。`);
+  twilioBody.set("Body", `たて糸♾️よこ糸の認証コードは ${code} です。10分以内に入力してください。`);
 
   const twilioResponse = await fetch(
     `https://api.twilio.com/2010-04-01/Accounts/${twilioAccountSid}/Messages.json`,

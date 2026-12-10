@@ -17,7 +17,7 @@ export async function invokeStoryRequest(client, body) {
   return data;
 }
 
-export const STORY_REQUEST_MESSAGE = `今、「縦糸♾️横糸 tateito yokoito」というサービスで、自分の人生を振り返り、思い出や言葉を一冊の本に残そうとしています。
+export const STORY_REQUEST_MESSAGE = `今、「たて糸♾️よこ糸 tateito yokoito」というサービスで、自分の人生を振り返り、思い出や言葉を一冊の本に残そうとしています。
 よかったら、いくつか質問に答えてもらえたら嬉しいです。
 声でも文章でも答えられるので、2週間くらいを目安に、時間のあるときにぜひお願いします😊`;
 

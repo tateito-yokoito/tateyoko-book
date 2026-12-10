@@ -440,7 +440,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   return withSupporterContext(<main className={`family-test${home?' family-home':''}`}>
     {familySupporterSettings && <button type="button" className="entry-back family-settings-back"
       disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>← 戻る</button>}
-    {!home && <h1>{workspace ? `${workspace.name}さんの物語` : '縦糸横糸'}</h1>}
+    {!home && <h1>{workspace ? `${workspace.name}さんの物語` : 'たて糸♾️よこ糸'}</h1>}
     <p role="status" aria-live="polite">{message}</p>
     {session && workspace && !inviteToken && !home && scene!=='firstSaved' && !familySupporterSettings && <button className="secondary" disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>ホームへ</button>}
     {session && workspace?.role==='subject' && scene==='firstSaved' && <section className="first-story-guide" aria-labelledby="first-saved-title">
@@ -581,9 +581,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         {scene==='device' && workspace.role==='supporter' && <section><h2>ご本人のスマホ {workspace.connected?'接続済み':''}</h2>{!workspace.connected && <>
           <label>ご本人の携帯電話番号<input type="tel" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
           <button disabled={busy} onClick={()=>run(async()=>{const invite=await api.issue(workspace.project_id,phone);setInviteUrl(familyInvitationUrl(location.origin,invite.token));})}>接続リンクを用意する</button>
-          {inviteUrl && <><a href={`https://line.me/R/share?text=${encodeURIComponent('縦糸横糸の続きを、このスマホで語れます。\n'+inviteUrl)}`} target="_blank" rel="noreferrer">LINEで送る</a><button className="secondary" onClick={()=>run(()=>navigator.clipboard.writeText(inviteUrl))}>リンクをコピー</button></>}
+          {inviteUrl && <><a href={`https://line.me/R/share?text=${encodeURIComponent('たて糸♾️よこ糸の続きを、このスマホで語れます。\n'+inviteUrl)}`} target="_blank" rel="noreferrer">LINEで送る</a><button className="secondary" onClick={()=>run(()=>navigator.clipboard.writeText(inviteUrl))}>リンクをコピー</button></>}
         </>}{workspace.connected && <>
-          <a href={`https://line.me/R/share?text=${encodeURIComponent('縦糸横糸の続きを、こちらから開けます。\n'+location.origin+'/?app=1&family=1')}`} target="_blank" rel="noreferrer">いつもの入口をLINEで送る</a>
+          <a href={`https://line.me/R/share?text=${encodeURIComponent('たて糸♾️よこ糸の続きを、こちらから開けます。\n'+location.origin+'/?app=1&family=1')}`} target="_blank" rel="noreferrer">いつもの入口をLINEで送る</a>
           <button className="secondary" onClick={()=>run(()=>navigator.clipboard.writeText(location.origin+'/?app=1&family=1'))}>入口のリンクをコピー</button>
         </>}</section>}
         {scene==='family' && workspace.role==='subject' && <section><h2>家族とのつながり</h2><label className="check"><input type="checkbox" checked={workspace.progress_enabled} onChange={e=>run(async()=>{await api.progress(workspace.project_id,e.target.checked);await open(workspace.project_id);})}/>見守り中の支援者に件数と最後に保存した日を伝える</label><p>制作を任せたサポーターは、この設定にかかわらず制作中の語り・素材を確認できます。一般の家族への内容共有は別に設定します。</p></section>}

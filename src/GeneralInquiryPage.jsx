@@ -70,13 +70,13 @@ export default function GeneralInquiryPage() {
   };
   const backUrl = source === 'app' ? '/?app=1' : '/';
   return <div className="gi-page">
-    <header className="gi-header"><a href={backUrl} aria-label="たて糸 ∞ よこ糸へ戻る"><HpWordmark /></a></header>
+    <header className="gi-header"><a href={backUrl} aria-label="たて糸♾️よこ糸へ戻る"><HpWordmark /></a></header>
     <main className="gi-main gi-contact">
       {receipt ? <section className="gi-complete" role="status">
         <h1>お問い合わせを受け付けました。</h1>
         <p>内容を確認のうえ、ご入力いただいたメールアドレスへご連絡いたします。</p>
         <p className="gi-id">問い合わせID：{receipt.id}</p>
-        <a className="gi-back" href={backUrl}>たて糸 ∞ よこ糸へ戻る</a>
+        <a className="gi-back" href={backUrl}>たて糸♾️よこ糸へ戻る</a>
       </section> : <>
         <h1>お問い合わせ</h1>
         <p className="gi-lead">ご不明な点やお困りのことがありましたら、お気軽にお問い合わせください。</p>
@@ -94,6 +94,6 @@ export default function GeneralInquiryPage() {
         </form>
       </>}
     </main>
-    <footer className="gi-footer"><a href={backUrl}>たて糸 ∞ よこ糸へ戻る</a></footer>
+    <footer className="gi-footer"><a href={backUrl}>たて糸♾️よこ糸へ戻る</a></footer>
   </div>;
 }

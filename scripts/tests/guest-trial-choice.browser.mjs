@@ -61,8 +61,8 @@ try {
   await page.getByRole('heading', { name: '3問の体験が完了しました' }).waitFor();
   await page.reload();
   assert.equal(await page.locator('main').getByText('無料3問の回答 2').count(), 1);
-  await page.getByRole('button', { name: '縦糸横糸について詳しく見る' }).click();
-  await page.getByRole('heading', { name: '縦糸横糸ブックについて' }).waitFor();
+  await page.getByRole('button', { name: 'たて糸♾️よこ糸について詳しく見る' }).click();
+  await page.getByRole('heading', { name: 'たて糸♾️よこ糸ブックについて' }).waitFor();
   const continueLink = page.getByRole('link', { name: '商品を選んで購入へ進む' });
   assert.match(await continueLink.getAttribute('href'), /entry=purchase.*guest_trial_claim=1/);
   await page.getByRole('button', { name: 'ここで終了する' }).click();

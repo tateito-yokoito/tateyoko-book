@@ -5,7 +5,7 @@ import { trialEvent, trialIsReady, yen } from './lib/trialConversion.js';
 import './trial-completion.css';
 import BrandLogo from './BrandLogo.jsx';
 
-const valueItems = ['1〜3ヶ月、人生を辿る体験', '問いに声で語り、文章に整える', '大切な写真と、動画2本まで', '縦糸横糸ブック 1冊・国内送料込み', '声や動画にも触れられるWebブック', 'わたしの本棚／家族の本棚', 'ブックができたあとも、季節の問い'];
+const valueItems = ['1〜3ヶ月、人生を辿る体験', '問いに声で語り、文章に整える', '大切な写真と、動画2本まで', 'たて糸♾️よこ糸ブック 1冊・国内送料込み', '声や動画にも触れられるWebブック', 'わたしの本棚／家族の本棚', 'ブックができたあとも、季節の問い'];
 const sectionEvents = { C03: 'trial_problem_section_reached', C06: 'trial_journey_preview_reached', C08: 'trial_book_preview_reached', C09: 'trial_webbook_preview_reached', C12: 'trial_price_viewed', C14: 'trial_refund_section_viewed', C15: 'trial_payment_options_viewed' };
 
 function Section({ id, children, className = '' }) {
@@ -133,7 +133,7 @@ export default function TrialCompletionExperience({ stories = [], mode = 'self',
   const storyOwner = subjectName ? `${subjectName}さん` : gift ? '大切な方' : 'あなた';
   const continueAsRecipient = () => action(async () => { await onContinue('continue'); setDecision('continue'); emit('trial_recipient_continue_requested'); });
   return <div className={`tc-root${fastFlow ? ' tc-fast-flow' : ''}`} ref={root}>
-    <header className="tc-header"><span className="tc-brand"><BrandLogo>縦糸横糸<small>TATEITO YOKOITO</small></BrandLogo></span>
+    <header className="tc-header"><span className="tc-brand"><BrandLogo>たて糸♾️よこ糸<small>TATEITO YOKOITO</small></BrandLogo></span>
       {!confirmation && <a href={fastFlow ? sales ? '#trial-fast-offer' : '#tc-fast-title' : sales ? '#trial-C12' : '#trial-next'}>{sales ? '内容・料金を見る' : 'このあとのこと'}<ArrowDown size={15} /></a>}</header>
     <main hidden={confirmation}>
       <Section id="C01" className="tc-reflection">
@@ -161,8 +161,8 @@ export default function TrialCompletionExperience({ stories = [], mode = 'self',
             {quote?.family_price && <p className="tc-small">ご家族向け特別価格を適用しています。お申し込み内容で総額をご確認ください。</p>}</div>
           <h4 className="tc-fast-included-title">基本料金に含まれるもの</h4>
           <div className="tc-fast-products" aria-label="基本料金に含まれる二つの作品">
-            <figure><img src="/site/hp-story-preview/price-book-rose-user.png" alt="縦糸横糸ブックのダスティローズの表紙と色見本" loading="lazy" /><figcaption><strong>縦糸横糸ブック</strong><span>出版社監修・B5判ソフトカバー1冊、80〜100ページ程度。語った文章と写真を、一冊に。</span></figcaption></figure>
-            <figure><img src="/site/hp-story-preview/web-book-user.png" alt="スマートフォンで見るWebブックのイメージ" loading="lazy" /><figcaption><strong>縦糸横糸Webブック</strong><span>文章・写真、声と動画に触れられる作品。動画は任意で2本まで。家族とのシェアも。</span></figcaption></figure>
+            <figure><img src="/site/hp-story-preview/price-book-rose-user.png" alt="たて糸♾️よこ糸ブックのダスティローズの表紙と色見本" loading="lazy" /><figcaption><strong>たて糸♾️よこ糸ブック</strong><span>出版社監修・B5判ソフトカバー1冊、80〜100ページ程度。語った文章と写真を、一冊に。</span></figcaption></figure>
+            <figure><img src="/site/hp-story-preview/web-book-user.png" alt="スマートフォンで見るWebブックのイメージ" loading="lazy" /><figcaption><strong>たて糸♾️よこ糸Webブック</strong><span>文章・写真、声と動画に触れられる作品。動画は任意で2本まで。家族とのシェアも。</span></figcaption></figure>
           </div>
           <p className="tc-fast-included">問いに声で語り、文章に整え、写真とともに作品へ。完成前に内容を確認できます。</p>
           <div className="tc-fast-pacing"><h4>{gift ? '語る方のペースで、無理なく。' : '自分のペースで、無理なく。'}</h4><p>25〜35問程度を少しずつ。完成の目安は1〜3ヶ月、ゆっくりなら最長1年間取り組めます。</p></div>
@@ -197,7 +197,7 @@ export default function TrialCompletionExperience({ stories = [], mode = 'self',
         <div className="tc-theme-grid">{STORY_THEMES.map((item, i) => <button key={item.code} aria-pressed={theme === i} onClick={() => setTheme(i)}><span>0{i + 1}</span>{item.label}<ChevronRight size={16} /></button>)}</div>
         <div className="tc-theme-detail"><img src={STORY_THEMES[theme].image} loading="lazy" alt={STORY_THEMES[theme].imageAlt} /><p>{STORY_THEMES[theme].hint}</p></div>
       </Section>
-      <Section id="C07" className="tc-value-bridge"><ol className="tc-value-flow" aria-label="縦糸横糸の体験">{['辿る', '再発見する', '結晶化する', '還る'].map((title, i) => <li key={title}><span>{title}</span>{i < 3 && <ArrowRight size={12} aria-hidden="true" />}</li>)}</ol></Section>
+      <Section id="C07" className="tc-value-bridge"><ol className="tc-value-flow" aria-label="たて糸♾️よこ糸の体験">{['辿る', '再発見する', '結晶化する', '還る'].map((title, i) => <li key={title}><span>{title}</span>{i < 3 && <ArrowRight size={12} aria-hidden="true" />}</li>)}</ol></Section>
       <Section id="C08" className="tc-crystallization">
         <div className="tc-centered"><p className="tc-eyebrow">結晶化する</p><h2>語ったものが、<br />一冊の物語になる。</h2></div>
         <figure className="tc-crystal-cover"><img src="/site/standard-softcover-family-logo-corrected.png" width="1145" height="1374" loading="lazy" alt="家族写真と「紡木 誠・45年目の現在地」を表紙にした、標準ソフトカバーの装丁イメージ" /><figcaption>B5・ソフトカバー・フルカラー<br />1冊・国内1ヶ所送料込み<small>表紙は装丁イメージです。</small></figcaption></figure>
@@ -215,11 +215,11 @@ export default function TrialCompletionExperience({ stories = [], mode = 'self',
       </Section>
       <Section id="C11" className="tc-centered tc-short"><h2>ブックができた、そのあとも。</h2><p>季節ごとに、小さな問いが届きます。<br />すぐに答えなくても大丈夫。<br />届いた問いは残っているので、また話したくなったときに、<br />そこから語ることができます。</p></Section>
       {sales ? <>
-        <Section id="C12" className="tc-price-section"><div className="tc-price-card"><p className="tc-eyebrow">人生を辿り、未来へ手渡す。</p><h2><BrandLogo /></h2>{quote?.family_price && <p>ご家族向け特別価格</p>}<p className="tc-price">{quote ? yen(quote.amount_total) : '金額を確認中…'}<small>（税込）</small></p>{quote?.family_price && <p className="tc-small">縦糸横糸をご利用のご家族へ広げるための特別価格です。</p>}
+        <Section id="C12" className="tc-price-section"><div className="tc-price-card"><p className="tc-eyebrow">人生を辿り、未来へ手渡す。</p><h2><BrandLogo /></h2>{quote?.family_price && <p>ご家族向け特別価格</p>}<p className="tc-price">{quote ? yen(quote.amount_total) : '金額を確認中…'}<small>（税込）</small></p>{quote?.family_price && <p className="tc-small">たて糸♾️よこ糸をご利用のご家族へ広げるための特別価格です。</p>}
           <ul>{valueItems.map(value => <li key={value}><Check size={17} />{value}</li>)}</ul>{buyButton}
           {gift && <button className="tc-secondary" onClick={onInvite}>まず、相手にも3問試してもらう</button>}
           {gift && <p className="tc-small">お支払い総額 全額返金保証・45日以内／受取人の本編開始前</p>}<a href="#trial-C13">まだ少し不安な方へ ↓</a></div>
-          <div className="tc-price-meaning"><h2>本一冊の<br />価格ではありません。</h2><p>人生を辿り、再発見し、<br />大切なものを一度結晶化する。</p><p>そして未来の自分や家族が、<br />そこへ還れるようにする。</p><p>そこまでが、縦糸横糸です。</p></div></Section>
+          <div className="tc-price-meaning"><h2>本一冊の<br />価格ではありません。</h2><p>人生を辿り、再発見し、<br />大切なものを一度結晶化する。</p><p>そして未来の自分や家族が、<br />そこへ還れるようにする。</p><p>そこまでが、たて糸♾️よこ糸です。</p></div></Section>
         <Section id="C13"><h2>最後までできるかな、<br />と思った方へ。</h2><div className="tc-reassurance">{[['書き始めなくて大丈夫', '基本は、届く問いに声で話すことから。'], ['全部答えなくて大丈夫', 'すべての問いに答える必要はありません。'], ['自分のペースで', '目安は1〜3ヶ月。制作期間は1年間。特別な休止手続きは必要ありません。'], ['一人でも。家族と一緒でも。', '写真を手伝ってもらったり、一緒に昔のことを思い出したりすることもできます。']].map(([title, text]) => <div key={title}><h3>{title}</h3><p>{text}</p></div>)}</div></Section>
         {gift && <Section id="C14" className="tc-guarantee"><ShieldCheck size={28} strokeWidth={1.3} /><div><p className="tc-eyebrow">お支払い総額 全額返金保証</p><h2>はじめてみて、<br />合わなかったら。</h2><p>大切な方に合わなかった場合も、安心して贈れるように。</p><p>お支払いから<strong>45日以内</strong>、かつ受取人の<strong>本編開始前</strong>なら、理由を問わず、この注文でお支払いいただいた全額を返金します。</p><details><summary>返金保証について</summary><p>「はじまりの章」の後、ご本人が「本編をはじめる」と明示した時点で保証は終了します。章を読み終えただけでは終了しません。</p><p>購入して贈る場合は45日。追加冊子・制作オプションも対象です。同一語り手につき1回で、一括・分割で条件は変わりません。</p><p>返金確定後は制作を停止し、対象記録は30日間、本人が閲覧・取得できます。本保証とは別に、サービス不備等への対応を行います。</p></details></div></Section>}
         <Section id="C15" className="tc-short"><h2>お支払い方法</h2><p>クレジットカードの一括払い・分割払いに対応しています。</p><p className="tc-small">分割払いの利用可否・回数・手数料は、ご利用のカードによって異なります。Stripeの決済画面でお確かめください。</p></Section>

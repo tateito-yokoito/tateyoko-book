@@ -84,7 +84,7 @@ export default function AccountAuthStatus({ account, client }) {
               <p className="text-xs">送信作成日時：{time(row.created_at)}</p>
               <p>{eventLabels[row.event] || eventLabels.unknown}</p>
             </li>)}</ul>}
-          <p className="mt-3 text-xs">受信サーバー受付済みでも、受信箱への表示・本人の閲覧は確認できません。メールが見つからない場合は、迷惑メールフォルダや「縦糸横糸」での検索をご案内ください。</p>
+          <p className="mt-3 text-xs">受信サーバー受付済みでも、受信箱への表示・本人の閲覧は確認できません。メールが見つからない場合は、迷惑メールフォルダや「たて糸♾️よこ糸」での検索をご案内ください。</p>
         </>}
       </div>
     </div>

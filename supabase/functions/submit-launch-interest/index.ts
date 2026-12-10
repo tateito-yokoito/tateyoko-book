@@ -13,21 +13,21 @@ async function sendConfirmation(email: string, requestKey: string) {
   const key = Deno.env.get('RESEND_API_KEY')?.trim();
   if (!key) return false;
   const from = Deno.env.get('GENERAL_INQUIRY_FROM')?.trim()
-    || '縦糸横糸 <hello@tateito-yokoito.jp>';
+    || 'たて糸♾️よこ糸 <hello@tateito-yokoito.jp>';
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json',
       'Idempotency-Key': `launch-interest-${requestKey}` },
     body: JSON.stringify({ from, to: email,
-      subject: '【縦糸横糸】先行案内登録を受け付けました',
+      subject: '【たて糸♾️よこ糸】先行案内登録を受け付けました',
       text: [
-        '縦糸横糸の先行案内へのご登録を受け付けました。',
+        'たて糸♾️よこ糸の先行案内へのご登録を受け付けました。',
         '',
         '正式リリース時に、このメールアドレスへ優先してご案内します。',
         'この登録によって購入や課金は発生しません。',
         '',
         'お心当たりがない場合は、このメールを破棄してください。',
-        '縦糸横糸｜年輪 nenrin',
+        'たて糸♾️よこ糸｜年輪 nenrin',
       ].join('\n'),
     }),
   });

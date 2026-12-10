@@ -4,7 +4,7 @@ export function lineQuestionMessage(question, questionUrl) {
   url.searchParams.set('openExternalBrowser', '1');
   const text = String(question || '').trim();
   if (!text) throw new Error('Question is required');
-  return { type: 'text', text: `【縦糸＋横糸】\n今日の問いをお届けします。\n\n${text.slice(0, 2000)}\n\n下のリンクから、声でお答えください。\n${url.toString()}` };
+  return { type: 'text', text: `【たて糸♾️よこ糸】\n今日の問いをお届けします。\n\n${text.slice(0, 2000)}\n\n下のリンクから、声でお答えください。\n${url.toString()}` };
 }
 
 export async function sendLineQuestion({ token, recipient, question, questionUrl, retryKey, fetcher = fetch }) {

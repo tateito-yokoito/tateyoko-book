@@ -24,7 +24,7 @@ export default function JourneyGuideGate({client, children}) {
   if(!guide)return children(open);
   const Lesson={stories:StoriesLesson,book:BookLesson,shelf:ShelfLesson}[guide];
   return <main className="journey-guide-page">
-    <header><span>縦糸＋横糸</span><button type="button" aria-label="ホームへ戻る" onClick={()=>setGuide(null)}><Home size={22}/></button></header>
+    <header><span>たて糸♾️よこ糸</span><button type="button" aria-label="ホームへ戻る" onClick={()=>setGuide(null)}><Home size={22}/></button></header>
     {error&&<p role="status">{error}</p>}
     <Lesson onContinue={()=>{const next=destination.current;setGuide(null);next?.();}}/>
   </main>;

@@ -76,7 +76,7 @@ const TAB_ITEMS = [
 
 const ACTIVITY_LABELS = {
   account_registered: "アカウントを登録",
-  app_opened: "縦糸横糸ブックを開いた",
+  app_opened: "たて糸♾️よこ糸ブックを開いた",
   delivery_link_opened: "配信された問いを開いた",
   project_created: "物語を作成",
   project_access_changed: "利用状態を変更",
@@ -281,7 +281,7 @@ function orderStatusTone(value) {
 
 function projectTypeLabel(value) {
   return {
-    koebook: "縦糸横糸ブック",
+    koebook: "たて糸♾️よこ糸ブック",
     self: "自分の物語",
     gift: "大切な人へ",
     supported: "一緒につくる",

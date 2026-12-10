@@ -20,7 +20,7 @@ const app = live ? liveApp : testApp;
 const accepting = !live || Deno.env.get("INDIVIDUAL_APPLICATION_ACCEPTING") === "true";
 const liveMailKey = Deno.env.get("INDIVIDUAL_APPLICATION_LIVE_MAIL_KEY") || Deno.env.get("RESEND_API_KEY");
 const liveMailFrom = Deno.env.get("INDIVIDUAL_APPLICATION_LIVE_MAIL_FROM")
-  || Deno.env.get("CONSULTATION_MAIL_FROM") || "たて糸∞よこ糸 <hello@tateito-yokoito.jp>";
+  || Deno.env.get("CONSULTATION_MAIL_FROM") || "たて糸♾️よこ糸 <hello@tateito-yokoito.jp>";
 const dataNotice = documents.find(document => document.key === "privacy")!.applicationDataNotice!;
 const consents = [
   { key: "agreement", text: dataNotice.agreement },
@@ -134,7 +134,7 @@ async function sendReceipts(admin: Admin, row: Row, receiptToken: string, resend
   const key = live ? liveMailKey
     : Deno.env.get("INDIVIDUAL_APPLICATION_TEST_MAIL_KEY") || Deno.env.get("FAMILY_APPROVAL_RESEND_API_KEY");
   const from = live ? liveMailFrom : Deno.env.get("INDIVIDUAL_APPLICATION_TEST_MAIL_FROM")
-    || Deno.env.get("SUPPORTER_INVITE_FROM") || "たて糸∞よこ糸 <hello@tateito-yokoito.jp>";
+    || Deno.env.get("SUPPORTER_INVITE_FROM") || "たて糸♾️よこ糸 <hello@tateito-yokoito.jp>";
   // Only an owner can opt a TEST offer into real delivery to the fixed company mailbox.
   // Form inputs never determine a TEST recipient.
   if (!key || !from || (!resendRequestKey && Date.now() - Date.parse(row.accepted_at) > 23 * 60 * 60 * 1000)) return false;
@@ -167,7 +167,7 @@ async function sendReceipts(admin: Admin, row: Row, receiptToken: string, resend
       test: !live,
     })
     : {
-      subject: `${subjectPrefix}たて糸∞よこ糸 BOOK お申込みの承諾とお支払いのご案内`,
+      subject: `${subjectPrefix}たて糸♾️よこ糸 BOOK お申込みの承諾とお支払いのご案内`,
       text: ["当社は、以下の個別WEB申込みを承諾いたします。このメールがお客様に届いた時点で契約が成立します。",
         ...organizationDetails, ...details, "お支払いのご案内・お申込みの控え", receiptUrl].join("\n"),
     };
@@ -178,7 +178,7 @@ async function sendReceipts(admin: Admin, row: Row, receiptToken: string, resend
     },
     {
       column: "operator_mail_id", destination: live || deliveryCheck ? operatorMailbox : "delivered+operator@resend.dev",
-      subject: `${subjectPrefix}たて糸∞よこ糸 BOOK 個別WEB申込みの通知`,
+      subject: `${subjectPrefix}たて糸♾️よこ糸 BOOK 個別WEB申込みの通知`,
       text: ["個別WEB申込みが登録されました。受付番号でお申込みと入金状況をご確認ください。",
         ...organizationDetails, ...details].join("\n"),
     },

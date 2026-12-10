@@ -5737,21 +5737,21 @@ function Fd({ reviewOnly: e = !1 }) {
           /* @__PURE__ */ p.jsx("br", { className: "hp-price-v2-mobile-only" }),
           "二つの作品に。"
         ] }),
-        /* @__PURE__ */ p.jsx("p", { className: "hp-price-v2-brand", children: "縦糸横糸" }),
+        /* @__PURE__ */ p.jsx("p", { className: "hp-price-v2-brand", children: "たて糸♾️よこ糸" }),
         /* @__PURE__ */ p.jsxs("p", { className: "hp-price-v2-amount", children: [
           "49,800",
           /* @__PURE__ */ p.jsx("span", { children: "円（税込）" })
         ] })
       ] }),
-      /* @__PURE__ */ p.jsxs("div", { className: "hp-price-v2-product-grid", "aria-label": "縦糸横糸の二つの作品", children: [
-        /* @__PURE__ */ p.jsx("figure", { className: "hp-price-v2-product hp-price-v2-product-book", children: /* @__PURE__ */ p.jsx("div", { className: "hp-price-v2-product-art", children: /* @__PURE__ */ p.jsx("img", { src: "/site/hp-story-preview/price-book-rose-user.png", alt: "縦糸横糸ブックのダスティローズの表紙と4色の色見本", width: "1024", height: "1536", loading: "lazy" }) }) }),
-        /* @__PURE__ */ p.jsx("figure", { className: "hp-price-v2-product hp-price-v2-product-web", children: /* @__PURE__ */ p.jsx("div", { className: "hp-price-v2-product-art", children: /* @__PURE__ */ p.jsx("img", { src: "/site/hp-story-preview/web-book-user.png", alt: "縦糸横糸Webブックを表示したスマートフォン", width: "1536", height: "1024", loading: "lazy" }) }) })
+      /* @__PURE__ */ p.jsxs("div", { className: "hp-price-v2-product-grid", "aria-label": "たて糸♾️よこ糸の二つの作品", children: [
+        /* @__PURE__ */ p.jsx("figure", { className: "hp-price-v2-product hp-price-v2-product-book", children: /* @__PURE__ */ p.jsx("div", { className: "hp-price-v2-product-art", children: /* @__PURE__ */ p.jsx("img", { src: "/site/hp-story-preview/price-book-rose-user.png", alt: "たて糸♾️よこ糸ブックのダスティローズの表紙と4色の色見本", width: "1024", height: "1536", loading: "lazy" }) }) }),
+        /* @__PURE__ */ p.jsx("figure", { className: "hp-price-v2-product hp-price-v2-product-web", children: /* @__PURE__ */ p.jsx("div", { className: "hp-price-v2-product-art", children: /* @__PURE__ */ p.jsx("img", { src: "/site/hp-story-preview/web-book-user.png", alt: "たて糸♾️よこ糸Webブックを表示したスマートフォン", width: "1536", height: "1024", loading: "lazy" }) }) })
       ] })
     ] }),
     /* @__PURE__ */ p.jsxs("div", { className: "hp-price-v2-group hp-price-v2-included", children: [
       /* @__PURE__ */ p.jsx("h3", { children: "49,800円に含まれるもの" }),
       /* @__PURE__ */ p.jsxs("div", { className: "hp-price-v2-included-grid", children: [
-        /* @__PURE__ */ p.jsxs(Ho, { title: "縦糸横糸ブック", icon: "book", children: [
+        /* @__PURE__ */ p.jsxs(Ho, { title: "たて糸♾️よこ糸ブック", icon: "book", children: [
           /* @__PURE__ */ p.jsxs("li", { children: [
             "出版社監修・B5",
             /* @__PURE__ */ p.jsx("span", { className: "hp-price-v2-desktop-only", children: "・" }),
@@ -5767,7 +5767,7 @@ function Fd({ reviewOnly: e = !1 }) {
             "かんたんに添えられる。"
           ] })
         ] }),
-        /* @__PURE__ */ p.jsxs(Ho, { title: "縦糸横糸Webブック", icon: "web", children: [
+        /* @__PURE__ */ p.jsxs(Ho, { title: "たて糸♾️よこ糸Webブック", icon: "web", children: [
           /* @__PURE__ */ p.jsxs("li", { children: [
             "文章・写真、そして",
             /* @__PURE__ */ p.jsx("strong", { children: "声と動画" }),
@@ -5891,7 +5891,7 @@ function Fd({ reviewOnly: e = !1 }) {
       ] }),
       /* @__PURE__ */ p.jsx("p", { className: "hp-price-v2-gift-path", children: "家族に贈る場合は、ログイン後「家族に贈る」から進めます。" }),
       /* @__PURE__ */ p.jsxs("a", { className: "hp-price-v2-start", href: t(Dd), children: [
-        "すぐに縦糸横糸をはじめる ",
+        "すぐにたて糸♾️よこ糸をはじめる ",
         /* @__PURE__ */ p.jsx("span", { "aria-hidden": "true", children: "→" })
       ] })
     ] })

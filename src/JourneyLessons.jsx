@@ -21,7 +21,7 @@ export function StoriesLesson({onContinue}) {
 export function BookLesson({onContinue}) {
   return <section className="journey-guide">
     <p className="journey-guide-label">本に仕上げる</p>
-    <h2>語ってきた物語を、<br/>縦糸横糸ブックに。</h2>
+    <h2>語ってきた物語を、<br/>たて糸♾️よこ糸ブックに。</h2>
     <p>ホームの「本に仕上げる」から、<br/>本の完成に向けて進められます。</p>
     <div className="journey-guide-section">
       <h3>仕上がりを見ながら</h3>
@@ -36,7 +36,7 @@ export function ShelfLesson({onContinue}) {
   return <section className="journey-guide">
     <p className="journey-guide-label">私の本棚・家族の本棚</p>
     <h2>完成した物語が、<br/>本棚に並びます。</h2>
-    <p>縦糸横糸ブックを発注して届く頃、<br/>もう一つの体験<br/>「縦糸横糸Webブック」が生まれます。</p>
+    <p>たて糸♾️よこ糸ブックを発注して届く頃、<br/>もう一つの体験<br/>「たて糸♾️よこ糸Webブック」が生まれます。</p>
     <div className="journey-guide-shelf"><img src="/site/bookshelf-one-own-book-preview-20261012.png" alt="私の本棚に一冊のWebブックが並び、隣に家族の本棚が見えるスマホ画面"/></div>
     <p>家族の本棚は、<br/>家族それぞれの語りがつながる場所。</p>
     <button type="button" onClick={onContinue}>本棚を見るへ</button>

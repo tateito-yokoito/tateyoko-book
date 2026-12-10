@@ -138,7 +138,7 @@ export default function WebBook({ publication, resolveAsset, previewLabel, onClo
         {milestone(sections.closing,true)}
         {sections.unassignedVideos.map(v=><section className="wb-inline" key={v.videoIndex}>{button(null,0,v,'映像を見る')}<span>{v.title||'映像を見る'}</span></section>)}
       </>}
-      {storyEntry?.isLast&&<footer className="wb-book-ending">また、この人生に逢いにくる。<small>縦糸横糸 Webブック</small><button className="wb-back" onClick={()=>{setStory(null);window.scrollTo?.({top:0});}}>目次へ戻る</button></footer>}
+      {storyEntry?.isLast&&<footer className="wb-book-ending">また、この人生に逢いにくる。<small>たて糸♾️よこ糸 Webブック</small><button className="wb-back" onClick={()=>{setStory(null);window.scrollTo?.({top:0});}}>目次へ戻る</button></footer>}
     </main>
     {showFixed&&<aside className="wb-player" aria-label="再生プレイヤー">
       {activeEntry&&<p className="wb-player-chapter">{activeEntry.chapterLabel}</p>}

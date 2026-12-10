@@ -1545,7 +1545,7 @@ export async function ensureUserFoundation(userId, profile, preferredProjectId =
           owner_user_id: userId,
           subject_person_id: person.id,
           project_type: "koebook",
-          title: `${displayName}さんの縦糸横糸`,
+          title: `${displayName}さんのたて糸♾️よこ糸`,
           status: "active",
 
           base_question_set_id: defaultQuestionSet.id,
@@ -4356,8 +4356,8 @@ const setSupportDeliveryMode = async (mode, nextScene) => {
 
 const shareServiceWithFriend = async () => {
   const shareData = {
-    title: "縦糸横糸",
-    text: "声で残す、家族の物語。縦糸横糸を紹介します。",
+    title: "たて糸♾️よこ糸",
+    text: "声で残す、家族の物語。たて糸♾️よこ糸を紹介します。",
     url: `${window.location.origin}${window.location.pathname}`
   };
 
@@ -8593,7 +8593,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
                   .from('book_projects').insert({
                     family_id: foundation.family.id, owner_user_id: user.id,
                     subject_person_id: foundation.person.id, project_type: 'koebook',
-                    title: `${foundation.person.display_name}さんの縦糸横糸`,
+                    title: `${foundation.person.display_name}さんのたて糸♾️よこ糸`,
                     status: 'active', base_question_set_id: defaultQuestionSet.id,
                     onboarding_status: 'not_started'
                   }).select('id').single();
@@ -10861,7 +10861,7 @@ if (isNewMode) {
             {isFamilyInviteEntry ? (
               <>
                 <p className="text-amber-100/42 text-xs tracking-[0.18em]">
-                  縦糸横糸への招待
+                  たて糸♾️よこ糸への招待
                 </p>
                 <p className="text-[1.15rem] text-white/90 leading-loose">
                   {familyInvitePreview?.recipient_name || "あなた"}へ、<br />
@@ -11329,7 +11329,7 @@ function Scene_PurchaseStart({
           PURCHASE
         </p>
         <h1 className="text-narrative text-[1.55rem] leading-[1.8] text-white/92">
-          縦糸横糸のお申し込み
+          たて糸♾️よこ糸のお申し込み
         </h1>
 
         <div className="mt-8 grid grid-cols-2 rounded-full border border-white/10 bg-white/[0.025] p-1">
@@ -11354,7 +11354,7 @@ function Scene_PurchaseStart({
         <div className="mt-7 rounded-[1.7rem] border border-white/10 bg-white/[0.025] px-5 py-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-[0.96rem] text-white/84">縦糸横糸（ブック＋Webブック）</p>
+              <p className="text-[0.96rem] text-white/84">たて糸♾️よこ糸（ブック＋Webブック）</p>
               <p className="mt-1 text-xs leading-relaxed text-white/32">
                 税込・国内送料込み
               </p>
@@ -11607,7 +11607,7 @@ export function Scene_TrialComplete({ status, error, familyInvitation, onPurchas
         {alreadyPurchased ? (
           <div className="my-8 rounded-[1.7rem] border border-amber-100/12 bg-amber-100/[0.035] px-6 py-5">
             <p className="text-xs tracking-[0.16em] text-amber-50/42">贈られている内容</p>
-            <p className="mt-3 text-[0.95rem] leading-[2] text-amber-50/72">{COMMERCE_V2_ENABLED ? '縦糸横糸ブック（Webブック付き）' : '縦糸横糸ブック・スタンダードプラン'}</p>
+            <p className="mt-3 text-[0.95rem] leading-[2] text-amber-50/72">{COMMERCE_V2_ENABLED ? 'たて糸♾️よこ糸ブック（Webブック付き）' : 'たて糸♾️よこ糸ブック・スタンダードプラン'}</p>
             <p className="mt-3 text-xs leading-loose text-white/34">追加のお支払いなく、そのまま続きを始められます。</p>
           </div>
         ) : waitsForGiftSender ? (
@@ -11617,7 +11617,7 @@ export function Scene_TrialComplete({ status, error, familyInvitation, onPurchas
           </div>
         ) : (
           <div className="my-8 rounded-[1.7rem] border border-white/10 bg-white/[0.025] px-6 py-5">
-            <p className="text-xs tracking-[0.16em] text-white/34">縦糸横糸（ブック＋Webブック）</p>
+            <p className="text-xs tracking-[0.16em] text-white/34">たて糸♾️よこ糸（ブック＋Webブック）</p>
             {COMMERCE_V2_ENABLED ? (
               <>
                 <p className="mt-2 text-[1.4rem] tracking-[0.06em] text-white/86">スタンダード 35,000円〜 <span className="text-xs text-white/34">税込</span></p>
@@ -11755,7 +11755,7 @@ export function Scene_GiftPurchaseSuccess({ order, gift, familyManaged = false, 
             <p className="mt-3 break-all text-xs leading-relaxed text-white/46">{claimUrl}</p>
             <button type="button" className="mt-4 w-full rounded-full bg-white py-3 text-sm text-slate-900" onClick={async () => {
               try {
-                if (navigator.share) await navigator.share({ title: '縦糸横糸の贈り物', url: claimUrl });
+                if (navigator.share) await navigator.share({ title: 'たて糸♾️よこ糸の贈り物', url: claimUrl });
                 else await copyClaimUrl();
               } catch (error) { if (error?.name !== 'AbortError') console.error('gift share error', error); }
             }}>LINEなどで受取リンクを送る</button>
@@ -11921,19 +11921,19 @@ function Scene_FamilyInvitationReceived({ preview, onContinue }) {
   return (
     <div className="family-invite-page fade-enter">
       <header className="family-invite-header">
-        <img src="/brand-logo-lockup-kyokasho.svg" alt="縦糸横糸" />
+        <img src="/site/hp-renewal/tateito-yokoito-wordmark.png" alt="たて糸♾️よこ糸" />
       </header>
 
       <main>
         <section className="family-invite-hero">
           <div className="family-invite-hero-copy">
-            <p className="family-invite-kicker">縦糸横糸への招待</p>
+            <p className="family-invite-kicker">たて糸♾️よこ糸への招待</p>
             <p className="family-invite-recipient">{inviterName}さんから、{recipientName}へ。</p>
             <h1>声で残す、<br />あなたの物語。</h1>
             <p className="family-invite-hero-lead">
               {isFullGift
-                ? "縦糸横糸の物語づくりが贈られました。"
-                : "縦糸横糸を体験できる、三つの問いが届きました。"}
+                ? "たて糸♾️よこ糸の物語づくりが贈られました。"
+                : "たて糸♾️よこ糸を体験できる、三つの問いが届きました。"}
             </p>
             {preview?.personal_message && (
               <blockquote>
@@ -11943,7 +11943,7 @@ function Scene_FamilyInvitationReceived({ preview, onContinue }) {
             )}
           </div>
           <figure className="family-invite-hero-visual">
-            <img src="/site/hero-book-logo-corrected.png" alt="深緑の布張りで仕上げた縦糸横糸ブック" />
+            <img src="/site/hero-book-logo-corrected.png" alt="深緑の布張りで仕上げたたて糸♾️よこ糸ブック" />
             <figcaption>声と写真が、一冊の物語になります。</figcaption>
           </figure>
         </section>
@@ -11970,7 +11970,7 @@ function Scene_FamilyInvitationReceived({ preview, onContinue }) {
         <section className="family-invite-experience">
           <div className="family-invite-section-heading">
             <p className="family-invite-section-number">02　EXPERIENCE</p>
-            <p className="family-invite-kicker">このために、縦糸横糸は生まれました</p>
+            <p className="family-invite-kicker">このために、たて糸♾️よこ糸は生まれました</p>
             <h2>問いが届く。<br />声で語る。<br />物語になる。</h2>
           </div>
           <ol className="family-invite-steps">
@@ -11983,7 +11983,7 @@ function Scene_FamilyInvitationReceived({ preview, onContinue }) {
 
         <section className="family-invite-finish">
           <figure>
-            <img src="/site/book-spread.jpg" alt="写真と文章、音声QRが入った縦糸横糸ブックの見開き" />
+            <img src="/site/book-spread.jpg" alt="写真と文章、音声QRが入ったたて糸♾️よこ糸ブックの見開き" />
           </figure>
           <div className="family-invite-finish-copy">
             <p className="family-invite-section-number">03　MEMORY</p>
@@ -12045,7 +12045,7 @@ function Scene_FamilyInvitationReceived({ preview, onContinue }) {
       </main>
 
       <footer className="family-invite-footer">
-        <img src="/brand-logo-lockup-kyokasho.svg" alt="縦糸横糸" />
+        <img src="/site/hp-renewal/tateito-yokoito-wordmark.png" alt="たて糸♾️よこ糸" />
         <p>人生を再発見し、家族が還れる場所をつくる。</p>
       </footer>
     </div>
@@ -12108,7 +12108,7 @@ export function Scene_OnboardingOverview({ onNext }) {
             いつか話そうと思っていたこと。
           </p>
           <p className="text-base leading-[1.8] text-white/78">
-            大切な記憶ほど、日々の会話だけでは残しきれません。縦糸横糸は、スマートフォンに届く問いに声で語りながら、思い出や考えを言葉にし、Webと一冊の本へまとめていくために生まれました。
+            大切な記憶ほど、日々の会話だけでは残しきれません。たて糸♾️よこ糸は、スマートフォンに届く問いに声で語りながら、思い出や考えを言葉にし、Webと一冊の本へまとめていくために生まれました。
           </p>
         </div>
 
@@ -14725,7 +14725,7 @@ function BookCoverPreview({
       >
         <img
           src={isSoftcover ? selectedCover.softcoverImage : selectedCover.image}
-          alt={`${isSoftcover ? "縦糸横糸ブック-スタンダード冊子" : isPrint ? "プリントカバーの縦糸横糸ブック-プレミアム冊子" : "布張りカバーの縦糸横糸ブック-プレミアム冊子"}・${selectedCover.label}の完成イメージ`}
+          alt={`${isSoftcover ? "たて糸♾️よこ糸ブック-スタンダード冊子" : isPrint ? "プリントカバーのたて糸♾️よこ糸ブック-プレミアム冊子" : "布張りカバーのたて糸♾️よこ糸ブック-プレミアム冊子"}・${selectedCover.label}の完成イメージ`}
           className="absolute left-[-20.34%] top-[-16.07%] h-[125.96%] w-[144.61%] max-w-none"
           loading="eager"
         />
@@ -15040,7 +15040,7 @@ export function Scene_OwnStoryEntry({ onBack, onTryFree, onPurchase }) {
             9つのテーマを辿り、BOOKとWebブックへ。
           </p>
           <span className="mt-5 flex items-center justify-between text-white/82 text-sm">
-            縦糸横糸を始める <ChevronRight size={18} className="text-white/40" />
+            たて糸♾️よこ糸を始める <ChevronRight size={18} className="text-white/40" />
           </span>
         </button>
       </div>
@@ -15387,7 +15387,7 @@ function LegacyScene_Home({
       <div className="flex-1 flex flex-col justify-center min-h-fit">
         <div className="text-center mb-12">
           <p className="text-white/35 text-xs tracking-[0.22em] mb-3">
-            縦糸横糸ブック
+            たて糸♾️よこ糸ブック
           </p>
 
           <p className="text-white/82 text-[1.05rem] text-narrative">
@@ -17672,9 +17672,9 @@ export function Scene_BookBuilder({
     : (premiumPrintCoverColor || printCoverColor);
   const premiumColors = premiumCoverStyle === "cloth" ? CLOTH_COVER_COLORS : PRINT_COVER_COLORS;
   const bulkReprintInquiryHref = `mailto:sugawara@saltlight.co.jp?subject=${encodeURIComponent(
-    "縦糸横糸ブック 31冊以上の増刷について"
+    "たて糸♾️よこ糸ブック 31冊以上の増刷について"
   )}&body=${encodeURIComponent([
-    "縦糸横糸ブックの増刷について問い合わせます。",
+    "たて糸♾️よこ糸ブックの増刷について問い合わせます。",
     "",
     `氏名：${user?.display_name || user?.name || "未登録"}`,
     `登録メールアドレス：${user?.email || "未登録"}`,
@@ -18367,7 +18367,7 @@ export function Scene_BookBuilder({
       const objectUrl = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = objectUrl;
-      link.download = "たて糸∞よこ糸BOOK-校正用-入稿不可.pdf";
+      link.download = "たて糸♾️よこ糸BOOK-校正用-入稿不可.pdf";
       document.body.append(link);
       link.click();
       link.remove();
@@ -18916,7 +18916,7 @@ export function Scene_BookBuilder({
             <div className="glass-card p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-[0.82rem] text-white/76">縦糸横糸ブック 基本パッケージ</p>
+                  <p className="text-[0.82rem] text-white/76">たて糸♾️よこ糸ブック 基本パッケージ</p>
                   <p className="mt-2 text-[0.64rem] leading-relaxed text-white/35">
                     {commerceV2Project && project?.purchased_edition_v2 === "premium"
                       ? "語り体験・プレミアム冊子1冊・Webブック"
@@ -18959,7 +18959,7 @@ export function Scene_BookBuilder({
               <div className="py-5">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-[0.82rem] text-white/76">縦糸横糸ブック-スタンダード冊子の増刷</p>
+                    <p className="text-[0.82rem] text-white/76">たて糸♾️よこ糸ブック-スタンダード冊子の増刷</p>
                     <p className="mt-1 text-[0.62rem] text-white/32">{commerceV2Project ? "1冊5,000円（税込）" : "増刷1〜2冊目は1冊5,000円、3冊目以降は1冊4,000円（税込）"}</p>
                   </div>
                   <select
@@ -18984,7 +18984,7 @@ export function Scene_BookBuilder({
               <div className="py-5">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-[0.82rem] text-white/76">縦糸横糸ブック-プレミアム冊子の増刷</p>
+                    <p className="text-[0.82rem] text-white/76">たて糸♾️よこ糸ブック-プレミアム冊子の増刷</p>
                     <p className="mt-1 text-[0.62rem] text-white/32">ハードカバー上製本・1冊 {commerceV2Project ? "35,000円" : "30,000円"}</p>
                   </div>
                   <select
@@ -19035,7 +19035,7 @@ export function Scene_BookBuilder({
 
                 <div className="glass-card p-5">
                   <div className="mb-5">
-                    <p className="text-white/82 text-[1rem] text-narrative">縦糸横糸ブック-プレミアム冊子の設定</p>
+                    <p className="text-white/82 text-[1rem] text-narrative">たて糸♾️よこ糸ブック-プレミアム冊子の設定</p>
                   </div>
 
                   <div className="mb-6 grid grid-cols-2 gap-2">
@@ -19197,8 +19197,8 @@ export function Scene_BookBuilder({
                     ? "プレミアム冊子1冊を含む" : "スタンダード冊子1冊を含む"}</p></div>
                   <p className="text-[0.7rem] text-white/78">{baseBookPurchased ? "お支払い済み" : "49,800円"}</p>
                 </div>
-                {standardExtraCopyCount > 0 && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>縦糸横糸ブック-スタンダード冊子 増刷{standardExtraCopyCount}冊</span><span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : orderQuote?.standard_reprint_catalog_amount)}</span></div>}
-                {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">縦糸横糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">{premiumCoverStyle === "cloth" ? "布張りハードカバー" : "プリントハードカバー"}</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(orderQuote?.premium_catalog_amount)}</span></div>}
+                {standardExtraCopyCount > 0 && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>たて糸♾️よこ糸ブック-スタンダード冊子 増刷{standardExtraCopyCount}冊</span><span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : orderQuote?.standard_reprint_catalog_amount)}</span></div>}
+                {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">たて糸♾️よこ糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">{premiumCoverStyle === "cloth" ? "布張りハードカバー" : "プリントハードカバー"}</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(orderQuote?.premium_catalog_amount)}</span></div>}
                 {!commerceV2Project && includeGiftPackage && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>ギフトパッケージ</span><span className="text-white/78">3,000円</span></div>}
               </div>
 
@@ -23750,7 +23750,7 @@ export function Scene_NotificationSetup({
 
   const openPhoneSetup = () => {
     if (notificationAccess) {
-      alert("認証に使う電話番号の変更は、縦糸横糸サポートへご連絡ください。");
+      alert("認証に使う電話番号の変更は、たて糸♾️よこ糸サポートへご連絡ください。");
       return;
     }
     setPhoneNumber(verifiedPhone || "");

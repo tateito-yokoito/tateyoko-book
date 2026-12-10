@@ -74,7 +74,7 @@ export function StoryToday() {
 export function StoryOrigin() {
   return (
     <section className="hp-story hp-origin hp-origin-compact hp-section hp-shell" id="origin" aria-labelledby="origin-title">
-      <h2 id="origin-title">縦糸横糸が生まれた、2つの実話</h2>
+      <h2 id="origin-title">たて糸♾️よこ糸が生まれた、2つの実話</h2>
       <div className="hp-origin-episodes">
         <details className="hp-origin-episode">
           <summary>12年前の言葉が、家族に届いた日。</summary>
@@ -125,7 +125,7 @@ export function StoryOrigin() {
             <p className="hp-origin-vision-pledge">誰もが、自分の人生を気軽に残せないか。</p>
             <p>語ることで、自分の人生をもう一度辿り、<br />忙しい日々に埋もれていた、大切なものに気づく。</p>
             <p>そして、家族が受け取りたいと思ったときには、<br />時を越えて、その人らしさに触れられる場所として。</p>
-            <p>そんな願いを、「縦糸∞横糸」に込めています。</p>
+            <p>そんな願いを、「たて糸♾️よこ糸」に込めています。</p>
           </div>
           <div className="hp-origin-vision-person">
             <figure><img src="/site/hp-story-preview/founder-and-son-landscape-20261022.png" alt="創業者・菅原英俊と息子" width="1402" height="1122" loading="lazy" /></figure>

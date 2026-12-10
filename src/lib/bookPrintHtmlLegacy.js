@@ -98,7 +98,7 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
       content = `<div class="title-block"><h1>${escapeHtml(page.title)}</h1>${page.subtitle
         ? `<p class="subtitle">${escapeHtml(page.subtitle)}</p>` : ""}<p class="subject">${escapeHtml(page.subjectName)}</p></div>`;
     } else if (page.kind === "web-entry") {
-      content = `<div class="entry-block"><div class="brand">縦糸+横糸</div><div class="rule"></div><p>この物語を、</p><p>声とともに。</p><div class="qr">${page.webBookUrl && qrSvg
+      content = `<div class="entry-block"><div class="brand">たて糸♾️よこ糸</div><div class="rule"></div><p>この物語を、</p><p>声とともに。</p><div class="qr">${page.webBookUrl && qrSvg
         ? qrSvg : `<span class="qr-placeholder">QR未確定</span>`}</div></div>`;
     } else if (page.kind === "contents") {
       content = `<div class="contents-block"><h2>目次</h2><ol class="contents-list">${page.entries.map(entry =>
@@ -122,7 +122,7 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
       content = `<div class="half-photo-stack">${page.photos.map(photo => imageTag(photo, "half-photo", eagerImages, page.pageNumber)).join("")}</div>`;
     } else if (page.kind === "colophon") {
       content = `<div class="colophon"><h2>${escapeHtml(page.title)}</h2>${page.footerText
-        ? `<p>${escapeHtml(page.footerText)}</p>` : ""}<p>縦糸+横糸</p></div>`;
+        ? `<p>${escapeHtml(page.footerText)}</p>` : ""}<p>たて糸♾️よこ糸</p></div>`;
     }
     const crossReferences = page.crossReferences?.length ? `<div class="cross-references">${page.crossReferences.map(item => `<p>${escapeHtml(item)}</p>`).join("")}</div>` : "";
     const pageNumber = page.kind === "blank" || page.kind === "title" || page.kind === "web-entry"

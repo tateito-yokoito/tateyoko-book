@@ -24,9 +24,9 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => e
 
 export function confirmationEmail({ format, name, companyName, receptionNumber, items, total, dueDate, bank, receiptUrl, logoUrl, contact, test }: Confirmation) {
   const revised = format === "branded-v2";
-  const subject = `${test ? "【TEST】" : ""}【たて糸∞よこ糸】お申込みありがとうございます｜お申込み完了と、お支払いのご案内`;
+  const subject = `${test ? "【TEST】" : ""}【たて糸♾️よこ糸】お申込みありがとうございます｜お申込み完了と、お支払いのご案内`;
   const intro = [
-    "このたびは、たて糸∞よこ糸 BOOKにお申し込みいただき、誠にありがとうございます。",
+    "このたびは、たて糸♾️よこ糸 BOOKにお申し込みいただき、誠にありがとうございます。",
     "大切な人生の歩みや想いを、ご家族や未来へつなぐお手伝いができることを、心より嬉しく思います。",
     revised
       ? "お申込みを承諾いたしました。\nお申込み内容とお支払いについて、以下のとおりご案内いたします。"
@@ -57,8 +57,8 @@ export function confirmationEmail({ format, name, companyName, receptionNumber, 
   const buttonLabel = revised
     ? (bank ? "お申込みの控えを確認する" : "お申込み内容・お支払い手続き")
     : "お申込み内容・お支払いのご案内";
-  const signature = revised ? ["たて糸∞よこ糸", "家族の人生は、人生を照らす。", "", "運営会社：株式会社ソルトライト"]
-    : ["たて糸∞よこ糸", "家族の人生を、家族のチカラに。", "運営　株式会社ＳａｌｔＬｉｇｈｔ"];
+  const signature = revised ? ["たて糸♾️よこ糸", "家族の人生は、人生を照らす。", "", "運営会社：株式会社ソルトライト"]
+    : ["たて糸♾️よこ糸", "家族の人生を、家族のチカラに。", "運営　株式会社ＳａｌｔＬｉｇｈｔ"];
   const contactLabel = revised ? "お問い合わせ：" : "お問い合わせ　";
   const greeting = companyName ? `${companyName}\n${name} 様` : `${name} 様`;
   const asLines = (pairs: string[][]) => pairs.map(([label, value]) => `${label}　${value}`).join("\n");
@@ -86,7 +86,7 @@ export function confirmationEmail({ format, name, companyName, receptionNumber, 
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fffefa;border:1px solid #e3e4da;border-radius:16px;color:#24483a;font:16px/1.65 -apple-system,BlinkMacSystemFont,'Hiragino Sans',Meiryo,sans-serif">
         <tr><td style="padding:22px">
           <p style="margin:0 0 20px;font-size:18px;font-weight:bold">
-            <img src="${escapeHtml(logoUrl)}" width="34" height="34" alt="" style="vertical-align:middle;margin-right:8px">たて糸∞よこ糸 BOOK
+            <img src="${escapeHtml(logoUrl)}" width="34" height="34" alt="" style="vertical-align:middle;margin-right:8px">たて糸♾️よこ糸 BOOK
           </p>
           ${test ? paragraph(testNotice) : ""}
           ${revised ? "" : '<h1 style="margin:0 0 18px;font-size:23px;line-height:1.45">お申込みありがとうございます</h1>'}

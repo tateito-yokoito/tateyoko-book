@@ -30,7 +30,7 @@ async function deliver(req:Request,client:SupabaseClient,scheduled:boolean) {
   const link=new URL("/",app);
   link.searchParams.set("app","family_place");
   link.searchParams.set("family_change",job.request);
-  const text="【たて糸∞よこ糸】\n"+messages[job.event]+"\n\n以下のリンクから変更内容をご確認ください。\n"+link;
+  const text="【たて糸♾️よこ糸】\n"+messages[job.event]+"\n\n以下のリンクから変更内容をご確認ください。\n"+link;
   const token=Deno.env.get("LINE_CHANNEL_ACCESS_TOKEN");
   const isolatedTest = backend === testBackend;
   const mailKey = Deno.env.get(isolatedTest ? "FAMILY_APPROVAL_RESEND_API_KEY" : "RESEND_API_KEY");
@@ -54,8 +54,8 @@ async function deliver(req:Request,client:SupabaseClient,scheduled:boolean) {
     if (channel==="email" && canSendMail && mailKey) {
       const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{
         Authorization:"Bearer "+mailKey,"Content-Type":"application/json","Idempotency-Key":job.id
-      },body:JSON.stringify({from:Deno.env.get("SUPPORTER_INVITE_FROM") || "たて糸∞よこ糸 <hello@tateito-yokoito.jp>",
-        to:mailbox,subject:(isolatedTest ? "【TEST】" : "")+"【たて糸∞よこ糸】情報の更新リクエスト",
+      },body:JSON.stringify({from:Deno.env.get("SUPPORTER_INVITE_FROM") || "たて糸♾️よこ糸 <hello@tateito-yokoito.jp>",
+        to:mailbox,subject:(isolatedTest ? "【TEST】" : "")+"【たて糸♾️よこ糸】情報の更新リクエスト",
         text:isolatedTest ? "隔離TESTの配信確認です。受信後の操作は不要です。\n\n"+text : text}),signal:AbortSignal.timeout(10000)});
       if(response.ok) {outcome="sent";ref=(await response.json()).id;}
       else outcome=response.status===429 || response.status>=500 ? "pending" : "failed";

@@ -11,8 +11,8 @@ function MessageCard({ url, note = '' }) {
   return <div className="g3-card">
     {note.trim() && <p className="g3-personal-note">{note.trim()}</p>}
     {note.trim() && <div className="g3-message-divider" aria-hidden="true" />}
-    <strong>【縦糸＋横糸からのご案内】</strong>
-    <p>縦糸＋横糸は、スマホに届く質問に答えながら、人生を振り返り、歩みや想いを言葉にしていくサービスです。<br />ご自身のペースで答えられます。語った声や内容は、ご本人が選ばない限り贈り主にも共有されません。</p>
+    <strong>【たて糸♾️よこ糸からのご案内】</strong>
+    <p>たて糸♾️よこ糸は、スマホに届く質問に答えながら、人生を振り返り、歩みや想いを言葉にしていくサービスです。<br />ご自身のペースで答えられます。語った声や内容は、ご本人が選ばない限り贈り主にも共有されません。</p>
     <p>まずは無料の3問からお試しください。</p>
     <a href={url || undefined}>3問を開く：{url || '［専用リンク］'}</a>
   </div>;
@@ -63,7 +63,7 @@ function SenderPage() {
     finally { setBusy(false); }
   }
 
-  return <><header className="g3-head">縦糸横糸</header><main className="g3-main">{screen === 'intro' ? <section className="g3-intro"><div><p className="g3-kicker">FOR FAMILY</p><h1 className="g3-title">家族に、<br />三つの問いを贈る。</h1><div className="g3-line" /><p className="g3-emotion">いつか聞きたいと思ったとき、<br />聞けるとは限らない。<br />でも、今なら。</p><p className="g3-lead">語ってほしい。でも、本人が乗り気かどうかは分からない。<br />だからまずは、無料の三つの問いを届けてみませんか。</p></div><div><div className="g3-steps"><section className="g3-step"><div className="g3-step-head"><span className="g3-number">1</span><h2>「3つの問い」を贈る</h2></div><details><summary>メッセージを見る</summary><div><p className="g3-small">LINEなどにコピペするだけ。</p><MessageCard /></div></details></section><section className="g3-step"><div className="g3-step-head"><span className="g3-number">2</span><h2>ご本人が、自分のペースで語る</h2></div><p>3問語るのに、5〜10分程度。<br />語った内容は、ご本人以外に勝手に共有されません。</p><details><summary>実際の3問を見る</summary><div><QuestionSample /></div></details></section><section className="g3-step"><div className="g3-step-head"><span className="g3-number">3</span><h2>感想と、続けてみたいかを選ぶ</h2></div><p>ご本人が共有を選ぶと、あなたのメールアドレスに感想が届きます。語りの内容は届きません。</p><details><summary>3問後の画面</summary><div><FeedbackSample /></div></details></section></div><button className="g3-cta" type="button" onClick={() => { setScreen('send'); window.scrollTo(0, 0); }}>贈るメッセージを確認する <span aria-hidden="true">→</span></button><p className="g3-assurance">無料3問・カード登録不要・自動課金なし</p></div></section> : <section className="g3-panel">
+  return <><header className="g3-head">たて糸♾️よこ糸</header><main className="g3-main">{screen === 'intro' ? <section className="g3-intro"><div><p className="g3-kicker">FOR FAMILY</p><h1 className="g3-title">家族に、<br />三つの問いを贈る。</h1><div className="g3-line" /><p className="g3-emotion">いつか聞きたいと思ったとき、<br />聞けるとは限らない。<br />でも、今なら。</p><p className="g3-lead">語ってほしい。でも、本人が乗り気かどうかは分からない。<br />だからまずは、無料の三つの問いを届けてみませんか。</p></div><div><div className="g3-steps"><section className="g3-step"><div className="g3-step-head"><span className="g3-number">1</span><h2>「3つの問い」を贈る</h2></div><details><summary>メッセージを見る</summary><div><p className="g3-small">LINEなどにコピペするだけ。</p><MessageCard /></div></details></section><section className="g3-step"><div className="g3-step-head"><span className="g3-number">2</span><h2>ご本人が、自分のペースで語る</h2></div><p>3問語るのに、5〜10分程度。<br />語った内容は、ご本人以外に勝手に共有されません。</p><details><summary>実際の3問を見る</summary><div><QuestionSample /></div></details></section><section className="g3-step"><div className="g3-step-head"><span className="g3-number">3</span><h2>感想と、続けてみたいかを選ぶ</h2></div><p>ご本人が共有を選ぶと、あなたのメールアドレスに感想が届きます。語りの内容は届きません。</p><details><summary>3問後の画面</summary><div><FeedbackSample /></div></details></section></div><button className="g3-cta" type="button" onClick={() => { setScreen('send'); window.scrollTo(0, 0); }}>贈るメッセージを確認する <span aria-hidden="true">→</span></button><p className="g3-assurance">無料3問・カード登録不要・自動課金なし</p></div></section> : <section className="g3-panel">
     <button className="g3-back" type="button" onClick={() => setScreen('intro')}>← 前の画面に戻る</button>
     <h1>このまま贈れます。</h1>
     <p>この案内をコピーして、LINEなどで送れます。</p>
@@ -103,13 +103,13 @@ function RecipientPage({ recipientToken }) {
       location.assign(`/?app=1&entry=trial&gift_three=${recipientToken}`);
     } catch { setError('体験を開けませんでした。もう一度お試しください。'); setBusy(false); }
   }
-  return <><header className="g3-head">縦糸横糸</header><main className="g3-main g3-recipient g3-recipient-entry">{state.loading ? <p>リンクを確認しています…</p> : !state.valid ? <><h1 className="g3-title">このリンクは利用できません。</h1><p>贈り主に新しいリンクを送ってもらってください。</p></> : <><p className="g3-kicker">無料の3問</p><h1 className="g3-title">まずは、<br />幼い頃のことから。</h1><div className="g3-recipient-entry-copy"><p>三つの問いに、自分のペースで<br className="g3-mobile-break" />声でも文字でも答えられます。</p><p>語りの内容は、贈り主にも<br className="g3-mobile-break" />勝手に共有されません。</p></div><p className="g3-small g3-recipient-entry-note">この端末で別の方がログイン中の場合は、<br className="g3-mobile-break" />アカウントを切り替えてから始まります。</p><button className="g3-cta" type="button" disabled={busy} onClick={start}>3問を試す <span aria-hidden="true">→</span></button><a className="g3-about-link" href="/" target="_blank" rel="noopener noreferrer">縦糸＋横糸について</a>{error && <p className="g3-status g3-error" role="alert">{error}</p>}</>}</main></>;
+  return <><header className="g3-head">たて糸♾️よこ糸</header><main className="g3-main g3-recipient g3-recipient-entry">{state.loading ? <p>リンクを確認しています…</p> : !state.valid ? <><h1 className="g3-title">このリンクは利用できません。</h1><p>贈り主に新しいリンクを送ってもらってください。</p></> : <><p className="g3-kicker">無料の3問</p><h1 className="g3-title">まずは、<br />幼い頃のことから。</h1><div className="g3-recipient-entry-copy"><p>三つの問いに、自分のペースで<br className="g3-mobile-break" />声でも文字でも答えられます。</p><p>語りの内容は、贈り主にも<br className="g3-mobile-break" />勝手に共有されません。</p></div><p className="g3-small g3-recipient-entry-note">この端末で別の方がログイン中の場合は、<br className="g3-mobile-break" />アカウントを切り替えてから始まります。</p><button className="g3-cta" type="button" disabled={busy} onClick={start}>3問を試す <span aria-hidden="true">→</span></button><a className="g3-about-link" href="/" target="_blank" rel="noopener noreferrer">たて糸♾️よこ糸について</a>{error && <p className="g3-status g3-error" role="alert">{error}</p>}</>}</main></>;
 }
 
 function VerifyPage({ verifyToken }) {
   const [status, setStatus] = useState('確認しています…');
   useEffect(() => { giftThreeRequest('verify_email', { verifyToken }).then(() => setStatus('メールアドレスの確認が完了しました。感想が共有された場合に通知します。')).catch(() => setStatus('確認リンクを利用できません。再度登録してください。')); }, [verifyToken]);
-  return <><header className="g3-head">縦糸横糸</header><main className="g3-main g3-recipient"><h1 className="g3-title">感想の通知先</h1><p role="status">{status}</p></main></>;
+  return <><header className="g3-head">たて糸♾️よこ糸</header><main className="g3-main g3-recipient"><h1 className="g3-title">感想の通知先</h1><p role="status">{status}</p></main></>;
 }
 
 export default function GiftThreeQuestionsPage() {

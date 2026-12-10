@@ -15,7 +15,7 @@ function Step({number,title,children,note}) {
 function InstallDiagram({label,children,className=''}) {
   return <div className={`install-diagram ${className}`} role="img" aria-label={label}>{children}</div>;
 }
-function Icon({small=false}) {return <img className={`install-logo${small?' install-logo-small':''}`} src="/pwa/icon-192.png" width={small?48:64} height={small?48:64} alt="縦糸横糸"/>;}
+function Icon({small=false}) {return <img className={`install-logo${small?' install-logo-small':''}`} src="/pwa/icon-192.png" width={small?48:64} height={small?48:64} alt="たて糸♾️よこ糸"/>;}
 
 const key = userId => `ty-home-install-v1:${userId}`;
 export function installWasShown(userId) {
@@ -35,7 +35,7 @@ export default function HomeInstall({userId, name, message, onDone, initialGuide
     <section className="family-install" aria-labelledby="install-title">
     <div className="book-intro-panel install-intro">
       <div className="install-heading"><Icon/><h2 id="install-title">次からは、<br/>このアイコンから。</h2></div>
-      <p>{standalone ? 'ホーム画面の「縦糸横糸」から、続きを語れます。' : 'スマホのホーム画面に置きましょう。'}</p>
+      <p>{standalone ? 'ホーム画面の「たて糸♾️よこ糸」から、続きを語れます。' : 'スマホのホーム画面に置きましょう。'}</p>
     </div>
     {!standalone && <>
       <details className="install-help" open={/Line\//i.test(navigator.userAgent) || undefined}>
@@ -56,25 +56,25 @@ export default function HomeInstall({userId, name, message, onDone, initialGuide
           <InstallDiagram label="共有メニューのホーム画面に追加を囲んだ図"><div className="install-menu-muted">ブックマークを追加</div><div className="install-target install-row">ホーム画面に追加<SquarePlus aria-hidden="true"/></div></InstallDiagram>
         </Step>
         <Step number="3" title="右上の「追加」を押す" note="「Webアプリとして開く」があれば、オンに。">
-          <InstallDiagram label="追加確認画面の右上の追加と、Webアプリとして開くがオンになっている図"><div className="install-row">ホーム画面に追加<span className="install-target">追加</span></div><div className="install-app"><Icon small/>縦糸横糸</div><div className="install-row install-toggle-label">Webアプリとして開く<span className="install-switch" aria-hidden="true"/></div></InstallDiagram>
+          <InstallDiagram label="追加確認画面の右上の追加と、Webアプリとして開くがオンになっている図"><div className="install-row">ホーム画面に追加<span className="install-target">追加</span></div><div className="install-app"><Icon small/>たて糸♾️よこ糸</div><div className="install-row install-toggle-label">Webアプリとして開く<span className="install-switch" aria-hidden="true"/></div></InstallDiagram>
         </Step>
       </ol>}
       {guide==='android' && <ol className="install-steps">
         <Step number="1" title="右上の「︙」を押す" note="Chromeで開いているときの操作です。">
-          <InstallDiagram label="Chromeのアドレスバー右の三点メニューを囲んだ図"><div className="install-row">縦糸横糸<span className="install-target"><EllipsisVertical aria-hidden="true"/></span></div></InstallDiagram>
+          <InstallDiagram label="Chromeのアドレスバー右の三点メニューを囲んだ図"><div className="install-row">たて糸♾️よこ糸<span className="install-target"><EllipsisVertical aria-hidden="true"/></span></div></InstallDiagram>
         </Step>
         <Step number="2" title="追加・インストールを選ぶ" note="「ホーム画面に追加」と表示される場合もあります。">
           <InstallDiagram label="インストールしてショートカットを作成から、インストールを選ぶ図"><div className="install-menu-muted">ブラウザのメニュー</div><div className="install-target install-row"><span>インストールして<br/>ショートカットを作成</span><ChevronRight aria-hidden="true"/></div><div className="install-menu-muted">↓ インストール</div></InstallDiagram>
         </Step>
         <Step number="3" title="確認画面で確定する" note="「追加」と表示されたら、それを押します。">
-          <InstallDiagram label="縦糸横糸のインストール確認画面でインストールを囲んだ図"><div>アプリをインストール</div><div className="install-app"><Icon small/>縦糸横糸</div><div className="install-confirm"><span className="install-target">インストール</span></div></InstallDiagram>
+          <InstallDiagram label="たて糸♾️よこ糸のインストール確認画面でインストールを囲んだ図"><div>アプリをインストール</div><div className="install-app"><Icon small/>たて糸♾️よこ糸</div><div className="install-confirm"><span className="install-target">インストール</span></div></InstallDiagram>
         </Step>
       </ol>}
       {guide==='other' && <p>ブラウザのメニューから「ホーム画面に追加」または「インストール」を探してください。見つからない場合は、上でお使いの端末に合う案内を選んでください。</p>}
       {prompt && <button className="install-action install-action-primary" onClick={async()=>{await prompt.prompt();setPrompt(null);}}>ホーム画面に追加する</button>}
       <div className="install-after"><Icon small/><p>追加したら、このアイコンを<br/>一度押してみてください。</p></div>
       <details className="install-help"><summary><ChevronRight size={18} aria-hidden="true"/>開いたときにSMS確認が出たら</summary><p>同じ携帯電話番号で確認してください。</p></details>
-      {guide==='android' && <details className="install-help"><summary><ChevronRight size={18} aria-hidden="true"/>アイコンが見つからないとき</summary><p>アプリ一覧に「縦糸横糸」があれば、長押ししてホーム画面へ移動してください。機種によって操作が異なります。</p></details>}
+      {guide==='android' && <details className="install-help"><summary><ChevronRight size={18} aria-hidden="true"/>アイコンが見つからないとき</summary><p>アプリ一覧に「たて糸♾️よこ糸」があれば、長押ししてホーム画面へ移動してください。機種によって操作が異なります。</p></details>}
       <p className="install-note">図は操作場所の例です。表示名や位置は、端末によって異なります。</p>
     </>}
     <button className={`install-action${!prompt ? ' install-action-primary' : ''}`} onClick={done}>

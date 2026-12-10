@@ -28,7 +28,7 @@ async function sendMail(to: string, subject: string, text: string) {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: Deno.env.get("CONSULTATION_MAIL_FROM") || "縦糸横糸 <hello@tateito-yokoito.jp>", to: [to], subject, text }),
+      body: JSON.stringify({ from: Deno.env.get("CONSULTATION_MAIL_FROM") || "たて糸♾️よこ糸 <hello@tateito-yokoito.jp>", to: [to], subject, text }),
     });
     return response.ok;
   } catch { return false; }

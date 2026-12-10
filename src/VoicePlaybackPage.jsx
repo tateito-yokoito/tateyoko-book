@@ -413,7 +413,7 @@ export default function VoicePlaybackPage({ supabaseClient, publicId }) {
   }
 
   async function sharePublication() {
-    const shareData = { title: publication.title || "縦糸横糸", url: window.location.href };
+    const shareData = { title: publication.title || "たて糸♾️よこ糸", url: window.location.href };
     if (navigator.share) await navigator.share(shareData).catch(() => {});
     else await navigator.clipboard?.writeText(window.location.href);
   }
@@ -422,7 +422,7 @@ export default function VoicePlaybackPage({ supabaseClient, publicId }) {
   if (status === "locked") {
     return (
       <main className="voice-page voice-page-state">
-        <img src="/brand-logo-lockup-kyokasho.svg" alt="縦糸横糸" />
+        <img src="/site/hp-renewal/tateito-yokoito-wordmark.png" alt="たて糸♾️よこ糸" />
         <h1>この声には暗証番号が<br />設定されています。</h1>
         <form className="voice-access-form" onSubmit={(event) => { event.preventDefault(); loadPublication(accessCode); }}>
           <label htmlFor="voice-access-code">4〜8桁の数字</label>
@@ -439,7 +439,7 @@ export default function VoicePlaybackPage({ supabaseClient, publicId }) {
     <main className="voice-page">
       <header className="voice-page-header">
         <button type="button" className="voice-wordmark" onClick={() => setScreen("home")} aria-label="この作品の表紙へ">
-          <img src="/brand-logo-lockup-kyokasho.svg" alt="縦糸横糸" />
+          <img src="/site/hp-renewal/tateito-yokoito-wordmark.png" alt="たて糸♾️よこ糸" />
         </button>
         {screen !== "home" && <button type="button" className="voice-header-action" onClick={() => setScreen("contents")}>一覧を見る</button>}
       </header>
@@ -605,9 +605,9 @@ export default function VoicePlaybackPage({ supabaseClient, publicId }) {
 }
 
 function StateScreen({ text }) {
-  return <main className="voice-page voice-page-state" aria-live="polite"><img src="/brand-logo-lockup-kyokasho.svg" alt="縦糸横糸" /><p>{text}</p></main>;
+  return <main className="voice-page voice-page-state" aria-live="polite"><img src="/site/hp-renewal/tateito-yokoito-wordmark.png" alt="たて糸♾️よこ糸" /><p>{text}</p></main>;
 }
 
 function UnavailableScreen() {
-  return <main className="voice-page voice-page-state"><img src="/brand-logo-lockup-kyokasho.svg" alt="縦糸横糸" /><h1>この声のページは<br />現在ご利用いただけません。</h1><p>QRコードをもう一度読み取っても表示されない場合は、運営窓口へご連絡ください。</p><a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("声のページについて")}`}>運営へ問い合わせる</a></main>;
+  return <main className="voice-page voice-page-state"><img src="/site/hp-renewal/tateito-yokoito-wordmark.png" alt="たて糸♾️よこ糸" /><h1>この声のページは<br />現在ご利用いただけません。</h1><p>QRコードをもう一度読み取っても表示されない場合は、運営窓口へご連絡ください。</p><a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("声のページについて")}`}>運営へ問い合わせる</a></main>;
 }

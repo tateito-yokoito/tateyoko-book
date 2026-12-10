@@ -5697,7 +5697,7 @@ rc = Bo.createRoot, Bo.hydrateRoot;
 const Ql = "/site/hp-story-preview/";
 function Od() {
   return /* @__PURE__ */ g.jsxs("section", { className: "hp-story hp-origin hp-origin-compact hp-section hp-shell", id: "origin", "aria-labelledby": "origin-title", children: [
-    /* @__PURE__ */ g.jsx("h2", { id: "origin-title", children: "縦糸横糸が生まれた、2つの実話" }),
+    /* @__PURE__ */ g.jsx("h2", { id: "origin-title", children: "たて糸♾️よこ糸が生まれた、2つの実話" }),
     /* @__PURE__ */ g.jsxs("div", { className: "hp-origin-episodes", children: [
       /* @__PURE__ */ g.jsxs("details", { className: "hp-origin-episode", children: [
         /* @__PURE__ */ g.jsx("summary", { children: "12年前の言葉が、家族に届いた日。" }),
@@ -5802,7 +5802,7 @@ function Od() {
             /* @__PURE__ */ g.jsx("br", {}),
             "時を越えて、その人らしさに触れられる場所として。"
           ] }),
-          /* @__PURE__ */ g.jsx("p", { children: "そんな願いを、「縦糸∞横糸」に込めています。" })
+          /* @__PURE__ */ g.jsx("p", { children: "そんな願いを、「たて糸♾️よこ糸」に込めています。" })
         ] }),
         /* @__PURE__ */ g.jsx("div", { className: "hp-origin-vision-person", children: /* @__PURE__ */ g.jsx("figure", { children: /* @__PURE__ */ g.jsx("img", { src: Ql + "founder-and-son-landscape-20261022.png", alt: "創業者・菅原英俊と息子", width: "1402", height: "1122", loading: "lazy" }) }) }),
         /* @__PURE__ */ g.jsxs("address", { className: "hp-origin-vision-signature", children: [

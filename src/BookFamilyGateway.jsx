@@ -25,7 +25,7 @@ export default function BookFamilyGateway({ client, publicId }) {
 
   return <main className="book-family-gateway">
     <div className="book-family-gateway-inner">
-      <p className="book-family-gateway-brand">縦糸∞横糸</p>
+      <p className="book-family-gateway-brand">たて糸♾️よこ糸</p>
       {status === 'checking' ? <p role="status">家族のページを確認しています…</p>
         : status === 'unavailable' ? <><h1>家族のページを開けませんでした</h1>
           <a href="/app">家族アプリへ</a></>

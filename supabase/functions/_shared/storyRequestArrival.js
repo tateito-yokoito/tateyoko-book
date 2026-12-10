@@ -7,5 +7,5 @@ export function storyRequestHomeUrl(appUrl) {
 }
 
 export function storyRequestArrivalText(homeUrl) {
-  return `【縦糸横糸】\n大切な方からの語りが届きました。\n回答はホームでご確認ください。\n${homeUrl}`;
+  return `【たて糸♾️よこ糸】\n大切な方からの語りが届きました。\n回答はホームでご確認ください。\n${homeUrl}`;
 }

@@ -46,7 +46,7 @@ const MORE_FAQS = [
   ["料金には何が含まれますか？", `スタンダード35,000円、プレミアム65,000円（いずれも税込）。どちらもブック1冊とWebブックを含み、違いは紙のブックの装丁です。聞き取り制作サポートは事前相談後に${supportPrice}（税込）で追加できます。`],
   ["スタンダードとプレミアムの違いは何ですか？", "違いは紙のブックの装丁です。スタンダードはソフトカバー、プレミアムは布貼り上製本・箔押しです。問い、制作体験、Webブックは共通です。"],
   ["ギフトの返金保証はありますか？", import.meta.env.VITE_VERSIONED_BOOK_SALES === 'true' ? purchaseConditions.gift : "新規ギフトには決済日から45日以内、かつ本編開始前までの返金保証があります。詳しい条件は購入画面でご確認ください。"],
-  ["本から声を聴けますか？", "縦糸横糸ブックのQRから、縦糸横糸Webブックへ進み、声を聴けます。紙の作品を読む時間と、声に触れる時間のどちらも楽しめます。"]
+  ["本から声を聴けますか？", "たて糸♾️よこ糸ブックのQRから、たて糸♾️よこ糸Webブックへ進み、声を聴けます。紙の作品を読む時間と、声に触れる時間のどちらも楽しめます。"]
 ];
 
 function TrialLink({ reviewOnly = false }) {
@@ -73,13 +73,13 @@ function MonitorApplicationDialog({ close, reviewOnly }) {
     const interest = String(form.get("interest") || "").trim();
     if (!name || !email) return;
     const body = [
-      "縦糸横糸のモニター利用を希望します。",
+      "たて糸♾️よこ糸のモニター利用を希望します。",
       "",
       `お名前：${name}`,
       `返信先メールアドレス：${email}`,
       `残したい物語：${interest || "未記入"}`
     ].join("\n");
-    setDraft(`mailto:${EMAIL}?subject=${encodeURIComponent("縦糸横糸 モニター利用のお申し込み")}&body=${encodeURIComponent(body)}`);
+    setDraft(`mailto:${EMAIL}?subject=${encodeURIComponent("たて糸♾️よこ糸 モニター利用のお申し込み")}&body=${encodeURIComponent(body)}`);
   };
   return <dialog className="hp-monitor-dialog" ref={dialog} aria-labelledby="hp-monitor-title" onCancel={close} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="hp-monitor-dialog-inner">
@@ -205,7 +205,7 @@ export default function LandingPage({ reviewOnly = false }) {
           <a href={reviewOnly ? "#hp-review-notice" : LOGIN} onClick={() => setMenu(false)}>無料で始める</a>
           <a href={reviewOnly ? "#hp-review-notice" : LOGIN} onClick={() => setMenu(false)}>ログイン</a>
         </div>
-        {[["#experience", "縦糸横糸とは"], ["#works", "二つの作品"], ["#price", "料金"], ["#support", "制作のお手伝い"], ["#faq", "よくある質問"]].map(([href,label]) => <a key={href} href={href} onClick={() => setMenu(false)}>{label}<span aria-hidden="true">↗</span></a>)}
+        {[["#experience", "たて糸♾️よこ糸とは"], ["#works", "二つの作品"], ["#price", "料金"], ["#support", "制作のお手伝い"], ["#faq", "よくある質問"]].map(([href,label]) => <a key={href} href={href} onClick={() => setMenu(false)}>{label}<span aria-hidden="true">↗</span></a>)}
         <a className="hp-company-link" href={COMPANY_SITE}>運営会社<span aria-hidden="true">↗</span></a>
       </nav>
     </header>
@@ -219,9 +219,9 @@ export default function LandingPage({ reviewOnly = false }) {
         </header>
         <div className="hp-hero-body">{nov8Preview ? <div className="hp-hero-offer">
           <p className="hp-hero-ease">スマホに届く質問に、つぶやくだけ。<br />人生の物語を、一冊の本とWebブックに。</p>
-          <figure className="hp-hero-products" id="experience"><img src="/site/hp-renewal/book-web-pair-mobile.jpg" alt="一冊の縦糸横糸ブックと、声や写真に触れられるWebブックを並べたイメージ" width="1536" height="1024" loading="eager" /></figure>
+          <figure className="hp-hero-products" id="experience"><img src="/site/hp-renewal/book-web-pair-mobile.jpg" alt="一冊のたて糸♾️よこ糸ブックと、声や写真に触れられるWebブックを並べたイメージ" width="1536" height="1024" loading="eager" /></figure>
           <div className="hp-hero-start">
-            <div className="hp-hero-benefits" aria-label="縦糸横糸でできること">
+            <div className="hp-hero-benefits" aria-label="たて糸♾️よこ糸でできること">
               <div className="hp-hero-benefit"><span className="hp-hero-benefit-icons" aria-hidden="true"><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><path d="M13 22c-4-2-6-5-6-9a9 9 0 0 1 15-7m-9 16-2 5 6-2m7-15c3 2 3 9 0 12m4-16c4 5 4 15 0 20"/></svg></span><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="5" width="26" height="22" rx="2"/><circle cx="11" cy="12" r="2"/><path d="m5 23 7-7 5 5 4-4 6 6"/></svg></span><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="m13 11 8 5-8 5z"/></svg></span></span><p><strong>声も、写真も、動画も。</strong><span>思い出を、そのまま残せる。</span></p></div>
               <div className="hp-hero-benefit"><span className="hp-hero-benefit-icons" aria-hidden="true"><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><rect x="6" y="13" width="20" height="16" rx="3"/><path d="M10 13V9a6 6 0 0 1 12 0v4"/><circle cx="16" cy="21" r="1.5"/><path d="M16 22.5v2"/></svg></span><span className="hp-hero-benefit-icon"><svg viewBox="0 0 32 32" fill="none"><circle cx="12" cy="10" r="4"/><path d="M4 26v-2a8 8 0 0 1 13-6m4-9h7m-3-3 3 3-3 3m-6 7h9m-3-3 3 3-3 3"/></svg></span></span><p><strong>自分だけの記録にも。</strong><span>いつか、大切な人と分かち合うことも。</span></p></div>
               <div className="hp-hero-benefit"><span className="hp-hero-benefit-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 42V24m0 9c-10 0-16-7-16-18 9 0 16 5 16 14m0 2c0-11 6-18 16-18 0 11-6 18-16 18"/></svg></span><p><strong>完成後も、家系図とともに育つ。</strong><span>無料の家族アプリで、語りや思い出を追加。</span></p></div>
@@ -240,8 +240,8 @@ export default function LandingPage({ reviewOnly = false }) {
       {!nov8Preview && <section className="hp-v4-answer hp-shell" id="experience" aria-labelledby="v4-answer-title">
         <h2 id="v4-answer-title">語りは、二つの作品に。</h2>
         <div className="hp-v4-answer-grid">
-          <article><figure><button type="button" className="hp-v4-answer-image" aria-haspopup="dialog" aria-label="縦糸横糸ブックの写真を拡大" onClick={() => setZoomedProduct({ title: '縦糸横糸ブック', src: '/site/hp-story-preview/book-and-spread-user.png', alt: '縦糸横糸ブックの表紙と、写真・文章を収めた見開き' })}><img src="/site/hp-story-preview/book-and-spread-user.png" alt="" width="1536" height="1024" loading="eager" /><span aria-hidden="true">＋</span></button></figure><h3>縦糸横糸ブック</h3><p>ここまでの人生を、一冊に。</p></article>
-          <article><figure><button type="button" className="hp-v4-answer-image" aria-haspopup="dialog" aria-label="縦糸横糸Webブックの写真を拡大" onClick={() => setZoomedProduct({ title: '縦糸横糸Webブック', src: '/site/hp-story-preview/web-book-user.png', alt: '本のQRから声や写真に触れるWebブックのイメージ' })}><img src="/site/hp-story-preview/web-book-user.png" alt="" width="1536" height="1024" loading="eager" /><span aria-hidden="true">＋</span></button></figure><h3>縦糸横糸Webブック</h3><p>声と写真に、いつでも逢える。</p></article>
+          <article><figure><button type="button" className="hp-v4-answer-image" aria-haspopup="dialog" aria-label="たて糸♾️よこ糸ブックの写真を拡大" onClick={() => setZoomedProduct({ title: 'たて糸♾️よこ糸ブック', src: '/site/hp-story-preview/book-and-spread-user.png', alt: 'たて糸♾️よこ糸ブックの表紙と、写真・文章を収めた見開き' })}><img src="/site/hp-story-preview/book-and-spread-user.png" alt="" width="1536" height="1024" loading="eager" /><span aria-hidden="true">＋</span></button></figure><h3>たて糸♾️よこ糸ブック</h3><p>ここまでの人生を、一冊に。</p></article>
+          <article><figure><button type="button" className="hp-v4-answer-image" aria-haspopup="dialog" aria-label="たて糸♾️よこ糸Webブックの写真を拡大" onClick={() => setZoomedProduct({ title: 'たて糸♾️よこ糸Webブック', src: '/site/hp-story-preview/web-book-user.png', alt: '本のQRから声や写真に触れるWebブックのイメージ' })}><img src="/site/hp-story-preview/web-book-user.png" alt="" width="1536" height="1024" loading="eager" /><span aria-hidden="true">＋</span></button></figure><h3>たて糸♾️よこ糸Webブック</h3><p>声と写真に、いつでも逢える。</p></article>
         </div>
         <a className="hp-button hp-v4-answer-cta" href={reviewOnly ? "#hp-review-notice" : TRIAL}>無料で3問、話してみる。 <span aria-hidden="true">↗</span></a>
         <p className="hp-note hp-v4-answer-note">カード登録不要。</p>
@@ -251,7 +251,7 @@ export default function LandingPage({ reviewOnly = false }) {
 
       {nov8Preview && <section className="hp-nenrin hp-section hp-shell" id="nenrin" aria-labelledby="hp-nenrin-title">
         <div className="hp-nenrin-intro">
-          <SectionLabel>縦糸横糸｜年輪 nenrin</SectionLabel>
+          <SectionLabel>たて糸♾️よこ糸｜年輪 nenrin</SectionLabel>
           <h2 id="hp-nenrin-title">作って終わらない。<br />年輪を刻むように。</h2>
           <p>一冊の本が完成しても、人生は続いていく。<br />3か月ごと、年4回。新しい記録を、少しずつ重ねていけます。<br />写真を添えたり、今の気持ちを語ったり。完成後も、家族の物語を少しずつ重ねていけます。</p>
         </div>
@@ -313,24 +313,24 @@ export default function LandingPage({ reviewOnly = false }) {
       </section></>}
 
       {!nov8Preview && <section className="hp-works" id="works">
-        <div className="hp-shell hp-section hp-works-heading"><SectionLabel>人生が、かたちになる。</SectionLabel><h2>語った人生は、<br />二つの作品として残ります。</h2><p>どちらも「縦糸横糸」に含まれます。</p></div>
-        <figure className="hp-works-overview hp-shell"><img src="/site/hp-renewal/book-and-webbook-approved.png" alt="縦糸横糸ブックと、写真・文章・本人の声に触れる縦糸横糸Webブックのイメージ" width="1536" height="1024" loading="lazy" /></figure>
+        <div className="hp-shell hp-section hp-works-heading"><SectionLabel>人生が、かたちになる。</SectionLabel><h2>語った人生は、<br />二つの作品として残ります。</h2><p>どちらも「たて糸♾️よこ糸」に含まれます。</p></div>
+        <figure className="hp-works-overview hp-shell"><img src="/site/hp-renewal/book-and-webbook-approved.png" alt="たて糸♾️よこ糸ブックと、写真・文章・本人の声に触れるたて糸♾️よこ糸Webブックのイメージ" width="1536" height="1024" loading="lazy" /></figure>
         <article className="hp-paper-work hp-shell">
-          <div className="hp-work-copy"><SectionLabel>縦糸横糸ブック</SectionLabel><h2>人生を、囲む。</h2><p>手に取り、ページをめくる。<br />一冊を囲むことで、<br />家族の会話が生まれる。</p></div>
+          <div className="hp-work-copy"><SectionLabel>たて糸♾️よこ糸ブック</SectionLabel><h2>人生を、囲む。</h2><p>手に取り、ページをめくる。<br />一冊を囲むことで、<br />家族の会話が生まれる。</p></div>
           <figure><img src="/site/lifestyle.jpg" alt="二人で本を開き、ページを見ながら過ごす時間" loading="lazy" width="1400" height="933" /><figcaption>本を囲む時間のイメージ。標準本はソフトカバーです。</figcaption></figure>
         </article>
         <article className="hp-web-work hp-section hp-shell">
-          <div className="hp-work-copy"><SectionLabel>縦糸横糸Webブック</SectionLabel><h2>人生に、逢う。</h2><p>言葉と写真、そして本人の声とともに。<br />離れていても、時が経っても、<br />その人らしさに、また逢える。</p></div>
+          <div className="hp-work-copy"><SectionLabel>たて糸♾️よこ糸Webブック</SectionLabel><h2>人生に、逢う。</h2><p>言葉と写真、そして本人の声とともに。<br />離れていても、時が経っても、<br />その人らしさに、また逢える。</p></div>
           <div className="hp-web-experience">
           <h3>本を片手に、<br className="hp-mobile-break" />あの時の声を聞く。</h3>
-          <p className="hp-web-bridge">縦糸横糸ブックのQRから、<br />縦糸横糸Webブックへ。</p>
+          <p className="hp-web-bridge">たて糸♾️よこ糸ブックのQRから、<br />たて糸♾️よこ糸Webブックへ。</p>
           {/* TODO: Replace this interim visual when a real story's photo, text, voice and Web book UI exceed its quality. Keep the existing UI component available for that review. */}
           <figure className="hp-webbook-visual"><img src="/site/hp-renewal/web-book-qr-voice-screen-v2.png" alt="同じ思い出の写真と文章を載せた本と、声の再生画面を表示するスマートフォンのイメージ" width="1536" height="1024" loading="lazy" /></figure>
           </div>
         </article>
       </section>}
 
-      {nov8Preview && <section id="works" aria-label="商品と価格の全体プレビュー"><div id="price"><iframe title="縦糸横糸｜年輪の商品・価格と聞き取り制作サポート" src="/product-section-nov8-after.html?embedded=1" allow="autoplay; fullscreen" allowFullScreen style={{display:'block',width:'100%',height:2600,border:0}} onLoad={event => { const frame=event.currentTarget; const body=frame.contentDocument?.body; if (!body) return; const resize=()=>{frame.style.height=`${Math.ceil(body.scrollHeight)}px`}; resize(); new ResizeObserver(resize).observe(body); for (const [selector, target] of [[".action-trial",TRIAL],[".action-purchase",PURCHASE],[".action-gift-purchase",GIFT_PURCHASE]]) { const link=body.querySelector(selector); if(link){link.dataset.releaseHref=target;link.href=reviewOnly?"#hp-review-notice":target;} }
+      {nov8Preview && <section id="works" aria-label="商品と価格の全体プレビュー"><div id="price"><iframe title="たて糸♾️よこ糸｜年輪の商品・価格と聞き取り制作サポート" src="/product-section-nov8-after.html?embedded=1" allow="autoplay; fullscreen" allowFullScreen style={{display:'block',width:'100%',height:2600,border:0}} onLoad={event => { const frame=event.currentTarget; const body=frame.contentDocument?.body; if (!body) return; const resize=()=>{frame.style.height=`${Math.ceil(body.scrollHeight)}px`}; resize(); new ResizeObserver(resize).observe(body); for (const [selector, target] of [[".action-trial",TRIAL],[".action-purchase",PURCHASE],[".action-gift-purchase",GIFT_PURCHASE]]) { const link=body.querySelector(selector); if(link){link.dataset.releaseHref=target;link.href=reviewOnly?"#hp-review-notice":target;} }
         {
           const cta = body.querySelector('.consultation-cta');
           const free = body.querySelector('.consultation-free');
@@ -367,7 +367,7 @@ export default function LandingPage({ reviewOnly = false }) {
 
       <section className="hp-privacy hp-section hp-shell"><SectionLabel>大切なことだから。</SectionLabel><h2>残すことと、<br className="hp-mobile-break" />見せることは別です。</h2><p>家族に共有するものは、自分たちで選べます。</p><p>本づくりを手伝う「サポーター」と、<br />完成した物語を見る家族は別です。</p><button className="hp-text-link" onClick={() => setPanel("privacy")}>詳しく見る <span aria-hidden="true">＋</span></button></section>
 
-      {!nov8Preview && <section className="hp-life" id="life"><img src="/site/theme-now-future.jpg" alt="広がる空の下、枝葉を重ねて立つ大きな木" loading="lazy" width="1536" height="1024" /><div className="hp-life-copy hp-shell"><SectionLabel>その先の時間へ。</SectionLabel><h2>そして、<br />人生は続いていく。</h2><p className="hp-life-name">縦糸横糸ライフ</p><span className="hp-status">COMING SOON</span><p>今を残し続け、<br />人生の年輪を重ねていく。</p><p className="hp-note">縦糸横糸の完成後に続く、新しいサービスです。</p></div></section>}
+      {!nov8Preview && <section className="hp-life" id="life"><img src="/site/theme-now-future.jpg" alt="広がる空の下、枝葉を重ねて立つ大きな木" loading="lazy" width="1536" height="1024" /><div className="hp-life-copy hp-shell"><SectionLabel>その先の時間へ。</SectionLabel><h2>そして、<br />人生は続いていく。</h2><p className="hp-life-name">たて糸♾️よこ糸ライフ</p><span className="hp-status">COMING SOON</span><p>今を残し続け、<br />人生の年輪を重ねていく。</p><p className="hp-note">たて糸♾️よこ糸の完成後に続く、新しいサービスです。</p></div></section>}
       <section className="hp-vision hp-shell hp-section"><SectionLabel>辿る。触れる。重ねる。また、辿る。</SectionLabel><h2>いつでも、<br />“家族に還れる”場所を。</h2><div className="hp-vision-ring" aria-hidden="true" /></section>
 
       <section className="hp-faq hp-section hp-shell" id="faq"><SectionLabel>安心して、始めるために。</SectionLabel><h2>よくあるご質問</h2><div>{FAQS.map(([q,a]) => <details key={q}><summary>{q}<span aria-hidden="true">＋</span></summary><p>{a}</p></details>)}</div>
@@ -376,7 +376,7 @@ export default function LandingPage({ reviewOnly = false }) {
       </section>
       <section className="hp-final hp-dark hp-section"><div className="hp-shell"><img src="/brand-logo-symbol.svg" alt="" width="52" height="52" /><h2>まずは、三つだけ。</h2><p>幼い頃のことを、<br />少し話してみませんか。</p><TrialLink reviewOnly={reviewOnly} /><p className="hp-note">約10分・カード登録不要・自動課金なし。</p></div></section>
     </main>
-    <footer className="hp-footer hp-shell"><a href="#top"><HpWordmark /></a><div><a className="hp-company-footer-link" href={COMPANY_SITE}>運営会社</a><a href="/contact/?source=hp">お問い合わせ</a><button onClick={() => setPanel("privacy")}>プライバシー</button><button onClick={() => setPanel("commerce")}>特定商取引法に基づく表記</button></div><p>© たて糸 ∞ よこ糸</p></footer>
+    <footer className="hp-footer hp-shell"><a href="#top"><HpWordmark /></a><div><a className="hp-company-footer-link" href={COMPANY_SITE}>運営会社</a><a href="/contact/?source=hp">お問い合わせ</a><button onClick={() => setPanel("privacy")}>プライバシー</button><button onClick={() => setPanel("commerce")}>特定商取引法に基づく表記</button></div><p>© たて糸♾️よこ糸</p></footer>
     {panel && <InformationDialog reviewOnly={reviewOnly} panel={panel} close={() => setPanel(null)} />}
     {monitorApplicationOpen && <MonitorApplicationDialog reviewOnly={reviewOnly} close={() => setMonitorApplicationOpen(false)} />}
     {zoomedProduct && <ProductImageDialog product={zoomedProduct} close={() => setZoomedProduct(null)} />}

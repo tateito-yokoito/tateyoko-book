@@ -41,7 +41,7 @@ function buildInvitationUrl(inviteId: string) {
 
 function getInvitationFromAddress() {
   return Deno.env.get("SUPPORTER_INVITE_FROM") ||
-    "縦糸横糸ブック <hello@tateito-yokoito.jp>";
+    "たて糸♾️よこ糸ブック <hello@tateito-yokoito.jp>";
 }
 
 serve(async (request) => {
@@ -228,7 +228,7 @@ serve(async (request) => {
       body: JSON.stringify({
         from: getInvitationFromAddress(),
         to: normalizedInviteeEmail,
-        subject: "【縦糸横糸ブック】お手伝いの依頼が届いています",
+        subject: "【たて糸♾️よこ糸ブック】お手伝いの依頼が届いています",
         text:
           `${requestLeadText}\n\n` +
           `録音の操作や写真の追加、文章や本の形を整える作業をお手伝いできます。\n` +

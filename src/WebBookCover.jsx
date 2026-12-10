@@ -27,6 +27,6 @@ export default function WebBookCover({ publication, coverUrl = '', nameAudioButt
         backgroundColor="transparent" className="wb-cover-photo-frame"/>
     </div>}
     {publication.footerText && <p className="wb-date">{publication.footerText}</p>}
-    <p className="wb-cover-brand">縦糸横糸</p>
+    <p className="wb-cover-brand">たて糸♾️よこ糸</p>
   </section>;
 }

@@ -156,9 +156,9 @@ serve(async request => {
       method: "POST",
       headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: Deno.env.get("SUPPORTER_INVITE_FROM") || "縦糸横糸ブック <hello@tateito-yokoito.jp>",
+        from: Deno.env.get("SUPPORTER_INVITE_FROM") || "たて糸♾️よこ糸ブック <hello@tateito-yokoito.jp>",
         to: recipientEmail,
-        subject: `【縦糸横糸】${displaySubject}の幼い頃について、教えてください`,
+        subject: `【たて糸♾️よこ糸】${displaySubject}の幼い頃について、教えてください`,
         text:
           `${recipientName}さんへ\n\n` +
           `${displaySubject}の物語に、ご家族の記憶を添えるためのお願いが届きました。\n\n` +
@@ -173,7 +173,7 @@ serve(async request => {
             <ol style="margin: 28px 0; padding-left: 24px;">${questionListHtml}</ol>
             <p style="color: #6b7280; font-size: 14px;">文章でも、声でもお答えいただけます。写真も添えられます。<br />回答は${safeSubject}が確認したあとで、物語に加わります。</p>
             <p style="margin-top: 32px;"><a href="${safeUrl}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#111827;color:white;text-decoration:none;">思い出を答える</a></p>
-            <p style="margin-top: 52px; color: #9ca3af; font-size: 13px;">縦糸横糸</p>
+            <p style="margin-top: 52px; color: #9ca3af; font-size: 13px;">たて糸♾️よこ糸</p>
           </div>`
       })
     });

@@ -18,7 +18,7 @@ export function hpAnalyticsContext(location, referrer = '') {
   const context = {
     page_location: `https://${PRODUCTION_HOST}/`,
     page_referrer: '',
-    page_title: '縦糸横糸｜人生を、声でのこす。',
+    page_title: 'たて糸♾️よこ糸｜人生を、声でのこす。',
   };
   try {
     const previous = new URL(referrer);

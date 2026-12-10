@@ -293,9 +293,9 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
         <h1 className="mx-auto mt-6 max-w-[22em] text-center text-narrative text-[clamp(1.35rem,5vw,1.75rem)] leading-[1.75] text-balance">あなたに、聞いてみたいことがあります。</h1></div>
       <p className="mt-12 text-[1.1rem] leading-[1.8]">声でも、文章でも。<br/>あなたの言葉で、気軽にお答えください。</p>
       <button type="button" className={`${primary} mt-7`} onClick={() => setScreen('question')}>質問を見る →</button>
-      <p className="mt-6 text-[0.95rem] leading-[1.8] text-white/70">回答は{request.requesterName ? niceName(request.requesterName) : '依頼した方'}の「縦糸横糸ブック」に収録されることがあります。</p>
+      <p className="mt-6 text-[0.95rem] leading-[1.8] text-white/70">回答は{request.requesterName ? niceName(request.requesterName) : '依頼した方'}の「たて糸♾️よこ糸ブック」に収録されることがあります。</p>
       <details className="mt-3 text-[0.95rem] leading-[1.8] text-white/75"><summary className="cursor-pointer underline underline-offset-4">掲載について詳しく見る ＋</summary><p className="mt-3">送信した文章や、声で答えた場合の音声・写真は、依頼した方が確認し、掲載を選んだ場合にBOOKやWebブックに収録されます。掲載の確認は送信直前に行います。</p></details>
-      <a href={siteUrl} target="_blank" rel="noopener noreferrer" className="mt-10 self-start text-[0.95rem] text-white/70 underline underline-offset-4">縦糸横糸について知る ↗</a>
+      <a href={siteUrl} target="_blank" rel="noopener noreferrer" className="mt-10 self-start text-[0.95rem] text-white/70 underline underline-offset-4">たて糸♾️よこ糸について知る ↗</a>
     </>}
     {screen === 'question' && question && <>
       <div className="mb-6 flex items-center justify-end text-sm text-white/65">{index + 1} / {request.questions.length}</div>
@@ -334,6 +334,6 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
       {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
       <button type="button" disabled={busy || !consent || !responderName.trim() || !answered} className={primary} onClick={submit}>{busy ? '送信中…' : '回答を送る'}</button>
     </div>}
-    {screen === 'done' && <div className="pt-[22dvh] text-center"><Check className="mx-auto text-[#d6bb86]" size={32}/><h1 className="mt-7 text-narrative text-[1.55rem]">ありがとうございました</h1><p className="mt-5 text-[1rem] leading-[1.8] text-white/70">お答えいただいた言葉を、大切に預かりました。</p><a href={siteUrl} target="_blank" rel="noopener noreferrer" className="mt-10 inline-block rounded-xl border border-white/35 px-6 py-4 text-[1rem]">縦糸横糸について知る ↗</a></div>}
+    {screen === 'done' && <div className="pt-[22dvh] text-center"><Check className="mx-auto text-[#d6bb86]" size={32}/><h1 className="mt-7 text-narrative text-[1.55rem]">ありがとうございました</h1><p className="mt-5 text-[1rem] leading-[1.8] text-white/70">お答えいただいた言葉を、大切に預かりました。</p><a href={siteUrl} target="_blank" rel="noopener noreferrer" className="mt-10 inline-block rounded-xl border border-white/35 px-6 py-4 text-[1rem]">たて糸♾️よこ糸について知る ↗</a></div>}
   </main></div>;
 }

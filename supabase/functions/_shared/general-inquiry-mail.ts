@@ -7,7 +7,7 @@ type Inquiry = {
 export async function sendGeneralInquiryEmails(admin: AdminClient, inquiry: Inquiry) {
   const key = Deno.env.get('RESEND_API_KEY')?.trim();
   const from = Deno.env.get('GENERAL_INQUIRY_FROM')?.trim()
-    || '縦糸横糸 <hello@tateito-yokoito.jp>';
+    || 'たて糸♾️よこ糸 <hello@tateito-yokoito.jp>';
   const recipient = Deno.env.get('GENERAL_INQUIRY_ADMIN_EMAIL')?.trim()
     || 'sugawara@saltlight.co.jp';
   const timestamp = new Date(inquiry.created_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
@@ -45,8 +45,8 @@ export async function sendGeneralInquiryEmails(admin: AdminClient, inquiry: Inqu
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json',
           'Idempotency-Key': `general-inquiry-${inquiry.id}-${kind}` },
         body: JSON.stringify({ from, to, subject: kind === 'admin'
-          ? `【縦糸横糸】新しいお問い合わせ ${inquiry.id}`
-          : '【縦糸横糸】お問い合わせを受け付けました', text }),
+          ? `【たて糸♾️よこ糸】新しいお問い合わせ ${inquiry.id}`
+          : '【たて糸♾️よこ糸】お問い合わせを受け付けました', text }),
       });
       if (!response.ok) throw new Error(`mail_http_${response.status}`);
     } catch (error) {

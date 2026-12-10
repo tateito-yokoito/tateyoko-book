@@ -70,8 +70,8 @@ async function notifyArrival(db: any, invitation: any) {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST", signal: AbortSignal.timeout(10000),
           headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json", "Idempotency-Key": `story-request-arrival/${invitation.id}` },
-          body: JSON.stringify({ from: Deno.env.get("SUPPORTER_INVITE_FROM") || "縦糸横糸 <hello@tateito-yokoito.jp>",
-            to: email, subject: "【縦糸横糸】大切な方からの語りが届きました", text: message })
+          body: JSON.stringify({ from: Deno.env.get("SUPPORTER_INVITE_FROM") || "たて糸♾️よこ糸 <hello@tateito-yokoito.jp>",
+            to: email, subject: "【たて糸♾️よこ糸】大切な方からの語りが届きました", text: message })
         });
         if (!response.ok) throw new Error(`Email ${response.status}`);
       }

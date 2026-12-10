@@ -447,7 +447,7 @@ export default function SeasonalMemoryFlow({
     <header className="sm-top"><button type="button" onClick={() => {
       if (page === 'box' || page === 'fragments') onClose();
       else leave(page === 'detail' ? 'fragments' : 'box');
-    }}>← 戻る</button><span>縦糸∞横糸</span></header>
+    }}>← 戻る</button><span>たて糸♾️よこ糸</span></header>
     <main>
       {error && <p className="sm-error" role="alert">{error}</p>}
       {page === 'home' && <button type="button" onClick={onClose}>ホームへ戻る</button>}

@@ -9,9 +9,9 @@ export const individualPurchaseAgreement =
 export function versionedPurchaseDocuments(documents, effectiveOn) {
   const yen = value => value.toLocaleString('ja-JP') + '円';
   return documents.map(document => {
-    if (document.key === 'privacy') return document;
     const reference = conditions.documents.find(item => item.key === document.key);
-    const sections = Object.fromEntries(document.sections);
+    const sections = Object.fromEntries(document.sections.map(([heading, text]) =>
+      [heading, text.replaceAll('たて糸∞よこ糸', 'たて糸♾️よこ糸')]));
     if (document.key === 'terms') {
       sections['制作と納品'] = conditions.production + '\n\n' + sections['制作と納品'];
       const cancellation = Object.keys(sections).find(title => /キャンセル|返金/.test(title));
@@ -41,6 +41,6 @@ export function versionedPurchaseDocuments(documents, effectiveOn) {
     }
     return { ...document, version: reference.version, enactedDate: document.enactedDate,
       revisedDate: effectiveOn, effectiveDate: effectiveOn, sections: Object.entries(sections),
-      relatedDocumentKeys: document.key === 'refund' ? [] : ['refund'] };
+      relatedDocumentKeys: ['terms', 'commerce'].includes(document.key) ? ['refund'] : document.relatedDocumentKeys };
   });
 }

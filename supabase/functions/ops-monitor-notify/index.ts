@@ -4,7 +4,7 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
 const resendKey = Deno.env.get("RESEND_API_KEY")?.trim();
 const alertFrom = Deno.env.get("OPS_ALERT_FROM")?.trim()
-  || "縦糸横糸 監視 <hello@tateito-yokoito.jp>";
+  || "たて糸♾️よこ糸 監視 <hello@tateito-yokoito.jp>";
 const appUrl = Deno.env.get("APP_URL")?.trim()
   || "https://www.tateito-yokoito.jp";
 
@@ -69,7 +69,7 @@ function json(body: Record<string, unknown>, status = 200) {
 async function sendFinding(finding: Finding, alertEmail: string) {
   const label = labels[finding.kind] || "監視で異常を検知しました";
   const body = [
-    `縦糸横糸の自動監視: ${label}`,
+    `たて糸♾️よこ糸の自動監視: ${label}`,
     `直近の該当件数: ${finding.affected_count}`,
     `初回検知 (UTC): ${finding.first_detected_at}`,
     `最初の確認: ${firstChecks[finding.kind]}`,
@@ -88,7 +88,7 @@ async function sendFinding(finding: Finding, alertEmail: string) {
     body: JSON.stringify({
       from: alertFrom,
       to: alertEmail,
-      subject: `【縦糸横糸・運営監視】${label}`,
+      subject: `【たて糸♾️よこ糸・運営監視】${label}`,
       text: body,
     }),
   });
@@ -119,7 +119,7 @@ async function sendIncident(incident: Incident, alertEmail: string) {
     headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: alertFrom, to: alertEmail,
-      subject: `【縦糸横糸・${importance}】${label}の失敗（${incident.attempt_count}回）`,
+      subject: `【たて糸♾️よこ糸・${importance}】${label}の失敗（${incident.attempt_count}回）`,
       text: body,
     }),
   });
@@ -136,7 +136,7 @@ async function sendTestEmail(alertEmail: string) {
     body: JSON.stringify({
       from: alertFrom,
       to: alertEmail,
-      subject: "【縦糸横糸・運営監視】接続テスト（異常ではありません）",
+      subject: "【たて糸♾️よこ糸・運営監視】接続テスト（異常ではありません）",
       text: "自動監視の通知経路を確認するためのテストメールです。異常は検知されていません。",
     }),
   });

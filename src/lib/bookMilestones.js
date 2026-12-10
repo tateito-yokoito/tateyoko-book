@@ -1,6 +1,6 @@
 // Question capability, not a hard-coded video type/slot in the storage model.
 export const BOOK_MILESTONES_ENABLED = import.meta.env?.VITE_BOOK_MILESTONES_ENABLED === 'true';
-export const OPENING_TEXT = '縦糸横糸を始めることになったきっかけや、これから人生を振り返っていく今の気持ちを聞かせてください。';
+export const OPENING_TEXT = 'たて糸♾️よこ糸を始めることになったきっかけや、これから人生を振り返っていく今の気持ちを聞かせてください。';
 export const OPENING_HINTS = ['始めようと思ったきっかけ', '誰かから贈られた方は、そのときのこと', 'これから語ってみたいこと', '始める今、感じていること'];
 export const CLOSING_TEXT = 'ここまで人生を振り返ってみて、今どんなことを感じていますか？';
 export const CLOSING_HINT = 'まとまっていなくても構いません。今浮かんでいることを、自由にお話しください。';

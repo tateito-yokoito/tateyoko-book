@@ -17,7 +17,7 @@ export default function LandingWebBookPreview() {
     try { await audio.current.play(); } catch { setError(true); }
   };
   return <section className="hp-webbook-demo" aria-label="Webブックの一つの語り・表示見本">
-    <header><img src="/brand-logo-symbol.svg" alt="" width="26" height="26" /><span>縦糸横糸Webブック</span><span className="hp-demo-badge">見本</span></header>
+    <header><img src="/brand-logo-symbol.svg" alt="" width="26" height="26" /><span>たて糸♾️よこ糸Webブック</span><span className="hp-demo-badge">見本</span></header>
     <div className="hp-demo-body"><p className="hp-demo-theme">幼い頃</p><h3>幼い頃、どんなところに<br />住んでいましたか？</h3>
       <figure><img src="/site/hajimari-doorway-v2.jpg" alt="語りに添える写真の見本・庭へ続く戸口" loading="lazy" width="1200" height="800" /></figure>
       <p className="hp-demo-words">家の前には、小さな川が流れていました。<br />夕方になると、母の呼ぶ声が聞こえてきたことを覚えています。</p>

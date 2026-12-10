@@ -87,22 +87,22 @@ function Field({ label, children }) {
 function getOfferPreviewCopy(offerType, inviterName) {
   if (offerType === "full_gift") {
     return {
-      subject: `【縦糸横糸】${inviterName}さんから、贈りものが届きました`,
+      subject: `【たて糸♾️よこ糸】${inviterName}さんから、贈りものが届きました`,
       lead: COMMERCE_V2_ENABLED
-        ? "物語を一冊にする縦糸横糸ブックが贈られています。"
+        ? "物語を一冊にするたて糸♾️よこ糸ブックが贈られています。"
         : "物語を一冊にするスタンダードプランが贈られています。"
     };
   }
 
   if (offerType === "trial_gift") {
     return {
-      subject: `【縦糸横糸】${inviterName}さんから、贈りものが届きました`,
+      subject: `【たて糸♾️よこ糸】${inviterName}さんから、贈りものが届きました`,
       lead: "まずは三つの問いを、無料でお試しいただけます。"
     };
   }
 
   return {
-    subject: `【縦糸横糸】${inviterName}さんから、招待が届きました`,
+    subject: `【たて糸♾️よこ糸】${inviterName}さんから、招待が届きました`,
     lead: COMMERCE_V2_ENABLED
       ? "まずは三つの問いを無料で試し、その先は冊子の装丁を選んで続けられます。"
       : "まずは三つの問いを無料で試し、その先は家族招待の特別価格34,860円（30%割引）で続けられます。"
@@ -171,28 +171,28 @@ function InvitationPreview({ deliveryMethod, recipientName, recipientEmail, invi
         </div>
 
         <div className="mb-5 rounded-2xl border border-white/[0.08] bg-white/[0.025] px-5 py-4 text-xs leading-[1.9] text-white/48">
-          <p className="flex items-start gap-2"><span className="w-14 shrink-0 text-white/28">差出人</span><span className="min-w-0 flex-1 break-all">縦糸横糸 &lt;hello@tateito-yokoito.jp&gt;</span></p>
+          <p className="flex items-start gap-2"><span className="w-14 shrink-0 text-white/28">差出人</span><span className="min-w-0 flex-1 break-all">たて糸♾️よこ糸 &lt;hello@tateito-yokoito.jp&gt;</span></p>
           <p className="mt-1 flex items-start gap-2"><span className="w-14 shrink-0 text-white/28">宛先</span><span className="min-w-0 flex-1 break-all">{recipientEmail || "メールアドレスを入力すると表示されます"}</span></p>
           <p className="mt-2 flex items-start gap-2"><span className="w-14 shrink-0 text-white/28">件名</span><span className="min-w-0 flex-1">{offerCopy.subject}</span></p>
         </div>
 
         <div className="rounded-[1.4rem] bg-[#fbfaf7] px-6 py-9 text-[#172033] shadow-2xl sm:px-10">
-          <p className="text-xs text-slate-500">縦糸横糸への招待</p>
+          <p className="text-xs text-slate-500">たて糸♾️よこ糸への招待</p>
           <h1 className="mt-5 font-serif text-2xl font-normal">{recipientName || "お相手"}さんへ</h1>
-          <p className="mt-6 font-serif text-[0.98rem] leading-[1.95]">{inviterName}さんから、あなたへ。縦糸横糸の贈りものが届きました。</p>
+          <p className="mt-6 font-serif text-[0.98rem] leading-[1.95]">{inviterName}さんから、あなたへ。たて糸♾️よこ糸の贈りものが届きました。</p>
           {message && (
             <div className="mt-7 border-l-[3px] border-[#b97849] bg-[#f7f5ef] px-5 py-5">
               <p className="whitespace-pre-wrap font-serif text-[1rem] leading-[1.95]">{message}</p>
             </div>
           )}
-          <p className="mt-7 font-serif text-[0.98rem] leading-[1.95]">縦糸横糸（たていと よこいと）は、スマートフォンに届く問いに声で答えながら人生を振り返り、思い出や考えをWebと冊子にまとめられるサービスです。</p>
+          <p className="mt-7 font-serif text-[0.98rem] leading-[1.95]">たて糸♾️よこ糸（たていと よこいと）は、スマートフォンに届く問いに声で答えながら人生を振り返り、思い出や考えをWebと冊子にまとめられるサービスです。</p>
           <p className="mt-5 font-serif text-[0.98rem] leading-[1.95]">人生を「再発見」し、「家族が還れる」場所をつくることを目指しています。</p>
           <p className="mt-7 font-serif text-[0.98rem] leading-[1.95]">{offerCopy.lead}</p>
           <div className="mt-8 inline-flex rounded-full bg-[#101827] px-7 py-4 font-serif text-white">招待を見る</div>
           <p className="mt-8 text-xs leading-loose text-slate-400">心当たりがない場合は、このメールを破棄してください。</p>
         </div>
 
-        <p className="mt-5 text-center text-xs leading-loose text-white/34">このメールは「縦糸横糸」から送信されます。<br />招待した方のお名前は、件名に表示されます。</p>
+        <p className="mt-5 text-center text-xs leading-loose text-white/34">このメールは「たて糸♾️よこ糸」から送信されます。<br />招待した方のお名前は、件名に表示されます。</p>
         <button type="button" onClick={onClose} className="btn-quiet mt-7 w-full rounded-full bg-white py-4 text-slate-900">元の画面へ戻る</button>
       </div>
     </div>

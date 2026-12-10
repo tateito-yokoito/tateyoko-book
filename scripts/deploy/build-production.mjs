@@ -93,7 +93,7 @@ for(const relative of ['product-section-nov8-after.html','product-section-nov8-p
  if(relative==='product-section-nov8-after.html'){
   const priceLabel=(newSales?prices.interviewSupport:20000).toLocaleString('ja-JP');
   const html=fs.readFileSync(source,'utf8').replace('＋30,000円',`＋${priceLabel}円`)
-   .replace('<title>今回案｜商品・価格セクション比較</title>','<title>商品と価格｜縦糸横糸</title>')
+   .replace('<title>今回案｜商品・価格セクション比較</title>','<title>商品と価格｜たて糸♾️よこ糸</title>')
    .replace('<body class="refined">','<body class="refined embedded">')
    .replace(/<script>\s*if\(new URLSearchParams\(location.search\).has\('embedded'\)\)document.body.classList.add\('embedded'\);\s*<\/script>/,'');
   fs.writeFileSync(path.join(outDir,relative),html);

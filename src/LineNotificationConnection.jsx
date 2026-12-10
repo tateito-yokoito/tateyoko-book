@@ -83,7 +83,7 @@ export default function LineNotificationConnection({ client, initialEnabled, rea
       <span className="text-white/80 text-base">{busy ? '確認中…' : state === 'active' ? enabled ? '受け取り中' : '友だち追加済み' : '未設定'}</span>
     </div>
     <p className="mt-2 text-white/80 text-base leading-relaxed">
-      {state === 'active' ? ready ? '選んだ時間に、LINEで問いをお届けします。' : '受け取り時間を保存すると、LINEで問いを受け取れます。' : state === 'reachable_unconfirmed' ? 'LINEで友だち状態を確認してください。' : state === 'error' ? 'LINEの状態を確認できませんでした。' : '縦糸＋横糸を友だち追加すると、LINEで問いを受け取れます。'}
+      {state === 'active' ? ready ? '選んだ時間に、LINEで問いをお届けします。' : '受け取り時間を保存すると、LINEで問いを受け取れます。' : state === 'reachable_unconfirmed' ? 'LINEで友だち状態を確認してください。' : state === 'error' ? 'LINEの状態を確認できませんでした。' : 'たて糸♾️よこ糸を友だち追加すると、LINEで問いを受け取れます。'}
     </p>
     {message && <p role="alert" className="mt-2 text-rose-200">{message}</p>}
     <div className="mt-3 flex flex-wrap gap-3">

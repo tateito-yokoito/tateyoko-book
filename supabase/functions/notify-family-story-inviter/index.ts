@@ -60,9 +60,9 @@ serve(async request => {
       method: "POST",
       headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: Deno.env.get("SUPPORTER_INVITE_FROM") || "縦糸横糸 <hello@tateito-yokoito.jp>",
+        from: Deno.env.get("SUPPORTER_INVITE_FROM") || "たて糸♾️よこ糸 <hello@tateito-yokoito.jp>",
         to: inviterEmail,
-        subject: `【縦糸横糸】${invitation.recipient_name}さんが三つの問いを終えました`,
+        subject: `【たて糸♾️よこ糸】${invitation.recipient_name}さんが三つの問いを終えました`,
         html: `<div style="font-family:serif;line-height:1.95;color:#172033;max-width:620px;margin:auto;padding:36px 24px">
           <p style="font-size:13px;color:#718096">家族の物語・節目のお知らせ</p>
           <h1 style="font-size:24px;font-weight:500">${escapeHtml(invitation.recipient_name)}さんが、三つの問いを終えました。</h1>

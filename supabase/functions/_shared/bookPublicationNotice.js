@@ -7,7 +7,7 @@ export function bookPublicationShelfUrl(appUrl) {
 }
 
 export function bookPublicationNoticeText(shelfUrl) {
-  return `あなたの縦糸∞横糸ブックが完成しました！\n\nお手元に届くまで、どうぞ楽しみにお待ちください。\n\nそして、本棚にはもうひとつの体験、縦糸∞横糸Webブックを公開しました。\n\n本棚で見る：${shelfUrl}`;
+  return `あなたのたて糸♾️よこ糸ブックが完成しました！\n\nお手元に届くまで、どうぞ楽しみにお待ちください。\n\nそして、本棚にはもうひとつの体験、たて糸♾️よこ糸Webブックを公開しました。\n\n本棚で見る：${shelfUrl}`;
 }
 
 // A pending -> sending claim is the delivery boundary. Provider idempotency
@@ -71,8 +71,8 @@ export async function notifyBookPublished(db, orderId, projectId, publicationId,
           method: 'POST', signal: AbortSignal.timeout(10000),
           headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`,
             'Content-Type': 'application/json', 'Idempotency-Key': `book-published/${orderId}` },
-          body: JSON.stringify({ from: env('SUPPORTER_INVITE_FROM') || '縦糸横糸 <hello@tateito-yokoito.jp>',
-            to: account.user.email, subject: '【縦糸横糸】Webブックを公開しました', text: message })
+          body: JSON.stringify({ from: env('SUPPORTER_INVITE_FROM') || 'たて糸♾️よこ糸 <hello@tateito-yokoito.jp>',
+            to: account.user.email, subject: '【たて糸♾️よこ糸】Webブックを公開しました', text: message })
         });
         if (!response.ok) throw Error(`Email ${response.status}`);
       }

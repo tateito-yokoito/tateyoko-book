@@ -72,7 +72,7 @@ serve(async request => {
     const explanation = isFamily
       ? "承認すると、ファミリーとしてのつながりが確認され、共有されている物語を受け取れるようになります。"
       : "承認すると、この物語の共有相手として登録されます。";
-    const subject = `【縦糸横糸ブック】${purpose}`;
+    const subject = `【たて糸♾️よこ糸ブック】${purpose}`;
     const safeUrl = escapeHtml(linkData.properties.action_link);
     const safeSubjectName = escapeHtml(subjectName);
 
@@ -80,7 +80,7 @@ serve(async request => {
       method: "POST",
       headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: Deno.env.get("SUPPORTER_INVITE_FROM") || "縦糸横糸ブック <hello@tateito-yokoito.jp>",
+        from: Deno.env.get("SUPPORTER_INVITE_FROM") || "たて糸♾️よこ糸ブック <hello@tateito-yokoito.jp>",
         to: invite.invitee_email,
         subject,
         html: `<div style="font-family:serif;line-height:1.9;color:#172033;max-width:620px;margin:auto;padding:36px 24px">

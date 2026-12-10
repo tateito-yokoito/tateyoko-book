@@ -15,7 +15,7 @@ export default function GiftThreeCompletionExperience({
   const ready = !loading && trialIsReady(stories);
   return <div className={`tc-root tc-fast-flow g3-completion${preview ? ' g3-completion--preview' : ''}`}>
     {preview && <p className="g3-completion-preview-note">画面確認用の架空サンプルです。回答の保存・メール送信は行いません。{!previewEmailRegistered && ' 贈り主メール未登録時の表示です。'}</p>}
-    <header className="tc-header"><span className="tc-brand"><BrandLogo>縦糸横糸<small>TATEITO YOKOITO</small></BrandLogo></span></header>
+    <header className="tc-header"><span className="tc-brand"><BrandLogo>たて糸♾️よこ糸<small>TATEITO YOKOITO</small></BrandLogo></span></header>
     <main>
       <section className="tc-section tc-reflection" aria-labelledby="gift-three-stories-title">
         <div><h1 id="gift-three-stories-title">3つの語りが、<br />形になりました。</h1></div>
@@ -34,16 +34,16 @@ export default function GiftThreeCompletionExperience({
       </section>
 
       <section id="gift-three-about" className="g3-completion-about" aria-labelledby="gift-three-about-title">
-        <h2 id="gift-three-about-title">縦糸+横糸</h2>
+        <h2 id="gift-three-about-title">たて糸♾️よこ糸</h2>
         <p>本編では、先ほどの3つの語りを引き継ぎ、さらに9つのテーマの問いに語りながら人生を辿っていきます。</p>
         <h3 className="g3-completion-products-title">語りは2つの作品に。</h3>
         <div className="tc-fast-products" aria-label="語りから生まれる二つの作品">
-          <figure><img src="/site/hp-story-preview/price-book-rose-user.png" alt="縦糸横糸ブックの表紙イメージ" loading="lazy" />
-            <figcaption><strong>縦糸横糸ブック</strong><span>語った文章と写真を、一冊に。</span></figcaption></figure>
+          <figure><img src="/site/hp-story-preview/price-book-rose-user.png" alt="たて糸♾️よこ糸ブックの表紙イメージ" loading="lazy" />
+            <figcaption><strong>たて糸♾️よこ糸ブック</strong><span>語った文章と写真を、一冊に。</span></figcaption></figure>
           <figure><img src="/site/hp-story-preview/web-book-user.png" alt="スマートフォンで見るWebブックのイメージ" loading="lazy" />
-            <figcaption><strong>縦糸横糸Webブック</strong><span>文章・写真、声と動画に触れられる作品。</span></figcaption></figure>
+            <figcaption><strong>たて糸♾️よこ糸Webブック</strong><span>文章・写真、声と動画に触れられる作品。</span></figcaption></figure>
         </div>
-        <a className="g3-completion-site-link" href="https://www.tateito-yokoito.jp/#price" target="_blank" rel="noopener noreferrer">縦糸横糸の内容、料金を見る <span aria-hidden="true">↗</span></a>
+        <a className="g3-completion-site-link" href="https://www.tateito-yokoito.jp/#price" target="_blank" rel="noopener noreferrer">たて糸♾️よこ糸の内容、料金を見る <span aria-hidden="true">↗</span></a>
       </section>
 
       <section className="g3-completion-response" aria-label="3問を終えての感想">

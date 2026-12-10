@@ -212,9 +212,9 @@ serve(async request => {
               "Idempotency-Key": `book-review/${orderId}/${opsCase.current_revision_id}` },
             body: JSON.stringify({
               from: Deno.env.get("OPS_ALERT_FROM")?.trim()
-                || "縦糸横糸 運営 <hello@tateito-yokoito.jp>",
+                || "たて糸♾️よこ糸 運営 <hello@tateito-yokoito.jp>",
               to: alertEmail,
-              subject: "【縦糸横糸】BOOKの仕上がり確認待ち",
+              subject: "【たて糸♾️よこ糸】BOOKの仕上がり確認待ち",
               text: `BOOKの校正データができました。\n注文ID: ${orderId}\n作品ID: ${job.book_project_id}\n管理画面: https://www.tateito-yokoito.jp/?admin=1&book_ops_order=${orderId}\n本文や個人情報は管理画面で確認してください。`
             })
           });

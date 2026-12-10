@@ -13,7 +13,7 @@ const supabase = createClient(supabaseUrl, serviceRoleKey);
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY")?.trim();
 const APP_URL = Deno.env.get("APP_URL")?.trim() || "https://www.tateito-yokoito.jp";
-const DELIVERY_BRAND = "たて糸∞よこ糸";
+const DELIVERY_BRAND = "たて糸♾️よこ糸";
 const configuredDeliveryFrom = Deno.env.get("QUESTION_DELIVERY_FROM")?.trim() || "hello@tateito-yokoito.jp";
 const deliveryFromAddress = (configuredDeliveryFrom.match(/<([^<>]+)>$/)?.[1] || configuredDeliveryFrom).trim();
 const DELIVERY_FROM = `${DELIVERY_BRAND} <${deliveryFromAddress}>`;
@@ -236,7 +236,7 @@ async function sendSms(delivery: DueDelivery, questionUrl: string): Promise<Prov
 
   if (!delivery.phone_number) throw new Error("phone_number is empty");
 
-  const smsBody = `たて糸∞よこ糸 今日の問い\n${compactSmsQuestionUrl(questionUrl)}`;
+  const smsBody = `たて糸♾️よこ糸 今日の問い\n${compactSmsQuestionUrl(questionUrl)}`;
   // Japanese text uses UCS-2. Never submit a multi-segment SMS to Twilio.
   if (smsBody.length > 70) {
     throw new Error(`SMS exceeds one UCS-2 segment (${smsBody.length}/70)`);
@@ -300,7 +300,7 @@ async function claimQuestionAccess(delivery: DueDelivery, token: string, lineRec
       delivery_token: token,
       token_expires_at: tokenExpiresAt,
       meta_json: {
-        brand: "縦糸横糸ブック",
+        brand: "たて糸♾️よこ糸ブック",
         access_mode: "delivery_token",
         question_url: questionUrl,
         question_id: delivery.question_id,
@@ -344,7 +344,7 @@ async function claimDeliveryChannel(
       attempted_at: new Date().toISOString(),
       metadata: {
         ...(Deno.env.get('SUPPORT_JOURNEY_ENABLED') === 'true' ? {support_link_id: new URL(questionUrl).searchParams.get('journey_link')} : {}),
-        brand: "縦糸横糸ブック",
+        brand: "たて糸♾️よこ糸ブック",
         access_mode: "delivery_token",
         question_url: questionUrl,
         question_id: delivery.question_id,

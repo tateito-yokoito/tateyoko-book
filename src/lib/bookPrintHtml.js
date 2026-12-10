@@ -78,7 +78,7 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     }
   ` : "";
   const pages = buildBookPages(edition, profile);
-  const brandLogo = className => `<img class="${className}" src="${escapeHtml(brandLogoUrl)}" alt="たて糸∞よこ糸" width="362" height="104">`;
+  const brandLogo = className => `<img class="${className}" src="${escapeHtml(brandLogoUrl)}" alt="たて糸♾️よこ糸" width="362" height="104">`;
   const markup = pages.map(page => {
     let content = "";
     if (page.kind === "title") {

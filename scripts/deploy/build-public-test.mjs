@@ -35,7 +35,7 @@ const sourceText=filesUnder(path.join(root,'src')).filter(p=>/\.(jsx?|css)$/.tes
 await build({envDir:false,build:{outDir,emptyOutDir:true,sourcemap:false},publicDir:false,plugins:[{
  name:'public-test-noindex',resolveId(id){if(id==='/assets/product-comparison-media.js')return path.join(root,'public/assets/product-comparison-media.js');},transformIndexHtml(html){return html
   .replace('<head>','<head>\n<meta name="robots" content="noindex,nofollow,noarchive" />\n<meta name="application-environment" content="test" />')
-  .replace('</head>','<link rel="manifest" href="/pwa/manifest.webmanifest"/><link rel="apple-touch-icon" href="/pwa/icon-180.png"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="縦糸横糸"/></head>')
+  .replace('</head>','<link rel="manifest" href="/pwa/manifest.webmanifest"/><link rel="apple-touch-icon" href="/pwa/icon-180.png"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="たて糸♾️よこ糸"/></head>')
   .replace('<title>','<title>TEST｜')
   .replace(/<link rel="canonical"[^>]+>/,'')
   .replace(/<meta property="og:url"[^>]+>/,'');}

@@ -12,7 +12,7 @@ const archivedCommerceR4 = JSON.parse(readFileSync(new URL('../../legal/versions
 const previousPublishedPrivacy = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-05-privacy-original.json', import.meta.url), 'utf8'));
 const previousPublishedRefundAndCommerce = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-05-published-refund-commerce.json', import.meta.url), 'utf8'));
 const publishedArchives = [...new Map([...previousPublishedPrivacy, ...previousPublishedRefundAndCommerce,
-  ...previousDocuments.filter(document => document.key !== 'privacy')]
+  ...previousDocuments]
   .map(document => [document.path + document.version, document])).values()];
 const escape = value => value.replace(/[&<>"']/g, character => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
@@ -54,12 +54,12 @@ export function writeDraftLegalPages(outDir, { publishOn, versioned = true } = {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   ${publishOn ? '' : '<meta name="robots" content="noindex, nofollow">'}
-  <title>${escape(title)} | たて糸∞よこ糸</title>
+  <title>${escape(title)} | たて糸♾️よこ糸</title>
   <link rel="stylesheet" href="/legal/documents.css">
 </head>
 <body>
   <main>
-    <a href="/#hp-footer">たて糸∞よこ糸</a>
+    <a href="/#hp-footer">たて糸♾️よこ糸</a>
     <h1>${escape(title)}</h1>
     <p class="edition">${escape(edition)}</p>
     ${current || publishedArchive ? '<p><a href="document.txt">全文をテキストで開く</a></p>' : ''}

@@ -27,8 +27,8 @@ export function giftThreeTokenFromLocation(pathname, search) {
 }
 export const GIFT_THREE_MESSAGE = (recipientUrl, personalNote = '') => {
   const note = personalNote.trim();
-  return `${note ? `${note}\n\n──────────\n` : ''}【縦糸＋横糸からのご案内】
-縦糸＋横糸は、スマホに届く質問に答えながら、人生を振り返り、歩みや想いを言葉にしていくサービスです。
+  return `${note ? `${note}\n\n──────────\n` : ''}【たて糸♾️よこ糸からのご案内】
+たて糸♾️よこ糸は、スマホに届く質問に答えながら、人生を振り返り、歩みや想いを言葉にしていくサービスです。
 ご自身のペースで答えられます。語った声や内容は、ご本人が選ばない限り贈り主にも共有されません。
 
 まずは無料の3問からお試しください。

@@ -41,7 +41,7 @@ export default function ProjectRoleInvitePanel({ client, projectId, token = '', 
   const share = async () => {
     if (!url) return;
     try {
-      if (navigator.share) await navigator.share({ title: '縦糸横糸の招待', url });
+      if (navigator.share) await navigator.share({ title: 'たて糸♾️よこ糸の招待', url });
       else { await navigator.clipboard.writeText(url); setMessage('招待リンクをコピーしました'); }
     } catch (error) { if (error?.name !== 'AbortError') setMessage('共有できませんでした。リンクをコピーしてください'); }
   };
