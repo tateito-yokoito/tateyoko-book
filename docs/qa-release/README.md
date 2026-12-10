@@ -1,6 +1,6 @@
 # たて糸♾️よこ糸 横断回帰QA
 
-検証対象と結果は [初回の実行記録](2026-12-10.md) と [継続検証](2026-12-10-followup.md)、[方針決定後の再検証](2026-12-10-retest.md) に記録する。本番操作は [一括承認案](2026-12-10-production-approval.md) を参照。仕様の基準は [商品仕様](../product/product-spec.md)、[利用動線](../product/user-flows.md)、[受け入れ条件](../product/acceptance-tests.md)、新規契約については配備台帳の契約版と購入前に表示する各文書。仕様・画面・契約保存時の版が食い違う場合は、該当ケースを未判定として仕様責任者に確認する。
+検証対象と結果は [初回の実行記録](2026-12-10.md) と [継続検証](2026-12-10-followup.md)、[方針決定後の再検証](2026-12-10-retest.md)、[一括反映準備](2026-12-10-cutover.md) に記録する。本番操作は [一括承認案](2026-12-10-production-approval.md) を参照。仕様の基準は [商品仕様](../product/product-spec.md)、[利用動線](../product/user-flows.md)、[受け入れ条件](../product/acceptance-tests.md)、新規契約については配備台帳の契約版と購入前に表示する各文書。仕様・画面・契約保存時の版が食い違う場合は、該当ケースを未判定として仕様責任者に確認する。
 
 ## 顧客導線
 
@@ -71,6 +71,8 @@
 
 - `node scripts/qa/release-public.mjs` は本番公開 GET のみ実行。画面・契約・DBのE2Eとは別記録。
 - `node scripts/qa/release-local.mjs` はモック／ローカル対象のビルド・明示リストの回帰を実行。PGliteのローカルエントリを `QA_PGLITE_PATH` へ指定すると3ファイル、`--pdf-server` で一時待受を使う既存PDFテストも実施。公開スモーク、ローカル失敗、TEST E2Eのいずれも独立して記録する。
+- `node scripts/qa/check-book-release-edges.mjs <稼働版の取得先> <候補のチェックアウト>` で #84 の3ファイルを照合する。許可したブランド文字列以外の差で停止する。
+- `scripts/qa/book-finalization-catalog.sql` は #82 の4ルーチンの定義ハッシュと権限を読み取り専用で照合する。
 - `scripts/qa/gift-deadline-readonly.sql` は合成日時で新ギフトの期限計算を照合する。明示的に選んだTEST／本番のDBで読み取り専用で実行し、注文の返金E2Eと区別する。
 - 認証付きTESTでは、既存の `individual-bank-book-test-e2e.mjs`、`individual-interview-book-test-e2e.mjs`、`family-sharing-isolated-jwt.mjs` 等を再利用候補にする。各スクリプトが必要とする専用対象・発生データ・後処理を実行前に確認する。
 - 実行記録にケースID、正常／異常、日時JST、環境、配備IDとSHA、関連バックエンド版、端末・権限、結果（検証済み／不合格／未検証）、再現手順、期待／実測、証跡を記録する。未検証は理由と再開条件を書く。
