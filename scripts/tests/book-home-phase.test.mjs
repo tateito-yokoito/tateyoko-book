@@ -20,6 +20,7 @@ function home(phase, supportedActions = null) {
     onStartVideoStory() {},
     onOpenQuestionLibrary() {},
     onOpenStoryPages() {},
+    returnToFamilyHref: "/app?tab=books",
   }));
 }
 
@@ -32,18 +33,19 @@ test('all roles use the same BOOK phase for production controls and bookshelf', 
   ];
   for (const role of roles) {
     const editing = home('editing', role);
-    assert.match(editing, /次の問いに語る/);
-    assert.match(editing, /本に仕上げる/);
+    assert.match(editing, /人生を語る/);
+    assert.match(editing, /質問と収録内容/);
+    assert.match(editing, /BOOKを仕上げる/);
 
     const review = home('review', role);
-    assert.match(review, /仕上がりを確認しています/);
-    assert.match(review, /本に仕上げる/);
-    assert.doesNotMatch(review, /次の問いに語る|写真から語る|動画で語る|問いの一覧|語りを見る/);
+    assert.match(review, /BOOKを仕上げる/);
+    assert.doesNotMatch(review, /人生を語る|質問と収録内容/);
 
     const published = home('published', role);
     assert.match(published, /記憶のかけら/);
-    assert.match(published, /本棚/);
-    assert.doesNotMatch(published, /本に仕上げる|次の問いに語る|写真から語る|動画で語る/);
+    assert.match(published, /公開後のメニュー/);
+    assert.match(published, /href="\/app\?tab=books"/);
+    assert.doesNotMatch(published, /BOOKを仕上げる|人生を語る|質問と収録内容/);
   }
 });
 
