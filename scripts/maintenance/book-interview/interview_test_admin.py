@@ -1,5 +1,6 @@
 """Loopback-only interview operations TEST console. Never uses production credentials."""
 import argparse
+import fcntl
 import hashlib
 from html import escape
 import json
@@ -39,11 +40,55 @@ class Console:
             raise ValueError("TEST案件フォルダの権限を700にしてください")
 
     @property
+    def binding(self):
+        return read(self.case / "case.json", {})
+
+    def book_batches(self):
+        binding = self.binding
+        if not binding.get("bookRoot"):
+            return {}
+        root = Path(binding["bookRoot"])
+        entries = read(root / "interview-batches.json", {})
+        legacy = root / "legacy-case"
+        if legacy.is_file():
+            original = Path(legacy.read_text())
+            meta = read(original / "case.json", {})
+            main = read(original / "test-book.json")
+            if main and meta.get("caseId"):
+                entries.setdefault(meta["caseId"] + "/main", main)
+        return entries
+
+    def publish_local_batch(self, book):
+        binding = self.binding
+        if not binding.get("bookRoot"):
+            return
+        root = Path(binding["bookRoot"])
+        key = binding["caseId"] + "/" + binding["batch"]
+        with (root / "interview-batches.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            entries = self.book_batches()
+            entries[key] = book
+            write(root / "interview-batches.json", entries)
+
+    def print_stories(self, book):
+        batches = self.book_batches()
+        if not batches:
+            return book["stories"]
+        return [{**row, "id": key + "/" + row["id"]}
+                for key, batch in batches.items() for row in batch["stories"]]
+
+    @property
     def sources(self):
         return read(self.case / "sources.json", [])
 
     def state(self):
         return {
+            "caseLabel": self.binding.get("label"),
+            "bookTitle": self.binding.get("bookTitle"),
+            "bookId": self.binding.get("bookId"),
+            "batch": self.binding.get("batch"),
+            "targetLabel": self.binding.get("targetLabel"),
+            "registeredBatches": len(self.book_batches()),
             "sources": self.sources,
             "running": self.job,
             "error": self.error,
@@ -149,6 +194,7 @@ class Console:
             raise ValueError("最新のレビュー版を選んでください")
         previous = read(self.case / "test-book.json")
         if previous and previous["revision"] == state["revision"]:
+            self.publish_local_batch(previous)
             return
         if previous and previous.get("confirmed"):
             raise ValueError("完成確定済みのTEST作品です")
@@ -158,7 +204,9 @@ class Console:
         rank = {row[1]: index for index, row in enumerate(THEMES)}
         selected.sort(key=lambda row: rank[row["theme"]])
         (self.case / "proof.pdf").unlink(missing_ok=True)
-        write(self.case / "test-book.json", {"revision": state["revision"], "stories": selected, "confirmed": False})
+        book = {"revision": state["revision"], "stories": selected, "confirmed": False}
+        write(self.case / "test-book.json", book)
+        self.publish_local_batch(book)
 
     def export(self, data):
         from stage_book_interview import assemble_audio
@@ -195,12 +243,14 @@ class Console:
         if not book or book["revision"] != data.get("revision"):
             raise ValueError("反映した版を確認してください")
         codes = {label: code for code, label, _ in THEMES}
+        binding = self.binding
         edition = {
-            "title": "わたしの物語（制作TEST）", "subjectName": "語り手",
+            "title": binding.get("bookTitle") or "わたしの物語（制作TEST）",
+            "subjectName": binding.get("label") or "語り手",
             "mode": "draft", "includeWebBookQr": False, "paperLayout": {"version": "photo-first-v1"},
             "stories": [{"id": row["id"], "question": row["title"], "body": row["body"],
                          "themeCode": codes[row["theme"]], "themeLabel": row["theme"]}
-                        for row in book["stories"]],
+                        for row in self.print_stories(book)],
         }
         source = self.case / "edition.json"
         pending = self.case / "pending-proof.pdf"
@@ -283,6 +333,9 @@ def serve(console, port):
             route = self.route()
             if route == "":
                 return self.reply((HERE / "interview_test_admin.html").read_bytes(), content_type="text/html; charset=utf-8")
+            if route == "identity":
+                binding = console.binding
+                return self.reply({key: binding.get(key) for key in ("caseId", "bookId", "batch")})
             if route == "state":
                 with console.lock:
                     return self.reply(console.state())

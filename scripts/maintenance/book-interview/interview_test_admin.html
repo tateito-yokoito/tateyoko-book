@@ -9,6 +9,7 @@
 </style>
 <main>
 <h1>インタビュー制作 <small>TEST</small></h1>
+<p id="case-label"><strong>対象者</strong> <span id="subject-name"></span><br><span class="small">反映先　<strong id="target-book"></strong> <span id="target-environment"></span></span></p>
 <nav id="steps" aria-label="制作工程"></nav>
 <p id="message" role="status"></p>
 <section data-page="0">
@@ -152,6 +153,9 @@ async function refresh(){
  if(!response.ok)throw Error('処理端末に接続できませんでした。');
  const data=await response.json();if(dirty&&state)data.review=state.review;
  state=data;
+ by('subject-name').textContent=state.caseLabel||'対象者の表示名が未設定';
+ by('target-book').textContent=state.bookTitle||'このMacのTEST BOOK';
+ by('target-environment').textContent=state.targetLabel?'（'+state.targetLabel+'）':'（Mac内の検証用）';
  if(!initialized){
   const form=by('options');
   form.elements.notes.value=state.options?.notes||'';

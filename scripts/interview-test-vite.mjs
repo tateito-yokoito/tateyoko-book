@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { interviewCases } from "./interview-test-cases.mjs";
 
 const testOrigin = "https://zpswxefgfabzvxdbtyvq.supabase.co";
 const endpoint = "/__interview_test_session";
@@ -52,13 +53,21 @@ export function interviewTestServer() {
               return send(403, { error: "このTESTの制作画面を開く権限がありません。" });
             }
           }
-          const worker = new URL((await readFile(file, "utf8")).trim());
-          if (worker.protocol !== "http:" || worker.hostname !== "127.0.0.1" || !worker.port
-              || !/^\/[\w-]{32,}\/$/.test(worker.pathname) || worker.search || worker.hash
-              || worker.username || worker.password) {
-            return send(503, { error: "TESTの処理端末を確認してください。" });
+          const chunks = [];
+          let bytes = 0;
+          for await (const chunk of req) {
+            bytes += chunk.length;
+            if (bytes > 4096) return send(413, { error: "案件の指定を確認してください。" });
+            chunks.push(chunk);
           }
-          return send(200, { worker: worker.href });
+          const request = bytes ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : { action: "list" };
+          try {
+            return send(200, await interviewCases(file, request));
+          } catch (error) {
+            if (error.code === "ENOENT") return send(503, { error: "TEST申込みの一覧を準備してください。" });
+            return send(400, { error: error.message ?? "案件を開けませんでした。" });
+          }
+
         } catch {
           return send(503, { error: "TESTの認証か処理端末に接続できませんでした。" });
         }

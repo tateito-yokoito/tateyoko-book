@@ -67,3 +67,16 @@ Macの隔離された案件ディレクトリを `interview_test_admin.py --case
 
 管理画面のBOOK反映、Web BOOK、本棚はMac上のTESTデータに対する操作です。
 共有TESTのBOOKへの取り込みは、既存の取り込み処理で対象BOOK・権限・音声の保護を確認してから行います。
+
+
+### 申込みから制作案件を開く
+
+Mac上のTESTでは、`INTERVIEW_TEST_WORKER_URL_FILE` にサフィックス `.cases.json` を付けた非公開ファイルを一覧として読み込みます。
+共有TESTを読み取り専用で抽出した一覧を置き、`source` は共有TESTのプロジェクト参照、`cases` は
+`caseId`、`receiptNumber`、`bookId`、`subject`、`bookTitle`、`status` を持つ配列にします。
+聞き取り・制作サポートの明細がある受付済み申込みを対象にし、支払済みの注文と有効なBOOKが接続済みの行だけを `linked` にします。
+BOOK未接続は `paid`、入金待ちは `unpaid` です。一覧は抽出時点の情報を表示します。
+
+対象者・BOOKを確認して制作案件を開くと、音源を登録できます。追加インタビューの音源と編集履歴は別の回として保存し、
+同じBOOK IDの作業用BOOKに集約します。各回の反映を再試行しても同じ版が別の回として増えることはありません。
+`localFixture: true` は実データと分離した既存のMac内検証案件専用です。
