@@ -7,7 +7,7 @@ export function isGuestBookOffer(offer) {
 export function isIndividualInterviewQuote(offer) {
   const items = offer?.items ?? [];
   return items.some(item => item.label === 'プレミアムBOOK（1冊）' && item.amount === 65000)
-    && items.some(item => item.label === '聞き取り・制作サポート（交通費込み）' && item.amount === 30000);
+    && items.some(item => ['聞き取り・制作サポート', '聞き取り・制作サポート（交通費込み）'].includes(item.label) && item.amount === 30000);
 }
 
 export function individualPurchaseEndpoint(name, env = import.meta.env) {

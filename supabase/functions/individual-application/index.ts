@@ -4,6 +4,7 @@ import { individualApplicationDeadline } from "../_shared/individualApplicationD
 import { confirmationEmail } from "./confirmation-email.ts";
 import documents from "./documents.test.json" with { type: "json" };
 import fixture from "./offer.test.json" with { type: "json" };
+import liveOffer from "./offer.live.json" with { type: "json" };
 import prices from "../_shared/book-product-prices.json" with { type: "json" };
 import { assertStripePriceMatchesLine } from "../_shared/commerce-v2.ts";
 import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
@@ -107,7 +108,8 @@ function issueSnapshot(deliveryCheck: boolean) {
     !revision || !bank || !["name", "branch", "account", "holder"].every(key => typeof bank[key] === "string" && bank[key].trim()) ||
     !liveMailKey?.trim() || !["NOTICE_ADDRESS", "NOTICE_PHONE"].every(key =>
       Deno.env.get(`INDIVIDUAL_APPLICATION_${key}`)?.trim())) throw new Error("Incomplete individual application configuration");
-  const offer = JSON.parse(Deno.env.get("INDIVIDUAL_APPLICATION_OFFER_JSON") || "null");
+  const configuredOffer = Deno.env.get("INDIVIDUAL_APPLICATION_OFFER_JSON");
+  const offer = configuredOffer ? JSON.parse(configuredOffer) : liveOffer;
   if (!offer || !Array.isArray(offer.items) || offer.items.length === 0
     || offer.items.some((item: Row) => !item || typeof item.label !== "string" || !item.label.trim()
       || !Number.isSafeInteger(item.amount) || item.amount < 1 || "stripeSupportPrice" in item)
@@ -387,6 +389,10 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       }
       snapshot.offer = { ...snapshot.offer, items: snapshot.offer.items.map((item: Row) => isSupportLabel(item.label)
         ? { ...item, stripeSupportPrice: { id: product.stripe_price_id, product: product.stripe_product_id } } : item) };
+    }
+    if (versioned && snapshot.offer.items.some((item: Row) => isSupportLabel(item.label))) {
+      snapshot.offer = { ...snapshot.offer, service: { ...snapshot.offer.service,
+        cancellation: [{ title: "聞き取り・制作サポート", text: purchaseConditions.support }] } };
     }
     const token = newToken();
     const { data, error } = await applications(admin).insert({

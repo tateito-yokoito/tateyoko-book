@@ -39,7 +39,7 @@ Cloud Runの復旧先は `tateyoko-book-renderer-prod-00007-28l`。新リビジ�
 
 切替に失敗した場合は新規受付を停止したまま直前の配備を復旧する。新条件で成立した契約はその時点の条件のまま処理し、Webhookや返金処理も継続する。旧Priceの再有効化と商品マスターの復旧が必要な場合は、旧Price、新Price、成立済み注文を照合し、運営承認後に行う。
 
-個別WEB申込みの発行には、サーバーの `INDIVIDUAL_APPLICATION_OFFER_JSON` に承認済みの新規見積テンプレートを設定する。発行済みの控えは保存済みの条件を使う。以前の配備で使っていた受付・振込先・通知の設定と署名用の設定は引き継ぐ。候補は `INDIVIDUAL_APPLICATION_RELEASE_ENABLED` と `BOOK_PURCHASE_CONDITIONS_VERSION=book-2026-12-r1` で有効になる。HPの新規受付に限り `HP_GUEST_CHECKOUT_ENABLED` を使う。照合中は新規受付を停止し、受領済み申込みの控え・決済確認・制作開始に必要な処理を稼働させる。
+個別WEB申込みの発行には、同梱の `supabase/functions/individual-application/offer.live.json` を新規見積もりの標準テンプレートとして使う。冊子は制作内容の確定後、通常1か月程度で届ける。個別相談の場合は `INDIVIDUAL_APPLICATION_OFFER_JSON` に合意済みの条件を設定できる。発行済みの控えは保存済みの条件を使う。以前の配備で使っていた受付・振込先・通知の設定と署名用の設定は引き継ぐ。候補は `INDIVIDUAL_APPLICATION_RELEASE_ENABLED` と `BOOK_PURCHASE_CONDITIONS_VERSION=book-2026-12-r1` で有効になる。HPの新規受付に限り `HP_GUEST_CHECKOUT_ENABLED` を使う。照合中は新規受付を停止し、受領済み申込みの控え・決済確認・制作開始に必要な処理を稼働させる。
 
 フロントエンドはレビュー済みの候補から `RELEASE_INDIVIDUAL_APPLICATION_ENABLED=true`、`RELEASE_ENABLE_INDIVIDUAL_BANK_ACTIVATION=true`、`RELEASE_ENABLE_HP_GUEST_CHECKOUT=true`、`RELEASE_ENABLE_VERSIONED_BOOK_SALES=true` を指定して生成する。公開文書の適用日と個別申込みの適用日を日本時間で揃える。
 
