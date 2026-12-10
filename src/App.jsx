@@ -18315,27 +18315,6 @@ export function Scene_BookBuilder({
       setWorkSaving(false);
     }
   };
-  const completeWithoutPayment = async () => {
-    if (!commerceV2Project || !mayFinalize || mayPay || viewerOnly || !previewEdition || workSaving
-      || !window.confirm("確認した紙面でBOOKを完成確定します。よろしいですか？")) return;
-    setWorkSaving(true);
-    setCoverSettingsSaveError("");
-    try {
-      await persistCoverSettings({ paperLayout: paperSettings });
-      const selection = await saveSelection(includedStoryIds);
-      await prepareRecordPhotos(selection.revision);
-      const { data, error } = await supabaseClient.functions.invoke("create-commerce-v2-additional-checkout", {
-        body: { action: "completion_without_payment", projectId: bookProjectId,
-          expectedRevision: selection.revision, requestKey: crypto.randomUUID() }
-      });
-      if (error || !data?.completed) throw error || new Error("BOOKを完成確定できませんでした");
-      setOrderCompleted(true);
-    } catch (error) {
-      setCoverSettingsSaveError(await getFunctionInvokeErrorMessage(error, "BOOKを完成確定できませんでした"));
-    } finally {
-      setWorkSaving(false);
-    }
-  };
   // Page count stays live in the header. Build the heavier full-page HTML only
   // while a paper preview is actually visible, then follow edits automatically.
   const previewPrintHtml = useMemo(() =>
@@ -18821,17 +18800,10 @@ export function Scene_BookBuilder({
               )}
               {draftPdfError && <p role="alert" className="mt-3 text-sm text-rose-200">{draftPdfError}</p>}
             </div>
-            {!mayPay && commerceV2Project && (orderCompleted || (!viewerOnly && mayFinalize && previewEdition)) && (
-              <div className="glass-card p-5 text-center">
-                {orderCompleted ? <p role="status">BOOKの完成を確定しました。</p> : <>
-                  <p className="text-sm leading-relaxed">追加料金なしで完成確定できます。追加の冊子やお届け先の変更は制作管理者か共同管理者にご相談ください。</p>
-                  <button type="button" className="btn-quiet mt-4 w-full rounded-full py-4"
-                    onClick={completeWithoutPayment} disabled={workSaving || Boolean(workError)}>
-                    {workSaving ? "完成を確定しています…" : "BOOKを完成確定する"}
-                  </button>
-                </>}
-                {coverSettingsSaveError && <p role="alert" className="mt-3 text-sm text-rose-200">{coverSettingsSaveError}</p>}
-              </div>
+            {!viewerOnly && !mayFinalize && !completedBook && previewEdition && (
+              <p className="glass-card p-5 text-sm leading-relaxed">
+                BOOKの完成確定は制作管理者か共同管理者にご依頼ください。
+              </p>
             )}
 
             {!previewEdition ? (

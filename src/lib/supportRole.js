@@ -6,7 +6,7 @@ export function supportRoleLabel(role) {
 }
 
 export function canFinalizeBookAsSupportRole(role) {
-  return canPayForBookAsSupportRole(role) || role === 'helper' || role === 'supporter';
+  return canPayForBookAsSupportRole(role);
 }
 
 export function canPayForBookAsSupportRole(role) {
