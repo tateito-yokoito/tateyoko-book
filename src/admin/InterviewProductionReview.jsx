@@ -14,6 +14,7 @@ export default function InterviewProductionReview({ accessToken }) {
   const [worker, setWorker] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadVersion, setLoadVersion] = useState(0);
   const request = useCallback(async (body, signal) => {
     const response = await fetch("/__interview_test_session", {
       method: "POST", headers: {
@@ -37,7 +38,7 @@ export default function InterviewProductionReview({ accessToken }) {
       if (!controller.signal.aborted) setError(cause.message);
     });
     return () => controller.abort();
-  }, [request]);
+  }, [request, loadVersion]);
 
   useEffect(() => {
     if (!selected || !selected.bookId) return undefined;
@@ -67,6 +68,7 @@ export default function InterviewProductionReview({ accessToken }) {
   }
 
   function backToList() {
+    setLoadVersion(version => version + 1);
     setWorker("");
     setSelected(null);
     setError("");
@@ -101,7 +103,10 @@ export default function InterviewProductionReview({ accessToken }) {
       {worker && <iframe title="インタビュー制作 TEST" src={worker} referrerPolicy="no-referrer"
         className="w-full rounded-xl bg-white" style={{ minHeight: "calc(100vh - 160px)", border: 0 }} />}
     </> : cases && <>
-      <h3 className="text-lg font-semibold">聞き取り・制作サポートの案件</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-semibold">聞き取り・制作サポートの案件</h3>
+        <button type="button" className={secondary} onClick={() => setLoadVersion(version => version + 1)}>共有TESTの申込みを更新</button>
+      </div>
       {!cases.length && <p>対象のTEST申込みがありません。</p>}
       <ul className="divide-y rounded-xl border border-[#b9c9bd] bg-white">
         {cases.map(item => <li key={item.caseId} className="flex flex-wrap items-center justify-between gap-3 p-4">

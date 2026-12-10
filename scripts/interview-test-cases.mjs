@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const testRef = "zpswxefgfabzvxdbtyvq";
 const identifier = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const workerScript = fileURLToPath(new URL("./maintenance/book-interview/interview_test_admin.py", import.meta.url));
 const workers = new Map();
@@ -93,11 +94,32 @@ async function workerFor(root, path, metadata) {
   return workers.get(path);
 }
 
+async function readLiveCases(configFile) {
+  const token = (await readFile(configFile + ".service-key", "utf8")).trim();
+  const claims = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString());
+  if (claims.ref !== testRef || claims.role !== "service_role") {
+    throw new Error("共有TEST専用のサーバー資格情報を確認してください。");
+  }
+  const response = await fetch(`https://${testRef}.supabase.co/rest/v1/rpc/list_interview_production_test_cases`, {
+    method: "POST", body: "{}", signal: AbortSignal.timeout(12000),
+    headers: { apikey: token, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+  });
+  if (!response.ok) throw new Error("共有TESTの申込み一覧を取得できませんでした。");
+  return (await response.json()).map(pickEntry);
+}
+
 export async function interviewCases(configFile, request) {
   const root = dirname(configFile);
-  const catalog = await json(configFile + ".cases.json");
-  if (catalog.source !== "zpswxefgfabzvxdbtyvq") throw new Error("TEST案件一覧を確認してください。");
-  const rows = catalog.cases.map(pickEntry);
+  const [live, catalog] = await Promise.all([
+    readLiveCases(configFile),
+    json(configFile + ".cases.json").catch(error => {
+      if (error.code === "ENOENT") return { source: testRef, cases: [] };
+      throw error;
+    }),
+  ]);
+  if (catalog.source !== testRef) throw new Error("TEST案件一覧を確認してください。");
+  const rows = [...catalog.cases.filter(row => row.localFixture === true).map(pickEntry),
+    ...live.map(row => ({ ...row, localFixture: false }))];
   if (request.action === "list") return { cases: rows };
   const entry = rows.find(row => row.caseId === request.caseId);
   if (!entry || !identifier.test(entry.caseId)) throw new Error("申込みを選び直してください。");
