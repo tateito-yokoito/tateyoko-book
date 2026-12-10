@@ -26,13 +26,15 @@ def write(path, data):
     temp.replace(path)
 
 
-def decode(path):
+def decode(path, *, start=None, end=None):
     import imageio_ffmpeg
     import numpy as np
 
+    window = [] if start is None else ["-ss", str(start)]
+    duration = [] if end is None else ["-t", str(end - (start or 0))]
     result = subprocess.run(
-        [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-nostdin", "-i", str(path),
-         "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-nostdin", *window, "-i", str(path),
+         *duration, "-map", "0:a:0", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=600, check=True,
     )
     return np.frombuffer(result.stdout, dtype="<i2").astype(np.float32) / 32768
@@ -106,8 +108,8 @@ def group(case, models, references):
 
     vectors = {}
     for name, ref in references.items():
-        wave = decode(case / batch[ref["part"] - 1]["file"])
-        vector = embedding(wave, ref["start"], ref["end"])
+        wave = decode(case / batch[ref["part"] - 1]["file"], start=ref["start"], end=ref["end"])
+        vector = embedding(wave, 0, len(wave) / 16000)
         if vector is not None:
             vectors[name] = vector
     if set(vectors) != {"narrator", "interviewer"}:
@@ -115,8 +117,8 @@ def group(case, models, references):
 
     rows, stories = [], []
     for part, source in enumerate(batch, 1):
-        wave = decode(case / source["file"])
         data = json.loads((case / f"transcript-{part}.json").read_text())
+        wave = decode(case / source["file"], end=data["duration"])
         if data["source"] != source["sha256"]:
             raise ValueError("録音と文字起こしの照合に失敗しました")
         for row in data["segments"]:
@@ -139,7 +141,6 @@ def group(case, models, references):
     for row in rows:
         if row["speaker"] != "narrator":
             continue
-        text = row["text"]
         if collections and collections[-1][-1]["part"] == row["part"] and (
             row["start"] - collections[-1][-1]["end"] < 9
             and row["end"] - collections[-1][0]["start"] < 140
