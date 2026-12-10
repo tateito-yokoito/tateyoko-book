@@ -53,7 +53,11 @@ import Ga4Summary from './Ga4Summary.jsx';
 import {normalizeUserQuestions} from '../App.jsx';
 import { AccountOverview, ProjectOverview } from './AdminDetailOverview.jsx';
 import AccountDeletionPanel from './AccountDeletionPanel.jsx';
+import InterviewProductionReview from "./InterviewProductionReview.jsx";
 import IndividualApplicationReview from './IndividualApplicationReview.jsx';
+
+const INTERVIEW_TEST = import.meta.env.DEV && import.meta.env.MODE === "interview-test"
+  && import.meta.env.VITE_SUPABASE_URL === "https://zpswxefgfabzvxdbtyvq.supabase.co";
 
 const TAB_ITEMS = [
   { id: "attention", label: "要対応", icon: AlertCircle },
@@ -66,6 +70,7 @@ const TAB_ITEMS = [
   { id: "sky", label: "今日の空", icon: Bell },
   { id: "payments", label: "決済", icon: CreditCard },
   { id: "individual-applications", label: "個別申込み", icon: Files },
+  ...(INTERVIEW_TEST ? [{ id: "interview-production", label: "インタビュー制作", icon: BookOpen }] : []),
   { id: "book-ops", label: "完成作品", icon: PackageCheck },
   { id: "consultations", label: "事前相談", icon: Mail },
   ...(import.meta.env.VITE_BOOK_VERSIONED_REFUNDS_ENABLED === "true"
@@ -1824,7 +1829,8 @@ export default function AdminReview({ supabaseClient }) {
   const [loading, setLoading] = useState(false);
   const [dashboard, setDashboard] = useState(null);
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).has("book_ops_order")
-    ? "book-ops" : "attention");
+    ? "book-ops" : (INTERVIEW_TEST && new URLSearchParams(window.location.search).has("interview_production")
+      ? "interview-production" : "attention"));
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [deliveryStatus, setDeliveryStatus] = useState("");
@@ -2966,7 +2972,7 @@ export default function AdminReview({ supabaseClient }) {
   const attention = dashboard?.attention || [];
   const activeRows = tab === "attention" ? attention : projects;
   const visibleTabs = TAB_ITEMS.filter(item =>
-    ["consultations", "individual-applications"].includes(item.id) ? adminRole === "owner"
+    ["consultations", "individual-applications", "interview-production"].includes(item.id) ? adminRole === "owner"
       : item.id === "general-inquiries" ? ["owner", "operator"].includes(adminRole) : true);
   const navigationItems = organizationModeActive
     ? [...visibleTabs, { id: "hidden", label: "非表示ゾーン", icon: EyeOff }, { id: "test-reset", label: "LINEテスト初期化", icon: RotateCcw }]
@@ -3033,8 +3039,8 @@ export default function AdminReview({ supabaseClient }) {
                     <option value="failed">失敗</option>
                   </select>
                 )}
-                {tab !== "hidden" && tab !== "questions" && tab !== "errors" && tab !== "test-reset" && tab !== "consultations" && tab !== "general-inquiries" && tab !== "analysis" && tab !== "individual-applications" && <form onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }} className="flex min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3"><Search size={15} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="氏名・メール・ID" className="min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none" /></form>}
-                {tab !== "individual-applications" && <button onClick={loadDashboard} title="再読み込み" className="rounded-xl border border-slate-200 bg-white p-3 text-slate-500"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>}
+                {tab !== "hidden" && tab !== "questions" && tab !== "errors" && tab !== "test-reset" && tab !== "consultations" && tab !== "general-inquiries" && tab !== "analysis" && tab !== "individual-applications" && tab !== "interview-production" && <form onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }} className="flex min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3"><Search size={15} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="氏名・メール・ID" className="min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none" /></form>}
+                {tab !== "individual-applications" && tab !== "interview-production" && <button onClick={loadDashboard} title="再読み込み" className="rounded-xl border border-slate-200 bg-white p-3 text-slate-500"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>}
               </div>
             </div>
 
@@ -3051,6 +3057,7 @@ export default function AdminReview({ supabaseClient }) {
             {tab === "questions" && <QuestionWorkbench client={supabaseClient} owner={adminRole === "owner"} onOpenCustomerExperience={()=>setTab('projects')} />}
             {tab === "payments" && <OrderReview key={appliedSearch} client={supabaseClient} search={appliedSearch} onAccount={openAccountDetail} onProject={openDetail} />}
             {tab === "individual-applications" && adminRole === "owner" && <IndividualApplicationReview client={supabaseClient} />}
+            {INTERVIEW_TEST && tab === "interview-production" && adminRole === "owner" && <InterviewProductionReview accessToken={session.access_token} />}
             {tab === "book-ops" && <BookOpsReview client={supabaseClient} role={adminRole} />}
             {tab === "consultations" && adminRole === "owner" && <ConsultationReview client={supabaseClient} />}
             {tab === "book-refunds" && adminRole === "owner" && <VersionedBookRefundReview client={supabaseClient} />}

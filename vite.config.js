@@ -1,8 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { interviewTestServer } from "./scripts/interview-test-vite.mjs";
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), ...(mode === "interview-test" ? [interviewTestServer()] : [])],
+  ...(mode === "interview-test" ? { server: { host: "127.0.0.1", strictPort: true } } : {}),
   base: "/",
   build: {
     rollupOptions: {

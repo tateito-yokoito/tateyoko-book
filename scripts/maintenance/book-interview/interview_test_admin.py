@@ -54,24 +54,35 @@ class Console:
             "review": read(self.case / "review.json"),
             "book": read(self.case / "test-book.json"),
             "themes": [row[1] for row in THEMES],
+            "stage": read(self.case / "stage.json"),
+            "pausing": (self.case / "pause-request").exists(),
+            "options": read(self.case / "options.json", {}),
+            "sourcesLocked": any(self.case.glob("transcript-*.json")),
             "hasProof": (self.case / "proof.pdf").is_file(),
         }
 
-    def start(self, action, refs=None):
-        if self.job or not self.sources:
+    def start(self, action, refs=None, notes=""):
+        sources = self.sources
+        if self.job or not sources:
             raise ValueError("録音を登録し、処理中の作業が終わってから実行してください")
-        if action == "draft":
+        options = read(self.case / "options.json", {})
+        if action == "generate":
             if (self.case / "first-draft.json").exists():
                 raise ValueError("初回原稿を保存済みです。確認・修正画面を使ってください")
-            if set(refs or {}) != {"narrator", "interviewer"}:
-                raise ValueError("本人と聞き手の基準区間を指定してください")
-            for ref in refs.values():
-                if type(ref["part"]) is not int or not 1 <= ref["part"] <= len(self.sources):
+            if refs is not None and set(refs) != {"narrator", "interviewer"}:
+                raise ValueError("基準音声を使う場合は本人と聞き手の両方を指定してください")
+            for ref in (refs or {}).values():
+                if type(ref["part"]) is not int or not 1 <= ref["part"] <= len(sources):
                     raise ValueError("基準区間の録音を確認してください")
-                info = read(self.case / f'transcript-{ref["part"]}.json')
-                if not info or not (0 <= ref["start"] < ref["end"] <= info["duration"] and
-                                    3 <= ref["end"] - ref["start"] <= 60):
+                if not (0 <= ref["start"] < ref["end"] and
+                        3 <= ref["end"] - ref["start"] <= 60):
                     raise ValueError("基準区間には同じ話者が一人で話す3〜60秒を指定してください")
+                known = sources[ref["part"] - 1].get("duration")
+                if known is not None and ref["end"] > known:
+                    raise ValueError("基準区間が録音の長さを超えています")
+            options = {"references": refs, "notes": notes.strip()[:2000]}
+            write(self.case / "options.json", options)
+        (self.case / "pause-request").unlink(missing_ok=True)
         self.job, self.error = action, None
 
         def run():
@@ -79,22 +90,34 @@ class Console:
             try:
                 cmd = [sys.executable, str(HERE / "interview_test_worker.py"), action,
                        str(self.case), str(self.models)]
-                if refs:
+                if action == "draft" and refs:
                     cmd.append(json.dumps(refs))
                 with (self.case / f"{action}.log").open("ab") as log:
                     subprocess.run(cmd, stdout=log, stderr=log, check=True, timeout=7200)
                 with self.lock:
                     timing = read(self.case / "timing.json", {})
-                    timing[action] = round(time.monotonic() - started, 1)
+                    timing[action] = round(timing.get(action, 0) + time.monotonic() - started, 1)
                     write(self.case / "timing.json", timing)
             except (subprocess.SubprocessError, OSError):
                 with self.lock:
-                    self.error = f"処理が完了しませんでした。案件の {action}.log を確認してください"
+                    self.error = f"処理を完了できませんでした。案件の {action}.log を確認してください"
             finally:
                 with self.lock:
                     self.job = None
 
         threading.Thread(target=run, daemon=True).start()
+
+    def arrange_sources(self, incoming):
+        if self.job or any(self.case.glob("transcript-*.json")):
+            raise ValueError("処理を開始した録音の順序は固定されています")
+        sources = {row["file"]: row for row in self.sources}
+        filenames = incoming.get("files")
+        if (not isinstance(filenames, list) or len(set(filenames)) != len(filenames)
+                or not set(filenames).issubset(sources)):
+            raise ValueError("録音一覧を確認してください")
+        write(self.case / "sources.json", [sources[name] for name in filenames])
+        for removed in sources.keys() - set(filenames):
+            (self.case / removed).unlink(missing_ok=True)
 
     def save_review(self, incoming):
         state = read(self.case / "review.json")
@@ -146,24 +169,25 @@ class Console:
         revision = book["revision"]
         batch_path = self.case / f"export-{revision}"
         batch_path.mkdir(mode=0o700, exist_ok=True)
-        batch_id_path = batch_path / "batch.json"
+        batch_id_path = self.case / "batch.json"
         batch_id = read(batch_id_path)
         if batch_id is None:
             batch_id = str(uuid.uuid4())
             write(batch_id_path, batch_id)
         sources = self.sources
         entries = []
-        for order, story in enumerate(book["stories"], 1):
+        for story in book["stories"]:
             identity = str(uuid.uuid5(uuid.UUID(batch_id), story["id"]))
             spans = [{"part": span["part"], "from": span["start"], "to": span["end"]}
                      for span in story["spans"]]
             item = {key: story[key] for key in ("theme", "title", "body")}
-            item.update(answer_id=identity, file=f"{order:02d}-{identity}.m4a", spans=spans,
+            item.update(answer_id=identity, file=f"01-{identity}.m4a", spans=spans,
                         route="title", refs=[], preferred_question_id=None,
                         seconds=sum(span["to"] - span["from"] for span in spans)
                                 + 0.3 * (len(spans) - 1))
             assemble_audio(item, batch_path, lambda part: self.case / sources[part - 1]["file"])
             entries.append(item)
+        write(batch_path / "batch.json", batch_id)
         write(batch_path / "import-manifest-private.json", entries)
 
     def proof(self, data):
@@ -292,7 +316,7 @@ def serve(console, port):
 
         def do_POST(self):
             route = self.route()
-            if route not in {"upload", "transcribe", "draft", "review", "apply", "proof", "complete", "export"}:
+            if route not in {"upload", "transcribe", "draft", "generate", "pause", "arrange", "review", "apply", "proof", "complete", "export"}:
                 return self.reply({"error": "ページがありません"}, 404)
             try:
                 length = int(self.headers["Content-Length"])
@@ -303,8 +327,14 @@ def serve(console, port):
                         if not 0 < length <= 8 * 1024 * 1024:
                             raise ValueError("送信サイズを確認してください")
                         data = json.loads(self.rfile.read(length))
-                        if route in {"transcribe", "draft"}:
-                            console.start(route, data.get("references"))
+                        if route in {"transcribe", "draft", "generate"}:
+                            console.start(route, data.get("references"), data.get("notes", ""))
+                        elif route == "pause":
+                            if not console.job:
+                                raise ValueError("停止できる処理がありません")
+                            (console.case / "pause-request").touch()
+                        elif route == "arrange":
+                            console.arrange_sources(data)
                         elif route == "review":
                             console.save_review(data)
                         elif route == "apply":
@@ -327,7 +357,7 @@ def serve(console, port):
                 return self.reply({"error": str(exc)}, 400)
 
         def upload(self, length):
-            if not 0 < length <= MAX_AUDIO or console.job or (console.case / "first-draft.json").exists():
+            if not 0 < length <= MAX_AUDIO or console.job or any(console.case.glob("transcript-*.json")):
                 raise ValueError("録音のサイズまたは案件の状態を確認してください")
             filename = Path(unquote(self.headers.get("X-Audio-Name", ""))).name
             suffix = Path(filename).suffix.lower()
@@ -348,11 +378,16 @@ def serve(console, port):
                 sources = console.sources
                 checksum = digest.hexdigest()
                 if not any(s["sha256"] == checksum for s in sources):
-                    stored = f"source-{len(sources) + 1}{suffix}"
+                    stored = f"source-{uuid.uuid4().hex}{suffix}"
                     path.replace(console.case / stored)
                     media = {".m4a": "audio/mp4", ".mp4": "video/mp4", ".wav": "audio/wav",
                              ".mp3": "audio/mpeg", ".flac": "audio/flac", ".ogg": "audio/ogg"}[suffix]
-                    sources.append({"name": filename, "file": stored, "sha256": checksum,
+                    from interview_test_worker import get_duration
+                    duration = get_duration(console.case / stored)
+                    if duration is None:
+                        (console.case / stored).unlink()
+                        raise ValueError("録音ファイルの長さを取得できませんでした")
+                    sources.append({"name": filename, "file": stored, "sha256": checksum, "duration": duration,
                                     "bytes": length, "media": media})
                     write(console.case / "sources.json", sources)
             finally:

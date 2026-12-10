@@ -2,98 +2,174 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聞き取り制作 TEST</title>
+<meta name="referrer" content="no-referrer">
+<title>インタビュー制作 TEST</title>
 <style>
-:root{color-scheme:light;color:#28443b;background:#f6f5ee;font:17px/1.65 system-ui,sans-serif}main{margin:auto;padding:24px;max-width:980px}section,article{border:1px solid #ccd0c5;background:#fffefa;border-radius:16px;padding:18px;margin:18px 0}label{display:block;margin:.4rem 0}button{background:#26513f;color:white;border:0;border-radius:9px;padding:.55rem .9rem;font:inherit;cursor:pointer;margin:.15rem}button:disabled{opacity:.5;cursor:wait}input,select,textarea{font:inherit;color:inherit;max-width:100%;border:1px solid #b5c2b5;border-radius:6px;padding:.35rem}textarea{display:block;width:100%;box-sizing:border-box;min-height:9rem}audio{max-width:100%}.small{font-size:.88em;color:#4a6058}.story-title{width:95%}nav{display:flex;gap:14px;flex-wrap:wrap}a{color:#26513f}
+:root{color-scheme:light;color:#28443b;background:#f6f5ee;font:16px/1.65 system-ui,sans-serif}main{margin:auto;padding:16px;max-width:1020px}section{border:1px solid #ccd0c5;background:#fffefa;border-radius:14px;padding:16px;margin:14px 0}.story{border-top:1px solid #d8ddd4;padding:12px 0}label{display:block;margin:.4rem 0}button{background:#26513f;color:white;border:0;border-radius:8px;padding:.45rem .75rem;font:inherit;margin:.15rem}button[aria-pressed="true"]{outline:2px solid #20382e;outline-offset:2px}button:disabled{opacity:.55}input,select,textarea{font:inherit;color:inherit;max-width:100%;border:1px solid #b5c2b5;border-radius:6px;padding:.35rem}textarea{display:block;width:100%;box-sizing:border-box;min-height:5rem}audio{max-width:100%}.small{font-size:.87em;color:#4a6058}.story-title{width:95%}nav{display:flex;gap:7px;flex-wrap:wrap}a{color:#26513f}.drop{padding:12px;border:1px dashed #537563}.body{white-space:pre-wrap}progress{width:min(100%,480px)}[hidden]{display:none!important}
 </style>
 <main>
-<h1>聞き取り制作 <small>TEST</small></h1>
+<h1>インタビュー制作 <small>TEST</small></h1>
+<nav id="steps" aria-label="制作工程"></nav>
 <p id="message" role="status"></p>
-<nav><a href="#sources">音源</a><a href="#reviews">確認・修正</a><a href="#book">BOOK</a></nav>
-<section id="sources"><h2>音源登録</h2><label>録音ファイル <input id="upload" type="file" accept="audio/*,.m4a,.mp4" multiple></label>
-<button id="register">音源を登録する</button><div id="files"></div>
-<button id="transcribe">文字起こしを開始</button>
-<form id="draft"><h3>話者照合と原稿生成</h3><p class="small">本人と聞き手が単独で話す区間を秒で指定します。文字起こしを開くと発言区間から探せます。</p>
-<label>本人の基準 <input name="npart" type="number" min="1" size="3" value="1" required aria-label="本人の録音番号"> <input name="nstart" type="number" min="0" step=".01" required aria-label="本人の開始秒"> ～ <input name="nend" type="number" min="0" step=".01" required aria-label="本人の終了秒"></label>
-<label>聞き手の基準 <input name="ipart" type="number" min="1" size="3" value="1" required aria-label="聞き手の録音番号"> <input name="istart" type="number" min="0" step=".01" required aria-label="聞き手の開始秒"> ～ <input name="iend" type="number" min="0" step=".01" required aria-label="聞き手の終了秒"></label>
-<button>原稿を生成する</button></form><div id="transcripts"></div></section>
-<section id="reviews"><h2>確認・修正</h2><p id="review-version"></p><div id="stories"></div><button id="save" disabled>レビューを保存</button><button id="apply" disabled>保存した版をTEST BOOKへ反映</button></section>
-<section id="book"><h2>TEST BOOK</h2><p id="book-status"></p><nav><a href="web-book">TEST Web BOOK</a><a href="family-shelf">TEST 家族の本棚</a></nav><div id="published"></div><button id="export" disabled>取り込み用の本文・肉声を書き出す</button> <button id="proof" disabled>校正PDFを生成</button> <a href="proof.pdf" target="_blank" rel="noreferrer">校正PDFを開く</a> <button id="complete" disabled>TEST BOOKを完成確定</button></section>
+<section data-page="0">
+<h2>音源登録</h2>
+<div class="drop" id="drop"><label>音源ファイルを選択、またはここへドロップ <input id="upload" type="file" accept="audio/*,.m4a,.mp4" multiple></label></div>
+<p id="total"></p><ol id="files"></ol>
+<details><summary>話者識別の基準区間・参考情報（任意）</summary>
+<form id="options">
+<p class="small">本人と聞き手が単独で話す区間をお持ちの場合、登録した音源から各3〜60秒を指定できます。</p>
+<label>本人の基準 <input name="npart" type="number" min="1" placeholder="音源番号" aria-label="本人の録音番号"> <input name="nstart" type="number" min="0" step=".01" placeholder="開始秒" aria-label="本人の開始秒"> ～ <input name="nend" type="number" min="0" step=".01" placeholder="終了秒" aria-label="本人の終了秒"></label>
+<label>聞き手の基準 <input name="ipart" type="number" min="1" placeholder="音源番号" aria-label="聞き手の録音番号"> <input name="istart" type="number" min="0" step=".01" placeholder="開始秒" aria-label="聞き手の開始秒"> ～ <input name="iend" type="number" min="0" step=".01" placeholder="終了秒" aria-label="聞き手の終了秒"></label>
+<label>人名・地名・会社名など<textarea name="notes" maxlength="2000"></textarea></label>
+</form></details>
+<button id="start">原稿生成を開始</button>
+</section>
+<section data-page="1" hidden><h2>生成</h2><ol id="progress"></ol><p class="small">管理画面を閉じても、このMacの処理サービスが起動中は続行します。</p><button id="pause">区間の終わりで一時停止</button><button id="resume">処理を続ける</button><button id="open-review">確認・修正を開く</button></section>
+<section data-page="2" hidden><h2>確認・修正</h2><nav id="review-tabs" aria-label="確認の表示"></nav><div id="content"></div><button id="save">原稿を保存</button><button id="open-apply">反映内容へ進む</button></section>
+<section data-page="3" hidden><h2>BOOKへの反映</h2><p id="book-status"></p><div id="summary"></div><button id="apply">ローカルTEST BOOKへ反映</button><button id="export">取り込み用の本文・肉声を書き出す</button><button id="proof">校正PDFを生成</button><a id="paper" href="proof.pdf" target="_blank" rel="noreferrer">校正PDFを開く</a><button id="complete">ローカルTEST BOOKを完成確定</button>
+<nav><a href="web-book" target="_blank" rel="noreferrer">ローカルTEST Web BOOK</a><a href="family-shelf" target="_blank" rel="noreferrer">ローカルTEST 本棚</a></nav></section>
 </main>
 <script>
 const by=id=>document.getElementById(id);
-const elem=(tag,str)=>{const e=document.createElement(tag);if(str!==undefined)e.textContent=str;return e;};
-let state, timer, changed=false;
-async function post(path, value, headers={}) {
-  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',...headers},
-    body:value instanceof File?value:JSON.stringify(value)});
-  const result=await response.json();if(!response.ok)throw Error(result.error);return result;
+const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
+const button=(label,action,disabled=false)=>{const b=el('button',label);b.type='button';b.onclick=action;b.disabled=disabled;return b;};
+const steps=['音源登録','生成','確認・修正','BOOKに反映'];
+const phases=['文字起こし','話者識別','語りの抽出','テーマ分類・原稿編集','語りの網羅性・話者の確認'];
+const phaseKeys=['transcribe','speaker','extract','edit','coverage','review'];
+let state,page=0,tab=0,dirty=false,busy=false,timer,initialized=false;
+const show=p=>{page=p;render();};
+const duration=d=>Number.isFinite(d)?Math.floor(d/60)+'分'+Math.floor(d%60)+'秒':'長さ未取得';
+async function post(path,body,headers={}){
+ const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:body instanceof File?body:JSON.stringify(body)});
+ const result=await response.json();if(!response.ok)throw Error(result.error);return result;
 }
-async function run(action) {try {await action();await refresh();}catch(e){by('message').textContent=e.message;}}
-function play(target,part,start) {
-  const audio=elem('audio');audio.controls=true;audio.preload='none';audio.src='audio/'+part+'#t='+start;
-  target.replaceChildren(audio);void audio.play().catch(()=>{});
+async function run(action){
+ if(busy)return;busy=true;
+ try{await action();await refresh();}
+ catch(error){by('message').textContent=error.message;}
+ finally{busy=false;}
 }
-async function refresh() {
-  const response=await fetch('state');state=await response.json();
-  by('message').textContent=state.error || (state.running?'処理中です。録音は端末内で処理します。':'');
-  by('files').replaceChildren(...state.sources.map((s,i)=>elem('p',(i+1)+'　'+s.name+'　'+Math.round(s.bytes/1024)+' KB')));
-  by('transcripts').replaceChildren(...state.transcripts.map((p,i)=>{
-    const wrapper=elem('details');wrapper.append(elem('summary','録音'+(i+1)+'の文字起こし'));
-    for(const row of p.segments){const target=elem('span');const line=elem('div');const button=elem('button',row.start+'秒');
-      button.type='button';button.onclick=()=>play(target,row.part,row.start);
-      line.append(button,elem('span',row.text),target);
-      if(state.review){const add=elem('button','確認候補に追加');add.onclick=()=>{
-        state.review.stories.push({id:crypto.randomUUID(),theme:'テーマ確認',title:row.text.slice(0,32),
-          body:row.text,include:false,spans:[{part:row.part,start:row.start,end:row.end}]});
-        changed=true;renderStories();by('reviews').scrollIntoView();};line.append(add);}
-      wrapper.append(line);}
-    return wrapper;
-  }));
-  if(!changed) renderStories();
-  if(state.book){
-    by('book-status').textContent=(state.book.confirmed?'完成済み（ローカルTEST）':'反映済み・校正前')+'　'+state.book.stories.length+'話';
-    by('published').replaceChildren(...state.book.stories.map(row=>{
-      const segment=elem('details');segment.append(elem('summary',row.theme+' ／ '+row.title),elem('p',row.body));return segment;
-    }));
-  }
-  by('export').disabled=!state.book || state.running;
-  by('proof').disabled=!state.book || state.running;
-  by('complete').disabled=!state.book || !state.hasProof || state.book.confirmed || state.running;
-  clearTimeout(timer);if(state.running)timer=setTimeout(refresh,1600);
+function play(target,part,from,to){
+ const audio=el('audio');audio.controls=true;audio.src='audio/'+part+'#t='+from+','+to;
+ target.replaceChildren(audio);void audio.play().catch(()=>{});
 }
-function renderStories() {
-  const review=state.review;
-  if(!review)return;
-  by('review-version').textContent='レビュー版 '+review.revision+' ／ '+review.stories.length+'候補';
-  by('stories').replaceChildren(...review.stories.map((row,index)=>{
-    const card=elem('article'), title=elem('input'), text=elem('textarea'), theme=elem('select'), include=elem('input'), sample=elem('div');
-    title.value=row.title;title.className='story-title';title.setAttribute('aria-label','タイトル '+(index+1));
-    text.value=row.body;text.setAttribute('aria-label','本文 '+(index+1));
-    for(const option of ['テーマ確認',...state.themes])theme.append(elem('option',option));
-    theme.value=row.theme;theme.setAttribute('aria-label','テーマ '+(index+1));
-    include.type='checkbox';include.checked=row.include;
-    for(const [field,key] of [[title,'title'],[text,'body'],[theme,'theme'],[include,'include']]){
-      field.oninput=()=>{row[key]=key==='include'?field.checked:field.value;changed=true;by('apply').disabled=true;};
-    }
-    const label=elem('label','収録する ');label.prepend(include);
-    const clips=elem('details');clips.append(elem('summary','元録音の区間'));
-    for(const clip of row.spans){const clipButton=elem('button',clip.part+'／'+clip.start+'〜'+clip.end+'秒');
-      clipButton.onclick=()=>play(sample,clip.part,clip.start);clips.append(clipButton);}
-    const up=elem('button','上に移動');up.disabled=index===0;up.onclick=()=>{[review.stories[index-1],review.stories[index]]=[review.stories[index],review.stories[index-1]];changed=true;renderStories();};
-    card.append(label,theme,title,text,up,clips,sample);return card;
-  }));
-  by('save').disabled=!!state.running;
-  by('apply').disabled=changed || !!state.running;
+function updateOrder(files){void run(()=>post('arrange',{files:files.map(x=>x.file)}));}
+function register(list){void run(async()=>{for(const file of list)await post('upload',file,{'Content-Type':'application/octet-stream','X-Audio-Name':encodeURIComponent(file.name)});});}
+function start(){
+ const f=new FormData(by('options'));
+ const read=prefix=>Object.fromEntries(['part','start','end'].map(k=>[k,f.get(prefix+k)]));
+ const n=read('n'),i=read('i');
+ const any=[...Object.values(n),...Object.values(i)].some(Boolean);
+ if(any&&[...Object.values(n),...Object.values(i)].some(v=>v==='')){by('message').textContent='基準区間は本人と聞き手を両方入力してください。';return;}
+ const number=r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,Number(v)]));
+ void run(async()=>{await post('generate',{references:any?{narrator:number(n),interviewer:number(i)}:null,notes:f.get('notes')});page=1;});
 }
-by('register').onclick=()=>run(async()=>{for(const f of by('upload').files)await post('upload',f,{'Content-Type':'application/octet-stream','X-Audio-Name':encodeURIComponent(f.name)});});
-by('transcribe').onclick=()=>run(()=>post('transcribe',{}));
-by('draft').onsubmit=e=>{e.preventDefault();const entries=new FormData(e.currentTarget);const ref=p=>Object.fromEntries(['part','start','end'].map(k=>[k,Number(entries.get(p+k))]));void run(()=>post('draft',{references:{narrator:ref('n'),interviewer:ref('i')}}));};
-by('save').onclick=()=>run(async()=>{await post('review',state.review);changed=false;});
+function source(row){
+ const box=el('div');const target=el('span');
+ box.append(el('span',row.text+' '),button('音源 '+row.part+' ／ '+row.start+'〜'+row.end+'秒',()=>play(target,row.part,row.start,row.end)),target);
+ return box;
+}
+function story(item,index){
+ const card=el('article');card.className='story';
+ const body=el('p',item.body);body.className='body';
+ const detail=el('details');detail.append(el('summary','編集・元音源'));
+ const title=el('input');title.value=item.title;title.setAttribute('aria-label','タイトル');
+ const text=el('textarea');text.value=item.body;text.setAttribute('aria-label','本文');
+ const theme=el('select');theme.setAttribute('aria-label','テーマ');
+ for(const t of ['テーマ確認',...state.themes])theme.append(el('option',t));
+ theme.value=item.theme;
+ function change(){item.title=title.value;item.body=text.value;item.theme=theme.value;if(item.theme==='テーマ確認')item.include=false;dirty=true;body.textContent=item.body;by('save').disabled=false;by('open-apply').disabled=true;}
+ for(const f of [title,text,theme])f.oninput=change;
+ const group=state.review.stories.filter(s=>s.theme===item.theme&&s.include===item.include);
+ const at=group.indexOf(item);
+ const swap=offset=>{const other=state.review.stories.indexOf(group[at+offset]);[state.review.stories[index],state.review.stories[other]]=[state.review.stories[other],state.review.stories[index]];dirty=true;render();};
+ const titleLabel=el('label','タイトル');titleLabel.append(title);const themeLabel=el('label','テーマ');themeLabel.append(theme);const textLabel=el('label','本文');textLabel.append(text);
+ detail.append(themeLabel,titleLabel,textLabel,button('話を上へ',()=>swap(-1),at===0),button('話を下へ',()=>swap(1),at===group.length-1),
+   button(item.include?'見送りにする':'BOOK原稿に戻す',()=>{if(!item.include && item.theme==='テーマ確認'){by('message').textContent='テーマを指定してください。';return;}item.include=!item.include;item.reason=item.include?'':'制作レビューで見送り';dirty=true;render();}),
+   ...item.spans.map(span=>source({...span,text:''})));
+ card.append(el('h4',item.title),body,detail);
+ if(!item.include&&item.reason)card.append(el('p',item.reason));
+ return card;
+}
+function review(){
+ const speakers=state.speakers;
+ const unresolved=speakers.filter(r=>r.speaker==='review'&&!state.review.stories.some(s=>s.spans.some(a=>a.part===r.part&&a.start===r.start&&a.end===r.end)));
+ const drafts=state.review.stories;
+ by('review-tabs').replaceChildren(...['BOOK原稿','要確認（'+unresolved.length+'件）','未収録・除外','元の文字起こし'].map((label,i)=>button(label,()=>{tab=i;render();})));
+ const output=[];
+ if(tab===0){
+  for(const theme of state.themes){const entries=drafts.filter(s=>s.include&&s.theme===theme);
+   if(entries.length)output.push(el('h3',theme),...entries.map(item=>story(item,drafts.indexOf(item))));}
+  if(!output.length)output.push(el('p','収録候補がありません。要確認から本人の発言を追加できます。'));
+ }
+ if(tab===1){
+  output.push(...drafts.filter(s=>s.theme==='テーマ確認').map(s=>story(s,drafts.indexOf(s))));
+  for(const row of unresolved){const box=source(row);box.append(button('本人の語りの候補に追加',()=>{drafts.push({id:crypto.randomUUID(),theme:'テーマ確認',title:row.text.slice(0,32),body:row.text,include:false,spans:[{part:row.part,start:row.start,end:row.end}]});dirty=true;render();}));output.push(box);}
+ }
+ if(tab===2){
+  output.push(...drafts.filter(s=>!s.include).map(item=>story(item,drafts.indexOf(item))));
+  for(const row of speakers.filter(r=>r.speaker==='interviewer'))output.push(source({...row,text:'聞き手の判定　'+row.text}));
+ }
+ if(tab===3)for(const recording of state.transcripts){const d=el('details');d.append(el('summary','音源 '+(recording.segments[0]?.part||'')));d.append(...recording.segments.map(source));output.push(d);}
+ by('content').replaceChildren(...output);
+ by('save').disabled=!dirty;
+ by('open-apply').disabled=dirty||!drafts.some(s=>s.include);
+}
+function render(){
+ if(!state)return;
+ document.querySelectorAll('[data-page]').forEach(s=>s.hidden=Number(s.dataset.page)!==page);
+ by('steps').replaceChildren(...steps.map((s,i)=>{const b=button(s,()=>show(i),i===1&&!state.sources.length||i>1&&!state.review||i===3&&dirty);b.setAttribute('aria-pressed',String(i===page));return b;}));
+ if(page===0){
+  const files=state.sources, lock=!!state.running||state.sourcesLocked;
+  by('upload').disabled=lock;
+  by('start').disabled=!files.length||!!state.running||!!state.review;
+  const times=files.map((f,i)=>f.duration??state.transcripts[i]?.duration);
+  by('total').textContent=files.length?'合計録音時間 '+duration(times.reduce((sum,d)=>sum+(d||0),0))+(times.some(d=>!Number.isFinite(d))?'（取得済みのみ）':''):'';
+  by('files').replaceChildren(...files.map((f,i)=>{const item=el('li',f.name+' ／ '+duration(times[i])+' ');const move=offset=>{const copy=[...files];[copy[i],copy[i+offset]]=[copy[i+offset],copy[i]];updateOrder(copy);};item.append(button('上へ',()=>move(-1),lock||i===0),button('下へ',()=>move(1),lock||i===files.length-1),button('削除',()=>updateOrder(files.filter((_,j)=>j!==i)),lock));return item;}));
+ }
+ if(page===1){
+  const current=state.review?phases.length:phaseKeys.indexOf(state.stage?.name);
+  by('progress').replaceChildren(...phases.map((name,i)=>el('li',name+'　'+(i<current?'完了':i===current?(state.running?'処理中':'中断'):'待機中'))));
+  by('pause').hidden=!('pausing' in state);
+  by('pause').disabled=!state.running||state.pausing;
+  by('resume').disabled=!!state.running||!!state.review;
+  by('open-review').disabled=!state.review;
+ }
+ if(page===2&&state.review)review();
+ if(page===3&&state.review){
+  const list=state.review.stories.filter(s=>s.include);
+  by('summary').replaceChildren(el('p','選択済み '+list.length+'話'),...list.map(s=>el('p',s.theme+' ／ '+s.title)));
+  by('book-status').textContent=state.book?(state.book.confirmed?'完成済み（ローカルTEST）':'ローカルTEST反映済み'):'反映前';
+  by('apply').disabled=dirty||!list.length||state.book?.revision===state.review.revision||!!state.book?.confirmed;
+  by('export').disabled=!state.book;
+  by('proof').disabled=!state.book;
+  by('paper').hidden=!state.hasProof;
+  by('complete').disabled=!state.hasProof||!!state.book?.confirmed;
+ }
+}
+async function refresh(){
+ const response=await fetch('state');
+ if(!response.ok)throw Error('処理端末に接続できませんでした。');
+ const data=await response.json();if(dirty&&state)data.review=state.review;
+ state=data;
+ if(!initialized){
+  const form=by('options');
+  form.elements.notes.value=state.options?.notes||'';
+  for(const [role,prefix] of [['narrator','n'],['interviewer','i']])for(const field of ['part','start','end'])
+   form.elements[prefix+field].value=state.options?.references?.[role]?.[field]??'';
+  page=state.review?2:state.running?1:0;initialized=true;
+ }
+ const info=state.stage;
+ by('message').textContent=state.error||(state.pausing?(state.running?'処理中の区間の終わりで一時停止します。':'一時停止中。保存済みの区間から再開できます。'):null)||(info?.name==='transcribe'&&state.running?'文字起こし　音源 '+info.part+' / '+info.count+'　'+duration(info.processedSeconds)+'まで処理':'');
+ render();clearTimeout(timer);if(state.running)timer=setTimeout(()=>void refresh().catch(error=>{by('message').textContent=error.message;}),1800);
+}
+by('upload').onchange=e=>{register(Array.from(e.target.files));e.target.value='';};
+by('drop').ondragover=e=>e.preventDefault();
+by('drop').ondrop=e=>{e.preventDefault();if(!by('upload').disabled)register(Array.from(e.dataTransfer.files));};
+by('start').onclick=start;by('resume').onclick=start;by('pause').onclick=()=>run(()=>post('pause',{}));by('open-review').onclick=()=>show(2);by('open-apply').onclick=()=>show(3);
+by('save').onclick=()=>run(async()=>{await post('review',state.review);dirty=false;});
 by('apply').onclick=()=>run(()=>post('apply',{revision:state.review.revision}));
-by('export').onclick=()=>run(()=>post('export',{revision:state.book.revision}));
-by('proof').onclick=()=>run(()=>post('proof',{revision:state.book.revision}));
-by('complete').onclick=()=>run(()=>post('complete',{revision:state.book.revision}));
-void refresh();
+for(const action of ['export','proof','complete'])by(action).onclick=()=>run(()=>post(action,{revision:state.book.revision}));
+void refresh().catch(error=>{by('message').textContent=error.message;});
 </script>
 </html>

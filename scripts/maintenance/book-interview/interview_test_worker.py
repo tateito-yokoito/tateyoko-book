@@ -40,10 +40,39 @@ def decode(path, *, start=None, end=None):
     return np.frombuffer(result.stdout, dtype="<i2").astype(np.float32) / 32768
 
 
+def get_duration(path):
+    import imageio_ffmpeg
+    result = subprocess.run(
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-nostdin", "-i", str(path)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=12,
+    )
+    match = re.search(r"Duration: (\d+):(\d+):(\d+\.\d+)", result.stderr)
+    if match and "Audio:" in result.stderr:
+        hours, minutes, seconds = map(float, match.groups())
+        return 3600 * hours + 60 * minutes + seconds
+    return None
+
+
+def stage(case, name, **details):
+    write(case / "stage.json", {"name": name, **details})
+
+
+class PauseRequested(Exception):
+    pass
+
+
+def check_pause(case):
+    if (case / "pause-request").exists():
+        stage(case, "paused")
+        raise PauseRequested()
+
+
 def transcript(case, models):
     import mlx_whisper
 
     batch = json.loads((case / "sources.json").read_text())
+    options_path = case / "options.json"
+    options = json.loads(options_path.read_text()) if options_path.exists() else {}
     for idx, source in enumerate(batch, 1):
         path = case / f"transcript-{idx}.json"
         if path.exists():
@@ -53,6 +82,7 @@ def transcript(case, models):
         rows = []
         chunk_samples = 240 * 16000
         for offset in range(0, len(wave), chunk_samples):
+            check_pause(case)
             checkpoint = case / f"transcript-{idx}-at-{offset}.json"
             if checkpoint.exists():
                 saved = json.loads(checkpoint.read_text())
@@ -62,9 +92,12 @@ def transcript(case, models):
             else:
                 lead = max(0, offset - 32000)
                 tail = min(len(wave), offset + chunk_samples + 32000)
+                stage(case, "transcribe", part=idx, count=len(batch),
+                      processedSeconds=offset // 16000, duration=len(wave) // 16000)
                 output = mlx_whisper.transcribe(
                     wave[lead:tail], path_or_hf_repo=str(models / "whisper"), language="ja",
                     condition_on_previous_text=False, verbose=None,
+                    initial_prompt=options.get("notes", "")[:500] or None,
                 )
                 chunk_rows = []
                 for row in output["segments"]:
@@ -106,17 +139,19 @@ def group(case, models, references):
         norm = np.linalg.norm(vector)
         return vector / norm if norm else None
 
+    stage(case, "speaker")
     vectors = {}
-    for name, ref in references.items():
+    for name, ref in (references or {}).items():
         wave = decode(case / batch[ref["part"] - 1]["file"], start=ref["start"], end=ref["end"])
         vector = embedding(wave, 0, len(wave) / 16000)
         if vector is not None:
             vectors[name] = vector
-    if set(vectors) != {"narrator", "interviewer"}:
+    if references and set(vectors) != {"narrator", "interviewer"}:
         raise ValueError("本人と聞き手の基準音声が必要です")
 
     rows, stories = [], []
     for part, source in enumerate(batch, 1):
+        check_pause(case)
         data = json.loads((case / f"transcript-{part}.json").read_text())
         wave = decode(case / source["file"], end=data["duration"])
         if data["source"] != source["sha256"]:
@@ -124,7 +159,7 @@ def group(case, models, references):
         for row in data["segments"]:
             marks = []
             begin, end = row["start"], row["end"]
-            for offset in np.linspace(begin, max(begin, end - 3), 3):
+            for offset in (np.linspace(begin, max(begin, end - 3), 3) if vectors else []):
                 vector = embedding(wave, offset, min(offset + 3, end))
                 if vector is None:
                     continue
@@ -137,6 +172,7 @@ def group(case, models, references):
 
     # An extractive baseline leaves source wording intact for the first review.
     # Contiguous passages retain context. The operator can regroup and edit them.
+    stage(case, "extract")
     collections = []
     for row in rows:
         if row["speaker"] != "narrator":
@@ -148,6 +184,7 @@ def group(case, models, references):
             collections[-1].append(row)
         else:
             collections.append([row])
+    stage(case, "edit")
     for i, passage in enumerate(collections, 1):
         body = "".join(r["text"] for r in passage)
         theme = max(THEMES, key=lambda t: sum(body.count(word) for word in t[2].split()))
@@ -155,19 +192,32 @@ def group(case, models, references):
             theme = ("unassigned", "テーマ確認", "")
         title = re.split(r"[。！？\n]", body, maxsplit=1)[0][:32]
         stories.append({"id": str(i), "theme": theme[1], "title": title,
-                        "body": body, "include": False,
+                        "body": body, "include": theme[0] != "unassigned",
                         "spans": [{key: row[key] for key in ("part", "start", "end")} for row in passage]})
+    stage(case, "coverage")
     write(case / "speaker-review.json", rows)
     write(case / "first-draft.json", stories)
     write(case / "review.json", {"revision": 0, "stories": stories})
+    stage(case, "review", referencesUsed=bool(references))
 
 
-if __name__ == "__main__":
+def main():
     action, directory, model_dir, *rest = sys.argv[1:]
     case, models = Path(directory), Path(model_dir)
     if action == "transcribe":
         transcript(case, models)
     elif action == "draft":
-        group(case, models, json.loads(rest[0]))
+        group(case, models, json.loads(rest[0]) if rest else None)
+    elif action == "generate":
+        options = json.loads((case / "options.json").read_text())
+        transcript(case, models)
+        group(case, models, options.get("references"))
     else:
         raise ValueError("Unknown TEST worker action")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except PauseRequested:
+        pass
