@@ -313,6 +313,10 @@
  .fp-app.is-tree>.ft-page>.ft-graph{flex:1;min-height:0;width:100%;height:auto;margin-block:0}
  .ft-graph:focus-visible{outline:2px solid #507a2b;outline-offset:-2px}
 }
+@media screen and (min-width:900px){
+ .fp-app.is-tree{max-width:1200px;margin-inline:auto}
+ .fp-app.is-tree>.ft-page>.ft-graph{max-width:none}
+}
 @media print{
  body:has(.ft-print-sheet) :is(#root,.fp-app.is-tree){min-height:0!important;height:0!important;padding:0!important;margin:0!important}
  .fp-app.is-tree>:not(.ft-page),.ft-page:has(.ft-print-sheet)>:not(.ft-print-sheet){display:none!important}
