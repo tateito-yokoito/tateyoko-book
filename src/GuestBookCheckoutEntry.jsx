@@ -39,5 +39,8 @@ export default function GuestBookCheckoutEntry() {
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} className="transfer-preview-primary">選んだBOOKの申込みへ</button>
     </form>
+    {import.meta.env.VITE_HP_GUEST_CHECKOUT === 'true' && <p>
+      <a href="/?app=1&entry=purchase">ギフト・聞き取り制作サポート付きの購入へ</a>
+    </p>}
   </div></main>;
 }

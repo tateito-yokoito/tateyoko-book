@@ -1,4 +1,4 @@
-import { individualPurchaseEndpoint, isIndividualInterviewQuote } from './lib/individualPurchaseEndpoint.js';
+import { individualPurchaseEndpoint, isGuestBookOffer, isIndividualInterviewQuote } from './lib/individualPurchaseEndpoint.js';
 import { bookReturnClause, bookRefundPolicy } from './lib/bookReturnPolicy.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, CreditCard, Landmark } from 'lucide-react';
@@ -162,8 +162,10 @@ export default function BankTransferApplicationPreview({ transactional = false }
   const [expiredAt, setExpiredAt] = useState(null);
   const [rules, setRules] = useState({ documents, consents, dataNotice:previewDataNotice });
   const capability = useRef(transactional ? new URLSearchParams(window.location.hash.slice(1)) : null);
-  const canUseBookHandoff = transactional && test
-    && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
+  const liveBankHandoff = !test && import.meta.env.VITE_INDIVIDUAL_BANK_ACTIVATION === 'true';
+  const liveGuestCheckout = !test && import.meta.env.VITE_HP_GUEST_CHECKOUT === 'true';
+  const canUseBookHandoff = transactional && (liveBankHandoff || liveGuestCheckout ||
+    test && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co');
   const heading = useRef(null);
   const payment = paymentOptions.find(option => option.key === paymentKey);
 
@@ -211,7 +213,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
           if (result.receipt) showReceipt(result.receipt);
           else {
             setOffer(result.offer);
-            if (result.offer?.source === 'hp_guest_checkout_test') setPaymentKey('card');
+            if (isGuestBookOffer(result.offer)) setPaymentKey('card');
             setRules(result);
             setExpiredAt(result.validUntil);
           }
@@ -318,7 +320,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
     go('application');
   }
 
-  const hpCheckout = canUseBookHandoff && offer?.source === 'hp_guest_checkout_test';
+  const hpCheckout = canUseBookHandoff && isGuestBookOffer(offer);
   const title = { application:'お申込み内容', bank_receipt:application?.paidAt ? 'お支払いを確認しました' : 'お申込みを受け付けました',
     card_checkout:'クレジットカード決済', card_pending:'お申込みを受け付けました', card_paid:'お支払いを確認しました' }[step];
 
@@ -384,7 +386,8 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · {application?.paidAt ? '入金済み' : '入金待ち'}</p>
           <ConfirmationEmailNotice application={application} transactional={transactional}/>
           {transactional && <p>当社が申込みを承諾する旨のメールがお客様に届いた時点で、契約が成立します。</p>}
-          {application.paidAt ? canUseBookHandoff && isIndividualInterviewQuote(offer) ? (
+          {application.paidAt ? canUseBookHandoff && (test || liveBankHandoff) && isIndividualInterviewQuote(offer)
+            && (!liveBankHandoff || application.paymentTerms?.purchaseConditions?.version === 'book-2026-12-r1') ? (
             <IndividualBookHandoff receiptToken={capability.current.get('receipt')} applicant={application.applicant}/>
           ) : <p>制作の進め方を別途ご案内します。</p> : <>
             <p>お支払いは銀行振込です。入金を確認後、制作の進め方をご案内します。</p>

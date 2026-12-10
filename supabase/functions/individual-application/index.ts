@@ -19,6 +19,7 @@ const customerMailFormat = "branded-v2";
 const projectUrl = Deno.env.get("SUPABASE_URL");
 const live = projectUrl === liveProject;
 const app = live ? liveApp : testApp;
+const liveRelease = live && Deno.env.get("INDIVIDUAL_APPLICATION_RELEASE_ENABLED") === "true";
 const accepting = !live || Deno.env.get("INDIVIDUAL_APPLICATION_ACCEPTING") === "true";
 const liveMailKey = Deno.env.get("INDIVIDUAL_APPLICATION_LIVE_MAIL_KEY") || Deno.env.get("RESEND_API_KEY");
 const liveMailFrom = Deno.env.get("INDIVIDUAL_APPLICATION_LIVE_MAIL_FROM")
@@ -86,6 +87,7 @@ function isReceivedDate(value: unknown, row: Row, latestDate: string) {
 
 const supportProductCode = "interview_support_v1";
 const supportLabel = "聞き取り・制作サポート（交通費込み）";
+const isSupportLabel = (label: string) => label.includes("聞き取り") && label.includes("サポート");
 
 function issueSnapshot(deliveryCheck: boolean) {
   if (!live) {
@@ -105,7 +107,20 @@ function issueSnapshot(deliveryCheck: boolean) {
     !revision || !bank || !["name", "branch", "account", "holder"].every(key => typeof bank[key] === "string" && bank[key].trim()) ||
     !liveMailKey?.trim() || !["NOTICE_ADDRESS", "NOTICE_PHONE"].every(key =>
       Deno.env.get(`INDIVIDUAL_APPLICATION_${key}`)?.trim())) throw new Error("Incomplete individual application configuration");
-  return { offer: {...sampleOffer, revision}, documents: documents.map(document => ({
+  const offer = JSON.parse(Deno.env.get("INDIVIDUAL_APPLICATION_OFFER_JSON") || "null");
+  if (!offer || !Array.isArray(offer.items) || offer.items.length === 0
+    || offer.items.some((item: Row) => !item || typeof item.label !== "string" || !item.label.trim()
+      || !Number.isSafeInteger(item.amount) || item.amount < 1 || "stripeSupportPrice" in item)
+    || offer.items.reduce((sum: number, item: Row) => sum + item.amount, 0) !== offer.total
+    || !Number.isSafeInteger(offer.total)
+    || !offer.service || typeof offer.service.summary !== "string" || typeof offer.service.delivery !== "string") {
+    throw new Error("Incomplete live quote configuration");
+  }
+  const support = offer.items.filter((item: Row) => isSupportLabel(item.label));
+  if (support.length > 1 || support.some((item: Row) => item.amount !== prices.interviewSupport)) {
+    throw new Error("Invalid live interview support price");
+  }
+  return { offer: { ...offer, revision }, documents: documents.map(document => ({
     ...document, enactedDate: document.enactedDate || effectiveOn, effectiveDate: effectiveOn,
   })), consents, paymentTerms, dataNotice, bank, customerMailFormat };
 }
@@ -341,6 +356,9 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       return json({ error: "申込期限をご確認ください。" }, 400);
     }
     const candidate = origin !== app;
+    if (live && Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") !== purchaseConditions.version) {
+      return json({ error: "新しい申込みのご案内を準備しています。" }, 503);
+    }
     const snapshot = issueSnapshot(!candidate && body.deliveryCheck === true);
     if (candidate) {
       const extras = [
@@ -358,7 +376,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     }
     const versioned = (!live && candidate && body.versionedConditionsTest === true)
       || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
-    if (versioned) {
+    if (versioned && snapshot.offer.items.some((item: Row) => isSupportLabel(item.label))) {
       const { data: product, error } = await admin.from("commerce_products")
         .select("amount_jpy,currency,tax_included,is_active,stripe_price_id,stripe_product_id,stripe_mode")
         .eq("product_code", supportProductCode).single();
@@ -367,7 +385,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
         || !product.stripe_price_id || !product.stripe_product_id) {
         return json({ error: "聞き取り制作サポートの価格を確認できませんでした。" }, 503);
       }
-      snapshot.offer = { ...snapshot.offer, items: snapshot.offer.items.map(item => item.label === supportLabel
+      snapshot.offer = { ...snapshot.offer, items: snapshot.offer.items.map((item: Row) => isSupportLabel(item.label)
         ? { ...item, stripeSupportPrice: { id: product.stripe_price_id, product: product.stripe_product_id } } : item) };
     }
     const token = newToken();
@@ -393,7 +411,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       ({ row } = await refreshCardPayment(admin, row, Deno.env.get("STRIPE_SECRET_KEY") || ""));
     }
     let interview = null;
-    if (origin !== app && row.paid_at && row.payment_method === "bank") {
+    if ((origin !== app || liveRelease) && row.paid_at && row.payment_method === "bank") {
       const { data: order, error } = await admin.from("commerce_orders")
         .select("id,consultation_id_v2")
         .eq("status", "paid")
@@ -497,7 +515,8 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
 }
 
 export async function handleIndividualApplication(request: Request, checkoutReturnOrigin = app) {
-  if (projectUrl !== testProject) return new Response(null, { status: 404 });
+  if (projectUrl !== testProject && !liveRelease) return new Response(null, { status: 404 });
+  if (live && checkoutReturnOrigin !== liveApp) return new Response(null, { status: 404 });
   if (request.method === "OPTIONS") return new Response(null, { headers });
   if (request.method !== "POST") return json({ error: "POST required" }, 405);
   const url = projectUrl;
@@ -560,6 +579,10 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
         (row.snapshot.dataNotice && body.dataNoticeVersion !== row.snapshot.dataNotice.version) ||
         (refundPolicy?.requireVersionOnSubmit && body.refundPolicyVersion !== refundPolicy.version)) {
         return json({ error: "ご案内が更新されました。申込画面を読み直し、同意事項をご確認ください。" }, 409);
+      }
+      const guestBook = ["hp_guest_checkout", "hp_guest_checkout_test"].includes(row.snapshot.source);
+      if (guestBook && body.paymentKey !== "card") {
+        return json({ error: "このお申し込みはカードでお支払いください。" }, 400);
       }
       const applicant = parseApplicant(body.contact);
       if (!applicant || !["bank", "card"].includes(body.paymentKey) ||

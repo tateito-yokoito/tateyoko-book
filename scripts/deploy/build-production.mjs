@@ -23,6 +23,10 @@ const legalPublishOn=process.env.RELEASE_LEGAL_PUBLISH_ON;
 const newSales=process.env.RELEASE_ENABLE_VERSIONED_BOOK_SALES==='true';
 if(newSales)assert.ok(legalPublishOn,'New BOOK sales require published legal pages');
 const individualApplicationEnabled=process.env.RELEASE_INDIVIDUAL_APPLICATION_ENABLED==='true';
+const individualActivation=process.env.RELEASE_ENABLE_INDIVIDUAL_BANK_ACTIVATION==='true';
+const guestCheckout=process.env.RELEASE_ENABLE_HP_GUEST_CHECKOUT==='true';
+if(individualActivation || guestCheckout)assert.ok(individualApplicationEnabled && newSales,
+ 'Bank activation requires the application and the new purchase conditions');
 if(individualApplicationEnabled)assert.ok(legalPublishOn,'The individual application requires published legal pages');
 const cli=process.env.QA_SUPABASE_CLI;
 const raw=cli?execFileSync(cli,['projects','api-keys','--project-ref',ref,'--output','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}):null;
@@ -35,6 +39,8 @@ Object.assign(process.env,{
  VITE_LEGAL_PAGES_PUBLISHED:String(Boolean(legalPublishOn)),
  VITE_VERSIONED_BOOK_SALES:String(newSales),
  VITE_INDIVIDUAL_APPLICATION_ENABLED:String(individualApplicationEnabled),
+ VITE_INDIVIDUAL_BANK_ACTIVATION:String(individualActivation),
+ VITE_HP_GUEST_CHECKOUT:String(guestCheckout),
  VITE_BOOK_VERSIONED_REFUNDS_ENABLED:String(process.env.RELEASE_ENABLE_BOOK_VERSIONED_REFUNDS==='true'),
  VITE_EXPERIENCE_V2_TEST_ONLY:'false',VITE_EXPERIENCE_V2_ENABLED:'true',VITE_TRIAL_CONVERSION_ENABLED:'true',
  VITE_COMMERCE_V2_ENABLED:'true',VITE_GUEST_TRIAL_ENABLED:'true',

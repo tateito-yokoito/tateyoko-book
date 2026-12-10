@@ -41,7 +41,8 @@ const guestTrialEnabled = import.meta.env.VITE_GUEST_TRIAL_ENABLED === 'true';
 const GuestTrialFlow = guestTrialEnabled ? React.lazy(() => import('./GuestTrialFlow.jsx')) : null;
 const hpCheckoutTestEnabled = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
-const GuestBookCheckoutEntry = hpCheckoutTestEnabled
+const hpCheckoutLiveEnabled = import.meta.env.VITE_HP_GUEST_CHECKOUT === 'true';
+const GuestBookCheckoutEntry = hpCheckoutTestEnabled || hpCheckoutLiveEnabled
   ? React.lazy(() => import('./GuestBookCheckoutEntry.jsx')) : null;
 const IndividualApplication = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' || import.meta.env.VITE_INDIVIDUAL_APPLICATION_ENABLED === 'true'
   ? React.lazy(() => import('./BankTransferApplicationPreview.jsx')) : null;
@@ -147,7 +148,8 @@ function RootScreen() {
   const interviewProject = params.get('interview_addon_project');
   if (interviewAddonHref(interviewProject)) return <BookInterviewAddon client={adminSupabaseClient}
     projectId={interviewProject} sessionId={params.get('session_id')}/>;
-  if (GuestBookCheckoutEntry && params.get('hp_checkout_test') === '1') {
+  if (GuestBookCheckoutEntry && ((hpCheckoutTestEnabled && params.get('hp_checkout_test') === '1')
+    || (hpCheckoutLiveEnabled && params.get('hp_checkout') === '1'))) {
     return <React.Suspense fallback={<p>画面を準備しています…</p>}><GuestBookCheckoutEntry /></React.Suspense>;
   }
   if (IndividualApplication && params.has('individual_application')) {

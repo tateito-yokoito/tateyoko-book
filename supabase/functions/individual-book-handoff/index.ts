@@ -2,17 +2,22 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 import documents from "../../../legal/documents.json" with { type: "json" };
 
+import { commerceMode, requireCheckoutEnabled } from "../_shared/experience-commerce.ts";
 import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
 import { individualPurchaseAgreement, versionedPurchaseDocuments } from "../_shared/versioned-purchase-documents.js";
 
 const testProject = "https://zpswxefgfabzvxdbtyvq.supabase.co";
 const testApp = "https://tateyoko-book-test.vercel.app";
+const liveProject = "https://wquxjeqkumossjxehdop.supabase.co";
+const liveApp = "https://www.tateito-yokoito.jp";
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const capability = /^(?:[0-9a-f]{64}|mail-[0-9a-f-]{36}-[0-9a-f]{64})$/;
 
 Deno.serve(async (request) => {
+  const url = Deno.env.get("SUPABASE_URL");
+  const live = url === liveProject && Deno.env.get("INDIVIDUAL_APPLICATION_RELEASE_ENABLED") === "true";
   const headers = {
-    "Access-Control-Allow-Origin": testApp,
+    "Access-Control-Allow-Origin": live ? liveApp : testApp,
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Content-Type": "application/json",
@@ -21,15 +26,27 @@ Deno.serve(async (request) => {
   };
   const reply = (body: Record<string, unknown>, status = 200) =>
     new Response(JSON.stringify(body), { status, headers });
-  const url = Deno.env.get("SUPABASE_URL");
   const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (url !== testProject || !secret) return reply({ error: "制作の準備中です。" }, 503);
+  if ((!live && url !== testProject) || !url || !secret) return reply({ error: "制作の準備中です。" }, 503);
   if (request.method === "OPTIONS") return new Response(null, { headers });
   if (request.method !== "POST") return reply({ error: "POST required" }, 405);
   const body = await request.json().catch(() => null);
   const client = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
   if (body?.action === "issue_hp_offer") {
-    if (request.headers.get("origin") !== testApp) return reply({ error: "TEST画面からお試しください。" }, 403);
+    if (request.headers.get("origin") !== (live ? liveApp : testApp)) {
+      return reply({ error: "サービスの購入画面からお試しください。" }, 403);
+    }
+    if (live) {
+      try {
+        requireCheckoutEnabled();
+        if (Deno.env.get("HP_GUEST_CHECKOUT_ENABLED") !== "true"
+          || Deno.env.get("INDIVIDUAL_APPLICATION_ACCEPTING") !== "true"
+          || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") !== purchaseConditions.version)
+          throw new Error("Guest checkout disabled");
+      } catch {
+        return reply({ error: "新しいお申し込みの受付を停止しています。" }, 503);
+      }
+    }
     const encoder = new TextEncoder();
     const hex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
     const offerToken = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -38,15 +55,15 @@ Deno.serve(async (request) => {
       { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const remoteAddress = request.headers.get("cf-connecting-ip") || "unknown";
     const fingerprint = hex(new Uint8Array(await crypto.subtle.sign("HMAC", hashKey, encoder.encode(remoteAddress))));
-    const versioned = body.versionedConditionsTest === true
+    const versioned = live || body.versionedConditionsTest === true
       || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
     const shownDocuments = versioned ? versionedPurchaseDocuments(documents) : documents;
     const notice = shownDocuments.find(document => document.key === "privacy")?.applicationDataNotice;
-    const { error } = await client.rpc(versioned ? "issue_versioned_test_hp_book_offer" : "issue_test_hp_book_offer", {
+    const { error } = await client.rpc(versioned ? "issue_hp_book_offer" : "issue_test_hp_book_offer", {
       input_offer_hash: tokenHash,
       input_fingerprint: fingerprint,
       input_edition: body.edition,
-      ...(versioned ? { input_conditions: purchaseConditions } : {}),
+      ...(versioned ? { input_conditions: purchaseConditions, input_mode: commerceMode() } : {}),
       input_documents: shownDocuments,
       input_data_notice: versioned && notice ? { ...notice, agreement: individualPurchaseAgreement } : notice,
     });
@@ -75,12 +92,19 @@ Deno.serve(async (request) => {
     if (!receipt?.paidAt || !uuid.test(receipt.id ?? ""))
       return reply({ error: "入金確認後に制作へ進めます。" }, 409);
 
-    const hpCheckout = receipt.offer?.source === "hp_guest_checkout_test";
+    const hpCheckout = receipt.offer?.source === (live ? "hp_guest_checkout" : "hp_guest_checkout_test");
+    const newConditions = receipt.paymentTerms?.purchaseConditions?.version === purchaseConditions.version;
+    if (live && (!newConditions || (!hpCheckout && receipt.paymentKey !== "bank"))) {
+      return reply({ error: "この申込みの制作方法は運営にご確認ください。" }, 409);
+    }
+    const versionedHp = hpCheckout && newConditions;
     const { data, error } = await client.rpc(
-      hpCheckout ? "connect_test_hp_book" : "connect_individual_interview_book", {
+      hpCheckout ? (versionedHp ? "connect_hp_book" : "connect_test_hp_book")
+        : "connect_individual_interview_book", {
         input_application_id: receipt.id,
         input_actor: auth.user.id,
         input_project_id: body.projectId,
+        ...(versionedHp ? { input_mode: commerceMode() } : {}),
         ...(!hpCheckout ? {
           input_availability: typeof body.availability === "string" ? body.availability.trim() : "",
         } : {}),

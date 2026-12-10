@@ -187,8 +187,11 @@ function ApplicationDetail({ id, request, client, onBack }) {
   }
 
   const isBank = receipt?.paymentKey === 'bank';
-  const canApproveInterview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
-    && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co'
+  const testBankHandoff = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+    && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
+  const liveBankHandoff = import.meta.env.VITE_INDIVIDUAL_BANK_ACTIVATION === 'true'
+    && receipt?.paymentTerms?.purchaseConditions?.version === 'book-2026-12-r1';
+  const canApproveInterview = (testBankHandoff || liveBankHandoff)
     && receipt?.paidAt && isBank && isIndividualInterviewQuote(receipt.offer);
   const minDate = receipt ? today.format(new Date(receipt.acceptedAt)) : '';
   const latestDate = receipt?.paidAt ? today.format(new Date(receipt.paidAt)) : today.format(new Date());
