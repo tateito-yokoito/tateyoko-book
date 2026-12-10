@@ -1,0 +1,12 @@
+{"checkedAt":"2026-12-10T10:49:21.329Z","environment":"production-public-get","recordedDeployment":"dpl_4EDkDLHYY145E3GxhcaXf5FHcgbh","recordedSource":"83dbf4d46ed8aae3e6bf2f7af22f0293b9af1989"}
+{"status":"pass","name":"/","observed":"HTTP 200"}
+{"status":"pass","name":"/app","observed":"HTTP 200"}
+{"status":"pass","name":"/?app=1&entry=purchase","observed":"HTTP 200"}
+{"status":"pass","name":"/support-consultation/","observed":"HTTP 200"}
+{"status":"pass","name":"assets/app-BmYUdyFA.js","observed":"1bf4efcf3a1e317fdec8671d0a1b29b8a4d3440814a786614048cbc0723ea422"}
+{"status":"pass","name":"assets/FamilyPlaceApp-ML7n-nSJ.js","observed":"7b665ed6ec3425cda368b30d3a87bcae78816f3c5773ce99ca9944bb9c0a3602"}
+{"status":"pass","name":"assets/FamilyProductionEntry-CAWtRz57.js","observed":"c5a2d9ac66c4aee35c683847ad5aa14e4d596553ba6978920a91528ea0bf3596"}
+{"status":"pass","name":"/legal/terms/","observed":"book-2026-12-r1"}
+{"status":"pass","name":"/legal/privacy/","observed":"book-2026-12-r1"}
+{"status":"pass","name":"/legal/commerce/","observed":"book-2026-12-r1"}
+{"status":"pass","name":"/legal/refunds/","observed":"book-2026-12-r1"}
