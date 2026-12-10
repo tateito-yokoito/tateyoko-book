@@ -42,3 +42,7 @@ Cloud Runの復旧先は `tateyoko-book-renderer-prod-00007-28l`。新リビジ�
 個別WEB申込みの発行には、サーバーの `INDIVIDUAL_APPLICATION_OFFER_JSON` に承認済みの新規見積テンプレートを設定する。発行済みの控えは保存済みの条件を使う。以前の配備で使っていた受付・振込先・通知の設定と署名用の設定は引き継ぐ。候補は `INDIVIDUAL_APPLICATION_RELEASE_ENABLED` と `BOOK_PURCHASE_CONDITIONS_VERSION=book-2026-12-r1` で有効になる。HPの新規受付に限り `HP_GUEST_CHECKOUT_ENABLED` を使う。照合中は新規受付を停止し、受領済み申込みの控え・決済確認・制作開始に必要な処理を稼働させる。
 
 フロントエンドはレビュー済みの候補から `RELEASE_INDIVIDUAL_APPLICATION_ENABLED=true`、`RELEASE_ENABLE_INDIVIDUAL_BANK_ACTIVATION=true`、`RELEASE_ENABLE_HP_GUEST_CHECKOUT=true`、`RELEASE_ENABLE_VERSIONED_BOOK_SALES=true` を指定して生成する。公開文書の適用日と個別申込みの適用日を日本時間で揃える。
+
+切替時に、コード外の表示名も揃える。Supabase AuthのSMTP送信者名は「たて糸♾️よこ糸」（TESTは末尾に「 TEST」）、Stripeの購入画面に出る事業者の表示名はサービス名の部分を「たて糸♾️よこ糸」にする。法定の法人名、メールアドレス、カード利用明細の表記は各設定で区別する。配信前にTESTの認証メールとStripe Checkoutで表示を確認する。
+
+TESTでは、聞き取り制作サポート30,000円込みのプレミアム個別申込み95,000円のカード決済を確認した。別の架空注文では35,000円の代理制作ギフトをStripeサンドボックスで購入し、承諾前の制作開始拒否、承諾後の開始と期限設定、管理画面からの全額返金を確認した。Stripeの返金Webhookが同じ返金に紐づき、契約の返金日時とBOOKの制作権利が更新された。対象家系図の容量は購入による加算が外れ、5GBから1GBに戻った。
