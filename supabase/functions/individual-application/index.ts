@@ -360,10 +360,10 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       return json({ error: "新しい申込みのご案内を準備しています。" }, 503);
     }
     const snapshot = issueSnapshot(!candidate && body.deliveryCheck === true);
-    if (candidate) {
+    if (candidate || liveRelease) {
       const extras = [
-        { productCode: "standard_extra_v2", label: "スタンダード追加冊子", quantity: body.standardExtraCount, unit: prices.standardExtra },
-        { productCode: "premium_extra_v2", label: "プレミアム追加冊子", quantity: body.premiumExtraCount, unit: prices.premiumExtra },
+        { productCode: "standard_extra_v2", label: "スタンダード追加冊子", quantity: body.standardExtraCount ?? 0, unit: prices.standardExtra },
+        { productCode: "premium_extra_v2", label: "プレミアム追加冊子", quantity: body.premiumExtraCount ?? 0, unit: prices.premiumExtra },
       ];
       if (extras.some(extra => !Number.isInteger(extra.quantity) || extra.quantity < 0 || extra.quantity > 30)) {
         return json({ error: "追加冊子の冊数は0〜30冊でご入力ください。" }, 400);

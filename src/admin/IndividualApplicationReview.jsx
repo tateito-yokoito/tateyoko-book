@@ -16,7 +16,10 @@ const candidate = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   && import.meta.env.VITE_TEST_PURCHASE_RELAY === 'true'
   && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
 
-function CandidateQuote({ request }) {
+const liveQuotes = import.meta.env.VITE_INDIVIDUAL_APPLICATION_ENABLED === 'true'
+  && import.meta.env.VITE_VERSIONED_BOOK_SALES === 'true';
+
+function IndividualQuote({ request }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,9 +46,9 @@ function CandidateQuote({ request }) {
   }
 
   return <details className={card}>
-    <summary className="cursor-pointer font-medium">TEST用の個別申込みリンクを作る</summary>
+    <summary className="cursor-pointer font-medium">{candidate ? 'TEST用の個別申込みリンクを作る' : '個別申込みリンクを作る'}</summary>
     <form className="mt-3 space-y-3" onSubmit={issue}>
-      <p className="text-sm">プレミアムBOOKと聞き取り制作サポート</p>
+      {candidate && <p className="text-sm">プレミアムBOOKと聞き取り制作サポート</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-sm">スタンダード追加冊子
           <input className={input} name="standardExtraCount" type="number" min="0" max="30" defaultValue="0" required />
@@ -59,7 +62,7 @@ function CandidateQuote({ request }) {
       </div>
       <button className={primary} type="submit" disabled={busy}>リンクを作る</button>
       {error && <p role="alert">{error}</p>}
-      {url && <label className="block text-sm">TEST申込みリンク<input className={input} value={url} readOnly /></label>}
+      {url && <label className="block text-sm">{candidate ? 'TEST申込みリンク' : '申込みリンク'}<input className={input} value={url} readOnly /></label>}
     </form>
   </details>;
 }
@@ -336,7 +339,7 @@ export default function IndividualApplicationReview({ client }) {
   if (id) return <ApplicationDetail key={id} id={id} request={request} client={client} onBack={()=>setId(null)}/>;
   function goPage(next) { setResult(null); setPage(next); }
   return <div className="space-y-3">
-    {candidate && <CandidateQuote request={request} />}
+    {(candidate || liveQuotes) && <IndividualQuote request={request} />}
     <button type="button" className={button} onClick={()=>setReload(current=>current+1)}>再読み込み</button>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {!result && !error ? <p role="status" className="text-sm text-slate-500">申込みを読み込んでいます…</p> : null}
