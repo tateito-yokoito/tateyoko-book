@@ -18,7 +18,11 @@ if (verifyLive) {
   ], { encoding: 'utf8' }));
   const live = deployment(host);
   assert.equal(live.target, 'production', 'The public site must resolve to a production deployment');
-  if (live.id !== record.vercelDeploymentId && process.env.RELEASE_RECOVERY_DEPLOYMENT === live.id) {
+  const metadata = live.meta || {};
+  const liveSource = metadata.releaseGitSha || live.gitSource?.sha ||
+    metadata.githubCommitSha || metadata.gitCommitSha;
+  const recoveryRequested = process.env.RELEASE_RECOVERY_DEPLOYMENT === live.id;
+  if (recoveryRequested && (live.id !== record.vercelDeploymentId || !liveSource)) {
     recovery = JSON.parse(readFileSync(new URL('./production-recovery.json', import.meta.url), 'utf8'));
     assert.equal(live.id, recovery.previousDeploymentId, 'The public deployment changed after recovery verification');
     assert.equal(live.projectId, 'prj_WZM2OzVMdtm4x6VbwWLeISqMzjM4', 'Unexpected production project');
@@ -34,7 +38,16 @@ if (verifyLive) {
     for (const file of git('diff', '--name-only', recovery.verifiedCandidate, candidate).split('\n').filter(Boolean)) {
       assert.ok(allowed.has(file), `Revalidate application changes after TEST: ${file}`);
     }
-    for (const [asset, expected] of Object.entries(recovery.liveAssets)) {
+    const liveAssets = Object.entries(recovery.liveAssets);
+    assert.ok(liveAssets.length, 'Recovery requires measured live assets');
+    if (live.id === record.vercelDeploymentId) {
+      for (const key of ['entryJs', 'familyJs', 'bookProductionJs', 'familyTreePcWidthCss']) {
+        const asset = record[key + 'Asset'];
+        if (asset) assert.equal(recovery.liveAssets[asset], record[key + 'Sha256'],
+          'The recovery record must cover the recorded live asset ' + asset);
+      }
+    }
+    for (const [asset, expected] of liveAssets) {
       const url = new URL(asset, record.site);
       assert.equal(url.hostname, host, 'Inconsistent live asset host');
       const reply = await fetch(url, {redirect:'error',cache:'no-store'});
@@ -45,9 +58,6 @@ if (verifyLive) {
   } else {
     assert.equal(live.id, record.vercelDeploymentId,
       'The live deployment differs from the source record. Recover and verify its source before building.');
-    const metadata = live.meta || {};
-    const liveSource = metadata.releaseGitSha || live.gitSource?.sha ||
-      metadata.githubCommitSha || metadata.gitCommitSha;
     assert.equal(liveSource, record.sourceCommit, 'The live deployment does not identify the recorded commit');
     assert.ok(!['1', 'true'].includes(String(metadata.gitDirty)),
       'The live deployment used uncommitted source. Recover and verify those changes before building.');
