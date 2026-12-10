@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -135,6 +136,35 @@ class Console:
         selected.sort(key=lambda row: rank[row["theme"]])
         (self.case / "proof.pdf").unlink(missing_ok=True)
         write(self.case / "test-book.json", {"revision": state["revision"], "stories": selected, "confirmed": False})
+
+    def export(self, data):
+        from stage_book_interview import assemble_audio
+
+        book = read(self.case / "test-book.json")
+        if not book or book["revision"] != data.get("revision"):
+            raise ValueError("反映した版を確認してください")
+        revision = book["revision"]
+        batch_path = self.case / f"export-{revision}"
+        batch_path.mkdir(mode=0o700, exist_ok=True)
+        batch_id_path = batch_path / "batch.json"
+        batch_id = read(batch_id_path)
+        if batch_id is None:
+            batch_id = str(uuid.uuid4())
+            write(batch_id_path, batch_id)
+        sources = self.sources
+        entries = []
+        for order, story in enumerate(book["stories"], 1):
+            identity = str(uuid.uuid5(uuid.UUID(batch_id), story["id"]))
+            spans = [{"part": span["part"], "from": span["start"], "to": span["end"]}
+                     for span in story["spans"]]
+            item = {key: story[key] for key in ("theme", "title", "body")}
+            item.update(answer_id=identity, file=f"{order:02d}-{identity}.m4a", spans=spans,
+                        route="title", refs=[], preferred_question_id=None,
+                        seconds=sum(span["to"] - span["from"] for span in spans)
+                                + 0.3 * (len(spans) - 1))
+            assemble_audio(item, batch_path, lambda part: self.case / sources[part - 1]["file"])
+            entries.append(item)
+        write(batch_path / "import-manifest-private.json", entries)
 
     def proof(self, data):
         book = read(self.case / "test-book.json")
@@ -262,7 +292,7 @@ def serve(console, port):
 
         def do_POST(self):
             route = self.route()
-            if route not in {"upload", "transcribe", "draft", "review", "apply", "proof", "complete"}:
+            if route not in {"upload", "transcribe", "draft", "review", "apply", "proof", "complete", "export"}:
                 return self.reply({"error": "ページがありません"}, 404)
             try:
                 length = int(self.headers["Content-Length"])
@@ -281,6 +311,8 @@ def serve(console, port):
                             console.apply(data)
                         elif route == "proof":
                             console.proof(data)
+                        elif route == "export":
+                            console.export(data)
                         elif route == "complete":
                             book = read(console.case / "test-book.json")
                             if not book or book["revision"] != data["revision"] or not (console.case / "proof.pdf").exists():
@@ -290,7 +322,7 @@ def serve(console, port):
                                 write(console.case / "test-book.json", book)
                 return self.reply({"ok": True})
             except (subprocess.SubprocessError, OSError):
-                return self.reply({"error": "校正PDFを生成できませんでした。案件内のログを確認してください"}, 500)
+                return self.reply({"error": "成果物を生成できませんでした。案件のログを確認してください"}, 500)
             except (ValueError, KeyError, TypeError) as exc:
                 return self.reply({"error": str(exc)}, 400)
 

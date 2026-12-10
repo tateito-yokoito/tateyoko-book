@@ -39,6 +39,34 @@ def read_stories(path, extra=False):
         entries.append(dict(theme=theme,title=title,route=route,refs=refs,spans=read_spans(spans),body=body.strip()))
     return entries
 
+def assemble_audio(item, output, source_for_part):
+    ffmpeg=imageio_ffmpeg.get_ffmpeg_exe()
+    dest=output/item['file']
+    if not dest.exists():
+        with tempfile.TemporaryDirectory(dir=output) as stage:
+            stage=Path(stage)
+            files=[]
+            for index, span in enumerate(item['spans']):
+                if index:
+                    files.append('pause.wav')
+                part=span['part']
+                f=f'clip-{index}.wav'
+                files.append(f)
+                subprocess.run([ffmpeg,'-v','error','-nostdin','-y','-ss',str(span['from']),'-i',str(source_for_part(part)),
+                    '-t',str(span['to']-span['from']),'-ac','1','-ar','16000','-vn',f],cwd=stage,check=True)
+            if len(files)>1:
+                subprocess.run([ffmpeg,'-v','error','-nostdin','-y','-f','lavfi','-i','anullsrc=r=16000:cl=mono','-t','0.3','pause.wav'],cwd=stage,check=True)
+            (stage/'order.txt').write_text(''.join(f'file {filename}\n' for filename in files))
+            intermediate=stage/'result.m4a'
+            subprocess.run([ffmpeg,'-v','error','-nostdin','-y','-f','concat','-safe','1','-i','order.txt','-c:a','aac','-b:a','64k','-movflags','+faststart',str(intermediate)],cwd=stage,check=True)
+            intermediate.replace(dest)
+    proc=subprocess.run([ffmpeg,'-hide_banner','-nostdin','-i',str(dest),'-f','null','-'],capture_output=True,text=True,check=True)
+    h,m,s=map(float,re.search(r'Duration: (\d+):(\d+):(\d+\.\d+)',proc.stderr).groups())
+    assert abs(h*3600+m*60+s-item['seconds'])<.2,item['title']
+    item['bytes']=dest.stat().st_size
+    item['sha256']=hashlib.sha256(dest.read_bytes()).hexdigest()
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work', type=Path, required=True)
@@ -48,7 +76,6 @@ def main():
     root=args.work
     output=args.output
     output.mkdir(mode=0o700,parents=True,exist_ok=True)
-    ffmpeg=imageio_ffmpeg.get_ffmpeg_exe()
     questions={q['seq']:q for q in json.loads((root/'questions.json').read_text())}
     duration={c['part']:c['duration'] for c in json.loads((root/'chunks.json').read_text())}
     timeline=json.loads((root/'timeline.json').read_text())
@@ -70,30 +97,7 @@ def main():
         item['raw']='\n'.join(source)
 
     def assemble(item):
-        dest=output/item['file']
-        if not dest.exists():
-            with tempfile.TemporaryDirectory(dir=output) as stage:
-                stage=Path(stage)
-                files=[]
-                for index, span in enumerate(item['spans']):
-                    if index:
-                        files.append('pause.wav')
-                    part=span['part']
-                    f=f'clip-{index}.wav'
-                    files.append(f)
-                    subprocess.run([ffmpeg,'-v','error','-nostdin','-y','-ss',str(span['from']),'-i',str(root/'pcm'/f'part-{part}.wav'),
-                        '-t',str(span['to']-span['from']),'-ac','1','-ar','16000','-vn',f],cwd=stage,check=True)
-                if len(files)>1:
-                    subprocess.run([ffmpeg,'-v','error','-nostdin','-y','-f','lavfi','-i','anullsrc=r=16000:cl=mono','-t','0.3','pause.wav'],cwd=stage,check=True)
-                (stage/'order.txt').write_text(''.join(f'file {filename}\n' for filename in files))
-                intermediate=stage/'result.m4a'
-                subprocess.run([ffmpeg,'-v','error','-nostdin','-y','-f','concat','-safe','1','-i','order.txt','-c:a','aac','-b:a','64k','-movflags','+faststart',str(intermediate)],cwd=stage,check=True)
-                intermediate.replace(dest)
-        proc=subprocess.run([ffmpeg,'-hide_banner','-nostdin','-i',str(dest),'-f','null','-'],capture_output=True,text=True,check=True)
-        h,m,s=map(float,re.search(r'Duration: (\d+):(\d+):(\d+\.\d+)',proc.stderr).groups())
-        assert abs(h*3600+m*60+s-item['seconds'])<.2,item['title']
-        item['bytes']=dest.stat().st_size
-        item['sha256']=hashlib.sha256(dest.read_bytes()).hexdigest()
+        assemble_audio(item, output, lambda part: root/'pcm'/f'part-{part}.wav')
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(assemble,entries))
     (output.parent/'import-manifest-private.json').write_text(json.dumps(entries,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
