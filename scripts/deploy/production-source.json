@@ -1,19 +1,19 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-09",
-  "vercelDeploymentId": "dpl_Dawk4tufk71WqiNUyLS24wqfeY5v",
-  "previousVercelDeploymentId": "dpl_9Xw3S8oExFgTdzTkuSqN2rw2AAUZ",
-  "sourceBranch": "codex/book-layout-v2-parity",
-  "sourceCommit": "8502abe6b5e3ee39b2010889cea6654cf06e50fa",
-  "mainJsAsset": "assets/app-LnPFgRqh.js",
-  "mainJsSha256": "d4d2276cc5b7b4270f5c423d5d8891cc020a517a94c4557aa127c5b0872028d0",
-  "entryJsAsset": "assets/app-LnPFgRqh.js",
-  "entryJsSha256": "d4d2276cc5b7b4270f5c423d5d8891cc020a517a94c4557aa127c5b0872028d0",
-  "familyJsAsset": "assets/FamilyPlaceApp-BFH3oLpP.js",
-  "familyJsSha256": "6c8400a63e2a110bbbc661f04842c12edf5fb1cdc4e698edea5ff6081ceb8aae",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-q5AOsFqi.js",
-  "bookProductionJsSha256": "e6e50d0dcf33f79c8275ebcd933ebcfde063fdf307f499ea62c34a9fc68b2687",
-  "supabaseMigrationVersion": "20261207001103",
+  "deployedAt": "2026-12-10",
+  "vercelDeploymentId": "dpl_4EDkDLHYY145E3GxhcaXf5FHcgbh",
+  "previousVercelDeploymentId": "dpl_Dawk4tufk71WqiNUyLS24wqfeY5v",
+  "sourceBranch": "codex/purchase-final-20261210",
+  "sourceCommit": "83dbf4d46ed8aae3e6bf2f7af22f0293b9af1989",
+  "mainJsAsset": "assets/app-BmYUdyFA.js",
+  "mainJsSha256": "1bf4efcf3a1e317fdec8671d0a1b29b8a4d3440814a786614048cbc0723ea422",
+  "entryJsAsset": "assets/app-BmYUdyFA.js",
+  "entryJsSha256": "1bf4efcf3a1e317fdec8671d0a1b29b8a4d3440814a786614048cbc0723ea422",
+  "familyJsAsset": "assets/FamilyPlaceApp-ML7n-nSJ.js",
+  "familyJsSha256": "7b665ed6ec3425cda368b30d3a87bcae78816f3c5773ce99ca9944bb9c0a3602",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-CAWtRz57.js",
+  "bookProductionJsSha256": "c5a2d9ac66c4aee35c683847ad5aa14e4d596553ba6978920a91528ea0bf3596",
+  "supabaseMigrationVersion": "20261210052348",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
   "startPhoneVerificationVersion": 49,
@@ -109,5 +109,17 @@
       }
     ],
     "rollbackVercelDeploymentId": "dpl_7a5Pe9xDswKFsc2UnuaEKPESzPan"
+  },
+  "bookPurchaseRelease": {
+    "contractVersion": "book-2026-12-r1",
+    "interviewSupport": {
+      "amountJpy": 30000,
+      "priceId": "price_1UkzoxFMGRId8JGGJk5gYgL4",
+      "archivedPriceId": "price_1UWwg7FMGRId8JGGWogkASJc"
+    },
+    "databaseMigration": {
+      "version": "20261210052348",
+      "name": "approved_book_purchase_gift_contract_release_and_support_price"
+    }
   }
 }
