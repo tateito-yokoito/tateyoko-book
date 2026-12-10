@@ -2971,8 +2971,10 @@ export default function AdminReview({ supabaseClient }) {
   const projects = dashboard?.projects || [];
   const attention = dashboard?.attention || [];
   const activeRows = tab === "attention" ? attention : projects;
+  const canTryInterviewTest = INTERVIEW_TEST && ["owner", "operator"].includes(adminRole);
   const visibleTabs = TAB_ITEMS.filter(item =>
-    ["consultations", "individual-applications", "interview-production"].includes(item.id) ? adminRole === "owner"
+    item.id === "interview-production" ? canTryInterviewTest
+    : ["consultations", "individual-applications"].includes(item.id) ? adminRole === "owner"
       : item.id === "general-inquiries" ? ["owner", "operator"].includes(adminRole) : true);
   const navigationItems = organizationModeActive
     ? [...visibleTabs, { id: "hidden", label: "非表示ゾーン", icon: EyeOff }, { id: "test-reset", label: "LINEテスト初期化", icon: RotateCcw }]
@@ -3057,7 +3059,7 @@ export default function AdminReview({ supabaseClient }) {
             {tab === "questions" && <QuestionWorkbench client={supabaseClient} owner={adminRole === "owner"} onOpenCustomerExperience={()=>setTab('projects')} />}
             {tab === "payments" && <OrderReview key={appliedSearch} client={supabaseClient} search={appliedSearch} onAccount={openAccountDetail} onProject={openDetail} />}
             {tab === "individual-applications" && adminRole === "owner" && <IndividualApplicationReview client={supabaseClient} />}
-            {INTERVIEW_TEST && tab === "interview-production" && adminRole === "owner" && <InterviewProductionReview accessToken={session.access_token} />}
+            {canTryInterviewTest && tab === "interview-production" && <InterviewProductionReview accessToken={session.access_token} />}
             {tab === "book-ops" && <BookOpsReview client={supabaseClient} role={adminRole} />}
             {tab === "consultations" && adminRole === "owner" && <ConsultationReview client={supabaseClient} />}
             {tab === "book-refunds" && adminRole === "owner" && <VersionedBookRefundReview client={supabaseClient} />}

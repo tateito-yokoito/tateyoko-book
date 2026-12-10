@@ -31,8 +31,26 @@ export function interviewTestServer() {
             method: "POST", headers, body: "{}", signal: AbortSignal.timeout(8000),
           });
           const [admin, role] = await Promise.all([check("is_tateyoko_admin"), check("get_admin_current_role")]);
-          if (!admin.ok || !role.ok || await admin.json() !== true || await role.json() !== "owner") {
-            return send(403, { error: "TESTの運営責任者のみ利用できます。" });
+          if (!admin.ok || !role.ok || await admin.json() !== true) {
+            return send(403, { error: "このTESTの制作画面を開く権限がありません。" });
+          }
+          const roleName = await role.json();
+          if (roleName !== "owner") {
+            const allowedEmail = (await readFile(file + ".operator-email", "utf8")
+              .catch(error => {
+                if (error.code === "ENOENT") return "";
+                throw error;
+              })).trim().toLowerCase();
+            if (roleName !== "operator" || !allowedEmail) {
+              return send(403, { error: "このTESTの制作画面を開く権限がありません。" });
+            }
+            const userResponse = await fetch(testOrigin + "/auth/v1/user", {
+              headers, signal: AbortSignal.timeout(8000),
+            });
+            const user = userResponse.ok ? await userResponse.json() : null;
+            if (!user?.email_confirmed_at || user.email?.trim().toLowerCase() !== allowedEmail) {
+              return send(403, { error: "このTESTの制作画面を開く権限がありません。" });
+            }
           }
           const worker = new URL((await readFile(file, "utf8")).trim());
           if (worker.protocol !== "http:" || worker.hostname !== "127.0.0.1" || !worker.port

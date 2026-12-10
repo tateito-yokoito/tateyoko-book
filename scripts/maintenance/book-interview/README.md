@@ -57,7 +57,7 @@ Macの隔離された案件ディレクトリを `interview_test_admin.py --case
 共有TESTのSupabase URLと同プロジェクトのanonキーを環境変数に設定し、
 `INTERVIEW_TEST_WORKER_URL_FILE` にMac上の処理サービスが発行したURLを保持する非公開ファイルを指定します。
 `vite --mode interview-test` で立ち上げた管理画面（`/?admin=1&interview_production=1`）で、
-共有TESTの運営責任者としてログインします。URLファイルや個人データはGitに含めません。
+共有TESTの運営責任者としてログインします。特定の運営担当者にこのMacでのTEST操作を許可する場合は、URLファイルにサフィックス `.operator-email` を付けた非公開ファイルに、その本人確認済みメールアドレスを1件だけ保存します。これらのファイルや個人データはGitに含めません。
 公開TESTの静的配信や本番ビルドにこのメニューは含まれません。
 
 「原稿生成を開始」から文字起こし・話者照合・原稿抽出と確認候補の分離まで一度に進みます。
