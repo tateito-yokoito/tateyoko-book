@@ -71,6 +71,7 @@
 
 - `node scripts/qa/release-public.mjs` は本番公開 GET のみ実行。画面・契約・DBのE2Eとは別記録。
 - `node scripts/qa/release-local.mjs` はモック／ローカル対象のビルド・明示リストの回帰を実行。PGliteのローカルエントリを `QA_PGLITE_PATH` へ指定すると3ファイル、`--pdf-server` で一時待受を使う既存PDFテストも実施。公開スモーク、ローカル失敗、TEST E2Eのいずれも独立して記録する。
+- `scripts/qa/gift-deadline-readonly.sql` は合成日時で新ギフトの期限計算を照合する。明示的に選んだTEST／本番のDBで読み取り専用で実行し、注文の返金E2Eと区別する。
 - 認証付きTESTでは、既存の `individual-bank-book-test-e2e.mjs`、`individual-interview-book-test-e2e.mjs`、`family-sharing-isolated-jwt.mjs` 等を再利用候補にする。各スクリプトが必要とする専用対象・発生データ・後処理を実行前に確認する。
 - 実行記録にケースID、正常／異常、日時JST、環境、配備IDとSHA、関連バックエンド版、端末・権限、結果（検証済み／不合格／未検証）、再現手順、期待／実測、証跡を記録する。未検証は理由と再開条件を書く。
 - 不合格は再現できる単位のIssueへ。S0は不正／二重課金、誤契約、漏えい、不可逆の消失。S1は主要機能停止、権利付与漏れ、契約条件の実質差。S2は回避可能な劣化・テスト保守上の差分。実担当、修正PR、修正配備、再検証日と証跡を同じIssueに追記する。テスト期待値差は機能不具合を別途確認する。
