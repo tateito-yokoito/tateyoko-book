@@ -70,7 +70,7 @@ test('a supporter whose project is hidden by household RLS keeps only the author
     from:() => new Query([]),
     rpc:(name,args) => {
       calls.push({name,args});
-      return Promise.resolve({data:name === 'list_supported_story_projects' ? [role] : {access_status:'paid',can_finalize_book:true}});
+      return Promise.resolve({data:name === 'list_supported_story_projects' ? [role] : {access_status:'paid',can_finalize_book:false}});
     },
   };
   await assert.rejects(()=>loadBookProductionProject(helper,'unassigned'),/BOOKを確認/);
