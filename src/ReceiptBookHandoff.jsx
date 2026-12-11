@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Scene_Login, supabaseClient } from './App.jsx';
+import { familyBookProjectShelfHref } from './lib/bookProductionEntry.js';
 import { individualPurchaseEndpoint } from './lib/individualPurchaseEndpoint.js';
 import { hasLineIdentity, startLineSignIn } from './lib/lineAuth.js';
 
@@ -114,7 +115,7 @@ export default function ReceiptBookHandoff({ receiptToken, applicant }) {
       <button className="transfer-preview-primary" type="button" onClick={()=>{
         sessionStorage.removeItem(individualResumeKey);
         localStorage.setItem(`tateyoko:active-book-project:${userId}`,result.project_id);
-        window.location.assign('/app?family_project='+encodeURIComponent(result.project_id));
+        window.location.assign(familyBookProjectShelfHref(result.project_id));
       }}>家族アプリを開く</button>
     </> : state === 'verified' ? <>
       <h2>購入済みのBOOKを引き継ぐ</h2>
