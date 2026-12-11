@@ -102,7 +102,11 @@ function interviewStatus(row) {
   if (row.isClosed) return "申込み終了・返金状況はBOOK進捗管理で確認";
   if (row.bookCompleted) return "BOOK完成済み";
   if (!row.paid) return "入金待ち";
-  if (!row.connected) return "BOOK未接続";
+  if (!row.connected) {
+    if (row.isApplication && row.origin === "個別WEB" && row.method === "card")
+      return "入金済み・BOOK未接続（運営確認）";
+    return "BOOK未接続";
+  }
   if (!row.interviewCanOpen) return "運営｜契約・制作権を確認";
   return row.interviewStarted ? "制作中" : "初回インタビュー待ち";
 }
