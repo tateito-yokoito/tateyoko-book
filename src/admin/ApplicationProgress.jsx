@@ -35,7 +35,7 @@ export function describeApplication(row) {
   if (row.bookCompleted) return ["BOOK確認", "BOOK完成確定済み", "運営｜完成作品の登録を確認"];
   if (!row.connected) {
     if (row.isApplication && row.origin === "個別WEB" && row.method === "card" && row.interview)
-      return ["制作開始待ち", "入金済み・BOOK未接続", "運営｜個別カード申込みの制作接続を確認"];
+      return ["制作開始待ち", "入金済み・BOOK未接続", "お客様｜家族アプリで申込みを照合"];
     return ["制作開始待ち", row.gift ? "ギフト未受取" : "BOOK未接続",
       row.gift ? "購入者・受取人｜贈呈・受取りを確認" : row.approvalNeeded ? "運営｜BOOK接続を許可" : "お客様｜本人確認・BOOK接続"];
   }
