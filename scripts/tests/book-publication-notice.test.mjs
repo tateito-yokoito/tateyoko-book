@@ -48,7 +48,7 @@ test('publication notice keeps the agreed copy and links to the bookshelf', () =
   const url = bookPublicationShelfUrl('https://www.tateito-yokoito.jp/?app=1');
   assert.equal(url, 'https://www.tateito-yokoito.jp/?library=1');
   const message = bookPublicationNoticeText(url);
-  assert.match(message, /あなたの縦糸∞横糸ブックが完成しました/);
+  assert.match(message, /あなたのたて糸♾️よこ糸ブックが完成しました/);
   assert.match(message, /お手元に届くまで/);
   assert.match(message, /Webブックを公開しました/);
   assert.match(message, /\?library=1/);
@@ -61,6 +61,7 @@ test('one successful publication notice cannot be delivered twice', async () => 
   assert.equal(await notifyBookPublished(db, orderId, projectId, publicationId, { env, request }), 'email');
   assert.equal(await notifyBookPublished(db, orderId, projectId, publicationId, { env, request }), 'unchanged');
   assert.equal(calls.length, 1);
+  assert.equal(JSON.parse(calls[0].options.body).subject, '【たて糸♾️よこ糸】Webブックを公開しました');
   assert.equal(calls[0].options.headers['Idempotency-Key'], `book-published/${orderId}`);
   assert.equal(row.publication_notice_state, 'sent');
   assert.ok(row.publication_notice_sent_at);

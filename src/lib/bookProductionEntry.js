@@ -59,7 +59,7 @@ export async function loadBookProductionProject(client, projectId) {
 export async function loadSupportedBookProductionProject(client, role) {
   if (!role?.can_build_book) return null;
   const { data,error } = await client.rpc('get_supported_book_purchase_context',{ input_book_project_id:role.book_project_id });
-  if (error || !data?.can_finalize_book) return null;
+  if (error || !data) return null;
   return { id:role.book_project_id, subject_person_id:role.subject_person_id,
     owner_user_id:role.owner_user_id, title:role.project_title, access_status:data.access_status, status:'active' };
 }
