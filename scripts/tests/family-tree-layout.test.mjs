@@ -250,3 +250,48 @@ test('four marriages across four generations keep the overhead child junction cl
   assert.ok(edges.has('child:parent:grandmother|1:mother'));
   assert.ok(edges.has('child:parent:thirdChild|3:grandchild'));
 });
+
+test('Tsumugi parents follow the couple in the close view regardless of input order', () => {
+  const fixture = extendedPublicFamilyDemoTree();
+  const otherSide = new Set(['spouse-father','spouse-mother']);
+  const people = [...fixture.people.filter(person => otherSide.has(person.id)),
+    ...fixture.people.filter(person => !otherSide.has(person.id))];
+  const full = layoutWholeFamily(people, fixture.relations, {centerId:'self'});
+  const generations = new Map(full.nodes.map(node => [node.person.id, node.generation]));
+  const tree = createFamilyTreeBranches(people, fixture.relations);
+  for (const center of ['self', 'spouse']) {
+    const scope = tree.scope(tree.resolve('focus', center, {}));
+    const plan = layoutWholeFamily(scope.people, scope.relations, {generations});
+    const x = id => plan.nodes.find(node => node.person.id === id).x;
+    assert.ok(x('self') < x('spouse'));
+    assert.ok(x('mother') < x('spouse-father'));
+    assert.ok(plan.paths.every(path => !path.bridges?.length));
+  }
+});
+
+test('independent parents align with a couple whose genders are unrecorded', () => {
+  const people = ['right-parent','left-parent','a','b'].map(id => ({id}));
+  const relations = [
+    link('p1','parent_child','left-parent','a'),
+    link('p2','parent_child','right-parent','b'),
+    link('m1','spouse','a','b'),
+  ];
+  const plan = layoutWholeFamily(people,relations);
+  const x = id => plan.nodes.find(node => node.person.id === id).x;
+  assert.ok(x('a') < x('b'));
+  assert.ok(x('left-parent') < x('right-parent'));
+});
+
+test('remarriage keeps the parent row available to the existing layout', () => {
+  const people = ['right-parent','left-parent','a','b','former'].map(id => ({id}));
+  const relations = [
+    link('p1','parent_child','left-parent','a'),
+    link('p2','parent_child','right-parent','b'),
+    link('m1','spouse','a','b'),
+    {...link('m2','spouse','a','former'), spouse_end_reason:'divorced'},
+  ];
+  const plan = layoutWholeFamily(people,relations);
+  const x = id => plan.nodes.find(node => node.person.id === id).x;
+  assert.ok(x('right-parent') < x('left-parent'));
+  assert.equal(plan.paths.filter(path => path.kind === 'spouse').length, 2);
+});
