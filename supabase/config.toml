@@ -118,3 +118,6 @@ verify_jwt = false
 
 [functions.admin-versioned-book-refund]
 verify_jwt = true
+
+[functions.interview-mac]
+verify_jwt = false # The function validates the user with Auth and checks the current admin role.

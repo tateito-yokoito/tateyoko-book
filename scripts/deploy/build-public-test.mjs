@@ -14,6 +14,7 @@ const anon=raw?JSON.parse(raw.slice(raw.indexOf('['))).find(k=>k.name==='anon').
 assert.ok(anon,'TEST anon key is required');
 const recoveryReview=process.env.QA_FAMILY_RECOVERY_PARITY==='true';
 const settings={
+ VITE_INTERVIEW_MAC_ENABLED:String(process.env.RELEASE_INTERVIEW_MAC_ENABLED==='true'),
  VITE_PUBLIC_TEST_MODE:'true',VITE_SUPABASE_URL:TEST_SUPABASE_URL,VITE_SUPABASE_ANON_KEY:anon,
  VITE_EXPERIENCE_V2_TEST_ONLY:'true',VITE_EXPERIENCE_V2_ENABLED:'true',
  VITE_TRIAL_CONVERSION_ENABLED:'true',VITE_EXPERIENCE_NOTIFICATIONS_ENABLED:'false',

@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>インタビュー制作 TEST</title>
+<script>if (window.parent !== window) document.documentElement.classList.add("embedded");</script>
+<style>
+:root{color-scheme:light;color:#28443b;background:#f6f5ee;font:16px/1.65 system-ui,sans-serif}main{margin:auto;padding:16px;max-width:1020px}section{border:1px solid #ccd0c5;background:#fffefa;border-radius:14px;padding:16px;margin:14px 0}.story{border-top:1px solid #d8ddd4;padding:12px 0}label{display:block;margin:.4rem 0}button{background:#26513f;color:white;border:0;border-radius:8px;padding:.45rem .75rem;font:inherit;margin:.15rem}button[aria-pressed="true"]{outline:2px solid #20382e;outline-offset:2px}button:disabled{opacity:.55}input,select,textarea{font:inherit;color:inherit;max-width:100%;border:1px solid #b5c2b5;border-radius:6px;padding:.35rem}textarea{display:block;width:100%;box-sizing:border-box;min-height:5rem}audio{max-width:100%}.small{font-size:.87em;color:#4a6058}.story-title{width:95%}nav{display:flex;gap:7px;flex-wrap:wrap}a{color:#26513f}.drop{padding:12px;border:1px dashed #537563}.body{white-space:pre-wrap}progress{width:min(100%,480px)}[hidden]{display:none!important}
+.embedded body{margin:0}.embedded main{max-width:none;padding:8px 12px}.embedded #workspace-heading,.embedded #case-label,.embedded #message:empty{display:none}.embedded section{margin-top:8px}.embedded h2{margin-top:0}
+.source-list{overflow-x:auto}.source-row{display:flex;align-items:center;gap:.35rem;white-space:nowrap;min-width:max-content}.source-name{min-width:0}.source-size{margin-left:.4em;font-variant-numeric:tabular-nums}.source-seek{width:clamp(6rem,16vw,14rem);padding:0;accent-color:#26513f}.source-position{min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}.source-speed{width:auto;padding:.25rem;font-size:.9em}.drop input[type=file]::file-selector-button{font:inherit;color:#28443b;cursor:pointer}.drop input:disabled::file-selector-button{cursor:default}
+.question{border-top:1px solid #d8ddd4;padding:.8rem 0}.question h3{font-size:1rem;margin:.2rem 0}.question p{margin:.3rem 0}.question .controls{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}.question mark{background:#f6ebc8;color:inherit}.question input{min-width:12ch}.comparison-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}.comparison-pair p{white-space:pre-wrap}.reference-group{border:1px solid #d8ddd4;border-radius:8px;padding:.65rem .8rem;margin:.55rem 0}.reference-row{display:flex;gap:.4rem;align-items:end;flex-wrap:wrap;margin:.25rem 0}.reference-row label{margin:0;font-size:.9em}.reference-row input,.reference-row select{display:block}.reference-row input{width:7ch}.reference-row select{max-width:18ch}
+.reference-trim{width:100%;padding:.35rem 0}.reference-trim summary{cursor:pointer}.trim-control{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}.trim-control input[type=range]{width:clamp(7rem,36vw,19rem);padding:0;accent-color:#26513f}.trim-control input[type=number]{width:7ch}.reference-secondary{background:#fffefa;color:#28443b;border:1px solid #b5c2b5}
+.quality-top{padding:.7rem 1rem;border:1px solid #d6ddd2;border-radius:8px;margin-bottom:.75rem;background:#f4f6f0}.quality-top p{margin:.25rem 0}.quality-table{border-collapse:collapse;width:100%;margin-bottom:1rem}.quality-table :is(td,th){text-align:left;vertical-align:top;padding:.5rem;border-bottom:1px solid #d8ddd4}.quality-table :is(td,th):not(:last-child){min-width:4.5em}.quality-table th{font-size:.9em}.quality-table tbody td:last-child{overflow-wrap:anywhere}.quality-link{background:none;color:inherit;text-decoration:underline;padding:0;text-align:left;font-weight:650}.quality-evidence{padding:.35rem .6rem;border-left:2px solid #b5c2b5;overflow-wrap:anywhere}#quality-content summary{cursor:pointer}#quality-content details{margin:.5rem 0}#quality-content details details{margin-left:.7rem}#quality-content audio{vertical-align:middle}.quality-status{display:block;margin-bottom:.2rem}.quality-items{list-style:none;display:flex;flex-wrap:wrap;gap:.15rem .85rem;padding:0;margin:0}.quality-items li{max-width:100%;display:flex;align-items:baseline;flex-wrap:wrap;gap:.3rem}.quality-items li .quality-link{font-size:.88em;font-weight:500;margin:0}.quality-items li span{font-size:.8em;color:#4a6058;overflow-wrap:anywhere}
+</style>
+<main>
+<h1 id="workspace-heading">インタビュー制作 <small>TEST</small></h1>
+<p id="case-label"><strong>対象者</strong> <span id="subject-name"></span><br><span class="small">反映先　<strong id="target-book"></strong> <span id="target-environment"></span></span></p>
+<nav id="steps" aria-label="制作工程"></nav>
+<p id="message" role="status"></p>
+<section data-page="0">
+<h2>音源登録</h2>
+<div class="drop" id="drop"><label>音源ファイルを選択、またはここへドロップ <input id="upload" type="file" accept="audio/*,.m4a,.mp4" aria-describedby="upload-note" multiple disabled></label>
+<p class="small" id="upload-note" role="status" hidden></p></div>
+<p id="total"></p><ol class="source-list" id="files"></ol>
+<audio id="source-player" preload="none"></audio>
+<audio id="reference-player" preload="none" hidden></audio>
+<details id="editor-settings"><summary>基準区間・編集の参考情報</summary>
+<form id="options">
+<label>編集の進め方 <select name="mode"><option value="assisted">必要な箇所を人が確認</option><option value="automatic">基準音声の確認を省略して下書きへ</option></select></label>
+<div id="manual-references">
+<label>基準音声の選び方 <select id="reference-method"><option value="search">自動で候補を探す</option><option value="manual">手動で区間を指定する</option></select></label>
+<p class="small">連続して30〜60秒話す必要はありません。相づちや声の重なりを避け、本人・聞き手それぞれの明瞭な5〜15秒を数か所選べます。</p>
+<button id="use-suggested" type="button" hidden>確認済みの基準区間を使う</button>
+<div id="chosen-references"></div>
+<button id="search-references" type="button" aria-describedby="reference-progress">自動で候補を探す</button>
+<p class="small" id="reference-progress" role="status" hidden></p>
+<div id="reference-candidates"></div>
+</div>
+<label>地域・訛りの背景メモ（任意）<textarea name="background" maxlength="2000" placeholder="例　岩手県や東北地方の話題が多い。"></textarea></label>
+</form></details>
+<section id="preflight-names" aria-labelledby="preflight-heading">
+<h2 id="preflight-heading">表記の事前確認</h2>
+<p>対象者 <strong id="preflight-subject"></strong></p>
+<p class="small" id="preflight-intro">音声で確認できた表記だけ原稿に使います。分からない項目は保留できます。</p>
+<button id="prepare-terms" type="button">文字起こしだけ先に行う</button>
+<p class="small" id="preflight-progress" role="status" hidden></p>
+<div id="preflight-items"></div>
+</section>
+<button id="start" type="button">原稿生成を開始</button>
+<button id="skip-preflight" class="reference-secondary" type="button">表記の事前確認を省略して生成</button>
+</section>
+<section data-page="1" hidden><h2>生成</h2><ol id="progress"></ol><p class="small">管理画面を閉じても、このMacの処理サービスが起動中は続行します。</p><button id="pause">区間の終わりで一時停止</button><button id="resume">処理を続ける</button><button id="open-review">確認・修正を開く</button><button id="edit-options">基準区間・参考情報を開く</button></section>
+<section data-page="2" hidden><h2>確認・修正</h2><div id="quality-pane" hidden><p id="quality-message" role="status"></p><div id="quality-content" aria-label="工程別の評価"></div><details><summary>生成時の原稿・文字起こし・収録先を参照</summary><div id="original-reference"></div></details></div><div id="legacy-review-pane"><nav id="review-tabs" aria-label="確認の表示"></nav><div id="content"></div><button id="save">原稿を保存</button><button id="save-answers">回答を保存</button><button id="review-options">回答を反映して再処理</button><a id="compare-approved" href="comparison" target="_blank" rel="noreferrer" hidden>承認済み原稿との比較を開く</a> <button id="open-apply">反映内容へ進む</button></div></section>
+<section data-page="3" hidden><h2>BOOKへの反映</h2><p id="book-status"></p><div id="summary"></div><button id="apply">ローカルTEST BOOKへ反映</button><button id="export">取り込み用の本文・肉声を書き出す</button><button id="proof">校正PDFを生成</button><a id="paper" href="proof.pdf" target="_blank" rel="noreferrer">校正PDFを開く</a><button id="complete">ローカルTEST BOOKを完成確定</button>
+<nav><a href="web-book" target="_blank" rel="noreferrer">ローカルTEST Web BOOK</a><a href="family-shelf" target="_blank" rel="noreferrer">ローカルTEST 本棚</a></nav></section>
+</main>
+<script src="quality-ui.js"></script>
+<script>
+const by=id=>document.getElementById(id);
+const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
+const button=(label,action,disabled=false)=>{const b=el('button',label);b.type='button';b.onclick=action;b.disabled=disabled;return b;};
+const steps=['音源登録','生成','確認・修正','BOOKに反映'];
+const phases=['文字起こし','話者識別','語りの抽出','テーマ分類・原稿編集','語りの網羅性・話者の確認'];
+const phaseKeys=['transcribe','speaker','extract','edit','coverage','review'];
+let state,page=0,tab=0,dirty=false,busy=false,timer,initialized=false;
+let corrections={}, termValues={}, reviewLimit=12, proposalChoices={}, answerDirty=false;
+const sourcePlayer=by('source-player');
+const playbackSpeeds=new Map(),playbackPositions=new Map(),sourceControls=new Map();
+const speeds=[1,1.2,1.5,1.7,2.0];
+let activeSource=null;
+let referenceClips={narrator:[],interviewer:[]};
+const speakerRoles=[['narrator','本人'],['interviewer','聞き手']];
+const blankClip=()=>({part:'',start:'',end:''});
+const sameClip=(a,b)=>Number(a.part)===Number(b.part)&&Number(a.start)===Number(b.start)&&Number(a.end)===Number(b.end);
+const referencePlayer=by('reference-player');
+let activeReference;
+const candidateTrims=new Map();
+const spellingInputs=new Map();
+const show=p=>{if(p===3&&state?.review?.editorial&&!qualityView?.approved)return;if(p!==0)sourcePlayer.pause();page=p;render();};
+const duration=d=>Number.isFinite(d)?Math.floor(d/60)+'分'+Math.floor(d%60)+'秒':'長さ未取得';
+const sizeNumber=new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1});
+function fileSize(bytes){
+ if(!Number.isSafeInteger(bytes)||bytes<0)return '';
+ if(bytes>=1e9)return sizeNumber.format(bytes/1e9)+' GB';
+ if(bytes>=1e6)return sizeNumber.format(bytes/1e6)+' MB';
+ return bytes>=1000?sizeNumber.format(bytes/1000)+' KB':bytes+' B';
+}
+async function post(path,body,headers={}){
+ const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:body instanceof File?body:JSON.stringify(body)});
+ const result=await response.json();if(!response.ok)throw Error(result.error);return result;
+}
+async function run(action){
+ if(busy)return;busy=true;
+ try{await action();await refresh();}
+ catch(error){by('message').textContent=error.message;}
+ finally{busy=false;}
+}
+function play(target,part,from,to){
+ const audio=el('audio');audio.controls=true;audio.src='audio/'+part+'#t='+from+','+to;
+ target.replaceChildren(audio);void audio.play().catch(()=>{});
+}
+function updatePlaybackButtons(){
+ for(const [file,{control,name}] of sourceControls){
+  const playing=activeSource===file&&!sourcePlayer.paused;
+  control.textContent=playing?'一時停止':'再生';
+  control.setAttribute('aria-label',name+'を'+control.textContent);
+ }
+}
+for(const event of ['play','pause','ended'])sourcePlayer.addEventListener(event,updatePlaybackButtons);
+function updateSourcePosition(file,seconds){
+ const row=sourceControls.get(file);
+ if(!row)return;
+ const time=Math.floor(seconds);
+ row.seek.value=String(time);
+ row.seek.setAttribute('aria-valuetext',duration(time));
+ row.position.textContent=Math.floor(time/60)+':'+String(time%60).padStart(2,'0');
+}
+function seekActiveSource(seconds){
+ if(!sourcePlayer.readyState)return;
+ sourcePlayer.currentTime=Math.min(seconds,sourcePlayer.duration);
+}
+sourcePlayer.addEventListener('loadedmetadata',()=>{
+ if(!activeSource)return;
+ const row=sourceControls.get(activeSource);
+ if(row&&Number.isFinite(sourcePlayer.duration)){
+  row.seek.max=String(Math.ceil(sourcePlayer.duration));
+  row.seek.disabled=false;
+ }
+ sourcePlayer.playbackRate=playbackSpeeds.get(activeSource)||1;
+ seekActiveSource(playbackPositions.get(activeSource)||0);
+});
+sourcePlayer.addEventListener('timeupdate',()=>{
+ if(!activeSource||!sourcePlayer.readyState)return;
+ playbackPositions.set(activeSource,sourcePlayer.currentTime);
+ updateSourcePosition(activeSource,sourcePlayer.currentTime);
+});
+async function toggleSource(file,part){
+ stopReference();
+ if(activeSource===file&&!sourcePlayer.paused){sourcePlayer.pause();return;}
+ if(activeSource!==file){
+  activeSource=file;
+  sourcePlayer.src='audio/'+part;
+ }
+ sourcePlayer.playbackRate=playbackSpeeds.get(file)||1;
+ try{await sourcePlayer.play();}
+ catch(error){if(error.name!=='AbortError'&&activeSource===file)by('message').textContent='音源を再生できませんでした。';}
+ finally{updatePlaybackButtons();}
+}
+function sourceRow(files,times,index,lock){
+ const file=files[index];
+ const item=el('li');
+ const row=el('div');row.className='source-row';
+ const name=el('span',file.name+' ／ '+duration(times[index]));name.className='source-name';
+ const size=fileSize(file.bytes);
+ if(size){const label=el('small',size);label.className='small source-size';name.append(label);}
+ const playButton=button('再生',()=>toggleSource(file.file,index+1));
+ const seek=el('input');seek.type='range';seek.className='source-seek';
+ seek.min='0';seek.step='1';
+ const length=activeSource===file.file&&Number.isFinite(sourcePlayer.duration)?sourcePlayer.duration:times[index];
+ seek.max=String(Number.isFinite(length)?Math.ceil(length):0);seek.disabled=Number(seek.max)<=0;
+ seek.setAttribute('aria-label',file.name+'の再生位置');
+ const position=el('span');position.className='small source-position';position.setAttribute('aria-hidden','true');
+ sourceControls.set(file.file,{control:playButton,name:file.name,seek,position});
+ updateSourcePosition(file.file,playbackPositions.get(file.file)||0);
+ seek.oninput=()=>{
+  const seconds=Number(seek.value);
+  playbackPositions.set(file.file,seconds);
+  if(activeSource===file.file)seekActiveSource(seconds);
+  updateSourcePosition(file.file,seconds);
+ };
+ const speed=el('select');speed.className='source-speed';speed.setAttribute('aria-label',file.name+'の再生速度');
+ for(const rate of speeds){
+  const option=el('option',rate.toFixed(1)+'×');option.value=String(rate);speed.append(option);
+ }
+ speed.value=String(playbackSpeeds.get(file.file)||1);
+ speed.onchange=()=>{
+  const rate=Number(speed.value);playbackSpeeds.set(file.file,rate);
+  if(activeSource===file.file)sourcePlayer.playbackRate=rate;
+ };
+ const move=offset=>{
+  const copy=[...files];[copy[index],copy[index+offset]]=[copy[index+offset],copy[index]];updateOrder(copy);
+ };
+ row.append(name,playButton,seek,position,speed,button('上へ',()=>move(-1),lock||index===0),button('下へ',()=>move(1),lock||index===files.length-1),
+  button('削除',()=>updateOrder(files.filter((_,i)=>i!==index)),lock));
+ item.append(row);
+ return item;
+}
+function updateOrder(files){void run(()=>post('arrange',{files:files.map(x=>x.file)}));}
+function register(list){void run(async()=>{for(const file of list)await post('upload',file,{'Content-Type':'application/octet-stream','X-Audio-Name':encodeURIComponent(file.name)});});}
+function applyReferences(references){
+ for(const [role] of speakerRoles){
+  const items=references?.[role];
+  referenceClips[role]=(Array.isArray(items)?items:items?[items]:[]).map(clip=>({...clip}));
+ }
+}
+function clipValues(input,validate=true){
+ const {part,start,end}=Object.fromEntries(Object.entries(input).map(([key,value])=>[key,Number(value)]));
+ if(Object.values(input).some(value=>value==='')||!state.sources[part-1]||start<0||end<=start||end-start>60){
+  if(validate)by('message').textContent='音源と開始・終了時刻を指定してください。1区間は最大60秒です。';
+  return null;
+ }
+ return {part,start,end};
+}
+function stopReference(control){
+ if(!activeReference||(control&&activeReference.control!==control))return;
+ activeReference.control.textContent='試聴';
+ activeReference=null;
+ referencePlayer.pause();
+ referencePlayer.removeAttribute('src');
+ referencePlayer.load();
+}
+referencePlayer.addEventListener('ended',()=>stopReference());
+function referencePreview(getClip,disabled){
+ const control=button('試聴',async()=>{
+  if(activeReference?.control===control){stopReference(control);return;}
+  const range=clipValues(getClip());
+  if(!range)return;
+  sourcePlayer.pause();
+  stopReference();
+  const attempt={control};
+  activeReference=attempt;
+  control.textContent='停止';
+  referencePlayer.src='reference-audio/'+range.part+'/'+range.start+'/'+range.end;
+  try{await referencePlayer.play();}
+  catch(error){
+   if(activeReference!==attempt)return;
+   stopReference(control);
+   if(error.name!=='AbortError')by('message').textContent='区間を試聴できませんでした。';
+  }
+ },disabled);
+ return control;
+}
+function openSettings(){
+ if(dirty){by('message').textContent='本文の変更を保存してから再生成してください。';return;}
+ by('editor-settings').open=true;show(0);
+}
+function selectedReferences(validate=true){
+ const refs={};
+ for(const [role] of speakerRoles){
+  const clips=[];
+  for(const clip of referenceClips[role]){
+   if(Object.values(clip).every(value=>value===''))continue;
+   const range=clipValues(clip,validate);
+   if(range&&Math.round((range.end-range.start)*1000)>=2000)clips.push(range);
+   else if(range&&validate){by('message').textContent='基準区間は2秒以上残してください。';return null;}
+   else if(validate)return null;
+  }
+  if(clips.length)refs[role]=clips;
+ }
+ return refs;
+}
+function processReferences(action){
+ const form=by('options'),mode=form.elements.mode.value;
+ const generating=action==='generate';
+ const references=mode==='automatic'&&generating?{}:selectedReferences();
+ if(!references)return;
+ if(generating&&dirty){by('message').textContent='本文の変更を保存してから再生成してください。';return;}
+ if(generating&&mode==='assisted'&&Object.keys(references).length<2){
+  by('message').textContent='本人と聞き手の区間をそれぞれ試聴して選んでください。';
+  openSettings();return;
+ }
+ void run(async()=>{
+  sourcePlayer.pause();stopReference();
+  if(generating&&answerDirty&&state.review)await saveAnswers();
+  await post(action,{mode,references,background:form.elements.background.value,corrections});
+  if(generating)page=1;
+ });
+}
+function referenceInputs(){
+ const panel=by('chosen-references');
+ panel.replaceChildren();
+ const manual=by('reference-method').value==='manual';
+ const locked=!!state.running;
+ for(const [role,label] of speakerRoles){
+  const group=el('fieldset');group.className='reference-group';
+  const clips=referenceClips[role];
+  const seconds=clips.reduce((sum,clip)=>sum+(clipValues(clip,false)?Number(clip.end)-Number(clip.start):0),0);
+  group.append(el('legend',label+(seconds?' ／ 合計 '+Math.round(seconds)+'秒':'')));
+  if(!clips.length)group.append(el('p',manual?'区間を追加してください。':'候補を試聴して選んでください。'));
+  for(const [index,clip] of clips.entries()){
+   const row=el('div');row.className='reference-row';
+   const preview=referencePreview(()=>clip,locked);
+   for(const [key,text] of [['part','音源'],['start','開始（秒）'],['end','終了（秒）']]){
+    const field=el(key==='part'?'select':'input');field.disabled=locked;
+    if(key==='part'){
+     const empty=el('option','音源を選ぶ');empty.value='';field.append(empty);
+     state.sources.forEach((source,i)=>{const option=el('option',source.name);option.value=String(i+1);field.append(option);});
+    }else{field.type='number';field.min=0;field.step='.01';}
+    field.value=clip[key];
+    field.oninput=()=>{stopReference(preview);clip[key]=field.value;};
+    field.onchange=()=>updateReferenceActions();
+    const wrapper=el('label',text);wrapper.append(field);row.append(wrapper);
+   }
+   row.append(preview,
+    button('削除',()=>void run(async()=>{
+     stopReference();
+     const old=clips.splice(index,1)[0];
+     try{await post('reference-selection',{references:selectedReferences(false)});}
+     catch(error){clips.splice(index,0,old);throw error;}
+    }),locked));
+   group.append(row);
+  }
+  if(manual)group.append(button('区間を追加',()=>{clips.push(blankClip());render();},locked||clips.length>=8));
+  panel.append(group);
+ }
+ const filled=selectedReferences(false);
+ if(filled.narrator&&filled.interviewer)panel.append(button('本人と聞き手の区間を入れ替える',()=>{
+  applyReferences({narrator:referenceClips.interviewer,interviewer:referenceClips.narrator});render();
+ },locked));
+}
+function updateReferenceActions(){
+ const refs=selectedReferences(false);
+ const mode=by('options').elements.mode.value;
+ const disabled=!state.sources.length||!!state.running||!!state.book?.confirmed||
+  (mode==='assisted'&&Object.keys(refs).length<2);
+ by('start').disabled=disabled;
+ by('skip-preflight').disabled=disabled;
+}
+function updatePreflightProgress(){
+ const status=by('preflight-progress');
+ const stage=state.stage;
+ let text='';
+ if(state.running==='prepare-terms'){
+  text='表記候補を確認するため、文字起こし中です'+(stage?.name==='transcribe'?'（音源 '+stage.part+' / '+stage.count+'）':'。');
+ }
+ if(!state.running&&stage?.name==='terms-ready')text='文字起こしが終わりました。表記候補を確認できます。';
+ if(state.preflightError)text=state.preflightError;
+ status.hidden=!text;
+ if(status.textContent!==text)status.textContent=text;
+}
+function preflightCandidate(item){
+ const row=el('article');row.className='question';
+ const decision=state.preflightDecisions?.[item.key];
+ const kinds={person:'人名',place:'地名',company:'会社・支店名'};
+ row.append(el('h3','「'+item.term+'」の表記を確認'));
+ const reason=el('p',kinds[item.kind]+'　'+item.reason);reason.className='small';row.append(reason);
+ const first=item.clips[0];
+ const playback=clip=>{
+  if(clip.end-clip.start>60)return source(clip);
+  const block=el('div');
+  block.append(excerpt(clip,item.term),referencePreview(()=>clip,!!state.running));
+  return block;
+ };
+ row.append(playback(first));
+ if(item.clips.length>1){
+  const detail=el('details');detail.append(el('summary','同じ表記が出るほかの発言（'+(item.clips.length-1)+'件）'));
+  for(const clip of item.clips.slice(1))detail.append(playback(clip));
+  row.append(detail);
+ }
+ const label=el('label','確認した表記');
+ const input=el('input');input.maxLength=64;
+ input.value=spellingInputs.get(item.key)??decision?.spelling??item.term;
+ input.disabled=!!state.running;
+ const controls=el('div');controls.className='controls';
+ const status=el('span',decision?.status==='confirmed'?'確定済み':decision?.status==='deferred'?'保留中':'未確認');
+ status.className='small';
+ const save=(confirmed)=>void run(async()=>{
+  const answer=confirmed?{status:'confirmed',spelling:input.value}:{status:'deferred'};
+  await post('preflight-names',{decisions:{[item.key]:answer}});
+  spellingInputs.delete(item.key);
+ });
+ label.append(input);
+ const accept=button('表記を確定',()=>save(true),!!state.running||!input.value.trim());
+ input.oninput=()=>{spellingInputs.set(item.key,input.value);accept.disabled=!!state.running||!input.value.trim();};
+ controls.append(label,accept,button('保留',()=>save(false),!!state.running),status);row.append(controls);
+ return row;
+}
+function preflightNames(){
+ by('preflight-subject').textContent=state.caseLabel||'対象者の氏名が未登録';
+ const names=state.preflightNames||[];
+ const complete=state.sources.length>0&&state.transcripts.length>=state.sources.length;
+ const waiting=names.some(item=>!state.preflightDecisions?.[item.key]);
+ const panel=by('preflight-items');
+ panel.replaceChildren(...names.map(preflightCandidate));
+ if(!names.length)panel.append(el('p',complete?'事前に確認が必要な表記候補はありません。'
+   :'保存済み文字起こしがある音源から、確認する価値のある表記を出します。'));
+ by('prepare-terms').hidden=complete||!state.sources.length;
+ by('prepare-terms').disabled=!!state.running||!!state.book?.confirmed;
+ by('skip-preflight').hidden=!state.sources.length||(!waiting&&complete);
+ by('start').hidden=!complete&&!names.length&&state.sources.length>0;
+ updatePreflightProgress();
+}
+function clipTime(seconds){
+ return Math.floor(seconds/60)+':'+(seconds%60).toFixed(2).padStart(5,'0');
+}
+function trimCandidate(ref,change){
+ const key=[ref.part,ref.start,ref.end].join('/');
+ const trim=candidateTrims.get(key)||{...ref};
+ const panel=el('details');panel.className='reference-trim';
+ panel.append(el('summary','開始・終了を調整'));
+ const ranges={};
+ const nums={};
+ const times={};
+ const description=el('p');description.className='small';
+ function update(){
+  for(const side of ['start','end']){
+   const offset=(trim[side]-ref.start).toFixed(2);
+   ranges[side].value=offset;nums[side].value=offset;times[side].textContent=clipTime(trim[side]);
+  }
+  description.textContent='元音源 '+clipTime(trim.start)+'〜'+clipTime(trim.end)+'（'+(trim.end-trim.start).toFixed(2)+'秒）';
+  change(trim);
+ }
+ function set(side,value){
+  if(!Number.isFinite(value))return;
+  const min=side==='start'?ref.start:trim.start+.05;
+  const max=side==='start'?trim.end-.05:ref.end;
+  trim[side]=Number(Math.min(max,Math.max(min,ref.start+value)).toFixed(2));
+  candidateTrims.set(key,trim);
+  update();
+ }
+ for(const [side,label] of [['start','開始'],['end','終了']]){
+  const row=el('label',label);row.className='trim-control';
+  const slider=el('input'), num=el('input');
+  slider.type='range';num.type='number';
+  for(const [field,caption] of [[slider,label+'を調整'],[num,label+'（候補内の秒）']]){
+   field.min=0;field.max=String(ref.end-ref.start);field.step='.05';field.setAttribute('aria-label',caption);
+   field.disabled=!!state.running;
+  }
+  ranges[side]=slider;nums[side]=num;times[side]=el('span');
+  slider.oninput=()=>set(side,Number(slider.value));
+  num.onchange=()=>set(side,Number(num.value));
+  row.append(slider,num,el('span','秒 ／ '),times[side]);panel.append(row);
+ }
+ const reset=button('元の候補に戻す',()=>{Object.assign(trim,ref);candidateTrims.delete(key);update();},!!state.running);
+ panel.append(description,reset);
+ update();
+ return panel;
+}
+function renderReferenceCandidate(ref){
+ const row=el('div');row.className='reference-row';
+ const durationLabel=el('span');durationLabel.className='small';
+ const roleButtons=[];
+ const locked=!!state.running;
+ let trim={...ref};
+ const preview=referencePreview(()=>trim,locked);
+ row.append(el('span',state.sources[ref.part-1].name+' ／ '+duration(ref.start)+'〜'+duration(ref.end)),
+  preview,durationLabel);
+ for(const [role,label] of speakerRoles){
+  const control=button(label+'に追加',()=>void run(async()=>{
+   stopReference();
+   const refs=selectedReferences();
+   if(!refs) return;
+   refs[role]=[...(refs[role]||[]),{...trim}];
+   await post('reference-selection',{references:refs});
+   applyReferences(refs);
+  }));
+  roleButtons.push({role,label,control});row.append(control);
+ }
+ const reject=button('却下',()=>void run(async()=>{
+  stopReference();
+  await post('reference-feedback',{clip:ref});
+ }),locked);
+ reject.className='reference-secondary';
+ row.append(reject);
+ const overlap=(a,b)=>Number(a.part)===b.part&&Number(a.start)<b.end&&Number(a.end)>b.start;
+ const picker=trimCandidate(ref,value=>{
+  stopReference(preview);
+  trim=value;
+  const seconds=Math.round((trim.end-trim.start)*1000)/1000;
+  const selected=Object.values(referenceClips).some(clips=>clips.some(old=>overlap(old,ref)));
+  const used=Object.values(referenceClips).some(clips=>clips.some(old=>overlap(old,trim)));
+  durationLabel.textContent=seconds<2?'採用には2秒以上必要です':sameClip(trim,ref)?'':'調整後 '+clipTime(trim.start)+'〜'+clipTime(trim.end);
+  for(const {role,label,control} of roleButtons){
+   const exists=referenceClips[role].some(old=>overlap(old,ref));
+   control.textContent=exists?label+'に追加済み':label+'に追加';
+   control.disabled=locked||selected||used||seconds<2||referenceClips[role].length>=8;
+  }
+  reject.disabled=locked||selected;
+ });
+ row.append(picker);
+ return row;
+}
+function showReferenceCandidates(){
+ const panel=by('reference-candidates');
+ panel.replaceChildren();
+ const result=state.referenceCandidates;
+ if(!result||by('reference-method').value!=='search')return;
+ const groups=result.groups??(result.candidates||[]).map(clip=>({clips:[clip]}));
+ const rejected=state.referenceFeedback?.rejected||[];
+ const visible=groups.map(group=>({...group,clips:group.clips.filter(ref=>!rejected.some(old=>sameClip(old,ref)))}));
+ if(visible.some(group=>group.clips.length)){
+  panel.append(el('p','相づちが入っていたら「開始・終了を調整」で切り詰め、聴き直してから追加できます。'));
+ }
+ for(const [index,group] of visible.entries()){
+  if(!group.clips.length)continue;
+  const card=el('fieldset');card.className='reference-group';
+  const roleLabel=speakerRoles.find(([role])=>role===group.role)?.[1];
+  card.append(el('legend',roleLabel?roleLabel+'の基準に近い声':'声'+String.fromCharCode(65+index)));
+  card.append(...group.clips.map(renderReferenceCandidate));panel.append(card);
+ }
+ if(!visible.some(group=>group.clips.length)){
+  panel.append(el('p','表示中の候補はありません。「別の候補を探す」か「手動で区間を指定する」を選べます。'));
+ }
+ if(rejected.length){
+  const details=el('details');
+  details.append(el('summary','却下した候補（'+rejected.length+'件）'));
+  for(const ref of rejected){
+   const item=el('div');item.className='reference-row';
+   item.append(el('span',state.sources[ref.part-1].name+' ／ '+duration(ref.start)+'〜'+duration(ref.end)),
+    button('却下を取り消す',()=>run(()=>post('reference-feedback',{clip:ref,restore:true})),!!state.running));
+   details.append(item);
+  }
+  panel.append(details);
+ }
+}
+async function saveAnswers(){
+ const terms=Object.fromEntries(state.reviewQuestions.filter(q=>q.kind!=='speaker'&&q.key in termValues)
+  .map(q=>[q.key,termValues[q.key]]));
+ await post('answers',{revision:state.review.revision,corrections,terms});
+ answerDirty=false;
+}
+function source(row){
+ const box=el('div');const target=el('span');
+ box.append(el('span',row.text+' '),button('音源 '+row.part+' ／ '+row.start+'〜'+row.end+'秒',()=>play(target,row.part,row.start,row.end)),target);
+ return box;
+}
+function story(item,index){
+ const card=el('article');card.className='story';
+ const body=el('p',item.body);body.className='body';
+ const detail=el('details');detail.append(el('summary','編集・元音源'));
+ const title=el('input');title.value=item.title;title.setAttribute('aria-label','タイトル');
+ const text=el('textarea');text.value=item.body;text.setAttribute('aria-label','本文');
+ const theme=el('select');theme.setAttribute('aria-label','テーマ');
+ for(const t of ['テーマ確認',...state.themes])theme.append(el('option',t));
+ theme.value=item.theme;
+ function change(){item.title=title.value;item.body=text.value;item.theme=theme.value;if(item.theme==='テーマ確認')item.include=false;dirty=true;body.textContent=item.body;by('save').disabled=false;by('open-apply').disabled=true;}
+ for(const f of [title,text,theme])f.oninput=change;
+ const group=state.review.stories.filter(s=>s.theme===item.theme&&s.include===item.include);
+ const at=group.indexOf(item);
+ const swap=offset=>{const other=state.review.stories.indexOf(group[at+offset]);[state.review.stories[index],state.review.stories[other]]=[state.review.stories[other],state.review.stories[index]];dirty=true;render();};
+ const titleLabel=el('label','タイトル');titleLabel.append(title);const themeLabel=el('label','テーマ');themeLabel.append(theme);const textLabel=el('label','本文');textLabel.append(text);
+ detail.append(themeLabel,titleLabel,textLabel,button('話を上へ',()=>swap(-1),at===0),button('話を下へ',()=>swap(1),at===group.length-1),
+   button(item.include?'見送りにする':'BOOK原稿に戻す',()=>{if(!item.include && item.theme==='テーマ確認'){by('message').textContent='テーマを指定してください。';return;}item.include=!item.include;item.reason=item.include?'':'制作レビューで見送り';dirty=true;render();}),
+   ...item.spans.map(span=>source({...span,text:''})));
+ card.append(el('h4',item.title),body,detail);
+ if(!item.include&&item.reason)card.append(el('p',item.reason));
+ return card;
+}
+function coverageRow(row,stories){
+ const destinations=row.storyIds.map(id=>stories.find(item=>item.id===id)).filter(Boolean);
+ const result=destinations.length&&destinations.every(item=>!item.include)&&row.status!=='review'?'見送り':{
+  included:'収録候補',merged:'統合',excluded:'除外',review:'要確認'
+ }[row.status];
+ const box=source({...row,text:result+'　'+row.text});
+ if(destinations.length)box.append(el('p',destinations.map(item=>item.theme+' › '+item.title).join('／')));
+ box.append(el('p',row.reason));
+ return box;
+}
+function questionAnswerChanged(){
+ answerDirty=true;
+ by('save-answers').disabled=false;
+ by('review-options').disabled=false;
+}
+function excerpt(row,term){
+ const text=row.text;
+ const at=term?text.indexOf(term):-1;
+ const p=el('p');
+ if(at<0){p.textContent=text.length>105?text.slice(0,105)+'…':text;return p;}
+ p.append((at>32?'…':'')+text.slice(Math.max(0,at-32),at),el('mark',term),
+  text.slice(at+term.length,at+term.length+38)+(text.length>at+term.length+38?'…':''));
+ return p;
+}
+function reviewQuestion(question,sources){
+ const [row,...occurrences]=question.sourceIds.map(id=>sources.get(id)).filter(Boolean);
+ const box=el('article');box.className='question';
+ const titles={speaker:'この発言は誰の言葉ですか？',name:'「'+question.term+'」の表記は？',
+  relative:'「'+question.term+'」は誰を指していますか？',word:'「'+question.term+'」は何と言っていますか？',
+  date:'「'+question.term+'」は何年何月ですか？'};
+ box.append(el('h3',titles[question.kind]));
+ if(question.reason){const reason=el('p',question.reason);reason.className='small';box.append(reason);}
+ box.append(excerpt(row,question.term),source({...row,text:''}));
+ const context=el('details');context.append(el('summary','発言全文と前後を確認'));
+ context.addEventListener('toggle',()=>{
+  if(!context.open||context.children.length>1)return;
+  const pos=Number(row.id.split(':')[1]);
+  for(const id of [pos-1,pos,pos+1]){
+   const nearby=sources.get(row.part+':'+id);
+   if(nearby)context.append(source(nearby));
+  }
+  if(occurrences.length){
+   context.append(el('p','同じ語句の候補'));
+   for(const entry of occurrences)context.append(excerpt(entry,question.term),source({...entry,text:''}));
+  }
+ });
+ box.append(context);
+ const controls=el('div');controls.className='controls';
+ const field=el('select');field.setAttribute('aria-label',titles[question.kind]);
+ const options=question.kind==='speaker'?
+  [['','保留'],['narrator','本人の発言'],['interviewer','聞き手の発言'],['other','別の人の発言'],
+   ['mixed','複数の声が混ざっている'],['include','本人の発言として収録候補に戻す'],['excluded','収録対象外']]:
+  [['','保留'],['confirmed','回答を入力'],['retain','聞こえたまま残す']];
+ if(question.kind==='relative')options.push(['本人の'+question.term,'本人の'+question.term],['聞き手の'+question.term,'聞き手の'+question.term]);
+ for(const [value,label] of options){const option=el('option',label);option.value=value;field.append(option);}
+ const saved=question.kind==='speaker'?corrections[question.key]||'':termValues[question.key]||'';
+ const input=el('input');input.type='text';input.maxLength=100;
+ const answerLabel=question.kind==='date'?'確認できた年月':'確認した表記・人物';
+ input.placeholder=answerLabel;input.setAttribute('aria-label',answerLabel);
+ field.value=options.some(([value])=>value===saved)?saved:'confirmed';
+ input.value=field.value==='confirmed'?saved:'';input.hidden=field.value!=='confirmed';
+ field.onchange=()=>{
+  if(question.kind==='speaker'){
+   if(field.value)corrections[question.key]=field.value;else delete corrections[question.key];
+  }else{
+   input.hidden=field.value!=='confirmed';
+   termValues[question.key]=field.value==='confirmed'?input.value:field.value;
+   if(!input.hidden)input.focus();
+  }
+  questionAnswerChanged();
+ };
+ input.oninput=()=>{termValues[question.key]=input.value;questionAnswerChanged();};
+ controls.append(field,input);box.append(controls);
+ return box;
+}
+function proposalReview(drafts){
+ const pending=state.proposedReview;
+ const container=el('div');
+ container.append(el('h3','再処理後の差分'),el('p','手直し済みの本文は、差分に回答するまで現在のBOOK原稿に残ります。'));
+ for(const conflict of pending.conflicts){
+  const old=drafts.find(row=>row.id===conflict.id);
+  if(!old)continue;
+  const detail=el('details');detail.className='question';
+  detail.append(el('summary',old.title));
+  const pair=el('div');pair.className='comparison-pair';
+  for(const [label,rows] of [['現在の原稿',[old]],['再処理案',pending.draft.stories.filter(row=>conflict.generatedIds.includes(row.id))]]){
+   const col=el('div');col.append(el('strong',label));
+   if(!rows.length)col.append(el('p','対応する語りなし'));
+   for(const row of rows)col.append(el('h4',row.title),el('p',row.theme+' ／ '+(row.include?'収録候補':'見送り')),el('p',row.body));
+   pair.append(col);
+  }
+  detail.append(pair);
+  const select=el('select');select.setAttribute('aria-label',old.title+'の差分');
+  for(const [value,label] of [['current','手直しを残す'],['generated','再処理案を採用']]){
+   const option=el('option',label);option.value=value;select.append(option);
+  }
+  select.value=proposalChoices[old.id]||'current';
+  select.onchange=()=>{proposalChoices[old.id]=select.value;};
+  detail.append(select);container.append(detail);
+ }
+ const submit=discard=>run(async()=>{
+  await post('review-proposal',{revision:state.review.revision,choices:proposalChoices,discard});
+  proposalChoices={};tab=0;
+ });
+ container.append(button('選んだ差分を原稿に反映',()=>submit(false),dirty||!!state.running),
+  button('再処理案を取り下げる',()=>submit(true),dirty||!!state.running));
+ return container;
+}
+function review(){
+ const drafts=state.review.stories;
+ const coverage=state.review.coverage||[];
+ const sources=new Map(coverage.map(row=>[row.id,row]));
+ const questions=state.reviewQuestions||[];
+ const answered=q=>q.kind==='speaker'?state.reviewAnswers.corrections?.[q.key]:state.reviewAnswers.terms?.[q.key];
+ const unresolved=questions.filter(q=>!answered(q));
+ by('review-tabs').replaceChildren(...['BOOK原稿','要確認（'+unresolved.length+'件）','未収録・除外','元の文字起こし','収録先の対応表'].map((label,i)=>{
+  const control=button(label,()=>{tab=i;render();});control.setAttribute('aria-pressed',String(tab===i));return control;
+ }));
+ const output=[];
+ if(tab===0){
+  for(const theme of state.themes){const entries=drafts.filter(s=>s.include&&s.theme===theme);
+   if(entries.length)output.push(el('h3',theme),...entries.map(item=>story(item,drafts.indexOf(item))));}
+  if(!output.length)output.push(el('p','収録候補がありません。要確認から話者や収録先を確認してください。'));
+ }
+ if(tab===1){
+  output.push(el('p','名前・年月や、誰の言葉かで本文が変わる箇所を表示します。ほかの発言は「収録先の対応表」で確認できます。'));
+  output.push(...unresolved.slice(0,reviewLimit).map(q=>reviewQuestion(q,sources)));
+  if(unresolved.length>reviewLimit)output.push(button('次の12件を表示',()=>{reviewLimit+=12;review();}));
+  if(!unresolved.length)output.push(el('p','未回答の質問はありません。'));
+  const saved=questions.filter(answered);
+  if(saved.length){
+   const details=el('details');details.append(el('summary','保存した回答（'+saved.length+'件）'));
+   details.addEventListener('toggle',()=>{if(details.open&&details.children.length===1)
+    details.append(...saved.map(q=>reviewQuestion(q,sources)));});
+   output.push(details);
+  }
+ }
+
+ if(tab===2){
+  output.push(...drafts.filter(s=>!s.include).map(item=>story(item,drafts.indexOf(item))));
+  for(const row of coverage.filter(r=>r.status==='excluded')){
+   const box=coverageRow(row,drafts);
+   box.append(button(corrections[row.id]==='include'?'収録候補に戻す指定を解除':'本人の発言として収録候補に戻す',()=>{
+    if(corrections[row.id]==='include')delete corrections[row.id];else corrections[row.id]='include';
+    questionAnswerChanged();render();
+   }));
+   output.push(box);
+  }
+ }
+ if(tab===3)for(const recording of state.transcripts){const d=el('details');d.append(el('summary','音源 '+(recording.segments[0]?.part||'')));d.append(...recording.segments.map(source));output.push(d);}
+ if(tab===4){
+  if(!coverage.length)output.push(el('p','編集基準Ver.1.0で再生成すると収録先を確認できます。'));
+  for(const [index,recording] of state.sources.entries()){
+   const rows=coverage.filter(row=>row.part===index+1);
+   if(!rows.length)continue;
+   const group=el('details');
+   group.append(el('summary',recording.name+' ／ '+rows.length+'件'));
+   group.addEventListener('toggle',()=>{
+    if(!group.open||group.children.length!==1)return;
+    for(const row of rows){
+     const item=coverageRow(row,drafts);
+     if(row.status==='review'&&row.speaker==='review'){
+      const details=el('details');details.append(el('summary','話者を指定する'));
+      details.addEventListener('toggle',()=>{if(details.open&&details.children.length===1)
+       details.append(reviewQuestion({kind:'speaker',key:row.id,sourceIds:[row.id]},sources));});
+      item.append(details);
+     }
+     group.append(item);
+    }
+   });
+   output.push(group);
+  }
+ }
+ if(state.proposedReview)output.unshift(proposalReview(drafts));
+ by('content').replaceChildren(...output);
+ by('save').disabled=!dirty||!!state.running;
+ by('save-answers').hidden=tab!==1&&tab!==2&&tab!==4;
+ by('save-answers').disabled=!answerDirty||!!state.running;
+ by('review-options').disabled=!!state.running||!!state.proposedReview||(!answerDirty&&!state.reviewAnswers?.corrections&&!state.reviewAnswers?.terms);
+ by('compare-approved').hidden=!state.canCompare;
+ by('open-apply').disabled=dirty||!!state.running||!!state.proposedReview||!drafts.some(s=>s.include);
+}
+let originalReferenceRevision;
+function renderOriginalReference(){
+ const host=by('original-reference');
+ if(originalReferenceRevision===state.review.revision&&host.childNodes.length)return;
+ originalReferenceRevision=state.review.revision;
+ host.replaceChildren();
+ const sections=[
+  ['元の文字起こし',state.transcripts.flatMap((file,i)=>(file?.segments||[]).map(r=>['音源 '+(i+1)+' ／ '+r.start+'秒',r.text]))],
+  ['未収録・収録先の対応表',(state.review.coverage||[]).map(r=>['音源 '+r.part+' ／ '+r.start+'秒 ／ '+r.reason,r.text+' '+(r.storyIds||[]).map(id=>state.review.stories.find(s=>s.id===id)?.title||id).join('、')])],
+  ['生成時の原稿',state.review.stories.filter(s=>s.include).map(s=>[s.title,s.body])],
+ ];
+ for(const [title, items] of sections){
+  const details=el('details');
+  details.append(el('summary',title+'（'+items.length+'件）'));
+  details.addEventListener('toggle',()=>{
+   if(!details.open||details.childNodes.length>1)return;
+   for(const [label,text] of items){
+    const row=el('p',text);row.className='body';row.prepend(el('strong',label+'　'));details.append(row);
+   }
+  });
+  host.append(details);
+ }
+}
+function phaseDuration(value){
+ const seconds=Math.round(value);
+ if(seconds<1)return '1秒未満';
+ if(seconds<60)return seconds+'秒';
+ if(seconds<3600)return Math.floor(seconds/60)+'分'+seconds%60+'秒';
+ return Math.floor(seconds/3600)+'時間'+Math.floor(seconds%3600/60)+'分'+seconds%60+'秒';
+}
+function render(){
+ if(!state)return;
+ stopReference();
+ document.querySelectorAll('[data-page]').forEach(s=>s.hidden=Number(s.dataset.page)!==page);
+ by('steps').replaceChildren(...steps.map((s,i)=>{const b=button(s,()=>show(i),i===1&&!state.sources.length||i>1&&!state.review||i===3&&(dirty||!!state.running||(state.review?.editorial&&!qualityView?.approved)));b.setAttribute('aria-pressed',String(i===page));return b;}));
+ if(page===0){
+  const files=state.sources, lock=!!state.running||state.sourcesLocked;
+  by('upload').disabled=lock;
+  const uploadNote=by('upload-note');
+  uploadNote.hidden=!lock;
+  uploadNote.textContent=state.running?'処理中は音源の追加・並べ替え・削除ができません。'
+   :lock?'文字起こし済みの音源は変更できません。音源を追加するには、案件詳細から「追加インタビューを作成」を選んでください。':'';
+  updateReferenceActions();
+  by('start').textContent=state.review?'文字起こしを再利用して再生成':'原稿生成を開始';
+  by('use-suggested').hidden=!state.suggestedReferences;
+  by('manual-references').hidden=by('options').elements.mode.value==='automatic';
+  by('search-references').hidden=by('reference-method').value!=='search';
+  by('search-references').disabled=!files.length||!!state.running||!!state.book?.confirmed;
+  by('search-references').textContent=state.running==='suggest'?'候補を検索中…':state.referenceCandidates?'別の候補を探す':'自動で候補を探す';
+  updateReferenceProgress();
+  referenceInputs();showReferenceCandidates();preflightNames();
+  const times=files.map((f,i)=>f.duration??state.transcripts[i]?.duration);
+  by('total').textContent=files.length?'合計録音時間 '+duration(times.reduce((sum,d)=>sum+(d||0),0))+(times.some(d=>!Number.isFinite(d))?'（取得済みのみ）':''):'';
+  if(activeSource&&!files.some(file=>file.file===activeSource)){
+   sourcePlayer.pause();sourcePlayer.removeAttribute('src');sourcePlayer.load();activeSource=null;
+  }
+  sourceControls.clear();
+  by('files').replaceChildren(...files.map((_,i)=>sourceRow(files,times,i,lock)));
+  updatePlaybackButtons();
+ }
+ if(page===1){
+  const timings=state.generationTiming;
+  const current=phaseKeys.indexOf(timings?.interrupted||state.stage?.name);
+  const complete=current===phases.length||timings?.status==='complete'||
+    (current<0&&!state.running&&!state.error&&!!state.review&&!timings&&state.stage?.name!=='paused');
+  by('progress').replaceChildren(...phases.map((name,i)=>{
+   const done=complete||i<current;
+   const item=el('li',name+'　'+(done?'完了':i===current?(state.running?'処理中':'中断'):'待機中'));
+   const result=timings?.phases?.[phaseKeys[i]];
+   if(done){
+    const label=result?.reused?'再利用':result?(result.approximate&&result.seconds>=1?'約':'')+phaseDuration(result.seconds):'計測なし';
+    item.append('　',el('small',label));
+   }
+   return item;
+  }));
+  by('resume').textContent=state.stage?.name==='confirm-reference'?'基準区間を確認':'処理を続ける';
+  by('pause').hidden=!('pausing' in state);
+  by('pause').disabled=!state.running||state.pausing;
+  by('resume').disabled=!!state.running||!!state.book?.confirmed;
+  by('edit-options').disabled=!!state.running;
+  by('open-review').disabled=!state.review;
+ }
+ if(page===2&&state.review){
+  const evaluated=!!state.review.editorial;
+  by('quality-pane').hidden=!evaluated;
+  by('legacy-review-pane').hidden=evaluated;
+  if(evaluated){
+   enterQuality();
+   renderOriginalReference();
+  }else review();
+ }
+ if(page===3&&state.review){
+  const list=state.review.editorial?qualityView?.stories||[]:state.review.stories.filter(s=>s.include);
+  by('summary').replaceChildren(el('p','選択済み '+list.length+'話'),...list.map(s=>el('p',s.theme+' ／ '+s.title)));
+  by('book-status').textContent=state.book?(state.book.confirmed?'完成済み（ローカルTEST）':'ローカルTEST反映済み'):'反映前';
+  const revision=state.review.editorial?qualityView?.bookRevision:state.review.revision;
+  by('apply').disabled=dirty||!!state.running||!list.length||!!state.book?.confirmed||state.book?.revision===revision
+    ||(state.review.editorial?!qualityView?.approved:!!state.proposedReview);
+  by('export').disabled=!state.book;
+  by('proof').disabled=!state.book;
+  by('paper').hidden=!state.hasProof;
+  by('complete').disabled=!state.hasProof||!!state.book?.confirmed;
+ }
+}
+function updateReferenceProgress(){
+ const status=by('reference-progress');
+ const stage=state.stage;
+ const searching=state.running==='suggest';
+ const error=!state.running&&stage?.name==='reference'&&state.error;
+ const match=searching&&stage?.name==='reference'&&stage.part;
+ const text=error||(!searching?'':'基準区間の候補を探しています'+(match?'（音源 '+stage.part+' / '+stage.count+'）':''));
+ status.hidden=!text||by('reference-method').value!=='search';
+ if(status.textContent!==text)status.textContent=text;
+}
+async function refresh(){
+ const response=await fetch('state');
+ if(!response.ok)throw Error('処理端末に接続できませんでした。');
+ const data=await response.json();if(dirty&&state)data.review=state.review;
+ const continuingSearch=page===0&&state?.running==='suggest'&&data.running==='suggest';
+ const preparing=page===0&&state?.running==='prepare-terms'&&data.running==='prepare-terms';
+ state=data;
+ by('subject-name').textContent=state.caseLabel||'対象者の表示名が未設定';
+ by('target-book').textContent=state.bookTitle||'このMacのTEST BOOK';
+ by('target-environment').textContent=state.targetLabel?'（'+state.targetLabel+'）':'（Mac内の検証用）';
+ if(!initialized){
+  const form=by('options');
+  const awaitingReference=state.running==='suggest'||(!state.running&&state.stage?.name==='confirm-reference');
+  const options=awaitingReference?state.referenceSearch:state.options;
+  form.elements.background.value=options?.background??options?.notes??'';
+  form.elements.mode.value=options?.mode||'assisted';
+  applyReferences(state.referenceSelection??options?.references);
+  by('reference-method').value=awaitingReference||!Object.keys(options?.references||{}).length?'search':'manual';
+  corrections={...(state.reviewAnswers.corrections??state.options?.corrections)};
+  termValues=Object.fromEntries(Object.entries(state.reviewAnswers.terms||{}).map(([key,value])=>[key,value.answer]));
+  const awaitingTerms=state.running==='prepare-terms'||(!state.running&&state.stage?.name==='terms-ready');
+  page=awaitingReference||awaitingTerms?0:state.running?1:state.review?2:0;
+  if(awaitingReference)by('editor-settings').open=true;
+  initialized=true;
+ }
+ const info=state.stage;
+ if(state.proposedReview&&!state.running&&page===1&&info?.name!=='confirm-reference'){page=2;tab=0;}
+ by('message').textContent=(page!==0||info?.name!=='reference'?state.error:'')||(state.pausing?(state.running?'処理中の区間の終わりで一時停止します。':'一時停止中。保存済みの区間から再開できます。'):null)||(info?.name==='transcribe'&&state.running&&!(page===0&&state.running==='prepare-terms')?'文字起こし　音源 '+info.part+' / '+info.count+'　'+duration(info.processedSeconds)+'まで処理':state.running&&info?.name==='extract'?'語りの抽出・区間 '+info.block
+  :state.running&&info?.name==='speaker'&&info.part?'話者照合　音源 '+info.part+' / '+info.count
+  :state.running&&info?.name==='edit'?'テーマ分類・本文編集　'+info.theme:'');
+ if(continuingSearch)updateReferenceProgress();else if(preparing)updatePreflightProgress();else render();
+ clearTimeout(timer);if(state.running)timer=setTimeout(()=>void refresh().catch(error=>{by('message').textContent=error.message;}),1800);
+}
+by('upload').onchange=e=>{register(Array.from(e.target.files));e.target.value='';};
+by('drop').ondragover=e=>e.preventDefault();
+by('drop').ondrop=e=>{e.preventDefault();if(!by('upload').disabled)register(Array.from(e.dataTransfer.files));};
+by('options').elements.mode.onchange=()=>render();
+by('use-suggested').onclick=()=>{applyReferences(state.suggestedReferences);render();};
+by('reference-method').onchange=render;
+by('search-references').onclick=()=>processReferences('suggest');
+by('prepare-terms').onclick=()=>run(async()=>{stopReference();sourcePlayer.pause();await post('prepare-terms',{});});
+by('skip-preflight').onclick=()=>processReferences('generate');
+by('save-answers').onclick=()=>run(saveAnswers);
+by('edit-options').onclick=openSettings;
+by('review-options').onclick=()=>processReferences('generate');
+by('start').onclick=()=>processReferences('generate');by('resume').onclick=()=>state.stage?.name==='confirm-reference'?openSettings():processReferences('generate');by('pause').onclick=()=>run(()=>post('pause',{}));by('open-review').onclick=()=>show(2);by('open-apply').onclick=()=>show(3);
+by('save').onclick=()=>run(async()=>{await post('review',state.review);dirty=false;});
+by('apply').onclick=()=>run(()=>post('apply',state.review.editorial?
+ {qualityVersion:qualityView.version,baseHash:qualityView.baseHash}:{revision:state.review.revision}));
+for(const action of ['export','proof','complete'])by(action).onclick=()=>run(()=>post(action,{revision:state.book.revision}));
+if(window.parent!==window){
+ const workspace=document.querySelector('main');
+ let parentOrigin;
+ function reportHeight(){
+  if(parentOrigin){
+   window.parent.postMessage({type:'interview-test:height',height:Math.ceil(workspace.getBoundingClientRect().height)},parentOrigin);
+  }
+ }
+ new ResizeObserver(reportHeight).observe(workspace);
+ window.addEventListener('message',event=>{
+  if(event.source!==window.parent||event.data?.type!=='interview-test:measure'
+    ||!/^http:\/\/127[.]0[.]0[.]1:\d+$/.test(event.origin))return;
+  parentOrigin=event.origin;
+  reportHeight();
+ });
+}
+void refresh().catch(error=>{by('message').textContent=error.message;});
+</script>
+</html>

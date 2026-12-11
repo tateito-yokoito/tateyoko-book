@@ -38,6 +38,7 @@ assert.ok(anon,'Production anon key is required');
 process.env.RELEASE_EXCLUDE_REVIEW_ENTRY='true';
 for(const key of Object.keys(process.env))if(key.startsWith('VITE_'))delete process.env[key];
 Object.assign(process.env,{
+ VITE_INTERVIEW_MAC_ENABLED:String(process.env.RELEASE_INTERVIEW_MAC_ENABLED==='true'),
  VITE_PUBLIC_TEST_MODE:'false',VITE_SUPABASE_URL:`https://${ref}.supabase.co`,VITE_SUPABASE_ANON_KEY:anon,
  VITE_LEGAL_PAGES_PUBLISHED:String(Boolean(legalPublishOn)),
  VITE_VERSIONED_BOOK_SALES:String(newSales),
