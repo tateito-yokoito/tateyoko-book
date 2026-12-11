@@ -234,5 +234,15 @@
     "verifyJwt": true,
     "productionSnapshot": "Unpublished until the operator reviews selected records",
     "edgeVersion": 1
+  },
+  "tsumugiEditorialPortraitRestoration": {
+    "date": "2026-12-12",
+    "scriptCommit": "ea04d70780f7c98ba0e3a45e52c41e2e3d4ca264",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/92",
+    "verifiedDeploymentId": "dpl_J48nCU3sFKwwdFoDbRDbs3gZRBT5",
+    "restored": 9,
+    "visible": 9,
+    "previouslySet": 0,
+    "publicDemoChange": false
   }
 }
