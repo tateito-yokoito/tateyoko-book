@@ -170,3 +170,30 @@
 }
 .fp-timeline-viewer footer p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .fp-timeline-viewer footer a{color:#315e45;text-decoration:underline}
+
+.fp-person-sidebar,.fp-person-desktop-main {display:contents}
+
+@media (min-width: 800px) {
+  .fp-app .fp-person-page:not(.fp-person-page-detail) {
+    display:grid;grid-template-columns:minmax(205px,23%) minmax(0,1fr);
+    grid-template-rows:auto 1fr;align-items:start;column-gap:clamp(18px,2.6vw,32px);
+    max-width:1160px;padding-inline:clamp(17px,2.5vw,30px);
+  }
+  .fp-person-page:not(.fp-person-page-detail) .fp-person-topbar {grid-column:1 / -1;margin-bottom:22px}
+  .fp-person-page:not(.fp-person-page-detail) .fp-person-sidebar {
+    display:block;min-width:0;background:#f0f2e8;border:1px solid #dde2d4;border-radius:15px;padding:15px;
+  }
+  .fp-person-page:not(.fp-person-page-detail) .fp-person-desktop-main {display:block;min-width:0}
+  .fp-person-sidebar .fp-person-intro {position:relative;display:grid;gap:12px;padding:0 0 12px}
+  .fp-person-sidebar .fp-person-intro h1 {font-size:clamp(22px,2.4vw,28px);font-weight:700}
+  .fp-person-sidebar .fp-person-dates,.fp-person-sidebar .fp-person-bio {font-size:14px}
+  .fp-person-sidebar .fp-person-profile-actions {position:absolute;right:0;top:0}
+  .fp-person-sidebar .fp-person-name-line {flex-wrap:wrap}
+  .fp-person-sidebar .fp-book-preview-entry {margin:10px 0 0}
+  .fp-person-sidebar .fp-book-preview-entry button {font-size:14px}
+  .fp-person-desktop-main .fp-person-tabs {height:51px}
+  .fp-person-desktop-main .fp-person-tabs button {font-size:17px}
+  .fp-person-desktop-main .fp-person-content {padding:14px 0 48px}
+  .fp-person-desktop-main .fp-person-content h2 {font-size:24px}
+  .fp-person-desktop-main .fp-person-event strong {font-size:18px}
+}

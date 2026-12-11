@@ -265,6 +265,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const timelinePhotoScope = user && selectedId ? `${user.id}:${selectedId}` : null;
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
+  const [homeRecordDraft, setHomeRecordDraft] = useState(null);
   const [recordTimeline, setRecordTimeline] = useState(null);
   const [recordTimelineVersion, setRecordTimelineVersion] = useState(0);
   const refreshRecordTimeline = () => setRecordTimelineVersion(version => version + 1);
@@ -754,6 +755,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (entry === 'tree' && screen === 'tree') rememberTreeView();
     personLoadEpoch.current++;
     setProfileReturnToTree(false);
+    setHomeRecordDraft(null);
     setPersonEntry(entry);
     setError(''); setReprintNotice(''); setTimelineSourceRecord(null); setSelectedId(id); setActiveTab(recordsEnabled ? 'memories' : 'ring');
     if (id !== selectedId) setLoadedPersonScope(null);
@@ -828,6 +830,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       try { await flushText(); } catch { setError('保存できていません。再試行してください'); return; }
     }
     replaceMedia([]);
+    setHomeRecordDraft(null);
     setActiveStory(null); setSelectedId(null); setScreen('home');
     if (user) await loadHome(user);
   };
@@ -1769,6 +1772,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onResumeBook={book => resumeBook(book.id,book.personId).catch(() => setError('BOOKを開けませんでした。'))}
       onSettings={publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true' ? null : () => setScreen('settings')}
       onOpenBook={publicDemo || !canManageFamily ? null : () => openBookIntroduction('home')}
+      onPickRecords={recordsEnabled && (accountRecords || publicDemo) && !renderRecords && (selfId || people.length) ? files => {
+        const personId = people.find(item => item.id === selfId)?.id || people[0]?.id;
+        if (!personId) return;
+        openPerson(personId);
+        setHomeRecordDraft({personId, files});
+      } : null}
+      desktopSampleBookHref={`/?voice=${SAMPLE_WEB_BOOK_ID}`}
       sampleBookHref={publicDemo ? `/?voice=${SAMPLE_WEB_BOOK_ID}&demo_return=1` : null}
       onSwitchAccount={publicDemo ? null : () => dataClient.auth.signOut()}/>}
     {screen === 'home' && entryParams.get('book_start_approved') === '1' &&
@@ -1940,10 +1950,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         groups:familyHomeDisplayGroups(homeGroups),
       }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
         {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord}
-          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} store={demoRecordStore}/>
+          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} store={demoRecordStore}
+          initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
-            timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} contextual={contextualRecords}/>}
+            timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} contextual={contextualRecords}
+            initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
       bookshelfAreaSharing={contextualRecords && (person.id===selfId || (canManageFamily && !person.family_joined))
@@ -1968,7 +1980,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)
         ? facts.some(fact=>fact.id===item.id && fact.created_by===user.id) : canManageFamily}
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
-      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setFactDraft(null); setTrialSavedNotice(false); setTimelineSourceRecord(null); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
+      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setHomeRecordDraft(null); setFactDraft(null); setTrialSavedNotice(false); setTimelineSourceRecord(null); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
       onOpenTree={() => openTreeAt(person.id)}
       onProfile={!person.profile_read_only && (canManageFamily || !publicDemo) ? () => startProfile() : null}

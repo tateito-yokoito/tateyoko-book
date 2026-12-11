@@ -110,6 +110,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {onOpenTree && !(ringDetailOpen && activeTab === 'ring') ? <button type="button" className="fp-person-tree"
         onClick={onOpenTree} aria-label={`${person.display_name}さんを中心に家系図を開く`}><Network aria-hidden="true"/>家系図</button> : <span aria-hidden="true"/>}
     </header>
+    <div className="fp-person-sidebar">
     <section className="fp-person-intro">
       <div className="fp-person-portrait" aria-label={person.portrait_url ? undefined : '人物写真未登録'}>
         <FamilyAvatar person={person}/>
@@ -145,6 +146,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     {onOpenBook && !showProductionStatus && booksStatus === 'ready' && projectsStatus === 'ready' && !books.length && !purchasedProject && <div className="fp-book-preview-entry">
       <button type="button" onClick={() => onOpenBook('person')}>この人の人生を本にする<ChevronRight aria-hidden="true"/></button>
     </div>}
+    </div>
+    <div className="fp-person-desktop-main">
     <div className="fp-person-tabs" role="tablist" aria-label="人物ページ">
       {(recordsPreview ? [['memories','記録'],['timeline','年表'],['ring','年輪'],['books','本棚']]
         : [['ring','年輪'],['books','本棚'],['memories','思い出'],['timeline','年表']]).map(([key,label]) =>
@@ -334,5 +337,6 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         </div>
       </section>
     </div>}
+    </div>
   </main>;
 }
