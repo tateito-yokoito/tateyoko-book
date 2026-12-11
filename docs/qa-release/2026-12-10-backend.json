@@ -1,0 +1,392 @@
+{
+  "observedAtJst": "2026-12-10",
+  "environments": {
+    "production": {
+      "migrations": [
+        {
+          "version": "20261209141937",
+          "name": "book_paper_photo_layout"
+        },
+        {
+          "version": "20261210052348",
+          "name": "approved_book_purchase_gift_contract_release_and_support_price"
+        }
+      ],
+      "functions": [
+        {
+          "slug": "create-checkout-session",
+          "version": 87,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "create-commerce-v2-checkout",
+          "version": 25,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "book-pdf",
+          "version": 25,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "admin-versioned-book-refund",
+          "version": 2,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "book-production-worker",
+          "version": 27,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "sync-checkout-session",
+          "version": 67,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "book-ops",
+          "version": 13,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "read-family-story-attachment",
+          "version": 10,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "individual-application",
+          "version": 19,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "public-voice",
+          "version": 61,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "create-commerce-v2-additional-checkout",
+          "version": 22,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "book-record-photo",
+          "version": 4,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "publish-voice-edition",
+          "version": 66,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "individual-book-handoff",
+          "version": 2,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        }
+      ],
+      "comparedFunctionBundles": [
+        {
+          "name": "book-pdf",
+          "version": 25,
+          "entry": "match",
+          "total": 2,
+          "matched": 2,
+          "other": []
+        },
+        {
+          "name": "book-production-worker",
+          "version": 27,
+          "entry": "diff",
+          "total": 1,
+          "matched": 0,
+          "other": [
+            {
+              "file": "book-production-worker/index.ts",
+              "state": "diff"
+            }
+          ]
+        },
+        {
+          "name": "book-ops",
+          "version": 13,
+          "entry": "match",
+          "total": 2,
+          "matched": 1,
+          "other": [
+            {
+              "file": "_shared/bookPublicationNotice.js",
+              "state": "diff"
+            }
+          ]
+        },
+        {
+          "name": "publish-voice-edition",
+          "version": 66,
+          "entry": "match",
+          "total": 4,
+          "matched": 4,
+          "other": []
+        },
+        {
+          "name": "public-voice",
+          "version": 61,
+          "entry": "match",
+          "total": 1,
+          "matched": 1,
+          "other": []
+        },
+        {
+          "name": "book-record-photo",
+          "version": 4,
+          "entry": "match",
+          "total": 1,
+          "matched": 1,
+          "other": []
+        },
+        {
+          "name": "read-family-story-attachment",
+          "version": 10,
+          "entry": "match",
+          "total": 1,
+          "matched": 1,
+          "other": []
+        },
+        {
+          "name": "admin-versioned-book-refund",
+          "version": 2,
+          "entry": "match",
+          "total": 2,
+          "matched": 2,
+          "other": []
+        },
+        {
+          "name": "create-commerce-v2-checkout",
+          "version": 25,
+          "entry": "match",
+          "total": 7,
+          "matched": 7,
+          "other": []
+        },
+        {
+          "name": "create-commerce-v2-additional-checkout",
+          "version": 22,
+          "entry": "match",
+          "total": 7,
+          "matched": 7,
+          "other": []
+        },
+        {
+          "name": "individual-application",
+          "version": 19,
+          "entry": "match",
+          "total": 12,
+          "matched": 12,
+          "other": []
+        },
+        {
+          "name": "individual-book-handoff",
+          "version": 2,
+          "entry": "match",
+          "total": 6,
+          "matched": 6,
+          "other": []
+        }
+      ],
+      "syntheticGiftDeadline": "4/4"
+    },
+    "test": {
+      "migrations": [
+        {
+          "version": "20261209042232",
+          "name": "individual_bank_book_activation"
+        },
+        {
+          "version": "20261209043208",
+          "name": "prevent_bank_and_card_book_overlap"
+        },
+        {
+          "version": "20261209044433",
+          "name": "link_individual_interview_book"
+        },
+        {
+          "version": "20261209044630",
+          "name": "separate_individual_interview_entitlement"
+        },
+        {
+          "version": "20261209045101",
+          "name": "hp_guest_card_book_checkout"
+        },
+        {
+          "version": "20261209050222",
+          "name": "start_linked_interview_on_actual_session"
+        },
+        {
+          "version": "20261209063024",
+          "name": "individual_interview_quote_extras"
+        },
+        {
+          "version": "20261209070557",
+          "name": "explicit_start_for_new_self_orders"
+        },
+        {
+          "version": "20261209071703",
+          "name": "book_paper_photo_layout"
+        },
+        {
+          "version": "20261209100811",
+          "name": "versioned_purchase_conditions"
+        },
+        {
+          "version": "20261209100954",
+          "name": "project_versioned_gift_guarantee"
+        },
+        {
+          "version": "20261209101205",
+          "name": "record_versioned_card_interview_start"
+        },
+        {
+          "version": "20261209115452",
+          "name": "purchase_interview_support_for_existing_book"
+        },
+        {
+          "version": "20261209121325",
+          "name": "review_versioned_book_refunds"
+        },
+        {
+          "version": "20261209150328",
+          "name": "enforce_book_gift_refund_once"
+        },
+        {
+          "version": "20261210032528",
+          "name": "lock_interview_support_price_in_sales_admin"
+        },
+        {
+          "version": "20261210032547",
+          "name": "connect_versioned_hp_book_in_approved_commerce_mode"
+        },
+        {
+          "version": "20261210050724",
+          "name": "recognize_standard_individual_interview_line"
+        },
+        {
+          "version": "20261210105559",
+          "name": "connect_paid_card_interview_application"
+        }
+      ],
+      "functions": [
+        {
+          "slug": "guest-checkout",
+          "version": 9,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "public-voice",
+          "version": 70,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "individual-application",
+          "version": 27,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "sync-checkout-session",
+          "version": 71,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "create-checkout-session",
+          "version": 87,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "book-record-photo",
+          "version": 2,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "individual-application-candidate-checkout",
+          "version": 14,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "publish-voice-edition",
+          "version": 88,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "book-production-worker",
+          "version": 37,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "create-commerce-v2-additional-checkout",
+          "version": 5,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "book-pdf",
+          "version": 32,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "admin-versioned-book-refund",
+          "version": 1,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "create-commerce-v2-checkout",
+          "version": 12,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "read-family-story-attachment",
+          "version": 6,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        },
+        {
+          "slug": "individual-book-handoff",
+          "version": 5,
+          "status": "ACTIVE",
+          "verify_jwt": false
+        },
+        {
+          "slug": "book-ops",
+          "version": 6,
+          "status": "ACTIVE",
+          "verify_jwt": true
+        }
+      ],
+      "syntheticGiftDeadline": "4/4",
+      "familySharingRollback": "connector invalid argument; no result"
+    }
+  }
+}
