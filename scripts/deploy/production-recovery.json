@@ -1,13 +1,13 @@
 {
-  "previousDeploymentId": "dpl_6JCKZHP88JwxuxMd9URyigwFriaf",
-  "originalDeploymentId": "dpl_6fuELpHq7fsK1te1TjbhCvMuVg7G",
+  "previousDeploymentId": "dpl_5LkSN1TH9L2xwQpripibMfL4zpRb",
+  "originalDeploymentId": "dpl_D2EXQ9JfGNvFAHcnCyG3TkRF4U6Q",
   "liveAssets": {
-    "assets/app-BmYUdyFA.js": "1bf4efcf3a1e317fdec8671d0a1b29b8a4d3440814a786614048cbc0723ea422",
-    "assets/FamilyPlaceApp-ML7n-nSJ.js": "7b665ed6ec3425cda368b30d3a87bcae78816f3c5773ce99ca9944bb9c0a3602",
-    "assets/FamilyProductionEntry-CAWtRz57.js": "c5a2d9ac66c4aee35c683847ad5aa14e4d596553ba6978920a91528ea0bf3596",
-    "assets/family-tree-pc-width-20261210.css": "6ad00badf7b4414a2358dedcd515e6130d6eaab7f4ac720e22ff3df7b7219f6e"
+    "assets/app-BijGSU5Y.js": "e17d8ff4ec67782de883bdc08df0bc074b5a06f197919adb8fa8c5f2065b30bd",
+    "assets/FamilyPlaceApp-DJSHbipd.js": "ee28598d88178b2ebe7e75ec68018b034b7cc1bc4a44cf6b4814e21243e3bd8d",
+    "assets/FamilyTree-B3Y7bah_.css": "48f33a5c03fd041ddda42e388a6725d1a572d447d383c6063b4db884d0624635",
+    "assets/FamilyTree-BhazqqxY.js": "e61eb557e8d62b13e433aa7652305b4f4cbd5d935e6f972a3c459d4787496138",
+    "assets/AdminReview-DTRug3P1.js": "3471806be027ee6c62b30b70788d02bedb26ddaeff231f4582a9dec1f51d6e4b"
   },
-  "verifiedCandidate": "17569ddf9555610d4d9a804170dfea9e327872e7",
-  "testDeploymentId": "dpl_9v8nyouA2z3cxy7e4T5d1Zx5GRKj",
-  "evidence": "https://github.com/tateito-yokoito/tateyoko-book/issues/85"
+  "verifiedCandidate": "2005957d7e886e6552d2d91085103808f23424e1",
+  "testDeploymentId": "dpl_6kwLq1Ew5j6rNFTGoEWxbnPHCinL"
 }
