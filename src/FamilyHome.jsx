@@ -1,7 +1,37 @@
 import React, { useState } from 'react';
-import { BookOpen, ChevronRight, Home, Image, Network, Plus, Settings, Users } from 'lucide-react';
+import { BookOpen, ChevronRight, ExternalLink, Home, Image, Network, Plus, Settings, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import './family-place-home.css';
+import './family-place-home-desktop.css';
+
+const treeIllustrationPeople = [
+  'top x1 man senior', 'top x2 woman senior', 'top x3 man senior', 'top x4 woman senior',
+  'mid p1 man middle', 'mid p2 woman middle', 'you me man adult',
+];
+
+function FamilyTreeShowcase() {
+  return <span className="pc-tree-showcase" aria-hidden="true">
+    <span className="pc-tree-showcase-top">
+      <Network/><strong>家系図を開く</strong><ChevronRight className="pc-tree-showcase-chevron"/>
+    </span>
+    <span className="pc-tree-showcase-body">
+      <span className="pc-tree-showcase-copy">みんなで育てる<strong>家族の宝</strong></span>
+      <span className="pc-tree-showcase-art">
+        <svg viewBox="0 0 220 225" preserveAspectRatio="none">
+          <path d="M29 73V92H81V73M55 92V110M139 73V92H191V73M165 92V110M55 149V165H165V149"
+            fill="none" stroke="#90aa85" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+          <g fill="none" stroke="#b8c9aa" strokeWidth="1.2" strokeDasharray="2 5">
+            <path d="M29 41V17M81 41V17M139 41V17M191 41V17"/>
+          </g>
+        </svg>
+        <span className="pc-tree-showcase-note">広がる。深まる。見えてくる。</span>
+        {treeIllustrationPeople.map((classes, index) => <span key={index} className={`pc-tree-showcase-avatar ${classes}`}>
+          <img src="/assets/family-avatar-final-20261123.png" alt=""/>
+        </span>)}
+      </span>
+    </span>
+  </span>;
+}
 
 export function familyHomeDisplayGroups(groups) {
   return groups.length === 1 && !groups[0].is_initial
@@ -60,10 +90,11 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
   </>;
 }
 
-export default function FamilyHome({ people = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
+export default function FamilyHome({ people = [], relations = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
   onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, sampleBookHref = null }) {
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = people.filter(person => person.book_in_production && !resumablePeople.has(person.id));
+  const hasProducingBook = books.length > 0 || producingPeople.length > 0;
   return <div className="fp-home-shell">
     <header className="fp-home-header">
       <span className="fp-home-brand"><img src="/brand-logo-symbol.svg" alt=""/>たて糸♾️よこ糸</span>
@@ -76,27 +107,47 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
         <h1>家族のチカラは、<br/>人生を照らす。</h1>
       </section>
       <section className="fp-home-content" aria-label="家族の人生の物語">
+        <div className="fp-home-primary-column">
         <h2>家族の人生の物語</h2>
         {books.map(book => <button key={book.id} type="button" className="fp-home-book-row"
           onClick={() => onResumeBook(book)}>
-          <BookOpen aria-hidden="true"/><span><strong>{book.name}さんのBOOK</strong><small>制作を再開する</small></span><ChevronRight aria-hidden="true"/>
+          <BookOpen className="pc-mobile-only" aria-hidden="true"/>
+          <span className="pc-book-cover" aria-hidden="true"><span>年輪</span><b>{book.name}</b><small>人生の物語</small></span>
+          <span className="pc-mobile-only"><strong>{book.name}さんのBOOK</strong><small>制作を再開する</small></span>
+          <span className="pc-feature-copy"><small>制作中のBOOK</small><strong>{book.name}さんのBOOK</strong><span>続きから、人生の物語を紡ぐ</span><em>制作を再開する <ChevronRight aria-hidden="true"/></em></span>
+          <ChevronRight className="pc-mobile-only" aria-hidden="true"/>
         </button>)}
         {producingPeople.map(person => <button key={person.id} type="button" className="fp-home-book-row"
           onClick={() => onOpenPerson(person.id)} aria-label={`${person.display_name}さんの人物ページを開く（BOOK制作中）`}>
-          <BookOpen aria-hidden="true"/><span><strong>{person.display_name}さんのBOOK</strong><small>BOOK制作中</small></span><ChevronRight aria-hidden="true"/>
+          <BookOpen className="pc-mobile-only" aria-hidden="true"/>
+          <span className="pc-book-cover" aria-hidden="true"><span>年輪</span><b>{person.display_name}</b><small>人生の物語</small></span>
+          <span className="pc-mobile-only"><strong>{person.display_name}さんのBOOK</strong><small>BOOK制作中</small></span>
+          <span className="pc-feature-copy"><small>制作中のBOOK</small><strong>{person.display_name}さんのBOOK</strong><span>人物ページから続きを開く</span><em>人物ページを開く <ChevronRight aria-hidden="true"/></em></span>
+          <ChevronRight className="pc-mobile-only" aria-hidden="true"/>
         </button>)}
-        {!books.length && (onOpenBook ? <button type="button" className="fp-home-book-row" onClick={onOpenBook}>
+        {!books.length && (onOpenBook ? <button type="button" className="fp-home-book-row pc-book-intro" onClick={onOpenBook}>
           <BookOpen aria-hidden="true"/><strong>人生のBOOKについて見る</strong><ChevronRight aria-hidden="true"/>
         </button> : !producingPeople.length && !sampleBookHref && <p className="fp-home-people-empty">人物ページから家族の物語を読めます。</p>)}
         {sampleBookHref && <a className="fp-home-book-row" href={sampleBookHref}>
           <BookOpen aria-hidden="true"/><strong>完成BOOKのサンプルを見る</strong><ChevronRight aria-hidden="true"/>
         </a>}
         {!selfId && onAddPerson && <button type="button" className="fp-home-primary" onClick={onAddPerson}><Plus aria-hidden="true"/>自分を登録する</button>}
-        <button type="button" className="fp-home-tree-entry" onClick={onTree}>
+        {!hasProducingBook && <a className="pc-service-site-link" href="https://www.tateito-yokoito.jp/" target="_blank" rel="noopener noreferrer">
+          <span>人生の物語を、本とWebブックに。<strong>たて糸♾️よこ糸のサービスを見る</strong></span><ExternalLink aria-hidden="true"/>
+        </a>}
+        <button type="button" className="fp-home-tree-entry pc-tree-feature" onClick={onTree} aria-label="家系図を開く">
           <span className="fp-home-tree-icon"><Network aria-hidden="true"/></span>
-          <strong>家系図</strong>
+          <span className="pc-tree-copy"><strong>家系図を開く</strong><span className="mobile-tree-tagline">みんなで育てる 家族の宝</span>{!hasProducingBook && <><small>家族のつながりを、ひと目で</small><em>家系図を開く <ChevronRight aria-hidden="true"/></em></>}</span>
+          <span className="mobile-tree-visual" aria-hidden="true">
+            <svg viewBox="0 0 78 56"><path d="M19 23V28H59V23M39 28V33" fill="none" stroke="#8fa886" strokeWidth="1.5" strokeLinecap="round"/></svg>
+            <span className="mobile-tree-person first"><FamilyAvatar person={{gender:'male',birth_year:1950}}/></span>
+            <span className="mobile-tree-person second"><FamilyAvatar person={{gender:'female',birth_year:1953}}/></span>
+            <span className="mobile-tree-person third"><FamilyAvatar person={{gender:'male',birth_year:1981}}/></span>
+          </span>
+          <FamilyTreeShowcase/>
           <ChevronRight aria-hidden="true"/>
         </button>
+        </div>
         <section id="fp-home-people">
           <div className="fp-home-people-heading"><h2>家族の人たち</h2>
             {selfId && onAddPerson && <button type="button" onClick={onAddPerson}><Plus aria-hidden="true"/>家族を追加</button>}

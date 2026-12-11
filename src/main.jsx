@@ -31,7 +31,9 @@ import FamilyThemeFlow from './FamilyThemeFlow.jsx';
 import FamilyDeliverySettings from './FamilyDeliverySettings.jsx';
 import { legacyFamilyBookHref } from './lib/bookProductionEntry.js';
 
-const AdminReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+const isolatedAdminReview = import.meta.env.VITE_RECOVERY_ADMIN_TEST === 'true'
+  && import.meta.env.VITE_SUPABASE_URL === 'https://zpswxefgfabzvxdbtyvq.supabase.co';
+const AdminReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && !isolatedAdminReview
   ? null : React.lazy(() => import('./admin/AdminReview.jsx'));
 const PurchaseTestReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   && import.meta.env.VITE_TEST_PURCHASE_RELAY === 'true'

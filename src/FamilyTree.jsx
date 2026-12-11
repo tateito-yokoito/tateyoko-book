@@ -123,10 +123,57 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const dragged = useRef(false);
   const graphRef = useRef(null);
   const boardRef = useRef(null);
+  const zoomRef = useRef(zoom);
+  const trackpadGesture = useRef(null);
+  zoomRef.current = zoom;
   const lastPlan = useRef(null);
   const lastGutters = useRef(null);
   const center = people.find(item => item.id === centerId) || null;
   const hasCenter = Boolean(center);
+  useEffect(() => {
+    const graph = graphRef.current;
+    if (!graph) return;
+    const anchorAt = (clientX,clientY) => {
+      const bounds = graph.getBoundingClientRect();
+      const board = boardRef.current?.getBoundingClientRect();
+      if (!board) return null;
+      const x = clientX - bounds.left, y = clientY - bounds.top;
+      return { x,y,boardX:(clientX-board.left)/zoomRef.current,
+        boardY:(clientY-board.top)/zoomRef.current };
+    };
+    const updateZoom = (next,anchor) => {
+      const bounded = Math.max(.12,Math.min(2.2,next));
+      if (!anchor || bounded === zoomRef.current) return;
+      pinchAnchor.current = anchor;
+      zoomRef.current = bounded;
+      setZoom(bounded);
+    };
+    const onWheel = event => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      updateZoom(zoomRef.current*Math.exp(-event.deltaY*.008),anchorAt(event.clientX,event.clientY));
+    };
+    const onGestureStart = event => {
+      event.preventDefault();
+      trackpadGesture.current = { zoom:zoomRef.current,anchor:anchorAt(event.clientX,event.clientY) };
+    };
+    const onGestureChange = event => {
+      if (!trackpadGesture.current) return;
+      event.preventDefault();
+      updateZoom(trackpadGesture.current.zoom*event.scale,trackpadGesture.current.anchor);
+    };
+    const onGestureEnd = () => { trackpadGesture.current = null; };
+    graph.addEventListener('wheel',onWheel,{ passive:false });
+    graph.addEventListener('gesturestart',onGestureStart,{ passive:false });
+    graph.addEventListener('gesturechange',onGestureChange,{ passive:false });
+    graph.addEventListener('gestureend',onGestureEnd);
+    return () => {
+      graph.removeEventListener('wheel',onWheel);
+      graph.removeEventListener('gesturestart',onGestureStart);
+      graph.removeEventListener('gesturechange',onGestureChange);
+      graph.removeEventListener('gestureend',onGestureEnd);
+    };
+  }, [hasCenter]);
   const menuPerson = people.find(item => item.id === personMenuId);
   const view = familyTreeViews.find(item => item.id === viewMode);
   const { parents, spouses, siblings, children, partnerParents } = treeNeighbors(centerId, people, relations);

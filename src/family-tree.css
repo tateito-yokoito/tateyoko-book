@@ -307,15 +307,16 @@
 @media screen{
  #root:has(>.fp-app.is-tree){display:flex;flex-direction:column;min-height:0;height:100dvh}
  .fp-app.is-tree{display:flex;flex:1;flex-direction:column;min-height:0;width:100%}
- .fp-app.is-tree:has(.ft-graph-whole){max-width:1200px}
- .fp-app.is-tree>.ft-page{display:flex;flex:1;flex-direction:column;width:100%;min-height:0}
+ .fp-app.is-tree>.ft-page{display:flex;flex:1;flex-direction:column;width:100%;max-width:none;min-height:0;margin:0}
  .fp-app.is-tree>.ft-page>:is(.ft-header,.ft-toolbar,.ft-scale-controls){flex:none}
  .fp-app.is-tree>.ft-page>.ft-graph{flex:1;min-height:0;width:100%;height:auto;margin-block:0}
  .ft-graph:focus-visible{outline:2px solid #507a2b;outline-offset:-2px}
 }
 @media screen and (min-width:900px){
- .fp-app.is-tree{max-width:1200px;margin-inline:auto}
+ .fp-app.is-tree{max-width:none;margin-inline:0}
  .fp-app.is-tree>.ft-page>.ft-graph{max-width:none}
+ .fp-app.is-tree .ft-toolbar,
+ .fp-app.is-tree .ft-scale-controls{max-width:none}
 }
 @media print{
  body:has(.ft-print-sheet) :is(#root,.fp-app.is-tree){min-height:0!important;height:0!important;padding:0!important;margin:0!important}

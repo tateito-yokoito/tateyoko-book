@@ -6,8 +6,8 @@ const oldBookTree = { id: 'old-book-tree', can_manage: true };
 const sharedTree = { id: 'shared-tree', can_manage: false };
 const anotherSharedTree = { id: 'another-shared-tree', can_manage: false };
 
-test('a joined tree opens even when a legacy BOOK tree is listed first', () => {
-  assert.equal(selectFamilyPlaceHome([oldBookTree, sharedTree]), sharedTree);
+test('a legacy BOOK tree and a joined tree both appear in the picker', () => {
+  assert.equal(selectFamilyPlaceHome([oldBookTree, sharedTree]), null);
 });
 
 test('an owned tree requires a choice on a new browser', () => {
@@ -20,8 +20,8 @@ test('an invitation or explicit switch takes priority over a previous choice', (
   assert.equal(selectFamilyPlaceHome([oldBookTree, sharedTree], 'inaccessible', oldBookTree.id), null);
 });
 
-test('multiple joined trees require a choice unless an accessible selection was saved', () => {
+test('multiple joined trees show the picker even when a previous selection was saved', () => {
   const households = [oldBookTree, sharedTree, anotherSharedTree];
   assert.equal(selectFamilyPlaceHome(households, null, 'revoked'), null);
-  assert.equal(selectFamilyPlaceHome(households, null, anotherSharedTree.id), anotherSharedTree);
+  assert.equal(selectFamilyPlaceHome(households, null, anotherSharedTree.id), null);
 });

@@ -12,6 +12,7 @@ const cli=process.env.QA_SUPABASE_CLI;
 const raw=cli?execFileSync(cli,['projects','api-keys','--project-ref',ref,'--output','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}):null;
 const anon=raw?JSON.parse(raw.slice(raw.indexOf('['))).find(k=>k.name==='anon').api_key:process.env.QA_SUPABASE_ANON_KEY;
 assert.ok(anon,'TEST anon key is required');
+const recoveryReview=process.env.QA_FAMILY_RECOVERY_PARITY==='true';
 const settings={
  VITE_PUBLIC_TEST_MODE:'true',VITE_SUPABASE_URL:TEST_SUPABASE_URL,VITE_SUPABASE_ANON_KEY:anon,
  VITE_EXPERIENCE_V2_TEST_ONLY:'true',VITE_EXPERIENCE_V2_ENABLED:'true',
@@ -21,6 +22,14 @@ const settings={
  VITE_GUEST_TRIAL_ENABLED:'true',
  VITE_FAMILY_CONNECTION_TEST:'true',
  VITE_FAMILY_PLACE_ENABLED:'true',
+ ...(recoveryReview ? {
+  VITE_RECOVERY_ADMIN_TEST:'true',
+  VITE_FAMILY_RECORDS_ENABLED:'true',
+  VITE_FAMILY_SHARING_ENABLED:'true',
+  VITE_VERSIONED_BOOK_SALES:'true',
+  VITE_BOOK_VERSIONED_REFUNDS_ENABLED:'true',
+  VITE_LEGAL_PAGES_PUBLISHED:'true',
+ } : {}),
  VITE_FAMILY_PURCHASE_TEST_MODE:process.env.QA_FAMILY_PURCHASE_TEST === 'true' ? 'true' : 'false',
  VITE_BOOK_PDF_ENABLED:'true',VITE_BOOK_PRODUCTION_V2_ENABLED:'true'
 };
@@ -86,7 +95,12 @@ fs.copyFileSync('public/family-place-mobile-redirect.js',path.join(outDir,'famil
 await build({configFile:'vite.postcta-overlay.config.js',envDir:false,
  build:{outDir:path.join(outDir,'assets'),emptyOutDir:false}});
 const files=filesUnder(outDir);
-assert.ok(files.every(p=>!/(?:private|\.env|sourcemap|AdminReview|\.map$)/i.test(path.relative(outDir,p))));
+assert.equal(files.some(p=>/AdminReview.*\.js$/.test(p)),recoveryReview);
+assert.ok(files.every(p=>!/(?:private|\.env|sourcemap|\.map$)/i.test(path.relative(outDir,p))));
+if(recoveryReview){
+ const {writeDraftLegalPages}=await import('./render-legal-documents.mjs');
+ writeDraftLegalPages(outDir,{publishOn:'2026-12-10',versioned:true});
+}
 const code=files.filter(p=>/\.(js|html|json)$/.test(p)).map(p=>fs.readFileSync(p,'utf8')).join('\n');
 assert.ok(!code.includes('wquxjeqkumossjxehdop'),'Production ref included');
 assert.ok(!/(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}|whsec_[A-Za-z0-9]{10,}|sb_secret_[A-Za-z0-9]/.test(code),'Server key included');
@@ -94,7 +108,7 @@ for(const jwt of code.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g
  const claims=JSON.parse(Buffer.from(jwt.split('.')[1],'base64url').toString());assert.equal(claims.role,'anon');assert.equal(claims.ref,ref);
 }
 assert.ok(fs.readFileSync(path.join(outDir,'index.html'),'utf8').includes('noindex'));
-const report={ref,files:files.length,bytes:files.reduce((n,p)=>n+fs.statSync(p).size,0),adminBundle:false,sourceMaps:false,productionRef:false,noindex:true,deployed:false};
+const report={ref,files:files.length,bytes:files.reduce((n,p)=>n+fs.statSync(p).size,0),adminBundle:recoveryReview,sourceMaps:false,productionRef:false,noindex:true,deployed:false};
 fs.writeFileSync('output/family-test-build-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 // Vite clears the output folder. Restore the exact pre-existing test project
 // linkage after counting deployment files so `vercel deploy` cannot create a

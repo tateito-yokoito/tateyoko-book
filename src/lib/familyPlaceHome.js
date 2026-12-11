@@ -1,6 +1,7 @@
 // Only consider households returned by the current account's access check.
 export function selectFamilyPlaceHome(households, requestedId, rememberedId) {
   if (requestedId) return households.find(household => household.id === requestedId) || null;
+  if (households.length > 1) return null;
 
   const remembered = households.find(household => household.id === rememberedId);
   if (remembered) return remembered;
