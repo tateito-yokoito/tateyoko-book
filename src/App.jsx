@@ -10472,6 +10472,7 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   const [givenName, setGivenName] = useState("");
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
+  const canVerifyPin = /^\d{6,8}$/.test(pin) && !loading;
 
   const handleReturningLineLogin = async () => {
     setLoading(true);
@@ -11139,7 +11140,7 @@ if (isNewMode) {
                 : commercePurchaseReviewRequested() && getEntryModeFromUrl() === 'purchase'
                   ? "購入内容と無料3問の語りを引き継ぐため、メールに記載された数字をこの画面に入力してください。メールのURLは開かないでください。"
                   : familyPlaceLogin
-                    ? "メールのログイン用URLを開くか、記載された6桁のコードを入力してください"
+                    ? "メールのログイン用URLを開くか、記載された認証コードをすべて入力してください"
                     : "メールのボタンを押すか、記載された数字を6〜8桁すべて入力してください"}
             </p>
           </div>
@@ -11148,19 +11149,19 @@ if (isNewMode) {
             type="text"
             className="quiet-input tracking-widest text-xl"
             value={pin}
-            onChange={e => setPin(e.target.value.replace(/\D/g, "").slice(0, familyPlaceLogin ? 6 : 8))}
+            onChange={e => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
             inputMode="numeric"
             autoComplete="one-time-code"
-            placeholder={familyPlaceLogin ? "メール記載の6桁コード" : "メール記載の数字（6〜8桁）"}
-            maxLength={familyPlaceLogin ? 6 : 8}
+            placeholder="メール記載の数字（6〜8桁）"
+            maxLength={8}
           />
 
           <button
             type="button"
             onClick={handleVerifyPin}
-            disabled={!(familyPlaceLogin ? /^\d{6}$/ : /^\d{6,8}$/).test(pin) || loading}
+            disabled={!canVerifyPin}
             className={`btn-quiet w-full py-4 rounded-full text-sm ${
-              !(familyPlaceLogin ? /^\d{6}$/ : /^\d{6,8}$/).test(pin) || loading ? "opacity-40" : ""
+              !canVerifyPin ? "opacity-40" : ""
             }`}
           >
             {loading
