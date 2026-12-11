@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import './family-household-picker.css';
 
-export default function FamilyHouseholdPicker({ households, onOpen, onToggle, onSignOut, embedded = false }) {
+export default function FamilyHouseholdPicker({ households, onOpen, onToggle, onSwitchAccount, embedded = false }) {
   const [managing, setManaging] = useState(embedded);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
@@ -45,6 +45,6 @@ export default function FamilyHouseholdPicker({ households, onOpen, onToggle, on
     {!managing && <p className="fp-note">使用していない家系図は、設定から非表示にできます。</p>}
     {embedded && <button type="button" className="fp-household-link" onClick={() => onOpen()}>開く家系図を選ぶ</button>}
     {error && <p className="fp-error" role="alert">{error}</p>}
-    {onSignOut && <button type="button" className="fp-household-link" onClick={onSignOut}>別のアカウントで開く</button>}
+    {onSwitchAccount && <button type="button" className="fp-household-link" onClick={onSwitchAccount}>別のアカウントで開く</button>}
   </section>;
 }
