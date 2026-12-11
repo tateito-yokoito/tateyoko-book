@@ -55,11 +55,15 @@ import { AccountOverview, ProjectOverview } from './AdminDetailOverview.jsx';
 import AccountDeletionPanel from './AccountDeletionPanel.jsx';
 import IndividualApplicationReview from './IndividualApplicationReview.jsx';
 import InterviewMacReview from './InterviewMacReview.jsx';
+import ApplicationProgress from './ApplicationProgress.jsx';
 
 const interviewMacEnabled = import.meta.env.VITE_INTERVIEW_MAC_ENABLED === 'true';
 
 const TAB_ITEMS = [
-  ...(interviewMacEnabled ? [{ id: "interview-mac", label: "インタビュー制作", icon: BookOpen }] : []),
+  ...(interviewMacEnabled ? [
+    { id: "application-progress", label: "BOOK進捗管理", icon: Files },
+    { id: "interview-mac", label: "インタビュー制作", icon: BookOpen },
+  ] : []),
   { id: "attention", label: "要対応", icon: AlertCircle },
   { id: "projects", label: "物語", icon: BookOpen },
   { id: "questions", label: "質問・顧客体験", icon: BookOpen },
@@ -1827,6 +1831,8 @@ export default function AdminReview({ supabaseClient }) {
   const [authorizationReady, setAuthorizationReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dashboard, setDashboard] = useState(null);
+  const [workLink, setWorkLink] = useState(null);
+  function openWork(tabId, id) { setWorkLink({ tabId, id }); setTab(tabId); }
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).has("book_ops_order")
     ? "book-ops" : "attention");
   const [search, setSearch] = useState("");
@@ -2970,7 +2976,7 @@ export default function AdminReview({ supabaseClient }) {
   const attention = dashboard?.attention || [];
   const activeRows = tab === "attention" ? attention : projects;
   const visibleTabs = TAB_ITEMS.filter(item =>
-    ["consultations", "individual-applications", "interview-mac"].includes(item.id) ? adminRole === "owner"
+    ["consultations", "individual-applications", "interview-mac", "application-progress"].includes(item.id) ? adminRole === "owner"
       : item.id === "general-inquiries" ? ["owner", "operator"].includes(adminRole) : true);
   const navigationItems = organizationModeActive
     ? [...visibleTabs, { id: "hidden", label: "非表示ゾーン", icon: EyeOff }, { id: "test-reset", label: "LINEテスト初期化", icon: RotateCcw }]
@@ -3020,7 +3026,7 @@ export default function AdminReview({ supabaseClient }) {
         <section className="admin-metrics">{metricCards.map(([label, value, hint, alert]) => <MetricCard key={label} label={label} value={value} hint={hint} alert={alert} />)}</section>
 
         <div className="admin-review-layout">
-          <nav className="admin-review-nav">{navigationItems.map((item) => { const Icon = item.icon; return <button key={item.id} aria-current={tab===item.id?'page':undefined} onClick={() => setTab(item.id)} className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm transition ${tab === item.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:bg-white/60"}`}><span className="flex items-center gap-3"><Icon size={17} />{item.id==='payments'?'注文・決済':item.label}</span>{item.id === "attention" && metrics.attention_count > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{metrics.attention_count}</span>}{item.id === "general-inquiries" && inquiryCount > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{inquiryCount}</span>}{item.id === "hidden" && trashEntries.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">{trashEntries.length}</span>}</button>; })}</nav>
+          <nav className="admin-review-nav">{navigationItems.map((item) => { const Icon = item.icon; return <button key={item.id} aria-current={tab===item.id?'page':undefined} onClick={() => {setWorkLink(null); setTab(item.id);}} className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm transition ${tab === item.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:bg-white/60"}`}><span className="flex items-center gap-3"><Icon size={17} />{item.id==='payments'?'注文・決済':item.label}</span>{item.id === "attention" && metrics.attention_count > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{metrics.attention_count}</span>}{item.id === "general-inquiries" && inquiryCount > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{inquiryCount}</span>}{item.id === "hidden" && trashEntries.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">{trashEntries.length}</span>}</button>; })}</nav>
 
           <section className="min-w-0">
             <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -3037,8 +3043,8 @@ export default function AdminReview({ supabaseClient }) {
                     <option value="failed">失敗</option>
                   </select>
                 )}
-                {tab !== "hidden" && tab !== "questions" && tab !== "errors" && tab !== "test-reset" && tab !== "consultations" && tab !== "general-inquiries" && tab !== "analysis" && tab !== "individual-applications" && tab !== "interview-mac" && <form onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }} className="flex min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3"><Search size={15} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="氏名・メール・ID" className="min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none" /></form>}
-                {tab !== "individual-applications" && tab !== "interview-mac" && <button onClick={loadDashboard} title="再読み込み" className="rounded-xl border border-slate-200 bg-white p-3 text-slate-500"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>}
+                {tab !== "hidden" && tab !== "questions" && tab !== "errors" && tab !== "test-reset" && tab !== "consultations" && tab !== "general-inquiries" && tab !== "analysis" && tab !== "individual-applications" && tab !== "interview-mac" && tab !== "application-progress" && <form onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }} className="flex min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3"><Search size={15} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="氏名・メール・ID" className="min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none" /></form>}
+                {tab !== "individual-applications" && tab !== "interview-mac" && tab !== "application-progress" && <button onClick={loadDashboard} title="再読み込み" className="rounded-xl border border-slate-200 bg-white p-3 text-slate-500"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>}
               </div>
             </div>
 
@@ -3054,9 +3060,14 @@ export default function AdminReview({ supabaseClient }) {
             {tab === "sky" && <TodaySkyAdmin client={supabaseClient} />}
             {tab === "questions" && <QuestionWorkbench client={supabaseClient} owner={adminRole === "owner"} onOpenCustomerExperience={()=>setTab('projects')} />}
             {tab === "payments" && <OrderReview key={appliedSearch} client={supabaseClient} search={appliedSearch} onAccount={openAccountDetail} onProject={openDetail} />}
-            {tab === "interview-mac" && interviewMacEnabled && adminRole === "owner" && <InterviewMacReview client={supabaseClient} />}
-            {tab === "individual-applications" && adminRole === "owner" && <IndividualApplicationReview client={supabaseClient} />}
-            {tab === "book-ops" && <BookOpsReview client={supabaseClient} role={adminRole} />}
+            {tab === "application-progress" && interviewMacEnabled && adminRole === "owner" && <ApplicationProgress key={workLink?.id || "progress"}
+              client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null}
+              openInterview={id=>openWork("interview-mac",id)} openIndividual={id=>openWork("individual-applications",id)}
+              openCompleted={id=>openWork("book-ops",id)} />}
+            {tab === "interview-mac" && interviewMacEnabled && adminRole === "owner" && <InterviewMacReview key={workLink?.id || "interview"} client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null}
+              openProgress={id=>openWork("application-progress",id)} openCompleted={id=>openWork("book-ops",id)} />}
+            {tab === "individual-applications" && adminRole === "owner" && <IndividualApplicationReview key={workLink?.id || "applications"} client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null} />}
+            {tab === "book-ops" && <BookOpsReview key={workLink?.id || "book-ops"} client={supabaseClient} role={adminRole} initialOrderId={workLink?.tabId===tab ? workLink.id : null} />}
             {tab === "consultations" && adminRole === "owner" && <ConsultationReview client={supabaseClient} />}
             {tab === "book-refunds" && adminRole === "owner" && <VersionedBookRefundReview client={supabaseClient} />}
             {tab === "general-inquiries" && ["owner", "operator"].includes(adminRole) && <GeneralInquiryReview client={supabaseClient} onCountChange={setInquiryCount} />}

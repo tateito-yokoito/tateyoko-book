@@ -12,8 +12,9 @@ async function invoke(client, body) {
   return data;
 }
 
-export default function InterviewMacReview({ client }) {
-  const [page, setPage] = useState(0);
+export default function InterviewMacReview({ client, initialId, openProgress, openCompleted }) {
+  const [stage, setStage] = useState("制作中");
+  const [reload, setReload] = useState(0);
   const [catalog, setCatalog] = useState(null);
   const [selected, setSelected] = useState(null);
   const [ticket, setTicket] = useState(null);
@@ -22,17 +23,15 @@ export default function InterviewMacReview({ client }) {
 
   useEffect(() => {
     let active = true;
-    invoke(client, { action: "list", page }).then(value => {
-      if (active) setCatalog(value);
+    invoke(client, { action: "progress" }).then(value => {
+      if (!active) return;
+      const cases = value.cases.filter(row => row.interview).map(row => ({ ...row, stage: interviewStage(row) }));
+      setCatalog(cases);
+      const target = cases.find(row => row.caseId === initialId);
+      if (target) { setSelected(target); setStage(target.stage); }
     }).catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, [client, page]);
-
-  function changePage(next) {
-    setError("");
-    setCatalog(null);
-    setPage(next);
-  }
+  }, [client, initialId, reload]);
 
   async function prepare() {
     setWorking(true);
@@ -46,6 +45,7 @@ export default function InterviewMacReview({ client }) {
   }
 
   const control = "rounded-lg border border-[#a7bcb0] bg-white px-3 py-2 text-sm text-[#244a3b] disabled:opacity-50";
+  function goStage(next) { setStage(next); setSelected(null); setTicket(null); setError(""); }
   if (selected) return <div className="space-y-4">
     <button type="button" className={control} disabled={working} onClick={() => { setSelected(null); setTicket(null); setError(""); }}>案件一覧へ戻る</button>
     <div className="rounded-xl border border-[#c5d1c8] bg-white p-4">
@@ -53,7 +53,11 @@ export default function InterviewMacReview({ client }) {
         <dt>対象者</dt><dd className="font-semibold">{selected.subject}</dd>
         <dt>対象BOOK</dt><dd className="font-semibold">{selected.bookTitle}</dd>
       </dl>
-      <p className="my-4 text-sm text-slate-600">音源と原稿は運営用Macで扱います。反映先はMac内の作業用BOOKです。</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className={control} onClick={()=>openProgress(selected.caseId)}>BOOK進捗管理で開く</button>
+        {selected.completedOrderId && <button type="button" className={control} onClick={()=>openCompleted(selected.completedOrderId)}>完成作品で開く</button>}
+      </div>
+      {selected.interviewCanOpen ? <><p className="my-4 text-sm text-slate-600">音源と原稿は運営用Macで扱います。反映先はMac内の作業用BOOKです。</p>
       {ticket ? <a className={control} href={`http://127.0.0.1:${macPort}/#${ticket.ticket}`}
         target="_blank" rel="noopener noreferrer"
         onClick={event => {
@@ -62,24 +66,43 @@ export default function InterviewMacReview({ client }) {
             event.preventDefault(); setError("接続の有効期限が切れました。もう一度確認してください。");
           }
         }}>運営用Macで案件を開く</a> :
-        <button type="button" className={control} onClick={prepare} disabled={working}>{working ? "照合中…" : "対象者とBOOKを確認"}</button>}
+        <button type="button" className={control} onClick={prepare} disabled={working}>{working ? "照合中…" : "対象者とBOOKを確認"}</button>}</> :
+        <p className="mt-3 text-sm text-slate-600">{interviewStatus(selected)}</p>}
       {error && <p className="mt-2 text-sm text-rose-700" role="alert">{error}</p>}
     </div>
   </div>;
 
+  const visible = catalog?.filter(row => row.stage === stage) || [];
   return <div className="space-y-4">
+    <nav className="flex flex-wrap gap-2" aria-label="インタビュー制作の進捗">
+      {["開始待ち","制作中","BOOK完成済み","終了"].map(label => <button key={label} type="button"
+        aria-pressed={stage === label} className={stage === label ? "rounded-lg bg-[#24523f] px-3 py-2 text-sm text-white" : control}
+        onClick={()=>goStage(label)}>{label} {catalog?.filter(row=>row.stage===label).length ?? ""}</button>)}
+      <button type="button" className={control} onClick={()=>{setError("");setReload(n=>n+1);}}>更新</button>
+    </nav>
     {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : !catalog ? <p role="status">案件を取得中…</p> :
-      catalog.cases.length ? <ul className="divide-y overflow-hidden rounded-xl border border-[#c5d1c8] bg-white">
-        {catalog.cases.map(row => <li key={row.orderId}>
+      visible.length ? <ul className="divide-y overflow-hidden rounded-xl border border-[#c5d1c8] bg-white">
+        {visible.map(row => <li key={row.caseId}>
           <button type="button" className="flex w-full flex-wrap justify-between gap-2 px-4 py-3 text-left hover:bg-[#f5f7f4]"
-            onClick={() => setSelected(row)}>
-            <span className="font-semibold">{row.subject}</span><span className="text-sm text-slate-600">{row.bookTitle}</span>
+            onClick={() => { setSelected(row); setError(""); }}>
+            <span className="font-semibold">{row.subject}</span><span className="text-sm text-slate-600">{interviewStatus(row)}</span>
           </button>
         </li>)}
-      </ul> : <p>このページに作業を開ける案件はありません。</p>}
-    <nav className="flex gap-2" aria-label="案件一覧ページ">
-      {page > 0 && <button type="button" className={control} onClick={() => changePage(page - 1)}>前のページ</button>}
-      {catalog?.more && <button type="button" className={control} onClick={() => changePage(page + 1)}>次のページ</button>}
-    </nav>
+      </ul> : <p>この段階の案件はありません。</p>}
   </div>;
+}
+
+function interviewStage(row) {
+  if (row.isClosed) return "終了";
+  if (row.bookCompleted) return "BOOK完成済み";
+  return row.interviewStarted ? "制作中" : "開始待ち";
+}
+
+function interviewStatus(row) {
+  if (row.isClosed) return "申込み終了・返金状況はBOOK進捗管理で確認";
+  if (row.bookCompleted) return "BOOK完成済み";
+  if (!row.paid) return "入金待ち";
+  if (!row.connected) return "BOOK未接続";
+  if (!row.interviewCanOpen) return "運営｜契約・制作権を確認";
+  return row.interviewStarted ? "制作中" : "初回インタビュー待ち";
 }

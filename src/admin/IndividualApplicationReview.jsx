@@ -290,8 +290,8 @@ function ApplicationDetail({ id, request, client, onBack }) {
   </div>;
 }
 
-export default function IndividualApplicationReview({ client }) {
-  const [id, setId] = useState(null);
+export default function IndividualApplicationReview({ client, initialId }) {
+  const [id, setId] = useState(initialId || null);
   const [page, setPage] = useState(0);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
