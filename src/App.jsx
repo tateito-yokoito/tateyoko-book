@@ -1112,6 +1112,17 @@ if (existingProfile) {
     .select()
     .single();
 
+  if (profileError?.code === "23505") {
+    // Another tab can finish creating this profile after our first read.
+    const { data: concurrentProfile } = await supabaseClient
+      .from("profiles")
+      .select("*")
+      .eq("id", userId)
+      .maybeSingle();
+    if (concurrentProfile) {
+      return { ...concurrentProfile, __isNewProfile: false };
+    }
+  }
   if (profileError) {
     console.error("profile insert error", profileError);
     throw profileError;
