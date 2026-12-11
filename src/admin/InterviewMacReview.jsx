@@ -104,7 +104,7 @@ function interviewStatus(row) {
   if (!row.paid) return "入金待ち";
   if (!row.connected) {
     if (row.isApplication && row.origin === "個別WEB" && row.method === "card")
-      return "入金済み・BOOK未接続（運営確認）";
+      return "入金済み・家族アプリで接続待ち";
     return "BOOK未接続";
   }
   if (!row.interviewCanOpen) return "運営｜契約・制作権を確認";

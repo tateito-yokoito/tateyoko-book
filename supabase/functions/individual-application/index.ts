@@ -34,7 +34,10 @@ const { bank: sampleBank, paymentTerms, ...sampleOffer } = fixture;
 const tokenPattern = /^[0-9a-f]{64}$/;
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const resentReceiptPattern = /^mail-([0-9a-f-]{36})-([0-9a-f]{64})$/;
-type Admin = ReturnType<typeof createClient>;
+function makeAdmin(url: string, key: string) {
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+type Admin = ReturnType<typeof makeAdmin>;
 type Row = Record<string, any>;
 
 const headers = {
@@ -318,6 +321,82 @@ async function openCheckout(admin: Admin, row: Row, key: string, secret: string,
   return json({ checkoutUrl: created.url });
 }
 
+async function sendBookSetupMail(row: Row, subject: string, message: string, requestKey: string) {
+  const key = live ? liveMailKey
+    : Deno.env.get("INDIVIDUAL_APPLICATION_TEST_MAIL_KEY") || Deno.env.get("FAMILY_APPROVAL_RESEND_API_KEY");
+  const from = live ? liveMailFrom : "たて糸♾️よこ糸 <hello@tateito-yokoito.jp>";
+  if (!key || !from) return false;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST", signal: AbortSignal.timeout(5000),
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json",
+      "Idempotency-Key": `individual-book-setup/${row.id}/${requestKey}` },
+    body: JSON.stringify({ from, to: [live ? row.applicant.email : "delivered+customer@resend.dev"],
+      subject: (live ? "" : "【TEST】") + subject, text: message }),
+  });
+  return response.ok;
+}
+
+async function receiptBookAction(admin: Admin, request: Request, body: Row, secret: string) {
+  const jwt = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!jwt) return json({ error: "LINEまたはメールでログインしてください。" }, 401);
+  const { data: auth, error: authError } = await admin.auth.getUser(jwt);
+  if (authError || !auth.user || auth.user.is_anonymous) return json({ error: "ログインしてください。" }, 401);
+  const token = body.receiptToken;
+  if (typeof token !== "string" || !(tokenPattern.test(token) || resentReceiptPattern.test(token))) {
+    return json({ error: "お申込みの控えをご確認ください。" }, 404);
+  }
+  const signedId = await resentReceiptId(token, secret);
+  const row = signedId ? await getRow(admin, "id", signedId) : await getRow(admin, "receipt_hash", await digest(token));
+  if (!row?.accepted_at || !row.paid_at || row.payment_method !== "card" ||
+      (!live && !/@example\.(invalid|test)$/i.test(row.applicant?.email || ""))) {
+    return json({ error: "入金済みのお申込みを確認できませんでした。" }, 404);
+  }
+  const action = body.step;
+  if (!["status", "issue", "verify", "connect"].includes(action) ||
+      (action === "verify" && !/^[0-9]{8}$/.test(String(body.code ?? ""))) ||
+      (body.projectId != null && (typeof body.projectId !== "string" || !uuidPattern.test(body.projectId)))) {
+    return json({ error: "本人確認と接続先をご確認ください。" }, 400);
+  }
+  const actor = auth.user.id;
+  const randomCode = action === "issue"
+    ? String(10000000 + Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * 90000000)) : null;
+  const code = randomCode ?? (action === "verify" ? body.code : null);
+  const codeHash = code
+    ? hex(new Uint8Array(await crypto.subtle.sign("HMAC", await receiptSigningKey(secret),
+      new TextEncoder().encode(`book-setup-v1:${row.id}:${actor}:${code}`)))) : null;
+  if (action === "connect") {
+    const { data: ready, error: readyError } = await admin.rpc("receipt_book_handoff", {
+      input_mode: commerceMode(), input_application: row.id, input_actor: actor, input_action: "status",
+    });
+    if (readyError) return json({ error: "本人確認またはBOOKの接続を完了できませんでした。" }, 409);
+    if (ready?.state !== "verified") return json(ready);
+    const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") || "";
+    const checkout = await stripeRequest(stripeKey, `checkout/sessions/${row.stripe_session_id}`);
+    verifyCheckout(row, checkout);
+    const intent = await stripeRequest(stripeKey, `payment_intents/${row.payment_reference}?expand[]=latest_charge`);
+    if (checkout.payment_status !== "paid" || checkout.status !== "complete"
+      || checkout.payment_intent !== row.payment_reference || intent.status !== "succeeded"
+      || intent.amount_received !== row.snapshot.offer.total || intent.livemode !== live
+      || !intent.latest_charge?.paid || intent.latest_charge.amount_refunded !== 0
+      || intent.latest_charge.disputed !== false || intent.latest_charge.refunded !== false) {
+      return json({ error: "現在のお支払い状況を運営にご確認ください。" }, 409);
+    }
+  }
+  const { data, error } = await admin.rpc("receipt_book_handoff", {
+    input_mode: commerceMode(), input_application: row.id, input_actor: actor, input_action: action,
+    input_hash: codeHash, input_project: body.projectId ?? null,
+  });
+  if (error) return json({ error: error.code === "22023" ? "この申込みの明細・接続先を運営にご確認ください。"
+    : "本人確認またはBOOKの接続を完了できませんでした。" }, 409);
+  if (data?.state === "send") {
+    if (!randomCode || !await sendBookSetupMail(row, "家族アプリへの接続確認コード",
+      `確認コードは ${randomCode} です。10分以内に、操作中の画面へ入力してください。`,
+      `code/${crypto.randomUUID()}`)) return json({ error: "確認コードを送れませんでした。時間をおいて再度お試しください。" }, 503);
+    return json({ state: "code_sent" });
+  }
+  return json(data);
+}
+
 async function ownerAction(admin: Admin, request: Request, body: Row, secret: string, origin = app): Promise<Response> {
   const jwt = request.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
   if (!jwt) return json({ error: "ログインが必要です。" }, 401);
@@ -417,7 +496,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       ({ row } = await refreshCardPayment(admin, row, Deno.env.get("STRIPE_SECRET_KEY") || ""));
     }
     let interview = null;
-    if ((origin !== app || liveRelease) && row.paid_at && row.payment_method === "bank") {
+    if ((origin !== app || liveRelease) && row.paid_at) {
       const { data: order, error } = await admin.from("commerce_orders")
         .select("id,consultation_id_v2")
         .eq("status", "paid")
@@ -434,6 +513,17 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     }
     return json({ receipt: receipt(row), receivedOn: receivedDate(row),
       customerMailId: row.customer_mail_id, operatorMailId: row.operator_mail_id, interview });
+  }
+  if (body.action === "send_book_setup") {
+    if (!row.paid_at || row.payment_method !== "card" || typeof body.requestKey !== "string" || !uuidPattern.test(body.requestKey)) {
+      return json({ error: "入金済みの案件をご確認ください。" }, 409);
+    }
+    const token = await signedReceiptToken(row.id, secret);
+    const sent = await sendBookSetupMail(row, "たて糸♾️よこ糸 BOOK制作を始めるご案内",
+      ["お支払いを確認しました。以下の控えから「LINEで家族アプリを開く」を選んでください。",
+       "メールでも続けられます。初回のみ申込みとの照合をお願いします。", customerUrl("receipt", token, app)].join("\n"),
+      body.requestKey);
+    return sent ? json({ sent }) : json({ error: "ご案内を送信できませんでした。" }, 503);
   }
   if (body.action === "resend_customer_mail") {
     if (typeof body.requestKey !== "string" || !uuidPattern.test(body.requestKey)) {
@@ -531,15 +621,16 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
     (live && Deno.env.get("INDIVIDUAL_APPLICATION_MODE") !== "live")) return json({ error: "お申込みの準備が完了していません。" }, 503);
   try {
     if (commerceMode() !== (live ? "live" : "test")) throw new Error("Individual application mode mismatch");
-    const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const admin = makeAdmin(url, key);
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") return json({ error: "申込み情報をご確認ください。" }, 400);
     const { action, token, receiptToken } = body;
     const candidate = checkoutReturnOrigin !== app;
-    if (candidate && !["checkout", "submit", "list", "issue", "status", "confirm_bank", "resend_customer_mail", "payment_notice"].includes(action))
+    if (candidate && !["checkout", "submit", "list", "issue", "status", "confirm_bank", "resend_customer_mail", "send_book_setup", "receipt_book", "payment_notice"].includes(action))
       return json({ error: "このTEST経路は利用できません。" }, 404);
 
-    if (["list", "issue", "confirm_bank", "status", "retry_mail", "resend_customer_mail", "payment_notice"].includes(action)) {
+    if (action === "receipt_book") return await receiptBookAction(admin, request, body, key);
+    if (["list", "issue", "confirm_bank", "status", "retry_mail", "resend_customer_mail", "send_book_setup", "payment_notice"].includes(action)) {
       return await ownerAction(admin, request, body, key, checkoutReturnOrigin);
     }
     const receiptAction = action === "receipt" || action === "checkout";
