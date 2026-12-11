@@ -61,6 +61,24 @@ const FamilyTreeViewsPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
 const FamilyPlaceApp = import.meta.env.DEV || import.meta.env.VITE_FAMILY_PLACE_ENABLED === 'true'
   ? React.lazy(() => import('./FamilyPlaceApp.jsx')) : null;
 
+function PublishedFamilyDemo() {
+  const [demo, setDemo] = useState(null);
+  useEffect(() => {
+    let open = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    Promise.all([
+      import('./lib/familyPlacePublicDemo.js'),
+      adminSupabaseClient.functions.invoke('tsumugi-demo', {body:{action:'read'}, signal:controller.signal})
+        .catch(() => null),
+    ]).then(([module, result]) => {
+      if (open) setDemo(module.createPublishedFamilyDemo(result?.error ? {} : result?.data || {}));
+    }).finally(() => clearTimeout(timer));
+    return () => { open = false; clearTimeout(timer); controller.abort(); };
+  }, []);
+  return demo ? <FamilyPlaceApp publicDemo demo={demo} /> : <BookLoading message="家族デモを読み込んでいます…"/>;
+}
+
 function shouldOpenApplication() {
   const params = new URLSearchParams(window.location.search);
   const applicationParameters = [
@@ -169,7 +187,7 @@ function RootScreen() {
     || window.location.pathname === '/demo') {
     if (FamilyPlaceApp) {
       return <React.Suspense fallback={<BookLoading message="家族アプリを読み込んでいます…"/>}>
-        <FamilyPlaceApp publicDemo={window.location.pathname === '/demo'}/>
+        {window.location.pathname === '/demo' ? <PublishedFamilyDemo/> : <FamilyPlaceApp/>}
       </React.Suspense>;
     }
     return <BookLoading message="家族の場所は準備中です。"/>;
