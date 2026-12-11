@@ -203,6 +203,10 @@ function ApplicationDetail({ id, request, client, onBack }) {
     <div className="flex flex-wrap gap-2">
       <button type="button" className={button} onClick={onBack}>一覧に戻る</button>
       <button type="button" className={button} disabled={busy} onClick={() => run('status')}>再読み込み</button>
+      {receipt?.paidAt && receipt.paymentKey === 'card' && <button type="button" className={button} disabled={busy} onClick={()=>{
+        if (!window.confirm('申込み時のメールアドレスへ、家族アプリとBOOK制作の案内を送りますか？')) return;
+        run('send_book_setup', {requestKey:crypto.randomUUID()}, 'BOOK制作の案内を送信しました。');
+      }}>家族アプリ・BOOK制作の案内を送る</button>}
       {canApproveInterview && <button type="button" className={button} disabled={busy} onClick={approveInterviewBook}>BOOKへの接続を許可する</button>}
     </div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}

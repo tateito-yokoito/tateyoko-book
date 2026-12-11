@@ -1,3 +1,4 @@
+import { applyTsumugiPublication } from './applyTsumugiPublication.js';
 import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from './familyTreeDemoData.js';
 import { UNNAMED_PERSON } from './familyPlaceData.js';
 
@@ -37,7 +38,7 @@ function expandDemoTree(state) {
   return { ...state, demoTreeVersion, people:[...state.people,...added], relations:[...state.relations,...newRelations] };
 }
 
-function createDemoStore(tree,storageKey,upgrade) {
+function createDemoStore(tree,storageKey,upgrade,publication) {
   const seed = () => ({ ...tree(), decisions:[], facts:[], stories:[], mediaRows:[], records:[],
     timelinePhotos:[], media:{}, sessionId:uid() });
   let memory = null;
@@ -47,6 +48,7 @@ function createDemoStore(tree,storageKey,upgrade) {
       const raw = sessionStorage.getItem(storageKey);
       const previous = raw ? JSON.parse(raw) : seed();
       memory = upgrade ? upgrade(previous) : previous;
+      if (publication) memory = applyTsumugiPublication(memory, publication);
       memory.stories ||= [];
       memory.mediaRows ||= [];
       if (Array.isArray(memory.memories)) {
@@ -68,15 +70,15 @@ function createDemoStore(tree,storageKey,upgrade) {
       if (raw && memory !== previous) {
         try { write(); } catch { /* Keep the upgraded data in memory if storage is full. */ }
       }
-    } catch { memory = seed(); }
+    } catch { memory = publication ? applyTsumugiPublication(seed(), publication) : seed(); }
     return memory;
   };
   const write = () => {
-    try { sessionStorage.setItem(storageKey, JSON.stringify(memory)); }
+    try { sessionStorage.setItem(storageKey, JSON.stringify(publication ? applyTsumugiPublication(memory, {}) : memory)); }
     catch { throw new Error('ブラウザの一時保存領域がいっぱいです。写真を小さくしてお試しください。'); }
   };
   const restore = state => { memory = state; };
-  return { read,write,restore,reset:() => { memory = seed(); write(); } };
+  return { read,write,restore,reset:() => { memory = publication ? applyTsumugiPublication(seed(), publication) : seed(); write(); } };
 }
 
 function rows(table,state) {
@@ -341,8 +343,8 @@ function createDemoClient(store, portraits) {
   };
 }
 
-export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY, upgrade, portraits = new Map()) {
-  const store = createDemoStore(tree,storageKey,upgrade);
+export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey = KEY, upgrade, portraits = new Map(), publication) {
+  const store = createDemoStore(tree,storageKey,upgrade,publication);
   const { read,write } = store;
   return {
     client:createDemoClient(store,portraits),
@@ -364,3 +366,8 @@ export const publicFamilyDemo = createPublicFamilyDemo(
 );
 export const { client:publicDemoClient, reset:resetPublicDemo, sessionId:publicDemoSessionId,
   recordShelf:publicDemoRecordShelf } = publicFamilyDemo;
+
+export function createPublishedFamilyDemo(publication) {
+  return createPublicFamilyDemo(() => ({ ...extendedPublicFamilyDemoTree(), demoTreeVersion }),
+    KEY, expandDemoTree, publicDemoPortraits, publication);
+}
