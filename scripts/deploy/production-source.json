@@ -201,5 +201,19 @@
       "relaunchRequiresSignIn": false
     },
     "databaseEdgeOrStripeChanges": false
+  },
+  "tsumugiEditorialFamilyProvisioning": {
+    "date": "2026-12-12",
+    "scriptCommit": "e8d29961652f55a06adeceb4808e2d240030451d",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/92",
+    "verifiedDeploymentId": "dpl_2jZ4nNuhLoQsH7KxZyWHZbPkUhWF",
+    "verified": [
+      "TEST and production rollback checks",
+      "editor household and self-person visibility",
+      "inaccessible from unrelated household picker",
+      "production application asset hashes"
+    ],
+    "database": "Private fictional family data only",
+    "deploymentOrPublicDemoChange": false
   }
 }
