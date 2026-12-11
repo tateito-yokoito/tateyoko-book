@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "692e90e55603702fc2425c71aefa2a5dbf3ed1e98dde51635167cedbfc94737e",
+  "htmlSha256": "13d49c846af9c14d46e370bdacd6afa3b6415528d49ecc9c123edf0330a90e99",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
