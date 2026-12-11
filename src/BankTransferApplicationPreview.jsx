@@ -3,6 +3,7 @@ import { bookReturnClause, bookRefundPolicy } from './lib/bookReturnPolicy.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, CreditCard, Landmark } from 'lucide-react';
 import IndividualBookHandoff, { individualResumeKey } from './IndividualBookHandoff.jsx';
+import ReceiptBookHandoff from './ReceiptBookHandoff.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import documents from '../legal/documents.json';
 import { formatIndividualApplicationDeadline, individualApplicationDeadline } from '../supabase/functions/_shared/individualApplicationDeadline.js';
@@ -435,8 +436,8 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · 入金済み{!transactional && '（模擬）'}</p>
           <ConfirmationEmailNotice application={application} transactional={transactional}/>
           <OrderSummary offer={offer} payment={payment}/>
-          {hpCheckout ? <IndividualBookHandoff receiptToken={capability.current.get('receipt')}
-            applicant={application.applicant} hpCheckout/> : <p>制作の進め方を別途ご案内します。</p>}
+          {transactional && capability.current.get('receipt') ? <ReceiptBookHandoff receiptToken={capability.current.get('receipt')}
+            applicant={application.applicant}/> : <p>制作の進め方を別途ご案内します。</p>}
           <ApplicationCopy application={application}/>
           {!transactional && <button className="transfer-preview-secondary" type="button" onClick={reset}>最初から試す</button>}
         </>}
