@@ -7,6 +7,8 @@ import {execFileSync} from 'node:child_process';
 import {build} from 'vite';
 import prices from '../../supabase/functions/_shared/book-product-prices.json' with {type:'json'};
 import {writeDraftLegalPages} from './render-legal-documents.mjs';
+import {assertProductionReleaseLock} from './production-release-lock.mjs';
+assertProductionReleaseLock();
 execFileSync('node',['scripts/deploy/check-production-source.mjs', '--live'],{stdio:'inherit'});
 execFileSync('node',['--test',
  'scripts/tests/answer-text-draft.test.mjs',
