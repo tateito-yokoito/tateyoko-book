@@ -119,8 +119,12 @@ Deno.serve(async request => {
     if (!token) return send({ error: "ログインしてください。" }, 401);
     const { data: { user } } = await client.auth.getUser(token);
     if (!user || user.email?.toLowerCase() !== editor || !user.email_confirmed_at) return send({}, 403);
-    const owner = await client.from("families").select("id").eq("id", fixture.familyId).eq("owner_user_id", user.id).maybeSingle();
-    if (owner.error || !owner.data) return send({}, 403);
+    const caller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false },
+    });
+    const homes = await caller.rpc("list_family_place_households");
+    if (homes.error || !homes.data?.some((home: {id: string; can_manage: boolean}) =>
+      home.id === fixture.familyId && home.can_manage)) return send({}, 403);
 
     const published = await client.from(table).select("revision,snapshot,published_at").eq("singleton", true).single();
     if (published.error) throw published.error;
