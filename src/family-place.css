@@ -137,3 +137,25 @@
 .fp-group-person-picker label { display: flex; align-items: center; gap: .55rem; min-height: 40px; }
 .fp-group-person-picker input { width: 20px; min-height: auto; height: 20px; margin: 0; }
 .fp-group-setup-people { margin: 0; padding: .55rem .7rem; border: 1px solid #d9ddcf; border-radius: 8px; }
+
+.fp-auth-navigation {
+  max-width: 1054px;
+  margin-inline: auto;
+  padding: 8px 16px 0;
+}
+.fp-auth-navigation :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #274927;
+  font: inherit;
+  text-decoration: none;
+}
+.fp-auth-navigation svg {
+  width: 19px;
+  height: 19px;
+}

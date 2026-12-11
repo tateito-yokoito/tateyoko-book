@@ -283,7 +283,7 @@ async function loadInvitation(client, token, lineVerification) {
   return { invite };
 }
 
-export function FamilyInvitationAcceptance({ client, token, lineVerification, onAccepted }) {
+export function FamilyInvitationAcceptance({ client, token, lineVerification, onAccepted, onSwitchAccount }) {
   const [invite, setInvite] = useState(null);
   const [status, setStatus] = useState(null);
   const [answer, setAnswer] = useState('');
@@ -383,6 +383,6 @@ export function FamilyInvitationAcceptance({ client, token, lineVerification, on
           : typeof invite.start_join === 'boolean' ? 'BOOK制作に同意する' : '同意して招待を受ける'}
       </button>
     </>}
-    <button type="button" className="fp-secondary" onClick={() => client.auth.signOut()}>別のアカウントで開く</button>
+    <button type="button" className="fp-secondary" onClick={onSwitchAccount}>別のアカウントで開く</button>
   </section></main>;
 }

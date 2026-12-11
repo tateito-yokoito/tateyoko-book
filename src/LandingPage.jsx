@@ -16,7 +16,7 @@ import HpWordmark from './HpWordmark.jsx';
 
 // Both HP entrances share the family app's existing Supabase/BOOK identity.
 // The family-app allowlist continues to decide who can open the app.
-const LOGIN = "/login";
+const LOGIN = "/app";
 const TRIAL = import.meta.env.VITE_GUEST_TRIAL_ENABLED === 'true'
   ? '/?guest_trial=1' : '/?app=1&entry=trial';
 const PURCHASE = publicPurchaseHref;

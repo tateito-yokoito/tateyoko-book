@@ -109,6 +109,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     : 'tateyoko.familyTreeReturn.v1';
   const [user, setUser] = useState(() => publicDemo ? publicDemoUser : undefined);
   const [demoLoginOpen, setDemoLoginOpen] = useState(false);
+  const [switchingAccountFrom, setSwitchingAccountFrom] = useState(null);
+  const accountSwitchBackButton = useRef(null);
   const [accessState, setAccessState] = useState('checking');
   const [verifiedUserId, setVerifiedUserId] = useState(null);
   const [familyId, setFamilyId] = useState(null);
@@ -1540,18 +1542,63 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     }
   };
 
+  useEffect(() => {
+    const restoreAccountSwitch = ({ state }) => {
+      setSwitchingAccountFrom(state?.familyAccountSwitch || null);
+    };
+    window.addEventListener('popstate', restoreAccountSwitch);
+    return () => window.removeEventListener('popstate', restoreAccountSwitch);
+  }, []);
+
+  const userId = user === null ? null : user?.id;
+  const accountSwitchOpen = !!userId && switchingAccountFrom === userId;
+  useEffect(() => {
+    if (accountSwitchOpen) accountSwitchBackButton.current?.focus();
+    if (userId !== undefined && switchingAccountFrom && switchingAccountFrom !== userId) {
+      const state = { ...window.history.state };
+      delete state.familyAccountSwitch;
+      window.history.replaceState(state, '');
+      setSwitchingAccountFrom(null);
+    }
+  }, [accountSwitchOpen, switchingAccountFrom, userId]);
+
+  // Keep the active session until the user finishes authenticating again.
+  const openAccountSwitch = () => {
+    window.history.pushState({ ...window.history.state, familyAccountSwitch: user.id }, '');
+    setSwitchingAccountFrom(user.id);
+  };
+  const finishAccountSwitch = async () => {
+    const { data } = await dataClient.auth.getUser();
+    if (!data.user) return;
+    const state = { ...window.history.state };
+    delete state.familyAccountSwitch;
+    window.history.replaceState(state, '');
+    setSwitchingAccountFrom(null);
+    setUser(data.user);
+  };
+
   if (user === undefined) return <BookLoading message="ログイン状態を確認しています…"/>;
+  if (accountSwitchOpen) return <main className="fp-auth book-user-light">
+    <div className="fp-auth-navigation">
+      <button type="button" ref={accountSwitchBackButton} onClick={() => window.history.back()}>
+        <ChevronLeft aria-hidden="true"/>元の画面に戻る
+      </button>
+    </div>
+    <Scene_Login familyPlaceLogin familyLineInvite={lineVerificationInvite}
+      familyTrialSave={entryParams.get("return_trial") === "1"} onLogin={finishAccountSwitch}/>
+  </main>;
   if (!user) return <div className="fp-auth book-user-light">{demoLoginOpen
     ? <FamilyPlaceDemoLogin client={dataClient} onBack={() => setDemoLoginOpen(false)}
         onAuthenticated={setUser}/>
-    : <><Scene_Login familyPlaceLogin familyLineInvite={lineVerificationInvite}
+    : <><div className="fp-auth-navigation"><a href="/"><ChevronLeft aria-hidden="true"/>公式サイトへ戻る</a></div>
+      <Scene_Login familyPlaceLogin familyLineInvite={lineVerificationInvite}
       familyTrialSave={entryParams.get("return_trial") === "1"} onLogin={() =>
       dataClient.auth.getUser().then(({ data }) => setUser(data.user))} />
       {!acceptingInvite && !showingInviteSetup && <button type="button" className="fp-demo-login-entry" onClick={() => setDemoLoginOpen(true)}>
         デモアカウントで開く
       </button>}</>}</div>;
   if (acceptingInvite) return invitationToken
-    ? <FamilyInvitationAcceptance client={dataClient} token={invitationToken} lineVerification={lineVerificationInvite} onAccepted={result => {
+    ? <FamilyInvitationAcceptance key={user.id} client={dataClient} token={invitationToken} lineVerification={lineVerificationInvite} onSwitchAccount={openAccountSwitch} onAccepted={result => {
       sessionStorage.removeItem('family-invitation-link');
       if (typeof result.start_join === 'boolean') {
         window.location.replace('/?app=family_place&book_start_approved=1');
@@ -1570,7 +1617,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         window.location.replace('/?' + params);
       }
     }}/>
-    : <main className="fp-app fp-section"><p>元の招待リンクを開き直してください。</p></main>;
+    : <main className="fp-app fp-section"><p>元の招待リンクを開き直してください。</p><a href="/app">家族アプリのホームへ戻る</a></main>;
   if (shelfProjectId) return <React.Suspense fallback={<BookLoading/>}>
     <FamilyBookAccess key={`${user.id}:${shelfProjectId}`} client={dataClient} userId={user.id} projectId={shelfProjectId}/>
   </React.Suspense>;
@@ -1583,7 +1630,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   </main>;
   if (accessState === 'denied') return <main className="fp-app fp-access-message"><h1>家族の場所</h1>
     <p>このアカウントは先行利用の対象ではありません。</p>
-    <button type="button" onClick={() => dataClient.auth.signOut()}>別のアカウントで開く</button></main>;
+    <button type="button" onClick={openAccountSwitch}>別のアカウントで開く</button></main>;
   if (accessState !== 'allowed' || verifiedUserId !== user.id) return <main className="fp-app fp-access-message">
     <p>{accessState === 'error' ? '家族の場所を開けませんでした。' : '利用権限を確認しています…'}</p>
     {error && <p role="alert">{error}</p>}</main>;
@@ -1609,7 +1656,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {homeChoice.unavailable && <p role="status">指定された家系図をこのアカウントでは開けません。</p>}
     <React.Suspense fallback={<BookLoading/>}>
       <FamilyHouseholdPicker households={households} onOpen={openHousehold} onToggle={setHouseholdHidden}
-        onSignOut={() => dataClient.auth.signOut()}/>
+        onSwitchAccount={openAccountSwitch}/>
     </React.Suspense>
   </main>;
   if (homeChoice?.userId === user.id) return <main className="fp-app fp-access-message">
@@ -1621,7 +1668,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       return <button key={household.id} type="button" className="fp-outline"
         onClick={() => window.location.assign(destination.href)}>{household.name}</button>;
     })}
-    <button type="button" onClick={() => dataClient.auth.signOut()}>別のアカウントで開く</button>
+    <button type="button" onClick={openAccountSwitch}>別のアカウントで開く</button>
   </main>;
   if (!familyId) return <main className="fp-app"><p>家族の場所を準備しています…</p>{error && <p role="alert">{error}</p>}</main>;
   if (!selfId && screen === 'onboarding') return <main className="fp-app fp-onboarding"><section className="fp-section">
@@ -1731,7 +1778,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           {households.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
         </select>
       </label>}
-      {!publicDemo && <button className="fp-secondary" type="button" onClick={() => dataClient.auth.signOut()}>別のアカウントで開く</button>}
+      {!publicDemo && <button className="fp-secondary" type="button" onClick={openAccountSwitch}>別のアカウントで開く</button>}
     </section>}
     {screen === 'family-invitation' && <FamilyInvitation client={dataClient} familyId={familyId}
       preview={Boolean(groupPreview)} groupOnly={!canManageFamily} branchInvites={contextualRecords}
@@ -1780,7 +1827,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       } : null}
       desktopSampleBookHref={`/?voice=${SAMPLE_WEB_BOOK_ID}`}
       sampleBookHref={publicDemo ? `/?voice=${SAMPLE_WEB_BOOK_ID}&demo_return=1` : null}
-      onSwitchAccount={publicDemo ? null : () => dataClient.auth.signOut()}/>}
+      onSwitchAccount={publicDemo ? null : openAccountSwitch}/>}
     {screen === 'home' && entryParams.get('book_start_approved') === '1' &&
       <p className="fp-section" role="status">BOOK制作への同意を受け付けました。</p>}
     {screen === 'tree' && <FamilyTree people={people} relations={relations} selfId={selfId}
