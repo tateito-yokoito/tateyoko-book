@@ -1,19 +1,19 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-10",
-  "vercelDeploymentId": "dpl_D2EXQ9JfGNvFAHcnCyG3TkRF4U6Q",
-  "previousVercelDeploymentId": "dpl_6JCKZHP88JwxuxMd9URyigwFriaf",
-  "sourceBranch": "codex/book-finalization-authority-82",
-  "sourceCommit": "ee5a2b3435db098d30977255614408e1e243e77a",
-  "mainJsAsset": "assets/app-B4whu_G1.js",
-  "mainJsSha256": "c5bd4b94e02deecf85fd8016eac6f1bdf2cb3f3b87122446ded9e402a63121e1",
-  "entryJsAsset": "assets/app-B4whu_G1.js",
-  "entryJsSha256": "c5bd4b94e02deecf85fd8016eac6f1bdf2cb3f3b87122446ded9e402a63121e1",
-  "familyJsAsset": "assets/FamilyPlaceApp-BsZ9Rj4u.js",
-  "familyJsSha256": "89c4fabf19846cf4f76ea0bb6b582e632fb9bb1a7ded423b7e50994a4e1a01ca",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-GXEsppv_.js",
-  "bookProductionJsSha256": "e47e2c5e095aedf94c6386f3b8d35527cc7dfcb82cfb790a2c9a99e038ec72ee",
-  "supabaseMigrationVersion": "20261210120717",
+  "deployedAt": "2026-12-11",
+  "vercelDeploymentId": "dpl_9yQ4BJ63ZG2v7Sz8RwyD53otbYeQ",
+  "previousVercelDeploymentId": "dpl_5LkSN1TH9L2xwQpripibMfL4zpRb",
+  "sourceBranch": "codex/family-release-recovery-20261211",
+  "sourceCommit": "ab6f53f6f8440f0a4e3de8cb43856e3f4a552b6b",
+  "mainJsAsset": "assets/app-Cw1-CWJr.js",
+  "mainJsSha256": "d75855eac38cc2ef08ccbc28e6425ef4f02f8a3c573edcda13203743e7570694",
+  "entryJsAsset": "assets/app-Cw1-CWJr.js",
+  "entryJsSha256": "d75855eac38cc2ef08ccbc28e6425ef4f02f8a3c573edcda13203743e7570694",
+  "familyJsAsset": "assets/FamilyPlaceApp-Hz5V--lA.js",
+  "familyJsSha256": "581db989ff39f3ad9dce334bb1a9252546e2a3a2d9b958e35091f5a383c3b81f",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-43sHKRmc.js",
+  "bookProductionJsSha256": "0d1ea3cd9f0c790c1cbc575762d0f2a588b5827114df207fd6a3988519d2fb6b",
+  "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
   "startPhoneVerificationVersion": 49,
@@ -153,5 +153,15 @@
       "familyTreePcWidthCssSha256": "6ad00badf7b4414a2358dedcd515e6130d6eaab7f4ac720e22ff3df7b7219f6e"
     },
     "qaEvidence": "https://github.com/tateito-yokoito/tateyoko-book/pull/81"
-  }
+  },
+  "hpBookPricingMarkerMigration": {
+    "file": "supabase/migrations/20261211063515_retain_hp_book_pricing_version.sql",
+    "productionVersion": "20261211064145",
+    "testCompletedBook": true
+  },
+  "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
+  "adminJsAsset": "assets/AdminReview-DDV_HnEv.js",
+  "adminJsSha256": "a56f6e89033bb47ff40623ad829409bd0bda64398653d2e51d0b9538f09836b9",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-Bn-Xu6tc.js",
+  "guestCheckoutJsSha256": "1d146aa9b1d6c5cba522ae638f3c7e8dea2a50eb9376c3b0d8a7fbed4a921392"
 }
