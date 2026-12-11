@@ -1,8 +1,7 @@
-import { readGuestTrialSession } from './guestTrialApi.js';
+import { guestTrialSelfStorageKey, readGuestTrialSession } from './guestTrialApi.js';
 import { normalizeCommercePurchaseSelection } from './commercePurchaseIntent.js';
 
 export const PURCHASE_HANDOFF_PARAM = 'purchase_handoff';
-const guestStorageKey = 'tateyoko:guest-trial:self:v1';
 const pendingHandoffKey = 'tateyoko:commerce-v2:guest-handoff:v1';
 const tokenPattern = /^[a-f0-9]{64}$/;
 
@@ -36,11 +35,11 @@ async function invoke(client, body) {
   return data;
 }
 
-export async function createPurchaseHandoff(client, selection, useGuestTrial, storage = window.localStorage) {
+export async function createPurchaseHandoff(client, selection, useGuestTrial, storage = window.localStorage, trialPersonId = null) {
   const normalized = normalizeCommercePurchaseSelection(selection);
   if (!normalized) throw new Error('商品選択を確認できません');
   const guestSessionToken = useGuestTrial
-    ? readGuestTrialSession(storage, guestStorageKey)?.token : null;
+    ? readGuestTrialSession(storage, guestTrialSelfStorageKey(trialPersonId))?.token : null;
   if (useGuestTrial && !guestSessionToken)
     throw new Error('無料3問の記録が見つかりません。再開URLから開き直してください');
   const data = await invoke(client, { action: 'create', selection, guestSessionToken });

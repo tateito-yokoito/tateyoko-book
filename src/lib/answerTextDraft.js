@@ -1,3 +1,4 @@
+import { saveBookAnswerWithPrivacy } from './bookAnswerPrivacy.js';
 // A draft is kept on the device until its exact edit is acknowledged by the server.
 // The local tombstone is deliberately retained after an offline discard.
 const DRAFT_PREFIX = 'tateyoko:answer-draft:v1';
@@ -322,14 +323,14 @@ export class AnswerTextDraft {
     return this.snapshot();
   }
 
-  async save(reason = 'edit', photoIds = []) {
+  async save(reason = 'edit', photoIds = [], locked = false) {
     await this.flush();
     if (this.record.state !== 'active' || this.record.dirty || this.conflict) {
       throw new Error('下書きの同期を確認してから保存してください');
     }
     const savedEdit = this.record.editNumber;
     const savedBody = this.record.body;
-    const result = serverError(await this.client.rpc(photoIds.length
+    const result = serverError(await saveBookAnswerWithPrivacy(this.client, photoIds.length
       ? 'complete_book_answer_with_photos' : 'save_answer_text', {
       input_project_id: this.projectId,
       input_sequence_order: this.sequenceOrder,
@@ -340,7 +341,7 @@ export class AnswerTextDraft {
       input_base_text_revision: this.record.baseTextRevision,
       input_body: savedBody,
       input_reason: reason,
-    }), 'Answer save failed');
+    }, locked), 'Answer save failed');
     if (result.status !== 'saved') {
       if (result.status === 'answer_conflict') {
         const { data, error } = await this.client.from('answers')

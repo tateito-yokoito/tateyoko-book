@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { buildAnswerPrompt, buildCandidateRules, readStoryParagraphs, storyEditingRules } from "../_shared/story-ai-prompts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireExperienceProcessing } from "../_shared/experience-access.ts";
 import { requireFamilyProjectAccess, familyPendingVoiceScope } from "../_shared/family-access.ts";
@@ -59,16 +60,28 @@ serve(async (req) => {
 
     if (!answerId) throw new Error("answerId is required");
     const pendingVoice = seasonalRecordId || freeStoryId ? null : await familyPendingVoiceScope(serviceClient, body, user.id);
+    let processingAnswerId = answerId;
+    const userQuestionId = String(body.userQuestionId || "").trim();
     if (freeStoryId) {
       await editableFreeStory(serviceClient, authClient, freeStoryId);
+      const {data:reserved,error:rateError}=await serviceClient.rpc("reserve_family_story_ai",{input_actor:user.id});
+      if (rateError) throw new Error("Service unavailable");
+      if (!reserved) throw new Error("時間を置いてから、もう一度お試しください。");
     } else if (seasonalRecordId) {
       await editableSeasonalMemory(authClient, serviceClient, seasonalRecordId, bookProjectId);
     } else if (bookProjectId && !pendingVoice) {
-      await requireProjectAccess(serviceClient, bookProjectId, user.id);
-      await assertHelperAnswerVisible(serviceClient, bookProjectId, user.id, answerId, true);
+      const familyProject = await requireProjectAccess(serviceClient, bookProjectId, user.id);
+      if (familyProject && userQuestionId) {
+        processingAnswerId = await resolveBookPolishAnswer(serviceClient, bookProjectId, userQuestionId, answerId);
+      }
+      if (processingAnswerId) {
+        await assertHelperAnswerVisible(serviceClient, bookProjectId, user.id, processingAnswerId, true);
+      }
     }
 
-    if (!seasonalRecordId && !freeStoryId && !pendingVoice) await requireExperienceProcessing(serviceClient, bookProjectId, user.id, answerId, String(body.userQuestionId || ""));
+    if (!seasonalRecordId && !freeStoryId && !pendingVoice) {
+      await requireExperienceProcessing(serviceClient, bookProjectId, user.id, processingAnswerId, userQuestionId);
+    }
 
     if (!transcriptRaw) {
       return jsonResponse({
@@ -99,11 +112,12 @@ serve(async (req) => {
         input: [
           {
             role: "system",
-            content: "あなたは家族の語りを本にする日本語編集者です。必ずJSONのみを返してください。"
+            content: mode === "life_outline" ? "あなたは家族の語りを本にする日本語編集者です。必ずJSONのみを返してください。"
+              : `必ずJSONのみを返してください。\n\n${storyEditingRules}`
           },
           { role: "user", content: prompt }
         ],
-        temperature: 0.4,
+        temperature: mode === "life_outline" ? 0.4 : 0.2,
         max_output_tokens: mode === "life_outline" ? 2500 : 3300
       })
     }).finally(() => clearTimeout(timeoutId));
@@ -126,10 +140,8 @@ serve(async (req) => {
     const transcriptClean = mode === "life_outline"
       ? ""
       : String(parsed.transcript_clean || transcriptRaw).trim();
-    const transcriptReadable = String(
-      parsed.transcript_readable || transcriptClean || transcriptRaw
-    ).trim();
-    const transcriptEssay = String(parsed.transcript_essay || "").trim();
+    const transcriptReadable = readStoryParagraphs(parsed.transcript_readable) || transcriptClean || transcriptRaw;
+    const transcriptEssay = readStoryParagraphs(parsed.transcript_essay);
     const extractedSnippet = String(
       parsed.extracted_snippet || makeSnippet(transcriptRaw)
     ).trim();
@@ -163,17 +175,6 @@ serve(async (req) => {
     );
   }
 });
-
-function buildCandidateRules() {
-  return `
-【固有名詞候補の抽出】
-- 語りに実際に現れた、人名・地名・会社名・学校名などを最大8件まで抽出する
-- 一般名詞や、問いにしか登場しない語は抽出しない
-- 漢字表記に確信がなければ推測で断定せず、聞こえた表記のままconfidenceを低くする
-- readingは分かる場合だけ、context_labelは「母」「勤務先」「出生地」など短く書く
-- これは候補一覧であり、本文を候補に合わせて改変しない
-`.trim();
-}
 
 function buildLifeOutlinePrompt(questionText: string, transcriptRaw: string) {
   return `
@@ -215,59 +216,29 @@ ${buildCandidateRules()}
 `.trim();
 }
 
-function buildAnswerPrompt(questionText: string, transcriptRaw: string) {
-  return `
-あなたは、家族の語りを本に残す編集者です。
+// The text editor supplies a request UUID until an answer exists. Only fall
+// back to a question scope for a real, available question in this BOOK.
+async function resolveBookPolishAnswer(
+  admin: ReturnType<typeof createClient>, projectId: string, questionId: string, answerId: string
+) {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(answerId) || !uuid.test(questionId)) return answerId;
+  const { data: answer, error: answerError } = await admin.from("answers")
+    .select("id").eq("id", answerId).maybeSingle();
+  if (answerError) throw answerError;
+  if (answer) return answerId;
 
-以下の「問い」と「文字起こし」をもとに、3種類の文章に整えてください。
+  const { data: question, error: questionError } = await admin.from("user_questions")
+    .select("id").eq("id", questionId).eq("book_project_id", projectId).eq("is_active", true).maybeSingle();
+  if (questionError || !question) throw new Error("Forbidden");
+  const { data: allowed, error: accessError } = await admin.rpc("family_question_allowed", { q: questionId });
+  if (accessError || allowed !== true) throw new Error("Forbidden");
 
-【最重要ルール】
-- 事実を勝手に足さない
-- 話していない出来事を作らない
-- 話していない感情や教訓を足さない
-- 文章を整える場合も、元の語りの意味を変えない
-- 必ずJSONのみで返す
-- Markdownや説明文は返さない
-
-【問い】
-${questionText || "問いはありません"}
-
-【文字起こし】
-${transcriptRaw}
-
-【3つの出力方針】
-
-1. transcript_clean
-文字起こし確認用。音声に近い状態を保つ。一人称、語尾、方言、言い回しを変えない。
-明らかな誤認識だけ最小限直し、文章として整えすぎない。
-
-2. transcript_readable
-語り調。本人らしい語りを残しつつ、読みやすい文章に整える。
-一人称・語尾・方言・話し方・テンポを残し、重複、言い淀み、句読点、改行を整える。
-
-3. transcript_essay
-作品調。自分史・人生史の文章として読み物らしく作り込む。
-一人称を「私」に寄せ、語尾や話の流れを整えてよいが、事実、感情、教訓を勝手に足さない。
-
-${buildCandidateRules()}
-
-【返却形式】
-{
-  "transcript_clean": "文字起こし確認用の文章",
-  "transcript_readable": "語り調の文章",
-  "transcript_essay": "作品調の文章",
-  "extracted_snippet": "印象的な短い引用風の一文",
-  "proper_noun_candidates": [
-    {
-      "term_type": "person|place|organization|school|other",
-      "canonical_value": "語りから聞き取れた固有名詞",
-      "reading": "分かる場合の読み",
-      "context_label": "語り手との関係や意味",
-      "confidence": 0.0
-    }
-  ]
-}
-`.trim();
+  const { data: existing, error: existingError } = await admin.from("answers")
+    .select("id").eq("book_project_id", projectId).eq("user_question_id", questionId)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (existingError) throw existingError;
+  return existing?.id || "";
 }
 
 async function requireProjectAccess(
@@ -275,7 +246,7 @@ async function requireProjectAccess(
   bookProjectId: string,
   userId: string
 ) {
-  if (await requireFamilyProjectAccess(serviceClient, bookProjectId, userId)) return;
+  if (await requireFamilyProjectAccess(serviceClient, bookProjectId, userId)) return true;
   const { data: project, error: projectError } = await serviceClient
     .from("book_projects")
     .select("owner_user_id")
@@ -283,7 +254,7 @@ async function requireProjectAccess(
     .maybeSingle();
   if (projectError) throw projectError;
   if (!project) throw new Error("Forbidden");
-  if (project.owner_user_id === userId) return;
+  if (project.owner_user_id === userId) return false;
 
   const { data: supporter, error: supporterError } = await serviceClient
     .from("project_supporters")
@@ -295,6 +266,7 @@ async function requireProjectAccess(
     .maybeSingle();
   if (supporterError) throw supporterError;
   if (!supporter) throw new Error("Forbidden");
+  return false;
 }
 
 function sanitizeCandidates(value: unknown): ProperNounCandidate[] {

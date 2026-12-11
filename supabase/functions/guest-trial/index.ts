@@ -11,6 +11,8 @@ const allowedOrigins = new Set([
   'http://localhost:5177',
   'http://localhost:5178',
   Deno.env.get('GUEST_TRIAL_PREVIEW_ORIGIN') || LIVE_SITE,
+  ...(Deno.env.get('SUPABASE_URL')?.includes('zpswxefgfabzvxdbtyvq')
+    ? ['https://tateyoko-book-test.vercel.app'] : []),
 ]);
 const encoder = new TextEncoder();
 const trialIds = new Set([
@@ -35,6 +37,12 @@ const mimeExtensions: Record<string, string> = {
   'audio/ogg': 'ogg', 'audio/mpeg': 'mp3',
 };
 const maxAudioBytes = 12 * 1024 * 1024;
+const guestPhotoBucket = 'guest-trial-photos';
+const guestPhotoExtensions: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+};
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const missingLegacyCheckoutTable = (code: string) => ['PGRST205', '42P01'].includes(code);
 const hex = (bytes: Uint8Array) => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
 const token = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 const hash = async (value: string) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))));
@@ -67,6 +75,17 @@ serve(async request => {
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const action = new URL(request.url).searchParams.get('action') || '';
 
+  async function removeTrialPhotos(sessionId: string) {
+    const { data: photos, error } = await admin.from('guest_trial_answer_photos')
+      .select('storage_path').eq('session_id', sessionId);
+    if (error) throw error;
+    if (photos?.length) {
+      const { error: removeError } = await admin.storage.from(guestPhotoBucket)
+        .remove(photos.map(photo => photo.storage_path));
+      if (removeError) throw removeError;
+    }
+  }
+
   try {
     if (action === 'cleanup') {
       // A Vault-held call token authorizes only this cleanup endpoint. The
@@ -79,7 +98,7 @@ serve(async request => {
       if (authorizationError || authorized !== true)
         return respond({ error: 'Forbidden' }, 403);
       const { data: expired, error: expiryError } = await admin.from('guest_trial_sessions')
-        .select('id').in('status', ['active', 'completed', 'expired'])
+        .select('id,purchase_bound_project_id').in('status', ['active', 'completed', 'expired'])
         .lt('expires_at', new Date().toISOString())
         .order('expires_at').limit(50);
       if (expiryError) throw expiryError;
@@ -89,7 +108,13 @@ serve(async request => {
         const { data: purchase, error: purchaseError } = await admin.from('guest_trial_purchase_intents')
           .select('id,status,stripe_checkout_session_id,stripe_mode,amount_total')
           .eq('session_id', session.id).maybeSingle();
-        if (purchaseError) throw purchaseError;
+        if (purchaseError && !missingLegacyCheckoutTable(purchaseError.code)) throw purchaseError;
+        if (session.purchase_bound_project_id) {
+          const { data: orders, error: orderError } = await admin.from('commerce_orders').select('id')
+            .eq('book_project_id', session.purchase_bound_project_id)
+            .in('status', ['checkout_pending', 'paid', 'zero_paid']).limit(1);
+          if (orderError || orders?.length) { retained += 1; continue; }
+        }
         if (purchase?.status === 'checkout_pending') {
           // The scheduled cleanup also repairs a missed Stripe webhook. Do
           // not trust a browser return page, and do not delete an open or
@@ -159,6 +184,7 @@ serve(async request => {
           const { error: storageError } = await admin.storage.from('guest-trial-audio').remove(paths);
           if (storageError) { retained += 1; continue; }
         }
+        try { await removeTrialPhotos(session.id); } catch { retained += 1; continue; }
         const { error: deleteError } = await admin.from('guest_trial_sessions')
           .delete().eq('id', session.id).eq('status', 'expired')
           .lt('expires_at', new Date().toISOString());
@@ -169,7 +195,7 @@ serve(async request => {
       // is no longer needed. Keep it for one day for operational recovery;
       // never purge a legacy/synthetic claimed row lacking a paid order.
       const { data: claimedSessions, error: claimedLookupError } = await admin
-        .from('guest_trial_sessions').select('id')
+        .from('guest_trial_sessions').select('id,claimed_project_id')
         .eq('status', 'claimed')
         .lt('last_used_at', new Date(Date.now() - 86400000).toISOString())
         .order('last_used_at').limit(25);
@@ -179,14 +205,14 @@ serve(async request => {
           .from('guest_trial_purchase_intents')
           .select('status,commerce_order_id,claimed_project_id')
           .eq('session_id', session.id).maybeSingle();
-        if (purchaseError) throw purchaseError;
-        if (!purchase || purchase.status !== 'claimed' || !purchase.commerce_order_id
-          || !purchase.claimed_project_id) { retained += 1; continue; }
-        const { data: order, error: orderError } = await admin.from('commerce_orders')
-          .select('id,status,book_project_id')
-          .eq('id', purchase.commerce_order_id).maybeSingle();
-        if (orderError || !order || !['paid', 'refund_pending', 'refunded'].includes(order.status)
-          || order.book_project_id !== purchase.claimed_project_id) {
+        if (purchaseError && !missingLegacyCheckoutTable(purchaseError.code)) throw purchaseError;
+        const claimedProjectId = purchase?.claimed_project_id || session.claimed_project_id;
+        if (!claimedProjectId || (purchase && purchase.status !== 'claimed')) { retained += 1; continue; }
+        let orderQuery = admin.from('commerce_orders').select('id').eq('book_project_id', claimedProjectId)
+          .in('status', ['paid', 'zero_paid', 'refund_pending', 'refunded']).limit(1);
+        if (purchase?.commerce_order_id) orderQuery = orderQuery.eq('id', purchase.commerce_order_id);
+        const { data: orders, error: orderError } = await orderQuery;
+        if (orderError || !orders?.length) {
           retained += 1; continue;
         }
         const { data: answers, error: answerError } = await admin
@@ -198,6 +224,7 @@ serve(async request => {
           const { error: storageError } = await admin.storage.from('guest-trial-audio').remove(paths);
           if (storageError) { retained += 1; continue; }
         }
+        try { await removeTrialPhotos(session.id); } catch { retained += 1; continue; }
         const { error: deleteError } = await admin.from('guest_trial_sessions')
           .delete().eq('id', session.id).eq('status', 'claimed');
         if (deleteError) { retained += 1; continue; }
@@ -259,10 +286,17 @@ serve(async request => {
 
     if (action === 'status') {
       const { data: answers, error } = await admin.from('guest_trial_answers')
-        .select('question_id,audio_path,transcript,transcription_state,transcription_attempts,transcription_retryable,saved_at')
+        .select('question_id,audio_path,transcript,transcription_state,transcription_attempts,transcription_retryable,saved_at,private_requested,photo_only')
         .eq('session_id', session.id).order('question_id');
       if (error) throw error;
-      return respond({ status: session.status, expiresAt: session.expires_at, answers: answers || [] });
+      const { data: photos, error: photoError } = await admin.from('guest_trial_answer_photos')
+        .select('id,question_id').eq('session_id', session.id).order('created_at').order('id');
+      if (photoError) throw photoError;
+      return respond({ status: session.status, expiresAt: session.expires_at,
+        answers: (answers || []).map(answer => ({ ...answer,
+          photo_ids: (photos || []).filter(photo => photo.question_id === answer.question_id).map(photo => photo.id),
+        })),
+      });
     }
 
     if (action === 'discard') {
@@ -272,7 +306,7 @@ serve(async request => {
         .select('id,status').eq('session_id', session.id).maybeSingle();
       // The discontinued guest-only Checkout table exists in TEST but was never
       // installed in production. Keep its purchase guard where it exists.
-      if (purchaseError && !['PGRST205', '42P01'].includes(purchaseError.code)) throw purchaseError;
+      if (purchaseError && !missingLegacyCheckoutTable(purchaseError.code)) throw purchaseError;
       if (purchase && ['checkout_pending', 'paid_unclaimed', 'claimed'].includes(purchase.status))
         return respond({ error: '決済中の体験は削除できません' }, 409);
       if (session.purchase_bound_project_id) {
@@ -290,6 +324,7 @@ serve(async request => {
         const { error: removeError } = await admin.storage.from('guest-trial-audio').remove(paths);
         if (removeError) throw removeError;
       }
+      await removeTrialPhotos(session.id);
       const { data: deleted, error: deleteError } = await admin.from('guest_trial_sessions')
         .delete().eq('id', session.id).in('status', ['active', 'completed'])
         .select('id').maybeSingle();
@@ -372,6 +407,71 @@ serve(async request => {
     }
 
     if (!trialIds.has(questionId)) return respond({ error: '問いを確認できません' }, 400);
+    if (action === 'photos') {
+      const { data, error } = await admin.from('guest_trial_answer_photos')
+        .select('id,storage_path').eq('session_id', session.id).eq('question_id', questionId)
+        .order('created_at').order('id');
+      if (error) throw error;
+      const photos = data || [];
+      if (!photos.length) return respond({ photos: [] });
+      const { data: signed, error: signedError } = await admin.storage.from(guestPhotoBucket)
+        .createSignedUrls(photos.map(photo => photo.storage_path), 300);
+      if (signedError || signed?.some(photo => !photo.signedUrl)) throw signedError || new Error('Missing photo');
+      return respond({ photos: photos.map((photo, index) => ({ id: photo.id, url: signed?.[index].signedUrl })) });
+    }
+    if (action === 'add-photo' || action === 'remove-photo') {
+      if (session.status !== 'active') return respond({ error: 'この体験は完了しています' }, 409);
+      const added = action === 'add-photo';
+      const photoId = String(form.get('photoId') || (added ? crypto.randomUUID() : ''));
+      if (!uuidPattern.test(photoId)) return respond({ error: '写真を確認できません' }, 400);
+      let path: string | null = null;
+      let uploaded = false;
+      const bucket = admin.storage.from(guestPhotoBucket);
+      if (added) {
+        const photo = form.get('photo');
+        const extension = photo instanceof File && guestPhotoExtensions[photo.type];
+        if (!extension || !(photo instanceof File) || photo.size === 0 || photo.size > 10485760)
+          return respond({ error: '10MB以内のJPEG・PNG・WebPをお選びください' }, 400);
+        path = `${session.id}/${questionId}/${photoId}.${extension}`;
+        const { error } = await bucket.upload(path, photo, { contentType: photo.type, upsert: false });
+        if (error) {
+          const { data: existing, error: lookupError } = await admin
+            .from('guest_trial_answer_photos').select('storage_path')
+            .eq('session_id', session.id).eq('question_id', questionId).eq('id', photoId)
+            .maybeSingle();
+          if (lookupError || existing?.storage_path !== path) throw error;
+        } else uploaded = true;
+      }
+      const { data: changedPath, error } = await admin.rpc('change_guest_trial_answer_photo', {
+        input_session_id: session.id, input_question_id: questionId,
+        input_photo_id: photoId, input_storage_path: path,
+      });
+      if (error) {
+        if (path && uploaded) await bucket.remove([path]);
+        if (error.code === '22023') return respond({ error: '写真は1つの語りにつき3枚までです。' }, 409);
+        throw error;
+      }
+      if (!added) {
+        if (changedPath) await bucket.remove([changedPath]);
+        return respond({ removed: true });
+      }
+      const { data: signed, error: signingError } = await bucket.createSignedUrl(changedPath, 300);
+      if (signingError) throw signingError;
+      return respond({ photo: { id: photoId, url: signed.signedUrl } });
+    }
+    if (action === 'confirm-answer') {
+      const rawPrivate = form.get('locked');
+      if (session.status !== 'active') return respond({ error: 'この体験は完了しています' }, 409);
+      if (rawPrivate !== 'true' && rawPrivate !== 'false')
+        return respond({ error: '公開設定を確認できません' }, 400);
+      const { data, error } = await admin.rpc('confirm_guest_trial_answer', {
+        input_session_id: session.id, input_question_id: questionId,
+        input_body: String(form.get('text') || ''), input_private: rawPrivate === 'true',
+      });
+      if (error?.code === '22023') return respond({ error: '文章または写真を添えてください' }, 400);
+      if (error) throw error;
+      return respond({ transcript: data, privateRequested: rawPrivate === 'true' });
+    }
     if (action === 'polish') {
       if (session.status !== 'active') return respond({ error: 'この体験は完了しています' }, 409);
       const text = String(form.get('text') || '').trim();

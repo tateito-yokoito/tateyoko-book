@@ -113,6 +113,11 @@
     margin: 0;
     padding: 0;
   }
+  .landing-site .hp-hero-nov8 .hp-hero-start-actions .hp-hero-free-note {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 16px;
+  }
   .landing-site .hp-hero-nov8 .hp-hero-start-actions :is(.hp-button, .hp-hero-purchase-button) {
     position: relative;
     display: flex;
@@ -133,6 +138,16 @@
   .landing-site .hp-hero-nov8 .hp-hero-start-actions :is(.hp-button, .hp-hero-purchase-button) span {
     position: absolute;
     right: 13px;
+  }
+  .landing-site .hp-hero-nov8 .hp-hero-start-actions .hp-family-demo-link {
+    white-space: normal;
+  }
+  .landing-site .hp-hero-nov8 .hp-hero-start-actions .hp-hero-purchase-button,
+  .landing-site .hp-hero-nov8 .hp-hero-start-actions .hp-note {
+    grid-column: 1 / -1;
+  }
+  .landing-site .hp-hero-nov8 .hp-hero-start-actions .hp-note {
+    margin: 0;
   }
   /* Keep the icons centered in each benefit if a wider layout uses three columns. */
   .landing-site .hp-hero-nov8 .hp-hero-benefit-icons,

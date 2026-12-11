@@ -5,16 +5,22 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {build} from 'vite';
-execFileSync('node',['scripts/deploy/check-production-source.mjs'],{stdio:'inherit'});
+import {writeDraftLegalPages} from './render-legal-documents.mjs';
+execFileSync('node',['scripts/deploy/check-production-source.mjs', '--live'],{stdio:'inherit'});
 execFileSync('node',['--test',
  'scripts/tests/answer-text-draft.test.mjs',
  'scripts/tests/trial-written-retention.test.mjs',
  'scripts/tests/story-request-composer-progress.test.mjs',
  'scripts/tests/story-request-book.test.mjs',
  'scripts/tests/theme-extra-selection.test.mjs'],{stdio:'inherit'});
+execFileSync('npm',['run','test:family-demo'],{stdio:'inherit'});
 const ref='wquxjeqkumossjxehdop';
 assert.equal(process.env.RELEASE_PRODUCTION_REF,ref);
 const enableBookProduction=process.env.RELEASE_ENABLE_BOOK_V2==='true';
+const webBookPreview=process.env.RELEASE_WEB_BOOK_PREVIEW==='true';
+const legalPublishOn=process.env.RELEASE_LEGAL_PUBLISH_ON;
+const individualApplicationEnabled=process.env.RELEASE_INDIVIDUAL_APPLICATION_ENABLED==='true';
+if(individualApplicationEnabled)assert.ok(legalPublishOn,'The individual application requires published legal pages');
 const cli=process.env.QA_SUPABASE_CLI;
 const raw=cli?execFileSync(cli,['projects','api-keys','--project-ref',ref,'--output','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}):null;
 const anon=raw?JSON.parse(raw.slice(raw.indexOf('['))).find(k=>k.name==='anon')?.api_key:process.env.RELEASE_SUPABASE_ANON_KEY;
@@ -23,11 +29,15 @@ process.env.RELEASE_EXCLUDE_REVIEW_ENTRY='true';
 for(const key of Object.keys(process.env))if(key.startsWith('VITE_'))delete process.env[key];
 Object.assign(process.env,{
  VITE_PUBLIC_TEST_MODE:'false',VITE_SUPABASE_URL:`https://${ref}.supabase.co`,VITE_SUPABASE_ANON_KEY:anon,
+ VITE_LEGAL_PAGES_PUBLISHED:String(Boolean(legalPublishOn)),
+ VITE_INDIVIDUAL_APPLICATION_ENABLED:String(individualApplicationEnabled),
  VITE_EXPERIENCE_V2_TEST_ONLY:'false',VITE_EXPERIENCE_V2_ENABLED:'true',VITE_TRIAL_CONVERSION_ENABLED:'true',
- VITE_COMMERCE_V2_ENABLED:'true',
+ VITE_COMMERCE_V2_ENABLED:'true',VITE_GUEST_TRIAL_ENABLED:'true',
  VITE_EXPERIENCE_NOTIFICATIONS_ENABLED:'true',
  VITE_LINE_AUTH_ENABLED:'true',VITE_FREE_TRIAL_RETENTION_ENABLED:'true',
  VITE_FAMILY_PLACE_ENABLED:'true',
+ VITE_FAMILY_RECORDS_ENABLED:String(process.env.RELEASE_ENABLE_FAMILY_RECORDS==='true'),
+ VITE_FAMILY_SHARING_ENABLED:String(process.env.RELEASE_ENABLE_FAMILY_SHARING==='true'),
  VITE_BOOK_PRODUCTION_V2_ENABLED:String(enableBookProduction),
  VITE_BOOK_PDF_ENABLED:String(enableBookProduction)
 });
@@ -97,8 +107,14 @@ for(const compiled of filesUnder(outDir).filter(p=>/\.(?:html|js|css)$/.test(p))
  }
 }
 const config=JSON.parse(fs.readFileSync('scripts/deploy/public-test.vercel.json','utf8').replaceAll('zpswxefgfabzvxdbtyvq',ref));
+if(legalPublishOn)writeDraftLegalPages(outDir,{publishOn:legalPublishOn});
+config.rewrites=JSON.parse(fs.readFileSync('vercel.json','utf8')).rewrites;
+assert.equal(config.rewrites.find(route=>route.source==='/demo')?.destination,'/index.html',
+ 'The public demo must use the production app entrypoint');
+assert.ok(['demo.html','demo/index.html'].every(file=>!fs.existsSync(path.join(outDir,file))),
+ 'A static demo page would shadow the shared app entrypoint');
 for(const route of config.headers||[])for(const header of route.headers||[]){
- if(header.key==='X-Tateyoko-Environment')header.value='production';
+ if(header.key==='X-Tateyoko-Environment')header.value=webBookPreview?'preview':'production';
  if(header.key==='Content-Security-Policy')header.value=header.value.replace("frame-ancestors 'none'","frame-ancestors 'self'");
 }
 // Prevent premature indexing until the remaining physical-device/print checks.
@@ -121,7 +137,7 @@ assert.ok(files.some(p=>/AdminReview.*\.js$/.test(p)),'Admin missing');
 assert.ok(files.some(p=>/FamilyPlaceApp.*\.js$/.test(p)),'Family app missing');
 fs.mkdirSync(path.join(outDir,'.vercel'),{recursive:true});
 fs.writeFileSync(path.join(outDir,'.vercel/project.json'),JSON.stringify({projectId:'prj_WZM2OzVMdtm4x6VbwWLeISqMzjM4',orgId:'team_027fdPcnI7A33ybpJtw7Db4D',projectName:'tateyoko-book'}));
-const report={ref,at:new Date().toISOString(),adminBundle:true,sourceMaps:false,testEndpointConfigured:false,bookProductionEnabled:enableBookProduction,deployed:false,
+const report={ref,at:new Date().toISOString(),adminBundle:true,sourceMaps:false,testEndpointConfigured:false,bookProductionEnabled:enableBookProduction,webBookPreview,deployed:false,
  files:files.map(p=>({file:path.relative(outDir,p),sha256:crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')}))};
 fs.mkdirSync('output/production-cutover-20260916',{recursive:true});
 fs.writeFileSync('output/production-cutover-20260916/build-manifest.json',JSON.stringify(report,null,2));

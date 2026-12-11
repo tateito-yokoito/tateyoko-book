@@ -39,6 +39,7 @@ import "./admin-accounts.css";
 import AccountAuthStatus from "./AccountAuthStatus.jsx";
 import { OrderReview, ContactReview, DeliveryChangeDetail } from "./ReviewDetails.jsx";
 import CustomerPreview from './CustomerPreview.jsx';
+import FamilyAccountPreview from './FamilyAccountPreview.jsx';
 import QuestionWorkbench from './QuestionWorkbench.jsx';
 import OpsErrorHistory from './OpsErrorHistory.jsx';
 import TodaySkyAdmin from './TodaySkyAdmin.jsx';
@@ -50,6 +51,8 @@ import CoreDailyKpis from './CoreDailyKpis.jsx';
 import Ga4Summary from './Ga4Summary.jsx';
 import {normalizeUserQuestions} from '../App.jsx';
 import { AccountOverview, ProjectOverview } from './AdminDetailOverview.jsx';
+import AccountDeletionPanel from './AccountDeletionPanel.jsx';
+import IndividualApplicationReview from './IndividualApplicationReview.jsx';
 
 const TAB_ITEMS = [
   { id: "attention", label: "要対応", icon: AlertCircle },
@@ -61,6 +64,7 @@ const TAB_ITEMS = [
   { id: "errors", label: "エラー履歴", icon: AlertCircle },
   { id: "sky", label: "今日の空", icon: Bell },
   { id: "payments", label: "決済", icon: CreditCard },
+  { id: "individual-applications", label: "個別申込み", icon: Files },
   { id: "book-ops", label: "完成作品", icon: PackageCheck },
   { id: "consultations", label: "事前相談", icon: Mail },
   { id: "general-inquiries", label: "お問い合わせ", icon: Mail },
@@ -1377,6 +1381,7 @@ function AccountDetailPanel({
   onOpenAccount,
   onMoveToTrash,
   onRestore,
+  onDeleted,
   canTrash,
   hiddenEntry,
   trashLoading,
@@ -1385,6 +1390,7 @@ function AccountDetailPanel({
   const account = detail?.account || null;
   const projects = detail?.impact?.projects || [];
   const lineStatus = useAdminLineStatus(supabaseClient, account?.id);
+  const [familyPreviewAccount, setFamilyPreviewAccount] = useState(null);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/35 backdrop-blur-[2px]" onMouseDown={onClose}>
@@ -1400,6 +1406,13 @@ function AccountDetailPanel({
         ) : (
           <div className="space-y-6 p-6">
             <AccountOverview client={supabaseClient} detail={detail} lineStatus={lineStatus} onOpenProject={onOpenProject} />
+            {!hiddenEntry && <button type="button"
+              className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left text-sm font-medium text-slate-700"
+              onClick={() => setFamilyPreviewAccount(account.id)}>
+              家族アプリを閲覧<ChevronRight size={16} aria-hidden="true" />
+            </button>}
+            {!hiddenEntry && familyPreviewAccount === account.id && <FamilyAccountPreview
+              key={account.id} account={account} client={supabaseClient} onClose={() => setFamilyPreviewAccount(null)} />}
             <details className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
               <summary className="cursor-pointer font-medium">運営確認用の記録</summary>
               <div className="mt-5 space-y-6">
@@ -1462,6 +1475,9 @@ function AccountDetailPanel({
                   最新の件数と影響範囲を再取得し、確認画面を表示します。この時点では停止しません。
                 </p>
               </section>
+            )}
+            {canTrash && !hiddenEntry && (
+              <AccountDeletionPanel client={supabaseClient} account={account} onDeleted={onDeleted} />
             )}
           </div>
         )}
@@ -2947,7 +2963,7 @@ export default function AdminReview({ supabaseClient }) {
   const attention = dashboard?.attention || [];
   const activeRows = tab === "attention" ? attention : projects;
   const visibleTabs = TAB_ITEMS.filter(item =>
-    item.id === "consultations" ? adminRole === "owner"
+    ["consultations", "individual-applications"].includes(item.id) ? adminRole === "owner"
       : item.id === "general-inquiries" ? ["owner", "operator"].includes(adminRole) : true);
   const navigationItems = organizationModeActive
     ? [...visibleTabs, { id: "hidden", label: "非表示ゾーン", icon: EyeOff }, { id: "test-reset", label: "LINEテスト初期化", icon: RotateCcw }]
@@ -3014,8 +3030,8 @@ export default function AdminReview({ supabaseClient }) {
                     <option value="failed">失敗</option>
                   </select>
                 )}
-                {tab !== "hidden" && tab !== "questions" && tab !== "errors" && tab !== "test-reset" && tab !== "consultations" && tab !== "general-inquiries" && tab !== "analysis" && <form onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }} className="flex min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3"><Search size={15} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="氏名・メール・ID" className="min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none" /></form>}
-                <button onClick={loadDashboard} title="再読み込み" className="rounded-xl border border-slate-200 bg-white p-3 text-slate-500"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
+                {tab !== "hidden" && tab !== "questions" && tab !== "errors" && tab !== "test-reset" && tab !== "consultations" && tab !== "general-inquiries" && tab !== "analysis" && tab !== "individual-applications" && <form onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }} className="flex min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3"><Search size={15} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="氏名・メール・ID" className="min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none" /></form>}
+                {tab !== "individual-applications" && <button onClick={loadDashboard} title="再読み込み" className="rounded-xl border border-slate-200 bg-white p-3 text-slate-500"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>}
               </div>
             </div>
 
@@ -3031,6 +3047,7 @@ export default function AdminReview({ supabaseClient }) {
             {tab === "sky" && <TodaySkyAdmin client={supabaseClient} />}
             {tab === "questions" && <QuestionWorkbench client={supabaseClient} owner={adminRole === "owner"} onOpenCustomerExperience={()=>setTab('projects')} />}
             {tab === "payments" && <OrderReview key={appliedSearch} client={supabaseClient} search={appliedSearch} onAccount={openAccountDetail} onProject={openDetail} />}
+            {tab === "individual-applications" && adminRole === "owner" && <IndividualApplicationReview client={supabaseClient} />}
             {tab === "book-ops" && <BookOpsReview client={supabaseClient} role={adminRole} />}
             {tab === "consultations" && adminRole === "owner" && <ConsultationReview client={supabaseClient} />}
             {tab === "general-inquiries" && ["owner", "operator"].includes(adminRole) && <GeneralInquiryReview client={supabaseClient} onCountChange={setInquiryCount} />}
@@ -3117,6 +3134,11 @@ export default function AdminReview({ supabaseClient }) {
             owned_project_count: accountDetail?.owned_projects?.length || 0
           })}
           onRestore={restoreFromTrash}
+          onDeleted={async () => {
+            setAccountDetailId(null);
+            setAccountDetail(null);
+            await loadDashboard();
+          }}
           onClose={() => { accountDetailRequestRef.current += 1; setTrashActionError(""); setAccountDetailId(null); setAccountDetail(null); }}
         />
       )}

@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { buildWrittenAnswerMessages } from '../_shared/story-ai-prompts.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -32,17 +33,23 @@ serve(async request => {
     if (authError || !auth.user) return json({ success: false, error: 'Unauthorized' }, 401);
     const input = await request.json();
     const projectId = String(input.projectId || '');
+    const ringAnswerId = String(input.ringAnswerId || '');
     const sequenceOrder = Number(input.sequenceOrder);
     const text = String(input.text || '');
     const style = String(input.style || 'narrative');
-    if (!projectId || !Number.isInteger(sequenceOrder) || !text.trim() || text.length > 100000) {
+    if ((!ringAnswerId && (!projectId || !Number.isInteger(sequenceOrder))) || !text.trim() || text.length > 100000) {
       return json({ success: false, error: 'Invalid input' }, 400);
     }
     if (!['narrative', 'essay'].includes(style)) return json({ success: false, error: 'Invalid style' }, 400);
-    const { data: question, error: questionError } = await client.from('user_questions')
-      .select('id').eq('user_id', auth.user.id).eq('book_project_id', projectId)
-      .eq('sequence_order', sequenceOrder).maybeSingle();
-    if (questionError || !question) return json({ success: false, error: 'Forbidden' }, 403);
+    if (ringAnswerId) {
+      const {data:allowed,error} = await client.rpc('family_ring_book_editor_allowed',{input_answer_id:ringAnswerId});
+      if (error || allowed !== true) return json({success:false,error:'Forbidden'},403);
+    } else {
+      const { data: question, error: questionError } = await client.from('user_questions')
+        .select('id').eq('user_id', auth.user.id).eq('book_project_id', projectId)
+        .eq('sequence_order', sequenceOrder).maybeSingle();
+      if (questionError || !question) return json({ success: false, error: 'Forbidden' }, 403);
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25000);
     const response = await fetch('https://api.openai.com/v1/responses', {
@@ -50,12 +57,7 @@ serve(async request => {
       headers: { Authorization: `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'gpt-4.1-mini', temperature: 0.2, max_output_tokens: 6000,
-        input: [
-          { role: 'system', content: style === 'essay'
-            ? 'あなたは本人の言葉を尊重する日本語の編集者です。文章の構成と表現を本として読みやすく整えてください。本人が書いていない事実・感情・教訓は足さず、意味、語り手の視点、固有名詞を維持します。編集後の本文だけを返してください。'
-            : 'あなたは本人の言葉を尊重する日本語校正者です。誤字脱字、文法、語順、重複、段落だけを整えてください。本人が書いていない事実・感情・教訓を足さず、意図的な表現・一人称・方言をできるだけ保ちます。校正後の本文だけを返してください。' },
-          { role: 'user', content: `問い（文脈のみ）:\n${String(input.questionText || '').slice(0, 1000)}\n\n校正する本文:\n${text}` },
-        ],
+        input: buildWrittenAnswerMessages(String(input.questionText || '').slice(0, 1000), text, style),
       }),
     }).finally(() => clearTimeout(timeout));
     if (!response.ok) throw new Error('文章を整えられませんでした');

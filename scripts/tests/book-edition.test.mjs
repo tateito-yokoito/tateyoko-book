@@ -10,10 +10,10 @@ const edition = createBookEdition({ title: "私の歩み", mode: "draft", storie
 ] });
 const pages = buildBookPages(edition);
 assert.equal(pages[0].kind, "title");
-assert.equal(pages[1].kind, "web-entry");
-assert.equal(pages[2].kind, "contents");
+assert.deepEqual(pages.slice(0, 4).map(page => page.kind),
+  ["title", "web-entry", "reader-message", "contents"]);
 assert.equal(pages.find(page => page.storyId === "a" && page.kind === "story-opener")?.pageNumber, 5);
-assert.deepEqual(pages[2].entries.map(entry => [entry.storyId, entry.pageNumber]), [
+assert.deepEqual(pages[3].entries.map(entry => [entry.storyId, entry.pageNumber]), [
   ["a", 5], ["b", pages.find(page => page.storyId === "b" && page.kind === "story-opener").pageNumber]
 ]);
 assert.equal(pages.filter(page => page.storyId === "a" && page.kind === "story-body")
@@ -42,9 +42,9 @@ assert.equal(unpicturedPages.find(page => page.kind === "story-opener").paragrap
 assert.equal(unpicturedPages.filter(page => page.storyId === "plain")
   .flatMap(page => page.paragraphs || []).join(""), unpicturedText);
 assert.equal(unpicturedPages.some(page => page.kind === "story-body"), true);
-assert.deepEqual(bookBodyParagraphs("一文目です。\n二文目です。"), ["一文目です。", "二文目です。"]);
+assert.deepEqual(bookBodyParagraphs("一文目です。\n二文目です。"), ["一文目です。\n二文目です。"]);
 assert.deepEqual(bookBodyParagraphs("【TEST用・架空の語り】子どもの頃は海辺の町で暮らしていました。朝、窓を開けると潮の匂いがして、通学路から遠くの船が見えました。"),
-  ["【TEST用・架空の語り】子どもの頃は海辺の町で暮らしていました。", "朝、窓を開けると潮の匂いがして、通学路から遠くの船が見えました。"]);
+  ["【TEST用・架空の語り】子どもの頃は海辺の町で暮らしていました。朝、窓を開けると潮の匂いがして、通学路から遠くの船が見えました。"]);
 assert.match(renderBookPrintHtml(createBookEdition({ title: "試し読み", stories: [
   { id: "plain", question: "どこで暮らしましたか？", body: "短い語り。" }
 ] })), /class="book-page page-odd kind-story-opener"[^>]*>[\s\S]*?<div class="body-copy"><p>短い語り。<\/p>/);
@@ -53,7 +53,7 @@ const photoPlan = renderBookHtml({ title: "写真ページ検証", mode: "draft"
     { url: "https://example.com/first.jpg" }, { url: "https://example.com/second.jpg" }
   ] }
 ] });
-assert.deepEqual(photoPlan.plannedColorPages, [5, 7]);
+assert.deepEqual(photoPlan.plannedColorPages, [2, 5, 7, 8]);
 assert.deepEqual(photoPlan.photoPages, [
   { page: 5, storyId: "a", photoIndex: 1 },
   { page: 7, storyId: "a", photoIndex: 2 }
@@ -64,21 +64,28 @@ assert.equal(selectedBookText({ selected_style: "essay", transcript_essay: "整�
 assert.equal(selectedBookText({ selected_style: "clean", transcript_readable: "読みやすい版", transcript_clean: "整えた版" }), "整えた版");
 assert.throws(() => createBookEdition({ title: "x", mode: "final", stories: [{ body: "本文" }] }), /permanent/);
 const privateEdition = createBookEdition({ title: "私の歩み", mode: "final", includeWebBookQr: false,
+  confirmed_at: "2026-12-07T15:00:00Z",
   stories: [{ id: "a", body: "本文" }] });
 assert.equal(privateEdition.webBookUrl, null);
-assert.equal(buildBookPages(privateEdition).some(page => page.kind === "web-entry"), false);
+assert.deepEqual(buildBookPages(privateEdition).slice(0, 3).map(page => page.kind),
+  ["title", "brand-front", "reader-message"]);
 const publicEdition = createBookEdition({ title: "私の歩み", mode: "final", includeWebBookQr: true,
+  subjectName: "語り手の名前", confirmedAt: "2026-12-07T15:00:00Z",
   webBookUrl: `https://www.tateito-yokoito.jp/?voice=${"a".repeat(48)}`,
   stories: [{ id: "a", body: "本文" }] });
 assert.equal(buildBookPages(publicEdition)[1].kind, "web-entry");
 assert.match(renderBookPrintHtml(publicEdition), /<h2>目次<\/h2>/);
 const manyStories = Array.from({ length: 23 }, (_, index) => ({
-  id: `story-${index + 1}`, question: `質問${index + 1}`, body: "本文。"
+  id: `story-${index + 1}`, question: `質問${index + 1}`, body: "本文。",
+  themeLabel: `テーマ${Math.min(9, Math.floor(index * 9 / 23) + 1)}`
 }));
 const manyPages = buildBookPages(createBookEdition({ stories: manyStories }));
 const contentsPages = manyPages.filter(page => page.kind === "contents");
-assert.deepEqual(contentsPages.map(page => page.entries.length), [11, 11, 1]);
-assert.equal(contentsPages[2].entries[0].pageNumber,
+assert.deepEqual(contentsPages.map(page => page.pageNumber), [4, 5]);
+assert.equal(contentsPages.flatMap(page => page.entries).length, 23);
+assert.equal(manyPages[5].kind, "blank");
+assert.equal(manyPages[6].kind, "story-opener");
+assert.equal(contentsPages.at(-1).entries.at(-1).pageNumber,
   manyPages.find(page => page.kind === "story-opener" && page.storyId === "story-23").pageNumber);
 const stagingEdition = createBookEdition({ ...publicEdition,
   webBookUrl: `https://tateyoko-book-test.vercel.app/?voice=${"b".repeat(48)}` });
@@ -87,7 +94,22 @@ assert.throws(() => createBookEdition({ ...publicEdition,
   webBookUrl: `https://example.org/?voice=${"c".repeat(48)}` }), /permanent/);
 const proof = createBookEdition({ ...publicEdition, mode: "proof" });
 assert.match(renderBookPrintHtml(proof), /校正用・入稿不可/);
+const colophon = edition => renderBookPrintHtml(edition).match(/data-kind="colophon"[\s\S]*?<\/section>/)[0];
+assert.match(colophon(proof), /完成時に確定/);
+assert.match(colophon(publicEdition), /<dd>2026年12月8日<\/dd>/);
+assert.match(colophon(publicEdition), /<dd>語り手の名前<\/dd>/);
+assert.match(colophon(publicEdition), /株式会社ソルトライト/);
+assert.doesNotMatch(colophon(proof), /class="page-number"/);
+assert.throws(() => createBookEdition({ ...publicEdition, confirmedAt: null }), /confirmation timestamp/);
 assert.doesNotMatch(renderBookPrintHtml(publicEdition), /校正用・入稿不可/);
+const withVoice = createBookEdition({ ...publicEdition, stories: [{ ...publicEdition.stories[0], hasAudio: true }] });
+const voiceDraft = createBookEdition({ ...withVoice, mode: "draft", webBookUrl: null });
+assert.deepEqual(buildBookPages(voiceDraft).map(page => [page.kind, page.pageNumber]),
+  buildBookPages(withVoice).map(page => [page.kind, page.pageNumber]));
+assert.match(renderBookPrintHtml(voiceDraft), /kind-web-entry[^>]*>[\s\S]*?class="entry-logo"[\s\S]*?class="rule"[\s\S]*?この物語を<br><span class="entry-copy-ending">声と共に。<\/span>[\s\S]*?class="qr"/);
+assert.match(renderBookPrintHtml(voiceDraft), /class="entry-label">Web BOOK<\/div>/);
+assert.doesNotMatch(renderBookPrintHtml(voiceDraft), /スマートフォンで読み取ると/);
+assert.match(renderBookPrintHtml(themedEdition), /class="contents-theme">家族の記憶<\/li>/);
 const bleedCandidate = renderBookPrintHtml(publicEdition, { bleedMm: 3 });
 assert.match(bleedCandidate, /@page \{ size: 188mm 263mm; margin: 0; \}/);
 assert.match(bleedCandidate, /class="trim-area"/);

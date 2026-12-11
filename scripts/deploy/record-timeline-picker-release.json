@@ -1,0 +1,22 @@
+{
+  "site": "https://www.tateito-yokoito.jp/",
+  "deployedAt": "2026-12-08",
+  "deployment": "dpl_7a5Pe9xDswKFsc2UnuaEKPESzPan",
+  "baseAndRollbackDeployment": "dpl_F5Jo87umENqcqiitpdHhyAnPTKU5",
+  "baseSourceCommit": "d0c3b96a5f889fd7ec43562aaf90cedef9521ed9",
+  "sourcePatchCommit": "a213489",
+  "artifactPatch": "scripts/deploy/record-timeline-picker-artifact.cjs",
+  "deploymentFileCount": 399,
+  "changedFiles": [
+    {
+      "filename": "assets/FamilyPlaceApp-DuDivMue.js",
+      "beforeSha1": "cc9552a6fb10e8a57d19e0f728b91cdbf8691e3b",
+      "afterSha1": "59fa012f7317aae44bc765224a6aa271a2522044"
+    },
+    {
+      "filename": "assets/FamilyRecordShelf-pxZdUxYp.js",
+      "beforeSha1": "9c23853dfee7bad3359d831be01dc6063e0f9315",
+      "afterSha1": "03fb1f6436b5491f0931fd0db4e814483713e8dc"
+    }
+  ]
+}

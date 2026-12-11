@@ -1,3 +1,6 @@
+import { saveBookAnswerWithPrivacy } from './bookAnswerPrivacy.js';
+import { storyPhotoLimitMessage } from './storyPhotoLimit.js';
+
 // A BOOK photo is uploaded to the existing private photos bucket, then
 // acknowledged in a draft row. Neither step creates an answer or advances
 // question progress. A later RPC commits answer + media rows atomically.
@@ -28,6 +31,7 @@ export class BookAnswerPhotoDraft {
     const pending = this.pending?.file === file ? this.pending : {
       file, id: crypto.randomUUID(), uploaded: false,
     };
+    // The database trigger enforces the shared three-photo limit under a lock.
     pending.path = `${this.userId}/${this.projectId}/draft/${pending.id}.jpg`;
     this.pending = pending;
     try {
@@ -40,7 +44,7 @@ export class BookAnswerPhotoDraft {
         if (error && String(error.statusCode || error.status) !== '409') throw error;
         pending.uploaded = true;
       }
-      const { data, error } = await this.client.rpc('register_book_answer_photo_draft', {
+      const { data, error } = await this.client.rpc('register_shared_question_photo', {
         input_project_id: this.projectId, input_question_id: this.questionId,
         input_photo_id: pending.id, input_storage_path: pending.path,
         input_sort_order: sortOrder, input_meta: { content_type: 'image/jpeg' },
@@ -50,8 +54,19 @@ export class BookAnswerPhotoDraft {
       return { id: pending.id, path: pending.path };
     } catch (error) {
       // Keep the same file and ID for an explicit retry. Never claim saved.
+      if (error?.message?.includes('Too many photos')) throw new Error(storyPhotoLimitMessage);
       throw error;
     }
+  }
+
+  async attachToAnswer(file, answerId, sortOrder) {
+    const draft = this.attachment?.file === file ? this.attachment.draft : await this.add(file, sortOrder);
+    this.attachment = {file, draft};
+    const {error} = await this.client.rpc('attach_book_question_photo', {
+      p:this.projectId, q:this.questionId, target:answerId, photo:draft.id,
+    });
+    if(error) throw error;
+    this.attachment = null;
   }
 
   async remove(photoId) {
@@ -65,12 +80,12 @@ export class BookAnswerPhotoDraft {
     return { removed: !removed.error, path };
   }
 
-  async completePhotoOnly(sequenceOrder, photoIds) {
+  async completePhotoOnly(sequenceOrder, photoIds, locked = false) {
     if (!photoIds?.length || this.pending) throw new Error('写真の保存を確認してください');
-    const { data, error } = await this.client.rpc('complete_book_answer_with_photos', {
+    const { data, error } = await saveBookAnswerWithPrivacy(this.client, 'complete_book_answer_with_photos', {
       input_project_id: this.projectId, input_sequence_order: sequenceOrder,
       input_photo_ids: photoIds,
-    });
+    }, locked);
     if (error || data?.status !== 'saved') throw error || new Error('回答を確定できませんでした');
     return data;
   }

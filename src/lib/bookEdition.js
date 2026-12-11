@@ -1,40 +1,73 @@
-import { paginateBookBody } from "./bookPagination.js";
-import { bookPhotoSlots, photoBookLayout } from "./bookPhotoLayout.js";
+import { buildBookPages as buildLegacyPages } from "./bookEditionLegacy.js";
+import { bookQuestionLines, paginatePrintBody } from "./bookPagination.js";
+import { bookPhotoDimensions, bookPhotoSlots, photoBookLayout, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT,
+  bookStoryDividerMm, planBookStoryPhotos, selectedBookPhotoLayout } from "./bookPhotoLayout.js";
 
 export const BOOK_EDITION_SCHEMA_VERSION = 1;
-export const BOOK_TOC_STORIES_PER_PAGE = 11;
 export const BOOK_PRINT_PROFILE = Object.freeze({
   widthMm: 182,
   heightMm: 257,
-  // B5 body copy is set at 16pt. Keep pagination conservative so the
-  // screen preview and generated PDF agree even with paragraph spacing.
-  bodyCharsPerLine: 24,
-  bodyLinesPerPage: 19,
-  openerBodyLines: 7
+  bodyCharsPerLine: 22,
+  bodyLinesPerPage: 21,
+  bodyLineMm: 16 * 25.4 / 72 * 1.65,
+  bodyBottomMm: 24
 });
 
 const text = value => String(value ?? "").trim();
 const named = value => text(value).endsWith("さん") ? text(value) : `${text(value)}さん`;
 
-// Keep authored paragraph breaks. For a single long transcript paragraph,
-// introduce reading breaks only at sentence boundaries without changing words.
+// Blank lines separate authored paragraphs; a single newline within prose
+// remains a soft line break. Legacy one-newline text still keeps every break.
 export function bookBodyParagraphs(body) {
-  return text(body).split(/\n+/).flatMap(raw => {
-    const paragraph = raw.trim();
-    if (!paragraph) return [];
-    const sentences = paragraph.match(/[^。！？!?]+[。！？!?]*|[。！？!?]+/gu) || [paragraph];
-    const result = [];
-    let current = "";
-    for (const sentence of sentences) {
-      if (current && current.length + sentence.length > 60) {
-        result.push(current);
-        current = "";
+  return text(body).replace(/\r\n?/g, "\n").split(/\n[^\S\n]*\n+/u)
+    .map(paragraph => paragraph.trim()).filter(Boolean);
+}
+
+// Reserve space for the contents heading and folio. Match the 11 pt rows,
+// their padding, and the smaller theme headings in the print stylesheet.
+const TOC_HEIGHT_MM = 185;
+const TOC_THEME_HEADING_MM = 11.5;
+const tocRowMm = entry => 3.2 + 6.2 * Math.max(1,
+  Math.ceil(Array.from(entry.question || "この語り").length / 30));
+const sameTheme = (a, b) => (a?.themeCode && b?.themeCode ? a.themeCode === b.themeCode : a?.themeLabel === b?.themeLabel);
+
+function paginateContents(stories) {
+  // Allocate the fewest pages, then favor even use of space and intact themes.
+  const plan = Array(stories.length + 1);
+  plan[stories.length] = { count: 0, splits: 0, penalty: 0, groups: [] };
+  for (let start = stories.length - 1; start >= 0; start -= 1) {
+    let used = 0;
+    for (let end = start; end < stories.length; end += 1) {
+      const entry = stories[end];
+      used += tocRowMm(entry) + (entry.themeLabel && (end === start || !sameTheme(entry, stories[end - 1]))
+        ? TOC_THEME_HEADING_MM : 0);
+      if (used > TOC_HEIGHT_MM && end > start) break;
+      const tail = plan[end + 1];
+      const splitTheme = entry.themeLabel && end + 1 < stories.length && sameTheme(entry, stories[end + 1]);
+      const count = tail.count + 1;
+      const splits = tail.splits + Number(Boolean(splitTheme));
+      const penalty = tail.penalty + (TOC_HEIGHT_MM - used) ** 2;
+      const current = plan[start];
+      if (!current || count < current.count || (count === current.count
+        && (splits < current.splits || (splits === current.splits && penalty < current.penalty)))) {
+        plan[start] = { count, splits, penalty, groups: [stories.slice(start, end + 1), ...tail.groups] };
       }
-      current += sentence;
     }
-    if (current) result.push(current);
-    return result;
+  }
+  return plan[0].groups;
+}
+
+function openerLayout(story, profile, referenceCount, hasPhoto = false) {
+  const bodyTopMm = 49 + (bookQuestionLines(story.question).length - 1) * 10.5;
+  const bodyBottomMm = referenceCount ? Math.max(profile.bodyBottomMm, 27 + referenceCount * 4.25) : profile.bodyBottomMm;
+  const firstPageLines = Math.max(1, Math.min(profile.bodyLinesPerPage,
+    Math.floor((profile.heightMm - bodyTopMm - bodyBottomMm) / profile.bodyLineMm)));
+  const bodyPages = paginatePrintBody(bookBodyParagraphs(story.body), {
+    charsPerLine: profile.bodyCharsPerLine, linesPerPage: profile.bodyLinesPerPage,
+    firstPageLines: hasPhoto ? profile.bodyLinesPerPage : firstPageLines
   });
+  const openingBody = hasPhoto ? {} : bodyPages.shift();
+  return { bodyTopMm, bodyBottomMm, openingBody, bodyPages };
 }
 
 export function selectedBookText(answer) {
@@ -48,6 +81,10 @@ export function selectedBookText(answer) {
   return text(answer?.transcript_readable || answer?.transcript_clean || answer?.transcript_raw);
 }
 
+const issueDateFormatter = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo", year: "numeric", month: "long", day: "numeric"
+});
+
 export function createBookEdition({
   editionId = null,
   title,
@@ -58,11 +95,18 @@ export function createBookEdition({
   contributions = [],
   webBookUrl = null,
   includeWebBookQr = true,
-  mode = "draft"
+  mode = "draft",
+  confirmed_at = null,
+  confirmedAt = confirmed_at,
+  paperLayout = null
 }) {
   if (!["draft", "proof", "final"].includes(mode)) throw new Error("Unknown edition mode");
   if (mode !== "draft" && includeWebBookQr && !/^https:\/\/(?:www\.tateito-yokoito\.jp|tateyoko-book-test\.vercel\.app)\/\?voice=[a-f0-9]{48}$/.test(webBookUrl || "")) {
     throw new Error("A final edition requires the permanent first-party Web Book URL");
+  }
+  // Use the stored work confirmation timestamp on every print and reprint.
+  if (mode === "final" && paperLayout !== LEGACY_PAPER_LAYOUT && (!confirmedAt || !Number.isFinite(Date.parse(confirmedAt)))) {
+    throw new Error("A final edition requires the stored BOOK confirmation timestamp");
   }
   const normalizedStories = stories.map((story, index) => {
     const body = text(story.body);
@@ -70,6 +114,7 @@ export function createBookEdition({
       id: text(photo.id) || `photo-${photoIndex + 1}`,
       url: text(photo.url || photo.path),
       caption: text(photo.caption),
+      ...bookPhotoDimensions(photo.width, photo.height),
       bookLayout: photoBookLayout(photo, photoIndex)
     }));
     if (!body && !photos.some(photo => photo.bookLayout.placement !== "excluded")) {
@@ -84,6 +129,8 @@ export function createBookEdition({
       themeOrder: story.themeOrder != null && Number.isInteger(Number(story.themeOrder)) && Number(story.themeOrder) >= 0
         && Number(story.themeOrder) <= 9 ? Number(story.themeOrder) : null,
       body,
+      hasAudio: story.hasAudio === true,
+      photoLayout: story.photoLayout || null,
       photos
     };
   });
@@ -93,7 +140,7 @@ export function createBookEdition({
     responderName: text(item.responderName) || "大切な人",
     relationship: text(item.relationship),
     sourceUserQuestionId: text(item.sourceUserQuestionId),
-    question: text(item.question), body: text(item.body),
+    question: text(item.question), body: text(item.body), hasAudio: item.hasAudio === true,
     photos: (item.photos || []).filter(photo => photo?.url || photo?.path).map((photo, photoIndex) => ({
       id: text(photo.id) || `contribution-photo-${photoIndex + 1}`,
       url: text(photo.url || photo.path), caption: text(photo.caption),
@@ -104,6 +151,8 @@ export function createBookEdition({
   return {
     schemaVersion: BOOK_EDITION_SCHEMA_VERSION,
     editionId,
+    paperLayout: [PHOTO_FIRST_PAPER_LAYOUT, LEGACY_PAPER_LAYOUT].includes(paperLayout) ? paperLayout : null,
+    confirmedAt,
     title: text(title) || "わたしの物語",
     subtitle: text(subtitle),
     subjectName: text(subjectName),
@@ -116,39 +165,88 @@ export function createBookEdition({
   };
 }
 
-export function buildBookPages(edition, profile = BOOK_PRINT_PROFILE) {
+function photoFirstStoryPages(story, profile, referenceCount, kind, attributes) {
+  const bodyBottomMm = referenceCount ? Math.max(profile.bodyBottomMm, 27 + referenceCount * 4.25)
+    : profile.bodyBottomMm;
+  const plans = planBookStoryPhotos(story, profile, bodyBottomMm);
+  const layout = plans[selectedBookPhotoLayout(story, plans)];
+  const dividerTopMm = bookStoryDividerMm(story.question);
+  const bodyTopMm = dividerTopMm + 13;
+  const hasPhotos = Boolean(layout.opening || layout.continuation.length);
+  const startsUnderPhoto = Boolean(layout.bodyTop);
+  const initialTop = hasPhotos ? layout.bodyTop || 25 : bodyTopMm;
+  const firstPageLines = Math.max(1, Math.min(profile.bodyLinesPerPage,
+    Math.floor((profile.heightMm - initialTop - bodyBottomMm) / profile.bodyLineMm)));
+  const paragraphs = paginatePrintBody(bookBodyParagraphs(story.body), {
+    charsPerLine: profile.bodyCharsPerLine, linesPerPage: profile.bodyLinesPerPage, firstPageLines
+  });
+  const pages = [{
+    kind: kind + "-opener", question: story.question, photoFirst: true, ...attributes,
+    bodyTopMm, bodyBottomMm, dividerTopMm, photoPage: layout.opening,
+    ...(hasPhotos ? {} : paragraphs.shift())
+  }];
+  const continuationKind = kind + "-body";
+  for (const [index, photoPage] of layout.continuation.entries()) {
+    const endsPhotos = index === layout.continuation.length - 1;
+    pages.push({
+      kind: "story-photos", ...attributes, partIndex: index, question: story.question, photoPage,
+      ...(endsPhotos && startsUnderPhoto ? { ...paragraphs.shift(), bodyTopMm: layout.bodyTop, bodyBottomMm } : {})
+    });
+  }
+  pages.push(...paragraphs.map((paragraph, index) => ({
+    kind: continuationKind, ...attributes, partIndex: index, ...paragraph
+  })));
+  return pages;
+}
+
+export function buildBookPages(edition, profile) {
+  if (edition?.paperLayout === LEGACY_PAPER_LAYOUT) return buildLegacyPages(edition, profile);
+  profile ??= BOOK_PRINT_PROFILE;
   if (edition?.schemaVersion !== BOOK_EDITION_SCHEMA_VERSION) throw new Error("Unsupported book edition schema");
+  const photoFirst = edition.paperLayout === PHOTO_FIRST_PAPER_LAYOUT;
   const pages = [];
   const add = page => pages.push({ ...page, pageNumber: pages.length + 1 });
   add({ kind: "title", title: edition.title, subtitle: edition.subtitle, subjectName: edition.subjectName });
-  if (edition.includeWebBookQr) add({ kind: "web-entry", webBookUrl: edition.webBookUrl });
-
-  // Reserve the contents pages before pagination. Their entries are filled
-  // after every story opener has received its final physical page number.
-  const tocPageCount = Math.ceil(edition.stories.length / BOOK_TOC_STORIES_PER_PAGE);
-  for (let index = 0; index < tocPageCount; index += 1) {
-    add({ kind: "contents", entries: [] });
+  if (edition.includeWebBookQr) {
+    // The combined brand and QR page faces the reader message.
+    add({ kind: "web-entry", webBookUrl: edition.webBookUrl,
+      hasAudio: [...edition.stories, ...(edition.contributions || [])].some(story => story.hasAudio) });
+  } else {
+    add({ kind: "brand-front" });
   }
+  add({ kind: "reader-message" });
+
+  const contents = paginateContents(edition.stories);
+  contents.forEach((entries, index) => add({ kind: "contents", entries, showHeading: index === 0 }));
+  const contributionCounts = new Map();
+  for (const item of edition.contributions || []) {
+    if (item.sourceUserQuestionId) contributionCounts.set(item.sourceUserQuestionId,
+      (contributionCounts.get(item.sourceUserQuestionId) || 0) + 1);
+  }
+  const ownerQuestionIds = new Set(edition.stories.map(item => item.sourceUserQuestionId).filter(Boolean));
 
   for (let storyIndex = 0; storyIndex < edition.stories.length; storyIndex += 1) {
     const story = edition.stories[storyIndex];
     if (pages.length % 2 !== 0) add({ kind: "blank" }); // Story opener is always on a right-hand page.
+    const references = contributionCounts.get(story.sourceUserQuestionId) || 0;
+    if (photoFirst) {
+      photoFirstStoryPages(story, profile, references, "story", {
+        storyId: story.id, storyIndex: storyIndex + 1, sourceUserQuestionId: story.sourceUserQuestionId,
+        themeCode: story.themeCode, themeLabel: story.themeLabel, themeOrder: story.themeOrder
+      }).forEach(add);
+      continue;
+    }
     const photoSlots = bookPhotoSlots(story.photos);
     const hasOpeningPhoto = Boolean(photoSlots.opener);
-    const paragraphs = bookBodyParagraphs(story.body);
-    const bodyPages = paginateBookBody(paragraphs, {
-      charsPerLine: profile.bodyCharsPerLine,
-      linesPerPage: profile.bodyLinesPerPage,
-      firstPageLines: hasOpeningPhoto ? profile.bodyLinesPerPage : profile.openerBodyLines
-    });
+    const { bodyTopMm, bodyBottomMm, openingBody, bodyPages } = openerLayout(story, profile,
+      contributionCounts.get(story.sourceUserQuestionId) || 0, hasOpeningPhoto);
     const theme = { themeCode: story.themeCode, themeLabel: story.themeLabel,
       themeOrder: story.themeOrder };
     add({ kind: "story-opener", storyId: story.id, storyIndex: storyIndex + 1, ...theme,
       sourceUserQuestionId: story.sourceUserQuestionId, question: story.question, photo: photoSlots.opener,
-      paragraphs: hasOpeningPhoto ? [] : bodyPages.shift() });
-    for (const [partIndex, bodyParagraphs] of bodyPages.entries()) {
-      if (!bodyParagraphs.length) continue;
-      add({ kind: "story-body", storyId: story.id, partIndex, paragraphs: bodyParagraphs, ...theme });
+      paragraphs: [], ...openingBody, bodyTopMm, bodyBottomMm });
+    for (const [partIndex, body] of bodyPages.entries()) {
+      add({ kind: "story-body", storyId: story.id, partIndex, ...body, ...theme });
     }
     for (const photo of photoSlots.afterFull) add({ kind: "photo", storyId: story.id, photo, ...theme });
     for (let index = 0; index < photoSlots.afterHalf.length; index += 2) {
@@ -167,19 +265,21 @@ export function buildBookPages(edition, profile = BOOK_PRINT_PROFILE) {
           relationship: contribution.relationship });
         previousPerson = contribution.responderName;
       }
-      const paragraphs = bookBodyParagraphs(contribution.body);
-      const bodyPages = paginateBookBody(paragraphs, {
-        charsPerLine: profile.bodyCharsPerLine,
-        linesPerPage: profile.bodyLinesPerPage,
-        firstPageLines: profile.openerBodyLines
-      });
+      if (photoFirst) {
+        if (pages.length % 2 !== 0) add({ kind: "blank" });
+        photoFirstStoryPages(contribution, profile, ownerQuestionIds.has(contribution.sourceUserQuestionId) ? 1 : 0,
+          "contribution", { contributionId: contribution.id, responderName: contribution.responderName,
+            relationship: contribution.relationship, sourceUserQuestionId: contribution.sourceUserQuestionId }).forEach(add);
+        continue;
+      }
+      const { bodyTopMm, bodyBottomMm, openingBody, bodyPages } = openerLayout(contribution, profile,
+        ownerQuestionIds.has(contribution.sourceUserQuestionId) ? 1 : 0);
       add({ kind: "contribution-opener", contributionId: contribution.id,
         responderName: contribution.responderName, relationship: contribution.relationship,
         sourceUserQuestionId: contribution.sourceUserQuestionId,
-        question: contribution.question, paragraphs: bodyPages.shift() });
-      for (const [partIndex, bodyParagraphs] of bodyPages.entries())
-        add({ kind: "contribution-body", contributionId: contribution.id,
-          partIndex, paragraphs: bodyParagraphs });
+        question: contribution.question, ...openingBody, bodyTopMm, bodyBottomMm });
+      for (const [partIndex, body] of bodyPages.entries())
+        add({ kind: "contribution-body", contributionId: contribution.id, partIndex, ...body });
       for (const photo of contribution.photos || [])
         add({ kind: "photo", contributionId: contribution.id, photo });
     }
@@ -197,17 +297,19 @@ export function buildBookPages(edition, profile = BOOK_PRINT_PROFILE) {
     if (page.kind === "contribution-opener" && ownerPages.has(page.sourceUserQuestionId))
       page.crossReferences = [`本人の語り → P.${ownerPages.get(page.sourceUserQuestionId)}`];
   }
-  add({ kind: "colophon", title: edition.title, footerText: edition.footerText });
+  add({ kind: "colophon", title: edition.title, author: edition.subjectName,
+    issueDate: edition.mode === "final"
+      ? issueDateFormatter.format(new Date(edition.confirmedAt))
+      : "完成時に確定" });
   while (pages.length % 4 !== 0) add({ kind: "blank" });
-  const contents = pages.filter(page => page.kind === "story-opener").map(page => ({
-    storyId: page.storyId,
-    question: page.question,
-    themeLabel: page.themeLabel,
-    pageNumber: page.pageNumber
-  }));
-  pages.filter(page => page.kind === "contents").forEach((page, index) => {
-    page.entries = contents.slice(index * BOOK_TOC_STORIES_PER_PAGE,
-      (index + 1) * BOOK_TOC_STORIES_PER_PAGE);
-  });
+  const openerPages = new Map(pages.filter(page => page.kind === "story-opener")
+    .map(page => [page.storyId, page.pageNumber]));
+  for (const page of pages.filter(page => page.kind === "contents")) {
+    page.entries = page.entries.map((story, index, entries) => ({
+      storyId: story.id, question: story.question, themeLabel: story.themeLabel,
+      startsTheme: Boolean(story.themeLabel) && (index === 0 || !sameTheme(story, entries[index - 1])),
+      pageNumber: openerPages.get(story.id)
+    }));
+  }
   return pages;
 }

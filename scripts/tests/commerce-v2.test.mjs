@@ -9,7 +9,10 @@ import {
   checkoutSessionDisposition,
   routeAfterCommerceV2Purchase,
 } from '../../supabase/functions/_shared/commerce-v2.ts';
-import { paidOnboardingApplies } from '../../src/lib/paidOnboarding.js';
+import {
+  paidConversationIndex, paidOnboardingApplies, paidOnboardingCheckpoint, resolvePaidOnboardingScene,
+} from '../../src/lib/paidOnboarding.js';
+import { resolveOnboardingRitualEntryScene } from '../../src/lib/onboardingRitualResume.js';
 import { shouldKickBookProduction } from '../../supabase/functions/_shared/commerce-v2-routing.ts';
 
 const catalog = [
@@ -181,4 +184,34 @@ test('paid interview support does not trigger automatic book production; legacy 
   assert.equal(await shouldKickBookProduction(lookup({ pricing_version: 'v2', production_method_v2: 'interview_staff' }), 'order-under-test'), false);
   assert.equal(await shouldKickBookProduction(lookup({ pricing_version: 'v2', production_method_v2: 'self_or_family' }), 'order-under-test'), true);
   assert.equal(await shouldKickBookProduction(lookup({ pricing_version: null, production_method_v2: null }), 'order-under-test'), true);
+});
+
+test('an established paid BOOK can open its library, delivery settings and delivered question', () => {
+  const project = { access_status: 'paid', onboarding_status: 'completed' };
+  const questions = [{ onboarding_group: 'starting_conversation', status: 'pending' }];
+  assert.equal(paidOnboardingCheckpoint(project, questions), null);
+  assert.equal(paidConversationIndex(project, questions), -1);
+  for (const scene of ['home', 'question_library', 'notification_setup', 'theme_resume', 1]) {
+    assert.equal(resolvePaidOnboardingScene(scene, project, questions), scene);
+  }
+});
+
+test('an incomplete BOOK retains onboarding while allowing explicit settings and library visits', () => {
+  const project = { access_status: 'paid', onboarding_status: 'in_progress' };
+  const questions = [{ onboarding_group: 'starting_conversation', status: 'pending' }];
+  assert.equal(resolvePaidOnboardingScene('home', project, questions), 'onboarding_overview');
+  assert.equal(resolvePaidOnboardingScene('theme_resume', project, questions), 'onboarding_overview');
+  assert.equal(resolvePaidOnboardingScene('question_library', project, questions), 'question_library');
+  assert.equal(resolvePaidOnboardingScene('notification_setup', project, questions), 'onboarding_overview');
+  assert.equal(resolvePaidOnboardingScene('notification_setup', project, questions, {
+    notificationSetupReturnScene: 'settings',
+  }), 'notification_setup');
+  assert.equal(paidConversationIndex(project, questions), 0);
+});
+
+test('explicit onboarding steps still resume for an otherwise completed BOOK', () => {
+  const project = { access_status: 'paid', onboarding_status: 'completed', onboarding_ritual_step: 'sharing' };
+  assert.equal(resolveOnboardingRitualEntryScene(1, project), 'sharing_setup');
+  assert.equal(resolveOnboardingRitualEntryScene('question_library', project), 'question_library');
+  assert.equal(resolveOnboardingRitualEntryScene('notification_setup', project), 'notification_setup');
 });

@@ -64,3 +64,43 @@ test('only the explicitly mapped first prompt becomes the formal childhood answe
   const childhood = buildStorySections(questions, answers).find(section => section.chapterTitle === '幼い頃');
   assert.deepEqual(childhood.answers.map(answer => answer.id), ['answer-0', 'answer-1', 'answer-2']);
 });
+
+test('purchase from a person’s trial uses that trial when a separate HP trial exists', async () => {
+  const { createPurchaseHandoff, savePendingGuestHandoff } = await import('../../src/lib/commercePurchaseHandoff.js');
+  const { guestTrialSelfStorageKey } = await import('../../src/lib/guestTrialApi.js');
+  const personId = projectId;
+  const personToken = 'b'.repeat(64);
+  const handoffToken = 'c'.repeat(64);
+  const records = new Map([
+    [guestTrialSelfStorageKey(), saved],
+    [guestTrialSelfStorageKey(personId), JSON.stringify({ ...JSON.parse(saved), token: personToken })],
+  ]);
+  const local = {
+    getItem: key => records.get(key),
+    setItem: (key, value) => records.set(key, value),
+    removeItem: key => records.delete(key),
+  };
+  const url = new URL(guestTrialPurchaseUrl({ origin: 'https://example.test' }, personId));
+  const selection = { edition: 'standard', purchaseFor: 'self', productionMethod: 'self_or_family' };
+  const client = { functions: { invoke: async (_name, { body }) => {
+    if (body.action === 'create') {
+      assert.equal(body.guestSessionToken, personToken);
+      return { data: { handoffToken } };
+    }
+    assert.equal(body.sessionToken, undefined);
+    assert.equal(body.handoffToken, handoffToken);
+    return { data: { status: 'bound', projectId } };
+  } } };
+  assert.equal(await createPurchaseHandoff(client, selection, true, local,
+    url.searchParams.get('trial_person')), handoffToken);
+  savePendingGuestHandoff(local, handoffToken);
+  await bindGuestTrialToPurchase(client, projectId, local);
+});
+
+test('family trial returns to the same person’s save screen after login', async () => {
+  const { guestTrialRingLoginUrl, guestTrialRingReturnUrl } = await import('../../src/lib/guestTrialApi.js');
+  const login = new URL(guestTrialRingLoginUrl(projectId), 'https://example.test');
+  assert.equal(login.searchParams.get('return_trial'), '1');
+  assert.equal(guestTrialRingReturnUrl(login.search), `/?guest_trial=1&save=1&person=${projectId}`);
+  assert.equal(guestTrialRingReturnUrl('?return_trial=1'), '/?guest_trial=1&save=1');
+});

@@ -1,4 +1,9 @@
+import { renderBookPrintHtml as renderLegacyPrintHtml } from "./bookPrintHtmlLegacy.js";
+import { LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT } from "./bookPhotoLayout.js";
 import { BOOK_PRINT_PROFILE, buildBookPages } from "./bookEdition.js";
+
+import { bookQuestionLines } from "./bookPagination.js";
+export { bookQuestionLines } from "./bookPagination.js";
 
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -15,55 +20,37 @@ const imageTag = (photo, className = "story-photo", eagerImages = false, pageNum
   return `<figure class="${className}"><img src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}" style="object-fit:${fit};object-position:${x}% ${y}%" />${photo.caption
     ? `<figcaption>${escapeHtml(photo.caption)}</figcaption>` : ""}</figure>`;
 };
-const bodyMarkup = paragraphs => `<div class="body-copy">${paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join("")}</div>`;
+const bodyMarkup = ({ paragraphs, continuesParagraph }) => `<div class="body-copy">${paragraphs.map((paragraph, index) =>
+  `<p${index === 0 && continuesParagraph ? ' class="continued"' : ""}>${escapeHtml(paragraph)}</p>`).join("")}</div>`;
 
-// Choose display-only line breaks at Japanese phrase boundaries. The stored
-// question remains untouched, so the book and Web book share the same words.
-export function bookQuestionLines(value, maxChars = 19) {
-  const question = String(value || "この語り").replace(/\s+/g, " ").trim();
-  const chars = Array.from(question);
-  if (chars.length <= maxChars) return [question];
-  const count = Math.ceil(chars.length / maxChars);
-  const boundaries = new Set();
-  let offset = 0;
-  for (const part of new Intl.Segmenter("ja", { granularity: "word" }).segment(question)) {
-    offset += Array.from(part.segment).length;
-    boundaries.add(offset);
-  }
-  const lines = [];
-  let start = 0;
-  for (let remaining = count; remaining > 1; remaining -= 1) {
-    const left = chars.length - start;
-    const target = left / remaining;
-    const min = Math.max(1, left - maxChars * (remaining - 1));
-    const max = Math.min(maxChars, left - (remaining - 1));
-    let best = -1;
-    let bestScore = Infinity;
-    for (let length = min; length <= max; length += 1) {
-      const end = start + length;
-      if (/[、。？！?！]/u.test(chars[end] || "")) continue;
-      const last = chars[end - 1];
-      const phraseEnd = /[、。？！?！:：；;はがをにでとも]/u.test(last || "");
-      const continuation = last === "て" || (last === "で" && chars[end - 2] === "ん")
-        || (/[いんしっま]/u.test(last || "") && /[たてでるし]/u.test(chars[end] || ""))
-        || /^(?:いた|いる|いました|います|ている|ていた)/u.test(chars.slice(end, end + 4).join(""));
-      const score = (length - target) ** 2 * 2 + (phraseEnd ? 0 : boundaries.has(end) ? 24 : 48)
-        + (continuation ? 60 : 0);
-      if (score < bestScore) { best = end; bestScore = score; }
-    }
-    if (best < 0) best = start + Math.round(target);
-    lines.push(chars.slice(start, best).join("").trim());
-    start = best;
-  }
-  lines.push(chars.slice(start).join("").trim());
-  return lines;
+function paperPhotoMarkup(page, eagerImages) {
+  return `<div class="paper-photos ${page.direction}" style="top:${page.top}mm">${page.figures.map(({ photo, width, height }) =>
+    /^https:\/\//i.test(photo.url) ? `<figure style="width:${width}mm"><img src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}" style="height:${height}mm">${photo.caption
+      ? `<figcaption>${escapeHtml(photo.caption)}</figcaption>` : ""}</figure>` : ""
+  ).join("")}</div>`;
 }
+
+export const BOOK_BRAND_LOGO_PATH = "/site/hp-renewal/tateito-yokoito-wordmark.png";
+const READER_MESSAGE = [
+  "家族でも知らない、人生がある。",
+  "それぞれの歩み。\n大切にしてきたもの。喜びも、苦しみも。",
+  "どの一つが欠けても、今の私ではない。\n誰か一人が欠けても、今の私はいない。",
+  "ときに繊細で、むずかしい。\nでも温かくて、力強い。",
+  "幾百、幾千の命のつながり。\n家族のチカラ。",
+  "受け取り、手渡し、\n世代を超えて受け継がれていく。",
+  "家族のチカラは、\n人生を照らし、日本を照らす。",
+  "この一冊も、その灯となりますように。"
+];
 
 const questionMarkup = question => bookQuestionLines(question)
   .map(line => `<span class="question-line">${escapeHtml(line)}</span>`).join("");
 
-export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_PROFILE,
-  eagerImages = false, bleedMm = 0, cmykProfileUrl = "" } = {}) {
+export function renderBookPrintHtml(edition, { qrSvg = "", profile,
+  eagerImages = false, bleedMm = 0, cmykProfileUrl = "", brandLogoUrl = BOOK_BRAND_LOGO_PATH } = {}) {
+  if (edition.paperLayout === LEGACY_PAPER_LAYOUT) {
+    return renderLegacyPrintHtml(edition, { qrSvg, profile, eagerImages, bleedMm, cmykProfileUrl });
+  }
+  profile ??= BOOK_PRINT_PROFILE;
   if (!Number.isFinite(bleedMm) || bleedMm < 0 || bleedMm > 10) {
     throw new RangeError("Bleed must be between 0 and 10 mm");
   }
@@ -87,52 +74,70 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
       html, body, .book-page, .trim-area { background: device-cmyk(0% 0% 0% 0%); color: device-cmyk(0% 0% 0% 88%); }
       .theme-heading, .page-number, .draft-mark, .qr-placeholder { color: device-cmyk(0% 0% 0% 52%); }
       .theme-index-mark { background: device-cmyk(0% 0% 0% 52%); }
-      .rule, .story-divider, .qr-placeholder { border-color: device-cmyk(0% 0% 0% 45%); }
+      .rule, .story-divider, .qr-placeholder, .colophon-logo { border-color: device-cmyk(0% 0% 0% 45%); }
     }
   ` : "";
   const pages = buildBookPages(edition, profile);
+  const brandLogo = className => `<img class="${className}" src="${escapeHtml(brandLogoUrl)}" alt="たて糸∞よこ糸" width="362" height="104">`;
   const markup = pages.map(page => {
     let content = "";
     if (page.kind === "title") {
       content = `<div class="title-block"><h1>${escapeHtml(page.title)}</h1>${page.subtitle
         ? `<p class="subtitle">${escapeHtml(page.subtitle)}</p>` : ""}<p class="subject">${escapeHtml(page.subjectName)}</p></div>`;
+    } else if (page.kind === "brand-front") {
+      content = brandLogo("brand-front-logo");
     } else if (page.kind === "web-entry") {
-      content = `<div class="entry-block"><div class="brand">縦糸+横糸</div><div class="rule"></div><p>この物語を、</p><p>声とともに。</p><div class="qr">${page.webBookUrl && qrSvg
-        ? qrSvg : `<span class="qr-placeholder">QR未確定</span>`}</div></div>`;
+      content = `<div class="entry-block">${brandLogo("entry-logo")}<div class="rule" aria-hidden="true"></div><div class="entry-copy">この物語を<br><span class="entry-copy-ending">${page.hasAudio ? "声と共に。" : "いつでも。"}</span></div><div class="qr">${page.webBookUrl && qrSvg
+        ? qrSvg : '<span class="qr-placeholder">QRコードは完成時に表示</span>'}</div><div class="entry-label">Web BOOK</div></div>`;
+    } else if (page.kind === "reader-message") {
+      content = `<div class="reader-message">${READER_MESSAGE.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join("")}</div>`;
     } else if (page.kind === "contents") {
-      content = `<div class="contents-block"><h2>目次</h2><ol class="contents-list">${page.entries.map(entry =>
-        `<li><span class="contents-question">${escapeHtml(entry.question || "この語り")}</span><span class="contents-page">${entry.pageNumber}</span></li>`
+      content = `<div class="contents-block">${page.showHeading ? "<h2>目次</h2>" : '<div class="contents-heading-space" aria-hidden="true"></div>'}<ol class="contents-list">${page.entries.map(entry =>
+        `${entry.startsTheme ? `<li class="contents-theme">${escapeHtml(entry.themeLabel)}</li>` : ""}
+         <li class="contents-row${entry.themeLabel ? " themed" : ""}"><span class="contents-question">${escapeHtml(entry.question || "この語り")}</span><span class="contents-page">${entry.pageNumber}</span></li>`
       ).join("")}</ol></div>`;
+    } else if (page.photoFirst) {
+      content = `<div class="story-heading"><h2>${questionMarkup(page.question)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.photoPage
+        ? paperPhotoMarkup(page.photoPage, eagerImages) : (page.paragraphs?.length ? bodyMarkup(page) : "")}`;
+    } else if (page.kind === "story-photos") {
+      content = `<span class="photo-running-title">${escapeHtml(page.question)}</span>${paperPhotoMarkup(page.photoPage, eagerImages)}${page.paragraphs?.length ? bodyMarkup(page) : ""}`;
     } else if (page.kind === "story-opener") {
-      content = `<div class="story-heading"><h2>${questionMarkup(page.question)}</h2></div>${page.photo ? "" : '<div class="story-divider" aria-hidden="true"></div>'}${imageTag(page.photo, "story-photo", eagerImages, page.pageNumber)}${page.paragraphs?.length ? bodyMarkup(page.paragraphs) : ""}`;
+      content = `<div class="story-heading"><h2>${questionMarkup(page.question)}</h2></div>${page.photo ? "" : '<div class="story-divider" aria-hidden="true"></div>'}${imageTag(page.photo, "story-photo", eagerImages, page.pageNumber)}${page.paragraphs?.length ? bodyMarkup(page) : ""}`;
     } else if (page.kind === "contribution-divider") {
       content = `<div class="contributor-divider">大切な人たちの語り</div>`;
     } else if (page.kind === "contributor-title") {
       content = `<div class="contributor-title"><span>大切な人たちの語り</span><h2>${escapeHtml(page.responderName)}</h2>${page.relationship ? `<p>${escapeHtml(page.relationship)}</p>` : ""}</div>`;
     } else if (page.kind === "contribution-opener") {
-      content = `<div class="story-heading"><h2>${questionMarkup(page.question)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.paragraphs?.length ? bodyMarkup(page.paragraphs) : ""}`;
+      content = `<div class="story-heading"><h2>${questionMarkup(page.question)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.paragraphs?.length ? bodyMarkup(page) : ""}`;
     } else if (page.kind === "contribution-body") {
-      content = bodyMarkup(page.paragraphs);
+      content = bodyMarkup(page);
     } else if (page.kind === "story-body") {
-      content = bodyMarkup(page.paragraphs);
+      content = bodyMarkup(page);
     } else if (page.kind === "photo") {
       content = imageTag(page.photo, "full-photo", eagerImages, page.pageNumber);
     } else if (page.kind === "photo-half") {
       content = `<div class="half-photo-stack">${page.photos.map(photo => imageTag(photo, "half-photo", eagerImages, page.pageNumber)).join("")}</div>`;
     } else if (page.kind === "colophon") {
-      content = `<div class="colophon"><h2>${escapeHtml(page.title)}</h2>${page.footerText
-        ? `<p>${escapeHtml(page.footerText)}</p>` : ""}<p>縦糸+横糸</p></div>`;
+      content = `<div class="colophon"><h2>${escapeHtml(page.title)}</h2>
+        <dl><dt>著　者</dt><dd>${escapeHtml(page.author)}</dd>
+        <dt>発行日</dt><dd>${escapeHtml(page.issueDate)}</dd>
+        <dt>制　作</dt><dd>株式会社ソルトライト</dd></dl>
+        <div class="colophon-logo">${brandLogo("colophon-wordmark")}</div></div>`;
     }
     const crossReferences = page.crossReferences?.length ? `<div class="cross-references">${page.crossReferences.map(item => `<p>${escapeHtml(item)}</p>`).join("")}</div>` : "";
-    const pageNumber = page.kind === "blank" || page.kind === "title" || page.kind === "web-entry"
+    const pageNumber = ["blank", "title", "brand-front", "web-entry", "reader-message", "colophon"].includes(page.kind)
       ? "" : `<span class="page-number">${page.pageNumber}</span>`;
-    const themeHeading = page.themeLabel
+    const themeHeading = page.themeLabel && page.kind !== "story-photos"
       ? `<span class="theme-heading">${escapeHtml(page.themeLabel)}</span>` : "";
     // One independent fore-edge mark per theme; keep it removable without
     // changing story pagination or the theme heading.
     const themeIndexMark = Number.isInteger(page.themeOrder) && page.themeOrder >= 0 && page.themeOrder <= 9
       ? `<span class="theme-index-mark" style="top:${38 + (page.themeOrder - 1) * 14}mm" aria-hidden="true"></span>` : "";
-    return `<section class="book-page page-${page.pageNumber % 2 === 1 ? "odd" : "even"} kind-${page.kind}" data-page="${page.pageNumber}" data-kind="${page.kind}"><div class="trim-area">${content}${crossReferences}${themeHeading}${themeIndexMark}${pageNumber}${edition.mode !== "final"
+    const openerStyle = page.bodyTopMm && !page.photo
+      ? ` style="--opener-body-top:${page.bodyTopMm}mm;--opener-body-bottom:${page.bodyBottomMm}mm;${page.dividerTopMm ? "--story-divider-top:" + page.dividerTopMm + "mm" : ""}"` : "";
+    const bodyOnly = edition.paperLayout === PHOTO_FIRST_PAPER_LAYOUT
+      && (page.kind === "story-body" || page.kind === "contribution-body");
+    return `<section class="book-page page-${page.pageNumber % 2 === 1 ? "odd" : "even"} kind-${page.kind}${page.photoFirst ? " story-title-centered" : ""}${bodyOnly ? " body-only-inset" : ""}" data-page="${page.pageNumber}" data-kind="${page.kind}"${openerStyle}><div class="trim-area">${content}${crossReferences}${themeHeading}${themeIndexMark}${pageNumber}${edition.mode !== "final"
       ? `<span class="draft-mark">校正用・入稿不可</span>` : ""}</div></section>`;
   }).join("\n");
 
@@ -146,23 +151,34 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
     .title-block { position: absolute; inset: 0; text-align: center; }
     .title-block h1 { position: absolute; top: 43mm; left: 19mm; right: 19mm; font-size: 20pt; font-weight: 400; letter-spacing: .2em; line-height: 1.7; margin: 0; }
     .subtitle { position: absolute; top: 73mm; left: 19mm; right: 19mm; font-size: 11pt; line-height: 1.8; margin: 0; }
-    .subject { position: absolute; bottom: 25mm; left: 19mm; right: 19mm; font-size: 10pt; letter-spacing: .18em; margin: 0; }
-    .entry-block { position: absolute; top: 54mm; left: 0; width: 100%; text-align: center; }
-    .brand { font-size: 13pt; letter-spacing: .2em; }
-    .rule { width: 18mm; border-top: .35pt solid #81918a; margin: 13mm auto 20mm; }
-    .entry-block p { font-size: 11.5pt; letter-spacing: .1em; margin: 0 0 5mm; }
-    .qr { width: 20mm; height: 20mm; margin: 25mm auto 0; }
-    .qr svg { width: 100%; height: 100%; }
-    .qr-placeholder { display: grid; place-items: center; width: 20mm; height: 20mm; border: .4pt solid #b1bbb5; font-size: 6pt; color: #8b9890; }
-    .contents-block { position: absolute; inset: 0; padding: 29mm 20mm 20mm; }
+    .subject { position: absolute; top: 81%; left: 19mm; right: 19mm; transform: translateY(-50%); font-size: 12pt; letter-spacing: .18em; margin: 0; }
+    .brand-front-logo { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); display: block; width: 53mm; height: auto; }
+    .entry-block { position: absolute; top: 60mm; left: 18mm; right: 30mm; text-align: center; }
+    .entry-logo { display: block; width: 53mm; height: auto; margin: 0 auto; }
+    .entry-copy { font-size: 14pt; letter-spacing: .12em; line-height: 2; }
+    /* A Japanese full stop occupies a full character cell but leaves its right side empty. */
+    .entry-copy-ending { position: relative; left: .4em; }
+    .rule { width: 14mm; border-top: .35pt solid #81918a; margin: 12mm auto 17mm; }
+    .qr { width: 30mm; height: 30mm; margin: 7mm auto 0; }
+    .qr svg { display: block; width: 100%; height: 100%; }
+    .qr-placeholder { display: grid; place-items: center; width: 100%; height: 100%; border: .4pt solid #b1bbb5; font-size: 6.5pt; color: #6e8176; }
+    .entry-label { margin-top: 3mm; font: 9pt/1.5 sans-serif; letter-spacing: .12em; }
+    .reader-message { position: absolute; top: 46.5mm; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 40mm); font-size: 12pt; line-height: 1.9; text-align: left; white-space: pre-line; }
+    .reader-message p { margin: 0; }
+    .reader-message p + p { margin-top: 5mm; }
+    .reader-message p:last-child { margin-top: 8mm; }
+    .page-odd .entry-block { left: 30mm; right: 18mm; }
+    .contents-block { position: absolute; inset: 0 0 22mm; padding: 24mm 20mm 0; overflow: hidden; }
     .book-page.page-odd .contents-block { padding-left: 30mm; padding-right: 18mm; }
     .book-page.page-even .contents-block { padding-left: 18mm; padding-right: 30mm; }
-    .contents-block h2 { margin: 0; font-size: 15pt; font-weight: 400; letter-spacing: .25em; text-align: center; }
-    .contents-list { display: grid; grid-template-rows: repeat(11, 16mm); margin: 20mm 0 0; padding: 0; list-style: none; }
-    .contents-list li { display: grid; grid-template-columns: minmax(0, 1fr) 8mm; column-gap: 2mm; align-items: start; border-bottom: .3pt solid #d5ddd7; padding-top: 1.6mm; }
-    .contents-page { font: 10pt/1.7 sans-serif; color: #6e8176; }
-    .contents-question { min-width: 0; font-size: 11pt; line-height: 1.55; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-    .contents-page { text-align: right; }
+    .contents-block h2 { margin: 0; font-size: 15pt; line-height: 1.3; font-weight: 400; letter-spacing: .25em; text-align: center; }
+    .contents-heading-space { height: 19.5pt; }
+    .contents-list { margin: 11mm 0 0; padding: 0; list-style: none; }
+    .contents-theme { padding: 4mm 0 1.7mm; font-size: 11pt; font-weight: 600; line-height: 1.4; color: #4c6256; }
+    .contents-row { display: grid; grid-template-columns: minmax(0, 1fr) 9mm; column-gap: 3mm; align-items: start; border-bottom: .3pt solid #d5ddd7; padding: 1.45mm 0; }
+    .contents-row.themed { padding-left: 4mm; }
+    .contents-page { text-align: right; font: 10pt/1.55 sans-serif; color: #6e8176; }
+    .contents-question { min-width: 0; font-size: 11pt; line-height: 1.55; overflow-wrap: anywhere; }
     .story-heading { position: absolute; inset: 0; text-align: center; }
     .theme-heading { position: absolute; top: 13mm; font-size: 10pt; letter-spacing: .08em; color: #6e8176; }
     .book-page.page-odd .theme-heading { right: 20mm; }
@@ -184,10 +200,21 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
     .story-photo img, .half-photo img { width: 100%; flex: 1; min-height: 0; object-fit: contain; }
     figcaption { font-size: 8pt; line-height: 1.6; margin-top: 3mm; align-self: center; text-align: center; max-width: 100%; }
     .body-copy { position: absolute; top: 25mm; left: 20mm; right: 20mm; bottom: 24mm; overflow: hidden; font-size: 16pt; line-height: 1.65; overflow-wrap: anywhere; }
+    .book-page.body-only-inset .body-copy { top: 30mm; }
     .book-page.page-odd .body-copy { left: 30mm; right: 18mm; }
     .book-page.page-even .body-copy { left: 18mm; right: 30mm; }
-    .kind-story-opener .body-copy { top: 132mm; }
-    .body-copy p { white-space: pre-wrap; text-indent: 1em; margin: 0 0 5mm; }
+    .kind-story-opener .body-copy, .kind-contribution-opener .body-copy { top: var(--opener-body-top); bottom: var(--opener-body-bottom); }
+    .kind-story-opener[style] .story-heading h2, .kind-contribution-opener .story-heading h2 { top: 23mm; transform: none; }
+    .kind-story-opener[style] .story-divider, .kind-contribution-opener .story-divider { top: calc(var(--opener-body-top) - 5mm); }
+    .book-page.story-title-centered .story-heading h2 {
+      /* Center the full title between the theme band and the existing divider,
+         then lift its visual center by 5 mm. */
+      top: calc((22mm + var(--opener-body-top) - 5mm) / 2 - 5mm);
+      transform: translateY(-50%);
+    }
+    .body-copy p { white-space: pre-wrap; text-indent: 1em; margin: 0; }
+    .body-copy p + p { margin-top: 4mm; }
+    .body-copy p.continued { text-indent: 0; }
     .full-photo { position: absolute; left: 20mm; right: 20mm; top: 29mm; bottom: 28mm; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .book-page.page-odd .full-photo { left: 30mm; right: 18mm; }
     .book-page.page-even .full-photo { left: 18mm; right: 30mm; }
@@ -196,19 +223,33 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
     .book-page.page-odd .half-photo-stack { left: 30mm; width: 134mm; }
     .book-page.page-even .half-photo-stack { left: 18mm; width: 134mm; }
     .half-photo { width: 100%; height: 100mm; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .book-page.photo-first-opener .story-heading h2 { top: 33mm; transform: none; line-height: 1.6; text-align: center; }
+    .book-page.photo-first-opener .story-divider { top: var(--story-divider-top, 80mm); }
+    .kind-story-photos .body-copy { top: var(--opener-body-top); bottom: var(--opener-body-bottom); }
+    .paper-photos { position: absolute; left: 20mm; right: 12mm; display: flex; flex-direction: column; align-items: center; gap: 10mm; }
+    .page-even .paper-photos { left: 12mm; right: 20mm; }
+    .paper-photos.row { flex-direction: row; justify-content: center; align-items: flex-start; }
+    .paper-photos figure { flex: none; }
+    .paper-photos img { display: block; width: 100%; object-fit: contain; }
+    .paper-photos figcaption { margin: 2mm 0 0; color: #536259; line-height: 1.45; overflow-wrap: anywhere; }
+    .photo-running-title { position: absolute; top: 11mm; left: 20mm; right: 20mm; font-size: 9pt; color: #536259; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .page-odd .photo-running-title { text-align: right; }
     .contributor-divider { position: absolute; top: 105mm; left: 18mm; right: 18mm; text-align: center; font-size: 18pt; letter-spacing: .12em; }
     .contributor-title { position: absolute; top: 78mm; left: 22mm; right: 22mm; text-align: center; }
     .contributor-title span { font: 9pt sans-serif; color: #6e8176; letter-spacing: .12em; }
     .contributor-title h2 { margin: 14mm 0 5mm; font-size: 18pt; font-weight: 400; }
     .contributor-title p { font: 9pt sans-serif; color: #6e8176; }
-    .kind-contribution-opener .body-copy { top: 132mm; }
     .cross-references { position: absolute; bottom: 22mm; left: 20mm; right: 20mm; border-top: .35pt solid #b7c0ba; padding-top: 2mm; font: 8pt/1.5 sans-serif; color: #6e8176; }
     .book-page.page-odd .cross-references { left: 30mm; right: 18mm; }
     .book-page.page-even .cross-references { left: 18mm; right: 30mm; }
     .cross-references p { margin: 0; }
-    .kind-story-opener:has(.cross-references) .body-copy, .kind-contribution-opener:has(.cross-references) .body-copy { bottom: 34mm; }
-    .colophon { position: absolute; left: 22mm; right: 22mm; bottom: 40mm; font-size: 9pt; line-height: 2; }
-    .colophon h2 { font-size: 11pt; font-weight: 400; }
+    .colophon { position: absolute; left: 22mm; width: 68mm; bottom: 29mm; font-size: 9pt; line-height: 1.75; text-align: left; }
+    .page-odd .colophon { left: 30mm; }
+    .colophon h2 { font-size: 11pt; font-weight: 400; margin: 0 0 5mm; }
+    .colophon dl { display: grid; grid-template-columns: 13mm 1fr; column-gap: 4mm; margin: 0; font-size: 9.9pt; }
+    .colophon dd { margin: 0; }
+    .colophon-logo { border-top: .35pt solid #b7c0ba; margin-top: 5mm; padding-top: 4mm; }
+    .colophon-wordmark { display: block; width: 36mm; height: auto; margin-left: -3mm; }
     .page-number { position: absolute; bottom: 12mm; font: 11pt sans-serif; color: #83908a; }
     .book-page.page-odd .page-number { right: 18mm; }
     .book-page.page-even .page-number { left: 18mm; }
@@ -219,7 +260,12 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
     ${cmykCss}
   </style></head><body>${markup}<script>
     window.addEventListener('load', () => {
-      const overflows = [...document.querySelectorAll('.body-copy')].filter(el => el.scrollHeight > el.clientHeight + 2).map(el => el.closest('.book-page').dataset.page);
+      const overflows = [...document.querySelectorAll('.body-copy, .contents-block, .paper-photos')].filter(el => {
+        if (!el.matches('.paper-photos')) return el.scrollHeight > el.clientHeight + 2;
+        const trim = el.closest('.trim-area');
+        const after = trim.querySelector('.body-copy, .cross-references, .page-number');
+        return el.getBoundingClientRect().bottom > (after || trim).getBoundingClientRect()[after ? 'top' : 'bottom'] + 2;
+      }).map(el => el.closest('.book-page').dataset.page);
       document.body.dataset.overflowPages = overflows.join(',');
       document.body.dataset.imagesLoaded = [...document.images].every(image => image.complete && image.naturalWidth > 0) ? 'true' : 'false';
     });

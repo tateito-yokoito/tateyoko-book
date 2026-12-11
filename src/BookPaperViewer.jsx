@@ -34,7 +34,8 @@ function PageFrame({ html, scale, blank = false }) {
   </div>;
 }
 
-export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, onClose, onDownload, downloading, downloadError }) {
+export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, onClose, onDownload, downloading, downloadError,
+  layoutLabel, onCycleLayout, layoutSaving }) {
   const stageRef = useRef(null);
   const anchorRef = useRef(null);
   const touchRef = useRef(null);
@@ -47,6 +48,9 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   const spreadStart = n => n <= 1 ? 1 : Math.floor(n / 2) * 2;
   const first = desktop ? spreadStart(page) : page;
   const last = desktop && first > 1 ? Math.min(total, first + 1) : first;
+  const visibleOpener = desktop && pages[last - 1]?.kind === "story-opener" ? pages[last - 1] : null;
+  const storyId = visibleOpener?.storyId || pages[page - 1]?.storyId;
+  const currentLayout = storyId ? layoutLabel?.(storyId) : null;
   const count = desktop ? 2 : 1;
   const fit = Math.min(.98, (size.width - 32 - (count - 1) * GAP) / (PAGE_WIDTH * count), (size.height - 24) / PAGE_HEIGHT);
   const scale = Math.max(.2, fit * zoom);
@@ -62,8 +66,10 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   }, [open]);
 
   useEffect(() => {
-    if (!open || !initialStoryId) return;
-    setPage(pages.find(item => item.storyId === initialStoryId)?.pageNumber || 1);
+    if (!open) return;
+    anchorRef.current = null;
+    setPage(initialStoryId ? pages.find(item => item.storyId === initialStoryId)?.pageNumber || 1 : 1);
+    setZoom(1);
   }, [open, initialStoryId]);
 
   useEffect(() => {
@@ -100,9 +106,9 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   }, [open, desktop, total, zoom, onClose]);
 
   if (!open) return null;
-  return createPortal(<div className="fixed inset-0 z-[9998] flex flex-col bg-[#0f172a] text-white" role="dialog" aria-modal="true" aria-label="本の紙面を見る">
-    <header className="flex flex-wrap items-center gap-3 border-b border-white/10 px-4 py-3">
-      <button type="button" onClick={onClose} className="rounded-full border border-white/20 px-4 py-2 text-sm">閉じる</button>
+  return createPortal(<div className="fixed inset-0 z-[9998] flex flex-col book-user-light" role="dialog" aria-modal="true" aria-label="本の紙面を見る">
+    <header className="flex flex-wrap items-center gap-3 border-b border-[var(--book-line)] px-4 py-3">
+      <button type="button" onClick={onClose} className="rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">閉じる</button>
       <span className="flex-1 text-center text-sm" aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>
       <button type="button" onClick={() => setZoom(value => Math.max(1, value - .5))} aria-label="縮小" className="px-2">−</button>
       <button type="button" onClick={() => setZoom(value => Math.min(3, value + .5))} aria-label="拡大" className="px-2">＋</button>
@@ -119,9 +125,15 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
         <PageFrame html={viewerPages[first - 1]?.html || ""} scale={scale} />
         {desktop && first > 1 && last > first && <PageFrame html={viewerPages[last - 1]?.html || ""} scale={scale} />}
       </div>
-      <button type="button" onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full bg-slate-900/80 px-3 py-3 text-xl">‹</button>
-      <button type="button" onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full bg-slate-900/80 px-3 py-3 text-xl">›</button>
+      <button type="button" onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
+      <button type="button" onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
     </div>
-    {onDownload && <footer className="border-t border-white/10 p-3 text-center"><button type="button" onClick={onDownload} disabled={downloading} className="rounded-full bg-white/10 px-5 py-2 text-xs">{downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）"}</button>{downloadError && <p role="alert" className="mt-1 text-xs text-rose-200">{downloadError}</p>}</footer>}
+    {(onDownload || currentLayout || downloadError) && <footer className="border-t border-[var(--book-line)] p-3 text-center">
+      {currentLayout && <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
+        <button type="button" onClick={() => onCycleLayout?.(storyId)} disabled={layoutSaving}
+          className="rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-4 py-2 text-sm disabled:opacity-50">写真配置を切り替える</button>
+        <span className="text-xs" aria-live="polite">{currentLayout}</span>
+      </div>}
+      {onDownload && <button type="button" onClick={onDownload} disabled={downloading} className="rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] px-5 py-2 text-xs">{downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）"}</button>}{downloadError && <p role="alert" className="mt-1 text-xs text-[var(--book-error)]">{downloadError}</p>}</footer>}
   </div>, document.body);
 }

@@ -1,5 +1,6 @@
 import React, {useEffect,useState} from 'react';
 import {ArrowRight, ChevronRight, Compass, Ellipsis, EllipsisVertical, Share, SquarePlus} from 'lucide-react';
+import BookIntroPage from './BookIntroPage.jsx';
 import './home-install.css';
 
 function deviceGuide() {
@@ -20,20 +21,23 @@ const key = userId => `ty-home-install-v1:${userId}`;
 export function installWasShown(userId) {
   try {return localStorage.getItem(key(userId)) === 'done';} catch {return false;}
 }
-export default function HomeInstall({userId,onDone}) {
+export default function HomeInstall({userId, name, message, onDone, initialGuide}) {
   const [prompt,setPrompt]=useState(null);
-  const [guide,setGuide]=useState(deviceGuide);
+  const [guide,setGuide]=useState(() => initialGuide || deviceGuide());
   const standalone=window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   useEffect(()=>{
     const handler=e=>{e.preventDefault();setPrompt(e);};
     window.addEventListener('beforeinstallprompt',handler);
     return ()=>window.removeEventListener('beforeinstallprompt',handler);
   },[]);
-  const done=()=>{try{localStorage.setItem(key(userId),'done');}catch{/* Optional preference. */}onDone();};
-  return <section className="family-install" aria-labelledby="install-title">
-    <div className="install-intro"><Icon/><h2 id="install-title">次からは、<br/>このアイコンから。</h2></div>
-    {standalone ? <p>ホーム画面の「縦糸横糸」から、続きを語れます。</p> : <>
-      <p>スマホのホーム画面に置きましょう。</p>
+  const done=()=>{try{if(userId)localStorage.setItem(key(userId),'done');}catch{/* Optional preference. */}onDone();};
+  return <BookIntroPage name={name} message={message}>
+    <section className="family-install" aria-labelledby="install-title">
+    <div className="book-intro-panel install-intro">
+      <div className="install-heading"><Icon/><h2 id="install-title">次からは、<br/>このアイコンから。</h2></div>
+      <p>{standalone ? 'ホーム画面の「縦糸横糸」から、続きを語れます。' : 'スマホのホーム画面に置きましょう。'}</p>
+    </div>
+    {!standalone && <>
       <details className="install-help" open={/Line\//i.test(navigator.userAgent) || undefined}>
         <summary><ChevronRight size={18} aria-hidden="true"/>LINEで開いている方</summary>
         <p>先に、LINE内のメニューから{guide==='ios'?'Safari':guide==='android'?'Chrome':'ブラウザ'}で開いてください。</p>
@@ -67,12 +71,14 @@ export default function HomeInstall({userId,onDone}) {
         </Step>
       </ol>}
       {guide==='other' && <p>ブラウザのメニューから「ホーム画面に追加」または「インストール」を探してください。見つからない場合は、上でお使いの端末に合う案内を選んでください。</p>}
-      {prompt && <button onClick={async()=>{await prompt.prompt();setPrompt(null);}}>ホーム画面に追加する</button>}
+      {prompt && <button className="install-action install-action-primary" onClick={async()=>{await prompt.prompt();setPrompt(null);}}>ホーム画面に追加する</button>}
       <div className="install-after"><Icon small/><p>追加したら、このアイコンを<br/>一度押してみてください。</p></div>
       <details className="install-help"><summary><ChevronRight size={18} aria-hidden="true"/>開いたときにSMS確認が出たら</summary><p>同じ携帯電話番号で確認してください。</p></details>
       {guide==='android' && <details className="install-help"><summary><ChevronRight size={18} aria-hidden="true"/>アイコンが見つからないとき</summary><p>アプリ一覧に「縦糸横糸」があれば、長押ししてホーム画面へ移動してください。機種によって操作が異なります。</p></details>}
       <p className="install-note">図は操作場所の例です。表示名や位置は、端末によって異なります。</p>
     </>}
-    <button onClick={done}>{standalone?'準備できました':'案内を閉じる'}</button>
-  </section>;
+    <button className={`install-action${!prompt ? ' install-action-primary' : ''}`} onClick={done}>
+      {standalone?'準備できました':'案内を閉じる'}</button>
+    </section>
+  </BookIntroPage>;
 }

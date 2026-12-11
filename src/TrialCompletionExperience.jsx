@@ -44,7 +44,7 @@ export function StoryCard({ story, index, resolveMedia, onReplay, compact = fals
     {story.title && <p className="tc-question">{story.question}</p>}
     {story.text ? <><p className="tc-story-excerpt">{story.text.slice(0, compact ? 76 : 150)}{story.text.length > (compact ? 76 : 150) ? '…' : ''}</p>
       {story.text.length > (compact ? 76 : 150) && <details><summary>語りの全文を読む</summary><p className="tc-preserve">{story.text}</p></details>}</>
-      : <p>{story.state === 'missing_audio' ? '録音の保存を確認できません。保存状態を確認してから進んでください。' : '声は保存されています。文章はまだ準備中です。'}</p>}
+      : !story.photos.length && <p>{story.state === 'missing_audio' ? '録音の保存を確認できません。保存状態を確認してから進んでください。' : '声は保存されています。文章はまだ準備中です。'}</p>}
     {!!story.audio.length && (!audioUrls.length ? <button className="tc-text-button" onClick={openMedia} disabled={busy}><Play size={16} />{busy ? '音声を準備中…' : 'このときの声を聴く'}</button>
       : audioUrls.map((url, i) => <label className="tc-audio" key={url}>録音 {audioUrls.length > 1 ? `${i + 1} / ${audioUrls.length}` : ''}<audio controls preload="none" src={url} onPlay={onReplay} onError={() => { setAudioUrls([]); setError('音声を開けませんでした。もう一度お試しください。'); }} /></label>))}
     {!!story.photos.length && (photoUrls.length ? photoUrls.map((url, i) => <img key={url} className="tc-record-photo" src={url} alt={`この語りに添えた写真 ${i + 1}`} onError={() => { setPhotoUrls([]); setError('写真を開けませんでした。もう一度お試しください。'); }} />)

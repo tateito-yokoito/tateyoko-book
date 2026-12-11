@@ -1,19 +1,28 @@
+import BookLoading from './BookLoading.jsx';
+import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import SupporterContextFrame from './SupporterContextFrame.jsx';
 import {createFamilyApi, familyInvitationUrl, japaneseMobile, canProduce} from './lib/familyConnection.js';
 import {familyAuthFeedback} from './lib/familyAuthFeedback.js';
 import './family-connection-test.css';
+import BookChapterEnd from './BookChapterEnd.jsx';
+import {adjacentBookQuestions,bookChapter,nextInChapter} from './lib/bookChapter.js';
+import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import HomeInstall, {installWasShown} from './home/HomeInstall.jsx';
+import {FirstStoryGuide} from './home/BookIntroPage.jsx';
 import {familyJourney} from './home/familyHomeModel.js';
 import {familyApprovedHomeData} from './home/familyApprovedHomeData.js';
 import {configureSkyClient,subscribeDailySky,refreshDailySky} from './home/liveSkies.js';
 import {firstStoryGuideState, finishFirstStoryGuide, firstStoryDestination} from './home/firstStoryGuide.js';
 import VideoStoryFlow from './VideoStoryFlow.jsx';
+import {loadBookDeliveryPreference,rememberBookDeliveryReturn,takeBookDeliveryReturn} from './lib/familyDelivery.js';
+import {takeLineNotificationReturn} from './lib/lineAuth.js';
+import { familyInvitationEntry } from './FamilyInvitation.jsx';
 
 // TEST-only adapter. Do not mount App's legacy Person/Project bootstrap here.
-export default function FamilyConnectionTest({client, onOwnStory, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false}) {
-  const api = useMemo(() => createFamilyApi(client), [client]);
+export default function FamilyConnectionTest({client, onOwnStory, returnDestination, returnHref, familyAppEntry = false, supportRole, deliveryAllowed = false, selectedProjectId, renderBook, renderRecording, renderSharedStories, renderSubjectStories, renderSupporterPhoto, renderPrivacy, renderStarting, renderSubjectPhoto, renderTheme, renderDelivery, fixtureUpload = false, allowProduction = false}) {
+  const api = useMemo(() => createFamilyApi(client,{allowProduction}), [client,allowProduction]);
   const [session, setSession] = useState(undefined);
   const [list, setList] = useState([]), [workspace, setWorkspace] = useState(null);
   const [phone, setPhone] = useState(''), [code, setCode] = useState('');
@@ -24,6 +33,8 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
   const [scene,setScene]=useState(()=>new URLSearchParams(location.search).get('family_scene')==='book'?'book':'home'), [sky,setSky]=useState(null);
   const [install,setInstall]=useState(false), [intent,setIntent]=useState(false);
   const [deliveryReturn,setDeliveryReturn]=useState('settings');
+  const [bookDelivery,setBookDelivery]=useState(null);
+  const [deliveryAttempt,retryDelivery]=useState(0);
   const [guideActive,setGuideActive]=useState(false);
   const [,refreshGuide]=useState(0);
   const [seconds,setSeconds]=useState(0);
@@ -71,9 +82,10 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
   const reload = async selected => {
     const userId=identity.current;
     const items = await api.list();if(identity.current!==userId)return;setList(items);
-    const requested=selected || new URLSearchParams(location.search).get('family_project');
+    const requested=selectedProjectId || selected || new URLSearchParams(location.search).get('family_project')
+      || new URLSearchParams(location.search).get('book_participation');
     if (requested && items.some(i=>i.project_id===requested)) await open(requested);
-    else if(items.length === 1 && items[0].role === 'subject') await open(items[0].project_id);
+    else if(!selectedProjectId && items.length === 1 && items[0].role === 'subject') await open(items[0].project_id);
     else setWorkspace(null);
   };
   useEffect(() => {
@@ -124,7 +136,7 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
     await reload(project); setMessage('接続できました。同じ物語の続きを、このスマートフォンで語れます。');
   };
   const startRecording = async () => {
-    if (!question || (workspace.role === 'supporter' && !together)) return;
+    if (!question || (needsRecordingConsent && !together)) return;
     stream.current = await navigator.mediaDevices.getUserMedia({audio: true});
     const mime = ['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t => MediaRecorder.isTypeSupported(t));
     if (!mime) {stream.current.getTracks().forEach(t=>t.stop()); throw Error('録音に対応していません');}
@@ -146,17 +158,44 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
     refreshGuide(n=>n+1);setGuideActive(false);
     setScene(guided?'firstSaved':'home'); setMessage(guided?'':'語りを保存しました。');
   };
+  const [contentsStory,setContentsStory]=useState(null);
+  const [storyReturn,setStoryReturn]=useState('home');
+  const [contentsTab,setContentsTab]=useState('questions');
+  const openContentsStory=(id,origin='questions')=>{
+    const answer=workspace?.answers.find(row=>row.id===id);
+    if(!answer || !workspace.questions.some(q=>q.id===answer.question_id && q.available))return;
+    if(origin==='questions')setContentsTab('stories');
+    setContentsStory(id);setStoryReturn(origin);selectRecording(answer.question_id);
+  };
+  const returnFromContentsStory=()=>{setContentsStory(null);setScene(storyReturn);setStoryReturn('home');};
   const journey=workspace? familyJourney(workspace):null;
   const approvedHomeData=workspace?familyApprovedHomeData(workspace,journey):null;
-  const supportedHomeProjects=list.filter(item=>item.role==='supporter').map(item=>({
-    book_project_id:item.project_id,
-    subject_name:item.name,
-  }));
-  const openSupportedHomeProject=project=>run(async()=>{
-    await open(project.book_project_id);
-    setScene('home');
-  });
   const producer=canProduce(workspace);
+  const productionDelivery=allowProduction && familyAppEntry && deliveryAllowed;
+  const canOpenDelivery=Boolean(renderDelivery && (productionDelivery || (!allowProduction && workspace?.role==='subject')));
+  const deliveryUserId=session?.user?.id, deliveryProjectId=workspace?.project_id;
+  const scopedDelivery=bookDelivery?.userId===deliveryUserId && bookDelivery?.projectId===deliveryProjectId
+    ? bookDelivery : null;
+  useEffect(()=>{
+    if(!productionDelivery || !deliveryUserId || !deliveryProjectId)return;
+    let live=true;
+    setBookDelivery(null);
+    loadBookDeliveryPreference(client,deliveryUserId,deliveryProjectId)
+      .then(preference=>{if(live)setBookDelivery({userId:deliveryUserId,projectId:deliveryProjectId,preference});})
+      .catch(()=>{if(live)setBookDelivery({userId:deliveryUserId,projectId:deliveryProjectId,error:true});});
+    return ()=>{live=false;};
+  },[client,productionDelivery,deliveryUserId,deliveryProjectId,deliveryAttempt]);
+  useEffect(()=>{
+    if(!productionDelivery || !deliveryUserId || !deliveryProjectId)return;
+    const from=takeBookDeliveryReturn(sessionStorage,deliveryUserId,deliveryProjectId);
+    if(from && takeLineNotificationReturn(sessionStorage)){
+      setDeliveryReturn(from);
+      setInstall(false);
+      setScene('delivery');
+    }
+  },[productionDelivery,deliveryUserId,deliveryProjectId]);
+  const openDelivery=from=>{setDeliveryReturn(from);setScene('delivery');};
+  const needsRecordingConsent = workspace?.role === 'supporter' && !producer;
   const loadVideoStories=async()=>{
     if(!workspace?.project_id)return;
     const {data,error}=await client.from('video_stories').select('*')
@@ -176,20 +215,20 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
     setIntent(false);
     if(workspace.role==='supporter' && workspace.access?.paid && (!producer || workspace.production_mode!=='supporter')){setScene('delegation');return;}
     if(['purchase','startingConsent','mainConsent','inactive'].includes(journey.stage)){setScene(journey.stage);return;}
-    if(producer && workspace.theme_navigation && renderTheme){setScene('theme');return;}
-    if(!question){setScene('questions');return;}
-    if(renderRecording && workspace.role==='supporter'){
-      if(!window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？'))return;
-      setTogether(true);
+    if(producer && workspace.theme_navigation?.phase==='complete'){
+      const completed=journey.pool.filter(q=>q.available && bookChapter(q).order===Number(workspace.theme_navigation.order)).at(-1);
+      if(completed){setQuestion(completed.id);setScene('chapterEnd');return;}
     }
-    setScene('record');
+    if(producer && workspace.theme_navigation && renderTheme){setScene('theme');return;}
+    if (!journey.next || journey.next.answered) {
+      const last=journey.pool.filter(q=>q.available && (q.answered || q.skipped)).at(-1);
+      if(last){setQuestion(last.id);setScene('chapterEnd');}else setMessage('現在開ける問いがありません。');
+      return;
+    }
+    setContinuation(null);setQuestion(journey.next.id);setScene('record');
   };
   const selectRecording=(id,answerId=null)=>{
     if(!workspace?.questions.some(q=>q.id===id && q.available))return;
-    if(renderRecording && workspace.role==='supporter'){
-      if(!window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？'))return;
-      setTogether(true);
-    }
     setQuestion(id);setContinuation(answerId);setScene('record');
   };
   const homeAction=action=>{
@@ -197,58 +236,152 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
     else if(action==='book' && !workspace.access?.paid)setScene('purchase');
     else setScene(action);
   };
-  const withSupporterContext = content => workspace?.role==='supporter' && session && !inviteToken && !install
-    ? <SupporterContextFrame name={workspace.name} returnDisabled={scene==='record' || recording || busy || Boolean(blob)} onReturn={()=>{if(onOwnStory)onOwnStory();else{setWorkspace(null);setScene('home');}}}>{content}</SupporterContextFrame>
-    : content;
-  const home=Boolean(session && !inviteToken && workspace && scene==='home' && !install && !guideWelcome);
-  const recordingQuestion=workspace?.questions.find(q=>q.id===question && q.available);
-  const advanceRecording=async()=>{
-    const refreshed=await open(workspace.project_id);
-    if(!refreshed)return;
-    const next=familyJourney(refreshed);
-    if(['purchase','startingConsent','mainConsent','inactive'].includes(next.stage)){setScene(next.stage);return;}
-    if(canProduce(refreshed) && refreshed.theme_navigation && renderTheme){setScene('theme');return;}
-    const following=refreshed.questions.find(q=>q.available && !q.answered && !q.skipped && q.id!==question && q.group===recordingQuestion.group
-      && (!recordingQuestion.theme_code || q.theme_code===recordingQuestion.theme_code));
-    if(!following){setScene('home');return;}
-    setQuestion(following.id);setTogether(workspace.role==='supporter');setScene('record');
+  const showBookHeader = familyAppEntry && allowProduction && workspace?.project_id===selectedProjectId;
+  const leaveForFamilyApp = () => {
+    if(onOwnStory)onOwnStory();
+    else {setWorkspace(null);setScene('home');}
   };
-  if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording &&
-    (workspace.role==='subject' || together)) return withSupporterContext(renderRecording({
-      key:`${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,
-      question:recordingQuestion,continuation,
-      onSaved:async()=>{
+  const withSupporterContext = content => {
+    if (!session || inviteToken || install || !workspace) return content;
+    if (showBookHeader) return <SupporterContextFrame
+      name={workspace.name} role={workspace.role==='supporter' ? supportRole || 'helper' : undefined}
+      compactQuestion={scene==='record'} guardNavigation
+      returnDestination={scene==='home' ? '家族アプリ' : 'BOOKホーム'}
+      confirmBeforeReturn bookExitConfirmation
+      returnDisabled={busy}
+      onReturn={scene==='home' ? leaveForFamilyApp : () => {
+        setContinuation(null);
+        setContentsStory(null);
+        setStoryReturn('home');
+        returnToProductionHome();
+      }}>
+      {content}
+    </SupporterContextFrame>;
+    if (workspace.role!=='supporter') return content;
+    return <SupporterContextFrame returnDestination={returnDestination} name={workspace.name} role={supportRole}
+      compactQuestion={scene==='record'} returnDisabled={scene==='record' || recording || busy || Boolean(blob)}
+      onReturn={leaveForFamilyApp}>{content}</SupporterContextFrame>;
+  };
+  const home=Boolean(session && !inviteToken && workspace && scene==='home');
+  const familySupporterSettings = familyAppEntry && workspace
+    && scene === 'settings' && !install && !inviteToken;
+  const returnToProductionHome = () => {
+    setScene('home');
+    setGuideActive(false);
+    setPlayback(null);
+  };
+  const recordingQuestion=workspace?.questions.find(q=>q.id===question && q.available);
+  const bookNeighbors=recordingQuestion && adjacentBookQuestions(workspace.questions,recordingQuestion,{acrossChapters:true});
+  const openNeighbor=id=>{
+    if(!id || actionLock.current)return;
+    setQuestion(id);
+    setContinuation(null);
+    setContentsStory(null);
+    setTogether(false);
+  };
+  const advanceRecording=async(savedWorkspace)=>{
+    const actor=identity.current;
+    const refreshed=savedWorkspace || await api.workspace(workspace.project_id);
+    if(identity.current!==actor)return;
+    setWorkspace(refreshed);setContinuation(null);
+    const next=familyJourney(refreshed);
+    if(next.stage==='inactive'){setScene('inactive');return;}
+    const following=nextInChapter(next.pool,recordingQuestion);
+    if(!following){setScene('chapterEnd');return;}
+    setQuestion(following.id);setTogether(false);setScene('record');
+  };
+  const chapterLast=workspace?.questions.find(q=>q.id===question);
+  if(scene==='chapterEnd' && session && workspace && chapterLast) {
+    const destination=journey.pool.find(q=>q.available && !q.answered && !q.skipped && bookChapter(q).code!==bookChapter(chapterLast).code);
+    const hasBoundary=Boolean(workspace.theme_navigation || ['starting','mainConsent','purchase'].includes(journey.stage));
+    return withSupporterContext(<main className="app-container app-container--book-light"><BookChapterEnd client={client} current={chapterLast}
+      projectId={workspace.project_id} questions={workspace.questions}
+      canRequest={producer} error={message} onHome={returnToProductionHome}
+      onOpenExtra={producer ? async id=>{
+        const fresh=await api.workspace(workspace.project_id);
+        if(identity.current!==session.user.id || !fresh.questions.some(q=>q.id===id && q.available))throw Error('Question unavailable');
+        setWorkspace(fresh);setContinuation(null);setQuestion(id);setScene('record');
+      } : undefined}
+      onBack={()=>{setContinuation(null);setScene('record');}}
+      continueLabel={destination || hasBoundary ? '次へ進む' : '制作ホームへ'}
+      onContinue={()=>run(async()=>{
+        if(journey.stage==='purchase'){setScene('purchase');return;}
+        if(workspace.theme_navigation?.phase==='complete'){
+          const final=workspace.theme_navigation.order>=9;
+          await api.themeNavigate(workspace.project_id,workspace.theme_navigation,final?'finish':'next');
+          await open(workspace.project_id);setScene(final?'stories':'theme');return;
+        }
+        if(destination){setQuestion(destination.id);setScene('record');return;}
+        if(journey.stage==='starting' && producer){await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');return;}
+        if(journey.stage==='mainConsent' || workspace.theme_navigation){setScene(journey.stage==='mainConsent'?'mainConsent':'theme');return;}
+        returnToProductionHome();
+      })}/></main>);
+  }
+  if(session && !inviteToken && !install && scene==='record' && recordingQuestion && renderRecording) return withSupporterContext(renderRecording({
+      key:`${session.user.id}:${workspace.project_id}:${question}:${continuation || 'new'}`,client,api,workspace,userId:session.user.id,
+      question:recordingQuestion,continuation,reviewAnswerId:contentsStory,
+      savedFinishLabel:storyReturn==='questions' ? bookContentsReturnLabels[contentsTab] : undefined,
+      voiceSaveLabel:storyReturn==='home' ? '保存・次へ' : '保存・戻る',
+      onRefresh:async()=>{const actor=identity.current;const fresh=await api.workspace(workspace.project_id);if(identity.current===actor)setWorkspace(fresh);},
+      confirmVoiceStart:needsRecordingConsent
+        ? () => window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？') : undefined,
+      onSaved:async(_answerId,{advance})=>{
         const userId=identity.current;
         const refreshed=await api.workspace(workspace.project_id);
         if(identity.current!==userId)return;
         setWorkspace(refreshed);
         if(workspace.role==='subject')finishFirstStoryGuide(session.user.id,workspace.person_id);
         setGuideActive(false);refreshGuide(n=>n+1);
-        if(canProduce(refreshed) && refreshed.theme_navigation && renderTheme){setScene('theme');return true;}
+        setContinuation(null);
+        if(advance){
+          if(storyReturn==='home') await advanceRecording(refreshed);
+          else returnFromContentsStory();
+          return true;
+        }
       },
-      onBack:()=>run(async()=>{await open(workspace.project_id);setScene('home');}),
+      onBack:()=>run(async()=>{
+        if(storyReturn!=='home'){returnFromContentsStory();return;}
+        await open(workspace.project_id);setScene('home');
+      }),
+      questionNavigation:storyReturn==='home' && !continuation ? {
+        disabled:busy,
+        onPrevious:bookNeighbors.previous && (()=>openNeighbor(bookNeighbors.previous.id)),
+        onNext:bookNeighbors.next && (()=>openNeighbor(bookNeighbors.next.id)),
+      } : null,
       onStories:()=>run(async()=>{await open(workspace.project_id);setScene('stories');}),
-      onNext:()=>run(advanceRecording),
-      onSkip:async()=>{await api.skipQuestion(workspace.project_id,question);await advanceRecording();},
+      onNext:storyReturn!=='home' ? returnFromContentsStory : advanceRecording,
     }));
   if(session && !inviteToken && !install && producer && ['theme','mainConsent'].includes(scene) && renderTheme) return withSupporterContext(renderTheme({workspace,api,
-    notificationLabel:'TESTでは通知を送りません',
-    onDeliverySettings:async fresh=>{if(identity.current!==session.user.id)return;setWorkspace(fresh);setDeliveryReturn('theme');setScene(fresh.role==='subject'?'delivery':'settings');},
+    notificationLabel:productionDelivery ? undefined : allowProduction ? '' : 'TESTでは通知を送りません',
+    deliveryPreference:scopedDelivery?.preference,deliveryEmailAvailable:Boolean(session.user.email),
+    deliveryStatus:productionDelivery && !scopedDelivery ? 'loading' : scopedDelivery?.error ? 'error' : undefined,
+    onDeliverySettings:canOpenDelivery ? fresh=>{
+      if(identity.current!==session.user.id)return;
+      setWorkspace(fresh);openDelivery('theme');
+    } : undefined,
     onNavigate:async(fresh,destination)=>{
       if(identity.current!==session.user.id)return;
       setWorkspace(fresh);setContinuation(null);
       const next=familyJourney(fresh).next;
       if(destination==='question' && next){
-        if(fresh.role==='supporter' && !window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？')){setScene('home');return;}
-        setTogether(fresh.role==='supporter');setQuestion(next.id);setScene('record');
+        setTogether(false);setQuestion(next.id);setScene('record');
       }
       else setScene(destination==='question'?'stories':destination);
     },
   }));
-  if(session && !inviteToken && !install && workspace?.role==='subject' && scene==='delivery' && renderDelivery) return renderDelivery({workspace,client,session,
-    onBack:async()=>{const fresh=await open(workspace.project_id);if(fresh)setScene(deliveryReturn);},
+  if(session && workspace && !inviteToken && !install && canOpenDelivery && scene==='delivery') return renderDelivery({
+    workspace,client,session,production:productionDelivery,delivery:scopedDelivery,
+    onRetry:()=>retryDelivery(n=>n+1),
+    onPreferenceSaved:preference=>setBookDelivery({userId:deliveryUserId,projectId:deliveryProjectId,preference}),
+    onBeforeLineOauth:()=>rememberBookDeliveryReturn(sessionStorage,deliveryUserId,deliveryProjectId,deliveryReturn),
+    onBack:()=>{setScene(deliveryReturn);},
   });
-  if(session && producer && scene==='book' && renderBook) return withSupporterContext(renderBook({workspace,session,onBack:()=>setScene('home')}));
+  if(session && workspace && scene==='questions') return withSupporterContext(<BookContents initialTab={contentsTab} client={client} projectId={workspace.project_id} questions={workspace.questions} visibleAnswers={workspace.answers}
+          canPrepare={producer} onRefresh={async()=>{const fresh=await api.workspace(workspace.project_id);setWorkspace(fresh);}}
+          onAnswer={producer || needsRecordingConsent ? q=>{setStoryReturn('questions');setContentsTab('questions');selectRecording(q.id);}:null}
+          onStory={producer ? a=>openContentsStory(a.id):null} onPhoto={producer?()=>setScene('photo'):undefined} onVideo={producer?openVideo:undefined}
+          onBack={()=>setScene('home')}/>);
+  if(session && producer && scene==='book' && renderBook) return withSupporterContext(renderBook({workspace,session,onOpenStories:id=>openContentsStory(id,'book'),onBack:()=>setScene('home')}));
   if(session && producer && workspace && !inviteToken && !install && scene==='video') return withSupporterContext(
     <VideoStoryFlow open user={session.user}
       foundation={{project:{id:workspace.project_id,subject_person_id:workspace.person_id},person:{id:workspace.person_id}}}
@@ -260,8 +393,8 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
       stories={videoStories} supabaseClient={client}
       onReload={loadVideoStories} onClose={()=>setScene('home')}/>);
   if(session && !inviteToken && !install && workspace?.role==='supporter' && !producer && scene==='stories' && renderSharedStories) return withSupporterContext(renderSharedStories({workspace,api,onBack:()=>setScene('home')}));
-  if(session && !inviteToken && !install && producer && scene==='stories' && renderSubjectStories) return withSupporterContext(renderSubjectStories({workspace,api,client,session,
-    onBack:()=>run(async()=>{await open(workspace.project_id);setScene('home');}),onNext:goQuestion,
+  if(session && !inviteToken && !install && producer && scene==='stories' && renderSubjectStories) return withSupporterContext(renderSubjectStories({workspace,api,client,session,initialAnswerId:contentsStory,
+    onBack:()=>run(async()=>{await open(workspace.project_id);setScene(storyReturn);setContentsStory(null);setStoryReturn('home');}),onNext:goQuestion,
     onSaved:async()=>{const next=await api.workspace(workspace.project_id);if(identity.current===session.user.id)setWorkspace(next);},
   }));
   if(session && !inviteToken && !install && workspace?.role==='supporter' && !producer && scene==='photo' && renderSupporterPhoto) return withSupporterContext(renderSupporterPhoto({workspace,api,onBack:()=>run(async()=>{setScene('home');await open(workspace.project_id);})}));
@@ -269,51 +402,60 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
   if(session && !inviteToken && !install && producer && scene==='startingConsent' && renderStarting) return withSupporterContext(renderStarting({workspace,api,onReady:async(next,questionId)=>{
     if(identity.current!==session.user.id)return;
     setWorkspace(next);setQuestion(questionId);setContinuation(null);
-    if(next.role==='supporter' && !window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？')){setScene('home');return;}
-    setTogether(next.role==='supporter');setScene('record');
+    setTogether(false);setScene('record');
   }}));
   if(session && !inviteToken && !install && producer && scene==='photo' && renderSubjectPhoto) return withSupporterContext(renderSubjectPhoto({workspace,api,client,
     onSaved:async()=>{const next=await api.workspace(workspace.project_id);if(identity.current===session.user.id)setWorkspace(next);},
     onBack:()=>run(async()=>{await open(workspace.project_id);setScene('home');}),
     onStories:()=>run(async()=>{await open(workspace.project_id);setScene('stories');}),
   }));
-  if (session === undefined) return <main className="family-test"><p>準備しています…</p></main>;
+  if (install && session && workspace) return <HomeInstall userId={session.user.id} name={workspace.name}
+    message={message} onDone={()=>{setInstall(false);setScene('home');}}/>;
+  if (guideWelcome) return withSupporterContext(<FirstStoryGuide name={workspace.name} message={message}
+    busy={busy} onStart={()=>startGuidedQuestion(workspace)} onHome={()=>{
+      finishFirstStoryGuide(session.user.id,workspace.person_id,'dismissed');
+      refreshGuide(n=>n+1);
+    }}/>);
+  if (session === undefined) return <BookLoading/>;
   const sharedAccountHome=Boolean(session && !inviteToken && !install && !workspace && scene==='home' && onOwnStory);
-  if(sharedAccountHome && (busy || loadedFor.current!==session.user.id)) return <main className="family-test"><p role="status">物語を読み込んでいます…</p></main>;
-  if(sharedAccountHome) return <>{message && <p role="alert" className="family-test">{message}</p>}<ApprovedHome
-    questionSet={[]}
-    supportedProjects={supportedHomeProjects}
-    ownStoryEntry={{
-      onTryFree:()=>location.assign('/?app=1&entry=trial'),
-      onStart:()=>location.assign('/?app=1&entry=purchase'),
-      onAddSupportedStory:()=>setScene('switch'),
-    }}
-    onOpenSupportedProject={openSupportedHomeProject}
-  /></>;
+  if(sharedAccountHome && (busy || loadedFor.current!==session.user.id)) return <BookLoading/>;
+  if(sharedAccountHome) return <main className="fp-section">
+    <h1>家族アプリ</h1><a className="fp-primary" href="/app">家族アプリを開く</a>
+  </main>;
+  if (familySupporterSettings) return withSupporterContext(<main className="book-delivery-page book-production-settings">
+    <button type="button" className="book-delivery-back" onClick={returnToProductionHome}>‹ 戻る</button>
+    <h1>設定</h1>
+    <div className="book-production-settings-list">
+      {canOpenDelivery && <button type="button" onClick={()=>openDelivery('settings')}>質問の配信設定 <span aria-hidden="true">›</span></button>}
+      <BookParticipantEntry client={client} projectId={workspace.project_id}/>
+      {workspace.role==='subject' && renderPrivacy && <button type="button" onClick={()=>setScene('privacy')}>語りごとの非公開設定 <span aria-hidden="true">›</span></button>}
+      <button type="button" onClick={()=>setInstall(true)}>ホーム画面への追加方法 <span aria-hidden="true">›</span></button>
+      <button type="button" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button>
+    </div>
+    {message && <p role="status">{message}</p>}
+  </main>);
   return withSupporterContext(<main className={`family-test${home?' family-home':''}`}>
+    {familySupporterSettings && <button type="button" className="entry-back family-settings-back"
+      disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>← 戻る</button>}
     {!home && <h1>{workspace ? `${workspace.name}さんの物語` : '縦糸横糸'}</h1>}
     <p role="status" aria-live="polite">{message}</p>
-    {session && workspace && !inviteToken && !home && !install && !guideWelcome && scene!=='firstSaved' && <button className="secondary" disabled={recording || busy || Boolean(blob)} onClick={()=>{setScene('home');setGuideActive(false);setPlayback(null);}}>ホームへ</button>}
-    {install && session && workspace && <HomeInstall userId={session.user.id} onDone={()=>{setInstall(false);setScene('home');}}/>}
-    {guideWelcome && <section className="first-story-guide" aria-labelledby="first-story-title">
-      <h2 id="first-story-title">まずは、ひとつ<br/>話してみましょう。</h2>
-      <p>質問を見て、思い浮かんだことを話すだけ。<br/>うまくまとめなくても大丈夫です。</p>
-      <button disabled={busy} onClick={()=>startGuidedQuestion(workspace)}>最初の問いを見る</button>
-      <button className="entry-back" disabled={busy} onClick={()=>{finishFirstStoryGuide(session.user.id,workspace.person_id,'dismissed');refreshGuide(n=>n+1);}}>今はホームへ</button>
-    </section>}
+    {session && workspace && !inviteToken && !home && scene!=='firstSaved' && !familySupporterSettings && <button className="secondary" disabled={recording || busy || Boolean(blob)} onClick={returnToProductionHome}>ホームへ</button>}
     {session && workspace?.role==='subject' && scene==='firstSaved' && <section className="first-story-guide" aria-labelledby="first-saved-title">
       <h2 id="first-saved-title">語りが残りました。</h2>
       <p>次からは、ホームの「次の問いへ」から<br/>続けられます。</p>
       <button onClick={()=>setScene('home')}>ホームへ</button>
     </section>}
     {home && <ApprovedHome {...approvedHomeData}
-      supportedProjects={workspace.role==='subject'?supportedHomeProjects:[]}
+      invitationCards={workspace.role === 'supporter' && workspace.can_invite && <section className="ah-group">
+        <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'self' })}>本人を招待</a>
+        <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'collaborator' })}>共同制作に招待</a>
+      </section>}
+      returnToFamilyHref={workspace.role==='subject' ? returnHref || '/app' : undefined}
       supportedActions={workspace.role==='supporter'?{record:producer,photo:producer,video:producer,questionList:true,stories:true,book:producer}:null}
-      onOpenSupportedProject={openSupportedHomeProject}
       onStartTalking={goQuestion}
       onStartPhotoStory={()=>setScene('photo')}
       onStartVideoStory={openVideo}
-      onOpenQuestionLibrary={()=>setScene('questions')}
+      onOpenQuestionLibrary={()=>{setContentsTab('questions');setScene('questions');}}
       onOpenStoryPages={()=>setScene('stories')}
       onOpenBookBuilder={()=>setScene(workspace.access?.paid?'book':'purchase')}
       onOpenSettings={()=>setScene('settings')}
@@ -363,30 +505,31 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
       <button className="secondary" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>同じ携帯番号でSMS確認をする</button>
     </section>}
     {session && !inviteToken && !install && <>
-      {(!workspace || scene==='switch' || scene==='settings') && <>
+      {!familyAppEntry && (!workspace || scene==='switch' || scene==='settings') && <>
       <nav aria-label="物語を切り替える">
-        {onOwnStory && <button className="secondary" onClick={onOwnStory}>わたしの物語</button>}
+        {onOwnStory && !familySupporterSettings && <button className="secondary" onClick={onOwnStory}>わたしの物語</button>}
         {list.map(item=><button key={item.project_id} className="secondary" disabled={busy || recording} onClick={()=>run(async()=>{await open(item.project_id);setScene('home');})}>{item.role==='supporter'?'支えている物語：':''}{item.name}</button>)}
       </nav>
       {onOwnStory && <details><summary>ご家族の物語を始める</summary>
         <label>語る方のお名前<input value={subjectName} maxLength={80} onChange={e=>setSubjectName(e.target.value)}/></label>
         <p>制作サポーターとして、すべての語り・音声・写真を見て、編集・家族への共有設定・本の仕上げをお手伝いします。ご本人のスマホは必須ではありません。</p>
-        <label className="check"><input type="checkbox" checked={createConsent} onChange={e=>setCreateConsent(e.target.checked)}/>記録と制作をおまかせで進めることを、ご本人に確認しました</label>
+        <label className="check"><input type="checkbox" checked={createConsent} onChange={e=>setCreateConsent(e.target.checked)}/>録音を含む記録とBOOK制作をおまかせで進めることを、ご本人に確認しました</label>
         <button disabled={busy || !createConsent || !subjectName.trim()} onClick={()=>run(async()=>{
           const p=await api.create(subjectName.trim(),true,creationKey.current);
           await api.confirmProduction(p,session.user.id,true);await reload(p);creationKey.current=crypto.randomUUID();setScene('home');
         })}>一緒に始める</button>
       </details>}
       </>}
-      {!workspace && <p>{busy?'物語を開いています…':'接続済みの物語がありません。ご家族から届いた接続リンクを開いてください。'}</p>}
+      {!workspace && <p>{busy?'物語を開いています…':'接続済みの物語がありません。ご家族から届いた接続リンクを開いてください。'}
+        {familyAppEntry && !busy && <a href={returnHref || "/app"}>家族アプリへ</a>}</p>}
       {workspace && <>
         {scene==='delegation' && <section><h2>サポーターにおまかせする</h2>
           <p>{workspace.name}さんのすべての語り・音声・写真を確認し、文章編集、共有設定、本への収録、仕上げ・注文をお手伝いします。一般の家族への共有とは別の制作アクセスです。</p>
           <p>ご本人のスマホなしでも進められます。あとから同じ物語にご本人のスマホをつなげられます。</p>
-          <label className="check"><input type="checkbox" checked={intent} onChange={e=>setIntent(e.target.checked)}/>この範囲の制作をおまかせで進めることを、ご本人に確認しました</label>
+          <label className="check"><input type="checkbox" checked={intent} onChange={e=>setIntent(e.target.checked)}/>録音を含むこの範囲の制作をおまかせで進めることを、ご本人に確認しました</label>
           <button disabled={busy || !intent} onClick={()=>run(async()=>{await api.confirmProduction(workspace.project_id,session.user.id,true);await open(workspace.project_id);setScene('home');})}>確認して進める</button>
         </section>}
-        {scene==='questions' && <section><h2>問いを選ぶ</h2>{journey.pool.map(q=><button key={q.id} className="secondary" disabled={!q.available} onClick={()=>selectRecording(q.id)}>{q.text}</button>)}</section>}
+
         {scene==='inactive' && <section><h2>ご利用状況</h2><p>現在、新しい語りの保存は停止しています。設定からご利用状況を確認してください。</p><button onClick={()=>setScene('settings')}>設定へ</button></section>}
         {scene==='purchase' && <section><h2>物語の続きを残す</h2><p>無料で残した語りも、そのまま一冊へ。</p><p>49,800円（税込）</p><p className="family-note">制作期間はご本人が「はじまりの章」を始めてから1年間です。</p>
           {workspace.role==='supporter' ? <button disabled={busy} onClick={()=>run(async()=>{const {data,error}=await client.functions.invoke('create-checkout-session',{body:{orderType:'self',projectId:workspace.project_id,returnContext:'family',expectedPolicyVersion:'2.0',expectedAmount:49800}});if(error || data?.success===false)throw error||Error('checkout');if(data?.checkoutUrl){const url=new URL(data.checkoutUrl);if(url.protocol!=='https:' || url.hostname!=='checkout.stripe.com')throw Error('checkout');location.assign(url.href);}else{await open(workspace.project_id);setScene('home');}})}>TESTの購入画面へ</button> : <p>ご家族の画面から、この物語の続きを購入できます。</p>}
@@ -406,10 +549,10 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
         <details><summary>ほかの問いを選ぶ</summary>
         <label>問い<select value={question} disabled={recording || Boolean(blob)} onChange={e=>setQuestion(e.target.value)}>{workspace.questions.map(q=><option key={q.id} value={q.id} disabled={!q.available}>{q.text}{!q.available?'（続きの利用開始後）':''}</option>)}</select></label>
         </details>
-        {workspace.role==='supporter' && <label className="check"><input type="checkbox" checked={together} onChange={e=>setTogether(e.target.checked)} disabled={recording}/>ご本人と一緒にいて、録音の同意を確認しました</label>}
+        {needsRecordingConsent && <label className="check"><input type="checkbox" checked={together} onChange={e=>setTogether(e.target.checked)} disabled={recording}/>ご本人と一緒にいて、録音の同意を確認しました</label>}
         {guideActive && guidePending && !recording && !blob && <p className="first-record-help">マイクを押してから、お話しください。</p>}
-        {recording ? <><p role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</p><button onClick={()=>recorder.current?.stop()}>録音を終える</button></> : <button disabled={busy || !question || Boolean(blob) || (workspace.role==='supporter' && !together)} onClick={()=>run(startRecording)}>マイクを押して話す</button>}
-        {fixtureUpload && <label className="file">検証用音声を選ぶ（録音の代用）<input type="file" accept="audio/mp4,audio/webm,audio/aac,.m4a" disabled={busy || recording || !question || (workspace.role==='supporter' && !together)} onChange={e=>{
+        {recording ? <><p role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</p><button onClick={()=>recorder.current?.stop()}>録音を終える</button></> : <button disabled={busy || !question || Boolean(blob) || (needsRecordingConsent && !together)} onClick={()=>run(startRecording)}>マイクを押して話す</button>}
+        {fixtureUpload && <label className="file">検証用音声を選ぶ（録音の代用）<input type="file" accept="audio/mp4,audio/webm,audio/aac,.m4a" disabled={busy || recording || !question || (needsRecordingConsent && !together)} onChange={e=>{
           const file=e.target.files[0];e.target.value='';
           if(file){setBlob(file);uploaded.current=null;setMessage('検証用音声を選びました。保存ボタンを押すまでは送信されません。');}
         }}/></label>}
@@ -441,7 +584,7 @@ export default function FamilyConnectionTest({client, onOwnStory, renderBook, re
           <button className="secondary" onClick={()=>run(()=>navigator.clipboard.writeText(location.origin+'/?app=1&family=1'))}>入口のリンクをコピー</button>
         </>}</section>}
         {scene==='family' && workspace.role==='subject' && <section><h2>家族とのつながり</h2><label className="check"><input type="checkbox" checked={workspace.progress_enabled} onChange={e=>run(async()=>{await api.progress(workspace.project_id,e.target.checked);await open(workspace.project_id);})}/>見守り中の支援者に件数と最後に保存した日を伝える</label><p>制作を任せたサポーターは、この設定にかかわらず制作中の語り・素材を確認できます。一般の家族への内容共有は別に設定します。</p></section>}
-        {scene==='settings' && <section><h2>設定</h2>{workspace.role==='subject' && renderPrivacy && <button className="secondary" onClick={()=>setScene('privacy')}>語りごとの非公開設定</button>}{workspace.role==='subject' && renderDelivery && <button className="secondary" onClick={()=>{setDeliveryReturn('settings');setScene('delivery');}}>問いの届け方</button>}<button className="secondary" onClick={()=>setInstall(true)}>ホーム画面への追加方法</button><button className="secondary" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button></section>}
+        {scene==='settings' && <section><h2>設定</h2><BookParticipantEntry client={client} projectId={workspace.project_id}/>{workspace.role==='subject' && renderPrivacy && <button className="secondary" onClick={()=>setScene('privacy')}>語りごとの非公開設定</button>}{workspace.role==='subject' && renderDelivery && <button className="secondary" onClick={()=>{setDeliveryReturn('settings');setScene('delivery');}}>問いの届け方</button>}<button className="secondary" onClick={()=>setInstall(true)}>ホーム画面への追加方法</button><button className="secondary" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button></section>}
         {home && producer && journey.stage==='starting' && journey.starting.filter(q=>q.group!=='starting_motivation' && q.answered).length>=3 && <button disabled={busy} onClick={()=>run(async()=>{await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');})}>はじまりの章を終える</button>}
       </>}
     </>}

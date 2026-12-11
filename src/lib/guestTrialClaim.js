@@ -1,19 +1,19 @@
-import { readGuestTrialSession } from './guestTrialApi.js';
+import { guestTrialSelfStorageKey, readGuestTrialSession } from './guestTrialApi.js';
 import { clearPendingGuestHandoff, pendingGuestHandoff } from './commercePurchaseHandoff.js';
 
 export const GUEST_TRIAL_CLAIM_PARAM = 'guest_trial_claim';
-const storageKey = 'tateyoko:guest-trial:self:v1';
 const pendingKey = 'tateyoko:guest-trial:purchase-pending:v1';
 
 export function guestTrialClaimRequested(search = window.location.search) {
   return new URLSearchParams(search).get(GUEST_TRIAL_CLAIM_PARAM) === '1';
 }
 
-export function guestTrialPurchaseUrl(location = window.location) {
+export function guestTrialPurchaseUrl(location = window.location, personId = null) {
   const url = new URL('/', location.origin);
   url.searchParams.set('app', '1');
   url.searchParams.set('entry', 'purchase');
   url.searchParams.set(GUEST_TRIAL_CLAIM_PARAM, '1');
+  if (personId) url.searchParams.set('trial_person', personId);
   return url.toString();
 }
 
@@ -39,8 +39,8 @@ async function functionErrorMessage(error) {
 }
 
 export async function bindGuestTrialToPurchase(client, projectId, storage = window.localStorage) {
-  const saved = readGuestTrialSession(storage, storageKey);
   const handoffToken = pendingGuestHandoff(storage);
+  const saved = handoffToken ? null : readGuestTrialSession(storage, guestTrialSelfStorageKey());
   if (!saved?.token && !handoffToken) throw new Error('無料3問の記録が見つかりません。再開URLから開いてください。');
   const { data, error } = await client.functions.invoke('claim-guest-trial', {
     body: { action: 'bind', sessionToken: saved?.token, handoffToken, projectId },
@@ -53,8 +53,8 @@ export async function bindGuestTrialToPurchase(client, projectId, storage = wind
 }
 
 export async function claimGuestTrialForProject(client, projectId, storage = window.localStorage) {
-  const saved = readGuestTrialSession(storage, storageKey);
   const handoffToken = pendingGuestHandoff(storage);
+  const saved = handoffToken ? null : readGuestTrialSession(storage, guestTrialSelfStorageKey());
   if (!saved?.token && !handoffToken) throw new Error('無料3問の記録が見つかりません。再開URLから開いてください。');
   const { data, error } = await client.functions.invoke('claim-guest-trial', {
     body: { sessionToken: saved?.token, handoffToken, projectId },

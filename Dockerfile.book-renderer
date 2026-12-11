@@ -5,9 +5,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+COPY public/site/hp-renewal/tateito-yokoito-wordmark.png ./public/site/hp-renewal/
 COPY package.json ./
 COPY scripts/book_pdf_server.mjs scripts/render_book_pdf.mjs scripts/book_qr_svg.py scripts/preflight_book_pdf.py ./scripts/
-COPY src/lib/bookEdition.js src/lib/bookPagination.js src/lib/bookPrintHtml.js src/lib/bookPhotoLayout.js ./src/lib/
+COPY src/lib/bookEdition.js src/lib/bookPagination.js src/lib/bookPrintHtml.js src/lib/bookPhotoLayout.js src/lib/bookEditionLegacy.js src/lib/bookPrintHtmlLegacy.js ./src/lib/
 
 # Exercise the QR import path during image builds, including ReportLab's
 # separately packaged renderPM dependency.

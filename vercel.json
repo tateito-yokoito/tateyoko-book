@@ -6,7 +6,7 @@
       "main": false
     }
   },
-  "buildCommand": "VITE_LINE_AUTH_ENABLED=true npm run build",
+  "buildCommand": "VITE_LINE_AUTH_ENABLED=true VITE_FAMILY_PLACE_ENABLED=true npm run build",
   "outputDirectory": "dist",
   "headers": [
     {
@@ -20,6 +20,18 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/app",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/demo",
+      "destination": "/index.html"
+    },
     {
       "source": "/g/:compactToken",
       "destination": "/gift-three-questions.html"

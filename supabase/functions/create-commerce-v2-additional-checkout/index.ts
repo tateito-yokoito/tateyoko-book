@@ -21,15 +21,21 @@ function json(value: Record<string, unknown>, status = 200) {
     status, headers: { ...cors, "Content-Type": "application/json" },
   });
 }
-function returnUrl(state: "success" | "cancelled", projectId?: string, supported = false) {
+function returnUrl(state: "success" | "cancelled", projectId: string, supported = false, familyId?: string) {
   const url = new URL(Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/");
   url.search = "";
-  url.searchParams.set("app", "1");
-  url.searchParams.set("entry", "purchase");
-  url.searchParams.set("purchase_for", "self");
-  url.searchParams.set("checkout_context", "book_builder");
+  if (familyId) {
+    url.pathname = "/app";
+    url.searchParams.set("family_group", familyId);
+    url.searchParams.set("reprint_project", projectId);
+  } else {
+    url.searchParams.set("app", "1");
+    url.searchParams.set("entry", "purchase");
+    url.searchParams.set("purchase_for", "self");
+    url.searchParams.set("checkout_context", "book_builder");
+    if (supported) url.searchParams.set("support_project", projectId);
+  }
   url.searchParams.set("checkout", state);
-  if (projectId && supported) url.searchParams.set("support_project", projectId);
   if (state === "success") url.searchParams.set("session_id", "{CHECKOUT_SESSION_ID}");
   return url.toString().replace(/%7BCHECKOUT_SESSION_ID%7D/g, "{CHECKOUT_SESSION_ID}");
 }
@@ -40,13 +46,17 @@ serve(async (request) => {
   if (request.method !== "POST") return json({ success: false, error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SERVICE_ROLE_KEY");
-  const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-  if (!url || !key || !stripeKey) return json({ success: false, error: "決済の準備が完了していません" }, 503);
+  const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") || "";
+  if (!url || !key) return json({ success: false, error: "制作の準備が完了していません" }, 503);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return json({ success: false, error: "操作が正しくありません" }, 400);
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   try {
-    requireCommerceV2CheckoutEnabled();
-    requireStripeEnvironment(stripeKey);
-    requireCheckoutEnabled();
+    if (body.action !== "completion_without_payment") {
+      requireCommerceV2CheckoutEnabled();
+      requireStripeEnvironment(stripeKey);
+      requireCheckoutEnabled();
+    }
     const { error } = await admin.rpc("require_commerce_mode", { input_mode: commerceMode() });
     if (error) throw error;
   } catch {
@@ -58,8 +68,22 @@ serve(async (request) => {
   if (authError || !auth.user) return json({ success: false, error: "ログインが必要です" }, 401);
 
   try {
-    const body = await request.json();
     const projectId = String(body.projectId || "");
+    if (body.action === "completion_without_payment") {
+      const requestKey = String(body.requestKey || "");
+      if (!uuid.test(projectId) || !uuid.test(requestKey)
+        || !Number.isInteger(body.expectedRevision) || body.expectedRevision < 0) {
+        return json({ success: false, error: "収録内容を確認してください" }, 400);
+      }
+      const { data: orderId, error } = await admin.rpc("complete_book_without_additional_payment", {
+        input_project_id: projectId, input_actor_id: auth.user.id,
+        input_expected_revision: body.expectedRevision, input_request_key: requestKey,
+        input_commerce_mode: commerceMode(),
+      });
+      if (error) return json({ success: false, error: error.message }, error.code === '42501' ? 403 : 409);
+      kickBookProduction(url, key, orderId);
+      return json({ success: true, completed: true, orderId });
+    }
     if (body.action === "completion_release") {
       if (!uuid.test(projectId)) return json({ success: false, error: "作品を確認できません" }, 400);
       const { data: pending, error: pendingError } = await admin.from("commerce_orders")
@@ -177,11 +201,12 @@ serve(async (request) => {
     const form = new URLSearchParams();
     form.set("mode", "payment");
     const { data: projectOwner, error: ownerError } = await admin.from("book_projects")
-      .select("owner_user_id").eq("id", projectId).single();
+      .select("owner_user_id,family_id").eq("id", projectId).single();
     if (ownerError) throw ownerError;
     const supported = projectOwner.owner_user_id !== auth.user.id;
-    form.set("success_url", returnUrl("success", projectId, supported));
-    form.set("cancel_url", returnUrl("cancelled", projectId, supported));
+    const returnFamilyId = !initialCompletion && body.returnToFamilyApp === true ? projectOwner.family_id : undefined;
+    form.set("success_url", returnUrl("success", projectId, supported, returnFamilyId));
+    form.set("cancel_url", returnUrl("cancelled", projectId, supported, returnFamilyId));
     if (auth.user.email?.trim()) form.set("customer_email", auth.user.email.trim());
     form.set("expires_at", String(Math.floor(Date.now() / 1000) + 60 * 60));
     form.set("client_reference_id", order.id);

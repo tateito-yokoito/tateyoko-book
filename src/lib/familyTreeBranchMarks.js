@@ -1,0 +1,148 @@
+import { TREE_NODE_HEIGHT, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './familyTreeLayout.js';
+
+const minimumTouchGap = 48;
+const siblingReferenceZoom = .42;
+
+function clearanceAt({ x,y },others,gap) {
+  return others.reduce((minimum,other) => Math.min(minimum,Math.hypot(other.x-x,other.y-y)),gap);
+}
+
+function clearOfPeople({ x,y },nodes,radius) {
+  return !nodes.some(node => x > node.x-radius && x < node.x+TREE_NODE_WIDTH+radius
+    && y > node.y-radius && y < node.y+TREE_NODE_HEIGHT+radius);
+}
+
+function anchorSideMarks(marks,nodes,centerId) {
+  const anchored = [];
+  const sides = marks.filter(mark => mark.group.direction === 'side');
+  const center = sides.find(mark => mark.anchor === centerId);
+  if (center) anchored.push(center);
+  for (const mark of sides) {
+    if (mark === center) continue;
+    const person = nodes.get(mark.anchor);
+    const right = person.x+TREE_NODE_WIDTH+8;
+    let leftRoom = Infinity, rightRoom = Infinity;
+    for (const other of nodes.values()) {
+      if (other.generation !== person.generation) continue;
+      if (other.x < person.x) leftRoom = Math.min(leftRoom,
+        mark.x-other.x-TREE_NODE_WIDTH-(other.person.id===centerId ? 9 : 0));
+      if (other.x > person.x) rightRoom = Math.min(rightRoom,other.x-right);
+    }
+    const gap = minimumTouchGap / siblingReferenceZoom;
+    const leftClearance = Math.min(leftRoom,clearanceAt(mark,anchored,gap));
+    const rightClearance = Math.min(rightRoom,clearanceAt({ x:right,y:mark.y },anchored,gap));
+    // Choose the open side of the portrait in tree coordinates so zooming
+    // doesn't move its control, even beside the selected person's tools.
+    if (rightClearance > leftClearance) mark.x = right;
+    anchored.push(mark);
+  }
+  return anchored;
+}
+
+function anchorSiblingMarks(marks,nodes) {
+  const siblings = marks.filter(mark => mark.siblingStem);
+  const occupied = marks.filter(mark => !mark.siblingStem);
+  const gap = minimumTouchGap / siblingReferenceZoom;
+  const radius = 10 / Math.sqrt(siblingReferenceZoom);
+  for (const mark of siblings) {
+    const limit = Math.max(mark.siblingStem.trunkTop+14,mark.y-88);
+    let bestY = mark.y;
+    let clearance = clearanceAt(mark,occupied,gap);
+    // Start at the real fork and move only along its own vertical line.
+    // A fixed reference scale keeps the mark there while the board zooms.
+    for (let y=mark.y-4;y>=limit && clearance<gap;y-=4) {
+      const point = { x:mark.x,y };
+      if (!clearOfPeople(point,nodes,radius)) continue;
+      const candidate = clearanceAt(point,occupied,gap);
+      if (candidate > clearance) {
+        bestY = y;
+        clearance = candidate;
+      }
+    }
+    mark.y = bestY;
+    occupied.push(mark);
+  }
+  return siblings;
+}
+
+function spaceMarks(marks,plan,zoom,sideMarks) {
+  // The touch areas stay 44 CSS px even as the board scales.
+  const gap = minimumTouchGap / zoom;
+  const step = Math.min(20,12 / zoom);
+  const inkRadius = 10 * Math.min(1,Math.sqrt(zoom)) / zoom;
+  const occupied = [...sideMarks,...anchorSiblingMarks(marks,plan.nodes)];
+  const order = mark => mark.group.direction === 'up' ? 0 : mark.stub ? 2 : 1;
+  const movable = marks.filter(mark => !mark.siblingStem && mark.group.direction !== 'side').sort((a,b) => order(a)-order(b));
+  for (const mark of movable) {
+    const initial = { x:mark.x,y:mark.y };
+    let clearance = clearanceAt(initial,occupied,gap);
+    if (clearance < gap) {
+      let best = initial;
+      let move = Infinity;
+      for (const dy of [0,-1,-2,1,-3,2,-4]) for (const dx of [0,-1,1,-2,2,-3,3,-4,4,-5,5]) {
+        if (!dx && !dy) continue;
+        const point = { x:mark.x+dx*step,y:mark.y+dy*step };
+        if (point.x < 10 || point.x > plan.width-10 || point.y < 8 || point.y > plan.height-8) continue;
+        if (!clearOfPeople(point,plan.nodes,inkRadius)) continue;
+        const nextClearance = clearanceAt(point,occupied,gap);
+        const nextMove = Math.hypot(dx,dy*1.2);
+        if (nextClearance > clearance || nextClearance === clearance && nextMove < move) {
+          best = point;
+          clearance = nextClearance;
+          move = nextMove;
+        }
+      }
+      if (best !== initial) Object.assign(mark,best,{ guide:initial,stub:false });
+    }
+    occupied.push(mark);
+  }
+  return marks;
+}
+
+export function familyTreeBranchMarks(plan,controls,centerId,zoom) {
+  const nodes = new Map(plan.nodes.map(node => [node.person.id,node]));
+  const marks = [];
+  const positionX = node => node.x + TREE_NODE_WIDTH / 2;
+  const addMark = (control,anchor,point,subject = anchor,relationship = control.group.label) => {
+    marks.push({ ...control,anchor:anchor.person.id, ...point,
+      label:`${subject.person.display_name}さんの${relationship}の枝を${control.expanded ? '折り畳む' : '一段開く'}` });
+  };
+  for (const control of controls.filter(({ group }) => group.direction === 'down')) {
+    const { group,expanded } = control;
+    const parents = group.anchors.map(id => nodes.get(id)).filter(Boolean);
+    const { children } = group.family;
+    const junctions = plan.childJunctions.filter(junction => junction.parentIds.every(id => group.anchors.includes(id))
+      && children.some(id => junction.childIds.has(id)));
+    junctions.sort((a,b) => b.parentIds.length-a.parentIds.length);
+    const junction = junctions.find(({ x,y }) => !marks.some(mark => mark.x === x && mark.y === y));
+    const anchor = parents.find(node => node.person.id === centerId)
+      || (junction && nodes.get(junction.parentIds[0])) || parents[0];
+    if (junction) {
+      const onlyChild = junction.childIds.size === 1 && nodes.get(junction.childIds.values().next().value);
+      if (!expanded && onlyChild) {
+        const { x,y,trunkTop } = junction;
+        addMark(control,anchor,{ x,y,siblingStem:{ trunkTop } },onlyChild,'きょうだい');
+      } else addMark(control,anchor,{ x:junction.x,y:junction.y });
+      continue;
+    }
+    const x = positionX(anchor);
+    const y = Math.min(anchor.y + TREE_STEM_JOIN + 4,plan.height-14);
+    const stagger = marks.filter(mark => mark.stub && mark.anchor === anchor.person.id).length;
+    const offset = Math.ceil(stagger/2) * (stagger%2 ? 30 : -30);
+    addMark(control,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true });
+  }
+  for (const control of controls.filter(({ group }) => group.direction !== 'down')) {
+    const { group } = control;
+    const anchor = (group.anchors.includes(centerId) && nodes.get(centerId))
+      || group.anchors.map(id => nodes.get(id)).find(Boolean);
+    if (!anchor) continue;
+    if (group.direction === 'up') {
+      const x = positionX(anchor), y = anchor.y - 14;
+      addMark(control,anchor,{ x,y });
+    } else {
+      addMark(control,anchor,{ x:anchor.x-8,y:anchor.y+53 });
+    }
+  }
+  return spaceMarks(marks,plan,zoom,anchorSideMarks(marks,nodes,centerId));
+}
+

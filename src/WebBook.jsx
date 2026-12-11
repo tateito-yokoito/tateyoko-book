@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Pause, Volume2, ChevronDown, ArrowLeft, LibraryBig } from 'lucide-react';
+import { Play, Pause, Volume2, ChevronDown, ArrowLeft } from 'lucide-react';
 import { webBookSections, webBookStorySequence, webBookAudioSequence } from './lib/webBook.js';
 import './web-book.css';
 import WebBookCover from './WebBookCover.jsx';
@@ -20,6 +20,8 @@ const creationDate = value => {
 // Same presentation for an authorized draft preview and an immutable published work.
 // This component has no DB client and cannot publish, edit, or change sharing.
 export default function WebBook({ publication, resolveAsset, previewLabel, onClose, returnHref }) {
+  const [leaveConfirm, setLeaveConfirm] = useState(null);
+  const leaveHref = leaveConfirm === 'site' ? 'https://www.tateito-yokoito.jp/' : returnHref;
   const sections = webBookSections(publication);
   const createdOn = creationDate(publication.publishedAt);
   const sequence = useMemo(()=>webBookStorySequence(publication),[publication]);
@@ -96,11 +98,19 @@ export default function WebBook({ publication, resolveAsset, previewLabel, onClo
     return <section className="wb-milestone">{closing&&<h2>おわりの章</h2>}<div>{video || item.audio?.length ? button(item,0,video,label):null}<button className="wb-title-button" onClick={() => openStory(item)}>{label}</button></div></section>;
   };
   const row = item => <div className="wb-question" key={item.order}>{item.audio?.length ? button(item,0,null,`${item.question}を聴く`):null}<button className="wb-title-button" onClick={() => openStory(item)}>{item.question || item.chapterTitle}</button><small>{time(audioTotal(item.audio))}</small></div>;
-  return <div className={`wb ${showFixed?'wb-has-player':''}`}>
+  return <div className={`wb wb-cover-compact ${showFixed?'wb-has-player':''}`}>
     {previewLabel&&<aside className="wb-preview">{previewLabel}{onClose&&<button onClick={onClose}>確認を終える</button>}</aside>}
-    <header className="wb-header"><img src="/brand-logo-official.svg" alt="縦糸横糸"/><span>Webブック</span>
-      {returnHref && <a className="wb-shelf-link" href={returnHref}><LibraryBig size={18} aria-hidden="true"/>本棚へ</a>}
+    <header className="wb-header"><div className="wb-header-inner"><button type="button" className="wb-brand-link" onClick={() => setLeaveConfirm('site')}>たて糸♾️よこ糸サイト</button>
+      {returnHref && <button type="button" className="wb-shelf-link" onClick={() => setLeaveConfirm('family')}>家族アプリ ↗</button>}</div>
     </header>
+    {leaveConfirm && <div className="wb-leave-backdrop" onClick={() => setLeaveConfirm(null)}>
+      <section className="wb-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="wb-leave-title" onClick={event => event.stopPropagation()}>
+        <h2 id="wb-leave-title">{leaveConfirm === 'site' ? <>たて糸♾️よこ糸<br/>ご紹介サイトを開きますか？</> : '家族アプリを開きますか？'}</h2>
+        <p>このWebブックを開いたまま、<br/>新しいタブで開きます。</p>
+        <div className="wb-leave-actions"><a href={leaveHref} target="_blank" rel="noopener noreferrer" onClick={() => setLeaveConfirm(null)}>開く ↗</a><button type="button" onClick={() => setLeaveConfirm(null)}>キャンセル</button></div>
+        <a className="wb-leave-fallback" href={leaveHref}>別タブで開けない場合は、このタブで開く</a>
+      </section>
+    </div>}
     <main>
       {story ? <article className="wb-story"><button className="wb-back" onClick={() => {setStory(null);window.scrollTo?.({top:0});}}><ArrowLeft size={17}/>目次へ戻る</button>
         <p className="wb-eyebrow">{story.contributionId ? `${story.contributorName || '大切な人'}の語り` : story.chapterTitle}</p><h1>{story.question}</h1>
@@ -119,7 +129,7 @@ export default function WebBook({ publication, resolveAsset, previewLabel, onClo
         {(publication.subjectName || createdOn) && <div className="wb-cover-meta">
           {publication.subjectName}{publication.subjectName && createdOn && '｜'}{createdOn && `${createdOn} 作成`}
         </div>}
-        {!!audioSequence.length&&<div className="wb-listen-book-entry"><p className="wb-listen-label">連続再生</p><button className="wb-listen-book" onClick={()=>startContinuous()}><Play size={18} aria-hidden="true"/>声で、この人生を辿る</button></div>}
+        {!!audioSequence.length&&<div className="wb-listen-book-entry"><button className="wb-listen-book" onClick={()=>startContinuous()}><Play size={18} aria-hidden="true"/>声で、この人生を辿る</button></div>}
         {sections.now.some(Boolean)&&<section className="wb-now"><h2>今の私</h2>{sections.now.map((item,i)=>item&&<div className="wb-now-row" key={item.order}><div><button className="wb-title-button" onClick={()=>openStory(item)}>{i===0?'最近の暮らし':'日々の楽しみ'}</button>{item.transcript&&<p>{item.transcript}</p>}</div>{item.audio?.length?button(item,0,null,`${i===0?'最近の暮らし':'日々の楽しみ'}を聴く`):null}</div>)}</section>}
         {milestone(sections.opening)}
         {!!sections.themes.length&&<section className="wb-themes"><h2>人生をたどる</h2>{sections.themes.map(theme=><section key={theme.code}><button className="wb-theme" aria-expanded={opened.has(theme.code)} onClick={()=>toggleChapter(theme.code)}><img src={theme.image} alt=""/><span className="wb-number">{String(theme.order).padStart(2,'0')}</span><span>{theme.label}</span><span className="wb-chapter-count">{theme.items.length}つの語り</span><ChevronDown size={18} style={{transform:opened.has(theme.code)?'rotate(180deg)':undefined}}/></button>{opened.has(theme.code)&&<div className="wb-questions">{theme.items.map(row)}</div>}</section>)}</section>}

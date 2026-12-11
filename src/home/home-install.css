@@ -1,29 +1,174 @@
-.family-test .family-install{max-width:420px;margin:auto;padding:12px 0}
-.family-install .install-intro,.family-install .install-after,.family-install .install-app{display:flex;align-items:center;gap:16px}
-.family-install .install-intro h2{font-family:'Yu Mincho',serif;font-weight:400;font-size:1.4rem;line-height:1.65;margin:0}
-.family-install .install-logo{display:block;width:64px;height:64px;flex-shrink:0;border-radius:14px;margin:0}
-.family-install .install-logo-small{width:48px;height:48px;border-radius:11px}
-.family-install p{font-size:1rem;line-height:1.8}
-.family-install .install-help{margin:12px 0;font-size:.9rem}
-.family-install .install-help summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px;line-height:1.6}
-.family-install .install-help summary svg{flex-shrink:0}
-.family-install .install-help[open]>summary svg{transform:rotate(90deg)}
-.family-install .install-help summary:focus-visible{outline:3px solid #d8bb86;outline-offset:3px}
-.family-install .install-steps{list-style:none;padding:0;margin:18px 0}
-.family-install .install-step{margin:0;padding:20px 0 4px;border-top:1px solid #405067}
-.family-install .install-step h3{display:flex;align-items:center;gap:12px;font-weight:500;font-size:1.06rem;line-height:1.65;margin:0 0 14px}
-.family-install .install-number{display:grid;place-items:center;width:28px;height:28px;border:1px solid #a9b6c8;border-radius:50%;flex-shrink:0;font-size:.9rem}
-.family-install .install-diagram{background:#e9edf2;color:#182435;border-radius:15px;padding:14px;font-size:1rem;line-height:1.55}
-.family-install .install-diagram svg{width:24px;height:24px;flex-shrink:0}
-.family-install .install-share{display:flex;align-items:center;justify-content:center;gap:14px;min-height:86px}
-.family-install .install-target{display:inline-flex;align-items:center;gap:8px;border:2px solid #ba5b34;border-radius:12px;padding:8px 12px;background:#fffaf3;color:#172336}
-.family-install .install-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.family-install .install-menu-muted{font-size:.9rem;color:#566273;padding:8px 4px}
-.family-install .install-app{margin:16px 0}
-.family-install .install-confirm{display:flex;justify-content:flex-end}
-.family-install .install-toggle-label{font-size:.9rem}
-.family-install .install-switch{display:flex;align-items:center;justify-content:flex-end;width:43px;height:26px;border-radius:20px;background:#257747;padding:3px;flex-shrink:0}
-.family-install .install-switch:after{content:'';width:20px;height:20px;border-radius:50%;background:white}
-.family-install .install-note{font-size:.875rem;color:#b7c1ce;line-height:1.7;margin:12px 0}
-.family-install .install-after{margin:24px 0 16px}
-.family-install .install-after p{margin:0}
+.family-install .install-intro { margin-bottom: 12px; }
+
+.family-install :is(.install-heading, .install-after, .install-app) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.family-install .install-heading h2 {
+  margin: 0;
+  font: 500 clamp(1.25rem, 5.5vw, 1.65rem)/1.55 var(--book-display-font);
+}
+
+.family-install .install-logo {
+  display: block;
+  inline-size: 64px;
+  block-size: 64px;
+  flex-shrink: 0;
+  border-radius: 14px;
+}
+
+.family-install .install-logo-small {
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 11px;
+}
+
+.family-install .install-intro p { margin: 10px 0 0; }
+
+.family-install .install-help {
+  border-bottom: 1px solid var(--book-line);
+  padding-inline: 2px;
+}
+
+.family-install .install-help summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-block: 8px;
+  color: var(--book-primary);
+  cursor: pointer;
+}
+
+.family-install .install-help summary::-webkit-details-marker { display: none; }
+.family-install .install-help summary svg { flex-shrink: 0; }
+.family-install .install-help[open] > summary svg { transform: rotate(90deg); }
+.family-install .install-help label { display: grid; gap: 6px; margin-bottom: 14px; }
+.family-install .install-help select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--book-line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+}
+
+.family-install :is(summary, select, button):focus-visible {
+  outline: 2px solid var(--book-focus);
+  outline-offset: 3px;
+}
+
+.family-install .install-steps { list-style: none; padding: 0; margin: 24px 0 0; }
+.family-install .install-step + .install-step {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--book-line);
+}
+
+.family-install .install-step h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.family-install .install-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--book-edit-surface);
+  color: var(--book-primary);
+  font-size: .875rem;
+}
+
+.family-install .install-diagram {
+  padding: 12px;
+  border: 1px solid var(--book-line);
+  border-radius: 14px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+}
+.family-install .install-diagram svg { width: 22px; height: 22px; flex-shrink: 0; }
+.family-install .install-share {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 72px;
+}
+.family-install .install-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--book-accent);
+  border-radius: 9px;
+  background: var(--book-edit-surface);
+  color: var(--book-primary);
+  font-weight: 600;
+}
+.family-install .install-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.family-install .install-menu-muted { padding: 6px 4px; color: var(--book-muted); font-size: var(--book-helper-size); }
+.family-install .install-app { margin: 14px 0; }
+.family-install .install-confirm { display: flex; justify-content: flex-end; }
+.family-install .install-toggle-label { font-size: var(--book-helper-size); }
+.family-install .install-switch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 42px;
+  height: 25px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--book-primary);
+}
+.family-install .install-switch::after {
+  content: '';
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--book-on-primary);
+}
+.family-install .install-note {
+  margin: 8px 0 12px;
+  color: var(--book-muted);
+  font-size: var(--book-helper-size);
+}
+.family-install .install-after {
+  margin: 22px 0 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--book-question-surface);
+}
+.family-install .install-after p { margin: 0; }
+.family-install .install-action {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--book-line);
+  border-radius: 12px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font-size: var(--book-button-size);
+  font-weight: 600;
+}
+.family-install .install-action-primary {
+  border-color: var(--book-primary);
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+}

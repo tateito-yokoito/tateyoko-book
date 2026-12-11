@@ -1,0 +1,127 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500..600&display=swap');
+
+/* TEST-only comparison: production question styles remain untouched. */
+.book-question-font--a .story-sky-content .reading-question > .recording-question-card p {
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  font-weight: 500;
+}
+.book-question-font--b .story-sky-content .reading-question > .recording-question-card p {
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  font-weight: 550;
+}
+.book-question-font--c .story-sky-content .reading-question > .recording-question-card p {
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  font-weight: 600;
+}
+.book-question-font-review {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px 16px 36px;
+  background: #f8f7f2;
+  color: #243b31;
+  font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif;
+}
+.book-question-font-review > a,
+.book-question-font-review section > a { color: #284c40; }
+.book-question-font-review h1 { margin: 18px 0 8px; font-size: 24px; }
+.book-question-font-review > p { margin: 0; max-width: 760px; line-height: 1.7; }
+.book-question-font-review__screens {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  margin: 20px -16px 0;
+  padding: 0 16px 20px;
+}
+.book-question-font-review__screens section {
+  flex: 0 0 min(390px, calc(100vw - 32px));
+  scroll-snap-align: center;
+}
+.book-question-font-review__heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 9px;
+  font-size: 14px;
+}
+.book-question-font-review__heading span { color: #53665b; font-size: 12px; }
+.book-question-font-review iframe {
+  display: block;
+  width: 100%;
+  height: 700px;
+  box-sizing: border-box;
+  border: 1px solid #c9cfc5;
+  border-radius: 12px;
+  background: #f8f7f2;
+}
+.book-question-font-review section > a {
+  display: inline-block;
+  min-height: 44px;
+  padding-top: 12px;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+.book-question-font-review section > a.book-question-font-review__zoom { margin-left: 12px; }
+html:has(.book-ui-review-scene--large-text) { font-size: 125%; }
+.book-question-layout-compare { margin-top: 26px; }
+.book-question-layout-compare > section { margin-bottom: 32px; }
+.book-question-layout-compare h2 { margin: 0 0 12px; font-size: 19px; }
+.book-question-layout-compare h2 small { margin-left: 8px; color: #53665b; font-size: 13px; font-weight: 400; }
+.book-question-layout-compare__pair {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  margin: 0 -16px;
+  padding: 0 16px 18px;
+}
+.book-question-layout-compare__variant {
+  flex: 0 0 min(390px, calc(100vw - 32px));
+  scroll-snap-align: center;
+}
+.book-question-layout-compare__variant iframe {
+  display: block;
+  width: 100%;
+  height: 700px;
+  box-sizing: border-box;
+  border: 1px solid #c9cfc5;
+  border-radius: 12px;
+  background: #f8f7f2;
+}
+.book-question-layout-compare__variant > a {
+  display: inline-block;
+  min-height: 44px;
+  padding-top: 12px;
+  color: #284c40;
+  font-size: 14px;
+}
+.book-question-layout--b .story-sky-surface.question-background-navy .question-flow-content--entry .reading-question > .recording-question-card {
+  padding-right: 16px;
+  padding-left: 16px;
+  border: 0;
+  border-radius: 14px;
+  background: #f0f1eb;
+  box-shadow: none;
+}
+.book-question-layout--b.book-question-size--100 .story-sky-surface.question-background-navy .story-sky-content.question-flow-content .reading-question > .recording-question-card p {
+  font-size: 1.5rem;
+}
+.book-question-layout--b.book-question-size--95 .story-sky-surface.question-background-navy .story-sky-content.question-flow-content .reading-question > .recording-question-card p {
+  font-size: 1.425rem;
+}
+.book-question-layout--b.book-question-size--92 .story-sky-surface.question-background-navy .story-sky-content.question-flow-content .reading-question > .recording-question-card p {
+  font-size: 1.38rem;
+}
+@media (max-width: 359px) {
+  .book-question-layout--b .story-sky-surface.question-background-navy .question-flow-content--entry .reading-question > .recording-question-card {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+}
+.book-ui-review-back--question {
+  position: static;
+  display: block;
+  width: max-content;
+  margin: 16px auto 32px;
+}

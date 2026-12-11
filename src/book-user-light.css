@@ -1,0 +1,376 @@
+/* Shared BOOK customer palette. The family app and public Web book have their own styles. */
+body:has(:is(.app-container--book-light, .book-user-light)) {
+  background: var(--book-page);
+  color: var(--book-ink);
+}
+
+:is(.app-container--book-light, .book-user-light) {
+  background: var(--book-page);
+  color: var(--book-ink);
+  font-family: var(--book-ui-font);
+}
+
+:is(.app-container--book-light, .book-user-light) :is(button, input, textarea, select) {
+  font-family: var(--book-ui-font);
+}
+
+/* Keep functional labels readable on phones; larger heading sizes are untouched. */
+:is(.app-container--book-light, .book-user-light) :is(.text-xs, [class*="text-[0.62rem]"], [class*="text-[0.7rem]"], [class*="text-[0.72rem]"], [class*="text-[0.8rem]"], [class*="text-[0.82rem]"], [class*="text-[0.85rem]"]) {
+  font-size: var(--book-helper-size) !important;
+}
+
+:is(.app-container--book-light, .book-user-light) .text-narrative,
+:is(.app-container--book-light, .book-user-light) .font-serif {
+  font-family: inherit;
+  letter-spacing: normal;
+  line-height: 1.7;
+}
+
+/* Existing screens use translucent white utilities against the former navy canvas. */
+:is(.app-container--book-light, .book-user-light) :is([class*="text-white"], [class*="text-slate-300"], [class*="text-slate-400"]) {
+  color: var(--book-ink) !important;
+}
+:is(.app-container--book-light, .book-user-light) :is([class*="text-white/2"], [class*="text-white/3"], [class*="text-white/4"], [class*="text-slate-400"]) {
+  color: var(--book-muted) !important;
+}
+:is(.app-container--book-light, .book-user-light) :is([class*="text-amber-100"], [class*="text-amber-50"]) {
+  color: var(--book-accent) !important;
+}
+:is(.app-container--book-light, .book-user-light) :is([class*="text-rose-200"], [class*="text-red-100"]) {
+  color: var(--book-error) !important;
+}
+:is(.app-container--book-light, .book-user-light) :is([class*="border-white"], [class*="border-slate-700"], [class*="border-slate-800"]) {
+  border-color: var(--book-line) !important;
+}
+:is(.app-container--book-light, .book-user-light) :is([class*="bg-white/"], [class*="bg-slate-800"], [class*="bg-slate-900"], [class*="bg-slate-950"], [class*="bg-[#0f172a]"], [class*="bg-[#172337]"], [class*="bg-[#111b30]"]) {
+  background-color: var(--book-surface) !important;
+}
+:is(.app-container--book-light, .book-user-light) .glass-card {
+  background: var(--book-surface);
+  border-color: var(--book-line);
+  box-shadow: 0 8px 24px rgb(43 61 46 / 4%);
+}
+:is(.app-container--book-light, .book-user-light) .btn-quiet {
+  background: var(--book-surface);
+  border-color: var(--book-line);
+  color: var(--book-primary);
+  backdrop-filter: none;
+}
+:is(.app-container--book-light, .book-user-light) .btn-quiet:active { background: var(--book-page); }
+:is(.app-container--book-light, .book-user-light) .book-primary-action {
+  min-height: 52px;
+  background: var(--book-primary) !important;
+  border-color: var(--book-primary) !important;
+  color: var(--book-on-primary) !important;
+  font-size: var(--book-button-size);
+}
+
+.question-flow-content--answer-review {
+  --question-card-top: 14px;
+  --question-card-bottom: 15px;
+}
+
+/* BOOK question hierarchy: the prompt and guidance grow naturally above the actions. */
+:is(.app-container--book-light, .book-user-light) .story-sky-content .reading-question > .recording-question-card p {
+  font-weight: 550;
+}
+:is(.app-container--book-light, .book-user-light) .recording-question-ending { white-space: nowrap; }
+:is(.app-container--book-light, .book-user-light) .recording-question-word { white-space: nowrap; }
+@media (max-width: 359px) {
+  :is(.app-container--book-light, .book-user-light) .recording-question-ending--phrase { white-space: normal; }
+  :is(.app-container--book-light, .book-user-light) .recording-question-ending-tail { white-space: nowrap; }
+}
+:is(.app-container--book-light, .book-user-light) .question-flow-content--entry {
+  --question-lift: clamp(0px, calc(10dvh - 60px), 25px);
+  --question-hint-gap: 28px;
+  --question-end-space: clamp(0px, calc(4.4dvh - 26px), 11px);
+}
+:is(.app-container--book-light, .book-user-light) .question-flow-content--entry .reading-question {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: calc(clamp(24px, 4dvh, 36px) + var(--question-lift));
+}
+:is(.app-container--book-light, .book-user-light) .story-sky-surface.answer-light-recorder.question-background-navy .question-flow-content--entry .reading-question > .recording-question-card {
+  padding: var(--question-card-top, 28px) 16px var(--question-card-bottom, 30px);
+  border: 0;
+  border-radius: 14px;
+  background: var(--book-question-surface);
+  box-shadow: none;
+}
+:is(.app-container--book-light, .book-user-light) .story-sky-surface.answer-light-recorder.question-background-navy .story-sky-content.question-flow-content--entry .reading-question > .recording-question-card p {
+  font-size: 1.425rem;
+}
+@media (max-width: 359px) {
+  :is(.app-container--book-light, .book-user-light) .story-sky-surface.answer-light-recorder.question-background-navy .question-flow-content--entry .reading-question > .recording-question-card {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+}
+:is(.app-container--book-light, .book-user-light) .question-flow-content--entry .reading-question .recording-question-hint {
+  width: 100%;
+  margin: var(--question-hint-gap) auto 0;
+  text-align: center;
+  font-family: var(--book-ui-font);
+}
+:is(.app-container--book-light, .book-user-light) .question-flow-content--entry .reading-question .recording-question-hint p:not(.recording-question-hint-label) {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--book-muted);
+}
+:is(.app-container--book-light, .book-user-light) .story-sky-surface.question-background-navy .question-flow-content--entry .recording-control-dock--choice {
+  margin-top: clamp(36px, 5dvh, 56px);
+}
+:is(.app-container--book-light, .book-user-light) .question-flow-content--entry .answer-entry-choices {
+  gap: 10px;
+}
+:is(.app-container--book-light, .book-user-light) .question-flow-content--entry .question-flow-end-actions {
+  margin-bottom: var(--question-end-space);
+}
+:is(.app-container--book-light, .book-user-light) input.quiet-input {
+  color: var(--book-ink);
+  border-bottom-color: var(--book-line);
+}
+:is(.app-container--book-light, .book-user-light) input.quiet-input:focus { border-bottom-color: var(--book-primary); }
+:is(.app-container--book-light, .book-user-light) input::placeholder,
+:is(.app-container--book-light, .book-user-light) textarea::placeholder { color: var(--book-muted); }
+:is(.app-container--book-light, .book-user-light) :is(input, textarea, select):is([class*="bg-white/["], [class*="bg-slate-900"]) {
+  background: var(--book-surface) !important;
+  color: var(--book-ink) !important;
+  border-color: var(--book-line) !important;
+}
+:is(.app-container--book-light, .book-user-light) :is(button, a)[class~="bg-white"][class~="text-slate-900"],
+:is(.app-container--book-light, .book-user-light) button[class*="bg-[#f5f3ed]"],
+:is(.app-container--book-light, .book-user-light) button[class*="bg-[#e8e4d8]"] {
+  background: var(--book-primary) !important;
+  color: #fff !important;
+}
+:is(.app-container--book-light, .book-user-light) :is(button, a)[class~="bg-white"][class~="text-slate-900"] :is([class*="text-white"], [class*="text-slate"]) {
+  color: #fff !important;
+}
+
+/* The published home has a dedicated stylesheet and needs its own color mapping. */
+.app-container--book-light .approved-home { background: var(--book-page); color: var(--book-ink); }
+.app-container--book-light .approved-home .ah-sky {
+  background: linear-gradient(#8baec1, #d4ddda 70%, var(--book-page));
+}
+.app-container--book-light .approved-home .ah-sky::after {
+  background: linear-gradient(transparent 55%, var(--book-page));
+}
+.app-container--book-light .approved-home :is(.ah-journey, .ah-row) {
+  background: var(--book-surface);
+  border-color: var(--book-line);
+  color: var(--book-ink);
+}
+.app-container--book-light .approved-home :is(.ah-theme > span, h2, .ah-count, .ah-own-entry h1) { color: var(--book-muted); }
+.app-container--book-light .approved-home .ah-row > svg { color: var(--book-accent); }
+.app-container--book-light .approved-home :is(.ah-primary, .ah-own-actions button) {
+  background: var(--book-primary);
+  color: #fff;
+}
+.app-container--book-light .approved-home .ah-theme h1 { color: var(--book-ink); }
+.app-container--book-light .approved-home .ah-footer { border-color: var(--book-line); }
+.app-container--book-light .approved-home .ah-footer button { color: var(--book-primary); }
+
+.book-ui-review-index {
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top) + 2.5rem) 1.5rem 3rem;
+  background: var(--book-page);
+  color: var(--book-ink);
+  font-family: var(--book-ui-font);
+}
+.book-ui-review-index > p:first-child { color: var(--book-accent); font-size: .8rem; font-weight: 600; }
+.book-ui-review-index h1 { margin: 1rem 0; font-size: 1.55rem; }
+.book-ui-review-index > p { line-height: 1.7; }
+.book-ui-review-index nav { display: grid; gap: .65rem; margin-top: 2rem; }
+.book-ui-review-index nav a {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1rem 1.2rem; border: 1px solid var(--book-line); border-radius: .9rem;
+  background: var(--book-surface); color: var(--book-primary); text-decoration: none;
+}
+.book-ui-review-back {
+  position: fixed; z-index: 80; right: 1rem; bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  padding: .6rem 1rem; border-radius: 999px; background: var(--book-primary); color: #fff;
+  font: 600 .8rem 'Noto Sans JP', sans-serif; text-decoration: none;
+  box-shadow: 0 3px 15px #283b2a33;
+}
+.book-ui-review-answer {
+  width: min(100%, 480px);
+  margin: 0 auto;
+  padding: 1.5rem .25rem;
+  background: var(--book-page);
+  color: var(--book-ink);
+  font-family: var(--book-ui-font);
+}
+.book-ui-review-answer h1 {
+  margin: 0 0 2rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+/* Keep media previews and explicit dark controls legible on their own backgrounds. */
+.app-container--book-light :is([class*="bg-[#244c3c]"], [class*="bg-[#28473e]"], [class*="bg-[#4e7925]"]) [class*="text-white"],
+.app-container--book-light :is([class*="bg-[#244c3c]"], [class*="bg-[#28473e]"], [class*="bg-[#4e7925]"])[class*="text-white"] {
+  color: #fff !important;
+}
+
+.book-user-light { min-height: 100dvh; background: var(--book-page); color: var(--book-ink); font-family: var(--book-ui-font); }
+
+/* The photographic sky treatment is intentional; preserve contrast over images. */
+.app-container--book-light .story-sky-surface:not(.answer-light-recorder) [class*="text-white"] {
+  color: #f7f4ef !important;
+}
+.app-container--book-light .story-sky-surface:not(.answer-light-recorder) .glass-card {
+  background: transparent;
+  border-color: rgb(247 244 239 / 18%);
+  box-shadow: none;
+}
+
+/* These rows depend on the question and viewport, never on the active controls. */
+.story-sky-surface.question-background-navy .story-sky-content.question-flow-content--paired > .reading-question {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: clamp(160px, 25svh, 235px);
+  padding-bottom: 0;
+}
+.question-paired-actions {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 8px;
+  margin-top: clamp(30px, 5svh, 48px);
+  min-width: 0;
+  text-align: center;
+}
+.story-sky-surface.question-background-navy .story-sky-content.question-flow-content--paired .question-paired-actions > :is(.recording-control-dock, .recording-countdown-slot) {
+  min-height: 58px;
+  margin: 0;
+  padding: 0;
+  justify-content: flex-start;
+}
+.question-paired-actions .recording-start-bar { min-height: 58px; }
+.question-paired-actions .recording-action-row { order: -1; }
+.question-paired-actions .recording-action-button { min-height: 58px; }
+.question-paired-actions > .recording-countdown-slot { align-items: center; }
+.question-inline-mic p { margin: 12px 0 4px; color: var(--book-muted); }
+.question-mic-secondary { min-height: 44px; margin-inline: 8px; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Match the canvas surrounding the centered family recording controls. */
+.family-recording-flow { background: #0f172a; }
+:is(.app-container--book-light, .book-user-light) .family-recording-flow { background: var(--book-page); }
+
+/* Family-assisted production shares the BOOK home and its return dialog. */
+.app-container--book-light :is(.family-home, .family-supporter-frame) {
+  background: var(--book-page);
+  color: var(--book-ink);
+}
+.app-container--book-light :is(.family-supporter-context, .family-supporter-return-dialog) {
+  background: var(--book-surface);
+  color: var(--book-ink);
+  border-color: var(--book-line);
+}
+.app-container--book-light .family-supporter-context-return {
+  border-color: var(--book-line);
+  color: var(--book-primary);
+}
+.app-container--book-light .family-supporter-context-name { color: var(--book-ink); }
+.app-container--book-light .family-supporter-context-badge {
+  background: var(--book-question-surface);
+  color: var(--book-primary);
+}
+.app-container--book-light .family-supporter-return-dialog p { color: var(--book-muted); }
+.app-container--book-light .family-supporter-return-stay {
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+}
+.app-container--book-light .family-supporter-return-confirm {
+  border-color: var(--book-line);
+  color: var(--book-primary);
+}
+.fp-auth.book-user-light :is(.ui-small, .ui-label, .ui-help) { color: var(--book-muted); }
+
+/* Match optional question selection to the BOOK chapter menu. */
+.app-container--book-light .theme-more:has(.tm-picker-title) {
+  --tm-muted: var(--book-muted);
+  background: var(--book-page);
+  color: var(--book-ink);
+  border-color: var(--book-line);
+  font-family: var(--book-ui-font);
+  width: 100%;
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) :is(.tm-nav button, .tm-option, .tm-next) {
+  background: var(--book-surface);
+  border-color: var(--book-line);
+  color: var(--book-ink);
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) .tm-footer {
+  background: var(--book-page);
+  border-color: var(--book-line);
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) .tm-option.is-selected {
+  background: var(--book-question-surface);
+  border-color: var(--book-accent);
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) .tm-check { border-color: var(--book-muted); }
+.app-container--book-light .theme-more:has(.tm-picker-title) :is(.tm-primary, .is-selected .tm-check) {
+  background: var(--book-primary);
+  border-color: var(--book-primary);
+  color: var(--book-on-primary);
+}
+.app-container--book-light .theme-more:has(.tm-picker-title) :is(button:focus-visible, .tm-option:focus-within) {
+  outline-color: var(--book-focus);
+}
+
+.reading-question--mic { position:relative; }
+.reading-question--mic > :not(.mic-wave-panel) { visibility:hidden; }
+.reading-question--mic > .mic-wave-panel { position:absolute; inset:0; margin:0; }
+.mic-wave-panel { display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:12px; text-align:center; }
+.mic-wave-panel .daily-mic-wave { display:grid; place-items:center; margin:0; padding:8px; height:clamp(96px,16svh,160px); border-radius:14px; background:var(--book-question-surface,#e9ede5); }
+.mic-wave-panel .voice-wave { height:100%; }
+.mic-wave-panel .voice-wave-bar { width:6px; transform:scaleY(1.6); background:var(--book-primary,#284c40); }
+.mic-wave-panel p { color:var(--book-muted); line-height:1.65; }
+
+.story-sky-surface.question-background-navy .story-sky-content.question-flow-content--paired:has(.book-answer-content) > .reading-question {
+  min-height: 0;
+}
+.question-flow-content--paired:has(.book-answer-content) .question-paired-actions {
+  margin-top: clamp(14px, 2.5svh, 24px);
+}
+.question-flow-content--paired:has(.book-review-hint:not([open])):has(.book-answer-content) .question-paired-actions {
+  margin-top: 6px;
+}
+.answer-voice-review .glass-card button.voice-edit-apply,
+.inline-story-editor .answer-text-fields__actions button.bg-white {
+  background: #294b40 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff;
+}
+.inline-story-editor {text-align:left;}
+.inline-story-editor .book-answer-content:has(textarea) { background: var(--book-edit-surface, #eef2eb); }
+.inline-story-editor .book-answer-content textarea {
+  width: 100%;
+  min-height: 7em;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+  resize: none;
+  overflow: hidden;
+}
+.inline-story-editor .book-answer-content textarea:focus-visible { outline: none; }
+.inline-story-editor .book-answer-content:has(textarea:focus-visible) {
+  outline: 2px solid var(--book-focus, #ad5a41);
+}
+.inline-story-editor .answer-polish-choices__toggle {width:100%;}
+
+.answer-voice-review .voice-transcript-card {
+  padding-inline: clamp(.75rem, 3.5vw, 1.25rem);
+}

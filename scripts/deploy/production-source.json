@@ -1,11 +1,113 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-11-23",
-  "vercelDeploymentId": "dpl_9RYScTASPfu3QTf4Dr7Un93eEevG",
-  "sourceBranch": "codex/family-production-integration",
-  "sourceCommit": "0677662f1150f2ae1cfb4b6adbc2390852011bfb",
-  "mainJsAsset": "assets/app-B8F81SA1.js",
-  "mainJsSha256": "49e0a6fc204868f49a5176a811ba23ae67378066b92c9b1e975f21c922496693",
-  "entryJsAsset": "assets/index-Be25SE7n.js",
-  "entryJsSha256": "4a804a488f7cc98fc1a520ec435a0f6149e3a97746475dca01015d1634a03f06"
+  "deployedAt": "2026-12-09",
+  "vercelDeploymentId": "dpl_Dawk4tufk71WqiNUyLS24wqfeY5v",
+  "previousVercelDeploymentId": "dpl_9Xw3S8oExFgTdzTkuSqN2rw2AAUZ",
+  "sourceBranch": "codex/book-layout-v2-parity",
+  "sourceCommit": "8502abe6b5e3ee39b2010889cea6654cf06e50fa",
+  "mainJsAsset": "assets/app-LnPFgRqh.js",
+  "mainJsSha256": "d4d2276cc5b7b4270f5c423d5d8891cc020a517a94c4557aa127c5b0872028d0",
+  "entryJsAsset": "assets/app-LnPFgRqh.js",
+  "entryJsSha256": "d4d2276cc5b7b4270f5c423d5d8891cc020a517a94c4557aa127c5b0872028d0",
+  "familyJsAsset": "assets/FamilyPlaceApp-BFH3oLpP.js",
+  "familyJsSha256": "6c8400a63e2a110bbbc661f04842c12edf5fb1cdc4e698edea5ff6081ceb8aae",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-q5AOsFqi.js",
+  "bookProductionJsSha256": "e6e50d0dcf33f79c8275ebcd933ebcfde063fdf307f499ea62c34a9fc68b2687",
+  "supabaseMigrationVersion": "20261207001103",
+  "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
+  "polishTranscriptVersion": 77,
+  "startPhoneVerificationVersion": 49,
+  "questionDeliveryFunctionVersion": 91,
+  "verifyPhoneNumberVersion": 49,
+  "bookAnswerLockDefaultMigrationVersion": "20261205080331",
+  "polishWrittenAnswerVersion": 19,
+  "familyRingVoiceVersion": 8,
+  "publicDemoAiVersion": 8,
+  "bookOpeningSelectionMigrationVersion": "20261205094044",
+  "bookChildhoodTrialMergeMigrationVersion": "20261205094118",
+  "familyTimelineAttachmentLimitMigrationVersion": "20261205123040",
+  "familySharingReleaseMigrations": [
+    {
+      "version": "20261206100734",
+      "name": "release_approved_family_sharing_and_book_records"
+    },
+    {
+      "version": "20261206101432",
+      "name": "preserve_existing_paid_book_publication"
+    },
+    {
+      "version": "20261206103012",
+      "name": "use_book_permissions_for_publication"
+    }
+  ],
+  "familySharingEdgeFunctions": [
+    {
+      "slug": "book-record-photo",
+      "version": 1,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "public-voice",
+      "version": 58,
+      "status": "ACTIVE",
+      "verify_jwt": false
+    },
+    {
+      "slug": "read-family-story-attachment",
+      "version": 6,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "book-pdf",
+      "version": 22,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    },
+    {
+      "slug": "publish-voice-edition",
+      "version": 63,
+      "status": "ACTIVE",
+      "verify_jwt": true
+    }
+  ],
+  "familyHouseholdRegisteredPeopleMigrationVersion": "20261206134538",
+  "familyRecordTimelineMigrationVersion": "20261207001103",
+  "bookLayoutRelease": {
+    "version": "2",
+    "verification": "https://github.com/tateito-yokoito/tateyoko-book/pull/79#issuecomment-7553868833",
+    "migration": {
+      "version": "20261209141937",
+      "name": "book_paper_photo_layout"
+    },
+    "renderer": {
+      "revision": "tateyoko-book-renderer-prod-00008-rvz",
+      "previousRevision": "tateyoko-book-renderer-prod-00007-28l",
+      "imageDigest": "sha256:e0ebc9d618982d76dc134a588c1b8443521ab9a66ff6f83552f8f00167db0559"
+    },
+    "edgeFunctions": [
+      {
+        "slug": "book-pdf",
+        "version": 22,
+        "previousVersion": 21
+      },
+      {
+        "slug": "book-production-worker",
+        "version": 24,
+        "previousVersion": 23
+      },
+      {
+        "slug": "publish-voice-edition",
+        "version": 63,
+        "previousVersion": 62
+      },
+      {
+        "slug": "book-ops",
+        "version": 10,
+        "previousVersion": 9
+      }
+    ],
+    "rollbackVercelDeploymentId": "dpl_7a5Pe9xDswKFsc2UnuaEKPESzPan"
+  }
 }

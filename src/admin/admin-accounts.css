@@ -93,3 +93,7 @@
 .admin-review-root .text-slate-500:not(.admin-customer-preview *) { color:#475569; }
 .admin-review-root .text-white\/45:not(.admin-customer-preview *),
 .admin-review-root .text-white\/50:not(.admin-customer-preview *) { color:rgba(255,255,255,.78); }
+
+.admin-family-account-preview { background: #f8f7f4; color: #253b32; }
+.admin-family-preview-retry { min-height: 44px; padding: 8px 16px; border-radius: 8px; background: #29473a; color: white; }
+.admin-family-preview-notice { padding: 12px 20px; text-align: center; }

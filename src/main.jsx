@@ -3,16 +3,20 @@ import { createRoot } from "react-dom/client";
 import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
 import { SupporterSmsEntry } from './SupporterSms.jsx';
 import LandingPage from "./LandingPage.jsx";
+import BookLoading from "./BookLoading.jsx";
 import PurchaseSelectionEntry from './PurchaseSelectionEntry.jsx';
 import { commercePurchaseReviewRequested, readCommercePurchaseIntent, saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { purchaseHandoffToken, restorePurchaseHandoff, savePendingGuestHandoff } from './lib/commercePurchaseHandoff.js';
 import { canonicalPurchaseUrl } from './lib/canonicalPurchaseUrl.js';
 import GiftThreeQuestionsPage from "./gift-three-questions.jsx";
-import VoiceLibraryPage from "./VoiceLibraryPage.jsx";
 import PublishedWebBook from "./PublishedWebBook.jsx";
+import BookFamilyGateway from './BookFamilyGateway.jsx';
+import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import { ThemeMemoryRequestRecipient } from "./ThemeMemoryRequestFlow.jsx";
 import StoryRequestRecipient from "./StoryRequestRecipient.jsx";
 import "./index.css";
+import "./book-production-tokens.css";
+import "./book-user-light.css";
 import "./hp-pc-balance.css";
 import FamilyConnectionTest from './FamilyConnectionTest.jsx';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
@@ -24,11 +28,24 @@ import FamilyPhotoStoryFlow from './FamilyPhotoStoryFlow.jsx';
 import FamilySubjectStories from './FamilySubjectStories.jsx';
 import FamilyThemeFlow from './FamilyThemeFlow.jsx';
 import FamilyDeliverySettings from './FamilyDeliverySettings.jsx';
+import { legacyFamilyBookHref } from './lib/bookProductionEntry.js';
 
 const AdminReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? null : React.lazy(() => import('./admin/AdminReview.jsx'));
 const guestTrialEnabled = import.meta.env.VITE_GUEST_TRIAL_ENABLED === 'true';
 const GuestTrialFlow = guestTrialEnabled ? React.lazy(() => import('./GuestTrialFlow.jsx')) : null;
+const IndividualApplication = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' || import.meta.env.VITE_INDIVIDUAL_APPLICATION_ENABLED === 'true'
+  ? React.lazy(() => import('./BankTransferApplicationPreview.jsx')) : null;
+const BookUiReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./BookUiReview.jsx')) : null;
+const FamilyRecordsPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./FamilyRecordsPreview.jsx')) : null;
+const FamilyRingPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./FamilyRingPreview.jsx')) : null;
+const FamilyHomePreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./FamilyHomePreview.jsx')) : null;
+const FamilyTreeViewsPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
+  ? React.lazy(() => import('./FamilyTreeViewsPreview.jsx')) : null;
 const FamilyPlaceApp = import.meta.env.DEV || import.meta.env.VITE_FAMILY_PLACE_ENABLED === 'true'
   ? React.lazy(() => import('./FamilyPlaceApp.jsx')) : null;
 
@@ -103,33 +120,60 @@ function PurchaseHandoffGate({ token }) {
 
 function RootScreen() {
   const params = new URLSearchParams(window.location.search);
+  if (FamilyRecordsPreview && params.get('family_records_preview') === '1') {
+    return <React.Suspense fallback={<BookLoading message="記録を準備しています…"/>}><FamilyRecordsPreview/></React.Suspense>;
+  }
+  if (FamilyHomePreview && (['small','large'].includes(params.get('family_home_preview')) ||
+    ['new','spouse','cousin','solo'].includes(params.get('family_group_preview')))) {
+    return <React.Suspense fallback={<p>家族ホームを準備しています…</p>}><FamilyHomePreview/></React.Suspense>;
+  }
+  if (FamilyTreeViewsPreview && params.get('family_tree_views') === '1') {
+    return <React.Suspense fallback={<p>家系図を準備しています…</p>}><FamilyTreeViewsPreview/></React.Suspense>;
+  }
+  const bookReturnHref = legacyFamilyBookHref(params);
+  if (bookReturnHref) return <CanonicalRedirect url={bookReturnHref} label="家族アプリを開いています"/>;
+  if (FamilyRingPreview && (params.has('family_ring_review') || params.has('family_person_review'))) {
+    return <React.Suspense fallback={<p>年輪を準備しています…</p>}><FamilyRingPreview /></React.Suspense>;
+  }
+  if (IndividualApplication && params.has('individual_application')) {
+    return <React.Suspense fallback={<p>画面を準備しています…</p>}><IndividualApplication transactional /></React.Suspense>;
+  }
+  if (BookUiReview && params.has('book_ui_review')) {
+    return <React.Suspense fallback={<p>画面を準備しています…</p>}><BookUiReview screen={params.get('book_ui_review')} /></React.Suspense>;
+  }
+  if (params.has('book_family')) return <BookFamilyGateway
+    client={adminSupabaseClient} publicId={params.get('book_family') || ''}/>;
   // The person-centred free app is isolated until its questions and TEST
   // security checks are approved. Existing BOOK entry points stay unchanged.
-  if (params.get('app') === 'family_place') {
+  if (params.get('app') === 'family_place'
+    || window.location.pathname === '/app' || window.location.pathname === '/login'
+    || window.location.pathname === '/demo') {
     if (FamilyPlaceApp) {
-      return <React.Suspense fallback={<p>家族の場所を準備しています…</p>}><FamilyPlaceApp /></React.Suspense>;
+      return <React.Suspense fallback={<BookLoading message="家族アプリを読み込んでいます…"/>}>
+        <FamilyPlaceApp publicDemo={window.location.pathname === '/demo'}/>
+      </React.Suspense>;
     }
-    return <main className="min-h-screen p-8">家族の場所は準備中です。</main>;
+    return <BookLoading message="家族の場所は準備中です。"/>;
   }
   const canonicalUrl = canonicalPurchaseUrl(window.location);
-  if (canonicalUrl) return <CanonicalPurchaseRedirect url={canonicalUrl} />;
+  if (canonicalUrl) return <CanonicalRedirect url={canonicalUrl} label="ページを開いています"/>;
   const purchaseIntent = params.get('entry') === 'purchase'
     ? readCommercePurchaseIntent(window.localStorage) : null;
 
   if (GuestTrialFlow && params.has('guest_trial')) {
-    return <React.Suspense fallback={<p>体験を準備しています…</p>}><GuestTrialFlow /></React.Suspense>;
+    return <div className="book-user-light"><React.Suspense fallback={<p>体験を準備しています…</p>}><GuestTrialFlow /></React.Suspense></div>;
   }
 
   const handoffToken = purchaseHandoffToken(params.toString());
   if (import.meta.env.VITE_COMMERCE_V2_ENABLED === 'true'
     && params.get('entry') === 'purchase' && commercePurchaseReviewRequested()
     && !params.has('checkout') && handoffToken)
-    return <PurchaseHandoffGate token={handoffToken} />;
+    return <div className="book-user-light"><PurchaseHandoffGate token={handoffToken} /></div>;
 
   if (import.meta.env.VITE_COMMERCE_V2_ENABLED === 'true'
     && params.get('entry') === 'purchase' && commercePurchaseReviewRequested()
     && !params.has('checkout') && !purchaseIntent) {
-    return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-7 py-16 text-center text-white">
+    return <main className="book-user-light mx-auto flex min-h-screen max-w-lg flex-col justify-center px-7 py-16 text-center">
       <h1 className="text-2xl leading-relaxed">購入内容を引き継げませんでした</h1>
       <p className="mt-7 leading-8 text-white/75">メールのURLが別のタブで開いた場合は、元の認証画面に戻り、メールに記載された数字を入力してください。無料3問の語りも元のタブに残っています。</p>
       <p className="mt-5 text-sm leading-7 text-white/60">元のタブがない場合は、無料3問の再開URLから開き直してください。</p>
@@ -152,43 +196,41 @@ function RootScreen() {
     return <GiftThreeQuestionsPage />;
   }
 
-  if (params.has('supporter_sms')) return <SupporterSmsEntry client={adminSupabaseClient} inviteId={params.get('supporter_sms')} renderInvitation={props=><Scene_SupporterInviteReceived {...props} />} />;
+  if (params.has('supporter_sms')) return <div className="book-user-light"><SupporterSmsEntry client={adminSupabaseClient} inviteId={params.get('supporter_sms')} renderInvitation={props=><Scene_SupporterInviteReceived {...props} />} /></div>;
 
   if (import.meta.env.VITE_FAMILY_CONNECTION_TEST === 'true' && shouldOpenApplication()) {
     return <FamilyTestGate params={params} />;
   }
 
   if (params.has("memory_request")) {
-    if (params.has("request_token")) return <StoryRequestRecipient
+    if (params.has("request_token")) return <div className="book-user-light"><StoryRequestRecipient
       client={adminSupabaseClient}
       requestId={params.get("memory_request") || ""}
       requestToken={params.get("request_token") || ""}
-    />;
+    /></div>;
     return (
-      <ThemeMemoryRequestRecipient
+      <div className="book-user-light"><ThemeMemoryRequestRecipient
         supabaseClient={adminSupabaseClient}
         requestId={params.get("memory_request") || ""}
-      />
+      /></div>
     );
   }
 
   if (params.has("voice")) {
     const publicId = params.get("voice") || "";
-    const shelfPerson = params.get('family_shelf') || '';
-    const shelfOrigin = params.get('origin') === 'tree' ? 'tree' : 'home';
+    const shelfPerson=params.get("shelf_person") || "";
     return (
       <PublishedWebBook
         supabaseClient={adminSupabaseClient}
-        publicId={publicId}
-        returnHref={/^[a-f0-9]{48}$/i.test(publicId)
-          && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(shelfPerson)
-          ? `/?app=family_place&person=${encodeURIComponent(shelfPerson)}&tab=books&origin=${shelfOrigin}` : null}
+        publicId={publicId} demo={params.has('demo_return')}
+        returnHref={publicId === SAMPLE_WEB_BOOK_ID
+          ? '/demo'
+          : /^[a-f0-9]{48}$/i.test(publicId)
+          ? `/?book_family=${encodeURIComponent(publicId)}`
+          : publicId.startsWith('family-shelf-') && /^[a-f0-9-]{36}$/i.test(shelfPerson)
+          ? `/app?person=${encodeURIComponent(shelfPerson)}&tab=books&family_record_sharing=1` : null}
       />
     );
-  }
-
-  if (params.has("library")) {
-    return <VoiceLibraryPage supabaseClient={adminSupabaseClient} />;
   }
 
   if (params.has("admin")) {
@@ -199,9 +241,9 @@ function RootScreen() {
   return shouldOpenApplication() ? <App /> : <LandingPage />;
 }
 
-function CanonicalPurchaseRedirect({ url }) {
+function CanonicalRedirect({url, label}) {
   useEffect(() => { window.location.replace(url); }, [url]);
-  return <main className="flex min-h-screen items-center justify-center text-white">購入画面を開いています…</main>;
+  return <main className="app-initial-redirect"><span className="sr-only" role="status">{label}</span></main>;
 }
 
 function FamilyTestGate({params}) {
@@ -218,7 +260,7 @@ function FamilyTestGate({params}) {
   }, []);
   if (!ready) return <p>準備しています…</p>;
   // Phone-only subjects must never enter the legacy auto-create Person path.
-  if (phoneAccount || params.has('family_connect') || params.has('family')) return <FamilyConnectionTest
+  if (phoneAccount || params.has('family_connect')) return <FamilyConnectionTest
     client={adminSupabaseClient}
     onOwnStory={phoneAccount ? undefined : ()=>location.assign('/?app=1')}
     renderBook={props=><FamilyBookFlow {...props} client={adminSupabaseClient}/>}
@@ -232,7 +274,7 @@ function FamilyTestGate({params}) {
     renderTheme={props=><FamilyThemeFlow key={props.workspace.project_id} {...props}/>}
     renderDelivery={props=><FamilyDeliverySettings key={props.workspace.project_id} {...props}/>}
   />;
-  return <><nav style={{background:'#101c2c',padding:12,color:'#eee',textAlign:'center'}} aria-label="物語を切り替える"><a href="/?app=1&family=1">わたしの物語 ／ 支えている物語　〉</a></nav><App /></>;
+  return <App />;
 }
 
 if (import.meta.env.VITE_FAMILY_CONNECTION_TEST === 'true' && 'serviceWorker' in navigator) {
@@ -242,7 +284,7 @@ if (import.meta.env.VITE_FAMILY_CONNECTION_TEST === 'true' && 'serviceWorker' in
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     {import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && <aside style={{background:'#fff4ce',color:'#342f22',padding:'8px 12px',fontSize:12,textAlign:'center'}}>
-      TEST専用・本番の記録には接続しません　<a href="/?app=1&family=1" style={{textDecoration:'underline'}}>母娘接続の確認</a>
+      TEST専用・本番の記録には接続しません　<a href="/app" style={{textDecoration:'underline'}}>家族アプリを開く</a>
     </aside>}
     <RootScreen />
   </React.StrictMode>

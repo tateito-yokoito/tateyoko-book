@@ -1,5 +1,7 @@
+import { bookPhotoDimensions } from "./bookPhotoLayout.js";
+
 // Shared source for paper preview, production rendering, and Web Book publication.
-export async function loadBookWork(client, projectId) {
+export async function loadBookWork(client, projectId, recordPhotosEnabled = false) {
   const {data:work,error}=await client.rpc('get_book_work',{input_project_id:projectId});
   if(error)throw error;
   let answers,media;
@@ -26,9 +28,56 @@ export async function loadBookWork(client, projectId) {
   for(const m of media) {
     if(!['photo','audio'].includes(m.asset_type))continue;
     const bucket=m.asset_type==='photo'?'photos':'audio';
-    const {data,error}=await client.storage.from(bucket).createSignedUrl(m.storage_path,3600);
+    const frozenRecord=m.storage_path.startsWith('book-record-snapshot/');
+    const {data,error}=frozenRecord
+      ? await client.functions.invoke('book-record-photo',{body:{ action:'frozen', projectId, path:m.storage_path }})
+      : await client.storage.from(bucket).createSignedUrl(m.storage_path,3600);
     if(error)throw error;
-    (grouped[m.answer_id]||=[]).push({...m,url:data?.signedUrl});
+    (grouped[m.answer_id]||=[]).push({...m,url:data?.signedUrl || data?.url});
+
   }
-  return {work,answers,mediaByAnswerId:grouped};
+  const recordUrls=[];
+  if(recordPhotosEnabled && !work.confirmed_at) {
+    const {data:refs,error}=await client.rpc('book_record_photos_for_preview',{input_project:projectId});
+    if(error) throw error;
+    for(const ref of refs || []) {
+      let url=null;
+      if(ref.available) {
+        const {data,error,response}=await client.functions.invoke('book-record-photo',{body:{action:'read',referenceId:ref.id}});
+        if(!error && data instanceof Blob) {
+          url=URL.createObjectURL(data.slice(0,data.size,response?.headers.get('X-Media-Type') || 'image/jpeg'));
+          recordUrls.push(url);
+        }
+      }
+      (grouped[ref.answer_id]||=[]).push({id:ref.id,asset_type:'photo',url,caption:ref.caption,recordReference:true,recordAssetId:ref.asset_id});
+    }
+  }
+  return {work,answers,mediaByAnswerId:grouped,recordUrls};
+}
+
+// Older uploads may not carry dimensions. Resolve them using the same signed
+// image used in the preview and freeze the measurements with the selected work.
+export async function measureBookPhotos(mediaByAnswerId) {
+  const candidates = Object.values(mediaByAnswerId).flat().filter(item =>
+    item.asset_type === "photo" && item.url && item.meta_json?.book_layout?.placement !== "excluded"
+    && !bookPhotoDimensions(item.meta_json?.width, item.meta_json?.height));
+  const dimensions = {};
+  for (let index = 0; index < candidates.length; index += 12) {
+    await Promise.all(candidates.slice(index, index + 12).map(item => new Promise(resolve => {
+      const image = new Image();
+      const done = () => {
+        window.clearTimeout(timer);
+        image.onload = null;
+        image.onerror = null;
+        const size = bookPhotoDimensions(image.naturalWidth, image.naturalHeight);
+        if (size) dimensions[item.id] = size;
+        resolve();
+      };
+      const timer = window.setTimeout(done, 5000);
+      image.onload = done;
+      image.onerror = done;
+      image.src = item.url;
+    })));
+  }
+  return dimensions;
 }

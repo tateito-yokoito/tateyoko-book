@@ -10,7 +10,19 @@ Vercel の Production 環境は `main` を追跡している。したがって `
 
 回答 UI の機能テストは `node --test scripts/tests/answer-text-draft.test.mjs scripts/tests/story-request-composer-progress.test.mjs scripts/tests/story-request-book.test.mjs scripts/tests/theme-extra-selection.test.mjs scripts/tests/trial-written-retention.test.mjs`、成果物テストは `node scripts/tests/answer-experience-release.mjs dist` です。実録音・LINE 送信・本番保存を伴う動作は、ビルド検査とは別に TEST または承認済み本番操作で確認します。
 
+公開デモ（`/demo`）は、本番アプリと同じ成果物で毎回更新します。本番ビルドでは家系図とデモの回帰テストを行い、`/demo` が共通の入口を使うことを検査します。本番公開後は `node scripts/deploy/check-production-demo.mjs` で、トップ・家族アプリ・デモが今回のビルドを配信していることを確認し、デモから今回の変更箇所を開いて確認します。家系図・BOOKのデモデータを変更したリリースでは、再訪時のブラウザ内の編集データも確認対象に含めます。
+
 当時のローカルDB定義は `docs/answer-ui-applied-db-snapshot/` に参照用として追跡します。実環境のマイグレーション履歴番号と元ファイル名が異なるため、通常の `supabase/migrations/` へは置きません。
 
 
 2026-10-30 の TEST 実保存では、無料3問の文章2件と音声1件を確認。録音ファイルは TEST Storage に存在し、文章の下書きは確定後に破棄状態になった。再読み込み後も回答を確認した。TEST の期限設定は無効だが、旧文字トリガーが期限を作ったため、音声と同じ有効スイッチを確認する修正を `202610300001_align_written_trial_retention_feature_flag.sql` に分離し、TEST に適用した。本番 DB には未適用。既存の誤作成された TEST 期限行は今回削除していない。
+
+## 本番の配備とソースの照合
+
+本番ビルドは、Vercel CLI にサインイン済みの環境で、GitHubへ保存したクリーンなチェックアウトから実行します。候補の参照を `RELEASE_GITHUB_REF` に完全なブランチ名またはタグ名で指定します。例は `refs/heads/codex/book-layout-release` です。Vercel CLI を別の場所から使う場合は `RELEASE_VERCEL_CLI` に実行ファイルのパスを指定できます。
+
+本番ビルドは `node scripts/deploy/check-production-source.mjs --live` を実行します。公開ドメインの配備IDと配備元コミットを記録と照合し、候補のHEADがGitHub上の参照と一致し、現行本番ソースを祖先に持つ場合にビルドします。ソースの所在が未確定の配備、未コミットの差分を含む配備、配備記録と公開ドメインの不一致があれば、先に復元・照合します。
+
+切り替える前に承認対象の差分と公開済み機能の維持を確認します。静的な成果物をCLIで配備する場合は、ソースの完全なSHAを `releaseGitSha` メタデータにも付けます。切り替え後、公開ドメインの配備IDと主要な動作を確認し、配備ID、GitHubのコミットへのリンク、成果物のSHA-256一覧、直前の復旧用配備IDを配備記録に添えます。
+
+2026年12月8日の現行配備は、ソースの対応を復元できるまで統合の基点に使えません。組版・購入のTEST検証と本番切り替えは分けて管理します。

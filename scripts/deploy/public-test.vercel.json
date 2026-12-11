@@ -3,6 +3,11 @@
   "buildCommand": "",
   "installCommand": "",
   "outputDirectory": ".",
+  "rewrites": [
+    { "source": "/app", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/demo", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

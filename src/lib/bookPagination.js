@@ -78,3 +78,150 @@ export function paginateBookBody(paragraphs, {
   if (page.length || pages.length === 0) finishPage();
   return pages;
 }
+
+// Choose display-only line breaks at Japanese phrase boundaries. The stored
+// question remains untouched, so the book and Web book share the same words.
+export function bookQuestionLines(value, maxChars = 19) {
+  const question = String(value || "この語り").replace(/\s+/g, " ").trim();
+  const chars = Array.from(question);
+  if (chars.length <= maxChars) return [question];
+  const count = Math.ceil(chars.length / maxChars);
+  const boundaries = new Set();
+  let offset = 0;
+  for (const part of new Intl.Segmenter("ja", { granularity: "word" }).segment(question)) {
+    offset += Array.from(part.segment).length;
+    boundaries.add(offset);
+  }
+  const lines = [];
+  let start = 0;
+  for (let remaining = count; remaining > 1; remaining -= 1) {
+    const left = chars.length - start;
+    const target = left / remaining;
+    const min = Math.max(1, left - maxChars * (remaining - 1));
+    const max = Math.min(maxChars, left - (remaining - 1));
+    let best = -1;
+    let bestScore = Infinity;
+    for (let length = min; length <= max; length += 1) {
+      const end = start + length;
+      if (/[、。？！?！]/u.test(chars[end] || "")) continue;
+      const last = chars[end - 1];
+      const phraseEnd = /[、。？！?！:：；;はがをにでとも]/u.test(last || "");
+      const continuation = last === "て" || (last === "で" && chars[end - 2] === "ん")
+        || (/[いんしっま]/u.test(last || "") && /[たてでるし]/u.test(chars[end] || ""))
+        || /^(?:いた|いる|いました|います|ている|ていた)/u.test(chars.slice(end, end + 4).join(""));
+      const score = (length - target) ** 2 * 2 + (phraseEnd ? 0 : boundaries.has(end) ? 24 : 48)
+        + (continuation ? 60 : 0);
+      if (score < bestScore) { best = end; bestScore = score; }
+    }
+    if (best < 0) best = start + Math.round(target);
+    lines.push(chars.slice(start, best).join("").trim());
+    start = best;
+  }
+  lines.push(chars.slice(start).join("").trim());
+  return lines;
+}
+
+// Estimate conservatively within the fixed print column. Keep the source runs
+// intact so a page break never becomes a paragraph break or drops a character.
+const printWordSegmenter = typeof Intl.Segmenter === "function"
+  ? new Intl.Segmenter("ja", { granularity: "word" })
+  : null;
+
+function preferPrintBreak(lines, end, earliest, charsPerLine, linesPerPage) {
+  let row = end - 1;
+  let offset = lines[row].text.length;
+  // Look for a sentence end close to the foot of the page.
+  for (let index = row; index >= Math.max(earliest - 1, end - 3); index -= 1) {
+    const matches = [...lines[index].text.matchAll(/[。！？!?]+[」』）】]*/gu)];
+    const last = matches.at(-1);
+    if (last) {
+      row = index;
+      offset = last.index + last[0].length;
+      break;
+    }
+  }
+  if (row === end - 1 && offset === lines[row].text.length && printWordSegmenter) {
+    const joined = lines[row].text + lines[end].text;
+    for (const segment of printWordSegmenter.segment(joined)) {
+      const boundary = segment.index + segment.segment.length;
+      if (boundary === offset) break;
+      if (boundary > offset) {
+        if (segment.index > 0) offset = segment.index;
+        break;
+      }
+    }
+  }
+  const continuationLimit = Math.ceil((lines.length - end) / linesPerPage) * linesPerPage;
+  const suffix = lines[row].text.slice(offset);
+  if (suffix) {
+    let stop = row + 1;
+    while (stop < lines.length && !lines[stop].starts && !lines[stop - 1].text.endsWith("\n")) {
+      stop += 1;
+    }
+    const rest = graphemes(suffix + lines.slice(row + 1, stop).map(line => line.text).join(""));
+    const rows = [];
+    for (let index = 0; index < rest.length; index += charsPerLine) {
+      rows.push({ text: rest.slice(index, index + charsPerLine).join(""), starts: false });
+    }
+    if (lines.length - stop + rows.length > continuationLimit) return end;
+    lines[row].text = lines[row].text.slice(0, offset);
+    lines.splice(row + 1, stop - row - 1, ...rows);
+  } else if (lines.length - row - 1 > continuationLimit) {
+    return end;
+  }
+  return row + 1;
+}
+
+export function paginatePrintBody(paragraphs, { charsPerLine, linesPerPage, firstPageLines, paragraphGap = .5 }) {
+  const lines = paragraphs.flatMap((paragraph, paragraphIndex) => {
+    const rows = [];
+    const hardLines = paragraph.split("\n");
+    for (const [index, hardLine] of hardLines.entries()) {
+      const chars = graphemes(hardLine + (index < hardLines.length - 1 ? "\n" : ""));
+      while (chars.length) {
+        const starts = rows.length === 0;
+        const limit = charsPerLine - (starts ? 1 : 0);
+        rows.push({ text: chars.splice(0, limit).join(""), paragraphIndex, starts });
+      }
+    }
+    return rows;
+  });
+
+  const pages = [];
+  let start = 0;
+  while (start < lines.length) {
+    const capacity = pages.length ? linesPerPage : firstPageLines;
+    let end = start;
+    let used = 0;
+    while (end < lines.length) {
+      const cost = 1 + (end > start && lines[end].starts ? paragraphGap : 0);
+      if (used + cost > capacity) break;
+      used += cost;
+      end += 1;
+    }
+    if (end < lines.length) {
+      // Avoid leaving one to three lines at the end of a story, and prefer
+      // authored breaks (when available) near the foot of the page.
+      const minTail = Math.min(6, linesPerPage);
+      const latest = Math.min(end, lines.length - minTail);
+      const earliest = Math.max(start + Math.min(4, capacity), end - 5);
+      if (latest >= earliest) {
+        end = latest;
+        for (let cut = latest; cut >= earliest; cut -= 1) {
+          if (lines[cut].starts) { end = cut; break; }
+        }
+      }
+      if (!lines[end].starts) {
+        end = preferPrintBreak(lines, end, Math.min(earliest, end), charsPerLine, linesPerPage);
+      }
+    }
+    const runs = [];
+    for (const row of lines.slice(start, end)) {
+      if (!runs.length || row.starts) runs.push(row.text);
+      else runs[runs.length - 1] += row.text;
+    }
+    pages.push({ paragraphs: runs, continuesParagraph: !lines[start].starts });
+    start = end;
+  }
+  return pages;
+}

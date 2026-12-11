@@ -65,6 +65,7 @@ export default function BookOpsReview({ client, role }) {
     catch (e) { setError(e.message); }
     finally { setBusy(false); }
   };
+  const autoPhotoLayout = detail?.revision?.snapshot?.cover?.paper_layout?.version === "photo-first-v1";
   const answers = detail?.revision?.snapshot?.answers || [];
   const photos = (detail?.revision?.snapshot?.media || []).filter(m => m.asset_type === "photo");
   const currentAnswer = answers.find(a => a.id === answerId);
@@ -131,14 +132,14 @@ export default function BookOpsReview({ client, role }) {
               <button className={buttonClass} disabled={busy || !reason.trim()} onClick={() => run("revise", {
                 patch:{ type:"answer_text", id:answerId, value:answerText },reason
               })}>本文を別版として保存し再生成</button></>}
-            <label className="block">写真の配置<select className={inputClass} value={photoId} onChange={e=>setPhotoId(e.target.value)}>
+            <label className="block">{autoPhotoLayout ? "写真の除外" : "写真の配置"}<select className={inputClass} value={photoId} onChange={e=>setPhotoId(e.target.value)}>
               <option value="">写真を選択</option>{photos.map((m,i)=><option key={m.id} value={m.id}>{i+1}. {m.id.slice(0,8)}</option>)}</select></label>
-            {photoId && <><select className={inputClass} value={placement} onChange={e=>setPlacement(e.target.value)}>
+            {photoId && <>{!autoPhotoLayout && <select className={inputClass} value={placement} onChange={e=>setPlacement(e.target.value)}>
               <option value="opener">見開き冒頭</option><option value="after_full">本文の後</option>
               <option value="after_half">本文の途中</option><option value="excluded">除外（顧客確認必須）</option>
-            </select><button className={buttonClass} disabled={busy || !reason.trim()} onClick={()=>run("revise",{
-              patch:{type:"photo_layout",id:photoId,value:placement},reason
-            })}>写真配置を別版として保存し再生成</button></>}
+            </select>}<button className={buttonClass} disabled={busy || !reason.trim()} onClick={()=>run("revise",{
+              patch:{type:"photo_layout",id:photoId,value:autoPhotoLayout ? "excluded" : placement},reason
+            })}>{autoPhotoLayout ? "写真を除外して再生成（顧客確認必須）" : "写真配置を別版として保存し再生成"}</button></>}
             <label className="block">修正理由<input className={inputClass} value={reason} onChange={e=>setReason(e.target.value)} /></label>
           </>}
           <ol className="space-y-2">{detail.revisions.map(r => <li key={r.id} className="border-t py-2 text-sm">

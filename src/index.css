@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;500&family=Noto+Sans+JP:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;500;550&family=Noto+Sans+JP:wght@400;500;600&display=swap");
 
 @tailwind base;
 @tailwind components;
@@ -37,6 +37,79 @@ body {
   padding-bottom: calc(env(safe-area-inset-bottom) + 6rem);
   padding-left: 24px;
   padding-right: 24px;
+}
+
+.app-container:has(.commerce-v2-review) {
+  padding-top: env(safe-area-inset-top);
+}
+
+.app-container:has(.book-auth-entry) {
+  max-width: none;
+  padding-top: env(safe-area-inset-top);
+  background: #f8f7f2;
+  color: #243b31;
+}
+
+.book-auth-entry {
+  min-height: 100dvh;
+  justify-content: flex-start;
+  padding-top: 1.5rem;
+  background: #f8f7f2;
+  color: #243b31;
+  font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+}
+
+.book-auth-entry > div {
+  max-width: 26rem;
+  width: 100%;
+  padding-top: 1.5rem;
+  text-align: left;
+}
+
+.book-auth-entry .text-narrative {
+  font-family: inherit;
+}
+
+.book-auth-entry-brand {
+  color: #6b805f;
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+}
+
+.book-auth-entry .book-auth-entry-title {
+  color: #243b31;
+  font-size: 1.65rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.book-auth-entry .book-auth-entry-copy {
+  color: #5d6c61;
+  font-size: .95rem;
+  line-height: 1.9;
+}
+
+.book-auth-entry .btn-quiet {
+  min-height: 3.5rem;
+  border: 1px solid #4e7925;
+  background: #4e7925;
+  color: white;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.book-auth-entry button:not(.btn-quiet) {
+  min-height: 3.25rem;
+  border-color: #aabca9;
+  background: #fffefa;
+  color: #345b39;
+  font-size: .95rem;
+  font-weight: 600;
+}
+
+.book-auth-entry a[href*='/contact/'] {
+  color: #5d6c61;
 }
 
 .app-container button,
@@ -536,3 +609,86 @@ input.quiet-input:-webkit-autofill:active {
 }
 .book-paper-turn { animation: book-paper-enter .28s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .book-paper-turn { animation: none; } }
+
+/* The shared Commerce V2 final review uses the family app's light palette. */
+body:has(.commerce-v2-review) { background: #f8f7f2; color: #243b31; }
+.commerce-v2-review {
+  min-height: 100dvh; width: 100%; padding: 1.5rem 1.25rem 3rem;
+  background: #f8f7f2; color: #243b31;
+  font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+}
+.commerce-v2-review > p[role="status"] {
+  margin-bottom: 1.5rem; border: 1px solid #d8d6bf; border-radius: .75rem;
+  background: #f3f1e4; color: #555e42; font-weight: 400; line-height: 1.5;
+}
+.commerce-v2-review-kicker {
+  color: #6b805f; font-size: .825rem; font-weight: 500; letter-spacing: .16em;
+}
+.commerce-v2-review-kicker strong { font-weight: 700; }
+.commerce-v2-review > h1 {
+  margin-top: .75rem; color: #243b31; font-size: 1.65rem;
+  font-weight: 600; line-height: 1.6; letter-spacing: .02em;
+}
+.commerce-v2-review > h1 + p {
+  margin-top: .5rem; color: #5d6c61; font-size: .95rem; line-height: 1.75rem;
+}
+.commerce-v2-review > div {
+  margin-top: 1.75rem; padding: 0; overflow: hidden;
+  border: 1px solid #dce2d7; border-radius: 1rem; background: #fffefa;
+  box-shadow: 0 8px 24px rgba(38,57,44,.045);
+}
+.commerce-v2-review dl { padding: .5rem 1.25rem 0; }
+.commerce-v2-review dl > div {
+  gap: 1.25rem; margin-top: 0; padding: 1rem 0; border-bottom: 1px solid #e8ebe4;
+  font-size: .95rem;
+}
+.commerce-v2-review dl > div:last-child { border-bottom: 0; }
+.commerce-v2-review dt { color: #647367; flex-shrink: 0; }
+.commerce-v2-review dl > div:nth-child(1) dd,
+.commerce-v2-review dl > div:nth-child(2) dd { font-weight: 600; }
+.commerce-v2-review > div > div[aria-live="polite"] {
+  margin-top: 0; padding: 1.25rem; border-color: #dce2d7;
+  background: #f3f6ef; font-size: .95rem;
+}
+.commerce-v2-review > div > div[aria-live="polite"] p { gap: 1rem; }
+.commerce-v2-review > div > div[aria-live="polite"] p span:first-child { color: #5d6c61; }
+.commerce-v2-review > div > div[aria-live="polite"] p:last-child {
+  border-color: #dce2d7; font-size: 1.1rem;
+}
+.commerce-v2-review > div > div[aria-live="polite"] p:last-child span { color: #243b31; font-weight: 600; }
+.commerce-v2-review > div > div[aria-live="polite"] p:last-child strong {
+  color: #345b39; font-size: 1.25rem;
+}
+.commerce-v2-review > p[role="status"]:not(:first-child) {
+  border: 1px solid #e1d5af; background: #fbf5df; color: #63582c;
+}
+.commerce-v2-review > p[role="alert"] {
+  padding: 1rem; border-radius: .75rem; background: #fbefeb; color: #9a4b37;
+}
+.commerce-v2-review > p[role="note"] { color: #9a4b37; }
+.commerce-v2-review > button:first-of-type {
+  min-height: 3.5rem; padding: .75rem 1.25rem;
+  background: #4e7925; color: #fff; font-size: 1rem; font-weight: 600;
+}
+.commerce-v2-review > button:last-of-type {
+  min-height: 2.75rem; color: #4f6953; font-weight: 500; text-underline-offset: 4px;
+}
+@media (min-width: 640px) {
+  .commerce-v2-review { padding: 3.5rem 2rem 3rem; }
+  .commerce-v2-review > h1 { font-size: 1.85rem; }
+  .commerce-v2-review dl { padding-right: 1.75rem; padding-left: 1.75rem; }
+  .commerce-v2-review > div > div[aria-live="polite"] { padding-right: 1.75rem; padding-left: 1.75rem; }
+}
+
+.commerce-v2-subject-name{margin-top:1.75rem;padding:1.25rem;border:1px solid #dce2d7;border-radius:1rem;background:#fffefa;color:#243b31}
+.commerce-v2-subject-name h2{margin:0;font-size:1.08rem;font-weight:700}
+.commerce-v2-subject-name p{margin:.5rem 0 0;color:#596c60;font-size:.875rem;line-height:1.7}
+.commerce-v2-subject-name-fields{display:grid;min-width:0;gap:.9rem;margin-top:1.1rem}
+.commerce-v2-subject-name-fields .fp-name-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.commerce-v2-subject-name-fields .fp-reading-note{color:#596c60}
+.commerce-v2-subject-name-fields label{display:grid;gap:.4rem;color:#4b6253;font-size:.875rem;font-weight:600}
+.commerce-v2-subject-name-fields input{min-width:0;width:100%;min-height:48px;padding:.55rem .75rem;border:1px solid #bfcdbf;border-radius:.65rem;background:#fff;color:#243b31;font-size:1rem}
+.commerce-v2-subject-name>button{width:100%;min-height:48px;margin-top:1rem;border:0;border-radius:.75rem;background:#365c40;color:#fff;font-size:.95rem;font-weight:700}
+.commerce-v2-subject-name>button:disabled{opacity:.55}
+.commerce-v2-subject-name p[role=status]{color:#366747}
+.commerce-v2-subject-name p[role=alert]{color:#9a4b37}

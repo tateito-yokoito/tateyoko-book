@@ -1,6 +1,7 @@
 import { CHILDHOOD_TRIAL_QUESTIONS } from './childhoodTrial.js';
 
 const ids = new Set(CHILDHOOD_TRIAL_QUESTIONS.map(question => question.id));
+const personIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tenDays = 10 * 24 * 60 * 60 * 1000;
 
 export function guestTrialEndpoint(supabaseUrl) {
@@ -9,11 +10,32 @@ export function guestTrialEndpoint(supabaseUrl) {
   return `${url.origin}/functions/v1/guest-trial`;
 }
 
-export async function guestTrialStorageKey(giftToken = null) {
-  if (!giftToken) return 'tateyoko:guest-trial:self:v1';
+export async function guestTrialStorageKey(giftToken = null, personId = null) {
+  if (!giftToken) return guestTrialSelfStorageKey(personId);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(giftToken));
   const fingerprint = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
   return `tateyoko:guest-trial:gift:${fingerprint}:v1`;
+}
+
+export function guestTrialSelfStorageKey(personId = null) {
+  return personId ? `tateyoko:guest-trial:person:${personId}:v1` : 'tateyoko:guest-trial:self:v1';
+}
+
+export function guestTrialRingLoginUrl(personId,search='') {
+  const params = new URLSearchParams({ return_trial: '1' });
+  if (personIdPattern.test(personId || '')) params.set('person', personId);
+  if (new URLSearchParams(search).get('family_record_sharing') === '1')
+    params.set('family_record_sharing','1');
+  return `/login?${params}`;
+}
+
+export function guestTrialRingReturnUrl(search) {
+  const personId = new URLSearchParams(search).get('person');
+  const params = new URLSearchParams({ guest_trial: '1', save: '1' });
+  if (personIdPattern.test(personId || '')) params.set('person', personId);
+  if (new URLSearchParams(search).get('family_record_sharing') === '1')
+    params.set('family_record_sharing','1');
+  return `/?${params}`;
 }
 
 export function readGuestTrialSession(storage, key) {
@@ -55,6 +77,8 @@ export function guestTrialResumeUrl(location, session) {
   if (!/^[a-f0-9]{64}$/.test(session?.token || '')) throw new Error('再開URLを作成できません');
   const url = new URL('/', location.origin);
   url.searchParams.set('guest_trial', '1');
+  const personId = new URL(location.href || location.origin).searchParams.get('person');
+  if (/^[0-9a-f-]{36}$/i.test(personId || '')) url.searchParams.set('person', personId);
   url.hash = `resume=${session.token}`;
   return url.toString();
 }
@@ -77,7 +101,8 @@ export function takeGuestTrialResumeToken(location = window.location) {
   return /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
 
-export async function guestTrialRequest(supabaseUrl, action, { sessionToken, giftToken, questionId, audio, text, style, discountCode, eventName } = {}) {
+export async function guestTrialRequest(supabaseUrl, action, { sessionToken, giftToken, questionId, audio,
+  text, style, discountCode, eventName, photo, photoId, locked } = {}) {
   const endpoint = guestTrialEndpoint(supabaseUrl);
   const url = `${endpoint}?action=${encodeURIComponent(action)}`;
   let body;
@@ -97,6 +122,9 @@ export async function guestTrialRequest(supabaseUrl, action, { sessionToken, gif
       body.set('questionId', questionId);
     }
     if (audio) body.set('audio', audio, audio.name || 'recording.m4a');
+    if (photo) body.set('photo', photo, photo.name || 'photo.jpg');
+    if (photoId) body.set('photoId', photoId);
+    if (typeof locked === 'boolean') body.set('locked', String(locked));
     if (typeof text === 'string') body.set('text', text);
     if (action === 'polish') {
       if (typeof style === 'string') body.set('style', style);

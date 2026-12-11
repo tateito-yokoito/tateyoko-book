@@ -3,13 +3,19 @@ import { ChevronLeft, ArrowRight, Check } from 'lucide-react';
 import { selectedMoreOptions } from './lib/themeMore.js';
 import './theme-more.css';
 
-export default function ThemeMorePicker({ theme, options = [], selectedIds = [], onSelectionChange, onBack }) {
+export default function ThemeMorePicker({ theme, options = [], selectedIds = [], onSelectionChange, onBack, onConfirm, request = false, selectionLimit = Infinity }) {
   const selected = selectedMoreOptions(options, selectedIds);
-  const toggle = id => onSelectionChange(selectedIds.includes(id) ? selectedIds.filter(item => item !== id) : [...selectedIds, id]);
+  const toggle = id => {
+    if (selectedIds.includes(id)) onSelectionChange(selectedIds.filter(item => item !== id));
+    else if (selectedIds.length < selectionLimit) onSelectionChange([...selectedIds, id]);
+  };
+  const backLabel = onConfirm ? '年輪へ戻る' : 'テーマ終了へ戻る';
+  const confirmLabel = request ? '送り先を選ぶ'
+    : onConfirm ? '選んだ質問に答える' : `${selected.length}件選んで戻る`;
   return <main className="theme-more">
-    <header className="tm-nav"><button type="button" onClick={onBack} aria-label="テーマ完了に戻る"><ChevronLeft size={20}/></button><span>{theme?.label || '幼い頃'} · 問いを追加</span></header>
+    <header className="tm-nav"><button type="button" onClick={onBack} aria-label={onConfirm ? backLabel : 'テーマ完了に戻る'}><ChevronLeft size={20}/></button><span>{theme?.label || '幼い頃'} · {request ? '質問を送る' : '問いを追加'}</span></header>
     <div className="tm-scroll">
-      <div className="tm-intro"><h1 className="tm-picker-title">追加の質問を選んでください。</h1><p className="tm-count">ホームからも追加できます。</p></div>
+      <div className="tm-intro"><h1 className="tm-picker-title">{request ? '送りたい質問を選ぶ' : '追加の質問を選んでください。'}</h1>{!onConfirm && <p className="tm-count">ホームからも追加できます。</p>}</div>
       {[['skipped', 'スキップした質問'], ['extra', '追加の質問'], ['free', '問いにとらわれず']].map(([kind, title]) => {
         const items = options.filter(option => option.kind === kind);
         if (theme && !items.length) return null;
@@ -23,9 +29,9 @@ export default function ThemeMorePicker({ theme, options = [], selectedIds = [],
       })}
     </div>
     <footer className="tm-footer">
-      <p className="tm-count">{theme ? `${selected.length}問選択中。選んだ後、テーマ終了画面から回答できます。` : 'あとからでも追加できます。'}</p>
-      <button type="button" className="tm-primary" disabled={!selected.length} onClick={onBack}>{`${selected.length}件選んで戻る`}<ArrowRight size={18}/></button>
-      <button type="button" className="tm-secondary tm-next" onClick={onBack}>テーマ終了へ戻る<ArrowRight size={18}/></button>
+      <p className="tm-count">{onConfirm ? `${selected.length}問選択中` : theme ? `${selected.length}問選択中。選んだ後、テーマ終了画面から回答できます。` : 'あとからでも追加できます。'}</p>
+      <button type="button" className="tm-primary" disabled={!selected.length} onClick={onConfirm ? () => onConfirm(selected) : onBack}>{confirmLabel}<ArrowRight size={18}/></button>
+      <button type="button" className="tm-secondary tm-next" onClick={onBack}>{backLabel}<ArrowRight size={18}/></button>
     </footer>
   </main>;
 }

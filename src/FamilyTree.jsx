@@ -1,44 +1,95 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, ChevronRight, Pencil, Plus, RotateCcw, Users } from 'lucide-react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
-import { nextMatchingRelationSuggestion, spouseParentsOfChild, treeNeighbors } from './lib/familyTreeModel.js';
+import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
+import { personLifeCaption } from './lib/personAge.js';
+import { layoutWholeFamily, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
+import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
+import { familyTreeBranchMarks } from './lib/familyTreeBranchMarks.js';
 import './family-tree.css';
 
 export { treeNeighbors };
 
+function fitTreeZoom(graph, plan, maximum = 1.18) {
+  if (!plan.width || !plan.height) return null;
+  const style = getComputedStyle(graph);
+  const width = graph.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4;
+  const height = graph.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - 4;
+  return width > 0 && height > 0 ? Math.min(maximum,width / plan.width,height / plan.height) : null;
+}
+
+function centerBoard(graph,board,plan,centerId,zoom) {
+  const node = plan.nodes.find(item => item.person.id === centerId);
+  if (!node) return;
+  const bounds = graph.getBoundingClientRect(), content = board.getBoundingClientRect();
+  graph.scrollBy(content.left-bounds.left+(node.x+TREE_NODE_WIDTH/2)*zoom-graph.clientWidth/2,
+    content.top-bounds.top+(node.y+70)*zoom-graph.clientHeight*.48);
+}
+
+function showFittedBoard(graph,board) {
+  const bounds = graph.getBoundingClientRect(), content = board.getBoundingClientRect();
+  graph.scrollBy(content.left - bounds.left + (content.width-graph.clientWidth)/2,
+    content.top - bounds.top + (content.height-graph.clientHeight)/2);
+}
+
 function roleName(item) {
-  if (item.relation.relation_type === 'spouse') return '配偶者';
+  if (['実父','実母','養父','養母','継父','継母','実親','養親','継親'].includes(item.relation.kind)) return item.relation.kind;
   return item.person.gender === 'female' ? '母' : item.person.gender === 'male' ? '父' : '親';
 }
 
-function roundedRelationPath(points) {
-  let path = `M ${points[0].x} ${points[0].y}`;
-  for (let index = 1; index < points.length-1; index++) {
-    const previous = points[index-1]; const corner = points[index]; const next = points[index+1];
-    const beforeLength = Math.hypot(corner.x-previous.x,corner.y-previous.y);
-    const afterLength = Math.hypot(next.x-corner.x,next.y-corner.y);
-    if (!beforeLength || !afterLength) continue;
-    const radius = Math.min(6,beforeLength/2,afterLength/2);
-    const before = { x:corner.x-(corner.x-previous.x)*radius/beforeLength,
-      y:corner.y-(corner.y-previous.y)*radius/beforeLength };
-    const after = { x:corner.x+(next.x-corner.x)*radius/afterLength,
-      y:corner.y+(next.y-corner.y)*radius/afterLength };
-    path += ` L ${before.x} ${before.y} Q ${corner.x} ${corner.y} ${after.x} ${after.y}`;
-  }
-  return `${path} L ${points.at(-1).x} ${points.at(-1).y}`;
+function RelationLine({path}) {
+  return <g>
+    <path data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
+      strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
 }
 
-function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center = false }) {
+function TreeConnections({ plan }) {
+  const parentPaths = plan.paths.filter(path => path.kind === 'parent_child');
+  return <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
+    {plan.paths.filter(path => path.kind === 'spouse').map(path => <RelationLine key={path.id} path={path}/>)}
+    {parentPaths.map(path => <path key={path.id} d={path.d} className="ft-crossing-gap"/>)}
+    {parentPaths.map(path => <RelationLine key={path.id} path={path}/>)}
+    {parentPaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
+      <path d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance"/>
+      <path d={bridge.d} className="ft-connection"/>
+    </g>) || [])}
+    {plan.paths.filter(path => path.endReason === 'widowed').map(path =>
+      <text key={path.id} className="ft-spouse-end-label" data-edge-label={path.id} x={path.x} y={path.y-6}>
+        {spouseEndReasonLabels.widowed}
+      </text>)}
+  </svg>;
+}
+
+function PersonLifeDates({ birth, death, id }) {
+  if (!birth && !death) return null;
+  return <span className="ft-life-dates" id={id}>
+    {birth && <span>{birth}</span>}
+    {death && <span>没 {death}</span>}
+  </span>;
+}
+
+function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, center = false }) {
   const person = item.person || item;
+  const caption = personLifeCaption(person);
+  const ageOrStatus = caption.age || caption.status;
+  const dateId = useId();
+  const metaId = useId();
+  const description = [caption.birth || caption.death ? dateId : '', ageOrStatus || label ? metaId : ''].filter(Boolean);
   return <div className={`ft-node ${center ? 'is-center' : ''}`} data-person-id={person.id}>
-    <button type="button" className="ft-node-main" onClick={() => onCenter(person.id)}
-      aria-label={`${person.display_name}さんを中心にする`}>
+    <button type="button" className="ft-node-main" onClick={onPersonMenu ? () => onPersonMenu(person.id) : undefined}
+      aria-haspopup={onPersonMenu ? 'dialog' : undefined} aria-current={center || undefined}
+      aria-label={`${person.display_name}さん${onPersonMenu ? 'の人物メニュー' : ''}`}
+      aria-describedby={description.join(' ') || undefined}>
       <strong className="ft-person-name">{person.display_name}</strong>
-      <small>{label}</small>
+      <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
+      {(ageOrStatus || label) && <span className="ft-node-meta" id={metaId}>
+        {ageOrStatus && <span>{ageOrStatus}</span>}
+        {label && <small>{label}</small>}
+      </span>}
       <span className="ft-avatar-ring"><FamilyAvatar person={person}/></span>
     </button>
-    {center && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
+    {center && onEditProfile && !person.profile_read_only && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
       aria-label={`${person.display_name}さんの編集先を選ぶ`} title="編集先を選ぶ"><Pencil/></button>}
     {center && <button type="button" className="ft-page-open" onClick={() => onOpenPage(person.id)}
       aria-label={`${person.display_name}さんの個人ページを開く`} title="個人ページを開く"><BookOpen/></button>}
@@ -46,219 +97,452 @@ function PersonNode({ item, label, onCenter, onEditProfile, onOpenPage, center =
 }
 
 export default function FamilyTree({ people, relations, selfId, centerId, onCenter, onAdd,
-  onOpenPerson, onEditProfile, onHome, onScrollLeft, restoreScrollLeft,
-  suggestions = [], promptPersonId = null, onAnswerSuggestion, busy = false }) {
+  onOpenPerson, onEditProfile, onHome, onScrollLeft, restoreScrollLeft, restoreScrollTop,
+  initialView, initialZoom, initialBranches, initialGutters, onViewChange,
+  previewTools = null, suggestions = [], promptPersonId = null, onAnswerSuggestion, busy = false }) {
   const [editTargetId, setEditTargetId] = useState(null);
+  const [personMenuId, setPersonMenuId] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [suggestionToConfirm, setSuggestionToConfirm] = useState(null);
   const suggestionShown = useRef(false);
-  const [paths, setPaths] = useState([]);
-  const [zoom, setZoom] = useState(1);
-  const [boardSize, setBoardSize] = useState({ width:0,height:0 });
-  const pinchRef = useRef(null);
+  const [zoom, setZoom] = useState(initialZoom || 1);
+  const [viewMode, setViewMode] = useState(initialView || previewTools?.initialView || 'focus');
+  const [branchChanges,setBranchChanges] = useState(initialBranches || {});
+  const [gutters,setGutters] = useState(null);
+  const viewPicker = useRef(null);
+  const fitRequested = useRef(false);
+  const resetRequested = useRef(false);
+  const centerRequested = useRef(false);
+  const [printDetails, setPrintDetails] = useState(false);
+  const [printMenuOpen, setPrintMenuOpen] = useState(false);
+  const [printScope,setPrintScope] = useState('whole');
+  const pointers = useRef(new Map());
+  const gesture = useRef(null);
+  const pinchAnchor = useRef(null);
+  const branchAnchor = useRef(null);
+  const dragged = useRef(false);
   const graphRef = useRef(null);
   const boardRef = useRef(null);
-  const firstLayout = useRef(true);
+  const lastPlan = useRef(null);
+  const lastGutters = useRef(null);
   const center = people.find(item => item.id === centerId) || null;
-  const { parents, spouses, siblings, children } = treeNeighbors(centerId, people, relations);
+  const hasCenter = Boolean(center);
+  const menuPerson = people.find(item => item.id === personMenuId);
+  const view = familyTreeViews.find(item => item.id === viewMode);
+  const { parents, spouses, siblings, children, partnerParents } = treeNeighbors(centerId, people, relations);
+  const whole = useMemo(() => layoutWholeFamily(people,relations,{ centerId }), [people,relations,centerId]);
+  const generations = useMemo(() => new Map(whole.nodes.map(node => [node.person.id,node.generation])),[whole]);
+  const branchModel = useMemo(() => createFamilyTreeBranches(people,relations),[people,relations]);
+  const base = useMemo(() => familyTreeScope(viewMode,centerId,people,relations),[viewMode,centerId,people,relations]);
+  const visible = useMemo(() => branchModel.resolve(viewMode,centerId,branchChanges,base),[branchModel,viewMode,centerId,branchChanges,base]);
+  const labels = new Map([[centerId,centerId===selfId?'自分':'中心の人物']]);
+  for (const item of parents) labels.set(item.person.id,previewTools?.label?.(item.relation,centerId)||roleName(item));
+  for (const item of spouses) labels.set(item.person.id,previewTools?.label?.(item.relation,centerId)
+    || (item.relation.spouse_end_reason === 'divorced' ? '元配偶者'
+      : (['配偶者','パートナー','元配偶者','元パートナー'].includes(item.relation.kind) ? item.relation.kind : '配偶者')));
+  for (const item of siblings) labels.set(item.person.id,'兄弟姉妹');
+  for (const item of children) labels.set(item.person.id,'子ども');
+  for (const item of partnerParents) labels.set(item.person.id,`配偶者の${roleName(item)}`);
+  const plan = useMemo(() => {
+    if (visible.size === people.length) return whole;
+    const scope = branchModel.scope(visible);
+    return layoutWholeFamily(scope.people,scope.relations,{ generations });
+  },[visible,people.length,whole,branchModel,generations]);
+  const branchControls = useMemo(() => branchModel.controls(viewMode,centerId,branchChanges,visible,base),
+    [branchModel,viewMode,centerId,branchChanges,visible,base]);
+  const branches = useMemo(() => familyTreeBranchMarks(plan,branchControls,centerId,zoom),
+    [plan,branchControls,centerId,zoom]);
+  const printPlan = printScope === 'current' ? plan : whole;
+  const printArea = useRef(null);
+  useLayoutEffect(() => {
+    const area = printArea.current;
+    if (!area) return;
+    const fitPaper = () => {
+      if (area.clientWidth && area.clientHeight) {
+        const scale = Math.min(area.clientWidth / printPlan.width, area.clientHeight / printPlan.height);
+        area.style.setProperty('--ft-paper-scale', String(scale));
+      }
+    };
+    const observer = new ResizeObserver(fitPaper);
+    observer.observe(area);
+    window.addEventListener('beforeprint', fitPaper);
+    return () => { observer.disconnect(); window.removeEventListener('beforeprint', fitPaper); };
+  }, [printPlan,center,printDetails]);
+  // A4 landscape with 8 mm margins; used before the print viewport is measured.
+  const paperFallback = Math.min(1060 / (printPlan.width || 1), (printDetails ? 540 : 630) / (printPlan.height || 1));
+  const familyName = people.find(item => item.id === selfId)?.family_name || center?.family_name || '';
+  const selectPerson = id => {
+    setPersonMenuId(null);
+    if (id === centerId) return;
+    centerRequested.current = true;
+    setBranchChanges({});
+    onCenter(id);
+  };
+  const resetView = mode => {
+    resetRequested.current = true;
+    setBranchChanges({});
+    setZoom(1);
+    setViewMode(mode);
+  };
+  const selectView = mode => {
+    viewPicker.current.open = false;
+    viewPicker.current.querySelector('summary').focus();
+    if (mode !== viewMode) resetView(mode);
+  };
+  const menuOnCenter = menuPerson?.id === centerId;
+  const branchChoices = menuPerson && menuOnCenter && viewMode === 'whole' ? branchModel.byPerson.get(menuPerson.id).flatMap(group => {
+    if (branchChanges[group.key] || group.targets.some(id => !visible.has(id))) return [];
+    const next = { ...branchChanges,[group.key]:'closed' };
+    const folded = branchModel.resolve(viewMode,centerId,next,base);
+    const removed = visible.size - folded.size;
+    return removed > 0 && folded.has(menuPerson.id)
+      ? [{ group,next,text:`${group.label}の枝を折り畳む（${removed}人）` }] : [];
+  }) : [];
+  const portraitOf = id => graphRef.current?.querySelector(`[data-person-id="${CSS.escape(id)}"] .ft-avatar-ring`);
+  const cancelPersonMenu = () => {
+    setPersonMenuId(null);
+    portraitOf(menuPerson.id)?.closest('button')?.focus({ preventScroll:true });
+  };
+  const changeBranch = (anchor,next,folding) => {
+    if (folding) {
+      const remaining = branchModel.resolve(viewMode,centerId,next,base);
+      next = branchModel.prune(next,remaining);
+    }
+    const portrait = portraitOf(anchor);
+    if (portrait) {
+      const bounds = portrait.getBoundingClientRect();
+      branchAnchor.current = { id:anchor,x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2 };
+    }
+    setBranchChanges(next);
+    setPersonMenuId(null);
+  };
+  const openPersonPage = id => {
+    const graph = graphRef.current;
+    if (graph) onScrollLeft?.(graph.scrollLeft,graph.scrollTop);
+    onOpenPerson(id);
+  };
   useEffect(() => {
     if (suggestionShown.current) return;
-    const pending = suggestions.filter(item => !item.status);
-    const next = pending.find(item => promptPersonId
-      && [item.person_a_id,item.person_b_id,item.child_id,item.anchor_parent_id]
-        .includes(promptPersonId)) || pending[0];
+    const next = familyRelationPrompt(suggestions,promptPersonId);
     if (next) { suggestionShown.current = true; setSuggestionToConfirm(next); }
   }, [promptPersonId,suggestions]);
   useLayoutEffect(() => {
-    const board = boardRef.current;
     const graph = graphRef.current;
-    if (!board || !graph) return undefined;
-    let frame;
-    const draw = () => {
-      const origin = board.getBoundingClientRect();
-      const width = board.offsetWidth; const height = board.offsetHeight;
-      setBoardSize(previous => previous.width === width && previous.height === height
-        ? previous : { width,height });
-      const nodes = new Map([...board.querySelectorAll('[data-person-id]')].map(node => {
-        const rect = node.querySelector('.ft-avatar-ring').getBoundingClientRect();
-        const nodeRect = node.getBoundingClientRect();
-        const rowRect = node.closest('.ft-generation').getBoundingClientRect();
-        return [node.dataset.personId, {
-          x:(rect.left-origin.left+rect.width/2)/zoom,
-          top:(rect.top-origin.top)/zoom, bottom:(rect.bottom-origin.top)/zoom,
-          middle:(rect.top-origin.top+rect.height/2)/zoom,
-          radius:rect.width/zoom/2, nameTop:(nodeRect.top-origin.top)/zoom,
-          row: node.closest('.ft-generation')?.className || '',
-          rowTop:(rowRect.top-origin.top)/zoom, rowBottom:(rowRect.bottom-origin.top)/zoom,
-        }];
-      }));
-      const parentEdges = relations.filter(row => row.relation_type === 'parent_child')
-        .map(row => ({ row, start: nodes.get(row.person_a_id), end: nodes.get(row.person_b_id) }))
-        .filter(edge => edge.start && edge.end && edge.start.bottom < edge.end.top);
-      const coupleChildren = new Map();
-      for (const edge of parentEdges) {
-        const childId = edge.row.person_b_id;
-        if (coupleChildren.has(childId)) continue;
-        const parentIds = spouseParentsOfChild(relations, childId);
-        if (!parentIds) continue;
-        const pair = parentIds.map(id => nodes.get(id));
-        if (pair.some(node => !node) || pair[0].row !== pair[1].row
-          || pair.some(node => node.bottom >= edge.end.top)
-          || Math.abs(pair[0].x-pair[1].x) <= pair[0].radius+pair[1].radius) continue;
-        coupleChildren.set(childId, { parents:pair, child:edge.end,
-          pairKey:[...parentIds].sort().join(':') });
-      }
-      const separateEdges = parentEdges.filter(edge => !coupleChildren.has(edge.row.person_b_id));
-      const lanes = new Map();
-      const byRows = new Map();
-      separateEdges.forEach(edge => {
-        const key = `${edge.start.row}|${edge.end.row}`;
-        if (!byRows.has(key)) byRows.set(key, []);
-        byRows.get(key).push(edge);
-      });
-      byRows.forEach(edges => {
-        const sources = [...new Set(edges.map(edge => edge.row.person_a_id))]
-          .sort((a,b) => nodes.get(a).x-nodes.get(b).x);
-        const upperBottom = Math.max(...edges.map(edge => edge.start.rowBottom));
-        const lowerTop = Math.min(...edges.map(edge => edge.end.rowTop));
-        sources.forEach((id,index) => lanes.set(`${edges[0].start.row}|${edges[0].end.row}|${id}`,
-          upperBottom+(lowerTop-upperBottom)*(index+1)/(sources.length+1)));
-      });
-      const next = separateEdges.map(edge => {
-        const key = `${edge.start.row}|${edge.end.row}|${edge.row.person_a_id}`;
-        const sameTarget = separateEdges.filter(other => other.row.person_b_id === edge.row.person_b_id
-          && other.start.row === edge.start.row);
-        const targetIndex = sameTarget.findIndex(other => other.row.id === edge.row.id);
-        const sourceX = edge.start.x;
-        const targetX = edge.end.x+(targetIndex-(sameTarget.length-1)/2)*9;
-        const targetY = edge.end.nameTop-7;
-        return { id:edge.row.id, kind:'parent_child', d:roundedRelationPath([
-          { x:sourceX,y:edge.start.bottom }, { x:sourceX,y:lanes.get(key) },
-          { x:targetX,y:lanes.get(key) }, { x:targetX,y:targetY },
-        ]) };
-      });
-      const coupleChildCounts = new Map();
-      coupleChildren.forEach(({ pairKey }) => {
-        coupleChildCounts.set(pairKey,(coupleChildCounts.get(pairKey) || 0)+1);
-      });
-      coupleChildren.forEach(({ parents, child, pairKey }, childId) => {
-        const [left,right] = parents[0].x < parents[1].x ? parents : [...parents].reverse();
-        const gapStart = left.x+left.radius;
-        const gapEnd = right.x-right.radius;
-        const singleChildInGap = coupleChildCounts.get(pairKey) === 1
-          && child.x >= gapStart+6 && child.x <= gapEnd-6;
-        const jointX = singleChildInGap ? child.x : (gapStart+gapEnd)/2;
-        const jointY = jointX > (gapStart+gapEnd)/2 ? right.middle : left.middle;
-        const laneY = (Math.max(left.rowBottom,right.rowBottom)+child.rowTop)/2;
-        const targetY = child.nameTop-7;
-        next.push({ id:`couple-child-${childId}`, kind:'parent_child', d:singleChildInGap
-          ? `M ${jointX} ${jointY} V ${targetY}`
-          : roundedRelationPath([
-            { x:jointX,y:jointY }, { x:jointX,y:laneY },
-            { x:child.x,y:laneY }, { x:child.x,y:targetY },
-          ]) });
-      });
-      relations.filter(row => row.relation_type === 'spouse').forEach(row => {
-        const a = nodes.get(row.person_a_id); const b = nodes.get(row.person_b_id);
-        if (!a || !b || a.row !== b.row) return;
-        const [left,right] = a.x < b.x ? [a,b] : [b,a];
-        const x1 = left.x+left.radius; const x2 = right.x-right.radius;
-        if (x2 <= x1) return;
-        const mid = (x1+x2)/2;
-        next.push({ id:row.id, kind:'spouse', d:`M ${x1} ${left.middle} H ${mid} V ${right.middle} H ${x2}` });
-      });
-      setPaths(next);
+    if (!graph) return;
+    const measure = () => {
+      if (!graph.clientWidth || !graph.clientHeight) return;
+      // Keep a little more than half a viewport above and below the board,
+      // including when the whole tree fits on screen.
+      const x = Math.ceil(graph.clientWidth/2), y = Math.ceil(graph.clientHeight*.75);
+      setGutters(current => current?.x === x && current?.y === y ? current : { x,y });
     };
-    const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
-    const observer = new ResizeObserver(schedule);
-    observer.observe(board);
-    board.querySelectorAll('.ft-avatar-ring').forEach(node => observer.observe(node));
-    window.addEventListener('resize', schedule);
-    draw();
-    const selected = [...board.querySelectorAll('[data-person-id]')]
-      .find(node => node.dataset.personId === centerId);
-    if (firstLayout.current && restoreScrollLeft != null) {
-      graph.scrollLeft = restoreScrollLeft;
-    } else if (selected) {
-      const boardRect = board.getBoundingClientRect();
-      const selectedRect = selected.getBoundingClientRect();
-      graph.scrollLeft = selectedRect.left - boardRect.left + selectedRect.width / 2 - graph.clientWidth / 2;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(graph);
+    return () => observer.disconnect();
+  },[hasCenter]);
+  useLayoutEffect(() => {
+    const graph = graphRef.current;
+    const board = boardRef.current;
+    if (!graph || !board || !gutters) return;
+    const first = lastPlan.current === null;
+    const planChanged = lastPlan.current !== plan;
+    const previousGutters = lastGutters.current;
+    lastPlan.current = plan;
+    lastGutters.current = gutters;
+    onViewChange?.(viewMode,zoom,branchChanges,gutters);
+    if (first && restoreScrollLeft != null) {
+      const style = getComputedStyle(graph);
+      const oldWidth = graph.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      const oldX = initialGutters?.x ?? Math.max(0,(oldWidth-plan.width*zoom)/2);
+      graph.scrollTo(restoreScrollLeft+gutters.x-oldX,(restoreScrollTop || 0)+gutters.y-(initialGutters?.y ?? 0));
+      return;
     }
-    firstLayout.current = false;
-    onScrollLeft?.(graph.scrollLeft);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener('resize', schedule); };
-  }, [centerId, people, relations, zoom]);
-  const touchDistance = touches => Math.hypot(touches[0].clientX-touches[1].clientX,
-    touches[0].clientY-touches[1].clientY);
-  const onTouchStart = event => {
-    if (event.touches.length === 2) pinchRef.current = {
-      distance:touchDistance(event.touches), zoom,
-    };
+    if (branchAnchor.current) {
+      const { id,x,y } = branchAnchor.current;
+      branchAnchor.current = null;
+      const bounds = portraitOf(id)?.getBoundingClientRect();
+      if (bounds) graph.scrollBy(bounds.left+bounds.width/2-x,bounds.top+bounds.height/2-y);
+      return;
+    }
+    if (centerRequested.current) {
+      centerRequested.current = false;
+      centerBoard(graph,board,plan,centerId,zoom);
+      return;
+    }
+    const reset = resetRequested.current;
+    resetRequested.current = false;
+    if (viewMode === 'focus' && (planChanged || reset)) {
+      const scale = fitTreeZoom(graph,plan,1);
+      if (scale !== null) {
+        if (zoom !== scale) { fitRequested.current = true; setZoom(scale); }
+        else showFittedBoard(graph,board);
+        return;
+      }
+    }
+    if (fitRequested.current) {
+      fitRequested.current = false;
+      showFittedBoard(graph,board);
+      return;
+    }
+    const anchor = pinchAnchor.current;
+    pinchAnchor.current = null;
+    if (anchor) {
+      const bounds = graph.getBoundingClientRect();
+      const content = board.getBoundingClientRect();
+      graph.scrollBy(content.left-bounds.left+anchor.boardX*zoom-anchor.x,
+        content.top-bounds.top+anchor.boardY*zoom-anchor.y);
+      return;
+    }
+    if (!planChanged && previousGutters !== gutters) {
+      graph.scrollBy(gutters.x-previousGutters.x,gutters.y-previousGutters.y);
+      return;
+    }
+    centerBoard(graph,board,plan,centerId,zoom);
+  },[centerId,plan,zoom,viewMode,branchChanges,gutters]);
+  const scaleAtCenter = nextZoom => {
+    const graph = graphRef.current;
+    if (!graph || nextZoom === zoom) return;
+    const bounds = graph.getBoundingClientRect();
+    const board = boardRef.current.getBoundingClientRect();
+    const x = graph.clientWidth / 2, y = graph.clientHeight / 2;
+    pinchAnchor.current = { x,y,boardX:(bounds.left + x - board.left) / zoom,
+      boardY:(bounds.top + y - board.top) / zoom };
+    setZoom(nextZoom);
   };
-  const onTouchMove = event => {
-    if (event.touches.length !== 2 || !pinchRef.current?.distance) return;
-    const fitWidth = (graphRef.current?.clientWidth || 320)/(boardRef.current?.offsetWidth || 320);
-    setZoom(Math.max(Math.min(0.55,fitWidth),Math.min(1.5,
-      pinchRef.current.zoom*touchDistance(event.touches)/pinchRef.current.distance)));
+  const fitBoard = () => {
+    const graph = graphRef.current;
+    if (!graph) return;
+    const nextZoom = fitTreeZoom(graph,plan);
+    if (nextZoom === null) return;
+    if (nextZoom === zoom) showFittedBoard(graph,boardRef.current);
+    else {
+      fitRequested.current = true;
+      setZoom(nextZoom);
+    }
   };
-  return <main className="ft-page">
-    <header className="ft-header"><button type="button" onClick={onHome} aria-label="家族ホームへ戻る"><ArrowLeft/></button>
-      <h1>家系図</h1><span/></header>
+  const pinchPosition = graph => {
+    const [a, b] = [...pointers.current.values()];
+    const bounds = graph.getBoundingClientRect();
+    const board = boardRef.current.getBoundingClientRect();
+    const x = (a.x + b.x) / 2;
+    const y = (a.y + b.y) / 2;
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y),
+      x: x - bounds.left, y: y - bounds.top,
+      boardX: (x - board.left) / zoom, boardY: (y - board.top) / zoom };
+  };
+  const startPan = (point, graph) => ({
+    ...point, left: graph.scrollLeft, top: graph.scrollTop,
+  });
+  const capturePointer = (graph, id) => {
+    try { graph.setPointerCapture(id); } catch { /* The pointer already ended. */ }
+  };
+  const onPointerDown = event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (pointers.current.size >= 2) return;
+    const graph = event.currentTarget;
+    if (pointers.current.size === 0) dragged.current = false;
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.current.set(event.pointerId, point);
+    if (pointers.current.size === 1) gesture.current = startPan(point, graph);
+    else {
+      dragged.current = true;
+      gesture.current = { ...pinchPosition(graph), zoom };
+      for (const id of pointers.current.keys()) capturePointer(graph, id);
+    }
+  };
+  const onPointerMove = event => {
+    const start = gesture.current;
+    if (!start || !pointers.current.has(event.pointerId)) return;
+    const graph = event.currentTarget;
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.current.set(event.pointerId, point);
+    if (pointers.current.size === 2 && start.distance) {
+      const position = pinchPosition(graph);
+      const nextZoom = Math.max(Math.min(.12,start.zoom), Math.min(2.2, start.zoom * position.distance / start.distance));
+      if (nextZoom === zoom) return;
+      pinchAnchor.current = { boardX: start.boardX, boardY: start.boardY, x: position.x, y: position.y };
+      setZoom(nextZoom);
+    } else if (pointers.current.size === 1) {
+      const dx = point.x - start.x;
+      const dy = point.y - start.y;
+      if (Math.hypot(dx, dy) > 6 && !dragged.current) {
+        dragged.current = true;
+        capturePointer(graph, event.pointerId);
+      }
+      if (dragged.current) graph.scrollTo(start.left - dx, start.top - dy);
+    }
+  };
+  const onPointerUp = event => {
+    if (!pointers.current.delete(event.pointerId)) return;
+    const [remaining] = pointers.current.values();
+    gesture.current = remaining ? startPan(remaining, event.currentTarget) : null;
+  };
+  return <main className="ft-page" onPointerDownCapture={event => {
+    const picker = viewPicker.current;
+    if (picker?.open && !picker.contains(event.target)) picker.open = false;
+  }}>
+    <header className="ft-header">
+      <button type="button" onClick={onHome} aria-label="家族ホームへ戻る"><ArrowLeft aria-hidden="true"/></button>
+      <div className="ft-heading">
+        <h1>家系図</h1>
+        {center && <p className="ft-center-name" aria-live="polite" title={`中心：${center.display_name}さん`}>中心：{center.display_name}さん</p>}
+      </div>
+      {center && <button type="button" className="ft-share" onClick={() => setPrintMenuOpen(true)}
+        aria-label={previewTools ? 'PDF・印刷' : '共有・印刷'} aria-haspopup="dialog">
+        <Share2 aria-hidden="true"/><span>{previewTools ? 'PDF・印刷' : '共有・印刷'}</span>
+      </button>}
+    </header>
     {!center ? <section className="ft-empty"><Users/><h2>家族を一人ずつ、ここから</h2>
       <p>最初に自分を登録すると、家族のつながりを広げられます。</p>
-      <button type="button" className="ft-primary" onClick={() => onAdd(null, 'self')}>自分を登録する</button>
+      {onAdd && <button type="button" className="ft-primary" onClick={() => onAdd(null, 'self')}>自分を登録する</button>}
     </section> : <>
-      <div className="ft-context"><span>{center.display_name}さんを中心に表示</span>
-        {selfId && centerId !== selfId && <button type="button" onClick={() => onCenter(selfId)}><RotateCcw/>自分を中心に戻る</button>}</div>
-      <section ref={graphRef} className="ft-graph" aria-label={`${center.display_name}さんの家系図`}
-        onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft)}
-        onTouchStart={onTouchStart} onTouchMove={onTouchMove}
-        onTouchEnd={event => { if (event.touches.length < 2) pinchRef.current = null; }}>
-        <div className="ft-board-scale" style={boardSize.width ? {
-          width:boardSize.width*zoom,height:boardSize.height*zoom,
-        } : undefined}>
-        <div ref={boardRef} className="ft-board" style={{ transform:`scale(${zoom})` }}>
-          <svg className="ft-connections" aria-hidden="true">
-            {paths.map(path => <path key={path.id} className={`ft-connection ft-connection-${path.kind}`} d={path.d}/>)}
-          </svg>
-          {parents.length > 0 && <div className="ft-generation ft-parents">
-            {parents.map(item => <PersonNode key={item.relation.id} item={item} label={roleName(item)} onCenter={onCenter}/>)}
-          </div>}
-          <div className="ft-generation ft-middle">
-            <PersonNode item={center} label={centerId === selfId ? '自分' : '中心の人物'} center
-              onCenter={onCenter} onEditProfile={setEditTargetId}
-              onOpenPage={onOpenPerson}/>
-            {spouses.map(item => <PersonNode key={item.relation.id} item={item} label="配偶者" onCenter={onCenter}/>)}
-            {siblings.map(item => <PersonNode key={item.person.id} item={item} label="兄弟姉妹" onCenter={onCenter}/>)}
+      <div className="ft-toolbar">
+        <details className="ft-view-controls" ref={viewPicker}
+          onKeyDown={event => {
+            if (event.key === 'Escape') { event.preventDefault(); viewPicker.current.open = false; viewPicker.current.querySelector('summary').focus(); }
+          }}>
+          <summary>表示：{view.label}<ChevronDown aria-hidden="true"/></summary>
+          <div className="ft-view-options" role="group" aria-label="表示する人物">
+            {familyTreeViews.map(option => <button type="button" key={option.id} aria-pressed={viewMode === option.id}
+              onClick={() => selectView(option.id)}>
+              <span>{option.label}{option.hint && <small>{option.hint}</small>}</span>
+              {viewMode === option.id && <Check aria-hidden="true"/>}
+            </button>)}
+            <button type="button" className="ft-view-reset" onClick={() => {
+              viewPicker.current.open = false;
+              viewPicker.current.querySelector('summary').focus();
+              resetView(viewMode);
+            }}><RotateCcw aria-hidden="true"/>初期表示に戻す</button>
           </div>
-          {children.length > 0 && <div className="ft-generation ft-children">
-            {children.map(item => <PersonNode key={item.relation.id} item={item} label="子ども" onCenter={onCenter}/>)}
-          </div>}
-        </div>
+        </details>
+        {viewMode === 'focus' && onAdd && <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
+          onClick={() => previewTools ? onAdd(centerId,null) : setAddOpen(true)}>
+          <Plus aria-hidden="true"/><span>家族を追加</span>
+        </button>}
+      </div>
+      <section ref={graphRef} tabIndex={0} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
+        onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+        onLostPointerCapture={event => { if (event.target === event.currentTarget) onPointerUp(event); }}
+        onPointerLeave={event => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) onPointerUp(event); }}
+        onClickCapture={event => { if (event.detail && dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; } }}>
+        <div style={gutters ? { boxSizing:'border-box',width:plan.width*zoom+2*gutters.x,
+          height:plan.height*zoom+2*gutters.y,padding:`${gutters.y}px ${gutters.x}px` } : undefined}>
+          <div ref={boardRef} className="ft-board-scale" style={{width:plan.width*zoom,height:plan.height*zoom}}>
+            <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px',
+              '--ft-branch-hit':1/zoom, '--ft-branch-ink':Math.min(1,Math.sqrt(zoom)),
+              width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
+              <TreeConnections plan={plan}/>
+              <svg className="ft-connections ft-branch-guides" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
+                {branches.filter(branch => branch.guide).map(({ group,guide,x,y }) =>
+                  <line key={group.key} x1={guide.x} y1={guide.y} x2={x} y2={y}/>)}
+              </svg>
+              {plan.nodes.map(node=><div className="ft-full-node" data-generation={node.generation} data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y}}>
+                <PersonNode item={node.person} center={node.person.id===centerId}
+                  label={labels.get(node.person.id)}
+                  onPersonMenu={node.person.id !== centerId || viewMode === 'whole' ? setPersonMenuId : null}
+                  onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={openPersonPage}/>
+              </div>)}
+              {branches.map(branch => <button type="button" key={branch.group.key} className="ft-branch-toggle"
+                data-branch-direction={branch.group.direction} data-branch-anchor={branch.anchor}
+                aria-label={branch.label} aria-expanded={branch.expanded} title={branch.label}
+                style={{left:branch.x,top:branch.y}}
+                onClick={() => changeBranch(branch.anchor,branchModel.toggle(branchChanges,branch),branch.expanded)}>
+                <span className={`ft-branch-glyph${branch.stub ? ' has-stub' : ''}`} aria-hidden="true">{branch.expanded ? '−' : '＋'}</span>
+              </button>)}
+            </div>
+          </div>
         </div>
       </section>
-      <button type="button" className="ft-add-family" aria-haspopup="dialog" aria-expanded={addOpen}
-        onClick={() => setAddOpen(true)}><Plus aria-hidden="true"/><span>家族を追加</span></button>
+      <div className="ft-scale-controls">
+        {selfId && center.id !== selfId
+          ? <button type="button" className="ft-reset-center" onClick={() => selectPerson(selfId)} aria-label="自分を中心に戻る">
+            <RotateCcw aria-hidden="true"/>自分へ戻る
+          </button>
+          : <p className="ft-gesture-hint">二本指で拡大</p>}
+        <div role="group" aria-label="表示倍率">
+          <button type="button" aria-label="縮小" onClick={() => scaleAtCenter(Math.max(Math.min(.12,zoom),zoom/1.2))}>−</button>
+          <button type="button" aria-label="拡大" onClick={() => scaleAtCenter(Math.min(2.2,zoom*1.2))}>＋</button>
+          <button type="button" onClick={fitBoard}>画面に合わせる</button>
+        </div>
+      </div>
+      {viewMode==='focus' && previewTools && parents.length<2 && <button className="tree-parent-slot ft-parent-action" onClick={()=>onAdd(centerId,'parent')} aria-label={center.display_name+'さんの親を追加'}>＋ {center.display_name}さんの親を追加</button>}
       {!selfId && <p className="ft-hint">自分が未登録です。通常の人物登録から「自分」を登録できます。</p>}
     </>}
+    {center && <section className="ft-print-sheet" aria-label="印刷用の家系図">
+      <header><h1>{familyName ? `${familyName}家の家系図` : '家族の家系図'}</h1>
+        <time>{new Intl.DateTimeFormat('ja-JP', { year:'numeric', month:'long', day:'numeric' }).format(new Date())}</time></header>
+      <div className="ft-print-board-wrap" ref={printArea} style={{'--ft-paper-default':paperFallback}}>
+        <div className="ft-full-board" style={{'--ft-stem-join':TREE_STEM_JOIN+'px', width:printPlan.width, height:printPlan.height, transform:'translate(-50%, -50%) scale(var(--ft-paper-scale,var(--ft-paper-default)))' }}>
+          <TreeConnections plan={printPlan}/>
+          {printPlan.nodes.map(node => {
+            const { birth, death, age, status } = personLifeCaption(node.person);
+            return <div className="ft-print-person" data-person-id={node.person.id} data-generation={node.generation} data-direct-parent={node.directParentStem || undefined} key={node.person.id}
+              style={{ left:node.x, top:node.y }}>
+              <strong>{node.person.display_name}</strong>
+              <PersonLifeDates birth={birth} death={death}/>
+              {(age || status) && <span className="ft-node-meta">{age || status}</span>}
+              <span className="ft-print-avatar"><FamilyAvatar person={node.person}/></span>
+            </div>;
+          })}
+        </div>
+      </div>
+      {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
+      <footer>たて糸♾️よこ糸 家族アプリ</footer>
+    </section>}
+    {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
+      <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
+        <h2>家系図を持ち出す</h2>
+        <fieldset className="ft-print-scope">
+          <legend>出力範囲</legend>
+          <label><input type="radio" name="tree-print-scope" checked={printScope === 'current'} onChange={() => setPrintScope('current')}/> 現在の表示（{plan.nodes.length}人）</label>
+          <label><input type="radio" name="tree-print-scope" checked={printScope === 'whole'} onChange={() => setPrintScope('whole')}/> 家系図全体（{whole.nodes.length}人）</label>
+        </fieldset>
+        {previewTools && <label><input type="checkbox" checked={printDetails} onChange={e => setPrintDetails(e.target.checked)}/> 関係の詳細を印刷する</label>}
+        <button type="button" onClick={() => { setPrintMenuOpen(false); window.print(); }}>
+          家系図をPDFで保存・印刷<ChevronRight/>
+        </button>
+        <p>A4横向きです。印刷画面からPDFとして保存できます。</p>
+        <button type="button" className="ft-edit-choice-close" onClick={() => setPrintMenuOpen(false)}>閉じる</button>
+      </div>
+    </div>}
     {addOpen && <div className="ft-suggestion-backdrop" role="presentation"
       onClick={event => { if (event.target === event.currentTarget) setAddOpen(false); }}>
       <div className="ft-add-choice" role="dialog" aria-modal="true" aria-labelledby="ft-add-choice-title"
         onKeyDown={event => { if (event.key === 'Escape') setAddOpen(false); }}>
         <h2 id="ft-add-choice-title">{center.display_name}さんの家族を追加しますか？</h2>
         <div className="ft-add-choice-options">
-          {[['father','父'],['mother','母'],['spouse','配偶者'],['child','子ども']].map(([role,label]) =>
+          {[['father','父'],['mother','母'],['spouse','配偶者'],['child','子ども'],['sibling','兄弟姉妹']].map(([role,label]) =>
             <button type="button" key={role} onClick={() => { setAddOpen(false); onAdd(centerId,role); }}>
               {label}<ChevronRight aria-hidden="true"/></button>)}
         </div>
         <button type="button" className="ft-add-choice-close" onClick={() => setAddOpen(false)}>閉じる</button>
       </div>
     </div>}
+    {menuPerson && <div className="ft-suggestion-backdrop" role="presentation"
+      onClick={event => { if (event.target === event.currentTarget) cancelPersonMenu(); }}>
+      <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label={`${menuPerson.display_name}さんの人物メニュー`}
+        onKeyDown={event => { if (event.key === 'Escape') cancelPersonMenu(); }}>
+        <h2>{menuPerson.display_name}さん</h2>
+        <button type="button" onClick={() => { setPersonMenuId(null); openPersonPage(menuPerson.id); }} autoFocus>
+          {menuOnCenter ? '人物ページを開く' : 'この人の人物ページを開く'}<ChevronRight aria-hidden="true"/></button>
+        {!menuOnCenter && <button type="button" onClick={() => selectPerson(menuPerson.id)}>
+          この人を中心人物にする<ChevronRight aria-hidden="true"/></button>}
+        {branchChoices.length > 0 && <section className="ft-branch-choices" aria-label="親族の枝">
+          <h3>親族の枝</h3>
+          {branchChoices.map(choice => <button type="button" key={choice.group.key} onClick={() => changeBranch(menuPerson.id,choice.next,true)}>
+            {choice.text}</button>)}
+        </section>}
+        <button type="button" className="ft-edit-choice-close" onClick={cancelPersonMenu}>{menuOnCenter ? '閉じる' : 'キャンセル'}</button>
+      </div>
+    </div>}
     {editTargetId && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="編集する内容を選ぶ">
         <h2>編集する内容を選ぶ</h2>
         <button type="button" onClick={() => { const id=editTargetId; setEditTargetId(null); onEditProfile(id,'profile'); }}>
-          プロフィール<ChevronRight/></button>
+          基本情報<ChevronRight/></button>
         <button type="button" onClick={() => { const id=editTargetId; setEditTargetId(null); onEditProfile(id,'relations'); }}>
           家族関係<ChevronRight/></button>
         <button type="button" className="ft-edit-choice-close" onClick={() => setEditTargetId(null)}>閉じる</button>
@@ -267,8 +551,9 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     {suggestionToConfirm && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-suggestion-sheet" role="dialog" aria-modal="true" aria-label="家族関係の確認">
         <FamilyRelationQuestion item={suggestionToConfirm} busy={busy} onAnswer={async (item,answer) => {
-          if (await onAnswerSuggestion(item,answer))
-            setSuggestionToConfirm(nextMatchingRelationSuggestion(suggestions,item));
+          const saved = await onAnswerSuggestion(item,answer);
+          setSuggestionToConfirm(saved && answer !== 'later'
+            ? nextMatchingRelationSuggestion(suggestions,item,answer) : null);
         }}/>
       </div>
     </div>}

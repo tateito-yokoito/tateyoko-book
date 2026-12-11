@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { callSupporterSms, loadSupporterSmsToken, normalizeSupporterPhone } from './lib/supporterSms.js';
 import { supporterIdentityParams } from './lib/supporterIdentity.js';
 import { familyAuthFeedback } from './lib/familyAuthFeedback.js';
+import { familyBookProjectShelfHref } from './lib/bookProductionEntry.js';
 
 export function SupporterSmsComposer({ client, projectId, onSent, initialPhone = '', selectedSharingEnabled = false }) {
   const [phone, setPhone] = useState(initialPhone);
@@ -63,7 +64,7 @@ export function SupporterSmsEntry({ client, inviteId, renderInvitation }) {
   const finish = () => {
     try { sessionStorage.removeItem(`tateyoko:supporter-sms:${inviteId}`); } catch { /* optional storage */ }
     if (!info?.projectId) { setError('物語を開けませんでした。依頼リンクを開き直してください。'); return; }
-    location.assign('/?app=1&support_project='+encodeURIComponent(info.projectId));
+    location.assign(familyBookProjectShelfHref(info.projectId));
   };
   const sendPhoneOtp = async () => {
     await request('phone_otp');

@@ -28,7 +28,20 @@ serve(async (req) => {
     const requestUrl = new URL(req.url);
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const publicId = String(body.publicId || requestUrl.searchParams.get("voice") || "").trim().toLowerCase();
-    if (!/^[a-f0-9]{48}$/.test(publicId)) throw new HttpError("Not found", 404);
+    const shelfPublicationId = /^family-shelf-([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.exec(publicId)?.[1];
+    if (!shelfPublicationId && !/^[a-f0-9]{48}$/.test(publicId)) throw new HttpError("Not found", 404);
+    if (shelfPublicationId) {
+      const authorization = req.headers.get("Authorization");
+      if (!authorization) throw new HttpError("Not found", 404);
+      const viewer = createClient(supabaseUrl, serviceRoleKey, {
+        global: { headers: { Authorization: authorization } },
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
+      const { data: allowed, error } = await viewer.rpc("completed_family_bookshelf_can_read", {
+        input_publication: shelfPublicationId
+      });
+      if (error || allowed !== true) throw new HttpError("Not found", 404);
+    }
     const action = String(body.action || "metadata").trim().toLowerCase();
     if (!PUBLIC_ACTIONS.has(action)) throw new HttpError("Unsupported action", 400);
 
@@ -39,7 +52,7 @@ serve(async (req) => {
     const { data: publication, error: publicationError } = await admin
       .from("voice_publications")
       .select("id, book_project_id, book_title, book_subtitle, subject_name, snapshot_metadata, video_assets, published_at, access_mode")
-      .eq("public_id", publicId)
+      .eq(shelfPublicationId ? "id" : "public_id", shelfPublicationId || publicId)
       .eq("status", "published")
       .maybeSingle();
     if (publicationError) throw publicationError;
@@ -66,7 +79,7 @@ serve(async (req) => {
       }, 429, { "Retry-After": String(retryAfter) });
     }
 
-    const accessResult = await authorizePublication({
+    const accessResult = shelfPublicationId ? { authorized:true } : await authorizePublication({
       req,
       body,
       admin,
@@ -81,7 +94,7 @@ serve(async (req) => {
     }
 
     if (action === "asset") {
-      return createAssetResponse({ admin, body, publication });
+      return await createAssetResponse({ admin, body, publication, familyShelf:Boolean(shelfPublicationId) });
     }
 
     const { data: itemRows, error: itemsError } = await admin
@@ -185,7 +198,8 @@ serve(async (req) => {
   }
 });
 
-async function createAssetResponse({ admin, body, publication }: any) {
+async function createAssetResponse({ admin, body, publication, familyShelf }: any) {
+  const signedLifetime = familyShelf ? 60 : SIGNED_URL_LIFETIME_SECONDS;
   const kind = String(body.kind || "").trim().toLowerCase();
   const videoKinds = new Set(["video", "video_audio", "video_poster"]);
   if (kind !== "audio" && kind !== "photo" && kind !== "cover" && !videoKinds.has(kind)) {
@@ -197,10 +211,10 @@ async function createAssetResponse({ admin, body, publication }: any) {
     if (!storagePath.startsWith(`published/${publication.id}/cover/`)) throw new HttpError("Not found", 404);
     const { data: signed, error: signedError } = await admin.storage
       .from(PHOTO_BUCKET)
-      .createSignedUrl(storagePath, SIGNED_URL_LIFETIME_SECONDS);
+      .createSignedUrl(storagePath, signedLifetime);
     if (signedError || !signed?.signedUrl) throw new HttpError("Playback unavailable", 503);
     return jsonResponse({ success: true, asset: {
-      kind, url: signed.signedUrl, expiresInSeconds: SIGNED_URL_LIFETIME_SECONDS
+      kind, url: signed.signedUrl, expiresInSeconds: signedLifetime
     } });
   }
 
@@ -219,7 +233,7 @@ async function createAssetResponse({ admin, body, publication }: any) {
       throw new HttpError("Not found", 404);
     }
 
-    const lifetimeSeconds = kind === "video" ? 10 * 60 : SIGNED_URL_LIFETIME_SECONDS;
+    const lifetimeSeconds = kind === "video" && !familyShelf ? 10 * 60 : signedLifetime;
     const { data: signed, error: signedError } = await admin.storage
       .from(VIDEO_BUCKET)
       .createSignedUrl(storagePath, lifetimeSeconds);
@@ -262,7 +276,7 @@ async function createAssetResponse({ admin, body, publication }: any) {
   const bucket = kind === "audio" ? AUDIO_BUCKET : PHOTO_BUCKET;
   const { data: signed, error: signedError } = await admin.storage
     .from(bucket)
-    .createSignedUrl(storagePath, SIGNED_URL_LIFETIME_SECONDS);
+    .createSignedUrl(storagePath, signedLifetime);
   if (signedError || !signed?.signedUrl) {
     console.error("public-voice asset signed URL", { kind, itemOrder, assetIndex, signedError });
     throw new HttpError("Playback unavailable", 503);
@@ -275,7 +289,7 @@ async function createAssetResponse({ admin, body, publication }: any) {
       itemOrder,
       assetIndex,
       url: signed.signedUrl,
-      expiresInSeconds: SIGNED_URL_LIFETIME_SECONDS
+      expiresInSeconds: signedLifetime
     }
   });
 }

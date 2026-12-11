@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import BookDeliveryChannel from './BookDeliveryChannel.jsx';
 import { hasLineIdentity, linkLineToCurrentAccount, markLineNotificationReturn, startLineSignIn } from './lib/lineAuth.js';
 
 // Uses the current session, never an ID or destination supplied by the UI.
-export default function LineNotificationConnection({ client, initialEnabled, ready = true, onChanged }) {
+export default function LineNotificationConnection({ client, initialEnabled, ready = true, onChanged, compact = false, onBeforeOauth }) {
   const [state, setState] = useState('loading');
   const [enabled, setEnabled] = useState(Boolean(initialEnabled));
   const [message, setMessage] = useState('');
@@ -44,6 +45,7 @@ export default function LineNotificationConnection({ client, initialEnabled, rea
     try {
       // Link existing accounts; signing them in afresh would create duplicates.
       const url = new URL(location.href); url.hash = ''; url.searchParams.delete('code');
+      onBeforeOauth?.();
       markLineNotificationReturn(window.sessionStorage);
       const result = await linkLineToCurrentAccount(client, url.toString());
       if (result.error) throw result.error;
@@ -55,12 +57,26 @@ export default function LineNotificationConnection({ client, initialEnabled, rea
       // If the OAuth provider token expired, a fresh LINE login can verify
       // friendship without treating a merely reachable bot profile as consent.
       const url = new URL(location.href); url.hash = ''; url.searchParams.delete('code');
+      onBeforeOauth?.();
       markLineNotificationReturn(window.sessionStorage);
       const result = await startLineSignIn(client, url.toString());
       if (result.error) throw result.error;
     } catch { window.sessionStorage.removeItem('tateyoko:line-notification-return'); setState('error'); setMessage('LINEの確認を開けませんでした。もう一度お試しください。'); }
   }
   const busy = state === 'loading';
+  if (compact) return <section className="book-delivery-channel" aria-label="LINEの受け取り設定">
+    <BookDeliveryChannel label="LINE" status={busy ? '確認中' : state === 'active' ? '連携済み' : state==='error' ? '確認できません' : '未連携'}
+      ready={state==='active'} enabled={state==='active' && enabled}
+      pending={busy} disabled={!enabled && !ready} onToggle={()=>check(enabled ? 'disable' : 'enable')}/>
+    <div className="book-delivery-channel-actions">
+      {state==='error' ? <button type="button" onClick={()=>check()}>もう一度確認</button>
+        : state==='unlinked' ? <button type="button" onClick={connect}>LINEにつなぐ</button>
+        : state==='reachable_unconfirmed' ? <button type="button" onClick={confirmFriendship}>LINEの状態を確認</button>
+        : state==='unavailable' ? <a href="https://line.me/R/ti/p/%40558hxwaz" target="_blank" rel="noopener noreferrer">LINEで友だち追加</a>
+        : state==='active' && !ready && !enabled ? '受け取り時間を保存すると切り替えられます' : null}
+    </div>
+    {message && <p role="alert">{message}</p>}
+  </section>;
   return <section className="rounded-2xl border border-white/20 bg-white/[0.025] p-4" aria-label="LINEの受け取り設定">
     <div className="flex items-center justify-between gap-3">
       <h3 className="text-white text-base font-semibold">LINE</h3>

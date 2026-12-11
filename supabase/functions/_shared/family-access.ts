@@ -3,8 +3,8 @@ import {requireFamilyRelease} from './family-release.ts';
  * false = ordinary project; true = authorized Person-bound subject.
  * Missing migration / RPC errors fail closed; never silently fall back.
  */
-export async function requireFamilyProjectAccess(admin: any, projectId: string, actorId: string, operation = "manage", answerId = "") {
-  await requireFamilyRelease(admin,projectId,actorId);
+export async function requireFamilyProjectAccess(admin: any, projectId: string, actorId: string, operation = "manage", answerId = "", context: "default" | "publication" = "default") {
+  await requireFamilyRelease(admin,projectId,actorId,undefined,context);
   const { data, error } = await admin.rpc("family_assert_operation", {
     p: projectId, u: actorId, operation, answer: answerId || null,
   });
@@ -12,8 +12,8 @@ export async function requireFamilyProjectAccess(admin: any, projectId: string, 
   return data === true;
 }
 
-export async function requireFamilyAssetAccess(admin: any, bucket: string, path: string, actorId: string, projectId: string) {
-  await requireFamilyRelease(admin,projectId,actorId);
+export async function requireFamilyAssetAccess(admin: any, bucket: string, path: string, actorId: string, projectId: string, context: "default" | "publication" = "default") {
+  await requireFamilyRelease(admin,projectId,actorId,undefined,context);
   const {data, error} = await admin.rpc("family_assert_asset", {bucket, object_path: path, actor: actorId, project: projectId});
   if (error) throw new Error("Forbidden asset");
   return data === true;

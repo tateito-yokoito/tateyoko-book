@@ -137,6 +137,8 @@ serve(async request => {
         kind = "text"; summary = "本文の修正";
       } else if (patch.type === "photo_layout" && uuid(patch.id)
         && ["opener","after_full","after_half","excluded"].includes(value)) {
+        if (snapshot.cover?.paper_layout?.version === "photo-first-v1" && value !== "excluded")
+          throw new HttpError("このBOOKの写真配置は自動組版で決まります");
         const media = (snapshot.media || []).find((item: any) => item.id === patch.id && item.asset_type === "photo");
         if (!media) throw new HttpError("Photo not in frozen work");
         media.meta_json = { ...media.meta_json,

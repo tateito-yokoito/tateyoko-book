@@ -3,7 +3,7 @@ import {Scene_StoryPages} from './App.jsx';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
 import {createFamilyStoryAccess} from './lib/familyStories.js';
 
-export default function FamilySubjectStories({client,api,workspace,session,onBack,onNext,onSaved,onOpenLifeOutline}) {
+export default function FamilySubjectStories({client,api,workspace,session,initialAnswerId,onBack,onNext,onSaved,onOpenLifeOutline}) {
   const access=useMemo(()=>createFamilyStoryAccess(client,api,workspace.project_id),[client,api,workspace.project_id]);
   const [editing,setEditing]=useState(null),[version,setVersion]=useState(0);
   const live=useRef(true),lock=useRef(false);
@@ -19,7 +19,6 @@ export default function FamilySubjectStories({client,api,workspace,session,onBac
     try{
       const current=await api.workspace(workspace.project_id);
       if(!canProduce(current) || current.project_id!==workspace.project_id)throw Error('denied');
-      if(current.role==='supporter' && !window.confirm('ご本人と一緒にいて、録音の同意を確認しましたか？'))return;
       const {data,error}=await client.rpc('family_voice_edit_context',{p:workspace.project_id,target:answer.id});
       if(error || data?.answerId!==answer.id)throw Error('denied');
       const question=current.questions.find(q=>q.id===data.questionId && q.available);
@@ -34,7 +33,7 @@ export default function FamilySubjectStories({client,api,workspace,session,onBac
   return <div className="fixed inset-0 bg-[#0f172a] text-white pt-12 px-2">
     <Scene_StoryPages key={`${session.user.id}:${workspace.project_id}:${version}`} user={session.user}
       foundation={{project:{id:workspace.project_id},person:{id:workspace.person_id}}}
-      storyAccess={access} onBack={onBack} onTalkMore={onNext} onEditRecord={beginEdit} onOpenLifeOutline={onOpenLifeOutline}/>
+      initialAnswerId={initialAnswerId} storyAccess={access} onBack={onBack} onTalkMore={onNext} onEditRecord={beginEdit} onOpenLifeOutline={onOpenLifeOutline}/>
   </div>;
 }
 import {canProduce} from './lib/familyConnection.js';

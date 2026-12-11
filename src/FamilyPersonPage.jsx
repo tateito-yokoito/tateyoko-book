@@ -1,22 +1,35 @@
+import {BookParticipantEntry} from './BookParticipantRoles.jsx';
+import {FamilyMemberRelative} from './FamilyChangeReview.jsx';
+import FamilyPrivateNote from './FamilyPrivateNote.jsx';
+import FamilyBookShelfSharing from './FamilyBookShelfSharing.jsx';
 import React, { useEffect, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, LockKeyhole, Plus, UserRound } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Ellipsis, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
-import WebBookCover, { publicationCoverImageUrl } from './WebBookCover.jsx';
-import { currentPersonAge } from './lib/personAge.js';
+import FamilyRingContent from './FamilyRingContent.jsx';
+import FamilyDemoRing from './FamilyDemoRing.jsx';
+import { FamilyEventPhotoEditor, FamilyTimelineGallery, FamilyTimelineViewer, FamilyTimelineThumbnails } from './FamilyTimelinePhotos.jsx';
+import { addTimelineRecordMedia, timelinePhotosForEvent } from './lib/familyTimelinePhotos.js';
+import { trialPersonStorageKey } from './lib/guestTrialRing.js';
+import WebBookCover, { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
+import { personLifeCaption, personDateCaption } from './lib/personAge.js';
 import './family-person-page.css';
 
 const hasAnswer = row => Boolean(row.body || row.transcript_raw || row.media_count);
+const timelineEventDate = ({ year, month, day }) => year
+  ? `${year}年${month ? `${month}月${day ? `${day}日` : ''}` : ''}` : '';
+
 const bookDate = value => value ? new Intl.DateTimeFormat('ja-JP', {
   year: 'numeric', month: 'long', timeZone: 'Asia/Tokyo',
 }).format(new Date(value)) : '';
 
-function PublishedBookThumbnail({ book, supabaseClient }) {
-  const [publication, setPublication] = useState(null);
+function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = null }) {
+  const [publication, setPublication] = useState(preloadedPublication);
   const [coverUrl, setCoverUrl] = useState('');
   useEffect(() => {
     let live = true;
-    setPublication(null);
+    setPublication(preloadedPublication);
     setCoverUrl('');
+    if (preloadedPublication) return undefined;
     (async () => {
       let accessToken = '';
       try { accessToken = JSON.parse(localStorage.getItem(`tateyoko.voice.${book.public_id}.access.v1`) || '{}').token || ''; }
@@ -26,96 +39,300 @@ function PublishedBookThumbnail({ book, supabaseClient }) {
       });
       if (!live || error || !data?.success || !data.publication) return;
       setPublication(data.publication);
-      if (!data.publication.hasCover) return;
+      if (!data.publication.hasCover || book.public_id === SAMPLE_WEB_BOOK_ID) return;
       const asset = await supabaseClient.functions.invoke('public-voice', {
         body: { action: 'asset', publicId: book.public_id, kind: 'cover', accessToken },
       });
       if (live && !asset.error && asset.data?.success) setCoverUrl(asset.data.asset?.url || '');
     })().catch(() => {});
     return () => { live = false; };
-  }, [book.public_id, supabaseClient]);
-  const cover = { title: book.title || '人生の物語', subtitle: book.subtitle || '',
-    subjectName: book.subject_name || '', ...publication,
-    coverImageUrl: publicationCoverImageUrl(book.public_id) };
+  }, [book.public_id, supabaseClient, preloadedPublication]);
+  const cover = applySampleWebBookCover(book.public_id,{
+    title:book.title || '人生の物語', subtitle:book.subtitle || '', subjectName:book.subject_name || '', ...publication,
+  });
   return <div className="fp-person-book-cover-art wb" role="img" aria-label={`${cover.title}の表紙`}>
     <div aria-hidden="true"><WebBookCover publication={cover} coverUrl={coverUrl}/></div>
   </div>;
 }
 
-export default function FamilyPersonPage({ person, stories = [], books = [], booksStatus = 'ready',
-  facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile,
-  onOpenStory, onAddFact, onRetryBooks, supabaseClient, busy = false,
-  backLabel = 'ホーム', entryOrigin = 'home' }) {
+export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
+  memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
+  timelineRecords = [], timelineRecordsError = false, loadTimelineRecord, onOpenTimelineRecord,
+  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, canManageTimelineAttachments, timelineAreaSharing,
+  onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
+  publishedPublication = null, publicDemo = false, demoPeople = [],
+  visibleBookProjects = [], projectsStatus = 'ready',
+  reprintNotice, onReprintBook,
+  accountBookStarted = null,
+  trialSavedNotice = false,
+  facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile, onOpenTree,
+  onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
+  backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
+  ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing, ringAreaSharing,
+  onSaveRingStory = null, onDeleteRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
+  onLoadRingListPhotos = null,
+  onAddRingPhoto = null, onAddRingRecordPhotos = null, onAddRingVoice = null, onPolishRingStory = null }) {
   const [showQuestions, setShowQuestions] = useState(false);
+  const [ringDetailOpen, setRingDetailOpen] = useState(false);
+  const [showResumeDialog, setShowResumeDialog] = useState(false);
+  const [photoEventId, setPhotoEventId] = useState(null);
+  const [timelineViewer, setTimelineViewer] = useState(null);
   const saved = stories.filter(hasAnswer);
-  const timeline = [...facts];
-  const age = currentPersonAge(person);
-  return <main className="fp-person-page">
+  const savedCount = saved.length + bookStories.length;
+  const publishedChapters = new Map();
+  for (const item of (demoPeople.length ? [] : publishedPublication?.items || [])) {
+    const title = item.chapterTitle || 'その他の語り';
+    if (!publishedChapters.has(title)) publishedChapters.set(title, []);
+    publishedChapters.get(title).push(item);
+  }
+  const timeline = addTimelineRecordMedia(
+    facts.map(event => ({ ...event, photos:timelinePhotosForEvent(timelinePhotos, event) })),
+    timelineRecords, loadTimelineRecord,
+  );
+  const photoEvents = timeline.filter(event => (event.galleryPhotos || event.photos).length);
+  const photoEvent = timeline.find(event => event.id === photoEventId);
+  const galleryEvent = photoEvents.find(event => event.id === timelineViewer?.eventId);
+  const { age, status } = personLifeCaption(person);
+  const birthDate = personDateCaption(person, 'birth', 'long');
+  const deathDate = personDateCaption(person, 'death', 'long');
+  const purchasedProject = visibleBookProjects.find(project =>
+    ['paid','zero_paid','gifted','legacy'].includes(project.access_status));
+  const producingProject = visibleBookProjects.find(project => project.productionPhase === 'producing');
+  const confirmedProject = visibleBookProjects.find(project => project.productionPhase === 'confirmed');
+  const resume = producingProject && onResumeBook
+    ? () => onResumeBook(producingProject.id) : null;
+  const showProductionStatus = person.book_in_production === true && !resume;
+  const familyJoined = person.family_joined === true;
+  return <main className={`fp-person-page${ringDetailOpen && activeTab === 'ring' ? ' fp-person-page-detail' : ''}`}>
     <header className="fp-person-topbar">
       <button type="button" onClick={onBack} aria-label={`${backLabel}へ戻る`}><ChevronLeft/><span>{backLabel}</span></button>
-      <strong>{person.display_name}さん</strong><span aria-hidden="true"/>
+      {ringDetailOpen && activeTab === 'ring' ? <span className="fp-person-compact-identity"><span className="fp-person-compact-avatar"><FamilyAvatar person={person}/></span><strong>{person.display_name}</strong></span> : <strong>人物ページ</strong>}
+      {onOpenTree && !(ringDetailOpen && activeTab === 'ring') ? <button type="button" className="fp-person-tree"
+        onClick={onOpenTree} aria-label={`${person.display_name}さんを中心に家系図を開く`}><Network aria-hidden="true"/>家系図</button> : <span aria-hidden="true"/>}
     </header>
     <section className="fp-person-intro">
-      <div className="fp-person-portrait" aria-label={person.portrait_url ? undefined : 'プロフィール写真未登録'}>
+      <div className="fp-person-portrait" aria-label={person.portrait_url ? undefined : '人物写真未登録'}>
         <FamilyAvatar person={person}/>
       </div>
       <div className="fp-person-intro-copy">
         <div className="fp-person-name-line"><h1>{person.display_name}</h1>
-          {age !== null && <span className="fp-person-age">{age}歳</span>}</div>
-        {(person.birth_year || person.death_year) && <p className="fp-person-dates">
-          {person.birth_year ? `${person.birth_year}年${person.birth_month ? `${person.birth_month}月${person.birth_day ? `${person.birth_day}日` : ''}` : ''}生まれ` : '生年未登録'}
-          {person.death_year ? `・${person.death_year}年逝去` : ''}</p>}
+          {(age || status) && <span className="fp-person-age">{age || status}</span>}</div>
+        {(birthDate || deathDate) && <p className="fp-person-dates">
+          {birthDate ? `${birthDate} 生まれ` : '生年未登録'}
+          {deathDate ? `・${deathDate} 逝去` : ''}</p>}
         {person.notes && <p className="fp-person-bio">{person.notes}</p>}
+        {showProductionStatus && <p className="fp-person-dates">BOOK制作中</p>}
       </div>
+      {(onProfile || familyJoined) && <div className="fp-person-profile-actions">
+        {onProfile && <button type="button" className="fp-person-profile" onClick={onProfile} aria-label="基本情報を見る・編集する"><UserRound aria-hidden="true"/><span>編集</span></button>}
+        {familyJoined && <span className="fp-person-participation">参加済み</span>}
+      </div>}
     </section>
-    <button type="button" className="fp-person-profile" onClick={onProfile}><UserRound aria-hidden="true"/>プロフィールを見る・編集する<ChevronRight aria-hidden="true"/></button>
+    {onMemberRelativeAdded && <FamilyMemberRelative key={person.id} client={supabaseClient} person={person} onAdded={onMemberRelativeAdded}/>}
+    {!publicDemo && supabaseClient && !person.profile_read_only && <FamilyPrivateNote key={person.id} client={supabaseClient} personId={person.id}/>}
+    {onInvitePerson && !familyJoined && <div className="fp-book-preview-entry">
+      <button type="button" onClick={onInvitePerson}>本人を招待<ChevronRight aria-hidden="true"/></button>
+    </div>}
+    {booksStatus === 'ready' && books.length > 1 && <div className="fp-book-preview-entry">
+      <button type="button" onClick={() => onTabChange('books')}>本棚でBOOKを選ぶ<ChevronRight aria-hidden="true"/></button>
+    </div>}
+    {booksStatus === 'ready' && books.length === 1 && <div className="fp-book-preview-entry">
+      <button type="button" onClick={() => onTabChange('books')}>完成したBOOKを見る<ChevronRight aria-hidden="true"/></button>
+    </div>}
+    {booksStatus === 'ready' && projectsStatus === 'ready' && resume && <div className="fp-book-preview-entry">
+      <button className="fp-book-preview-button" type="button" onClick={() => setShowResumeDialog(true)}>BOOK制作を再開する<ChevronRight aria-hidden="true"/></button>
+    </div>}
+    {onOpenBook && !showProductionStatus && booksStatus === 'ready' && projectsStatus === 'ready' && !books.length && !purchasedProject && <div className="fp-book-preview-entry">
+      <button type="button" onClick={() => onOpenBook('person')}>この人の人生を本にする<ChevronRight aria-hidden="true"/></button>
+    </div>}
     <div className="fp-person-tabs" role="tablist" aria-label="人物ページ">
-      {[['ring','年輪'],['books','本棚'],['memories','思い出'],['timeline','年表']].map(([key,label]) =>
+      {(recordsPreview ? [['memories','記録'],['timeline','年表'],['ring','年輪'],['books','本棚']]
+        : [['ring','年輪'],['books','本棚'],['memories','思い出'],['timeline','年表']]).map(([key,label]) =>
         <button type="button" key={key} role="tab" aria-selected={activeTab===key}
-          onClick={() => onTabChange(key)}>{label}</button>)}
+          onClick={() => { setRingDetailOpen(false); onTabChange(key); }}>{label}</button>)}
     </div>
     {activeTab === 'ring' && <section className="fp-person-content" role="tabpanel">
+      {!ringDetailOpen && ringAreaSharing}
+      {trialSavedNotice && <p className="fp-person-trial-saved" role="status">あなたの３つの物語が年輪に追加されました。</p>}
+      {!publicDemo && accountBookStarted === false && !purchasedProject && ringCanEdit && saved.length < 3 && onTryFreeTrial &&
+        <button type="button" className="fp-person-add-story" onClick={() => onTryFreeTrial(person.id)}>
+          {window.localStorage.getItem(trialPersonStorageKey(person.id))
+            ? '無料３問の続きを試す' : '無料３問を試す'}
+        </button>}
+      {ringPreviewContent || (publicDemo && demoPeople.length > 0 && publishedPublication && <FamilyDemoRing
+        publication={publishedPublication} person={person} people={demoPeople} client={supabaseClient}
+        onDetailChange={setRingDetailOpen} localStories={ringStories || []}
+        canEdit={ringCanEdit} onSave={onSaveRingStory} onLock={onLockRingStory} onDelete={onDeleteRingStory}
+        onLoadLocalMedia={onLoadRingMedia} onLoadLocalPhotos={onLoadRingListPhotos}
+        onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
+        onDetailChange={setRingDetailOpen}
+        canEdit={ringCanEdit} onSave={onSaveRingStory} onDelete={onDeleteRingStory}
+        onLock={onLockRingStory} onLoadMedia={onLoadRingMedia} renderStorySharing={renderRingStorySharing}
+        onLoadListPhotos={onLoadRingListPhotos}
+        onAddPhoto={onAddRingPhoto} onAddRecordPhotos={onAddRingRecordPhotos} recordStore={timelineRecordStore} personId={person.id}
+        onAddVoice={onAddRingVoice}
+        onPolish={onPolishRingStory}
+        onAddStory={purchasedProject ? onOpenStory : null} questions={questions}/>) || <>
       <h2>年輪</h2><p className="fp-person-section-note">人生の語りを、少しずつ残していく場所です。</p>
-      {saved.length ? <div className="fp-person-stories">{saved.map(row =>
+      {!questions.length && !savedCount ? <div className="fp-person-story-empty">年輪の体験は、次の段階で公開します。</div>
+      : savedCount ? <div className="fp-person-stories">{saved.map(row =>
         <button type="button" className="fp-person-story" key={row.id}
           onClick={() => onOpenStory(questions[row.question_slot-1])}>
           <BookOpen aria-hidden="true"/><span><strong>{row.visibility === 'private' && <LockKeyhole size={13} aria-label="自分だけ"/>}{row.question_text}</strong></span><ChevronRight aria-hidden="true"/>
+        </button>)}{bookStories.map(row =>
+        <button type="button" className="fp-person-story" key={`book-${row.id}`}
+          onClick={() => onResumeBook?.(row.book_project_id)}
+          aria-label={`${row.question_text}。BOOK制作で開く`}>
+          <BookOpen aria-hidden="true"/><span><strong>{row.visibility === 'private' && <LockKeyhole size={13} aria-label="自分だけ"/>}{row.question_text}</strong><small className="fp-person-story-excerpt">{row.body}</small></span><ChevronRight aria-hidden="true"/>
         </button>)}</div> : <div className="fp-person-story-empty">まだ語りはありません。<br/>声・文章・写真から、好きな方法で始められます。</div>}
-      <button type="button" className="fp-person-add-story" onClick={() => setShowQuestions(current => !current)}>
-        <Plus aria-hidden="true"/>{saved.length ? '新しい語りを追加する' : '最初の語りを残す'}</button>
-      {showQuestions && <div className="fp-person-questions" aria-label="無料3問">
+      {questions.length > 0 && <button type="button" className="fp-person-add-story" onClick={() => setShowQuestions(current => !current)}>
+        <Plus aria-hidden="true"/>{savedCount ? '新しい語りを追加する' : '最初の語りを残す'}</button>}
+      {questions.length > 0 && showQuestions && <div className="fp-person-questions" aria-label="無料3問">
         {questions.map(question => <button type="button" key={question.id} disabled={busy}
           onClick={() => onOpenStory(question)}>{question.slot}問目：{question.text}<ChevronRight aria-hidden="true"/></button>)}
         <p>質問文は暫定です。</p>
       </div>}
+      {publishedChapters.size > 0 && <section className="fp-published-ring" aria-label="完成BOOKから残された語り">
+        <h2>完成BOOKから</h2>
+        <p className="fp-person-section-note">完成したBOOKの語りを、テーマごとに振り返れます。</p>
+        {[...publishedChapters].map(([title, items]) => <details className="fp-published-chapter" key={title}>
+          <summary><span>{title}</span><small>{items.length}つの語り</small></summary>
+          <div className="fp-published-chapter-stories">{items.map(item => <details key={item.order}>
+            <summary>{item.question || '人生の語り'}</summary>
+            {item.transcript && <p>{item.transcript}</p>}
+            {(item.audio?.length > 0 || item.photos?.length > 0) &&
+              <small>{item.audio?.length > 0 ? '声' : ''}{item.audio?.length > 0 && item.photos?.length > 0 ? '・' : ''}{item.photos?.length > 0 ? '写真' : ''}はWebブックで見られます。</small>}
+          </details>)}</div>
+        </details>)}
+        <a href={`/?voice=${encodeURIComponent(books[0].public_id)}&demo_return=books`}>完成Webブックを開く<ChevronRight aria-hidden="true"/></a>
+      </section>}
+      </>}
     </section>}
     {activeTab === 'books' && <section className="fp-person-content" role="tabpanel">
-      <h2>本棚</h2>
+      <h2>この人のBOOK</h2>{bookshelfAreaSharing}
+      {import.meta.env.VITE_PUBLIC_TEST_MODE==='true' && !publicDemo && visibleBookProjects.filter(project=>project.productionPhase==='producing').map(project=><section key={project.id}>
+        {visibleBookProjects.length>1 && <strong>{project.title}</strong>}
+        <BookParticipantEntry client={supabaseClient} projectId={project.id}/>
+      </section>)}
+      {reprintNotice && <p className="fp-note" role="status">{reprintNotice}</p>}
       {booksStatus === 'loading' ? <p className="fp-person-story-empty" role="status">本棚を読み込んでいます。</p>
         : booksStatus === 'error' ? <div className="fp-person-story-empty" role="alert">本棚を読み込めませんでした。<button type="button" onClick={onRetryBooks}>もう一度試す</button></div>
         : books.length ? <div className="fp-person-books">{books.map(book =>
           <article className="fp-person-book" key={book.publication_id}>
-            <PublishedBookThumbnail book={book} supabaseClient={supabaseClient}/>
+            <PublishedBookThumbnail book={book} supabaseClient={supabaseClient}
+              preloadedPublication={publicDemo && book.public_id === books[0]?.public_id ? publishedPublication : null}/>
             <div className="fp-person-book-copy"><strong>{book.title || '人生の物語'}</strong>
               {book.subtitle && <small>{book.subtitle}</small>}
               {book.published_at && <time>{bookDate(book.published_at)} 公開</time>}
-              <a href={`/?voice=${encodeURIComponent(book.public_id)}&family_shelf=${encodeURIComponent(person.id)}&origin=${entryOrigin}`}>
+              <a href={publicDemo
+                ? `/?voice=${encodeURIComponent(book.public_id)}&demo_return=books`
+                : `/?voice=${encodeURIComponent(book.public_id)}${book.relationship==='family_group' ? '&shelf_person='+encodeURIComponent(person.id) : ''}`}>
                 Webブックを読む<ChevronRight aria-hidden="true"/></a>
+              {book.can_set_family_scope && <FamilyBookShelfSharing client={supabaseClient}
+                publicationId={book.publication_id}/>}
+              {onReprintBook && visibleBookProjects.some(project => project.id === book.book_project_id && project.mayReprint) &&
+                <button type="button" className="fp-person-add-story" onClick={() => onReprintBook(book)}>増刷する</button>}
             </div>
           </article>)}</div>
-          : <div className="fp-person-story-empty">この人物の完成したBOOKは、まだありません。</div>}
+          : <div className="fp-person-story-empty">{confirmedProject ? 'BOOKの仕上がりを確認しています。完成すると、ここで読めるようになります。'
+            : resume ? '制作中のBOOKがあります。上の「BOOK制作を再開する」から続きを開けます。'
+              : showProductionStatus ? '完成したBOOKはここに表示されます。'
+              : purchasedProject ? '購入済みのBOOKの状況を確認しています。' : '完成したBOOKはまだありません。これから、この人の物語を一冊にしていけます。'}
+              {!purchasedProject && !showProductionStatus && projectsStatus === 'ready' && onOpenBook && <button type="button" className="fp-person-add-story" onClick={() => onOpenBook('books')}>人生のBOOKについて見る<ChevronRight aria-hidden="true"/></button>}
+            </div>}
+      {books.length > 0 && onOpenBook && <a className="fp-person-add-story" href="/contact/">別のBOOK制作を相談する</a>}
     </section>}
     {activeTab === 'memories' && <section className="fp-person-content" role="tabpanel">
-      <h2>思い出</h2><div className="fp-person-story-empty">この人物の思い出は、まだありません。</div>
+      {recordsContent || <h2>写真と思い出</h2>}
+      {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
+      {recordsPreview && photoEvents.length > 0 && <h2>年表の添付</h2>}
+      {photoEvents.length > 0 && <div className="fp-person-memories">{photoEvents.map(event =>
+        <article className="fp-person-memory fp-event-memories" key={event.id}>
+          <header className="fp-event-memory-heading">
+            <strong>{event.label}</strong>
+            {event.year && <time>{timelineEventDate(event)}</time>}
+          </header>
+          <FamilyTimelineGallery client={timelinePhotoClient} photos={event.photos}/>
+        </article>)}</div>}
+      {memories.length ? <div className="fp-person-memories">{memories.map(item =>
+        <article className="fp-person-memory" key={item.id}>
+          <img src={item.photo_url} alt={item.title || '思い出の写真'}/>
+          <div>{item.event_date && <time>{item.event_date}</time>}
+            {item.title && <strong>{item.title}</strong>}
+            {item.comment && <p>{item.comment}</p>}</div>
+        </article>)}</div>
+        : !recordsPreview && !photoEvents.length && !timelinePhotosError && <div className="fp-person-story-empty">年表に添えた写真や動画を、ここからも見返せます。</div>}
+      {onAddMemory && <button type="button" className="fp-person-add-story" onClick={onAddMemory}>
+        <Plus aria-hidden="true"/>写真と思い出を残す</button>}
     </section>}
     {activeTab === 'timeline' && <section className="fp-person-content" role="tabpanel">
-      <h2>年表</h2>
-      {timeline.length ? <div className="fp-person-timeline">{timeline.map(item =>
-        <article key={item.id} className="fp-person-event">
-          <time>{item.year ? `${item.year}年${item.month ? item.month+'月' : ''}${item.day ? item.day+'日' : ''}` : '時期未登録'}</time>
-          <strong>{item.label}</strong>{item.detail && <p>{item.detail}</p>}
-        </article>)}</div> : <div className="fp-person-story-empty">プロフィールに登録した出来事が、ここに時系列で並びます。</div>}
-      <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>
+      <h2>人生の年表</h2>{timelineAreaSharing}
+      {(timelinePhotosError || timelineRecordsError) && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
+      {timeline.length ? <div className="fp-person-timeline">{timeline.map(item => {
+        const galleryPhotos = item.galleryPhotos || item.photos;
+        const recordIds = new Map(galleryPhotos.flatMap(photo => {
+          const id = photo.record?.id || photo.record_asset_id;
+          return id ? [[id,photo.asset_type]] : [];
+        }));
+        const editEvent = !item.fromRecord && onEditFact && (!canEditFact || canEditFact(item.id)) && !item.profileEvent;
+        const managePhotos = !item.fromRecord && onSaveTimelinePhoto && (!canManageTimelineAttachments || canManageTimelineAttachments(item));
+        return <article key={item.id} className="fp-person-event">
+          <div className="fp-timeline-event-row">
+            <div className="fp-timeline-event-text">
+              <time>{timelineEventDate(item) || '時期未登録'}{item.time && ` ${item.time}`}</time>
+              <strong>{item.label}</strong>
+            </div>
+            {galleryPhotos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient}
+              photos={galleryPhotos} onOpen={(photoId,trigger) => setTimelineViewer({eventId:item.id,photoId,trigger})}/>}
+            {(editEvent || managePhotos || Boolean(onOpenTimelineRecord && recordIds.size)) && <details className="fp-timeline-event-menu"
+              onBlur={event => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }}
+              onKeyDown={event => {
+                if (event.key !== 'Escape' || !event.currentTarget.open) return;
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector('summary').focus();
+              }}>
+              <summary aria-label={item.label + 'の操作'}><Ellipsis size={20} aria-hidden="true"/></summary>
+              <div>
+                {onOpenTimelineRecord && [...recordIds].map(([id,kind],index) =>
+                  <button key={id} type="button" onClick={event => {
+                    event.currentTarget.closest('details').open = false;
+                    onOpenTimelineRecord(id);
+                  }}>{recordIds.size === 1 ? '元の記録を開く' : `${index+1}件目の${kind === 'video' ? '動画' : '写真'}の記録を開く`}</button>)}
+                {managePhotos && <button type="button" onClick={event => {
+                  event.currentTarget.closest('details').open = false;
+                  setPhotoEventId(item.id);
+                }}>{item.photos.length ? '添付を管理する' : '写真・動画を添える'}</button>}
+                {editEvent && <button type="button" onClick={event => {
+                  event.currentTarget.closest('details').open = false;
+                  onEditFact(item.id);
+                }}>出来事を編集</button>}
+              </div>
+            </details>}
+          </div>
+          {item.detail && <p>{item.detail}</p>}
+        </article>;
+      })}</div> : <div className="fp-person-story-empty">生まれた年や家族との出来事から、年表が育っていきます。<br/>思い出したことから少しずつ残せます。</div>}
+      {factEditor}
+      {!factEditor && onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
+    {galleryEvent && <FamilyTimelineViewer client={timelinePhotoClient} label={galleryEvent.label} photos={galleryEvent.galleryPhotos || galleryEvent.photos}
+      initialPhotoId={timelineViewer.photoId} returnFocus={timelineViewer.trigger}
+      onClose={() => setTimelineViewer(null)}/>}
+    {photoEvent && <FamilyEventPhotoEditor client={timelinePhotoClient} event={photoEvent} onSavePhoto={onSaveTimelinePhoto}
+      recordStore={timelineRecordStore} personId={person.id}
+      onEditCaption={onEditTimelineCaption} onRemovePhoto={onRemoveTimelinePhoto} onClose={() => setPhotoEventId(null)}/>}
+    {showResumeDialog && <div className="fp-resume-dialog-backdrop" onClick={() => setShowResumeDialog(false)}>
+      <section className="fp-resume-dialog" role="dialog" aria-modal="true" aria-labelledby="fp-resume-dialog-title"
+        onClick={event => event.stopPropagation()}>
+        <h2 id="fp-resume-dialog-title">BOOK制作を再開しますか？</h2>
+        <p>別ウィンドウでBOOK制作ホームを開きます。</p>
+        <div className="fp-resume-dialog-actions">
+          <button type="button" onClick={() => { setShowResumeDialog(false); resume?.(); }}>はい</button>
+          <button type="button" onClick={() => setShowResumeDialog(false)}>戻る</button>
+        </div>
+      </section>
+    </div>}
   </main>;
 }
