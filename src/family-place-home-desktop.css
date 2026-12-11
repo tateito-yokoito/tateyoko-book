@@ -110,3 +110,40 @@
   .fp-home-primary-column .pc-feature-copy > span { display: none; }
   .fp-home-primary-column .pc-feature-copy > em { margin-top: 4px; }
 }
+
+.fp-home-desktop-tree,.fp-home-record-entry,.fp-home-book-row.pc-sample-book {display:none}
+
+@media (min-width: 800px) {
+  .fp-home-content {grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  .fp-home-primary-column {display:contents}
+  .fp-home-mobile-tree {display:none}
+  .fp-home-desktop-tree,.fp-home-record-entry {display:block}
+  .fp-home-desktop-tree,.fp-home-record-entry,.fp-home-stories-card {
+    min-width:0;padding:20px;border:1px solid #dde2d4;border-radius:15px;background:#fffefa;
+  }
+  .fp-home-stories-card,#fp-home-people {align-self:start}
+  .fp-home-desktop-tree .fp-home-tree-entry.pc-tree-feature {margin:0;height:100%;border-color:#dde2d4}
+  .fp-home-desktop-tree .pc-tree-showcase {height:100%;display:grid;grid-template-rows:auto 1fr}
+  .fp-home-desktop-tree .pc-tree-showcase-body {min-height:154px}
+  .fp-home-desktop-tree .pc-tree-showcase-art {height:218px}
+  .fp-home-record-heading {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+  .fp-home-content .fp-home-record-heading h2,.fp-home-content .fp-home-stories-card h2,#fp-home-people h2 {font-size:clamp(21px,2.25vw,24px)}
+  .fp-home-content .fp-home-record-heading h2 {margin:0}
+  .fp-home-record-heading p,.fp-home-record-example p {margin:0;color:#536658;font-size:15px;line-height:1.55}
+  .fp-home-record-upload {
+    position:relative;display:flex;align-items:center;justify-content:center;gap:8px;
+    min-height:48px;margin:14px 0;padding:8px;background:#2d5741;color:#fffefa;border-radius:8px;
+    font-size:16px;font-weight:700;cursor:pointer;
+  }
+  .fp-home-record-upload:hover {background:#244735}
+  .fp-home-record-upload svg {width:20px;height:20px}
+  .fp-home-record-upload input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+  .fp-home-record-upload:focus-within {outline:2px solid #2d5741;outline-offset:3px}
+  .fp-home-record-example {display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:13px;margin-top:12px}
+  .fp-home-record-example img {width:104px;height:78px;object-fit:cover;border-radius:8px}
+  .fp-home-book-row.pc-sample-book {display:flex}
+  .fp-home-stories-card .fp-home-book-row {margin-top:10px}
+  .fp-home-stories-card > .fp-home-book-row:has(.pc-book-cover) {min-height:118px;gap:15px;padding:11px 14px}
+  .fp-home-stories-card .pc-feature-copy > strong {font-size:18px}
+  .fp-home-person-copy strong {font-size:17px}
+}

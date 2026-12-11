@@ -1,5 +1,5 @@
 import { familyStorageFullMessage } from './lib/familyStorage.js';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Crop, ImagePlus, LockKeyhole } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
 import { PartialDateFields } from './PersonDateFields.jsx';
@@ -75,7 +75,7 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onTimelineChanged, initialRecordId, samples = [], store = previewStore }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onTimelineChanged, initialRecordId, initialUpload, samples = [], store = previewStore }) {
   const [stored, setStored] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -87,6 +87,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const [pageDraft, setPageDraft] = useState(null);
   const [reading, setReading] = useState(null);
   const editorHeading = useRef(null);
+  const consumedUpload = useRef(null);
   const editorMode = draft?.mode;
   const editorIndex = draft?.index;
 
@@ -127,9 +128,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     .filter(record => record.personIds.includes(person.id))
     .sort((a,b) => b.createdAt.localeCompare(a.createdAt) || (a.position || 0) - (b.position || 0));
 
-  const pick = event => {
-    const files = Array.from(event.target.files || []);
-    event.target.value = '';
+  const beginUpload = useCallback((files, initialPeople) => {
     if (!files.length) return;
     setError('');
     setNotice('');
@@ -137,12 +136,24 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       validateFamilyMediaFiles(files);
       const createdAt = new Date().toISOString();
       setDraft({
-        mode:'add', personIds:[person.id], sharing:pageScope && {scope:pageScope.scope,groupIds:pageScope.groupIds,individual:false},
+        mode:'add', personIds:initialPeople, sharing:pageScope && {scope:pageScope.scope,groupIds:pageScope.groupIds,individual:false},
         records:files.map((file, position) => ({
           id:crypto.randomUUID(), file, kind:timelineAssetType(file), createdAt, position,
         })),
       });
     } catch (cause) { setError(cause.message); }
+  }, [pageScope]);
+
+  useEffect(() => {
+    if (!stored || !initialUpload || consumedUpload.current === initialUpload) return;
+    consumedUpload.current = initialUpload;
+    beginUpload(initialUpload.files, []);
+  }, [stored, initialUpload, beginUpload]);
+
+  const pick = event => {
+    const files = Array.from(event.currentTarget.files || []);
+    event.currentTarget.value = '';
+    beginUpload(files, [person.id]);
   };
 
   const edit = async record => {
