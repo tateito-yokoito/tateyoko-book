@@ -98,6 +98,18 @@ Deno.serve(async request => {
     const staff = unwrap(await db.from("admin_users").select("role,is_active").eq("user_id", auth.user.id).maybeSingle());
     if (staff?.role !== "owner" || !staff.is_active) return json({ error: "運営責任者権限が必要です。" }, 403);
     const body = await request.json().catch(() => ({}));
+    if (body.action === "progress") {
+      const cases = new Map<string, Record<string, unknown>>();
+      const pageSize = 250;
+      for (let offset = 0; ; offset += pageSize) {
+        const page = unwrap(await db.rpc("list_book_operations_progress", {
+          input_test: mode === "test",
+        }).range(offset, offset + pageSize - 1)) as Record<string, unknown>[];
+        for (const row of page) cases.set(String(row.caseId), row);
+        if (page.length < pageSize) break;
+      }
+      return json({ cases: [...cases.values()] });
+    }
     if (body.action === "list" && Number.isSafeInteger(body.page) && body.page >= 0 && body.page <= 1000) {
       return json(await targets(db, mode, undefined, body.page));
     }

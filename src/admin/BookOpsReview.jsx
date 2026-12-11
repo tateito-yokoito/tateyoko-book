@@ -17,9 +17,9 @@ const selectedText = answer => answer.transcript_edited ||
     : (answer.selected_style === "essay" ? answer.transcript_essay : "")
       || answer.transcript_readable || answer.transcript_clean || answer.transcript_raw) || "";
 
-export default function BookOpsReview({ client, role }) {
+export default function BookOpsReview({ client, role, initialOrderId }) {
   const [cases, setCases] = useState([]);
-  const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get("book_ops_order"));
+  const [selected, setSelected] = useState(() => initialOrderId || new URLSearchParams(location.search).get("book_ops_order"));
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
