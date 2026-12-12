@@ -29,18 +29,26 @@ export default function FamilyHouseholdPicker({ households, onOpen, onToggle, on
     </div>
     {eligible.length === 0 && <p className="fp-note">表示する家系図がありません。</p>}
     <ul>
-      {eligible.map(household => <li key={household.id}>
-        {managing ? <div className="fp-household-choice">
-          <div><strong>{baseName(household)}</strong>{label(household) && <small>{label(household)}</small>}</div>
-          <button type="button" className="fp-household-link" disabled={Boolean(busy)}
-            aria-label={baseName(household) + 'を' + (household.is_hidden ? '表示する' : '非表示にする')}
-            onClick={() => toggle(household)}>{household.is_hidden ? '表示する' : '非表示にする'}</button>
-        </div> : <button type="button" className="fp-household-choice" onClick={() => onOpen(household.id)}>
-          <div><strong>{baseName(household)}</strong>{label(household) && <small>{label(household)}</small>}</div>
-          <span className="fp-household-count">家系図登録人数 {household.registered_person_count}人</span>
-          <ChevronRight size={16} aria-hidden="true"/>
-        </button>}
-      </li>)}
+      {eligible.map(household => {
+        const name = baseName(household);
+        const householdLabel = label(household);
+        const description = <>
+          <span className="fp-household-name"><strong>{name}</strong>{householdLabel && <small>{householdLabel}</small>}</span>
+          {household.registered_person_count != null &&
+            <span className="fp-household-count">家系図登録人数 {household.registered_person_count}人</span>}
+        </>;
+        return <li key={household.id}>
+          {managing ? <div className="fp-household-choice">
+            {description}
+            <button type="button" className="fp-household-link fp-household-action" disabled={Boolean(busy)}
+              aria-label={name + 'を' + (household.is_hidden ? '表示する' : '非表示にする')}
+              onClick={() => toggle(household)}>{household.is_hidden ? '表示する' : '非表示にする'}</button>
+          </div> : <button type="button" className="fp-household-choice" onClick={() => onOpen(household.id)}>
+            {description}
+            <ChevronRight className="fp-household-action" size={16} aria-hidden="true"/>
+          </button>}
+        </li>;
+      })}
     </ul>
     {!managing && <p className="fp-note">使用していない家系図は、設定から非表示にできます。</p>}
     {embedded && <button type="button" className="fp-household-link" onClick={() => onOpen()}>開く家系図を選ぶ</button>}
