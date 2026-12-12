@@ -11,7 +11,7 @@ Set the SMTP sender name to `たて糸♾️よこ糸`.
   - Subject: `【たて糸♾️よこ糸】最初の登録を完了する`
   - Body: `confirm-sign-up.html`
 
-Both templates intentionally contain `{{ .ConfirmationURL }}` and `{{ .Token }}`. The link is the primary path; the one-time code remains available when the mail app cannot open the link.
+Both templates intentionally contain `{{ .ConfirmationURL }}` and `{{ .Token }}`. The link is the primary path for browser users. Users who opened the app from their Home Screen are guided to enter the one-time code in that app so it can keep their session.
 
 Keep authentication-email link tracking disabled so the provider does not rewrite the one-time URL.
 
