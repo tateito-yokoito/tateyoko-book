@@ -347,7 +347,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         {!canChooseRecipient && <h1 className="mt-3 text-3xl font-semibold leading-relaxed">あなたに合う一冊をお選びください。</h1>}
 
         {canChooseRecipient && <div className="mt-5">
-          <h1 className="text-2xl font-semibold leading-relaxed">① どなたの<strong className="font-bold">BOOK</strong>を作りますか？</h1>
+          <h1 className="whitespace-nowrap text-[clamp(1rem,5vw,1.5rem)] font-semibold leading-relaxed">① どなたの<strong className="font-bold">BOOK</strong>を作りますか？</h1>
           <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#e9ece5] p-1">
             <button type="button" aria-pressed={orderType === 'self'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'self' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('self')}>自分の人生史</button>
             <button type="button" aria-pressed={orderType === 'gift'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'gift' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('gift')}>他の方の人生史</button>
@@ -391,6 +391,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
 
         <div className="mt-6">
           <h2 className="text-base font-semibold">{extraStep} 追加冊子（任意）</h2>
+          <p className="mt-1 text-sm leading-6 text-[#53645b]">あとから追加できます。</p>
           <div className="mt-1 grid gap-x-5 sm:grid-cols-2">
             <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-2 text-sm">スタンダード（{yen(catalogPrices?.standardExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={standardExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setStandardExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
             <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-2 text-sm">プレミアム（{yen(catalogPrices?.premiumExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={premiumExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setPremiumExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
