@@ -1,7 +1,7 @@
 import React from 'react';
 
 export const omakasePlanTitle = 'おまかせプラン';
-export const omakaseConsultationLabel = 'お申し込み前に相談したい方はこちら';
+export const omakaseConsultationLabel = 'おまかせプランのご相談・ご質問はこちら';
 
 export default function OmakasePlan({ headingId, price, showGiftGuarantee = false, selected = false, selectionControl, children }) {
   const DetailHeading = headingId ? 'h3' : 'h4';
@@ -22,7 +22,7 @@ export default function OmakasePlan({ headingId, price, showGiftGuarantee = fals
           <li>人生インタビュー（電話・オンライン・対面）</li>
           <li>AIを活用した原稿づくり、スタッフによる確認・調整、写真の挿入・仕上げ</li>
           <li>お客様による完成前のご確認（アプリまたはPDF）</li>
-          <li>冊子とWeb BOOKのお届け</li>
+          <li>冊子とWeb BOOK・家族アプリを納品</li>
         </ol>
       </section>
       <section>
