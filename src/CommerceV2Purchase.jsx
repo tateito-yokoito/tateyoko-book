@@ -386,12 +386,12 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           <div className="mt-3 grid grid-cols-2 gap-3">
             {[['standard', 'スタンダード', '軽やかで、手に取りやすい一冊。', '上質なソフトカバー'], ['premium', 'プレミアム', '想いをのせる、特別な装い。', '布貼り上製本・箔押し']].map(([value, name, description, cover]) => (
               <button key={value} type="button" aria-pressed={edition === value} disabled={Boolean(approvedConsultation)} onClick={() => { setEdition(value); requestKey.current = newRequestKey(); }}
-                className={`min-h-48 rounded-xl border p-4 text-left ${edition === value ? 'border-[#315a49] bg-white' : 'border-[#cfd5ca] bg-[#f1f6ef]'}`}>
+                className={`flex flex-col items-start rounded-xl border px-4 py-3 text-left ${edition === value ? 'border-[#315a49] bg-white' : 'border-[#cfd5ca] bg-[#f1f6ef]'}`}>
+                <span className="mb-1 block text-xs text-[#2a6550]">{edition === value ? '✓ 選択中' : '選択する'}</span>
                 <span className="block text-lg font-bold">{name}</span>
                 <span className="mt-2 block text-sm leading-6">{description}</span>
                 <span className="mt-2 block text-sm font-semibold">{cover}</span>
                 <span className="mt-3 block text-xl font-bold">{yen(catalogPrices?.[value])}<small className="ml-1 text-xs font-normal">税込</small></span>
-                <span className="mt-1 block text-xs text-[#2a6550]">{edition === value ? '✓ 選択中' : '選択する'}</span>
               </button>
             ))}
           </div>
