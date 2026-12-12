@@ -33,8 +33,8 @@ export default function OmakasePlan({ headingId, price, showGiftGuarantee = fals
       </section>
       <section>
         <DetailHeading>ギフト購入なら、インタビュー後も安心</DetailHeading>
-        <p>所定の条件を満たすギフト購入では、初回インタビューの翌日中まで、BOOKの完成確定前であればBOOK代金の返金をお申し出いただけます。</p>
-        <p>※ おまかせプラン料金には別の返金条件が適用されます。詳しくは「<a href="/legal/refunds/" target="_blank" rel="noopener noreferrer">キャンセル・返金ポリシー</a>」をご覧ください。</p>
+        <p>ギフト購入では、初回インタビューの翌日中まで、BOOK代金の返金をお申し出いただけます。</p>
+        <p>※おまかせプランの料金は返金対象外です。詳しくは「<a href="/legal/refunds/" target="_blank" rel="noopener noreferrer">キャンセル・返金ポリシー</a>」をご覧ください。</p>
       </section>
     </details>
     {children}
