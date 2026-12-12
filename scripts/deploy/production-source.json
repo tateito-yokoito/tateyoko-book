@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-12",
-  "vercelDeploymentId": "dpl_7h87eCmaCBzUBreAU8bFmCW9Zm5F",
-  "previousVercelDeploymentId": "dpl_6i1XeayTGGdpkjhiRAFr5AFPxsjV",
-  "sourceBranch": "codex/family-profile-photo-save-fix",
-  "sourceCommit": "f2ec1180368950b79adca2f6def665b6cd28136b",
-  "mainJsAsset": "assets/app-bgy4j20m.js",
-  "mainJsSha256": "fd4b05c822036be0a65ccb2c417fb80fac4e7657b50d62bdcc868c97fbcef75e",
-  "entryJsAsset": "assets/app-bgy4j20m.js",
-  "entryJsSha256": "fd4b05c822036be0a65ccb2c417fb80fac4e7657b50d62bdcc868c97fbcef75e",
-  "familyJsAsset": "assets/FamilyPlaceApp-B1tIdJ-6.js",
-  "familyJsSha256": "9db4c4a69ee99fe807bb55153805da073b0c166222b4794947257147e1ec492b",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-C1SlmbQ0.js",
-  "bookProductionJsSha256": "cbd3b30898cc21dd0d6153b9c02b943209d398b0b5fe3bd00b5c09ca932b3c17",
+  "vercelDeploymentId": "dpl_56eh8o6RCgX3odx6Ac8pGW7DQBTJ",
+  "previousVercelDeploymentId": "dpl_7h87eCmaCBzUBreAU8bFmCW9Zm5F",
+  "sourceBranch": "codex/tsumugi-demo-one-click",
+  "sourceCommit": "8bf0b08d788795798be7fb62b2e5e60c32a39d7f",
+  "mainJsAsset": "assets/app-Ac7dIBvk.js",
+  "mainJsSha256": "2fceea638a483c00d24a543ca69f527e13bb4b79a7012a9bcfaed6d02d849721",
+  "entryJsAsset": "assets/app-Ac7dIBvk.js",
+  "entryJsSha256": "2fceea638a483c00d24a543ca69f527e13bb4b79a7012a9bcfaed6d02d849721",
+  "familyJsAsset": "assets/FamilyPlaceApp-D3lZHSNc.js",
+  "familyJsSha256": "df392f681b58780030f9092340e566dd7f37b28c2d762e03207fe4419d1be1b0",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-DIlI7y75.js",
+  "bookProductionJsSha256": "81b87c6aacdb548abf19e4bf6f6e00722436b2fcb110bca1d24ca5172798781d",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "76f1bffe39ceeddcc9d19c23a8c25ce43d363763dee7c0549299347df106b143",
+  "htmlSha256": "276ced2823cf77564bad91e1cb0d450354e8e2a9d000a10989991c6cd975a324",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-BkojqoSk.js",
-  "adminJsSha256": "afa94f79bd74f67d578fd724ad31a437740efbb601c1fe80c921b3ac3e29a228",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-C7y9Pgva.js",
-  "guestCheckoutJsSha256": "7bf260caea120e03ddec14ad38e49d701535b964eb2b5878ab61c73fbad8b126",
+  "adminJsAsset": "assets/AdminReview-LyvGLn6L.js",
+  "adminJsSha256": "c2501ce2dccf07c1ee8d2d8fcac7c001da31aa3a5c4575a0836ab61c734dbd4b",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-DXZU_s6V.js",
+  "guestCheckoutJsSha256": "9eab575a5fe882d482a8a7e39acc9aafda5dd29c6142cd5b1eb9a276e1c321a8",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -319,5 +319,22 @@
     "databaseEdgeOrStripeChanges": false
   },
   "familyCssAsset": "assets/FamilyPlaceApp-hGo0mgN4.css",
-  "familyCssSha256": "c3b8f7a9e7c889537465355c182dda4296f6bc8e251b125dd2db4be5b5debc60"
+  "familyCssSha256": "c3b8f7a9e7c889537465355c182dda4296f6bc8e251b125dd2db4be5b5debc60",
+  "tsumugiDemoOneClickRefresh": {
+    "testDeploymentId": "dpl_3ccDYEFGZxgpM2HeJixbDvTv4Ehc",
+    "candidate": "https://tateyoko-book-pmq98bcjm-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/99",
+    "verified": [
+      "current saved content can be snapshotted in one operation",
+      "unauthorized refresh rejected; failed or conflicting updates preserve the previous snapshot",
+      "app, login and demo routes; existing purchase deployment and public legal pages"
+    ],
+    "databaseOrStripeChanges": false,
+    "edge": "tsumugi-demo",
+    "edgeVersion": 2,
+    "previousEdgeVersion": 1,
+    "testEdgeVersion": 3,
+    "verifyJwt": true,
+    "snapshotChangedDuringRelease": false
+  }
 }
