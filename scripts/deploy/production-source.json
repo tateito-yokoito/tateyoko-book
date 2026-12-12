@@ -336,5 +336,31 @@
     "testEdgeVersion": 3,
     "verifyJwt": true,
     "snapshotChangedDuringRelease": false
+  },
+  "familyPortraitParticipantAccess": {
+    "migration": "20261212025327",
+    "migrationCommit": "657a66e34cdb9beec41ccd6f46ed941ef449aa5c",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/100",
+    "deployedAt": "2026-12-12",
+    "verifiedAgainstVercelDeployment": "dpl_56eh8o6RCgX3odx6Ac8pGW7DQBTJ",
+    "before": {
+      "originals_visible": 0,
+      "registered": 11,
+      "signed_objects_visible": 0,
+      "visible": 0
+    },
+    "after": {
+      "originals_visible": 0,
+      "registered": 11,
+      "signed_objects_visible": 0,
+      "visible": 11
+    },
+    "test": [
+      "accepted participant crop",
+      "original owner only",
+      "unrelated and revoked accounts denied",
+      "signed URL denied for participants"
+    ],
+    "rollback": "In one transaction, drop policy family_person_portrait_tree_member_read on storage.objects then drop function family_private.tree_portrait_readable(text)."
   }
 }
