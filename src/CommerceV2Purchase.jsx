@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { checkoutErrorMessage } from './lib/checkoutErrorMessage.js';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
-import OmakasePlan, { omakaseConsultationLabel } from './OmakasePlan.jsx';
+import OmakasePlan, { omakaseConsultationLabel, omakasePlanTitle } from './OmakasePlan.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import { giftRecipientNameFromDisplay, normalizeGiftRecipientName } from './lib/giftRecipientName.js';
 import { dictionaryNameReading, kanaFieldForName, knownFamilyReading, normalizeKanaReading } from './lib/nameReading.js';
 
 const yen = amount => Number.isInteger(amount) ? `${amount.toLocaleString('ja-JP')}円` : '価格を確認中';
+const stepHeadingClass = 'text-[clamp(1rem,5vw,1.25rem)] font-semibold leading-relaxed';
 
 function newRequestKey() {
   // crypto.randomUUID() is unavailable on HTTP LAN previews used by phones.
@@ -354,7 +355,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         {!canChooseRecipient && <h1 className="mt-3 text-3xl font-semibold leading-relaxed">あなたに合う一冊をお選びください。</h1>}
 
         {canChooseRecipient && <div className="mt-5">
-          <h1 className="whitespace-nowrap text-[clamp(1rem,5vw,1.5rem)] font-semibold leading-relaxed">① どなたの<strong className="font-bold">BOOK</strong>を作りますか？</h1>
+          <h1 className={`${stepHeadingClass} whitespace-nowrap`}>① どなたの<strong className="font-bold">BOOK</strong>を作りますか？</h1>
           <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#e9ece5] p-1">
             <button type="button" aria-pressed={orderType === 'self'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'self' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('self')}>自分の人生史</button>
             <button type="button" aria-pressed={orderType === 'gift'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'gift' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('gift')}>他の方の人生史</button>
@@ -381,7 +382,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         {(isPreview || familySubject) && <p className="mt-6 text-sm leading-7">{previewSubjectName || familySubject?.name}さんのBOOKを選択しています。制作を始めるスマホは購入後に決められます。</p>}
 
         <div className="mt-9">
-          <h2 className="text-xl font-semibold">{editionStep} BOOKの装いを選ぶ</h2>
+          <h2 className={stepHeadingClass}>{editionStep} BOOKの装いを選ぶ</h2>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {[['standard', 'スタンダード', '軽やかで、手に取りやすい一冊。', '上質なソフトカバー'], ['premium', 'プレミアム', '想いをのせる、特別な装い。', '布貼り上製本・箔押し']].map(([value, name, description, cover]) => (
               <button key={value} type="button" aria-pressed={edition === value} disabled={Boolean(approvedConsultation)} onClick={() => { setEdition(value); requestKey.current = newRequestKey(); }}
@@ -408,7 +409,8 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         <product-comparison-media class="mt-3" />
 
         <div className="mt-9">
-          <OmakasePlan step={supportStep} price={catalogPrices?.interview} showGiftGuarantee={orderType === 'gift'}>
+          <h2 id="purchase-omakase-heading" className={`${stepHeadingClass} mb-3`}>{supportStep} {omakasePlanTitle}</h2>
+          <OmakasePlan headingId="purchase-omakase-heading" price={catalogPrices?.interview} showGiftGuarantee={orderType === 'gift'}>
             <label className="mt-3 flex items-center gap-2 text-sm">
               <input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)}
                 onChange={event => {

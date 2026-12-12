@@ -3,11 +3,10 @@ import React from 'react';
 export const omakasePlanTitle = 'おまかせプラン';
 export const omakaseConsultationLabel = 'お申し込み前に相談したい方はこちら';
 
-export default function OmakasePlan({ step, price, showGiftGuarantee = false, children }) {
-  const Heading = step ? 'h2' : 'h3';
-  const DetailHeading = step ? 'h3' : 'h4';
-  return <article className="omakase-plan">
-    <Heading>{step && `${step} `}{omakasePlanTitle}</Heading>
+export default function OmakasePlan({ headingId, price, showGiftGuarantee = false, children }) {
+  const DetailHeading = headingId ? 'h3' : 'h4';
+  return <article className="omakase-plan" aria-labelledby={headingId}>
+    {!headingId && <h3>{omakasePlanTitle}</h3>}
     <p>人生インタビューから写真の挿入、BOOKの仕上げまで。スマホの操作も最小限に、安心してスタッフにお任せいただけます。</p>
     <p>まずはご自身で始めて、後から追加することもできます。</p>
     <p className="omakase-price"><strong>{Number.isInteger(price) ? `＋${price.toLocaleString('ja-JP')}円` : '価格を確認中'}</strong> <small>（税込）</small></p>
