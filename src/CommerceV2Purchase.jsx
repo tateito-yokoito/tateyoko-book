@@ -333,6 +333,8 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
     <p className="px-6 py-16 text-center text-white">相談内容の確認中です。スタッフからのご案内をお待ちください。</p>
   );
 
+  const canChooseRecipient = !isPreview && !familySubject && !familyInvitation && !approvedConsultation;
+
   if (isSelection) return (
     <section className="min-h-screen bg-[#f8f7f2] px-5 py-8 font-sans text-[#203a34] sm:px-8">
       <div className="mx-auto max-w-2xl">
@@ -343,20 +345,19 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         })} className="mb-6 flex min-h-11 items-center text-sm text-[#284c40]">← 戻る</button>
         {isPreview && <p role="status" className="rounded-lg border border-amber-600 bg-amber-50 p-3 text-sm font-bold text-amber-900">画面プレビュー：注文・決済・作品作成は行いません。対象：{previewSubjectName}さん</p>}
         <p className="text-xs tracking-[0.18em] text-[#65756b]">たて糸♾️よこ糸 BOOK</p>
-        <h1 className="mt-3 font-serif text-3xl leading-relaxed">あなたに合う一冊をお選びください。</h1>
-        <product-comparison-media class="mt-6" />
+        {!canChooseRecipient && <h1 className="mt-3 font-serif text-3xl leading-relaxed">あなたに合う一冊をお選びください。</h1>}
 
-        {!isPreview && !familySubject && !familyInvitation && !approvedConsultation && <div className="mt-9">
-          <h2 className="font-serif text-xl">どなたの人生史をつくりますか？</h2>
+        {canChooseRecipient && <div className="mt-5">
+          <h1 className="font-serif text-2xl leading-relaxed">どなたの<strong className="font-bold">たて糸♾️よこ糸BOOK</strong>を作りますか？</h1>
           <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#e9ece5] p-1">
             <button type="button" aria-pressed={orderType === 'self'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'self' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('self')}>自分の人生史</button>
-            <button type="button" aria-pressed={orderType === 'gift'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'gift' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('gift')}>大切な方へ贈る</button>
+            <button type="button" aria-pressed={orderType === 'gift'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'gift' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('gift')}>他の方の人生史</button>
           </div>
           {orderType === 'gift' && <div className="mt-5">
-            <h3 className="text-lg font-semibold leading-7">どなたのスマホで作品づくりを進めますか？</h3>
+            <h2 className="font-serif text-xl leading-7">どなたのスマホで、BOOK制作を進めますか？</h2>
             <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#e9ece5] p-1">
               <button type="button" aria-pressed={giftMode === 'family_managed'} className={`rounded-lg px-2 py-3 text-sm ${giftMode === 'family_managed' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => { setGiftMode('family_managed'); requestKey.current = newRequestKey(); }}>あなたのスマホ</button>
-              <button type="button" aria-pressed={giftMode === 'recipient_led'} className={`rounded-lg px-2 py-3 text-sm ${giftMode === 'recipient_led' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => { setGiftMode('recipient_led'); requestKey.current = newRequestKey(); }}>贈り先の方のスマホ</button>
+              <button type="button" aria-pressed={giftMode === 'recipient_led'} className={`rounded-lg px-2 py-3 text-sm ${giftMode === 'recipient_led' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => { setGiftMode('recipient_led'); requestKey.current = newRequestKey(); }}>ご本人のスマホ</button>
             </div>
             <div className="mt-3 rounded-xl border border-[#d7dbd0] bg-white px-4 py-4">
               <ul className="list-disc space-y-1 pl-5 text-sm leading-7">
@@ -373,7 +374,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         {(isPreview || familySubject) && <p className="mt-6 text-sm leading-7">{previewSubjectName || familySubject?.name}さんのBOOKを選択しています。制作を始めるスマホは購入後に決められます。</p>}
 
         <div className="mt-9">
-          <h2 className="font-serif text-xl">ブックの装いを選ぶ</h2>
+          <h2 className="font-serif text-xl">BOOKの装いを選ぶ</h2>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {[['standard', 'スタンダード', '軽やかで、手に取りやすい一冊。', '上質なソフトカバー'], ['premium', 'プレミアム', '想いをのせる、特別な装い。', '布貼り上製本・箔押し']].map(([value, name, description, cover]) => (
               <button key={value} type="button" aria-pressed={edition === value} disabled={Boolean(approvedConsultation)} onClick={() => { setEdition(value); requestKey.current = newRequestKey(); }}
@@ -388,21 +389,21 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           </div>
         </div>
 
-        <div className="mt-9">
-          <h2 className="font-serif text-xl">追加の冊子</h2>
-          <p className="mt-2 text-sm leading-7 text-[#65756b]">必要な場合だけお選びください。物語の制作開始後にも追加できます。</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-3 text-sm">スタンダードを追加（{yen(catalogPrices?.standardExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={standardExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setStandardExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
-            <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-3 text-sm">プレミアムを追加（{yen(catalogPrices?.premiumExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={premiumExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setPremiumExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
+        <div className="mt-6">
+          <h2 className="text-sm font-semibold">追加冊子（任意）</h2>
+          <div className="mt-1 grid gap-x-5 sm:grid-cols-2">
+            <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-2 text-sm">スタンダード（{yen(catalogPrices?.standardExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={standardExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setStandardExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
+            <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-2 text-sm">プレミアム（{yen(catalogPrices?.premiumExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={premiumExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setPremiumExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
           </div>
         </div>
 
+        <product-comparison-media class="mt-5" />
+
         <div className="mt-9 rounded-xl border border-[#cdd6ca] bg-[#f4f6ef] p-5">
-          <p className="text-xs text-[#47745e]">制作方法のオプション</p>
-          <h2 className="mt-1 text-xl font-bold">聞き取り制作サポート</h2>
-          <p className="mt-3 text-sm leading-7">スタッフが電話・LINE通話でお話を伺い、制作も進めます。<br />対面ご希望の場合は、その旨も相談フォームにご記入ください。</p>
+          <h2 className="text-xl font-bold">聞き取り・制作お任せオプション</h2>
+          <p className="mt-3 text-sm leading-7">スタッフが電話やLINE通話でお話を伺い、原稿づくりからBOOKへの反映までお手伝いします。<br />対面をご希望の場合は、事前相談フォームでお知らせください。</p>
           <p className="mt-3 text-2xl font-bold">＋{yen(catalogPrices?.interview)} <small className="text-xs font-normal">税込</small></p>
-          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)} onChange={event => { setMethod(event.target.checked ? 'interview_staff' : 'self_or_family'); requestKey.current = newRequestKey(); }} />聞き取り制作サポートを選ぶ</label>
+          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)} onChange={event => { setMethod(event.target.checked ? 'interview_staff' : 'self_or_family'); requestKey.current = newRequestKey(); }} />お任せオプションを選ぶ</label>
           <p className="mt-3 text-sm leading-7">お気軽にご相談ください。決済は前後しても構いません。</p>
           {isPreview ? <p className="mt-3 text-sm">まずは家族で始め、必要なら制作途中から相談できます。追加購入は今回の画面プレビュー対象外です。</p> : <>
             <button type="button" aria-expanded={consultationOpen} aria-controls="purchase-consultation-form" className={`mt-3 w-full border border-[#315a49] bg-white px-4 py-3 font-semibold ${consultationOpen ? 'rounded-t-lg border-b-0' : 'rounded-lg'}`} onClick={() => setConsultationOpen(open => !open)}>{consultationOpen ? '事前相談フォームを閉じる' : '事前相談フォームを開く'}</button>
@@ -420,7 +421,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           <p className="mt-2 flex justify-between gap-3 border-t border-[#c4d1c5] pt-4 text-lg font-bold"><span>お支払い合計</span><span>{quote ? `${Number(quote.amount_total).toLocaleString('ja-JP')}円` : error ? '確認できませんでした' : '確認中'}</span></p>
           <p className="mt-2 text-xs leading-6 text-[#65756b]">税込。正式な価格・割引は認証後に再確認します。</p>
         </div>
-        {method === 'interview_staff' && <p role="note" className="mt-4 text-sm font-semibold leading-7 text-[#a34b35]">聞き取り制作サポートにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
+        {method === 'interview_staff' && <p role="note" className="mt-4 text-sm font-semibold leading-7 text-[#a34b35]">お任せオプションにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
         {method === 'interview_staff' && !approvedConsultation && !isPreview && <p className="mt-2 text-sm leading-6 text-[#65756b]">サポート付きの購入は、事前相談で内容を確認した後に進めます。BOOKだけ先に購入し、制作途中にサポートを相談することもできます。</p>}
         <button type="button" className="mt-5 w-full rounded-full bg-[#244c3c] px-5 py-4 text-lg font-bold text-white disabled:opacity-50" disabled={busy || !quote || !catalogPrices || (method === 'interview_staff' && !approvedConsultation && !isPreview) || (orderType === 'gift' && !gift.recipient_name.trim())} onClick={async () => {
           setBusy(true); setError('');
