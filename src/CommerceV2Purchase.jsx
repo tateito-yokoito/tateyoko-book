@@ -337,7 +337,8 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const [editionStep, extraStep, supportStep] = canChooseRecipient ? ['②', '③', '④'] : ['①', '②', '③'];
 
   if (isSelection) return (
-    <section className="min-h-screen bg-[#f8f7f2] px-5 py-8 font-[family-name:var(--book-ui-font)] text-[#203a34] sm:px-8">
+    <section className="min-h-screen bg-[#f8f7f2] px-5 py-8 text-[#203a34] sm:px-8"
+      style={{ fontFamily: 'var(--book-ui-font, "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif)' }}>
       <div className="mx-auto max-w-2xl">
         <button type="button" onClick={onSelectionBack || (() => {
           const url = new URL(window.location.href);
