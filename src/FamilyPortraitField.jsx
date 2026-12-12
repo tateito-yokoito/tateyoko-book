@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function FamilyPortraitField({url, busy, canAdjust, onAdjust, onError, onChoose}) {
+export default function FamilyPortraitField({url, busy, canAdjust, onAdjust, onError, onChoose, onChooseRecord}) {
   return (<div className="fp-profile-photo"><span>人物写真（任意）</span>
           <div className="fp-profile-photo-controls">
             <span className="fp-profile-photo-picker">

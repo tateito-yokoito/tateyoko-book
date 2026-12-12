@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import { transformSync } from 'esbuild';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const input = readFileSync(new URL('../../src/FamilyPortraitField.jsx', import.meta.url), 'utf8');
+const { code } = transformSync(input, { loader:'jsx', format:'cjs' });
+const module = { exports:{} };
+new Function('require','module','exports',code)(createRequire(import.meta.url),module,module.exports);
+const FamilyPortraitField = module.exports.default;
+
+test('profile photo controls render with or without access to records', () => {
+  const render = props => renderToStaticMarkup(React.createElement(FamilyPortraitField, props));
+  assert.match(render({}), /写真を選ぶ/);
+  assert.doesNotMatch(render({}), /記録から選ぶ/);
+  assert.match(render({onChooseRecord:()=>{}}), /記録から選ぶ/);
+});
