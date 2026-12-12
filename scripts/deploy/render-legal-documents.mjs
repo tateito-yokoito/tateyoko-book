@@ -38,11 +38,15 @@ export function writeDraftLegalPages(outDir, { publishOn, versioned = true, purc
   if (purchaseConditionsVersion && !revisedPolicy && purchaseConditionsVersion !== 'book-2026-12-r1') {
     throw new Error('Unsupported legal purchase conditions version');
   }
+  const firstVersionPublishedOn = '2026-12-10';
+  const sourceDocuments = revisedPolicy ? previousDocuments.map(document => ({
+    ...document, enactedDate: document.enactedDate || firstVersionPublishedOn,
+  })) : previousDocuments;
   const documents = versioned
-    ? versionedPurchaseDocuments(previousDocuments, review ? undefined : publishOn, revisedPolicy ? purchaseConditionsR2 : undefined)
+    ? versionedPurchaseDocuments(sourceDocuments, review ? undefined : publishOn, revisedPolicy ? purchaseConditionsR2 : undefined)
     : previousDocuments;
   const publishedArchives = revisedPolicy
-    ? [...basePublishedArchives, ...versionedPurchaseDocuments(previousDocuments, '2026-12-10')]
+    ? [...basePublishedArchives, ...versionedPurchaseDocuments(sourceDocuments, firstVersionPublishedOn)]
     : basePublishedArchives;
   const editions = publishOn ? [...publishedArchives, ...documents] : [...archivedDocuments, ...archivedTermsR2, ...archivedPrivacyR2,
     ...archivedCommerceR2, ...archivedCommerceAndRefund, ...archivedCommerceR4, ...publishedArchives, ...documents];
