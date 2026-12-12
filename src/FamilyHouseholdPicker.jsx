@@ -37,7 +37,7 @@ export default function FamilyHouseholdPicker({ households, onOpen, onToggle, on
           {(household.registered_person_count != null || household.invited_participant_count != null) &&
             <span className="fp-household-count">
               {household.registered_person_count != null && <span>登録 {household.registered_person_count}人</span>}
-              {household.invited_participant_count != null && <span>招待参加 {household.invited_participant_count}人</span>}
+              {household.invited_participant_count != null && <span>参加 {household.invited_participant_count}人</span>}
             </span>}
         </>;
         return <li key={household.id}>
