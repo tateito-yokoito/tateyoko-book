@@ -8,7 +8,7 @@ export default function OmakasePlan({ step, price, children }) {
   return <article className="omakase-plan">
     <Heading>{step && `${step} `}{omakasePlanTitle}</Heading>
     <p>人生インタビューから写真の挿入、BOOKの仕上げまで。スマホの操作も最小限に、安心してスタッフにお任せいただけます。</p>
-    <p className="omakase-later">まずはご自身で始めて、後から追加することもできます。</p>
+    <p>まずはご自身で始めて、後から追加することもできます。</p>
     <p className="omakase-price"><strong>{Number.isInteger(price) ? `＋${price.toLocaleString('ja-JP')}円` : '価格を確認中'}</strong> <small>（税込）</small></p>
     <details className="omakase-details">
       <summary>詳しいサービス内容</summary>
