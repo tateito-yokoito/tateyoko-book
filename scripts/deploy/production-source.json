@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-12",
-  "vercelDeploymentId": "dpl_56eh8o6RCgX3odx6Ac8pGW7DQBTJ",
-  "previousVercelDeploymentId": "dpl_7h87eCmaCBzUBreAU8bFmCW9Zm5F",
-  "sourceBranch": "codex/tsumugi-demo-one-click",
-  "sourceCommit": "8bf0b08d788795798be7fb62b2e5e60c32a39d7f",
-  "mainJsAsset": "assets/app-Ac7dIBvk.js",
-  "mainJsSha256": "2fceea638a483c00d24a543ca69f527e13bb4b79a7012a9bcfaed6d02d849721",
-  "entryJsAsset": "assets/app-Ac7dIBvk.js",
-  "entryJsSha256": "2fceea638a483c00d24a543ca69f527e13bb4b79a7012a9bcfaed6d02d849721",
-  "familyJsAsset": "assets/FamilyPlaceApp-D3lZHSNc.js",
-  "familyJsSha256": "df392f681b58780030f9092340e566dd7f37b28c2d762e03207fe4419d1be1b0",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-DIlI7y75.js",
-  "bookProductionJsSha256": "81b87c6aacdb548abf19e4bf6f6e00722436b2fcb110bca1d24ca5172798781d",
+  "vercelDeploymentId": "dpl_9oG2v2S8vAHBfobVghjtrXVb5okg",
+  "previousVercelDeploymentId": "dpl_56eh8o6RCgX3odx6Ac8pGW7DQBTJ",
+  "sourceBranch": "codex/gift-purchase-polish-release",
+  "sourceCommit": "4fa8ac9452cd5d2207378ab21e7826b826bcc140",
+  "mainJsAsset": "assets/app-DV6_ONmz.js",
+  "mainJsSha256": "df1d9b8441eb7463f117e21c2b0548d528c57c0231c10283231d8e4199f76a56",
+  "entryJsAsset": "assets/app-DV6_ONmz.js",
+  "entryJsSha256": "df1d9b8441eb7463f117e21c2b0548d528c57c0231c10283231d8e4199f76a56",
+  "familyJsAsset": "assets/FamilyPlaceApp-DDCFyl14.js",
+  "familyJsSha256": "5f859b9cc3a623650d093c113e4f7cb16c3f2be66f608514f47d6efad7010e31",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-CR-zBTcg.js",
+  "bookProductionJsSha256": "1ab1924099eaef7135f24d4f11400e371040efdcca794c1e41098570204e350a",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "276ced2823cf77564bad91e1cb0d450354e8e2a9d000a10989991c6cd975a324",
+  "htmlSha256": "ae27af296ef1873d5fdb530614672080bff49a2c02a281ebfc099984b857d2a0",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-LyvGLn6L.js",
-  "adminJsSha256": "c2501ce2dccf07c1ee8d2d8fcac7c001da31aa3a5c4575a0836ab61c734dbd4b",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-DXZU_s6V.js",
-  "guestCheckoutJsSha256": "9eab575a5fe882d482a8a7e39acc9aafda5dd29c6142cd5b1eb9a276e1c321a8",
+  "adminJsAsset": "assets/AdminReview-CTQZD4ml.js",
+  "adminJsSha256": "7ebcc3518aa96d5b067202c6efa4ab1a956244eba1862eb106d9e160c5b03209",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CRDNqWWC.js",
+  "guestCheckoutJsSha256": "b69a1e01ca774196a6fb75ea90d10393bcca7eccad53c0ae6de1724f97a649e9",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -362,5 +362,24 @@
       "signed URL denied for participants"
     ],
     "rollback": "In one transaction, drop policy family_person_portrait_tree_member_read on storage.objects then drop function family_private.tree_portrait_readable(text)."
+  },
+  "giftPurchasePolishRelease": {
+    "testDeploymentId": "dpl_GtA6iUHgW7Hvf7fsQ8UcLSxKeGkS",
+    "candidate": "https://tateyoko-book-gsdpe5frv-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/101",
+    "databaseOrStripeChanges": false,
+    "previousEdges": {
+      "commerce-purchase-handoff": 12,
+      "create-commerce-v2-checkout": 26
+    },
+    "verified": [
+      "both TEST gift modes restore unnamed selection and store surname, given name and readings before Stripe test checkout",
+      "mobile 320px and 390px heading; additional copies note; refund details",
+      "public routes, compiled content and production public quote"
+    ],
+    "edges": {
+      "commerce-purchase-handoff": 13,
+      "create-commerce-v2-checkout": 27
+    }
   }
 }
