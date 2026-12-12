@@ -408,7 +408,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         <product-comparison-media class="mt-3" />
 
         <div className="mt-9">
-          <OmakasePlan step={supportStep} price={catalogPrices?.interview}>
+          <OmakasePlan step={supportStep} price={catalogPrices?.interview} showGiftGuarantee={orderType === 'gift'}>
             <label className="mt-3 flex items-center gap-2 text-sm">
               <input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)}
                 onChange={event => {
