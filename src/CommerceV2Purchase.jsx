@@ -19,7 +19,8 @@ function newRequestKey() {
 export default function CommerceV2Purchase({ client, projectId, initialOrderType = 'self', familyInvitation = null, onTryFree,
   phase, initialSelection = null, onProceed, onCompleted, projectAccessStatus = null,
   previewSubjectName = null, onPreviewCheckout, onPreviewBack, onSelectionBack,
-  familySubject = null, familyPeople = [], onFamilyCheckoutCompleted = null, onSubjectNameConfirmed = null }) {
+  familySubject = null, familyPeople = [], onFamilyCheckoutCompleted = null, onSubjectNameConfirmed = null,
+  canProceedWithoutLogin }) {
   const isPreview = Boolean(previewSubjectName);
   const isSelection = phase === 'selection';
   const isReview = phase === 'review';
@@ -426,7 +427,9 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           try { await onProceed?.({ ...selection, quotedAmountTotal: quote?.amount_total, quotedDiscountAmount: quote?.discount_amount }); }
           catch (cause) { setError(cause?.message || '購入内容を保存できませんでした。もう一度お試しください。'); setBusy(false); }
         }}>購入手続きへ進む</button>
-        {!isPreview && <p className="mt-3 text-center text-sm text-[#65756b]">購入手続きには登録またはログインが必要です。</p>}
+        {!isPreview && <p className="mt-3 text-center text-sm text-[#65756b]">{canProceedWithoutLogin?.(selection)
+          ? 'お支払い後に、LINEまたはメールで家族アプリにBOOKを引き継げます。'
+          : '購入手続きには登録またはログインが必要です。'}</p>}
         {error && <p role="alert" className="mt-5 text-[#a34b35]">{error}</p>}
         {onTryFree && <button className="mt-8 text-sm text-[#53645b] underline" onClick={onTryFree}>無料で3問体験する</button>}
       </div>
