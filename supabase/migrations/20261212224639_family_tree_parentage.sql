@@ -8,6 +8,8 @@ alter table public.family_person_relations
     )
   );
 
+grant update(parentage_kind) on public.family_person_relations to authenticated;
+
 -- The existing validation trigger takes the family lock before this trigger runs.
 -- Leave existing rows as they are. A null kind is the legacy/default biological line.
 create function family_private.flag_parentage_confirmation()
