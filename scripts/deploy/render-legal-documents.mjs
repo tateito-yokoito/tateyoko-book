@@ -1,5 +1,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { purchaseConditionsR2 } from '../../supabase/functions/_shared/purchase-conditions.js';
 import { versionedPurchaseDocuments } from '../../supabase/functions/_shared/versioned-purchase-documents.js';
 
 const previousDocuments = JSON.parse(readFileSync(new URL('../../legal/documents.json', import.meta.url), 'utf8'));
@@ -26,25 +27,23 @@ function renderParagraph(paragraph) {
   return `<p>${lines.map(escape).join('<br>')}</p>`;
 }
 
-export function writeDraftLegalPages(outDir, { publishOn, versioned = true, previewRefund = false } = {}) {
+export function writeDraftLegalPages(outDir, { publishOn, versioned = true, purchaseConditionsVersion, review = false } = {}) {
   if (publishOn !== undefined) {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(publishOn) ? new Date(`${publishOn}T00:00:00Z`) : null;
     if (!date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== publishOn) {
       throw new Error('A valid legal publication date is required');
     }
   }
-  const publishedDocuments = versioned ? versionedPurchaseDocuments(previousDocuments, publishOn) : previousDocuments;
-  const publishedRefund = publishedDocuments.find(document => document.key === 'refund');
-  const refundPreview = previewRefund ? {
-    ...publishedRefund,
-    ...JSON.parse(readFileSync(new URL('../../legal/drafts/refund-policy.json', import.meta.url), 'utf8')),
-    revisedDate: undefined,
-    effectiveDate: undefined,
-  } : null;
-  const documents = refundPreview
-    ? publishedDocuments.map(document => document === publishedRefund ? refundPreview : document)
-    : publishedDocuments;
-  const publishedArchives = refundPreview ? [...basePublishedArchives, publishedRefund] : basePublishedArchives;
+  const revisedPolicy = versioned && purchaseConditionsVersion === purchaseConditionsR2.version;
+  if (purchaseConditionsVersion && !revisedPolicy && purchaseConditionsVersion !== 'book-2026-12-r1') {
+    throw new Error('Unsupported legal purchase conditions version');
+  }
+  const documents = versioned
+    ? versionedPurchaseDocuments(previousDocuments, review ? undefined : publishOn, revisedPolicy ? purchaseConditionsR2 : undefined)
+    : previousDocuments;
+  const publishedArchives = revisedPolicy
+    ? [...basePublishedArchives, ...versionedPurchaseDocuments(previousDocuments, '2026-12-10')]
+    : basePublishedArchives;
   const editions = publishOn ? [...publishedArchives, ...documents] : [...archivedDocuments, ...archivedTermsR2, ...archivedPrivacyR2,
     ...archivedCommerceR2, ...archivedCommerceAndRefund, ...archivedCommerceR4, ...publishedArchives, ...documents];
   for (const document of new Map(editions.map(document => [document.path + document.version, document])).values()) {
@@ -52,8 +51,10 @@ export function writeDraftLegalPages(outDir, { publishOn, versioned = true, prev
       sections, introduction, applicationDataNotice: notice, relatedDocumentKeys = [] } = document;
     const current = documents.includes(document);
     const publishedArchive = publishedArchives.includes(document);
-    const related = !current && publishedArchive ? basePublishedArchives : documents;
-    const publicationDate = document === refundPreview ? undefined : publishOn;
+    const related = !current && publishedArchive
+      ? (basePublishedArchives.includes(document) ? basePublishedArchives : publishedArchives.filter(item => item.version === document.version))
+      : documents;
+    const publicationDate = review && current ? undefined : publishOn;
     const dates = [(enactedDate || publicationDate) && `制定日 ${enactedDate || publicationDate}`, revisedDate && `改定日 ${revisedDate}`,
       (effectiveDate || publicationDate) && `適用開始日 ${effectiveDate || publicationDate}`].filter(Boolean);
     const status = approved ? '確定文案（未施行・TEST）' : finalDraft ? '最終文案（未施行・TEST）' : '確認用の文案';

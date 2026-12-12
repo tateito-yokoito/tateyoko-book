@@ -5,7 +5,7 @@ import {
 } from "../_shared/experience-commerce.ts";
 import { requireCommerceV2CheckoutEnabled } from "../_shared/commerce-v2-checkout-gate.ts";
 import prices from "../_shared/book-product-prices.json" with { type: "json" };
-import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+import { purchaseConditionsForVersion, purchaseConditionsR2 } from "../_shared/purchase-conditions.js";
 import { kickBookProduction } from "../_shared/book-production.ts";
 import {
   assertStripePriceMatchesLine, calculateCommerceV2AdditionalCopyQuote,
@@ -110,8 +110,9 @@ serve(async (request) => {
     const interviewPreviewOrigin = "https://tateyoko-book-purchase-contracts.vercel.app";
     const testInterview = url === "https://zpswxefgfabzvxdbtyvq.supabase.co"
       && request.headers.get("Origin") === interviewPreviewOrigin;
-    if (interviewAddon && !testInterview
-      && Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") !== purchaseConditions.version) {
+    const configuredPurchaseConditions = purchaseConditionsForVersion(Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION"));
+    const purchaseConditions = configuredPurchaseConditions ?? purchaseConditionsR2;
+    if (interviewAddon && !testInterview && !configuredPurchaseConditions) {
       return json({ success: false, error: "聞き取り制作サポートの追加受付を準備しています" }, 503);
     }
     const standardCount = Number(body.standardExtraCount ?? (interviewAddon ? 0 : NaN));

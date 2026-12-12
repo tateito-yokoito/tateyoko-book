@@ -7,9 +7,12 @@ import fixture from "./offer.test.json" with { type: "json" };
 import liveOffer from "./offer.live.json" with { type: "json" };
 import prices from "../_shared/book-product-prices.json" with { type: "json" };
 import { assertStripePriceMatchesLine } from "../_shared/commerce-v2.ts";
-import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+import { purchaseConditionsForVersion, purchaseConditionsR2 } from "../_shared/purchase-conditions.js";
 import { individualPaymentDeadline, individualPurchaseAgreement, versionedPurchaseDocuments } from "../_shared/versioned-purchase-documents.js";
 import publishedDocuments from "../../../legal/documents.json" with { type: "json" };
+
+const configuredPurchaseConditions = purchaseConditionsForVersion(Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION"));
+const purchaseConditions = configuredPurchaseConditions ?? purchaseConditionsR2;
 
 const testApp = "https://tateyoko-book-test.vercel.app";
 const testProject = "https://zpswxefgfabzvxdbtyvq.supabase.co";
@@ -437,7 +440,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       return json({ error: "申込期限をご確認ください。" }, 400);
     }
     const candidate = origin !== app;
-    if (live && Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") !== purchaseConditions.version) {
+    if (live && !configuredPurchaseConditions) {
       return json({ error: "新しい申込みのご案内を準備しています。" }, 503);
     }
     const snapshot = issueSnapshot(!candidate && body.deliveryCheck === true);
@@ -456,7 +459,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
         total: snapshot.offer.total + items.reduce((total, item) => total + item.amount, 0) };
     }
     const versioned = (!live && candidate && body.versionedConditionsTest === true)
-      || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
+      || Boolean(configuredPurchaseConditions);
     if (versioned && snapshot.offer.items.some((item: Row) => isSupportLabel(item.label))) {
       const { data: product, error } = await admin.from("commerce_products")
         .select("amount_jpy,currency,tax_included,is_active,stripe_price_id,stripe_product_id,stripe_mode")
@@ -477,7 +480,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     const { data, error } = await applications(admin).insert({
       token_hash: await digest(token), valid_until: validUntil.toISOString(),
       snapshot: versioned ? { ...snapshot, documents: versionedPurchaseDocuments(publishedDocuments,
-          Deno.env.get("INDIVIDUAL_APPLICATION_EFFECTIVE_ON")),
+          Deno.env.get("INDIVIDUAL_APPLICATION_EFFECTIVE_ON"), purchaseConditions),
           consents: snapshot.consents.map(consent => consent.key === "agreement"
             ? { ...consent, text: individualPurchaseAgreement } : consent),
           dataNotice: publishedDocuments.find(document => document.key === "privacy")!.applicationDataNotice,

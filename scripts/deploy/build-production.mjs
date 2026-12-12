@@ -121,7 +121,8 @@ for(const compiled of filesUnder(outDir).filter(p=>/\.(?:html|js|css)$/.test(p))
  }
 }
 const config=JSON.parse(fs.readFileSync('scripts/deploy/public-test.vercel.json','utf8').replaceAll('zpswxefgfabzvxdbtyvq',ref));
-if(legalPublishOn)writeDraftLegalPages(outDir,{publishOn:legalPublishOn,versioned:newSales});
+if(legalPublishOn)writeDraftLegalPages(outDir,{publishOn:legalPublishOn,versioned:newSales,
+ purchaseConditionsVersion:process.env.RELEASE_BOOK_PURCHASE_CONDITIONS_VERSION});
 config.rewrites=JSON.parse(fs.readFileSync('vercel.json','utf8')).rewrites;
 assert.equal(config.rewrites.find(route=>route.source==='/demo')?.destination,'/index.html',
  'The public demo must use the production app entrypoint');

@@ -1,3 +1,4 @@
+import { isVersionedPurchaseConditions } from '../supabase/functions/_shared/purchase-conditions.js';
 import { individualPurchaseEndpoint, isGuestBookOffer, isIndividualInterviewQuote } from './lib/individualPurchaseEndpoint.js';
 import { bookReturnClause, bookRefundPolicy } from './lib/bookReturnPolicy.js';
 import React, { useEffect, useRef, useState } from 'react';
@@ -388,7 +389,7 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <ConfirmationEmailNotice application={application} transactional={transactional}/>
           {transactional && <p>当社が申込みを承諾する旨のメールがお客様に届いた時点で、契約が成立します。</p>}
           {application.paidAt ? canUseBookHandoff && (test || liveBankHandoff) && isIndividualInterviewQuote(offer)
-            && (!liveBankHandoff || application.paymentTerms?.purchaseConditions?.version === 'book-2026-12-r1') ? (
+            && (!liveBankHandoff || isVersionedPurchaseConditions(application.paymentTerms?.purchaseConditions?.version)) ? (
             <IndividualBookHandoff receiptToken={capability.current.get('receipt')} applicant={application.applicant}/>
           ) : <p>制作の進め方を別途ご案内します。</p> : <>
             <p>お支払いは銀行振込です。入金を確認後、制作の進め方をご案内します。</p>
