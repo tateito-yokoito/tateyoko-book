@@ -23,8 +23,18 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     return data;
   }
 
+  async function prepareOriginal(record) {
+    const { error } = await client.from(table).upsert(
+      { id:record.id, family_id:familyId, asset_type:record.kind },
+      { onConflict:'id', ignoreDuplicates:true },
+    );
+    if (error) throw error;
+    await uploadFamilyMedia(client, bucket, path(originalPath(record.id)), record.file);
+  }
+
   return {
     contextual,
+    prepareOriginal,
     remove:contextual ? async assetId => {
       await rpc('remove_authored_family_record',{input_asset:assetId});
       // Referenced files stay available for their existing destinations.
@@ -117,14 +127,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     async save(records) {
       const updates = [];
       for (const record of records) {
-        if (record.file && !record.existing) {
-          const { error } = await client.from(table).upsert(
-            { id:record.id, family_id:familyId, asset_type:record.kind },
-            { onConflict:'id', ignoreDuplicates:true },
-          );
-          if (error) throw error;
-          await uploadFamilyMedia(client, bucket, path(originalPath(record.id)), record.file);
-        }
+        if (record.file && !record.existing) await prepareOriginal(record);
         let adjustmentId = record.adjustmentId || null;
         if (record.adjustedFile) {
           adjustmentId = crypto.randomUUID();
