@@ -398,8 +398,10 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         </div>
 
         <div className="mt-6">
-          <h2 className="text-base font-semibold">追加冊子（任意）</h2>
-          <p className="mt-1 text-sm leading-6 text-[#53645b]">あとから追加できます。</p>
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-base font-semibold">追加冊子</h2>
+            <p className="text-xs text-[#53645b]">あとから追加できます。</p>
+          </div>
           <div className="mt-1 grid gap-x-5 sm:grid-cols-2">
             <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-1.5 text-sm">スタンダード（{yen(catalogPrices?.standardExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={standardExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setStandardExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
             <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-1.5 text-sm">プレミアム（{yen(catalogPrices?.premiumExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={premiumExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setPremiumExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
