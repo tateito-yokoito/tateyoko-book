@@ -174,7 +174,8 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
   const radio = (field, options) => <OptionList name={field} options={options} value={values[field]} onSelect={choice => select(field, choice)} />;
   switch (step) {
     case 'consultationFor':
-      title = '今回のご相談は、どなたの人生史についてですか？';
+      title = isApplication ? 'どなたの人生史をお申し込みですか？'
+        : '今回のご相談は、どなたの人生史についてですか？';
       content = radio(step, CONSULTATION_FOR_OPTIONS); break;
     case 'age':
       title = self ? 'あなたの年代を教えてください。' : '人生史を制作する方の年代を教えてください。';
