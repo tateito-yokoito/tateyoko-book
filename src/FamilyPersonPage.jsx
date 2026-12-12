@@ -66,7 +66,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   accountBookStarted = null,
   trialSavedNotice = false,
   facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile, onOpenTree,
-  onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
+  timelinePeople = [], onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
   ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing, ringAreaSharing,
   onSaveRingStory = null, onDeleteRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
@@ -273,6 +273,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {(timelinePhotosError || timelineRecordsError) && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {timeline.length ? <div className="fp-person-timeline">{timeline.map(item => {
         const galleryPhotos = item.galleryPhotos || item.photos;
+        const relatedNames = item.relatedPersonIds?.map(id=>timelinePeople.find(person=>person.id===id)?.display_name).filter(Boolean) || [];
         const recordIds = new Map(galleryPhotos.flatMap(photo => {
           const id = photo.record?.id || photo.record_asset_id;
           return id ? [[id,photo.asset_type]] : [];
@@ -314,6 +315,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
               </div>
             </details>}
           </div>
+          {relatedNames.length > 0 && <p className="fp-note">関連する人物 {relatedNames.join('、')}</p>}
           {item.detail && <p>{item.detail}</p>}
         </article>;
       })}</div> : <div className="fp-person-story-empty">生まれた年や家族との出来事から、年表が育っていきます。<br/>思い出したことから少しずつ残せます。</div>}

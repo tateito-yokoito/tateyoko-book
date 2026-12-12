@@ -1,3 +1,4 @@
+import FamilyRecordPicker from './FamilyRecordPicker.jsx';
 import FamilyPortraitField from './FamilyPortraitField.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import PersonNameFields from './PersonNameFields.jsx';
@@ -18,10 +19,11 @@ function normalized(k,v){
 }
 function dataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
 
-export default function FamilyProfileEditor({client,person,userId,people,onBack,onSaved,children}){
+export default function FamilyProfileEditor({client,person,userId,people,recordStore,onBack,onSaved,children}){
   const [state,setState]=useState(null),[patch,setPatch]=useState({}),[status,setStatus]=useState('');
   const [busy,setBusy]=useState(false),[groups,setGroups]=useState([]),[error,setError]=useState('');
   const [leaving,setLeaving]=useState(false),[candidate,setCandidate]=useState(null),[receipt,setReceipt]=useState('');
+  const [recordPicker,setRecordPicker]=useState(false);
   const latest=useRef({}), revision=useRef(null), base=useRef(null), queue=useRef(Promise.resolve());
   async function rpc(name,args){
     const r=await client.rpc(name,{input_person:person.id,...args});if(r.error)throw r.error;return r.data;
@@ -74,6 +76,7 @@ export default function FamilyProfileEditor({client,person,userId,people,onBack,
       const who=value.audience.scope==='tree'?'家系図の参加者全体':(groups.find(g=>g.id===value.audience.group)?.name||'選んだ家族グループ')+'の参加者';
       if(!window.confirm('詳しいプロフィールを'+who+'に共有しますか？'))return;
     }
+    if(value.portrait?.fromRecord && !window.confirm('切り抜いたプロフィール写真は、家系図の参加者全体に表示されます。この写真を設定しますか？'))return;
     setBusy(true);setError('');
     try{
       await write(value);
@@ -82,7 +85,14 @@ export default function FamilyProfileEditor({client,person,userId,people,onBack,
         const upload=async url=>uploadFamilyPlacePortrait(client,userId,person.id,await (await fetch(url)).blob());
         portrait={portrait_source_storage_path:await upload(value.portrait.source),portrait_storage_path:await upload(value.portrait.crop)};
       }
-      const r=await rpc('commit_family_profile_draft',{input_revision:revision.current,input_portrait:portrait});
+      const copyId = recordStore && value.portrait?.copyId;
+      if (copyId) {
+        const file = await (await fetch(value.portrait.source)).blob();
+        await recordStore.prepareOriginal({id:copyId,kind:'photo',file});
+      }
+      const r=await rpc(copyId?'commit_family_profile_with_photo_record':'commit_family_profile_draft',{
+        input_revision:revision.current,input_portrait:portrait,...(copyId && {input_record:copyId}),
+      });
       const notice=[r.applied.length?'保存済み：'+r.applied.map(k=>labels[k]).join('、'):'',
         r.pending.length?'承認待ち：'+r.pending.map(k=>labels[k]).join('、'):''].filter(Boolean).join('　');
       setReceipt(notice);setLeaving(false);install(await rpc('family_profile_editor',{}));await onSaved();
@@ -102,10 +112,26 @@ export default function FamilyProfileEditor({client,person,userId,people,onBack,
     {state&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
       <h2>家系図の基本情報</h2><small>名前・性別・生年・没年・人物写真は、家系図の参加者全体に共有されます。</small>
       {state.manage&&<><FamilyPortraitField url={patch.portrait?.crop || person.portrait_url} busy={busy}
-        canAdjust={Boolean(patch.portrait || person.portrait_storage_path)} onChoose={setCandidate} onError={setError}
-        onAdjust={async()=>{try{setCandidate(patch.portrait?await (await fetch(patch.portrait.source)).blob():await downloadFamilyPlacePortrait(client,person.portrait_source_storage_path||person.portrait_storage_path));}catch(e){setError(e.message);}}}/>
-        {candidate&&<PortraitCropEditor file={candidate} onCancel={()=>setCandidate(null)} onConfirm={async crop=>{
-          const source=await preparePortraitSource(candidate);change({...latest.current,portrait:{crop:await dataUrl(crop),source:await dataUrl(source)}});setCandidate(null);
+        canAdjust={Boolean(patch.portrait || person.portrait_storage_path)}
+        onChoose={file=>setCandidate({file,copyId:recordStore ? crypto.randomUUID() : null})}
+        onChooseRecord={recordStore ? ()=>setRecordPicker(true) : null} onError={setError}
+        onAdjust={async()=>{try{
+          const file=patch.portrait ? await (await fetch(patch.portrait.source)).blob()
+            : await downloadFamilyPlacePortrait(client,person.portrait_source_storage_path||person.portrait_storage_path);
+          setCandidate({file,copyId:patch.portrait?.copyId,fromRecord:patch.portrait?.fromRecord});
+        }catch(e){setError(e.message);}}}/>
+        {recordStore && <small>新しく選んだ写真は記録にも追加され、最初は自分だけに表示されます。</small>}
+        {recordPicker && <FamilyRecordPicker store={recordStore} personId={person.id} max={1} kind="photo" onlyRelated
+          excludedIds={new Set()} onClose={()=>setRecordPicker(false)} onAdd={async ([record])=>{
+            const file=await recordStore.loadMedia(record);
+            setCandidate({file,fromRecord:true});
+            setRecordPicker(false);
+          }}/>}
+        {candidate&&<PortraitCropEditor file={candidate.file} onCancel={()=>setCandidate(null)} onConfirm={async crop=>{
+          const source=await preparePortraitSource(candidate.file);
+          change({...latest.current,portrait:{crop:await dataUrl(crop),source:await dataUrl(source),
+            copyId:candidate.copyId,fromRecord:candidate.fromRecord}});
+          setCandidate(null);
         }}/>}</>}
       {state.manage ? <FamilyProfileFields value={fields} onChange={edit} people={people}
         details={<FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id} canEdit/>}>

@@ -226,14 +226,17 @@ export async function downloadFamilyPlacePortrait(client, path) {
   return new File([data], 'profile-portrait-source.jpg', { type: data.type || 'image/jpeg' });
 }
 
-export async function familyPlaceFacts(client, personId) {
-  const { data, error } = await client.from('family_person_profile_facts')
+export async function familyPlaceFacts(client, personId, includeRelated = false) {
+  const original = client.from('family_person_profile_facts')
     .select('*').eq('person_id', personId)
     .order('event_year', { ascending: true, nullsFirst: false })
     .order('event_month', { ascending: true, nullsFirst: false })
     .order('event_day', { ascending: true, nullsFirst: false });
-  if (error) throw error;
-  return data || [];
+  const [own, linked] = await Promise.all([original, includeRelated
+    ? client.rpc('list_family_timeline_with_people', {input_person:personId})
+    : {data:[]}]);
+  if (own.error || linked.error) throw own.error || linked.error;
+  return [...new Map([...(own.data || []),...(linked.data || [])].map(fact => [fact.id,fact])).values()];
 }
 
 export async function saveFamilyPlaceFact(client, userId, person, fact) {
@@ -257,35 +260,39 @@ export async function saveFamilyPlaceFact(client, userId, person, fact) {
 export function familyPlaceTimeline(person, facts, photos = []) {
   const events = [];
   const entries = facts || [];
-  const birthPlace = entries.find(fact =>
+  const isOwn = fact => !fact.person_id || fact.person_id === person.id;
+  const ownEntries = entries.filter(isOwn);
+  const birthPlace = ownEntries.find(fact =>
     fact.fact_type === 'birth' && fact.label === '生まれた場所')?.detail || '';
   const hasProfileBirth = Boolean(person?.birth_year || person?.birth_time
     || photos.some(photo => photo.profile_event === 'birth-year'));
   const hasProfileDeath = Boolean(person?.death_year || photos.some(photo => photo.profile_event === 'death-year'));
-  const birthFact = entries.find(fact => fact.fact_type === 'birth' && fact.event_year);
-  const deathFact = entries.find(fact => fact.fact_type === 'death' && fact.event_year);
+  const birthFact = ownEntries.find(fact => fact.fact_type === 'birth' && fact.event_year);
+  const deathFact = ownEntries.find(fact => fact.fact_type === 'death' && fact.event_year);
   if (hasProfileBirth) events.push({
     id: 'birth-year', year: person.birth_year,
     month: person.birth_month, day: person.birth_day,
     time: person.birth_time?.slice(0,5), profileEvent: 'birth-year',
     ...(!person.birth_year && birthFact ? { year: birthFact.event_year, month: birthFact.event_month, day: birthFact.event_day } : {}),
-    mergedFactIds: entries.filter(fact => fact.fact_type === 'birth').map(fact => fact.id),
+    mergedFactIds: ownEntries.filter(fact => fact.fact_type === 'birth').map(fact => fact.id),
     label: birthPlace ? `${birthPlace}で生まれる` : '誕生', detail: '',
   });
   if (hasProfileDeath) events.push({
     id: 'death-year', year: person.death_year, month: person.death_month, day: person.death_day,
     profileEvent: 'death-year',
     ...(!person.death_year && deathFact ? { year: deathFact.event_year, month: deathFact.event_month, day: deathFact.event_day } : {}),
-    mergedFactIds: entries.filter(fact => fact.fact_type === 'death').map(fact => fact.id),
+    mergedFactIds: ownEntries.filter(fact => fact.fact_type === 'death').map(fact => fact.id),
     label: '逝去', detail: '',
   });
   for (const fact of entries) {
     // Birth/death years on Person are the canonical profile fields.
-    if (fact.fact_type === 'birth' && hasProfileBirth) continue;
-    if (fact.fact_type === 'death' && hasProfileDeath) continue;
+    if (isOwn(fact) && fact.fact_type === 'birth' && hasProfileBirth) continue;
+    if (isOwn(fact) && fact.fact_type === 'death' && hasProfileDeath) continue;
     events.push({ id: fact.id, year: fact.event_year,
       month: fact.event_month, day: fact.event_day,
-      label: fact.label, detail: fact.detail || '' });
+      label: fact.label, detail: fact.detail || '',
+      relatedPersonIds: fact.related_person_ids?.length || !isOwn(fact)
+        ? [fact.person_id, ...(fact.related_person_ids || [])].filter(id => id && id !== person.id) : undefined });
   }
   return events.sort((a, b) =>
     (a.year ?? 9999) - (b.year ?? 9999)

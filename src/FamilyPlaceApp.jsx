@@ -1,3 +1,4 @@
+import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
 import TsumugiDemoPublication from './TsumugiDemoPublication.jsx';
 import { deleteEditableBookStory } from './lib/deleteBookStory.js';
 import BookLoading from './BookLoading.jsx';
@@ -11,7 +12,7 @@ import FamilyStorySharing from './FamilyStorySharing.jsx';
 import FamilyRecordSharing from './FamilyRecordSharing.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
-import { BirthDateFields, YearSelect } from './PersonDateFields.jsx';
+import { BirthDateFields, PartialDateFields } from './PersonDateFields.jsx';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
@@ -78,29 +79,6 @@ const emptyPersonDraft = () => ({ family_name: '', given_name: '', family_name_k
   is_deceased: false, birth_time: '' });
 const emptyFactDraft = () => ({ draft_id:crypto.randomUUID(), fact_type:'education', label:'',
   event_year:'', event_month:'', event_day:'', detail:'', attachments:[] });
-
-function EventDateFields({ value, onChange }) {
-  const year = Number(value.event_year) || 2000;
-  const month = Number(value.event_month) || 0;
-  const days = month ? new Date(year, month, 0).getDate() : 0;
-  return <fieldset className="fp-birth-date">
-    <legend>出来事の年月日（分かる範囲で）</legend>
-    <div className="fp-date">
-      <label>年<YearSelect value={value.event_year} allowFuture onChange={next => onChange({
-        ...value, event_year: next, event_day: '',
-      })}/></label>
-      <label>月<select value={value.event_month || ''} onChange={event => onChange({
-        ...value, event_month: event.target.value, event_day: '',
-      })}><option value="">未登録</option>{Array.from({length:12},(_,index) =>
-        <option value={index+1} key={index+1}>{index+1}月</option>)}</select></label>
-      <label>日<select value={value.event_day || ''} disabled={!month} onChange={event => onChange({
-        ...value, event_day: event.target.value,
-      })}><option value="">未登録</option>{Array.from({length:days},(_,index) =>
-        <option value={index+1} key={index+1}>{index+1}日</option>)}</select></label>
-    </div>
-    <p className="fp-note">年だけ、または年月だけでも登録できます。</p>
-  </fieldset>;
-}
 
 export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamilyDemo, treePreview = false, homePreview = false, groupPreview = null, renderRecords = null }) {
   const dataClient = publicDemo ? demo.client : supabaseClient;
@@ -201,6 +179,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const profileSaveOperation = useRef(null);
   const composingProfile = useRef(false);
   const [portraitCandidate, setPortraitCandidate] = useState(null);
+  const newPortraitRecord = useRef(null);
   const [portraitCandidateIsNew, setPortraitCandidateIsNew] = useState(false);
   const [portraitSourceFile, setPortraitSourceFile] = useState(null);
   const [portraitSourceIsNew, setPortraitSourceIsNew] = useState(false);
@@ -265,6 +244,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const currentPersonScope = useRef(personScope);
   useLayoutEffect(() => { currentPersonScope.current = personScope; }, [personScope]);
   const facts = factData?.personId === selectedId ? factData.items : [];
+  const linkedFactIds = useMemo(() => (factData?.personId === selectedId ? factData.items : [])
+    .filter(fact => fact.person_id && fact.person_id !== selectedId).map(fact => fact.id),[factData,selectedId]);
   const timelinePhotoScope = user && selectedId ? `${user.id}:${selectedId}` : null;
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
@@ -326,13 +307,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   useEffect(() => {
     if (!timelinePhotoScope || screen !== 'person') return;
     let active = true;
-    familyTimelinePhotos(dataClient, selectedId, accountRecords).then(photos => {
+    familyTimelinePhotos(dataClient, selectedId, accountRecords, linkedFactIds).then(photos => {
       if (active) setTimelinePhotos({ scope: timelinePhotoScope, photos });
     }).catch(() => {
       if (active) setTimelinePhotos({ scope: timelinePhotoScope, photos: [], error: true });
     });
     return () => { active = false; };
-  }, [dataClient, selectedId, screen, timelinePhotoScope, accountRecords]);
+  }, [dataClient, selectedId, screen, timelinePhotoScope, accountRecords, linkedFactIds]);
   useEffect(() => {
     if (screen !== 'settings' || !familyId || publicDemo) return;
     let active = true;
@@ -474,7 +455,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setBooksStatus('loading');
     setProjectsStatus('loading');
     const [nextFacts, nextStories, bookResult, projectResult] = await Promise.all([
-      familyPlaceFacts(dataClient, personId),
+      familyPlaceFacts(dataClient, personId, contextualRecords),
       familyPlaceStories(dataClient, personId),
       publicDemo && !treePreview && personId === 'self'
         ? supabaseClient.functions.invoke('public-voice', {
@@ -536,7 +517,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       setProjectsStatus('ready');
     }
     setLoadedPersonScope(scope);
-  }, [publicDemo,dataClient,demo,treePreview,personAccountScope,user?.id]);
+  }, [publicDemo,dataClient,demo,treePreview,personAccountScope,user?.id,contextualRecords]);
   useEffect(() => {
     if (publicDemo) return undefined;
     let live = true;
@@ -1122,7 +1103,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }
       const portraitPath = await uploadFamilyPlacePortrait(dataClient, user.id, personId, file);
       uploadedPaths.push(portraitPath);
-      const patch = await updateFamilyPlacePerson(dataClient, personId, null, portraitPath, sourcePath);
+      let patch;
+      if (contextualRecords && portraitCandidateIsNew && newPortraitRecord.current) {
+        const store = createFamilyRecordShelfStore(dataClient,user.id,familyId,personId,true);
+        await store.prepareOriginal({id:newPortraitRecord.current,kind:'photo',file:await preparePortraitSource(portraitCandidate)});
+        const {error} = await dataClient.rpc('save_new_family_person_portrait',{
+          input_person:personId,input_portrait:portraitPath,input_source:sourcePath,input_record:newPortraitRecord.current,
+        });
+        if (error) throw error;
+        patch={portrait_storage_path:portraitPath,portrait_source_storage_path:sourcePath};
+      } else patch = await updateFamilyPlacePerson(dataClient, personId, null, portraitPath, sourcePath);
       committed = true;
       const portraitUrl = URL.createObjectURL(file);
       portraitUrlsRef.current.set(portraitPath, portraitUrl);
@@ -1155,7 +1145,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       if(error || !data) { setError('この出来事の共有範囲を読み込めませんでした。'); return; }
       audience={scope:data.scope,groupIds:data.group_ids};
     }
-    setFactDraft({ ...(item || emptyFactDraft()), attachments:[], audience });
+    const sourceId = item?.person_id || person.id;
+    setFactDraft({ ...(item || {...emptyFactDraft(), ...(contextualRecords && {fact_type:'other'})}), attachments:[], audience,
+      person_id:sourceId, relatedPeople:[sourceId, ...(item?.related_person_ids || [])] });
   };
   const saveFact = async event => {
     event.preventDefault();
@@ -1166,8 +1158,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     let remaining = factDraft.attachments.length;
     try {
       if (factDraft.audience) {
-        const {data,error} = await dataClient.rpc('save_family_collaborative_fact',{
-          input_person:person.id,input_fact:factDraft.id || factDraft.draft_id,input_kind:factDraft.fact_type,
+        const {data,error} = await dataClient.rpc('save_family_timeline_with_people',{
+          input_person:factDraft.person_id, input_people:factDraft.relatedPeople,input_fact:factDraft.id || factDraft.draft_id,input_kind:factDraft.fact_type,
           input_label:factDraft.label,input_year:Number(factDraft.event_year)||null,input_month:Number(factDraft.event_month)||null,
           input_day:Number(factDraft.event_day)||null,input_detail:factDraft.detail||'',
           input_scope:factDraft.audience.scope,input_groups:factDraft.audience.groupIds,
@@ -1177,7 +1169,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       } else factId = await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
       setFactDraft(current => ({ ...current, id:factId, collaborative:Boolean(current.audience) }));
       for (const attachment of factDraft.attachments) {
-        const photo = await saveFamilyTimelinePhoto(dataClient, user.id, person, { id:factId }, attachment);
+        const photo = await saveFamilyTimelinePhoto(dataClient, user.id, {...person,id:factDraft.person_id}, { id:factId }, attachment);
         updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
         remaining--;
         setFactDraft(current => ({ ...current,
@@ -1213,12 +1205,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     photos: change(previous?.scope === timelinePhotoScope ? previous.photos : []),
   }));
   const addTimelinePhoto = async (event, draft) => {
-    const photo = await saveFamilyTimelinePhoto(dataClient, user.id, person, event, draft);
+    const sourceId = facts.find(fact=>fact.id===event.id)?.person_id || person.id;
+    const photo = await saveFamilyTimelinePhoto(dataClient, user.id, {...person,id:sourceId}, event, draft);
     updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
   };
   const editTimelineCaption = async (photo, caption) => {
     if (photo.record_asset_id) {
-      const saved=await saveFamilyTimelinePhoto(dataClient,user.id,person,
+      const saved=await saveFamilyTimelinePhoto(dataClient,user.id,{...person,id:photo.person_id || person.id},
         {id:photo.fact_id,profileEvent:photo.profile_event},{
           id:photo.id,record:{id:photo.record_asset_id},caption,
         });
@@ -1859,6 +1852,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
     {screen==='profile' && !publicDemo && person && <FamilyProfileEditor key={person.id}
       client={dataClient} person={person} userId={user.id} people={people}
+      recordStore={contextualRecords ? timelineRecordStore : null}
       onSaved={()=>loadHome(user)} onBack={profileReturnToTree ? returnToTree : ()=>setScreen('person')}>
       {canManageFamily && (      <FamilyRelationshipEditor person={person} people={people} relations={relations}
         sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}
@@ -1949,7 +1943,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         onCompositionStart={() => { composingProfile.current = true; clearTimeout(profileSaveTimer.current); }}
         onCompositionEnd={() => { composingProfile.current = false; scheduleProfileSave(); }}>
         <FamilyPortraitField url={person?.portrait_url} busy={busy} canAdjust={Boolean(person?.portrait_storage_path)}
-          onAdjust={adjustPortrait} onError={setError} onChoose={file => { setPortraitCandidateIsNew(true); setPortraitCandidate(file); }}/>
+          onAdjust={adjustPortrait} onError={setError} onChoose={file => { newPortraitRecord.current=crypto.randomUUID(); setPortraitCandidateIsNew(true); setPortraitCandidate(file); }}/>
         {portraitCandidate && <PortraitCropEditor file={portraitCandidate}
           onCancel={() => setPortraitCandidate(null)} onConfirm={savePortrait}/>}
         <FamilyProfileFields value={profile || emptyPersonDraft()} onChange={editProfileFields} people={people}
@@ -2047,6 +2041,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onTryFreeTrial={openFreeTrial}
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
+      timelinePeople={people}
       onAddFact={canManageFamily || contextualRecords ? () => openFact() : null}
       canEditFact={id=>facts.some(fact=>fact.id===id && (fact.collaborative ? fact.created_by===user.id : canManageFamily))}
       onEditFact={id => openFact(facts.find(f=>f.id===id))}
@@ -2056,14 +2051,20 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         <label>種類<select value={factDraft.fact_type}
           onChange={event => setFactDraft({...factDraft,fact_type:event.target.value})}>
           <option value="education">学歴</option><option value="employment">職歴</option>
-          <option value="marriage">結婚</option><option value="residence">居住</option>
+          <option value="marriage">結婚</option><option value="residence">居住</option>{!publicDemo && <option value="other">その他</option>}
           <option value="birth">誕生</option><option value="death">逝去</option>
         </select></label>
         <label>出来事<input required maxLength={120} value={factDraft.label}
           onChange={event => setFactDraft({...factDraft,label:event.target.value})}/></label>
-        <EventDateFields value={factDraft} onChange={setFactDraft}/>
+        <PartialDateFields key={factDraft.id || factDraft.draft_id} label="年月日（分かる範囲で）" prefix="event"
+          minYear={1} maxYear={9999} sequential value={factDraft}
+          onChange={({event_year,event_month,event_day})=>setFactDraft(current=>({...current,event_year,event_month,event_day}))}/>
         <label>補足（任意）<textarea value={factDraft.detail || ''}
           onChange={event => setFactDraft({...factDraft,detail:event.target.value})}/></label>
+        {factDraft.audience && <RelatedPeoplePicker
+          center={people.find(item=>item.id===factDraft.person_id) || person} people={people} relations={relations}
+          groups={familyHomeDisplayGroups(homeGroups)} selected={factDraft.relatedPeople} requiredId={factDraft.person_id}
+          compact onChange={relatedPeople=>setFactDraft(current=>({...current,relatedPeople}))}/>}
         {factDraft.audience && <button className="fp-event-photo-action" type="button"
           onClick={()=>setFactSharingOpen(value=>!value)}>出来事の共有範囲</button>}
         {factDraft.audience && factSharingOpen && <FamilyRecordSharing label="出来事の共有範囲"
