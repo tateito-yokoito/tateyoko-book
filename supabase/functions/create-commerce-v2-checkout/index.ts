@@ -242,6 +242,19 @@ serve(async (request) => {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)) {
       return json({ success: false, error: "再試行キーが正しくありません" }, 400);
     }
+    const gift = orderType === "gift" ? body.gift || {} : {};
+    const recipientName = gift.recipient_name_parts;
+    const nameFields = ["family_name", "given_name", "family_name_kana", "given_name_kana"] as const;
+    if (recipientName !== undefined && (!recipientName
+      || !nameFields.every(field => typeof recipientName[field] === "string"
+        && recipientName[field].trim() && recipientName[field].length <= (field.endsWith("_kana") ? 100 : 80))
+      || !nameFields.slice(2).every(field => /^[\u3041-\u3096ー・ ]+$/u.test(recipientName[field]))
+      || String(gift.recipient_name || "").replace(/\s+/gu, "")
+        !== (recipientName.family_name + recipientName.given_name).replace(/\s+/gu, ""))) {
+      return json({ success: false, error: "贈る相手の姓名とふりがなを確認してください" }, 400);
+    }
+    const recipientNameParts = recipientName === undefined ? null
+      : Object.fromEntries(nameFields.map(field => [field, recipientName[field]]));
     const { data: created, error: createError } = await admin.rpc("create_commerce_v2_order", {
       input_purchaser_user_id: auth.user.id,
       input_book_project_id: projectId,
@@ -254,7 +267,7 @@ serve(async (request) => {
       input_consultation_id: consultationId,
       input_request_key: requestKey,
       input_expected_quote: body.expectedQuote,
-      input_gift: orderType === "gift" ? body.gift || {} : {},
+      input_gift: gift,
       input_family_invitation_id: familyInvitationId,
     });
     if (createError) throw createError;
@@ -268,15 +281,18 @@ serve(async (request) => {
     }
     if (orderType === "gift") {
       const persistedMode = order.metadata?.gift_mode;
-      if (persistedMode && persistedMode !== giftMode) {
-        throw new Error("再試行のギフト制作方法が一致しません");
+      const matchesRecipient = (savedName: typeof recipientNameParts) => !recipientNameParts
+        || nameFields.every(field => savedName?.[field] === recipientNameParts[field]);
+      if (persistedMode && (persistedMode !== giftMode || !matchesRecipient(order.metadata?.gift_recipient_name_parts))) {
+        throw new Error("再試行のギフト情報が一致しません");
       }
       if (!persistedMode) {
         // Persist the mode before a zero-yen finalization or Stripe session is
         // possible. The conditional update prevents two concurrent retries
         // with the same request key from changing each other's choice.
         const { data: saved, error: saveError } = await admin.from("commerce_orders")
-          .update({ metadata: { ...order.metadata, gift_mode: giftMode } })
+          .update({ metadata: { ...order.metadata, gift_mode: giftMode,
+            ...(recipientNameParts ? { gift_recipient_name_parts: recipientNameParts } : {}) } })
           .eq("id", order.id).eq("purchaser_user_id", auth.user.id)
           .eq("order_type", "gift").eq("status", "checkout_pending")
           .is("metadata->>gift_mode", null).select("*").maybeSingle();
@@ -285,7 +301,8 @@ serve(async (request) => {
         else {
           const { data: current, error: readError } = await admin.from("commerce_orders")
             .select("*").eq("id", order.id).single();
-          if (readError || current?.metadata?.gift_mode !== giftMode) {
+          if (readError || current?.metadata?.gift_mode !== giftMode
+            || !matchesRecipient(current.metadata?.gift_recipient_name_parts)) {
             throw new Error("ギフトの制作方法を確認できません");
           }
           order = current;

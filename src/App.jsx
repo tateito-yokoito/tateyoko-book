@@ -11692,7 +11692,7 @@ function Scene_StaffContactWaiting() {
         スタッフからのご連絡を<br />お待ちください
       </h1>
       <p className="mt-7 max-w-[32rem] text-base leading-[1.8] text-white/78">
-        聞き取り制作サポートの内容と日程をご案内します。
+        おまかせプランの内容と日程をご案内します。
         この画面から録音を始める必要はありません。
       </p>
     </div>

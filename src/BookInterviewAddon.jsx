@@ -10,9 +10,9 @@ export function interviewAddonHref(projectId) {
 
 const statusText = {
   paid: 'お支払いを確認しました。運営から初回の日程をご案内します。',
-  included: 'このBOOKには聞き取り制作サポートが含まれています。',
+  included: 'このBOOKにはおまかせプランが含まれています。',
   refund_pending: 'キャンセル・返金のお手続き中です。',
-  in_progress: 'このBOOKの聞き取り制作サポートは別の制作担当者がお申し込み中です。',
+  in_progress: 'このBOOKのおまかせプランは別の制作担当者がお申し込み中です。',
 };
 
 export default function BookInterviewAddon({ client, projectId, sessionId }) {
@@ -73,7 +73,7 @@ export default function BookInterviewAddon({ client, projectId, sessionId }) {
 
   return <main className="mx-auto max-w-xl space-y-5 px-6 py-8">
     <a href="/app" className="inline-block py-2 underline">家族アプリへ</a>
-    <h1 className="text-xl font-semibold">聞き取り制作サポート</h1>
+    <h1 className="text-xl font-semibold">おまかせプラン</h1>
     {message && <p role="alert">{message}</p>}
     {loading ? <p role="status">購入情報を確認しています…</p> : !offer
       ? <button onClick={check} className="min-h-11 underline">もう一度確認する</button>

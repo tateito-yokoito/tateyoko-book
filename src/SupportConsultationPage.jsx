@@ -114,9 +114,9 @@ export default function SupportConsultationPage() {
     <header className="sc-header"><a href="/" aria-label="たて糸♾️よこ糸のサイトへ"><img src={window.location.protocol === 'file:' ? '../../site/hp-renewal/tateito-yokoito-wordmark.png' : '/site/hp-renewal/tateito-yokoito-wordmark.png'} alt="たて糸♾️よこ糸" width="190" height="46" /></a></header>
     <main className="sc-main">
       {complete ? <section className="sc-complete" role="status">
-        <p className="sc-eyebrow">聞き取り制作サポート</p>
+        <p className="sc-eyebrow">おまかせプラン</p>
         <h1>ご相談を受け付けました。</h1>
-        <p>聞き取り制作サポートへのご関心をありがとうございます。</p>
+        <p>おまかせプランへのご関心をありがとうございます。</p>
         <p>内容を確認のうえ、ご希望の方法でご連絡いたします。</p>
         <p className="sc-receipt-number">受付番号：<strong>{complete.receiptNumber}</strong></p>
         {values.receiveCopy && complete.customerEmailStatus !== 'sent' && <p className="sc-mail-warning">送信内容の控えメールを確認できませんでした。受付は完了しています。下の内容をコピーして保存してください。</p>}
@@ -126,7 +126,7 @@ export default function SupportConsultationPage() {
         <a className="sc-home" href="/">たて糸♾️よこ糸のサイトへ戻る →</a>
       </section> : <>
         {local && <div className="sc-preview-note" role="note">TEST環境のプレビューです。{canSubmit ? '架空のデータのみ送信してください。' : 'この画面から送信はできません。'}</div>}
-        <div className="sc-intro"><p className="sc-eyebrow">たて糸♾️よこ糸｜年輪 nenrin</p><h1>聞き取り制作サポート<br />事前相談フォーム</h1>
+        <div className="sc-intro"><p className="sc-eyebrow">たて糸♾️よこ糸｜年輪 nenrin</p><h1>おまかせプラン<br />事前相談フォーム</h1>
           <p>ご本人の状況や、ご家族のサポート体制などをお伺いします。<br />ご回答をもとに、制作の進め方をご案内いたします。</p>
           <p className="sc-intro-note">相談無料・所要時間約2〜3分</p></div>
         <form onSubmit={submit} noValidate>

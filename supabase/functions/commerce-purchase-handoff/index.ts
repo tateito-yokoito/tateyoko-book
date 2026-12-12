@@ -5,6 +5,8 @@ const liveSite = 'https://www.tateito-yokoito.jp';
 const origins = new Set([liveSite, 'https://tateito-yokoito.jp',
   'http://127.0.0.1:5177', 'http://127.0.0.1:5178',
   'http://localhost:5177', 'http://localhost:5178',
+  ...(Deno.env.get('SUPABASE_URL') === 'https://zpswxefgfabzvxdbtyvq.supabase.co'
+    ? ['https://tateyoko-book-test.vercel.app'] : []),
   Deno.env.get('GUEST_TRIAL_PREVIEW_ORIGIN') || liveSite]);
 const isToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -30,8 +32,7 @@ function selectionOf(input: any) {
     || !['self_or_family', 'interview_staff'].includes(productionMethod)
     || !Number.isInteger(standardExtraCount) || standardExtraCount < 0 || standardExtraCount > 30
     || !Number.isInteger(premiumExtraCount) || premiumExtraCount < 0 || premiumExtraCount > 30
-    || discountCode.length > 64 || recipientName.length > 80
-    || (purchaseFor === 'gift' && !recipientName)) return null;
+    || discountCode.length > 64 || recipientName.length > 80) return null;
   return { edition, productionMethod, standardExtraCount, premiumExtraCount,
     discountCode, purchaseFor, giftMode, recipientName,
     quotedAmountTotal: Number.isInteger(quotedAmountTotal) && quotedAmountTotal >= 0 ? quotedAmountTotal : null,

@@ -3,6 +3,7 @@ import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/c
 import { checkoutErrorMessage } from './lib/checkoutErrorMessage.js';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
+import { giftRecipientNameFromDisplay, normalizeGiftRecipientName } from './lib/giftRecipientName.js';
 import { dictionaryNameReading, kanaFieldForName, knownFamilyReading, normalizeKanaReading } from './lib/nameReading.js';
 
 const yen = amount => Number.isInteger(amount) ? `${amount.toLocaleString('ja-JP')}円` : '価格を確認中';
@@ -34,6 +35,8 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const [giftMode, setGiftMode] = useState(initialSelection?.giftMode || 'recipient_led');
   const [gift, setGift] = useState({ recipient_name: familyInvitation?.recipient_name || initialSelection?.recipientName || '',
     recipient_email: familyInvitation?.recipient_email || '', gift_message: '' });
+  const [giftRecipientName, setGiftRecipientName] = useState(() =>
+    giftRecipientNameFromDisplay(familyInvitation?.recipient_name || initialSelection?.recipientName));
   const [quote, setQuote] = useState(null);
   const [purchaseConditions, setPurchaseConditions] = useState(null);
   const [acceptedConditionsVersion, setAcceptedConditionsVersion] = useState(null);
@@ -57,6 +60,12 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const orderType = approvedConsultation?.orderType || purchaseFor;
   const requiresSubjectName = isReview && !isPreview && orderType === 'self'
     && (!familySubject || familySubject.isSelf === true);
+  const requiresGiftRecipient = isReview && !isPreview && orderType === 'gift';
+  const recipient = normalizeGiftRecipientName(giftRecipientName);
+  const recipientDisplayName = recipient ? [recipient.family_name, recipient.given_name].join(' ') : '';
+  const linkedRecipient = familyInvitation?.recipient_name || approvedConsultation?.giftRecipientName;
+  const canConfirmGiftRecipient = Boolean(recipient) && (!linkedRecipient
+    || linkedRecipient.replace(/\s+/gu, '') === recipientDisplayName.replace(/\s+/gu, ''));
   const alreadyPurchased = !isPreview && orderType === 'self' && ['paid', 'gifted', 'legacy'].includes(projectAccessStatus);
   const selection = { edition, productionMethod: method, standardExtraCount, premiumExtraCount, discountCode,
     purchaseFor: orderType, giftMode, recipientName: gift.recipient_name };
@@ -207,7 +216,11 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         setMethod('interview_staff');
         setStandardExtraCount(data.consultation.standardExtraCount);
         setPremiumExtraCount(data.consultation.premiumExtraCount);
-        if (data.consultation.giftRecipientName) setGift(current => ({ ...current, recipient_name: data.consultation.giftRecipientName }));
+        if (data.consultation.giftRecipientName) {
+          setGift(current => ({ ...current, recipient_name: data.consultation.giftRecipientName }));
+          setGiftRecipientName(current => Object.keys(current).length ? current
+            : giftRecipientNameFromDisplay(data.consultation.giftRecipientName));
+        }
       }).finally(() => { if (active) setConsultationLoading(false); });
     return () => { active = false; };
   }, [client, linkedConsultationId, familySubject?.id, projectId]);
@@ -248,8 +261,8 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
       setSubjectNameError('BOOKの主人公のお名前を確認してください。');
       return;
     }
-    if (orderType === 'gift' && !gift.recipient_name.trim()) {
-      setError('贈る相手のお名前を入力してください');
+    if (requiresGiftRecipient && !canConfirmGiftRecipient) {
+      setError('贈る相手の姓名とふりがなを確認してください');
       return;
     }
     setBusy(true);
@@ -261,7 +274,10 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         expectedQuote: quote, orderType, projectId,
         familyPersonId: familySubject?.id || null, edition,
         productionMethod: method, standardExtraCount, premiumExtraCount,
-        discountCode, gift, giftMode: orderType === 'gift' ? giftMode : null,
+        discountCode,
+        gift: requiresGiftRecipient ? { ...gift, recipient_name: linkedRecipient || recipientDisplayName,
+          recipient_name_parts: recipient } : gift,
+        giftMode: orderType === 'gift' ? giftMode : null,
         consultationId: approvedConsultation?.id || null,
         familyInvitationId: approvedConsultation?.familyInvitationId || familyInvitation?.id || null,
       } });
@@ -303,25 +319,6 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
     }
   };
 
-  const openSupportConsultation = () => {
-    if (orderType === 'gift' && !gift.recipient_name.trim()) {
-      setError('贈る相手のお名前を入力してください');
-      return;
-    }
-    try {
-      window.sessionStorage.setItem('supportConsultationSelection', JSON.stringify({
-        orderType, edition, standardExtraCount, premiumExtraCount, giftMode, discountCode,
-        giftRecipientName: orderType === 'gift' ? gift.recipient_name.trim() : null,
-        familyInvitationId: familyInvitation?.id || null,
-      }));
-      const url = new URL('/support-consultation/', window.location.origin);
-      url.searchParams.set('source', 'product-selection');
-      if (['localhost', '127.0.0.1'].includes(window.location.hostname)) url.searchParams.set('test', '1');
-      window.location.assign(url.toString());
-    } catch {
-      setError('相談内容を引き継げません。ブラウザの保存設定を確認してください。');
-    }
-  };
   if (linkedConsultationId && consultationLoading) return <p className="px-6 py-16 text-center text-white">相談内容を確認しています…</p>;
   if (linkedConsultationId && !approvedConsultation) return (
     <p role="alert" className="px-6 py-16 text-center text-[#a34b35]">{error || '相談内容を確認できませんでした。'}</p>
@@ -350,7 +347,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         {!canChooseRecipient && <h1 className="mt-3 text-3xl font-semibold leading-relaxed">あなたに合う一冊をお選びください。</h1>}
 
         {canChooseRecipient && <div className="mt-5">
-          <h1 className="text-2xl font-semibold leading-relaxed">① どなたの<strong className="font-bold">BOOK</strong>を作りますか？</h1>
+          <h1 className="whitespace-nowrap text-[clamp(1rem,5vw,1.5rem)] font-semibold leading-relaxed">① どなたの<strong className="font-bold">BOOK</strong>を作りますか？</h1>
           <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#e9ece5] p-1">
             <button type="button" aria-pressed={orderType === 'self'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'self' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('self')}>自分の人生史</button>
             <button type="button" aria-pressed={orderType === 'gift'} className={`rounded-lg px-2 py-3 text-sm ${orderType === 'gift' ? 'bg-white font-bold shadow-sm' : ''}`} onClick={() => setPurchaseFor('gift')}>他の方の人生史</button>
@@ -367,9 +364,10 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
                   ? ['ご本人のスマホ操作・会員登録は不要です。', 'あなたのスマホで、質問の回答や写真追加などを進められます。', '後からご本人のスマホを招待し、一緒に進めることもできます。']
                   : ['贈られた方、本人のスマホで登録し、作品づくりを進めます。', 'ご家族も招待を受けて、お手伝いできます。']).map(item => <li key={item}>{item}</li>)}
               </ul>
-              {purchaseConditions
-                ? <p className="mt-4 text-sm leading-6">{purchaseConditions.gift}</p>
-                : quote && <p className="mt-4 text-sm leading-6">決済日から45日以内、かつ本編開始前までは、お支払い総額の返金保証があります。</p>}
+              <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-[#e5e6df] pt-3 text-sm">
+                <strong>ギフト用の安心保証があります</strong>
+                <a href="/legal/refunds/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">保証の詳細を見る</a>
+              </div>
             </div>
           </div>}
         </div>}
@@ -393,6 +391,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
 
         <div className="mt-6">
           <h2 className="text-base font-semibold">{extraStep} 追加冊子（任意）</h2>
+          <p className="mt-1 text-sm leading-6 text-[#53645b]">あとから追加できます。</p>
           <div className="mt-1 grid gap-x-5 sm:grid-cols-2">
             <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-2 text-sm">スタンダード（{yen(catalogPrices?.standardExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={standardExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setStandardExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
             <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-2 text-sm">プレミアム（{yen(catalogPrices?.premiumExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={premiumExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setPremiumExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
@@ -402,10 +401,10 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         <product-comparison-media class="mt-5" />
 
         <div className="mt-9 rounded-xl border border-[#cdd6ca] bg-[#f4f6ef] p-5">
-          <h2 className="text-xl font-semibold">{supportStep} 聞き取り・制作お任せオプション</h2>
+          <h2 className="text-xl font-semibold">{supportStep} おまかせプラン</h2>
           <p className="mt-3 text-sm leading-7">スタッフが電話やLINE通話でお話を伺い、原稿づくりからBOOKへの反映までお手伝いします。<br />対面をご希望の場合は、事前相談フォームでお知らせください。</p>
           <p className="mt-3 text-2xl font-bold">＋{yen(catalogPrices?.interview)} <small className="text-xs font-normal">税込</small></p>
-          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)} onChange={event => { setMethod(event.target.checked ? 'interview_staff' : 'self_or_family'); requestKey.current = newRequestKey(); }} />お任せオプションを選ぶ</label>
+          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)} onChange={event => { setMethod(event.target.checked ? 'interview_staff' : 'self_or_family'); requestKey.current = newRequestKey(); }} />おまかせプランを選ぶ</label>
           <p className="mt-3 text-sm leading-7">お気軽にご相談ください。決済は前後しても構いません。</p>
           {isPreview ? <p className="mt-3 text-sm">まずは家族で始め、必要なら制作途中から相談できます。追加購入は今回の画面プレビュー対象外です。</p> : <>
             <button type="button" aria-expanded={consultationOpen} aria-controls="purchase-consultation-form" className={`mt-3 w-full border border-[#315a49] bg-white px-4 py-3 font-semibold ${consultationOpen ? 'rounded-t-lg border-b-0' : 'rounded-lg'}`} onClick={() => setConsultationOpen(open => !open)}>{consultationOpen ? '事前相談フォームを閉じる' : '事前相談フォームを開く'}</button>
@@ -415,7 +414,6 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           </>}
         </div>
 
-        {orderType === 'gift' && <label className="mt-8 block text-sm font-semibold">贈る相手のお名前<input className="mt-2 w-full rounded-lg border border-[#bfc9bd] bg-white p-3 text-base" value={gift.recipient_name} disabled={Boolean(familyInvitation)} onChange={event => setGift(current => ({ ...current, recipient_name: event.target.value }))} /></label>}
         <label className="mt-8 block text-sm font-semibold">割引コード（お持ちの方）<input id="discount-code" autoFocus={window.location.hash === '#discount-code'} className="mt-2 w-full rounded-lg border border-[#bfc9bd] bg-white p-3 text-base" value={discountCode} onChange={event => { setDiscountCode(event.target.value); requestKey.current = newRequestKey(); }} /></label>
         <div className="mt-7 rounded-xl bg-[#eaf0e8] p-5" aria-live="polite">
           <p className="flex justify-between gap-3 py-2 text-sm"><span>商品・オプション</span><span>{quote ? yen(quote.amount_subtotal) : '確認中'}</span></p>
@@ -423,15 +421,16 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           <p className="mt-2 flex justify-between gap-3 border-t border-[#c4d1c5] pt-4 text-lg font-bold"><span>お支払い合計</span><span>{quote ? `${Number(quote.amount_total).toLocaleString('ja-JP')}円` : error ? '確認できませんでした' : '確認中'}</span></p>
           <p className="mt-2 text-xs leading-6 text-[#65756b]">税込。正式な価格・割引は認証後に再確認します。</p>
         </div>
-        {method === 'interview_staff' && <p role="note" className="mt-4 text-sm font-semibold leading-7 text-[#a34b35]">お任せオプションにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
-        {method === 'interview_staff' && !approvedConsultation && !isPreview && <p className="mt-2 text-sm leading-6 text-[#65756b]">サポート付きの購入は、事前相談で内容を確認した後に進めます。BOOKだけ先に購入し、制作途中にサポートを相談することもできます。</p>}
-        <button type="button" className="mt-5 w-full rounded-full bg-[#244c3c] px-5 py-4 text-lg font-bold text-white disabled:opacity-50" disabled={busy || !quote || !catalogPrices || (method === 'interview_staff' && !approvedConsultation && !isPreview) || (orderType === 'gift' && !gift.recipient_name.trim())} onClick={async () => {
+        {method === 'interview_staff' && <p role="note" className="mt-4 text-sm font-semibold leading-7 text-[#a34b35]">おまかせプランにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
+        {method === 'interview_staff' && !approvedConsultation && !isPreview && <p className="mt-2 text-sm leading-6 text-[#65756b]">おまかせプラン付きの購入は、事前相談で内容を確認した後に進めます。BOOKだけ先に購入し、制作途中にサポートを相談することもできます。</p>}
+        <button type="button" className="mt-5 w-full rounded-full bg-[#244c3c] px-5 py-4 text-lg font-bold text-white disabled:opacity-50" disabled={busy || !quote || !catalogPrices || (method === 'interview_staff' && !approvedConsultation && !isPreview)} onClick={async () => {
           setBusy(true); setError('');
           try { await onProceed?.({ ...selection, quotedAmountTotal: quote?.amount_total, quotedDiscountAmount: quote?.discount_amount }); }
           catch (cause) { setError(cause?.message || '購入内容を保存できませんでした。もう一度お試しください。'); setBusy(false); }
         }}>購入手続きへ進む</button>
         {!isPreview && <p className="mt-3 text-center text-sm text-[#65756b]">{canProceedWithoutLogin?.(selection)
           ? 'お支払い後に、LINEまたはメールで家族アプリにBOOKを引き継げます。'
+          : orderType === 'gift' ? 'ログイン後に、贈る相手のお名前を入力します。'
           : '購入手続きには登録またはログインが必要です。'}</p>}
         {error && <p role="alert" className="mt-5 text-[#a34b35]">{error}</p>}
         {onTryFree && <button className="mt-8 text-sm text-[#53645b] underline" onClick={onTryFree}>無料で3問体験する</button>}
@@ -464,12 +463,24 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         </>}
         {subjectNameError && <p role="alert">{subjectNameError}</p>}
       </section>}
+      {requiresGiftRecipient && <section className="commerce-v2-subject-name" aria-label="贈る相手のお名前">
+        <h2>贈る相手のお名前</h2>
+        <p>姓・名と、それぞれのふりがなを入力してください。</p>
+        {linkedRecipient && <p>連携済みのお名前は「{linkedRecipient}」です。</p>}
+        <fieldset className="commerce-v2-subject-name-fields" disabled={busy}>
+          <PersonNameFields value={giftRecipientName} people={familyPeople} showMaidenName={false}
+            nameMaxLength={80} requireName requireKana onChange={value => {
+              requestKey.current = newRequestKey();
+              setGiftRecipientName(value);
+            }} />
+        </fieldset>
+        {recipient && !canConfirmGiftRecipient && <p role="alert">連携済みのお名前と同じ姓名を入力してください。</p>}
+      </section>}
       <div className="mt-8 rounded-2xl border border-white/20 bg-white/[0.05] p-5">
         <dl className="space-y-4">
           <div className="flex justify-between gap-4"><dt className="text-white/70">商品</dt><dd className="text-right">{edition === 'premium' ? 'プレミアム' : 'スタンダード'}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-white/70">購入対象</dt><dd className="text-right">{confirmedSubjectName ? `${confirmedSubjectName}さんのBOOK` : isPreview || familySubject ? `${previewSubjectName || familySubject?.name}さんのBOOK` : orderType === 'gift' ? `贈り物・${giftMode === 'family_managed' ? 'あなたのスマホで制作' : '贈り先の方のスマホで制作'}` : '自分の人生史'}</dd></div>
-          {orderType === 'gift' && <div className="flex justify-between gap-4"><dt className="text-white/70">物語のご本人</dt><dd className="text-right">{gift.recipient_name}</dd></div>}
-          <div className="flex justify-between gap-4"><dt className="text-white/70">制作方法</dt><dd className="text-right">{method === 'interview_staff' ? 'スタッフに聞き取ってもらう' : '自分・家族で制作する'}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="text-white/70">制作方法</dt><dd className="text-right">{method === 'interview_staff' ? 'おまかせプラン' : '自分・家族で制作する'}</dd></div>
           {standardExtraCount > 0 && <div className="flex justify-between gap-4"><dt className="text-white/70">追加スタンダード冊子</dt><dd>{standardExtraCount}冊</dd></div>}
           {premiumExtraCount > 0 && <div className="flex justify-between gap-4"><dt className="text-white/70">追加プレミアム冊子</dt><dd>{premiumExtraCount}冊</dd></div>}
           {discountCode.trim() && <div className="flex justify-between gap-4"><dt className="text-white/70">割引コード</dt><dd className="break-all text-right">{discountCode.trim()}</dd></div>}
@@ -484,7 +495,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         && Number(quote.amount_total) !== initialSelection.quotedAmountTotal &&
         <p role="status" className="mt-5 rounded-xl border border-amber-200/50 p-4 text-sm leading-6 text-amber-100">認証後の割引条件または商品価格が変わりました。選択時のお支払い合計は{initialSelection.quotedAmountTotal.toLocaleString('ja-JP')}円、現在は{Number(quote.amount_total).toLocaleString('ja-JP')}円です。新しい金額を確認してからお進みください。</p>}
       {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
-      {method === 'interview_staff' && <p role="note" className="mt-5 text-sm font-semibold leading-7 text-rose-200">聞き取り制作サポートにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
+      {method === 'interview_staff' && <p role="note" className="mt-5 text-sm font-semibold leading-7 text-rose-200">おまかせプランにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
       {!isPreview && purchaseConditions && <fieldset className="mt-6 space-y-3 rounded-xl border border-white/20 p-4 text-sm leading-7">
         <legend className="px-2">制作期間とキャンセル・返金</legend>
         <p>{purchaseConditions.production}</p>
@@ -503,7 +514,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           {purchaseConditions.agreement || '購入条件に同意する'}
         </label>
       </fieldset>}
-      <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || !quote || (!isPreview && !termsAccepted) || (requiresSubjectName && subjectNameStatus !== 'confirmed')} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>
+      <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || !quote || (!isPreview && !termsAccepted) || (requiresSubjectName && subjectNameStatus !== 'confirmed') || (requiresGiftRecipient && !canConfirmGiftRecipient)} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>
       <button type="button" className="mt-5 w-full text-sm text-white/70 underline" onClick={() => {
         if (isPreview || familySubject) { onPreviewBack?.(); return; }
         const url = new URL(window.location.href);

@@ -33,7 +33,7 @@ const QUESTIONS = [
 ];
 const FAQS = [
   ["スマートフォンが苦手でも使えますか？", "問いを読み、録音ボタンを押して話すところから始められます。写真や文章の整理、本に仕上げる作業は、信頼する方に手伝ってもらうこともできます。"],
-  ["親の物語を、子どものスマホだけで作れますか？", "ギフトでは、ご本人が制作する方法と、ご家族が制作を管理する方法を選べます。聞き取り制作サポートも事前相談後に追加できます。"],
+  ["親の物語を、子どものスマホだけで作れますか？", "ギフトでは、ご本人が制作する方法と、ご家族が制作を管理する方法を選べます。おまかせプランも事前相談後に追加できます。"],
   ["離れていても手伝えますか？", "信頼する方をサポーターとして招き、離れた場所から制作を手伝ってもらう仕組みです。利用できる範囲と手順は、ご案内時に確認できます。"],
   ["無料体験後に自動課金されますか？", "自動課金はありません。無料の3問にカード登録は不要です。続けたいと思ったときに、ご自身で購入を選べます。"],
   ["どのくらいで完成しますか？", "語る量やペースによって異なります。一度にすべてを話す必要はありません。製本・発送の時期は、内容が確定してからご案内します。"],
@@ -43,7 +43,7 @@ const FAQS = [
 ];
 const supportPrice = prices.interviewSupport.toLocaleString('ja-JP') + '円';
 const MORE_FAQS = [
-  ["料金には何が含まれますか？", `スタンダード35,000円、プレミアム65,000円（いずれも税込）。どちらもブック1冊とWebブックを含み、違いは紙のブックの装丁です。聞き取り制作サポートは事前相談後に${supportPrice}（税込）で追加できます。`],
+  ["料金には何が含まれますか？", `スタンダード35,000円、プレミアム65,000円（いずれも税込）。どちらもブック1冊とWebブックを含み、違いは紙のブックの装丁です。おまかせプランは事前相談後に${supportPrice}（税込）で追加できます。`],
   ["スタンダードとプレミアムの違いは何ですか？", "違いは紙のブックの装丁です。スタンダードはソフトカバー、プレミアムは布貼り上製本・箔押しです。問い、制作体験、Webブックは共通です。"],
   ["ギフトの返金保証はありますか？", import.meta.env.VITE_VERSIONED_BOOK_SALES === 'true' ? purchaseConditions.gift : "新規ギフトには決済日から45日以内、かつ本編開始前までの返金保証があります。詳しい条件は購入画面でご確認ください。"],
   ["本から声を聴けますか？", "たて糸♾️よこ糸ブックのQRから、たて糸♾️よこ糸Webブックへ進み、声を聴けます。紙の作品を読む時間と、声に触れる時間のどちらも楽しめます。"]
@@ -117,7 +117,7 @@ function InformationDialog({ panel, close, reviewOnly }) {
       {panel === "privacy" && <><p>本づくりを手伝うサポーターと、完成した物語を見る家族は別の役割です。</p><p>サポーターは制作に必要な情報を扱います。完成した物語の共有範囲とは分けて、ご本人の同意のもとで依頼してください。</p><p>録音、文章、写真、アカウント情報は、サービスの提供とサポートに必要な範囲で取り扱います。ご質問は運営窓口へご連絡ください。</p><p>操作のお困りごとへの対応と不具合の改善のため、配信リンクからのアクセス、ログインや問いの画面表示、録音・保存の操作状況、エラーの種類をアカウント・物語に関連付けて記録します。この操作記録に、お話の内容、入力した文章、録音データは含めません。</p><p>詳細な操作記録は90日を過ぎた後、毎日の削除処理で削除します。配信結果や保存した語りの履歴は別に管理します。操作記録はサポートを担当する管理者が確認し、広告目的には利用しません。</p><p>サービス内で既に記録される無料体験の開始・完了、回答保存の成否、決済開始、確定注文を、運営上の実績確認と改善のため日別の合計に集計します。この集計のためにブラウザへ識別子を追加せず、回答本文・音声・氏名・メールアドレスを日別集計表に保存しません。注文・決済の原記録はサービス提供と会計のため別に管理します。</p>{GA4_CONFIGURED && <><h3>公開HPのアクセス解析・外部送信</h3><p>公開HPの訪問者数、ページビュー、流入元を把握するため、Google LLCのGoogle Analytics 4を利用します。閲覧時、HPのページURL（クエリやトークンを除いたもの）、参照元サイトのドメイン、許可した流入元・媒体の区分、閲覧日時、ブラウザ・端末情報、IPアドレス、Cookieで生成される識別子がGoogleに送信されます。IPアドレスはGoogle側で位置情報の判定後、記録前に破棄されます。氏名、メールアドレス、回答・録音内容、購入・管理画面の操作はこの計測に含めません。</p><p>Cookieの有効期間は最長30日で、訪問による延長はしません。Google Analyticsのイベント単位データの保持期間は2か月に設定します。広告配信・広告向けのデータ共有には利用しません。詳しい取扱いは<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Googleのプライバシーポリシー</a>と<a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">Googleによるサイト情報の利用についての説明</a>をご確認ください。</p></>}</>}
       {panel === "commerce" && <dl>{[
         ["販売事業者", "株式会社SaltLight"], ["運営責任者", "菅原 英俊"], ["連絡先", EMAIL],
-        ["販売価格", `スタンダード 35,000円（税込）、プレミアム 65,000円（税込）。聞き取り制作サポートは各プランに${supportPrice}（税込）で追加できます。追加冊子はスタンダード5,000円／冊、プレミアム35,000円／冊（いずれも税込）。`],
+        ["販売価格", `スタンダード 35,000円（税込）、プレミアム 65,000円（税込）。おまかせプランは各プランに${supportPrice}（税込）で追加できます。追加冊子はスタンダード5,000円／冊、プレミアム35,000円／冊（いずれも税込）。`],
         ["支払方法", "クレジットカード決済（Stripe）"],
         ["提供時期", "購入後にご利用を開始できます。冊子は内容確定後に製本し、発送時にご案内します。"],
         ["取消・返金", "適用条件を確認のうえ個別にご案内します。お申し込み前にご相談いただけます。"],
@@ -330,7 +330,7 @@ export default function LandingPage({ reviewOnly = false }) {
         </article>
       </section>}
 
-      {nov8Preview && <section id="works" aria-label="商品と価格の全体プレビュー"><div id="price"><iframe title="たて糸♾️よこ糸｜年輪の商品・価格と聞き取り制作サポート" src="/product-section-nov8-after.html?embedded=1" allow="autoplay; fullscreen" allowFullScreen style={{display:'block',width:'100%',height:2600,border:0}} onLoad={event => { const frame=event.currentTarget; const body=frame.contentDocument?.body; if (!body) return; const resize=()=>{frame.style.height=`${Math.ceil(body.scrollHeight)}px`}; resize(); new ResizeObserver(resize).observe(body); for (const [selector, target] of [[".action-trial",TRIAL],[".action-purchase",PURCHASE],[".action-gift-purchase",GIFT_PURCHASE]]) { const link=body.querySelector(selector); if(link){link.dataset.releaseHref=target;link.href=reviewOnly?"#hp-review-notice":target;} }
+      {nov8Preview && <section id="works" aria-label="商品と価格の全体プレビュー"><div id="price"><iframe title="たて糸♾️よこ糸｜年輪の商品・価格とおまかせプラン" src="/product-section-nov8-after.html?embedded=1" allow="autoplay; fullscreen" allowFullScreen style={{display:'block',width:'100%',height:2600,border:0}} onLoad={event => { const frame=event.currentTarget; const body=frame.contentDocument?.body; if (!body) return; const resize=()=>{frame.style.height=`${Math.ceil(body.scrollHeight)}px`}; resize(); new ResizeObserver(resize).observe(body); for (const [selector, target] of [[".action-trial",TRIAL],[".action-purchase",PURCHASE],[".action-gift-purchase",GIFT_PURCHASE]]) { const link=body.querySelector(selector); if(link){link.dataset.releaseHref=target;link.href=reviewOnly?"#hp-review-notice":target;} }
         {
           const cta = body.querySelector('.consultation-cta');
           const free = body.querySelector('.consultation-free');
