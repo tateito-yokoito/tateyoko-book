@@ -72,7 +72,7 @@ export function consultationReceiptNumber(id, createdAt) {
 export function formatSupportConsultation(values, source) {
   const self = isSelfConsultation(values);
   const lines = [
-    '【聞き取り制作サポート・事前相談】',
+    '【おまかせプラン・事前相談】',
     `流入元：${getSupportSource(source)}`,
     `Q1 今回のご相談は、どなたの人生史についてですか？：${values.consultationFor}`,
     `Q2 ${self ? 'あなたの年代を教えてください。' : '人生史を制作する方の年代を教えてください。'}：${values.age}`,
