@@ -5,7 +5,7 @@ import PersonNameFields from './PersonNameFields.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
 import {PartialDateFields} from './PersonDateFields.jsx';
 import PortraitCropEditor from './PortraitCropEditor.jsx';
-import {preparePortraitSource} from './lib/portraitSource.js';
+import {portraitDraftBlob,preparePortraitSource} from './lib/portraitSource.js';
 import {downloadFamilyPlacePortrait,uploadFamilyPlacePortrait} from './lib/familyPlaceData.js';
 
 const labels={family_name:'姓',given_name:'名',birth_year:'生年',death_year:'没年',notes:'人物紹介',gender:'性別',
@@ -81,14 +81,13 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
     try{
       await write(value);
       let portrait=null;
-      if(value.portrait){
-        const upload=async url=>uploadFamilyPlacePortrait(client,userId,person.id,await (await fetch(url)).blob());
-        portrait={portrait_source_storage_path:await upload(value.portrait.source),portrait_storage_path:await upload(value.portrait.crop)};
-      }
       const copyId = recordStore && value.portrait?.copyId;
-      if (copyId) {
-        const file = await (await fetch(value.portrait.source)).blob();
-        await recordStore.prepareOriginal({id:copyId,kind:'photo',file});
+      if(value.portrait){
+        const source=portraitDraftBlob(value.portrait.source);
+        const crop=portraitDraftBlob(value.portrait.crop);
+        const upload=file=>uploadFamilyPlacePortrait(client,userId,person.id,file);
+        portrait={portrait_source_storage_path:await upload(source),portrait_storage_path:await upload(crop)};
+        if(copyId)await recordStore.prepareOriginal({id:copyId,kind:'photo',file:source});
       }
       const r=await rpc(copyId?'commit_family_profile_with_photo_record':'commit_family_profile_draft',{
         input_revision:revision.current,input_portrait:portrait,...(copyId && {input_record:copyId}),
@@ -116,7 +115,7 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
         onChoose={file=>setCandidate({file,copyId:recordStore ? crypto.randomUUID() : null})}
         onChooseRecord={recordStore ? ()=>setRecordPicker(true) : null} onError={setError}
         onAdjust={async()=>{try{
-          const file=patch.portrait ? await (await fetch(patch.portrait.source)).blob()
+          const file=patch.portrait ? portraitDraftBlob(patch.portrait.source)
             : await downloadFamilyPlacePortrait(client,person.portrait_source_storage_path||person.portrait_storage_path);
           setCandidate({file,copyId:patch.portrait?.copyId,fromRecord:patch.portrait?.fromRecord});
         }catch(e){setError(e.message);}}}/>

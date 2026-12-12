@@ -29,3 +29,11 @@ export async function preparePortraitSource(file) {
     URL.revokeObjectURL(url);
   }
 }
+
+// Profile drafts store base64 images so the selected photo survives a reload.
+export function portraitDraftBlob(dataUrl) {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!match) throw new Error('下書きの写真を読み込めませんでした。写真を選び直してください。');
+  const bytes = Uint8Array.from(atob(match[2]), character => character.charCodeAt(0));
+  return new Blob([bytes], { type: match[1] });
+}
