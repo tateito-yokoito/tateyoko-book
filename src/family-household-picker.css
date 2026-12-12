@@ -6,7 +6,9 @@
   text-align:left;color:inherit;background:#fffefa;border:1px solid #d8dfd3;border-radius:11px}
 .fp-household-name{grid-column:1;min-width:0;overflow-wrap:anywhere}
 .fp-household-choice small{display:block;font-size:12px;color:#526458}
-.fp-household-count{font-size:13px;color:#526458;white-space:nowrap}
+.fp-household-count{display:flex;flex-wrap:wrap;align-items:center;column-gap:5px;font-size:13px;color:#526458}
+.fp-household-count>span{white-space:nowrap}
+.fp-household-count>span+span::before{content:"·";margin-right:5px}
 .fp-household-link{min-height:44px;color:#315a43;background:none;border:0;font-size:14px}
 .fp-household-picker :focus-visible{outline:2px solid #416847;outline-offset:3px}
 
