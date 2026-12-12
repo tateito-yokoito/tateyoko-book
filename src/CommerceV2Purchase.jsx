@@ -410,15 +410,17 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
 
         <div className="mt-9">
           <h2 id="purchase-omakase-heading" className={`${stepHeadingClass} mb-3`}>{supportStep} {omakasePlanTitle}</h2>
-          <OmakasePlan headingId="purchase-omakase-heading" price={catalogPrices?.interview} showGiftGuarantee={orderType === 'gift'}>
-            <label className="mt-3 flex items-center gap-2 text-sm">
+          <OmakasePlan headingId="purchase-omakase-heading" price={catalogPrices?.interview}
+            showGiftGuarantee={orderType === 'gift'} selectionControl={
+            <label className="mb-2 flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)}
                 onChange={event => {
                   setMethod(event.target.checked ? 'interview_staff' : 'self_or_family');
                   if (!event.target.checked && intakeMode === 'application') setIntakeMode(null);
                   requestKey.current = newRequestKey();
-                }} />おまかせプランを選ぶ
+                }} />おまかせプランを追加
             </label>
+          }>
             {!isPreview && <>
               <button type="button" className="omakase-consult-link" aria-expanded={intakeMode === 'consultation'}
                 aria-controls="purchase-consultation-form"
