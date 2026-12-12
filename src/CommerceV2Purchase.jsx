@@ -413,7 +413,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         <div className="mt-9">
           <h2 id="purchase-omakase-heading" className={`${stepHeadingClass} mb-3`}>{supportStep} {omakasePlanTitle}</h2>
           <OmakasePlan headingId="purchase-omakase-heading" price={catalogPrices?.interview}
-            showGiftGuarantee={orderType === 'gift'} selectionControl={
+            showGiftGuarantee={orderType === 'gift'} selected={method === 'interview_staff'} selectionControl={
             <label className="mb-2 flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)}
                 onChange={event => {

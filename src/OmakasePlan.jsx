@@ -3,9 +3,9 @@ import React from 'react';
 export const omakasePlanTitle = 'おまかせプラン';
 export const omakaseConsultationLabel = 'お申し込み前に相談したい方はこちら';
 
-export default function OmakasePlan({ headingId, price, showGiftGuarantee = false, selectionControl, children }) {
+export default function OmakasePlan({ headingId, price, showGiftGuarantee = false, selected = false, selectionControl, children }) {
   const DetailHeading = headingId ? 'h3' : 'h4';
-  return <article className="omakase-plan" aria-labelledby={headingId}>
+  return <article className={selected ? 'omakase-plan omakase-plan-selected' : 'omakase-plan'} aria-labelledby={headingId}>
     {!headingId && <h3>{omakasePlanTitle}</h3>}
     {selectionControl}
     <p>人生インタビューから写真の挿入、BOOKの仕上げまで。スマホの操作も最小限に、安心してスタッフにお任せいただけます。</p>

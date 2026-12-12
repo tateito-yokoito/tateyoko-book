@@ -7,6 +7,7 @@
   color: #42534b;
   font: 400 .875rem/1.65 var(--book-ui-font, "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif);
 }
+.omakase-plan.omakase-plan-selected { background: #fff; }
 .omakase-plan > h2, .omakase-plan > h3 {
   margin: 0 0 .45rem;
   color: #40554a;
