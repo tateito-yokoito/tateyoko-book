@@ -10451,6 +10451,9 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   familyLineInvite = false, authReturnUrlOverride = null, paidReceiptEmail = null }) {
   const supporterInvitationUrl = getSupporterInvitationUrlFromCurrentLocation();
   const authReturnUrl = authReturnUrlOverride || getAuthReturnUrlFromCurrentLocation();
+  const preferEmailCode = familyPlaceLogin &&
+    (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
+  const emailSendLabel = preferEmailCode ? "認証コードを送る" : "ログイン用メールを送る";
   const isSupporterInviteLogin = Boolean(supporterInvitationUrl);
   const isTrialEntry = getEntryModeFromUrl() === "trial";
   const isGiftEntry = Boolean(getGiftClaimTokenFromUrl()) && Boolean(
@@ -11052,7 +11055,7 @@ if (isNewMode) {
               !email || (!familyPlaceLogin && (!familyName || !givenName)) || loading ? "opacity-40" : ""
             }`}
           >
-            {loading ? "送信中..." : "ログイン用メールを送る"}
+            {loading ? "送信中..." : emailSendLabel}
           </button>
 
           {!existingAccountOnly && <button
@@ -11111,7 +11114,7 @@ if (isNewMode) {
               !email || loading ? "opacity-40" : ""
             }`}
           >
-            {loading ? "送信中..." : "ログイン用メールを送る"}
+            {loading ? "送信中..." : emailSendLabel}
           </button>
 
           {!existingAccountOnly && <button
@@ -11139,7 +11142,9 @@ if (isNewMode) {
                   ? "メールに記載された認証コードを入力してください。"
                 : commercePurchaseReviewRequested() && getEntryModeFromUrl() === 'purchase'
                   ? "購入内容と無料3問の語りを引き継ぐため、メールに記載された数字をこの画面に入力してください。メールのURLは開かないでください。"
-                  : familyPlaceLogin
+                  : preferEmailCode
+                    ? "届いたメールの認証コードを、この画面に入力してください。"
+                    : familyPlaceLogin
                     ? "メールのログイン用URLを開くか、記載された認証コードをすべて入力してください"
                     : "メールのボタンを押すか、記載された数字を6〜8桁すべて入力してください"}
             </p>
@@ -11155,6 +11160,9 @@ if (isNewMode) {
             placeholder="メール記載の数字（6〜8桁）"
             maxLength={8}
           />
+          {preferEmailCode && <p className="ui-small">
+            ログイン中は、次回からホーム画面のアイコンを押すだけで開けます。
+          </p>}
 
           <button
             type="button"

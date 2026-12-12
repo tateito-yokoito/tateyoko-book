@@ -251,6 +251,54 @@ function centeredLevels(center, ids, edges, topological) {
   return new Map([...levels].map(([id,level]) => [id,level-origin]));
 }
 
+// A branch shared by several different couples has no unique preferred side.
+function parentBranchPairs(groups, parents, marriages, root, level, degrees) {
+  const incoming = new Map();
+  for (const link of parents) {
+    const child = link.person_b_id;
+    if (!incoming.has(child)) incoming.set(child, new Set());
+    incoming.get(child).add(root(link.person_a_id));
+  }
+
+  const requests = new Map();
+  const pairs = [];
+  for (const link of marriages) {
+    if (isPast(link) || degrees.get(link.person_a_id) !== 1 || degrees.get(link.person_b_id) !== 1) continue;
+    const coupleId = root(link.person_a_id);
+    const couple = groups.get(coupleId);
+    if (couple.length !== 2 || root(link.person_b_id) !== coupleId) continue;
+    const [leftParents, rightParents] = couple.map(person => incoming.get(person.id));
+    if (leftParents?.size !== 1 || rightParents?.size !== 1) continue;
+    const [left] = leftParents;
+    const [right] = rightParents;
+    if (left === right || level.get(left) !== level.get(right) || level.get(left) >= level.get(coupleId)
+      || groups.get(left).length > 2 || groups.get(right).length > 2) continue;
+
+    const key = JSON.stringify([left, right]);
+    pairs.push([left, right, key]);
+    for (const id of [left, right]) {
+      if (!requests.has(id)) requests.set(id, new Set());
+      requests.get(id).add(key);
+    }
+  }
+  return pairs.filter(([left, right]) => requests.get(left).size === 1 && requests.get(right).size === 1);
+}
+
+function alignParentBranches(blocks, pairs) {
+  const positions = new Map(blocks.map((block, index) => [block.id, index]));
+  for (const [left, right] of pairs) {
+    const a = positions.get(left), b = positions.get(right);
+    if (a === undefined || b === undefined || a <= b) continue;
+    // Preserve the order when both branches already connect to older
+    // generations at distinct anchors. Otherwise a swap crosses those lines.
+    if (Number.isFinite(blocks[a].ideal) && Number.isFinite(blocks[b].ideal)
+      && blocks[a].ideal !== blocks[b].ideal) continue;
+    [blocks[b], blocks[a]] = [blocks[a], blocks[b]];
+    positions.set(left, b);
+    positions.set(right, a);
+  }
+}
+
 // A single, deterministic geometry plan drives the screen and A4 print.
 export function layoutWholeFamily(people, relations, { centerId, generations } = {}) {
   if (!people.length) return { width:0, height:0, nodes:[], paths:[], childJunctions:[] };
@@ -331,6 +379,7 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
   const degrees=new Map();
   for(const link of marriages) for(const id of [link.person_a_id,link.person_b_id])
     degrees.set(id,(degrees.get(id)||0)+1);
+  const branchPairs = parentBranchPairs(groups, parents, marriages, root, level, degrees);
   const anchors=new Map();
   const topClearance=new Map();
   let rowY=24;
@@ -359,9 +408,10 @@ export function layoutWholeFamily(people, relations, { centerId, generations } =
           targets.push(target-offsets[i]);
         }
       });
-      return {members,offsets,width:offsets.at(-1)+TREE_NODE_WIDTH,
+      return {id,members,offsets,width:offsets.at(-1)+TREE_NODE_WIDTH,
         ideal:targets.length ? targets.reduce((a,b)=>a+b,0)/targets.length : Infinity};
     }).sort((a,b) => a.ideal-b.ideal || order.get(a.members[0].id)-order.get(b.members[0].id));
+    alignParentBranches(blocks, branchPairs);
     // Pool overlapping blocks and distribute the displacement on both sides
     // of their parents. Siblings with the same anchor stay together.
     const pools = [];
