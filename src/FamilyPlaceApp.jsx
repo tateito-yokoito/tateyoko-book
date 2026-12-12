@@ -1669,7 +1669,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     && user.email?.toLowerCase() === 'sugawara@saltlight.co.jp';
   const editorialFamilyUrl = '/app?family_group=f8072a5f-1459-467e-8bc6-ab877736d746';
   if (canPublishTsumugi && entryParams.get('demo_publish') === '1') {
-    return <TsumugiDemoPublication client={dataClient} onClose={() => location.assign(editorialFamilyUrl)}/>;
+    return <div className="fp-app"><main className="fp-section">
+      <a href={editorialFamilyUrl}>紡木家へ戻る</a>
+      <h1>公開デモ</h1>
+      <TsumugiDemoPublication client={dataClient}/>
+    </main></div>;
   }
   if (!familyId) return <main className="fp-app"><p>家族の場所を準備しています…</p>{error && <p role="alert">{error}</p>}</main>;
   if (!selfId && screen === 'onboarding') return <main className="fp-app fp-onboarding"><section className="fp-section">
@@ -1729,7 +1733,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     && !relations.some(relation => relation.person_a_id === item.id || relation.person_b_id === item.id)) : [];
   return <FamilyAvatarProvider people={people} relations={relations}><div className={`fp-app ${screen === 'tree' ? 'is-tree' : ''}`}>
     {canPublishTsumugi && screen === 'home' && <div className="fp-public-demo-banner">
-      <a href={editorialFamilyUrl + '&demo_publish=1'}>公開デモに載せる内容を選ぶ</a>
+      <TsumugiDemoPublication client={dataClient}/>
     </div>}
     {publicDemo && (!treePreview || screen !== 'tree') && <div className="fp-public-demo-banner" role="note">
       <span>体験デモ・入力はこのブラウザ内だけ。今度は、あなたの家族で。</span>

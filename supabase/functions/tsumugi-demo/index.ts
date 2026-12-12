@@ -47,14 +47,7 @@ async function enumerate(ownerId: string) {
   };
 }
 
-async function snapshot(ownerId: string, recordIds: string[], storyIds: string[]) {
-  const content = await enumerate(ownerId);
-  const chosenRecords = content.records.filter(item => recordIds.includes(item.id));
-  const chosenStories = content.stories.filter(item => storyIds.includes(item.id));
-  if (chosenRecords.length !== recordIds.length || chosenStories.length !== storyIds.length) {
-    throw new ReviewError("選んだ項目の一部が変わりました。一覧を更新して選び直してください。");
-  }
-
+async function snapshot(ownerId: string, content: Awaited<ReturnType<typeof enumerate>>, skipEmptyStories = false) {
   let bytes = 0;
   async function dataUrl(bucket: string, path: string, type: RegExp) {
     const { data, error } = await client.storage.from(bucket).download(path);
@@ -67,7 +60,7 @@ async function snapshot(ownerId: string, recordIds: string[], storyIds: string[]
   }
 
   const records = [];
-  for (const row of chosenRecords) {
+  for (const row of content.records) {
     const variant = row.adjustment_id ? "adjusted-" + row.adjustment_id : "original";
     records.push({
       id: row.id, title: row.title, memo: row.caption, year: row.event_year, month: row.event_month,
@@ -77,7 +70,7 @@ async function snapshot(ownerId: string, recordIds: string[], storyIds: string[]
     });
   }
   const stories = [];
-  for (const row of chosenStories) {
+  for (const row of content.stories) {
     const audio = await client.from("family_free_story_media").select("id,storage_bucket,storage_path")
       .eq("story_id", row.id).eq("uploaded_by", ownerId).eq("asset_type", "audio")
       .is("record_asset_id", null).order("id");
@@ -89,7 +82,10 @@ async function snapshot(ownerId: string, recordIds: string[], storyIds: string[]
       clips.push(await dataUrl(clip.storage_bucket, clip.storage_path, audioType));
     }
     const body = row.body || row.transcript_readable || "";
-    if (!body.trim() && !clips.length) throw new ReviewError("内容のない語りが選ばれています。");
+    if (!body.trim() && !clips.length) {
+      if (skipEmptyStories) continue;
+      throw new ReviewError("内容のない語りが選ばれています。");
+    }
     stories.push({
       id: row.id, personId: ids[row.person_id], slot: row.question_slot, key: row.question_key,
       question: row.question_text, body, updatedAt: row.updated_at, clips,
@@ -138,19 +134,35 @@ Deno.serve(async request => {
         stories: stories.map(row => ({id: row.id, title: row.question_text, personIds: [ids[row.person_id]]})),
       });
     }
-    if (!["review", "publish"].includes(data?.action)) return send({}, 400);
-    if (data.revision !== published.data.revision) return send({ error: "公開内容が先に更新されました。一覧を開き直してください。" }, 409);
-    const selection = await snapshot(user.id, validateSelection(data.recordIds), validateSelection(data.storyIds));
-    const digest = await fingerprint(selection);
-    if (data.action === "review") return send({ selection, digest });
-    if (typeof data.digest !== "string" || data.digest !== digest) {
-      return send({ error: "確認後に内容が変更されました。もう一度、公開する内容を確認してください。" }, 409);
+    if (!["refresh", "review", "publish"].includes(data?.action)) return send({}, 400);
+    let selection: Awaited<ReturnType<typeof snapshot>>;
+    if (data.action === "refresh") {
+      selection = await snapshot(user.id, await enumerate(user.id), true);
+    } else {
+      // Keep the previous flow working for tabs that were opened before the update.
+      if (data.revision !== published.data.revision) {
+        return send({ error: "公開内容が先に更新されました。一覧を開き直してください。" }, 409);
+      }
+      const recordIds = validateSelection(data.recordIds);
+      const storyIds = validateSelection(data.storyIds);
+      const content = await enumerate(user.id);
+      const records = content.records.filter(item => recordIds.includes(item.id));
+      const stories = content.stories.filter(item => storyIds.includes(item.id));
+      if (records.length !== recordIds.length || stories.length !== storyIds.length) {
+        throw new ReviewError("選んだ項目の一部が変わりました。一覧を更新して選び直してください。");
+      }
+      selection = await snapshot(user.id, { records, stories });
+      const digest = await fingerprint(selection);
+      if (data.action === "review") return send({ selection, digest });
+      if (data.digest !== digest) {
+        return send({ error: "確認後に内容が変更されました。もう一度、公開する内容を確認してください。" }, 409);
+      }
     }
     const updated = await client.from(table).update({
       snapshot: selection, revision: published.data.revision + 1, published_at: new Date().toISOString(),
     }).eq("singleton", true).eq("revision", published.data.revision).select("revision").maybeSingle();
     if (updated.error) throw updated.error;
-    if (!updated.data) return send({ error: "公開内容が先に更新されました。一覧を開き直してください。" }, 409);
+    if (!updated.data) return send({ error: "公開デモが先に更新されました。もう一度お試しください。" }, 409);
     return send({ revision: updated.data.revision });
   } catch (error) {
     if (error instanceof ReviewError) return send({ error: error.message }, 400);
