@@ -11,6 +11,8 @@ export default function FamilyPortraitField({url, busy, canAdjust, onAdjust, onE
             <div className="fp-profile-photo-actions">
               <button type="button" className="fp-portrait-action" disabled={busy || !canAdjust}
                 onClick={onAdjust}>位置などを調整</button>
+              {onChooseRecord && <button type="button" className="fp-portrait-action"
+                disabled={busy} onClick={onChooseRecord}>記録から選ぶ</button>}
               <label className="fp-portrait-action fp-portrait-choose">写真を選ぶ
                 <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
                   onChange={event => {

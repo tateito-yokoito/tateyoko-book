@@ -2,7 +2,7 @@ import { familyMediaSizeLimit, uploadFamilyMedia } from './familyStorage.js';
 
 const table = 'family_timeline_photos';
 const bucket = 'family-timeline-photos';
-const attachmentFields = 'id,fact_id,profile_event,caption,storage_path,asset_type';
+const attachmentFields = 'id,person_id,fact_id,profile_event,caption,storage_path,asset_type';
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
 export const timelinePhotoAccept = [...photoTypes, ...videoTypes].join(',');
@@ -28,12 +28,13 @@ export function validateFamilyMediaFiles(files) {
     throw new Error('JPEG・PNG・WebPの写真、またはMP4・MOV・WebMの動画を選んでください。写真は1枚30MB、動画は1本500MBまでです。');
 }
 
-export async function familyTimelinePhotos(client, personId, includeRecordReference = false) {
-  const { data, error } = await client.from(table)
-    .select(includeRecordReference ? attachmentFields + ',record_asset_id' : attachmentFields)
-    .eq('person_id', personId).eq('ready', true).order('created_at').order('id');
-  if (error) throw error;
-  return data;
+export async function familyTimelinePhotos(client, personId, includeRecordReference = false, relatedFactIds = []) {
+  const fields = includeRecordReference ? attachmentFields + ',record_asset_id' : attachmentFields;
+  const load = () => client.from(table).select(fields).eq('ready', true).order('created_at').order('id');
+  const [own, linked] = await Promise.all([load().eq('person_id', personId),
+    relatedFactIds.length ? load().in('fact_id', relatedFactIds) : {data:[]}]);
+  if (own.error || linked.error) throw own.error || linked.error;
+  return [...new Map([...own.data,...linked.data].map(photo => [photo.id,photo])).values()];
 }
 
 export async function saveFamilyTimelinePhoto(client, userId, person, event, photo) {
@@ -41,7 +42,7 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
     const { data, error } = await client.rpc('attach_family_record_to_timeline', {
       input_id:photo.id, input_family:person.family_id, input_person:person.id,
       input_fact:event.profileEvent ? null : event.id, input_profile_event:event.profileEvent || null,
-      input_asset:photo.record.id, input_adjustment:photo.record.adjustmentId, input_caption:photo.caption,
+      input_asset:photo.record.id, input_adjustment:photo.record.adjustmentId ?? null, input_caption:photo.caption,
     });
     if (error) throw error;
     return data;
@@ -62,7 +63,7 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
     await uploadFamilyMedia(client, bucket, storagePath, photo.file);
   }
   const updated = await client.from(table).update({ ready: true, caption: photo.caption.trim() })
-    .eq('id', photo.id).select('id,fact_id,profile_event,caption,storage_path,asset_type').single();
+    .eq('id', photo.id).select('id,person_id,fact_id,profile_event,caption,storage_path,asset_type').single();
   if (updated.error) {
     if (updated.error.code === TIMELINE_ATTACHMENT_LIMIT_ERROR && !existing.data?.ready) {
       // The database rejected this attachment after the upload. Remove the
