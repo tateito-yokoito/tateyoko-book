@@ -11,21 +11,40 @@ const archivedCommerceAndRefund = JSON.parse(readFileSync(new URL('../../legal/v
 const archivedCommerceR4 = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-05-commerce-r4.json', import.meta.url), 'utf8'));
 const previousPublishedPrivacy = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-05-privacy-original.json', import.meta.url), 'utf8'));
 const previousPublishedRefundAndCommerce = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-05-published-refund-commerce.json', import.meta.url), 'utf8'));
-const publishedArchives = [...new Map([...previousPublishedPrivacy, ...previousPublishedRefundAndCommerce,
+const basePublishedArchives = [...new Map([...previousPublishedPrivacy, ...previousPublishedRefundAndCommerce,
   ...previousDocuments]
   .map(document => [document.path + document.version, document])).values()];
 const escape = value => value.replace(/[&<>"']/g, character => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
 })[character]);
 
-export function writeDraftLegalPages(outDir, { publishOn, versioned = true } = {}) {
+function renderParagraph(paragraph) {
+  const lines = paragraph.split('\n');
+  if (lines.every(line => line.startsWith('- '))) {
+    return `<ul>${lines.map(line => `<li>${escape(line.slice(2))}</li>`).join('')}</ul>`;
+  }
+  return `<p>${lines.map(escape).join('<br>')}</p>`;
+}
+
+export function writeDraftLegalPages(outDir, { publishOn, versioned = true, previewRefund = false } = {}) {
   if (publishOn !== undefined) {
     const date = /^\d{4}-\d{2}-\d{2}$/.test(publishOn) ? new Date(`${publishOn}T00:00:00Z`) : null;
     if (!date || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== publishOn) {
       throw new Error('A valid legal publication date is required');
     }
   }
-  const documents = versioned ? versionedPurchaseDocuments(previousDocuments, publishOn) : previousDocuments;
+  const publishedDocuments = versioned ? versionedPurchaseDocuments(previousDocuments, publishOn) : previousDocuments;
+  const publishedRefund = publishedDocuments.find(document => document.key === 'refund');
+  const refundPreview = previewRefund ? {
+    ...publishedRefund,
+    ...JSON.parse(readFileSync(new URL('../../legal/drafts/refund-policy.json', import.meta.url), 'utf8')),
+    revisedDate: undefined,
+    effectiveDate: undefined,
+  } : null;
+  const documents = refundPreview
+    ? publishedDocuments.map(document => document === publishedRefund ? refundPreview : document)
+    : publishedDocuments;
+  const publishedArchives = refundPreview ? [...basePublishedArchives, publishedRefund] : basePublishedArchives;
   const editions = publishOn ? [...publishedArchives, ...documents] : [...archivedDocuments, ...archivedTermsR2, ...archivedPrivacyR2,
     ...archivedCommerceR2, ...archivedCommerceAndRefund, ...archivedCommerceR4, ...publishedArchives, ...documents];
   for (const document of new Map(editions.map(document => [document.path + document.version, document])).values()) {
@@ -33,11 +52,12 @@ export function writeDraftLegalPages(outDir, { publishOn, versioned = true } = {
       sections, introduction, applicationDataNotice: notice, relatedDocumentKeys = [] } = document;
     const current = documents.includes(document);
     const publishedArchive = publishedArchives.includes(document);
-    const related = current ? documents : publishedArchive ? publishedArchives : documents;
-    const dates = [(enactedDate || publishOn) && `制定日 ${enactedDate || publishOn}`, revisedDate && `改定日 ${revisedDate}`,
-      (effectiveDate || publishOn) && `適用開始日 ${effectiveDate || publishOn}`].filter(Boolean);
+    const related = !current && publishedArchive ? basePublishedArchives : documents;
+    const publicationDate = document === refundPreview ? undefined : publishOn;
+    const dates = [(enactedDate || publicationDate) && `制定日 ${enactedDate || publicationDate}`, revisedDate && `改定日 ${revisedDate}`,
+      (effectiveDate || publicationDate) && `適用開始日 ${effectiveDate || publicationDate}`].filter(Boolean);
     const status = approved ? '確定文案（未施行・TEST）' : finalDraft ? '最終文案（未施行・TEST）' : '確認用の文案';
-    const edition = (publishOn ? [version, ...dates] : [status, version, ...dates]).join(' · ');
+    const edition = (publicationDate ? [version, ...dates] : [status, version, ...dates]).join(' · ');
     const signature = company && !sections.some(([, text]) => text.split('\n').includes(company)) ? company : '';
     const noticeTitle = '個別WEB申込みにおける外部サービスと国外での個人情報の取り扱い';
     const noticeHtml = notice ? `<section id="individual-application-data">
@@ -53,7 +73,7 @@ export function writeDraftLegalPages(outDir, { publishOn, versioned = true } = {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  ${publishOn ? '' : '<meta name="robots" content="noindex, nofollow">'}
+  ${publicationDate ? '' : '<meta name="robots" content="noindex, nofollow">'}
   <title>${escape(title)} | たて糸♾️よこ糸</title>
   <link rel="stylesheet" href="/legal/documents.css">
 </head>
@@ -65,7 +85,7 @@ export function writeDraftLegalPages(outDir, { publishOn, versioned = true } = {
     ${current || publishedArchive ? '<p><a href="document.txt">全文をテキストで開く</a></p>' : ''}
     ${introduction ? `<p>${escape(introduction)}</p>` : ''}
     ${sections.map(([heading, text]) => `<section><h2>${escape(heading)}</h2>${text.split('\n\n')
-      .map(paragraph => `<p>${escape(paragraph).replaceAll('\n', '<br>')}</p>`).join('')}</section>`
+      .map(renderParagraph).join('')}</section>`
       + (heading === '第三者への提供・広告等への利用' ? noticeHtml : '')).join('\n    ')}
     ${related.filter(item => relatedDocumentKeys.includes(item.key))
       .map(item => `<p><a href="${escape(!current && publishedArchive ? `${item.path}versions/${item.version}/` : item.path)}">${escape(item.title)}</a></p>`).join('')}

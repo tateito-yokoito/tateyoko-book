@@ -100,7 +100,7 @@ assert.equal(files.some(p=>/AdminReview.*\.js$/.test(p)),recoveryReview);
 assert.ok(files.every(p=>!/(?:private|\.env|sourcemap|\.map$)/i.test(path.relative(outDir,p))));
 if(recoveryReview){
  const {writeDraftLegalPages}=await import('./render-legal-documents.mjs');
- writeDraftLegalPages(outDir,{publishOn:'2026-12-10',versioned:true});
+ writeDraftLegalPages(outDir,{publishOn:'2026-12-10',versioned:true,previewRefund:true});
 }
 const code=files.filter(p=>/\.(js|html|json)$/.test(p)).map(p=>fs.readFileSync(p,'utf8')).join('\n');
 assert.ok(!code.includes('wquxjeqkumossjxehdop'),'Production ref included');
