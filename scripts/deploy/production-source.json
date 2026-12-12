@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-12",
-  "vercelDeploymentId": "dpl_A5JdMPcpMkHhfUBRNq5yScxwDbz1",
-  "previousVercelDeploymentId": "dpl_9oG2v2S8vAHBfobVghjtrXVb5okg",
-  "sourceBranch": "codex/omakase-refund-policy-release",
-  "sourceCommit": "5e5ed7752e8edb907863709a2009c059f8986433",
-  "mainJsAsset": "assets/app-DkBcs2uz.js",
-  "mainJsSha256": "407aff3221392c38a0bf912b0ad026772159bace3c374954f859fd67e9b68f07",
-  "entryJsAsset": "assets/app-DkBcs2uz.js",
-  "entryJsSha256": "407aff3221392c38a0bf912b0ad026772159bace3c374954f859fd67e9b68f07",
-  "familyJsAsset": "assets/FamilyPlaceApp-DIXZr1BZ.js",
-  "familyJsSha256": "3d53c523217cc487e0efbd285678769283713dfee63fb507f7aa27190a3bae0a",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-B8p90Lby.js",
-  "bookProductionJsSha256": "30628a46cd9dcda4403565de434dbec8e281080731fce44464bb9e3345b8648d",
+  "deployedAt": "2026-12-13",
+  "vercelDeploymentId": "dpl_J2D7dv7pDErXTEC2et3rS1e1WuTi",
+  "previousVercelDeploymentId": "dpl_A5JdMPcpMkHhfUBRNq5yScxwDbz1",
+  "sourceBranch": "codex/adoption-and-couple-order",
+  "sourceCommit": "286da4b419c38391b88e81806cf5be4bdafe0b09",
+  "mainJsAsset": "assets/app-CrBrtYuf.js",
+  "mainJsSha256": "897d24b5bde3897f3c75d530eed5a2f13dba07e97aa80f8f1556d3d6772ac161",
+  "entryJsAsset": "assets/app-CrBrtYuf.js",
+  "entryJsSha256": "897d24b5bde3897f3c75d530eed5a2f13dba07e97aa80f8f1556d3d6772ac161",
+  "familyJsAsset": "assets/FamilyPlaceApp-JQykiJyz.js",
+  "familyJsSha256": "1d6b1a0736fa6975b8a598f4554b04414f955c1020182831d91493bd3bc09b74",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-CS4ntTKk.js",
+  "bookProductionJsSha256": "7c5da31f23dfd5b9ebdb239e9c553653540c7854bdcf5af756bd55ce8d5b92b2",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "f5b6f7e7f9ad728999504fb7cc558cee48b753c8adae02d20033cf76322a0148",
+  "htmlSha256": "d155ea3ce689c3e0e6e15fe39ff3fca289d3fa351db9914471f33740ed26afc7",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-C-rf4hrV.js",
-  "adminJsSha256": "2521e6d85e28b42760865f6d2b2fb563f30822d0ed9e555e251540162043a0fe",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-B1e1A0mF.js",
-  "guestCheckoutJsSha256": "aa98f96915fc5f4741580b27b3279a716a5bda4834bd12a8a641b3e7990b52c1",
+  "adminJsAsset": "assets/AdminReview-D3Fdb7qh.js",
+  "adminJsSha256": "6ded7ddbc00656dd04595260948dcaaa6588460ab3b9cd56228bcc772bb8ebc7",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-kYx047wS.js",
+  "guestCheckoutJsSha256": "3de453b231608a1aa80ab0c6e17ac83ebaceb40c20e4b7e18024ab687f17d3b1",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -413,5 +413,21 @@
       "R2 base and support quote, archived R1 documents and new policy output",
       "production artifact checksums and unchanged TEST-enabled features"
     ]
-  }
+  },
+  "familyTreeParentageRelease": {
+    "testDeploymentId": "dpl_F5Ukqm4PTPVSg7GQmhLXEPxjvZTm",
+    "candidate": "https://tateyoko-book-cuwb865dz-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/103",
+    "verified": [
+      "authenticated real TEST create and confirm parentage, normal two parents and extra-parent cases",
+      "double adoption line, complementary shared birth branch and spouse order including multiple marriages",
+      "app, login and demo routes; existing purchase deployment and public legal pages"
+    ],
+    "migrationVersion": "20261212224639",
+    "edgeOrStripeChanges": false
+  },
+  "familyTreeJsAsset": "assets/FamilyTree-Dl4c6jYU.js",
+  "familyTreeJsSha256": "da9b2ea7eb341a037882b8138a23d7e35536b9bee67a7f35c238c2d00c595dd2",
+  "familyTreeCssAsset": "assets/FamilyTree-D8I_J6fR.css",
+  "familyTreeCssSha256": "cc0b063aff8517d82797ae96c8ad423d52da8ab7a964d15b857ec572996401da"
 }
