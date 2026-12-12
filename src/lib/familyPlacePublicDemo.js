@@ -1,5 +1,6 @@
 import { applyTsumugiPublication } from './applyTsumugiPublication.js';
 import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from './familyTreeDemoData.js';
+import { needsParentageConfirmation } from './familyTreeModel.js';
 import { UNNAMED_PERSON } from './familyPlaceData.js';
 
 // Local data source for the public, unauthenticated family-tree experience.
@@ -109,6 +110,13 @@ function validateRelation(state,candidate,oldId = null) {
     }
   }
 }
+function flagParentage(state, relation) {
+  if (relation.relation_type === 'parent_child' && relation.parentage_kind == null
+    && needsParentageConfirmation(state.people,state.relations,relation.person_a_id,relation.person_b_id)) {
+    relation.parentage_kind = 'unconfirmed';
+  }
+}
+
 function relationFromRole(anchorId, otherId, role) {
   let a = anchorId; let b = otherId; let type = 'parent_child';
   if (['father','mother','parent'].includes(role)) { a = otherId; b = anchorId; }
@@ -169,6 +177,7 @@ class Query {
               && row.relation_type === item.relation_type && row.person_a_id === item.person_a_id
               && row.person_b_id === item.person_b_id)) continue;
             validateRelation(state,item);
+            flagParentage(state,item);
           }
           if (this.table === 'family_relation_suggestions') {
             const existing = source.find(row => row.family_id === item.family_id && row.kind === item.kind
@@ -310,6 +319,7 @@ function createDemoClient(store, portraits) {
           const relation = relationFromRole(args.input_anchor_id,person.id,args.input_relation);
           if (withEndReason) relation.spouse_end_reason = args.input_spouse_end_reason;
           validateRelation(state,relation);
+          flagParentage(state,relation);
           state.relations.push({ ...relation, id:uid(), created_at:new Date().toISOString() });
         }
         write();

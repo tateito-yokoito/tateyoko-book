@@ -33,12 +33,12 @@ import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
 import FamilyTree from './FamilyTree.jsx';
 import FamilyInvitation, { FamilyInvitationAcceptance } from './FamilyInvitation.jsx';
 import FamilyRelationshipEditor, { SpouseRelationshipField } from './FamilyRelationshipEditor.jsx';
-import { authoredFamilyRelationSuggestions, familyRelationSuggestions, treeNeighbors } from './lib/familyTreeModel.js';
+import { authoredFamilyRelationSuggestions, familyRelationSuggestions, parentageSuggestions, treeNeighbors } from './lib/familyTreeModel.js';
 import PortraitCropEditor from './PortraitCropEditor.jsx';
 import {
   ensureFamilyPlace, familyPlacePeople, familyPlacePublishedBooks, familyPlaceVisibleBookProjects, addFamilyPlacePerson, updateFamilyPlacePerson,
   familyPlaceRelations, familyRelationDecisions, readOwnFamilyRelationInputs, saveFamilyRelationDecision,
-  saveFamilyPlaceRelation, updateFamilyPlaceSpouseEndReason, saveFamilyPlaceSharedParents, removeFamilyPlaceRelation,
+  saveFamilyPlaceRelation, confirmFamilyPlaceParentage, updateFamilyPlaceSpouseEndReason, saveFamilyPlaceSharedParents, removeFamilyPlaceRelation,
   personNameParts, uploadFamilyPlacePortrait, downloadFamilyPlacePortrait, familyPlacePortraitUrl,
   familyPlaceFacts, saveFamilyPlaceFact, familyPlaceTimeline, familyPlaceStories, familyPlaceBookStories,
   getOrCreateFamilyPlaceStory, saveFamilyPlaceStory, familyPlaceMedia, familyPlaceBookMedia,
@@ -279,9 +279,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const branchInviteIds = new Set(branchInvitePeople
     ? [...branchInvitePeople.parents,...branchInvitePeople.siblings].map(item=>item.person.id) : []);
   const relationCandidates = familyRelationSuggestions(people,relations,relationDecisions);
-  const relationshipSuggestions = publicDemo ? relationCandidates
+  const existingSuggestions = publicDemo ? relationCandidates
     : canManageFamily && ownRelationInputs?.userId === user?.id && ownRelationInputs?.familyId === familyId
       ? authoredFamilyRelationSuggestions(relationCandidates,ownRelationInputs.ids) : [];
+  const relationshipSuggestions = publicDemo || canManageFamily
+    ? [...parentageSuggestions(people,relations), ...existingSuggestions] : [];
 
   useLayoutEffect(() => {
     if (screen === 'tree' && restoreTreeScrollRef.current) {
@@ -867,10 +869,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     } catch (cause) { setError(cause.message || '関係を保存できませんでした'); }
     finally { setBusy(false); }
   };
-  const saveRelationship = async (anchorId, otherId, role, relationId, endReason) => {
+  const saveRelationship = async (anchorId, otherId, role, relationId, endReason, parentage) => {
     setBusy(true); setError('');
-    try { await saveFamilyPlaceRelation(dataClient,familyId,anchorId,otherId,role,relationId,endReason);
-      await loadHome(user); setPromptAfterChange(anchorId); return true;
+    try {
+      const id = await saveFamilyPlaceRelation(dataClient,familyId,anchorId,otherId,role,relationId,endReason,parentage);
+      await loadHome(user); setPromptAfterChange(anchorId); return id;
     } catch (cause) { setError(cause.message || '関係を保存できませんでした'); return false; }
     finally { setBusy(false); }
   };
@@ -886,7 +889,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (!relationshipSuggestions.some(item => item.key === suggestion.key)) return false;
     setBusy(true); setError('');
     try {
-      if (answer === 'yes') {
+      if (suggestion.kind === 'parentage') {
+        if (answer === 'later') return true;
+        if (!['biological','adoptive'].includes(answer)) return false;
+        await confirmFamilyPlaceParentage(dataClient,familyId,suggestion.relation_id,answer);
+      } else if (answer === 'yes') {
         const anchor = suggestion.kind === 'shared_child_spouse'
           ? suggestion.person_a_id : suggestion.person_b_id;
         const other = suggestion.kind === 'shared_child_spouse'
@@ -1861,7 +1868,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       {canManageFamily && (      <FamilyRelationshipEditor person={person} people={people} relations={relations}
         sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}
         suggestions={relationshipSuggestions} busy={busy}
-        onSave={(otherId,role,relationId,endReason) => saveRelationship(person.id,otherId,role,relationId,endReason)}
+        onSave={(otherId,role,relationId,endReason,parentage) => saveRelationship(person.id,otherId,role,relationId,endReason,parentage)}
         onRemove={unlinkRelation} onAnswer={answerRelationshipSuggestion}/>)}
     </FamilyProfileEditor>}
     {editingProfile && (addingFamily || publicDemo) && <main className="fp-section">
@@ -1958,7 +1965,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <FamilyRelationshipEditor person={person} people={people} relations={relations}
         sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}
         suggestions={relationshipSuggestions} busy={busy}
-        onSave={(otherId,role,relationId,endReason) => saveRelationship(person.id,otherId,role,relationId,endReason)}
+        onSave={(otherId,role,relationId,endReason,parentage) => saveRelationship(person.id,otherId,role,relationId,endReason,parentage)}
         onRemove={unlinkRelation} onAnswer={answerRelationshipSuggestion}/>
 
       </>}

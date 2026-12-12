@@ -8,6 +8,7 @@ import { familyTreeBranchMarks } from '../../src/lib/familyTreeBranchMarks.js';
 const people = ['grandfather','grandmother','father','mother','self','sister','partner','child','unlinked']
   .map(id => ({ id, display_name:id }));
 const link = (id, type, a, b) => ({ id, relation_type:type, person_a_id:a, person_b_id:b });
+const flipGender = person => ({...person,gender:person.gender==='male'?'female':person.gender==='female'?'male':person.gender});
 const relations = [
   link('g1','spouse','grandfather','grandmother'),
   link('g2','parent_child','grandfather','father'),
@@ -61,7 +62,9 @@ test('both sides align to the selected person, even when one branch is much olde
 });
 
 test('nearby ancestor and sibling controls stay distinct while the sibling mark stays on its branch', () => {
-  const { people,relations } = extendedPublicFamilyDemoTree();
+  const fixture = extendedPublicFamilyDemoTree();
+  const { relations } = fixture;
+  const people = fixture.people.map(flipGender);
   const tree = createFamilyTreeBranches(people,relations);
   const center = 'self';
   const full = layoutWholeFamily(people,relations,{ centerId:center });
@@ -141,7 +144,9 @@ test('a shared child without a spouse link retains two separate parent trunks', 
 });
 
 test('crossing parent branches stay distinct even when a child sits directly under another couple', () => {
-  const { people,relations } = extendedPublicFamilyDemoTree();
+  const fixture = extendedPublicFamilyDemoTree();
+  const { relations } = fixture;
+  const people = fixture.people.map(flipGender);
   const { paths,childJunctions,nodes } = layoutWholeFamily(people,relations,{ centerId:'self' });
   const mizuno = childJunctions.find(fork => fork.childIds.has('spouse'));
   const tsumugi = childJunctions.find(fork => fork.childIds.has('cousins-child'));
@@ -218,7 +223,8 @@ test('three marriages prioritize child and current partner with clear overhead l
     }
     if(key==='multiple'){
       assert.equal(spouses.find(s=>s.id.startsWith('father-')).detour,false);
-      assert.equal(spouses.find(s=>s.id.startsWith('mother-step')).detour,false);
+      assert.equal(spouses.find(s=>s.id.startsWith('mother-step')).detour,true);
+      for (const partner of ['father','step','other']) assert.ok(positions.get('mother').x < positions.get(partner).x);
       assert.equal(positions.get('self').x,(positions.get('mother').x+positions.get('father').x)/2);
       assert.equal(positions.get('sister').x,positions.get('mother').x);
     }
@@ -231,12 +237,12 @@ test('four marriages across four generations keep the overhead child junction cl
   const {nodes,paths}=layoutWholeFamily(people,relations);
   const byId=new Map(nodes.map(n=>[n.person.id,n]));
   const edges=new Map(paths.map(p=>[p.id,p]));
-  const couple=edges.get('mother-fourth-元配偶者');
-  const child=byId.get('thirdChild');
+  const couple=edges.get('mother-father-元配偶者') || edges.get('father-mother-元配偶者');
+  const child=byId.get('self');
   assert.ok(couple.detour);
-  assert.deepEqual(edges.get('trunk:couple:fourth:mother|2').junction,{x:couple.x,y:couple.y});
+  assert.deepEqual(edges.get('trunk:couple:father:mother|2').junction,{x:couple.x,y:couple.y});
   assert.equal(child.x+56,couple.x);
-  assert.equal(byId.get('grandchild').x,child.x);
+  assert.equal(byId.get('grandchild').x,byId.get('thirdChild').x);
   for(const node of nodes.filter(n=>n.generation===1)){
     assert.ok(couple.x<node.x || couple.x>node.x+112);
   }
@@ -263,8 +269,10 @@ test('Tsumugi parents follow the couple in the close view regardless of input or
     const scope = tree.scope(tree.resolve('focus', center, {}));
     const plan = layoutWholeFamily(scope.people, scope.relations, {generations});
     const x = id => plan.nodes.find(node => node.person.id === id).x;
-    assert.ok(x('self') < x('spouse'));
-    assert.ok(x('mother') < x('spouse-father'));
+    assert.ok(x('spouse') < x('self'));
+    assert.ok(x('spouse-father') < x('mother'));
+    assert.ok(x('spouse-mother') < x('spouse-father'));
+    assert.ok(x('mother') < x('father'));
     assert.ok(plan.paths.every(path => !path.bridges?.length));
   }
 });
@@ -294,4 +302,19 @@ test('remarriage keeps the parent row available to the existing layout', () => {
   const x = id => plan.nodes.find(node => node.person.id === id).x;
   assert.ok(x('right-parent') < x('left-parent'));
   assert.equal(plan.paths.filter(path => path.kind === 'spouse').length, 2);
+});
+
+test('a third adoptive parent keeps the biological couple connected and has a separate double-line path', () => {
+  const people = [['father','male'],['mother','female'],['adoptive','male'],['child','male']]
+    .map(([id,gender])=>({id,gender}));
+  const relations = [link('couple','spouse','father','mother'),link('f','parent_child','father','child'),
+    link('m','parent_child','mother','child'),{...link('a','parent_child','adoptive','child'),parentage_kind:'adoptive'}];
+  const plan = layoutWholeFamily(people,relations,{centerId:'child'});
+  const biological=plan.paths.find(row=>row.id==='trunk:couple:father:mother|0');
+  const adoptive=plan.paths.find(row=>row.id==='trunk:parent:adoptive:adoptive|0');
+  assert.equal(biological.parentage,'biological');
+  assert.equal(adoptive.parentage,'adoptive');
+  const childPaths=plan.paths.filter(row=>row.id.startsWith('child:'));
+  assert.equal(childPaths.length,2);
+  assert.notEqual(childPaths[0].d.split(' ')[1],childPaths[1].d.split(' ')[1]);
 });

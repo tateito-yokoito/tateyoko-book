@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { treeNeighbors, familyRelationSuggestions, authoredFamilyRelationSuggestions, familyRelationPrompt, relationCandidates,
-  spouseParentsOfChild, nextMatchingRelationSuggestion, familyTreeScope } from '../../src/lib/familyTreeModel.js';
+  spouseParentPairs, nextMatchingRelationSuggestion, familyTreeScope } from '../../src/lib/familyTreeModel.js';
 import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { createFamilyTreeBranches } from '../../src/lib/familyTreeBranches.js';
 
@@ -175,10 +175,11 @@ test('overlapping branch controls open distinct people even when their targets o
 });
 
 test('a child joins a couple line only when both parents and their marriage are saved', () => {
-  assert.deepEqual(spouseParentsOfChild(relations,'child'),['self','spouse']);
-  assert.equal(spouseParentsOfChild(relations,'self'),null);
-  assert.equal(spouseParentsOfChild(relations.filter(row => row.relation_type !== 'spouse'),'child'),null);
-  assert.equal(spouseParentsOfChild(relations.filter(row => row.person_a_id !== 'spouse'),'child'),null);
+  const pairs = edges => spouseParentPairs(edges.filter(row => row.relation_type==='parent_child' && row.person_b_id==='child'),
+    edges.filter(row => row.relation_type==='spouse'));
+  assert.deepEqual(pairs(relations),[{ids:['self','spouse'],kind:'biological'}]);
+  assert.deepEqual(pairs(relations.filter(row => row.relation_type!=='spouse')),[]);
+  assert.deepEqual(pairs(relations.filter(row => row.person_a_id!=='spouse')),[]);
 });
 
 test('shared parents are proposed, never added as spouses', () => {

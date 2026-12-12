@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import FamilyAvatar from './FamilyAvatar.jsx';
-import { relationCandidates, spouseEndReasonLabels } from './lib/familyTreeModel.js';
+import { relationCandidates, parentageLabel, spouseEndReasonLabels } from './lib/familyTreeModel.js';
 import './family-relationship-editor.css';
 
 const relationRole = (relation,personId) => relation.relation_type === 'spouse' ? 'spouse'
@@ -18,6 +18,7 @@ export function SpouseRelationshipField({ personName, value, onChange, disabled 
 }
 
 export function suggestionQuestion(item) {
+  if (item.kind === 'parentage') return `${item.personA.display_name}さんと${item.personB.display_name}さんの親子関係を確認してください。`;
   if (item.kind === 'shared_child_spouse')
     return `${item.personA.display_name}さんと${item.personB.display_name}さんは、ご夫婦ですか？`;
   const role = item.personA.gender === 'female' ? 'お母さん'
@@ -33,7 +34,14 @@ export function FamilyRelationQuestion({ item, busy, onAnswer, partnerKinds }) {
       {[item.personA,item.personB].map(person => <div key={person.id}>
         <FamilyAvatar person={person}/><strong>{person.display_name}</strong></div>)}
     </div>
-    {partnerKinds ? <>
+    {item.kind === 'parentage' ? <>
+      <p>{suggestionQuestion(item)}</p>
+      <div className="fr-answers">
+        <button type="button" disabled={busy} onClick={()=>onAnswer(item,'biological')}>実親</button>
+        <button type="button" disabled={busy} onClick={()=>onAnswer(item,'adoptive')}>養親</button>
+        <button type="button" disabled={busy} onClick={()=>onAnswer(item,'later')}>あとで</button>
+      </div>
+    </> : partnerKinds ? <>
       <label>お二人の関係<select value={kind} onChange={e=>setKind(e.target.value)}>
         <option value="">選んでください</option>
         {partnerKinds.map(k=><option key={k}>{k}</option>)}
@@ -57,6 +65,7 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
   const [otherId, setOtherId] = useState('');
   const [role, setRole] = useState('');
   const [spouseEndReason, setSpouseEndReason] = useState(null);
+  const [parentage, setParentage] = useState('biological');
   const byId = new Map(people.map(item => [item.id,item]));
   const current = relations.filter(row => row.person_a_id === person.id || row.person_b_id === person.id)
     .map(row => ({ relation:row, other:byId.get(row.person_a_id === person.id ? row.person_b_id : row.person_a_id),
@@ -69,11 +78,12 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
   return <section ref={sectionRef} className="fr-section" aria-label={heading}>
     {primaryHeading ? <h1>{heading}</h1> : <h2>{heading}</h2>}
     {current.length ? <div className="fr-list">{current.map(item => <div className="fr-row" key={item.relation.id}>
-      <FamilyAvatar person={item.other}/><span><small>{spouseEndReasonLabels[item.relation.spouse_end_reason] || relationLabel(item.role,item.other)}</small>
+      <FamilyAvatar person={item.other}/><span><small>{spouseEndReasonLabels[item.relation.spouse_end_reason] || parentageLabel(item.relation,item.role,item.other) || relationLabel(item.role,item.other)}</small>
         <strong>{item.other.display_name}</strong></span>
       <button type="button" onClick={() => {
         setEditing(item.relation); setOtherId(item.other.id); setRole(item.role);
         setSpouseEndReason(item.relation.spouse_end_reason || null);
+        setParentage(item.relation.parentage_kind || 'biological');
       }}>
         関係を編集</button>
     </div>)}</div> : <p className="fr-empty">家族との関係は、まだ登録されていません。</p>}
@@ -92,7 +102,13 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
     </div>}
     {editing && <form className="fr-form" onSubmit={async event => {
       event.preventDefault();
-      if (await onSave(otherId,role,editing === 'new' ? null : editing.id, role === 'spouse' ? spouseEndReason : null)) close();
+      const adding = editing === 'new';
+      const saved = await onSave(otherId,role,adding ? null : editing.id,role === 'spouse' ? spouseEndReason : null,
+        !adding && role !== 'spouse' ? parentage : null);
+      if (saved) {
+        close();
+        if (adding) setOpenSuggestionKey(`parentage:${saved}`);
+      }
     }}>
       <label>関係性<select required value={role} onChange={event => {
         setRole(event.target.value);
@@ -107,6 +123,13 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
           <option value={item.id} key={item.id}>{item.display_name}</option>)}</select></label>
       {role === 'spouse' && byId.has(otherId) && <SpouseRelationshipField
         personName={byId.get(otherId).display_name} value={spouseEndReason} onChange={setSpouseEndReason} disabled={busy}/>}
+      {editing !== 'new' && role && role !== 'spouse' && <label>親子関係
+        <select value={parentage} onChange={event=>setParentage(event.target.value)}>
+          <option value="biological">実親子</option>
+          <option value="adoptive">養親子</option>
+          <option value="unconfirmed">未確認</option>
+        </select>
+      </label>}
       {editing === 'new' && role && !available.length &&
         <p className="fr-empty">この関係で追加できる登録済みの人物はいません。</p>}
       <button className="fr-save" disabled={busy || !otherId}>家族情報を保存する</button>

@@ -6,7 +6,7 @@ import { createPublicFamilyDemo, publicDemoClient as client, publicDemoUser, res
 import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { addFamilyPlacePerson, familyPlacePeople, familyPlaceRelations, personNameParts,
   uploadFamilyPlacePortrait, downloadFamilyPlacePortrait,
-  saveFamilyPlaceRelation, saveFamilyPlaceSharedParents, updateFamilyPlaceSpouseEndReason,
+  saveFamilyPlaceRelation, confirmFamilyPlaceParentage, saveFamilyPlaceSharedParents, updateFamilyPlaceSpouseEndReason,
   updateFamilyPlacePerson, familyPlaceTimeline, saveFamilyPlaceFact, getOrCreateFamilyPlaceStory,
   saveFamilyPlaceStory, familyPlaceStories, addFamilyPlaceMedia, familyPlaceMedia,
   revokeFamilyPlaceMediaUrls } from '../../src/lib/familyPlaceData.js';
@@ -235,4 +235,22 @@ test('spouse end reasons belong to each pair and can be edited after registratio
   assert.equal(pair(await familyPlaceRelations(client,family)).spouse_end_reason,null);
   await assert.rejects(() => addFamilyPlacePerson(client,family,fields,false,'self','spouse','invalid'),/配偶者/);
   assert.equal((await familyPlacePeople(client,family)).length,41);
+});
+
+test('demo confirms an additional parent and retains the adopted relationship', async () => {
+  const familyId = 'demo-family';
+  const client = createPublicFamilyDemo(publicFamilyDemoTree,'test.parentage').client;
+  const add = (given_name,gender) => addFamilyPlacePerson(client,familyId,
+    {family_name:'確認',given_name,gender},false);
+  const child = await add('子','male'), first = await add('父','male'), second = await add('母','female');
+  const extra = await add('養親','male');
+  const fatherLink = await saveFamilyPlaceRelation(client,familyId,child,first,'father');
+  const motherLink = await saveFamilyPlaceRelation(client,familyId,child,second,'mother');
+  const extraLink = await saveFamilyPlaceRelation(client,familyId,child,extra,'parent');
+  const relation = async id => (await familyPlaceRelations(client,familyId)).find(row=>row.id===id);
+  assert.equal((await relation(fatherLink)).parentage_kind ?? null,null);
+  assert.equal((await relation(motherLink)).parentage_kind ?? null,null);
+  assert.equal((await relation(extraLink)).parentage_kind,'unconfirmed');
+  await confirmFamilyPlaceParentage(client,familyId,extraLink,'adoptive');
+  assert.equal((await relation(extraLink)).parentage_kind,'adoptive');
 });
