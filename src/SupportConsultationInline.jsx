@@ -1,4 +1,6 @@
 import React, { useRef, useState } from 'react';
+import PersonNameFields from './PersonNameFields.jsx';
+import { giftRecipientNameFromDisplay, normalizeGiftRecipientName } from './lib/giftRecipientName.js';
 import {
   CONSULTATION_FOR_OPTIONS, AGE_OPTIONS, SMARTPHONE_OPTIONS, CALL_OPTIONS, SELF_CALL_OPTIONS,
   FAMILY_OPTIONS, SELF_FAMILY_OPTIONS, FAMILY_HELP_OPTIONS, SELF_FAMILY_HELP_OPTIONS,
@@ -43,6 +45,10 @@ function OptionList({ name, options, value, onSelect, multiple = false, compact 
 export default function SupportConsultationInline({ reviewOnly = false, purchaseSelection = null,
   familySubject = null, familyProjectId = null, client = null }) {
   const [values, setValues] = useState(initialValues);
+  const [recipientName, setRecipientName] = useState(() => giftRecipientNameFromDisplay(purchaseSelection?.recipientName));
+  const giftConsultation = purchaseSelection?.purchaseFor === 'gift';
+  const recipient = normalizeGiftRecipientName(recipientName);
+  const recipientDisplay = recipient ? [recipient.family_name, recipient.given_name].join(' ') : '';
   const [stepIndex, setStepIndex] = useState(0);
   const [error, setError] = useState('');
   const [completed, setCompleted] = useState(null);
@@ -68,7 +74,8 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
   const index = Math.min(stepIndex, steps.length - 1);
   const step = steps[index];
   const self = isSelfConsultation(values);
-  const answers = formatSupportConsultation(values, 'hp-product');
+  const answers = formatSupportConsultation(values, 'hp-product') + (giftConsultation && recipient
+    ? `\n贈る相手のお名前：${recipientDisplay}（${recipient.family_name_kana} ${recipient.given_name_kana}）` : '');
 
   function change(field, value) {
     setValues(current => ({ ...current, [field]: value }));
@@ -90,6 +97,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
     const value = values[step];
     if (step === 'familyHelp' && !value.length) return setError('サポート方法を選択してください。');
     if (step === 'contact') {
+      if (giftConsultation && !recipient) return setError('贈る相手の姓名とふりがなを入力してください。');
       if (!values.name.trim()) return setError('お名前を入力してください。');
       if (!CONTACT_METHOD_OPTIONS.includes(values.contactMethod)) return setError('連絡方法を選択してください。');
       const email = values.email.trim();
@@ -111,6 +119,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
     if (busy) return;
     const problem = validateSupportConsultation(values);
     if (problem) { setError(problem); return; }
+    if (giftConsultation && !recipient) { setError('贈る相手の姓名とふりがなを入力してください。'); return; }
     if (answers.length > 2000) { setError('ご希望・ご質問を短くしてください。'); return; }
     if (preview) {
       setCompleted({ receiptNumber: 'SC-PREVIEW-0001', answers, customerEmailStatus: values.receiveCopy ? 'sent' : 'not_requested' });
@@ -139,7 +148,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
           familyInvitationId: null,
           familyPersonId: familySubject?.id || null,
           familyProjectId: familyProjectId || null,
-          giftRecipientName: purchaseSelection?.purchaseFor === 'gift' ? purchaseSelection?.recipientName || null : null,
+          giftRecipientName: giftConsultation ? recipientDisplay : null,
           contactName: values.name.trim(), contactEmail: values.email.trim(), contactPhone: values.phone.trim(),
           consultationText: answers, consentToContact: values.consent, receiveCopy: values.receiveCopy,
           website: values.website,
@@ -188,6 +197,11 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
     case 'contact':
       title = 'お名前とご連絡先';
       content = <>
+        {giftConsultation && <fieldset className="commerce-v2-subject-name-fields" disabled={busy}>
+          <legend>贈る相手のお名前（必須）</legend>
+          <PersonNameFields value={recipientName} onChange={setRecipientName}
+            showMaidenName={false} nameMaxLength={80} requireName requireKana />
+        </fieldset>}
         <div className="inline-consult-contact-fields">
           <input aria-label="お名前" placeholder="お名前" type="text" autoComplete="name" maxLength="200" value={values.name} onChange={event => change('name', event.target.value)} />
           <input aria-label="メールアドレス" placeholder="メールアドレス" type="email" autoComplete="email" maxLength="254" value={values.email} onChange={event => change('email', event.target.value)} />
@@ -210,7 +224,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
   }
 
   if (completed) return <section ref={frame} className="inline-consult-wizard inline-consult-complete" aria-live="polite">
-    <p className="inline-consult-kicker">聞き取り制作サポート｜事前相談</p>
+    <p className="inline-consult-kicker">おまかせプラン｜事前相談</p>
     <h4>ご相談を受け付けました。</h4>
     <p>内容を確認のうえ、ご希望の方法でご連絡いたします。</p>
     <p className="inline-consult-receipt">受付番号：<strong>{completed.receiptNumber}</strong></p>
@@ -226,7 +240,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
 
   return <form ref={frame} className="inline-consult-wizard" onSubmit={submit} noValidate>
     <label className="inline-consult-honeypot" aria-hidden="true">こちらは入力しないでください<input type="text" name="website" tabIndex="-1" autoComplete="off" value={values.website} onChange={event => change('website', event.target.value)} /></label>
-    <p className="inline-consult-kicker">聞き取り制作サポート｜事前相談</p>
+    <p className="inline-consult-kicker">おまかせプラン｜事前相談</p>
     <p className="inline-consult-intro">ご本人の状況や、ご家族のサポート体制などをお伺いします。約2〜3分。</p>
     <div className="inline-consult-progress" aria-label={`質問 ${index + 1} / ${steps.length}`}><span style={{ width: `${((index + 1) / steps.length) * 100}%` }} /></div>
     <p className="inline-consult-count">{index + 1} / {steps.length}</p>

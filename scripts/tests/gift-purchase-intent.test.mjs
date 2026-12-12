@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { normalizeGiftRecipientName } from '../../src/lib/giftRecipientName.js';
 import {
   saveCommercePurchaseIntent,
   readCommercePurchaseIntent,
@@ -46,4 +47,26 @@ test('an old self-purchase intent cannot become a gift claim', () => {
   assert.equal(restored.purchaseFor, 'self');
   assert.equal(restored.giftMode, 'recipient_led');
   assert.equal(restored.recipientName, '');
+});
+
+test('both gift modes can defer the recipient name until review', () => {
+  for (const giftMode of ['recipient_led', 'family_managed']) {
+    const storage = memoryStorage();
+    saveCommercePurchaseIntent(storage, {
+      edition: 'standard', productionMethod: 'self_or_family', purchaseFor: 'gift', giftMode,
+    });
+    const restored = readCommercePurchaseIntent(storage);
+    assert.equal(restored.purchaseFor, 'gift');
+    assert.equal(restored.giftMode, giftMode);
+    assert.equal(restored.recipientName, '');
+  }
+});
+
+test('gift review requires both name parts and valid readings', () => {
+  const gift = { family_name: '佐々木', given_name: '花子', family_name_kana: 'ササキ', given_name_kana: 'はなこ' };
+  for (const field of Object.keys(gift)) {
+    assert.equal(normalizeGiftRecipientName({ ...gift, [field]: '' }), null);
+  }
+  assert.equal(normalizeGiftRecipientName({ ...gift, given_name_kana: '花子' }), null);
+  assert.deepEqual(normalizeGiftRecipientName(gift), { ...gift, family_name_kana: 'ささき' });
 });
