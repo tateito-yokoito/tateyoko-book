@@ -32,9 +32,10 @@ export default function OmakasePlan({ headingId, price, showGiftGuarantee = fals
         <p>※ スタンダード・プレミアムのすべての機能をご利用いただけます。ご自身でアプリから語りや写真を追加・編集することもできます。</p>
       </section>
       <section>
-        <DetailHeading>ギフト購入なら、インタビュー後も安心</DetailHeading>
-        <p>ギフト購入では、初回インタビューの翌日中まで、BOOK代金の返金をお申し出いただけます。</p>
-        <p>※おまかせプランの料金は返金対象外です。詳しくは「<a href="/legal/refunds/" target="_blank" rel="noopener noreferrer">キャンセル・返金ポリシー</a>」をご覧ください。</p>
+        <DetailHeading>ギフト購入なら、インタビュー後も安心の返金保証</DetailHeading>
+        <p>人生インタビューを受けた後でも、ギフト返金保証期間内であれば、BOOK代金の返金が可能です。</p>
+        <p>おまかせプラン料の返金は、初回インタビューの前日までのお申し出が必要です。</p>
+        <p>※ 詳しくは「<a href="/legal/refunds/" target="_blank" rel="noopener noreferrer">キャンセル・返金ポリシー</a>」をご覧ください。</p>
       </section>
     </details>
     {children}
