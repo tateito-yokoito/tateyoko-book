@@ -69,10 +69,10 @@ export function consultationReceiptNumber(id, createdAt) {
   return `SC-${day}-${String(id || '').replaceAll('-', '').slice(0, 12).toUpperCase()}`;
 }
 
-export function formatSupportConsultation(values, source) {
+export function formatSupportConsultation(values, source, purpose = 'consultation') {
   const self = isSelfConsultation(values);
   const lines = [
-    '【おまかせプラン・事前相談】',
+    purpose === 'application' ? '【おまかせプランのお申し込み】' : '【おまかせプラン・事前相談】',
     `流入元：${getSupportSource(source)}`,
     `Q1 今回のご相談は、どなたの人生史についてですか？：${values.consultationFor}`,
     `Q2 ${self ? 'あなたの年代を教えてください。' : '人生史を制作する方の年代を教えてください。'}：${values.age}`,

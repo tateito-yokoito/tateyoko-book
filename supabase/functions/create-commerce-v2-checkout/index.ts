@@ -5,7 +5,7 @@ import {
   requireStripeEnvironment, stripeRequest,
 } from "../_shared/experience-commerce.ts";
 import prices from "../_shared/book-product-prices.json" with { type: "json" };
-import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+import { purchaseConditionsForVersion, purchaseConditionsR2 } from "../_shared/purchase-conditions.js";
 import { kickBookProduction } from "../_shared/book-production.ts";
 import { requireCommerceV2CheckoutEnabled } from "../_shared/commerce-v2-checkout-gate.ts";
 import {
@@ -45,8 +45,9 @@ serve(async (request) => {
   const origin = request.headers.get("Origin") || "";
   const versionedTest = testProject && origin === "https://tateyoko-book-purchase-contracts.vercel.app";
   const candidateTest = versionedTest || (testProject && origin === "https://tateyoko-book-purchase-rc.vercel.app");
-  const conditionsEnabled = versionedTest
-    || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
+  const configuredPurchaseConditions = purchaseConditionsForVersion(Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION"));
+  const purchaseConditions = configuredPurchaseConditions ?? purchaseConditionsR2;
+  const conditionsEnabled = versionedTest || Boolean(configuredPurchaseConditions);
   const appUrl = candidateTest ? origin : Deno.env.get("APP_URL") || "https://www.tateito-yokoito.jp/";
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   let body: Record<string, unknown>;

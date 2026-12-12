@@ -1,4 +1,6 @@
-import conditions from './purchase-conditions.json' with { type: 'json' };
+import purchaseConditionsR1 from './purchase-conditions.json' with { type: 'json' };
+import { purchaseConditionsR2 } from './purchase-conditions.js';
+import refundPolicy from '../../../legal/refund-policy-r2.json' with { type: 'json' };
 import prices from './book-product-prices.json' with { type: 'json' };
 
 export const individualPaymentDeadline = 'お申込日の翌営業日から3営業日以内にお支払いください。営業日は土日・祝日を除く平日です。';
@@ -6,7 +8,7 @@ export const individualPaymentDeadline = 'お申込日の翌営業日から3営�
 export const individualPurchaseAgreement =
   '申込み内容・提供条件・制作期間・返金条件・利用規約・プライバシーポリシーを確認し、国外提供を含む個人情報の取り扱いに同意します。';
 
-export function versionedPurchaseDocuments(documents, effectiveOn) {
+export function versionedPurchaseDocuments(documents, effectiveOn, conditions = purchaseConditionsR1) {
   const yen = value => value.toLocaleString('ja-JP') + '円';
   return documents.map(document => {
     const reference = conditions.documents.find(item => item.key === document.key);
@@ -30,6 +32,9 @@ export function versionedPurchaseDocuments(documents, effectiveOn) {
       sections['返品・キャンセル・返金'] = [conditions.self, conditions.gift, conditions.giftAmount,
         conditions.interview, conditions.support, conditions.statutory,
         '詳細は「キャンセル・返金ポリシー」をご確認ください。既存の契約には、ご契約時の条件が適用されます。'].join('\n\n');
+    }
+    if (document.key === 'refund' && conditions.version === purchaseConditionsR2.version) {
+      return { ...document, ...refundPolicy, version: reference.version, revisedDate: effectiveOn, effectiveDate: effectiveOn };
     }
     if (document.key === 'refund') {
       sections['ご自身のためのBOOK購入'] = conditions.self + '\n\n購入者と主人公が異なる場合でも、適用される条件はお申込み時の表示・契約条件で確認できます。法人名義の購入は個別に合意した条件が適用されます。';

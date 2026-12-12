@@ -5,7 +5,7 @@ import {requireFamilyRelease} from '../_shared/family-release.ts';
 import { requireStripeEnvironment, commerceMode, requireCheckoutEnabled, requireEventMode, finalizeExperienceCheckout } from "../_shared/experience-commerce.ts";
 import { assertLegacyCheckoutAllowedForProject } from "../_shared/commerce-v2.ts";
 
-import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+import { isVersionedPurchaseConditions } from "../_shared/purchase-conditions.js";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -229,7 +229,7 @@ serve(async request => {
       : body.orderType === "family_trial_package"
         ? "family_trial_package"
         : "self";
-    const versionedSales = Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version
+    const versionedSales = isVersionedPurchaseConditions(Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION"))
       || (supabaseUrl === "https://zpswxefgfabzvxdbtyvq.supabase.co"
         && request.headers.get("Origin") === "https://tateyoko-book-purchase-contracts.vercel.app");
     if (versionedSales && orderType === "gift") {

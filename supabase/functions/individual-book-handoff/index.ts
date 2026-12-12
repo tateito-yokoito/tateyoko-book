@@ -3,8 +3,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import documents from "../../../legal/documents.json" with { type: "json" };
 
 import { commerceMode, requireCheckoutEnabled } from "../_shared/experience-commerce.ts";
-import purchaseConditions from "../_shared/purchase-conditions.json" with { type: "json" };
+import { purchaseConditionsForVersion, purchaseConditionsR2, isVersionedPurchaseConditions } from "../_shared/purchase-conditions.js";
 import { individualPurchaseAgreement, versionedPurchaseDocuments } from "../_shared/versioned-purchase-documents.js";
+
+const configuredPurchaseConditions = purchaseConditionsForVersion(Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION"));
+const purchaseConditions = configuredPurchaseConditions ?? purchaseConditionsR2;
 
 const testProject = "https://zpswxefgfabzvxdbtyvq.supabase.co";
 const testApp = "https://tateyoko-book-test.vercel.app";
@@ -41,7 +44,7 @@ Deno.serve(async (request) => {
         requireCheckoutEnabled();
         if (Deno.env.get("HP_GUEST_CHECKOUT_ENABLED") !== "true"
           || Deno.env.get("INDIVIDUAL_APPLICATION_ACCEPTING") !== "true"
-          || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") !== purchaseConditions.version)
+          || !configuredPurchaseConditions)
           throw new Error("Guest checkout disabled");
       } catch {
         return reply({ error: "新しいお申し込みの受付を停止しています。" }, 503);
@@ -56,8 +59,8 @@ Deno.serve(async (request) => {
     const remoteAddress = request.headers.get("cf-connecting-ip") || "unknown";
     const fingerprint = hex(new Uint8Array(await crypto.subtle.sign("HMAC", hashKey, encoder.encode(remoteAddress))));
     const versioned = live || body.versionedConditionsTest === true
-      || Deno.env.get("BOOK_PURCHASE_CONDITIONS_VERSION") === purchaseConditions.version;
-    const shownDocuments = versioned ? versionedPurchaseDocuments(documents) : documents;
+      || Boolean(configuredPurchaseConditions);
+    const shownDocuments = versioned ? versionedPurchaseDocuments(documents, Deno.env.get("INDIVIDUAL_APPLICATION_EFFECTIVE_ON"), purchaseConditions) : documents;
     const notice = shownDocuments.find(document => document.key === "privacy")?.applicationDataNotice;
     const { error } = await client.rpc(versioned ? "issue_hp_book_offer" : "issue_test_hp_book_offer", {
       input_offer_hash: tokenHash,
@@ -93,11 +96,11 @@ Deno.serve(async (request) => {
       return reply({ error: "入金確認後に制作へ進めます。" }, 409);
 
     const hpCheckout = receipt.offer?.source === (live ? "hp_guest_checkout" : "hp_guest_checkout_test");
-    const newConditions = receipt.paymentTerms?.purchaseConditions?.version === purchaseConditions.version;
-    if (live && (!newConditions || (!hpCheckout && receipt.paymentKey !== "bank"))) {
+    const versionedConditions = isVersionedPurchaseConditions(receipt.paymentTerms?.purchaseConditions?.version);
+    if (live && (!versionedConditions || (!hpCheckout && receipt.paymentKey !== "bank"))) {
       return reply({ error: "この申込みの制作方法は運営にご確認ください。" }, 409);
     }
-    const versionedHp = hpCheckout && newConditions;
+    const versionedHp = hpCheckout && versionedConditions;
     const { data, error } = await client.rpc(
       hpCheckout ? (versionedHp ? "connect_hp_book" : "connect_test_hp_book")
         : "connect_individual_interview_book", {

@@ -9,6 +9,7 @@ import "./hp-nov8-hero-preview.css";
 import "./hp-nenrin-focused-release.css";
 import StoryIntro from './landing/StoryIntro.jsx';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
+import OmakasePlan, { omakaseConsultationLabel } from './OmakasePlan.jsx';
 import { startHpAnalytics } from './lib/hpAnalytics.js';
 import { publicPurchaseHref, publicPurchaseLabel, publicPurchaseNote } from './lib/publicPurchaseCta.js';
 import FamilyPowerHero from './landing/FamilyPowerHero.jsx';
@@ -33,7 +34,7 @@ const QUESTIONS = [
 ];
 const FAQS = [
   ["スマートフォンが苦手でも使えますか？", "問いを読み、録音ボタンを押して話すところから始められます。写真や文章の整理、本に仕上げる作業は、信頼する方に手伝ってもらうこともできます。"],
-  ["親の物語を、子どものスマホだけで作れますか？", "ギフトでは、ご本人が制作する方法と、ご家族が制作を管理する方法を選べます。おまかせプランも事前相談後に追加できます。"],
+  ["親の物語を、子どものスマホだけで作れますか？", "ギフトでは、ご本人が制作する方法と、ご家族が制作を管理する方法を選べます。おまかせプランは制作を始めてからでも追加できます。"],
   ["離れていても手伝えますか？", "信頼する方をサポーターとして招き、離れた場所から制作を手伝ってもらう仕組みです。利用できる範囲と手順は、ご案内時に確認できます。"],
   ["無料体験後に自動課金されますか？", "自動課金はありません。無料の3問にカード登録は不要です。続けたいと思ったときに、ご自身で購入を選べます。"],
   ["どのくらいで完成しますか？", "語る量やペースによって異なります。一度にすべてを話す必要はありません。製本・発送の時期は、内容が確定してからご案内します。"],
@@ -43,7 +44,7 @@ const FAQS = [
 ];
 const supportPrice = prices.interviewSupport.toLocaleString('ja-JP') + '円';
 const MORE_FAQS = [
-  ["料金には何が含まれますか？", `スタンダード35,000円、プレミアム65,000円（いずれも税込）。どちらもブック1冊とWebブックを含み、違いは紙のブックの装丁です。おまかせプランは事前相談後に${supportPrice}（税込）で追加できます。`],
+  ["料金には何が含まれますか？", `スタンダード35,000円、プレミアム65,000円（いずれも税込）。どちらもブック1冊とWebブックを含み、違いは紙のブックの装丁です。おまかせプランは${supportPrice}（税込）で、制作の途中からでも追加できます。`],
   ["スタンダードとプレミアムの違いは何ですか？", "違いは紙のブックの装丁です。スタンダードはソフトカバー、プレミアムは布貼り上製本・箔押しです。問い、制作体験、Webブックは共通です。"],
   ["ギフトの返金保証はありますか？", import.meta.env.VITE_VERSIONED_BOOK_SALES === 'true' ? purchaseConditions.gift : "新規ギフトには決済日から45日以内、かつ本編開始前までの返金保証があります。詳しい条件は購入画面でご確認ください。"],
   ["本から声を聴けますか？", "たて糸♾️よこ糸ブックのQRから、たて糸♾️よこ糸Webブックへ進み、声を聴けます。紙の作品を読む時間と、声に触れる時間のどちらも楽しめます。"]
@@ -332,30 +333,19 @@ export default function LandingPage({ reviewOnly = false }) {
 
       {nov8Preview && <section id="works" aria-label="商品と価格の全体プレビュー"><div id="price"><iframe title="たて糸♾️よこ糸｜年輪の商品・価格とおまかせプラン" src="/product-section-nov8-after.html?embedded=1" allow="autoplay; fullscreen" allowFullScreen style={{display:'block',width:'100%',height:2600,border:0}} onLoad={event => { const frame=event.currentTarget; const body=frame.contentDocument?.body; if (!body) return; const resize=()=>{frame.style.height=`${Math.ceil(body.scrollHeight)}px`}; resize(); new ResizeObserver(resize).observe(body); for (const [selector, target] of [[".action-trial",TRIAL],[".action-purchase",PURCHASE],[".action-gift-purchase",GIFT_PURCHASE]]) { const link=body.querySelector(selector); if(link){link.dataset.releaseHref=target;link.href=reviewOnly?"#hp-review-notice":target;} }
         {
-          const cta = body.querySelector('.consultation-cta');
-          const free = body.querySelector('.consultation-free');
-          if (cta && free) {
+          const mount = body.querySelector('#hp-omakase-plan');
+          if (mount) {
             const style = body.ownerDocument.createElement('link');
             style.rel = 'stylesheet';
             style.href = '/support-consultation-inline.css';
             body.ownerDocument.head.append(style);
-            const mount = body.ownerDocument.createElement('div');
-            mount.id = 'inline-consultation';
-            mount.hidden = true;
-            free.after(mount);
-            createRoot(mount).render(<SupportConsultationInline reviewOnly={reviewOnly} />);
-            cta.href = '#inline-consultation';
-            cta.textContent = '事前相談フォームを開く';
-            cta.setAttribute('role', 'button');
-            cta.setAttribute('aria-controls', mount.id);
-            cta.setAttribute('aria-expanded', 'false');
-            cta.addEventListener('click', click => {
-              click.preventDefault();
-              mount.hidden = !mount.hidden;
-              cta.textContent = mount.hidden ? '事前相談フォームを開く' : '事前相談フォームを閉じる';
-              cta.setAttribute('aria-expanded', String(!mount.hidden));
-              resize();
-            });
+            createRoot(mount).render(<OmakasePlan price={prices.interviewSupport}>
+              <details>
+                <summary className="omakase-consult-link">{omakaseConsultationLabel} <span aria-hidden="true">›</span></summary>
+                <div className="omakase-consult-panel"><SupportConsultationInline
+                  reviewOnly={reviewOnly || import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'} /></div>
+              </details>
+            </OmakasePlan>);
           }
         }
       }} /></div></section>}
