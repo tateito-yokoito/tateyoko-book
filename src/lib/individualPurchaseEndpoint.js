@@ -4,6 +4,12 @@ export function isGuestBookOffer(offer) {
   return ['hp_guest_checkout', 'hp_guest_checkout_test'].includes(offer?.source);
 }
 
+export function isGuestBookSelection(selection) {
+  return selection.purchaseFor === 'self' && selection.productionMethod === 'self_or_family'
+    && selection.standardExtraCount === 0 && selection.premiumExtraCount === 0
+    && !selection.discountCode.trim();
+}
+
 export function isIndividualInterviewQuote(offer) {
   const items = offer?.items ?? [];
   return items.some(item => item.label === 'プレミアムBOOK（1冊）' && item.amount === 65000)

@@ -170,7 +170,7 @@ function RootScreen() {
     projectId={interviewProject} sessionId={params.get('session_id')}/>;
   if (GuestBookCheckoutEntry && ((hpCheckoutTestEnabled && params.get('hp_checkout_test') === '1')
     || (hpCheckoutLiveEnabled && params.get('hp_checkout') === '1'))) {
-    return <React.Suspense fallback={<p>画面を準備しています…</p>}><GuestBookCheckoutEntry /></React.Suspense>;
+    return <React.Suspense fallback={<p>画面を準備しています…</p>}><GuestBookCheckoutEntry client={adminSupabaseClient} /></React.Suspense>;
   }
   if (IndividualApplication && params.has('individual_application')) {
     return <React.Suspense fallback={<p>画面を準備しています…</p>}><IndividualApplication transactional /></React.Suspense>;

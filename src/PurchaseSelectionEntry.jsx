@@ -2,20 +2,28 @@ import React from 'react';
 import CommerceV2Purchase from './CommerceV2Purchase.jsx';
 import { saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { createPurchaseHandoff } from './lib/commercePurchaseHandoff.js';
+import { isGuestBookSelection } from './lib/individualPurchaseEndpoint.js';
 
-// Every new purchase enters the same selection and authenticated review flow.
+// Reuse the product selection for both the HP and family purchase entries.
 export default function PurchaseSelectionEntry({ client, projectId, projectAccessStatus = null, initialOrderType = 'self',
-  initialSelection = null, familyInvitation = null, onTryFree, onBack }) {
+  initialSelection = null, familyInvitation = null, onTryFree, onBack, startGuestBookCheckout }) {
+  const canStartGuestBookCheckout = startGuestBookCheckout ? isGuestBookSelection : undefined;
   return <CommerceV2Purchase phase="selection" client={client} projectId={projectId}
     onSelectionBack={onBack}
     projectAccessStatus={projectAccessStatus}
     initialOrderType={initialOrderType} initialSelection={initialSelection}
     familyInvitation={familyInvitation} onTryFree={onTryFree}
+    canProceedWithoutLogin={canStartGuestBookCheckout}
     onProceed={async selection => {
+      if (canStartGuestBookCheckout?.(selection)) return startGuestBookCheckout(selection);
       const url = new URL(window.location.href);
       const handoffToken = await createPurchaseHandoff(client, selection,
         url.searchParams.get('guest_trial_claim') === '1', window.localStorage, url.searchParams.get('trial_person'));
       url.searchParams.delete('trial_person');
+      if (startGuestBookCheckout) {
+        url.searchParams.delete('hp_checkout');
+        url.searchParams.delete('hp_checkout_test');
+      }
       saveCommercePurchaseIntent(window.localStorage, selection);
       url.searchParams.set('app', '1');
       url.searchParams.set('entry', 'purchase');
