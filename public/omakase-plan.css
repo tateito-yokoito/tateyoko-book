@@ -1,0 +1,48 @@
+.omakase-plan {
+  box-sizing: border-box;
+  padding: 1.125rem;
+  border: 1px solid #cdd6ca;
+  border-radius: .75rem;
+  background: #f4f6ef;
+  color: #203a34;
+  font: 400 .9375rem/1.7 var(--book-ui-font, "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif);
+}
+.omakase-plan h2, .omakase-plan h3 {
+  margin: 0 0 .65rem;
+  color: inherit;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.omakase-plan > p, .omakase-details > p { margin: .45rem 0 0; }
+.omakase-later { font-weight: 600; }
+.omakase-plan > .omakase-price { margin-top: .7rem; }
+.omakase-price strong { font-size: 1.375rem; }
+.omakase-price small { font-size: .8rem; }
+.omakase-details { margin-top: .65rem; border-top: 1px solid #d9ded4; }
+.omakase-details summary { padding: .5rem 0; cursor: pointer; font-weight: 600; }
+.omakase-flow-heading { display: block; margin-top: .25rem; }
+.omakase-details ol { margin: .35rem 0 .7rem; padding-inline-start: 1.5rem; list-style: decimal outside; }
+.omakase-details > p { font-size: .875rem; }
+.omakase-consult-link {
+  display: inline-block;
+  margin-top: .65rem;
+  padding: .2rem 0;
+  border: 0;
+  background: transparent;
+  color: #315a49;
+  font: inherit;
+  font-size: .875rem;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+summary.omakase-consult-link::-webkit-details-marker { display: none; }
+.omakase-consult-panel { margin-top: .5rem; }
+#hp-omakase-plan { width: min(900px,100%); margin: 1rem auto 0; }
+@media (max-width: 480px) {
+  .omakase-plan { padding: .875rem; font-size: .875rem; }
+  .omakase-plan h2, .omakase-plan h3 { font-size: 1.125rem; }
+}

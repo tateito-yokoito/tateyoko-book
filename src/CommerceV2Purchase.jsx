@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { checkoutErrorMessage } from './lib/checkoutErrorMessage.js';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
+import OmakasePlan, { omakaseConsultationLabel } from './OmakasePlan.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import { giftRecipientNameFromDisplay, normalizeGiftRecipientName } from './lib/giftRecipientName.js';
 import { dictionaryNameReading, kanaFieldForName, knownFamilyReading, normalizeKanaReading } from './lib/nameReading.js';
@@ -46,7 +47,8 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const [busy, setBusy] = useState(false);
   const [approvedConsultation, setApprovedConsultation] = useState(null);
   const [consultationLoading, setConsultationLoading] = useState(Boolean(linkedConsultationId));
-  const [consultationOpen, setConsultationOpen] = useState(false);
+  const [intakeMode, setIntakeMode] = useState(null);
+  const intakePanel = useRef(null);
   const [subjectName, setSubjectName] = useState({});
   const [suggestedReadings, setSuggestedReadings] = useState([]);
   const [subjectPersonId, setSubjectPersonId] = useState(null);
@@ -60,6 +62,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const orderType = approvedConsultation?.orderType || purchaseFor;
   const requiresSubjectName = isReview && !isPreview && orderType === 'self'
     && (!familySubject || familySubject.isSelf === true);
+  const needsOmakaseApplication = method === 'interview_staff' && !approvedConsultation && !isPreview;
   const requiresGiftRecipient = isReview && !isPreview && orderType === 'gift';
   const recipient = normalizeGiftRecipientName(giftRecipientName);
   const recipientDisplayName = recipient ? [recipient.family_name, recipient.given_name].join(' ') : '';
@@ -165,13 +168,17 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   }, [client, isSelection]);
 
   useEffect(() => {
-    if (!isSelection || !consultationOpen) return;
+    if (!isSelection || !intakeMode) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = '/support-consultation-inline.css';
     document.head.appendChild(link);
     return () => link.remove();
-  }, [isSelection, consultationOpen]);
+  }, [isSelection, intakeMode]);
+
+  useEffect(() => {
+    if (intakeMode === 'application') intakePanel.current?.focus();
+  }, [intakeMode]);
 
   useEffect(() => {
     if (!isSelection) return;
@@ -400,18 +407,29 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
 
         <product-comparison-media class="mt-3" />
 
-        <div className="mt-9 rounded-xl border border-[#cdd6ca] bg-[#f4f6ef] p-5">
-          <h2 className="text-xl font-semibold">{supportStep} おまかせプラン</h2>
-          <p className="mt-3 text-sm leading-7">スタッフが電話やLINE通話でお話を伺い、原稿づくりからBOOKへの反映までお手伝いします。<br />対面をご希望の場合は、事前相談フォームでお知らせください。</p>
-          <p className="mt-3 text-2xl font-bold">＋{yen(catalogPrices?.interview)} <small className="text-xs font-normal">税込</small></p>
-          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)} onChange={event => { setMethod(event.target.checked ? 'interview_staff' : 'self_or_family'); requestKey.current = newRequestKey(); }} />おまかせプランを選ぶ</label>
-          <p className="mt-3 text-sm leading-7">お気軽にご相談ください。決済は前後しても構いません。</p>
-          {isPreview ? <p className="mt-3 text-sm">まずは家族で始め、必要なら制作途中から相談できます。追加購入は今回の画面プレビュー対象外です。</p> : <>
-            <button type="button" aria-expanded={consultationOpen} aria-controls="purchase-consultation-form" className={`mt-3 w-full border border-[#315a49] bg-white px-4 py-3 font-semibold ${consultationOpen ? 'rounded-t-lg border-b-0' : 'rounded-lg'}`} onClick={() => setConsultationOpen(open => !open)}>{consultationOpen ? '事前相談フォームを閉じる' : '事前相談フォームを開く'}</button>
-            {consultationOpen && <div id="purchase-consultation-form" className="rounded-b-lg border border-t-0 border-[#315a49] bg-white"><SupportConsultationInline
-              purchaseSelection={selection} familySubject={familySubject}
-              familyProjectId={projectId} client={client}/></div>}
-          </>}
+        <div className="mt-9">
+          <OmakasePlan step={supportStep} price={catalogPrices?.interview}>
+            <label className="mt-3 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)}
+                onChange={event => {
+                  setMethod(event.target.checked ? 'interview_staff' : 'self_or_family');
+                  if (!event.target.checked && intakeMode === 'application') setIntakeMode(null);
+                  requestKey.current = newRequestKey();
+                }} />おまかせプランを選ぶ
+            </label>
+            {!isPreview && <>
+              <button type="button" className="omakase-consult-link" aria-expanded={intakeMode === 'consultation'}
+                aria-controls="purchase-consultation-form"
+                onClick={() => setIntakeMode(mode => mode === 'consultation' ? null : 'consultation')}>
+                {intakeMode === 'consultation' ? '相談フォームを閉じる' : <>{omakaseConsultationLabel} <span aria-hidden="true">›</span></>}
+              </button>
+              {intakeMode && <div id="purchase-consultation-form" ref={intakePanel} tabIndex={-1} className="omakase-consult-panel">
+                <SupportConsultationInline key={intakeMode} purpose={intakeMode}
+                  reviewOnly={import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && !familySubject}
+                  purchaseSelection={selection} familySubject={familySubject} familyProjectId={projectId} client={client} />
+              </div>}
+            </>}
+          </OmakasePlan>
         </div>
 
         <label className="mt-8 block text-sm font-semibold">割引コード（お持ちの方）<input id="discount-code" autoFocus={window.location.hash === '#discount-code'} className="mt-2 w-full rounded-lg border border-[#bfc9bd] bg-white p-3 text-base" value={discountCode} onChange={event => { setDiscountCode(event.target.value); requestKey.current = newRequestKey(); }} /></label>
@@ -421,14 +439,18 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           <p className="mt-2 flex justify-between gap-3 border-t border-[#c4d1c5] pt-4 text-lg font-bold"><span>お支払い合計</span><span>{quote ? `${Number(quote.amount_total).toLocaleString('ja-JP')}円` : error ? '確認できませんでした' : '確認中'}</span></p>
           <p className="mt-2 text-xs leading-6 text-[#65756b]">税込。正式な価格・割引は認証後に再確認します。</p>
         </div>
-        {method === 'interview_staff' && <p role="note" className="mt-4 text-sm font-semibold leading-7 text-[#a34b35]">おまかせプランにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
-        {method === 'interview_staff' && !approvedConsultation && !isPreview && <p className="mt-2 text-sm leading-6 text-[#65756b]">おまかせプラン付きの購入は、事前相談で内容を確認した後に進めます。BOOKだけ先に購入し、制作途中にサポートを相談することもできます。</p>}
-        <button type="button" className="mt-5 w-full rounded-full bg-[#244c3c] px-5 py-4 text-lg font-bold text-white disabled:opacity-50" disabled={busy || !quote || !catalogPrices || (method === 'interview_staff' && !approvedConsultation && !isPreview)} onClick={async () => {
+        {needsOmakaseApplication && <p className="mt-3 text-sm leading-6 text-[#53645b]">お申し込み後、スタッフからご連絡します。お支払いは内容の確認後です。</p>}
+        <button type="button" className="mt-5 w-full rounded-full bg-[#244c3c] px-5 py-4 text-lg font-bold text-white disabled:opacity-50" disabled={busy || !quote || !catalogPrices} onClick={async () => {
+          if (needsOmakaseApplication) {
+            if (intakeMode === 'application') intakePanel.current?.focus();
+            else setIntakeMode('application');
+            return;
+          }
           setBusy(true); setError('');
           try { await onProceed?.({ ...selection, quotedAmountTotal: quote?.amount_total, quotedDiscountAmount: quote?.discount_amount }); }
           catch (cause) { setError(cause?.message || '購入内容を保存できませんでした。もう一度お試しください。'); setBusy(false); }
-        }}>購入手続きへ進む</button>
-        {!isPreview && <p className="mt-3 text-center text-sm text-[#65756b]">{canProceedWithoutLogin?.(selection)
+        }}>{needsOmakaseApplication ? 'おまかせプランのお申し込みへ進む' : '購入手続きへ進む'}</button>
+        {!isPreview && !needsOmakaseApplication && <p className="mt-3 text-center text-sm text-[#65756b]">{canProceedWithoutLogin?.(selection)
           ? 'お支払い後に、LINEまたはメールで家族アプリにBOOKを引き継げます。'
           : orderType === 'gift' ? 'ログイン後に、贈る相手のお名前を入力します。'
           : '購入手続きには登録またはログインが必要です。'}</p>}
@@ -495,7 +517,6 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         && Number(quote.amount_total) !== initialSelection.quotedAmountTotal &&
         <p role="status" className="mt-5 rounded-xl border border-amber-200/50 p-4 text-sm leading-6 text-amber-100">認証後の割引条件または商品価格が変わりました。選択時のお支払い合計は{initialSelection.quotedAmountTotal.toLocaleString('ja-JP')}円、現在は{Number(quote.amount_total).toLocaleString('ja-JP')}円です。新しい金額を確認してからお進みください。</p>}
       {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
-      {method === 'interview_staff' && <p role="note" className="mt-5 text-sm font-semibold leading-7 text-rose-200">おまかせプランにお申し込みの方は、必ず事前相談フォームにもご入力ください。</p>}
       {!isPreview && purchaseConditions && <fieldset className="mt-6 space-y-3 rounded-xl border border-white/20 p-4 text-sm leading-7">
         <legend className="px-2">制作期間とキャンセル・返金</legend>
         <p>{purchaseConditions.production}</p>

@@ -42,9 +42,10 @@ function OptionList({ name, options, value, onSelect, multiple = false, compact 
   )}</div>;
 }
 
-export default function SupportConsultationInline({ reviewOnly = false, purchaseSelection = null,
+export default function SupportConsultationInline({ reviewOnly = false, purchaseSelection = null, purpose = 'consultation',
   familySubject = null, familyProjectId = null, client = null }) {
   const [values, setValues] = useState(initialValues);
+  const isApplication = purpose === 'application';
   const [recipientName, setRecipientName] = useState(() => giftRecipientNameFromDisplay(purchaseSelection?.recipientName));
   const giftConsultation = purchaseSelection?.purchaseFor === 'gift';
   const recipient = normalizeGiftRecipientName(recipientName);
@@ -74,7 +75,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
   const index = Math.min(stepIndex, steps.length - 1);
   const step = steps[index];
   const self = isSelfConsultation(values);
-  const answers = formatSupportConsultation(values, 'hp-product') + (giftConsultation && recipient
+  const answers = formatSupportConsultation(values, 'hp-product', purpose) + (giftConsultation && recipient
     ? `\n贈る相手のお名前：${recipientDisplay}（${recipient.family_name_kana} ${recipient.given_name_kana}）` : '');
 
   function change(field, value) {
@@ -215,7 +216,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
       content = <textarea aria-label="その他、ご希望やご質問" rows="4" maxLength="500" value={values.message} onChange={event => change('message', event.target.value)} />; break;
     default:
       title = '送信前の確認';
-      content = <><p className="inline-consult-hint">ご入力いただいた内容は、相談へのご連絡と制作方法のご案内のために利用します。送信時点では購入・決済は発生しません。</p>
+      content = <><p className="inline-consult-hint">ご入力いただいた内容は、{isApplication ? 'お申し込み' : 'ご相談'}へのご連絡と制作方法のご案内のために利用します。送信時点では購入・決済は発生しません。</p>
         <label className="inline-consult-check"><input type="checkbox" checked={values.consent} onChange={event => change('consent', event.target.checked)} />個人情報の利用目的を確認し、連絡を受けることに同意します。</label>
         <label className="inline-consult-check"><input type="checkbox" checked={values.receiveCopy} onChange={event => change('receiveCopy', event.target.checked)} />送信内容の控えをメールで受け取る</label>
         {values.receiveCopy && !values.email.trim() && <label className="inline-consult-field">控えの送付先メールアドレス<input type="email" autoComplete="email" maxLength="254" value={values.email} onChange={event => change('email', event.target.value)} /></label>}
@@ -224,8 +225,8 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
   }
 
   if (completed) return <section ref={frame} className="inline-consult-wizard inline-consult-complete" aria-live="polite">
-    <p className="inline-consult-kicker">おまかせプラン｜事前相談</p>
-    <h4>ご相談を受け付けました。</h4>
+    <p className="inline-consult-kicker">おまかせプラン｜{isApplication ? 'お申し込み' : '事前相談'}</p>
+    <h4>{isApplication ? 'お申し込み' : 'ご相談'}を受け付けました。</h4>
     <p>内容を確認のうえ、ご希望の方法でご連絡いたします。</p>
     <p className="inline-consult-receipt">受付番号：<strong>{completed.receiptNumber}</strong></p>
     {preview && <p className="inline-consult-hint">これはプレビューです。受付保存・メール送信は行っていません。</p>}
@@ -240,7 +241,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
 
   return <form ref={frame} className="inline-consult-wizard" onSubmit={submit} noValidate>
     <label className="inline-consult-honeypot" aria-hidden="true">こちらは入力しないでください<input type="text" name="website" tabIndex="-1" autoComplete="off" value={values.website} onChange={event => change('website', event.target.value)} /></label>
-    <p className="inline-consult-kicker">おまかせプラン｜事前相談</p>
+    <p className="inline-consult-kicker">おまかせプラン｜{isApplication ? 'お申し込み' : '事前相談'}</p>
     <p className="inline-consult-intro">ご本人の状況や、ご家族のサポート体制などをお伺いします。約2〜3分。</p>
     <div className="inline-consult-progress" aria-label={`質問 ${index + 1} / ${steps.length}`}><span style={{ width: `${((index + 1) / steps.length) * 100}%` }} /></div>
     <p className="inline-consult-count">{index + 1} / {steps.length}</p>
@@ -251,7 +252,7 @@ export default function SupportConsultationInline({ reviewOnly = false, purchase
     {error && <p className="inline-consult-error" role="alert">{error}</p>}
     <div className="inline-consult-actions">
       {index > 0 && <button type="button" className="inline-consult-secondary" onClick={() => { setStepIndex(index - 1); setError(''); }}>戻る</button>}
-      {step === 'consent' ? <button type="submit" className="inline-consult-primary" disabled={busy || (!preview && !canSubmit)}>{busy ? '送信しています…' : '事前相談を送信する'}</button>
+      {step === 'consent' ? <button type="submit" className="inline-consult-primary" disabled={busy || (!preview && !canSubmit)}>{busy ? '送信しています…' : isApplication ? '申し込みを送信する' : '事前相談を送信する'}</button>
         : !['consultationFor', 'age', 'smartphone', 'call', 'family', 'relation'].includes(step)
           && <button type="button" className="inline-consult-primary" onClick={event => { event.preventDefault(); next(); }}>次へ →</button>}
     </div>
