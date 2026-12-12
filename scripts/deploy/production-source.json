@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-12",
-  "vercelDeploymentId": "dpl_6i1XeayTGGdpkjhiRAFr5AFPxsjV",
-  "previousVercelDeploymentId": "dpl_72z6aGgDbQoo4XENZzgugzHLfDa3",
-  "sourceBranch": "codex/family-profile-render-hotfix",
-  "sourceCommit": "d370e608e9344adfcf7d61dc57b36f26d0c0f77f",
-  "mainJsAsset": "assets/app-BU1y2ywE.js",
-  "mainJsSha256": "802f427e26fa05de1cea0ac5745018ef5c3b7d8c581d3a8f5136b25115f1d6db",
-  "entryJsAsset": "assets/app-BU1y2ywE.js",
-  "entryJsSha256": "802f427e26fa05de1cea0ac5745018ef5c3b7d8c581d3a8f5136b25115f1d6db",
-  "familyJsAsset": "assets/FamilyPlaceApp-CZPeF6qz.js",
-  "familyJsSha256": "a94572b93cc0c5214f101f7e29c36eba22a649a4702661a32619019774e1d8fb",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-PKw9MdHC.js",
-  "bookProductionJsSha256": "e44660bda22adde905fce1fefd5cf061725418ab42a47613fdd93590acbdfec6",
+  "vercelDeploymentId": "dpl_7h87eCmaCBzUBreAU8bFmCW9Zm5F",
+  "previousVercelDeploymentId": "dpl_6i1XeayTGGdpkjhiRAFr5AFPxsjV",
+  "sourceBranch": "codex/family-profile-photo-save-fix",
+  "sourceCommit": "f2ec1180368950b79adca2f6def665b6cd28136b",
+  "mainJsAsset": "assets/app-bgy4j20m.js",
+  "mainJsSha256": "fd4b05c822036be0a65ccb2c417fb80fac4e7657b50d62bdcc868c97fbcef75e",
+  "entryJsAsset": "assets/app-bgy4j20m.js",
+  "entryJsSha256": "fd4b05c822036be0a65ccb2c417fb80fac4e7657b50d62bdcc868c97fbcef75e",
+  "familyJsAsset": "assets/FamilyPlaceApp-B1tIdJ-6.js",
+  "familyJsSha256": "9db4c4a69ee99fe807bb55153805da073b0c166222b4794947257147e1ec492b",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-C1SlmbQ0.js",
+  "bookProductionJsSha256": "cbd3b30898cc21dd0d6153b9c02b943209d398b0b5fe3bd00b5c09ca932b3c17",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "5e40cd928a0cbc7ea0b2a5b50992e640db39d8225ad2c148d50fb2dc5ff550e1",
+  "htmlSha256": "76f1bffe39ceeddcc9d19c23a8c25ce43d363763dee7c0549299347df106b143",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-BqkmOGpn.js",
-  "adminJsSha256": "2d9ad45d736c419069ca61e061f4e46a1c5d9309903f1f62255a9f3fdc5a8d08",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-BwqBnVDm.js",
-  "guestCheckoutJsSha256": "9bff6fa9d9127ddccc595a5272b5937a2b67af539de810c56f7d8be52ebcd4e1",
+  "adminJsAsset": "assets/AdminReview-BkojqoSk.js",
+  "adminJsSha256": "afa94f79bd74f67d578fd724ad31a437740efbb601c1fe80c921b3ac3e29a228",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-C7y9Pgva.js",
+  "guestCheckoutJsSha256": "7bf260caea120e03ddec14ad38e49d701535b964eb2b5878ab61c73fbad8b126",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -304,5 +304,20 @@
       "existing purchase deployment and public legal pages"
     ],
     "databaseEdgeOrStripeChanges": false
-  }
+  },
+  "familyProfilePhotoSaveFix": {
+    "testDeploymentId": "dpl_7KE22JKFxU66TxhMEnuUe9LyME9w",
+    "candidate": "https://tateyoko-book-fehuwammr-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/98",
+    "verified": [
+      "saved portrait draft decodes with original MIME and bytes without a data URL fetch",
+      "authenticated TEST: reopened a saved draft, committed portrait, verified storage download and private record",
+      "family profile CSS uses full-size thumbnails",
+      "app, login and demo routes",
+      "existing purchase deployment and public legal pages"
+    ],
+    "databaseEdgeOrStripeChanges": false
+  },
+  "familyCssAsset": "assets/FamilyPlaceApp-hGo0mgN4.css",
+  "familyCssSha256": "c3b8f7a9e7c889537465355c182dda4296f6bc8e251b125dd2db4be5b5debc60"
 }
