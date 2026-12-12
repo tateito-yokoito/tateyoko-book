@@ -9,6 +9,7 @@
 .inline-consult-progress span{display:block;height:100%;background:#28473e;transition:width .2s ease}
 .inline-consult-count{margin:8px 0 13px!important;color:#627069;font:12px/1.5 'Noto Sans JP',sans-serif!important;text-align:right}
 .inline-consult-question h4,.inline-consult-complete h4{margin:0 0 17px;color:#182a35;font:500 20px/1.5 'Noto Serif JP',serif}
+#purchase-consultation-form :is(.inline-consult-question,.inline-consult-complete) h4{font-family:inherit}
 .inline-consult-options{display:grid;gap:8px}
 .inline-consult-options-compact{grid-template-columns:repeat(2,minmax(0,1fr))}
 .inline-consult-options-compact .inline-consult-option{align-items:center;min-height:44px;padding:8px 10px}
