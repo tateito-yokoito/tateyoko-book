@@ -130,7 +130,7 @@ export async function updateFamilyPlacePerson(client, personId, fields,
 
 export async function familyPlaceRelations(client, familyId) {
   const { data, error } = await client.from('family_person_relations')
-    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason,created_at')
+    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason,parentage_kind,created_at')
     .eq('family_id', familyId).order('created_at');
   if (error) throw error;
   return data || [];
@@ -157,7 +157,7 @@ export async function saveFamilyRelationDecision(client, familyId, suggestion, s
   if (error || !data) throw error || new Error('関係の確認を保存できませんでした');
 }
 
-export async function saveFamilyPlaceRelation(client, familyId, anchorId, otherId, role, existingId = null, spouseEndReason = null) {
+export async function saveFamilyPlaceRelation(client, familyId, anchorId, otherId, role, existingId = null, spouseEndReason = null, parentage = null) {
   if (!anchorId || !otherId || anchorId === otherId) throw new Error('異なる人物を選んでください');
   let personA = anchorId; let personB = otherId;
   let relationType = 'parent_child';
@@ -169,13 +169,21 @@ export async function saveFamilyPlaceRelation(client, familyId, anchorId, otherI
   } else if (role !== 'child') throw new Error('関係を選んでください');
   const payload = { family_id: familyId, person_a_id: personA,
     person_b_id: personB, relation_type: relationType,
-    spouse_end_reason: relationType === 'spouse' ? spouseEndReason : null };
+    spouse_end_reason: relationType === 'spouse' ? spouseEndReason : null,
+    ...(relationType === 'spouse' || parentage != null ? { parentage_kind:relationType === 'spouse' ? null : parentage } : {}) };
   const query = existingId
     ? client.from('family_person_relations').update(payload).eq('id', existingId)
     : client.from('family_person_relations').insert(payload);
   const { data, error } = await query.select('id').single();
   if (error || !data) throw error || new Error('関係を保存できませんでした');
   return data.id;
+}
+
+export async function confirmFamilyPlaceParentage(client, familyId, relationId, kind) {
+  const { data, error } = await client.from('family_person_relations').update({ parentage_kind:kind })
+    .eq('id',relationId).eq('family_id',familyId).eq('relation_type','parent_child')
+    .eq('parentage_kind','unconfirmed').select('id').single();
+  if (error || !data) throw error || new Error('親子関係を確認できませんでした');
 }
 
 export async function updateFamilyPlaceSpouseEndReason(client, familyId, anchorId, otherId, reason) {

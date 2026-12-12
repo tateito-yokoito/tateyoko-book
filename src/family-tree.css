@@ -322,3 +322,13 @@
  body:has(.ft-print-sheet) :is(#root,.fp-app.is-tree){min-height:0!important;height:0!important;padding:0!important;margin:0!important}
  .fp-app.is-tree>:not(.ft-page),.ft-page:has(.ft-print-sheet)>:not(.ft-print-sheet){display:none!important}
 }
+
+.ft-adoption-outer{stroke:#8a5235;stroke-width:6;stroke-linecap:butt}
+.ft-adoption-inner{fill:none;stroke:#faf9f6;stroke-width:2.6;stroke-linecap:butt}
+.ft-parentage-unconfirmed{stroke-dasharray:3 4}
+.ft-adoption-key{margin:0 14px 4px;color:#6f482f;font-size:12px;text-align:right}
+.ft-full-node[data-direct-parent="adoptive"] .ft-node-main::after,
+.ft-print-person[data-direct-parent="adoptive"]::after{
+  left:calc(50% - 3px);width:6px;border-radius:0;background:none;border-inline:1.7px solid #8a5235
+}
+@media print{.ft-adoption-inner{stroke:white}}

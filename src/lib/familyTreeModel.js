@@ -1,4 +1,21 @@
 export const spouseEndReasonLabels = { divorced:'離婚', widowed:'死別' };
+export const parentageKind = relation => relation.parentage_kind || 'biological';
+
+export function parentageLabel(relation, role, other) {
+  if (relation.parentage_kind === 'unconfirmed') return '親子関係（確認待ち）';
+  if (relation.parentage_kind !== 'adoptive') return '';
+  if (role === 'child') return '養子';
+  return other.gender === 'male' ? '養父' : other.gender === 'female' ? '養母' : '養親';
+}
+
+export function needsParentageConfirmation(people, relations, parentId, childId) {
+  const parents = relations.filter(row => row.relation_type === 'parent_child' && !row.archived_at
+    && row.person_b_id === childId && row.person_a_id !== parentId);
+  const gender = people.find(person => person.id === parentId)?.gender;
+  return parents.length >= 2 || (['male','female'].includes(gender)
+    && parents.some(row => people.some(person => person.id === row.person_a_id && person.gender === gender)));
+}
+
 export const familyTreeViews = [
   { id:'focus', label:'身近な家族' },
   { id:'lineage', label:'ご先祖をたどる', hint:'父方・母方の先祖' },
@@ -89,15 +106,17 @@ export function relationCandidates(person, people, relations, role) {
     && (role !== 'mother' || !candidate.gender || candidate.gender === 'female'));
 }
 
-// A shared child may branch from the couple line only when both parent links
-// and the spouse link are explicitly saved. More complex parent sets keep
-// their individual lines rather than suggesting a relationship visually.
-export function spouseParentsOfChild(relations, childId) {
-  const parents = [...new Set(relations.filter(row => row.relation_type === 'parent_child'
-    && row.person_b_id === childId).map(row => row.person_a_id))];
-  if (parents.length !== 2) return null;
-  return relations.some(row => row.relation_type === 'spouse'
-    && parents.includes(row.person_a_id) && parents.includes(row.person_b_id)) ? parents : null;
+// Only an explicitly registered pair with the same confirmed relationship
+// gets a shared branch. Overlapping pairs keep separate lines.
+export function spouseParentPairs(parentLinks, marriages) {
+  const byParent = new Map(parentLinks.map(row => [row.person_a_id,parentageKind(row)]));
+  const pairs = marriages.flatMap(({ person_a_id:a, person_b_id:b }) => {
+    const kind = byParent.get(a);
+    return kind && kind !== 'unconfirmed' && byParent.get(b) === kind ? [{ids:[a,b].sort(),kind}] : [];
+  });
+  const count = new Map();
+  for (const pair of pairs) for (const id of pair.ids) count.set(id,(count.get(id) || 0)+1);
+  return pairs.filter(pair => pair.ids.every(id => count.get(id) === 1));
 }
 
 // Suggestions are derived from saved links. A suggestion is never a relation
@@ -134,11 +153,10 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
   };
   parentsByChild.forEach((parents,childId) => {
     const list = [...parents.keys()].sort();
-    for (let i=0;i<list.length;i++) for (let j=i+1;j<list.length;j++) {
-      if (!spousePairs.has(`${list[i]}:${list[j]}`)) {
-        const a=list[i], b=list[j];
-        add('shared_child_spouse',a,b,childId,triggeringInput(parents.get(a),parents.get(b)));
-      }
+    const [a,b] = list;
+    if (list.length === 2 && list.every(id => parentageKind(parents.get(id)) === 'biological')
+      && !spousePairs.has(`${a}:${b}`)) {
+      add('shared_child_spouse',a,b,childId,triggeringInput(parents.get(a),parents.get(b)));
     }
   });
   const spouses = relations.filter(row => row.relation_type === 'spouse')
@@ -146,12 +164,24 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
   spouses.forEach(row => {
     for (const [parent,other] of [[row.person_a_id,row.person_b_id],[row.person_b_id,row.person_a_id]]) {
       parentsByChild.forEach((parents,childId) => {
-        if (parents.size >= 2 || !parents.has(parent) || parents.has(other) || childId === other) return;
+        if (parents.size >= 2 || !parents.has(parent) || parents.has(other) || childId === other
+          || parentageKind(parents.get(parent)) !== 'biological') return;
         add('spouse_child_parent',other,childId,childId,triggeringInput(row,parents.get(parent)),parent);
       });
     }
   });
   return [...suggestions.values()].filter(item => item.status !== 'declined' && item.status !== 'accepted');
+}
+
+export function parentageSuggestions(people, relations) {
+  const byId = new Map(people.map(person => [person.id,person]));
+  return relations.filter(row => row.relation_type === 'parent_child' && row.parentage_kind === 'unconfirmed')
+    .filter(row => byId.has(row.person_a_id) && byId.has(row.person_b_id))
+    .map(row => ({
+      key:`parentage:${row.id}`, kind:'parentage', relation_id:row.id,
+      person_a_id:row.person_a_id, person_b_id:row.person_b_id, child_id:row.person_b_id,
+      personA:byId.get(row.person_a_id), personB:byId.get(row.person_b_id), status:null,
+    })).reverse();
 }
 
 export function authoredFamilyRelationSuggestions(suggestions, relationIds) {
@@ -166,6 +196,10 @@ export function familyRelationPrompt(suggestions, promptPersonId) {
 }
 
 export function nextMatchingRelationSuggestion(suggestions, answered, answer) {
+  if (answered.kind === 'parentage') {
+    return suggestions.find(item => item.kind === 'parentage' && item.key !== answered.key
+      && item.child_id === answered.child_id) || null;
+  }
   if (answered.kind !== 'spouse_child_parent') return null;
   return suggestions.find(item => !item.status && item.key !== answered.key
     && item.kind === answered.kind && (answer === 'no'

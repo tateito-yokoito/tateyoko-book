@@ -2,7 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
-import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
+import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, parentageLabel, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption } from './lib/personAge.js';
 import { layoutWholeFamily, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
@@ -34,14 +34,23 @@ function showFittedBoard(graph,board) {
 }
 
 function roleName(item) {
+  const parentage = parentageLabel(item.relation,'parent',item.person);
+  if (parentage) return parentage;
   if (['実父','実母','養父','養母','継父','継母','実親','養親','継親'].includes(item.relation.kind)) return item.relation.kind;
   return item.person.gender === 'female' ? '母' : item.person.gender === 'male' ? '父' : '親';
 }
 
+function ParentageStroke({d, className, kind, ...props}) {
+  return <>
+    <path {...props} d={d} className={className + (kind === 'adoptive' ? ' ft-adoption-outer' : kind === 'unconfirmed' ? ' ft-parentage-unconfirmed' : '')}/>
+    {kind === 'adoptive' && <path d={d} className="ft-adoption-inner"/>}
+  </>;
+}
+
 function RelationLine({path}) {
   return <g>
-    <path data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
-      strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
+    <ParentageStroke data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
+      kind={path.parentage} strokeDasharray={path.past?'5 5':undefined} d={path.d}/>{path.junction && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
 }
 
 function TreeConnections({ plan }) {
@@ -52,7 +61,7 @@ function TreeConnections({ plan }) {
     {parentPaths.map(path => <RelationLine key={path.id} path={path}/>)}
     {parentPaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
       <path d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance"/>
-      <path d={bridge.d} className="ft-connection"/>
+      <ParentageStroke d={bridge.d} className="ft-connection" kind={path.parentage}/>
     </g>) || [])}
     {plan.paths.filter(path => path.endReason === 'widowed').map(path =>
       <text key={path.id} className="ft-spouse-end-label" data-edge-label={path.id} x={path.x} y={path.y-6}>
@@ -188,7 +197,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     || (item.relation.spouse_end_reason === 'divorced' ? '元配偶者'
       : (['配偶者','パートナー','元配偶者','元パートナー'].includes(item.relation.kind) ? item.relation.kind : '配偶者')));
   for (const item of siblings) labels.set(item.person.id,'兄弟姉妹');
-  for (const item of children) labels.set(item.person.id,'子ども');
+  for (const item of children) labels.set(item.person.id,parentageLabel(item.relation,'child',item.person)||'子ども');
   for (const item of partnerParents) labels.set(item.person.id,`配偶者の${roleName(item)}`);
   const plan = useMemo(() => {
     if (visible.size === people.length) return whole;
@@ -468,6 +477,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           <Plus aria-hidden="true"/><span>家族を追加</span>
         </button>}
       </div>
+      {plan.paths.some(path=>path.parentage==='adoptive') && <p className="ft-adoption-key">二重線は養子縁組</p>}
       <section ref={graphRef} tabIndex={0} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
@@ -537,7 +547,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         </div>
       </div>
       {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
-      <footer>たて糸♾️よこ糸 家族アプリ</footer>
+      <footer>{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>二重線は養子縁組　</span>}たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">

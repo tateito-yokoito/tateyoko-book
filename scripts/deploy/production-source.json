@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-12",
-  "vercelDeploymentId": "dpl_9oG2v2S8vAHBfobVghjtrXVb5okg",
-  "previousVercelDeploymentId": "dpl_56eh8o6RCgX3odx6Ac8pGW7DQBTJ",
-  "sourceBranch": "codex/gift-purchase-polish-release",
-  "sourceCommit": "4fa8ac9452cd5d2207378ab21e7826b826bcc140",
-  "mainJsAsset": "assets/app-DV6_ONmz.js",
-  "mainJsSha256": "df1d9b8441eb7463f117e21c2b0548d528c57c0231c10283231d8e4199f76a56",
-  "entryJsAsset": "assets/app-DV6_ONmz.js",
-  "entryJsSha256": "df1d9b8441eb7463f117e21c2b0548d528c57c0231c10283231d8e4199f76a56",
-  "familyJsAsset": "assets/FamilyPlaceApp-DDCFyl14.js",
-  "familyJsSha256": "5f859b9cc3a623650d093c113e4f7cb16c3f2be66f608514f47d6efad7010e31",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-CR-zBTcg.js",
-  "bookProductionJsSha256": "1ab1924099eaef7135f24d4f11400e371040efdcca794c1e41098570204e350a",
+  "vercelDeploymentId": "dpl_A5JdMPcpMkHhfUBRNq5yScxwDbz1",
+  "previousVercelDeploymentId": "dpl_9oG2v2S8vAHBfobVghjtrXVb5okg",
+  "sourceBranch": "codex/omakase-refund-policy-release",
+  "sourceCommit": "5e5ed7752e8edb907863709a2009c059f8986433",
+  "mainJsAsset": "assets/app-DkBcs2uz.js",
+  "mainJsSha256": "407aff3221392c38a0bf912b0ad026772159bace3c374954f859fd67e9b68f07",
+  "entryJsAsset": "assets/app-DkBcs2uz.js",
+  "entryJsSha256": "407aff3221392c38a0bf912b0ad026772159bace3c374954f859fd67e9b68f07",
+  "familyJsAsset": "assets/FamilyPlaceApp-DIXZr1BZ.js",
+  "familyJsSha256": "3d53c523217cc487e0efbd285678769283713dfee63fb507f7aa27190a3bae0a",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-B8p90Lby.js",
+  "bookProductionJsSha256": "30628a46cd9dcda4403565de434dbec8e281080731fce44464bb9e3345b8648d",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "ae27af296ef1873d5fdb530614672080bff49a2c02a281ebfc099984b857d2a0",
+  "htmlSha256": "f5b6f7e7f9ad728999504fb7cc558cee48b753c8adae02d20033cf76322a0148",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-CTQZD4ml.js",
-  "adminJsSha256": "7ebcc3518aa96d5b067202c6efa4ab1a956244eba1862eb106d9e160c5b03209",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CRDNqWWC.js",
-  "guestCheckoutJsSha256": "b69a1e01ca774196a6fb75ea90d10393bcca7eccad53c0ae6de1724f97a649e9",
+  "adminJsAsset": "assets/AdminReview-C-rf4hrV.js",
+  "adminJsSha256": "2521e6d85e28b42760865f6d2b2fb563f30822d0ed9e555e251540162043a0fe",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-B1e1A0mF.js",
+  "guestCheckoutJsSha256": "aa98f96915fc5f4741580b27b3279a716a5bda4834bd12a8a641b3e7990b52c1",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -381,5 +381,37 @@
       "commerce-purchase-handoff": 13,
       "create-commerce-v2-checkout": 27
     }
+  },
+  "omakaseRefundPolicyRelease": {
+    "testDeploymentId": "dpl_4ocWpFZFZq95KnSNDQp3nsJL9x13",
+    "candidate": "https://tateyoko-book-8wa23tiig-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/102",
+    "conditionsVersion": "book-2026-12-r2",
+    "migrationVersion": "20261212131856",
+    "stripeChanges": false,
+    "verified": [
+      "synthetic book and support refund boundary, legacy extension and legacy same-day eligibility",
+      "TEST public base and support quotes and issued HP order snapshot",
+      "checkout standard cover swatches and refund policy"
+    ],
+    "previousEdges": {
+      "individual-book-handoff": 3,
+      "individual-application": 21,
+      "create-commerce-v2-checkout": 27,
+      "create-checkout-session": 88,
+      "create-commerce-v2-additional-checkout": 23
+    },
+    "edges": {
+      "individual-application": 22,
+      "create-commerce-v2-checkout": 28,
+      "create-commerce-v2-additional-checkout": 24,
+      "create-checkout-session": 89,
+      "individual-book-handoff": 4
+    },
+    "productionVerification": [
+      "refreshed public route and plan CSS",
+      "R2 base and support quote, archived R1 documents and new policy output",
+      "production artifact checksums and unchanged TEST-enabled features"
+    ]
   }
 }
