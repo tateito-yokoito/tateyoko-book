@@ -56,6 +56,7 @@ import AccountDeletionPanel from './AccountDeletionPanel.jsx';
 import IndividualApplicationReview from './IndividualApplicationReview.jsx';
 import InterviewMacReview from './InterviewMacReview.jsx';
 import ApplicationProgress from './ApplicationProgress.jsx';
+import FamilyUsageMonitor from './FamilyUsageMonitor.jsx';
 
 const interviewMacEnabled = import.meta.env.VITE_INTERVIEW_MAC_ENABLED === 'true';
 
@@ -68,6 +69,7 @@ const TAB_ITEMS = [
   { id: "projects", label: "物語", icon: BookOpen },
   { id: "questions", label: "質問・顧客体験", icon: BookOpen },
   { id: "analysis", label: "日別実績", icon: CreditCard },
+  { id: "family-usage", label: "家族アプリ", icon: UsersRound },
   { id: "accounts", label: "アカウント", icon: UsersRound },
   { id: "deliveries", label: "配信", icon: Mail },
   { id: "errors", label: "エラー履歴", icon: AlertCircle },
@@ -2976,7 +2978,7 @@ export default function AdminReview({ supabaseClient }) {
   const attention = dashboard?.attention || [];
   const activeRows = tab === "attention" ? attention : projects;
   const visibleTabs = TAB_ITEMS.filter(item =>
-    ["consultations", "individual-applications", "interview-mac", "application-progress"].includes(item.id) ? adminRole === "owner"
+    ["consultations", "individual-applications", "interview-mac", "application-progress", "family-usage"].includes(item.id) ? adminRole === "owner"
       : item.id === "general-inquiries" ? ["owner", "operator"].includes(adminRole) : true);
   const navigationItems = organizationModeActive
     ? [...visibleTabs, { id: "hidden", label: "非表示ゾーン", icon: EyeOff }, { id: "test-reset", label: "LINEテスト初期化", icon: RotateCcw }]
@@ -3043,8 +3045,8 @@ export default function AdminReview({ supabaseClient }) {
                     <option value="failed">失敗</option>
                   </select>
                 )}
-                {tab !== "hidden" && tab !== "questions" && tab !== "errors" && tab !== "test-reset" && tab !== "consultations" && tab !== "general-inquiries" && tab !== "analysis" && tab !== "individual-applications" && tab !== "interview-mac" && tab !== "application-progress" && <form onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }} className="flex min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3"><Search size={15} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="氏名・メール・ID" className="min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none" /></form>}
-                {tab !== "individual-applications" && tab !== "interview-mac" && tab !== "application-progress" && <button onClick={loadDashboard} title="再読み込み" className="rounded-xl border border-slate-200 bg-white p-3 text-slate-500"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>}
+                {tab !== "hidden" && tab !== "questions" && tab !== "errors" && tab !== "test-reset" && tab !== "consultations" && tab !== "general-inquiries" && tab !== "analysis" && tab !== "individual-applications" && tab !== "interview-mac" && tab !== "application-progress" && tab !== "family-usage" && <form onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }} className="flex min-w-0 items-center rounded-xl border border-slate-200 bg-white px-3"><Search size={15} className="shrink-0 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="氏名・メール・ID" className="min-w-0 bg-transparent px-2 py-2.5 text-sm outline-none" /></form>}
+                {tab !== "individual-applications" && tab !== "interview-mac" && tab !== "application-progress" && tab !== "family-usage" && <button onClick={loadDashboard} title="再読み込み" className="rounded-xl border border-slate-200 bg-white p-3 text-slate-500"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>}
               </div>
             </div>
 
@@ -3056,6 +3058,8 @@ export default function AdminReview({ supabaseClient }) {
             {tab === "accounts" && <AccountTable rows={dashboard?.accounts || []} onOpen={openAccountDetail} />}
             {tab === "deliveries" && <DeliveryTable rows={deliveryHistory} onOpenProject={openDetail} onOpenAccount={openAccountDetail} />}
             {tab === "errors" && <OpsErrorHistory client={supabaseClient} onOpenAccount={openAccountDetail} onOpenProject={openDetail} />}
+            {tab === "family-usage" && adminRole === "owner" && <FamilyUsageMonitor client={supabaseClient}
+              onAccount={openAccountDetail} onBook={id=>openWork("book-ops",id)} />}
             {tab === "analysis" && <div className="space-y-5"><Ga4Summary client={supabaseClient} /><CoreDailyKpis client={supabaseClient} /></div>}
             {tab === "sky" && <TodaySkyAdmin client={supabaseClient} />}
             {tab === "questions" && <QuestionWorkbench client={supabaseClient} owner={adminRole === "owner"} onOpenCustomerExperience={()=>setTab('projects')} />}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 
-export default function FamilyRecordMedia({ record, full = false, loadMedia }) {
+export default function FamilyRecordMedia({ record, full = false, loadMedia, onViewed }) {
   const container = useRef(null);
   const [objectUrl, setObjectUrl] = useState('');
   const [failed, setFailed] = useState(false);
@@ -41,8 +41,9 @@ export default function FamilyRecordMedia({ record, full = false, loadMedia }) {
     {failed && <span>読み込めませんでした</span>}
     {url && (record.kind === 'video' ? <>
       <video src={full ? url : url + '#t=0.001'} controls={full} muted={!full} playsInline
+        onPlaying={onViewed ? () => onViewed(record) : undefined}
         preload={full ? 'metadata' : 'auto'} aria-label={full ? record.title || '記録の動画' : undefined} aria-hidden={!full}/>
       {!full && <span className="frs-play"><Play size={15} fill="currentColor" aria-hidden="true"/></span>}
-    </> : <img src={url} alt={full ? record.title || '記録の写真' : ''} loading="lazy"/>)}
+    </> : <img src={url} alt={full ? record.title || '記録の写真' : ''} loading="lazy" onLoad={onViewed ? () => onViewed(record) : undefined}/>)}
   </span>;
 }

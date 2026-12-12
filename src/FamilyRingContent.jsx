@@ -11,7 +11,7 @@ const FamilyRecordPicker = React.lazy(() => import('./FamilyRecordPicker.jsx'));
 
 // The same reading surface is used by the family app and its isolated review.
 export default function FamilyRingContent({ stories, canEdit = false, onSave, onLock, onDelete,
-  onLoadMedia, onLoadListPhotos, onAddPhoto, onAddRecordPhotos, recordStore, personId, onAddVoice, onPolish, onAddStory, onDetailChange,
+  onLoadMedia, onLoadListPhotos, onAddPhoto, onAddRecordPhotos, recordStore, personId, onAddVoice, onPolish, onAddStory, onDetailChange, onUsage,
   questions = [], loading = false, themeLabels = [], renderThemeActions, renderStorySharing }) {
   const [openTheme, setOpenTheme] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -91,6 +91,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
     setSelected(story); setEditing(false); setRecording(false); setPhotoOpen(false);
     setCandidate(null); setVoiceReview(null); setPendingVoice(null); setStylesOpen(false); setMenuOpen(false); setConfirmDelete(false); setMessage('');
     onDetailChange?.(true);
+    onUsage?.('story_opened', story);
     setMediaError(''); setMedia([]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (!onLoadMedia) return;
@@ -322,7 +323,8 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
           ? <p className="fp-ring-detail-body">{selected.body}</p>
           : <p className="fp-ring-detail-body">写真・音声で残した語りです。</p>}
         {media.filter(item => item.kind === 'photo').map(item => <img key={item.id} className="fp-ring-detail-photo" src={item.url} alt="語りに添えられた写真"/>)}
-        {media.filter(item => item.kind === 'audio').map(item => <audio key={item.id} controls preload="none" src={item.url} aria-label="語りの音声"/>)}
+        {media.filter(item => item.kind === 'audio').map(item => <audio key={item.id} controls preload="none" src={item.url} aria-label="語りの音声"
+          onPlaying={() => onUsage?.('voice_played', selected)}/>)}
         {media.filter(item => item.kind === 'video').map(item => <video key={item.id} controls playsInline preload="metadata" src={item.url} aria-label="語りの動画"/>)}
         {mediaError && <p className="fp-ring-message" role="alert">{mediaError}</p>}
         {message && <p className="fp-ring-message" role="status">{message}</p>}

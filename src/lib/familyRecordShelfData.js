@@ -1,3 +1,4 @@
+import { measureFamilyUsage } from './familyUsage.js';
 import { uploadFamilyMedia } from './familyStorage.js';
 
 const table = 'family_record_assets';
@@ -108,6 +109,10 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       }
     },
 
+    measureOpen(record) {
+      measureFamilyUsage(client, familyId, 'media_opened', 'record', record.id, personId);
+    },
+
     loadOriginal(record) {
       return download(originalPath(record.id));
     },
@@ -143,6 +148,9 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       await rpc(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',{
         input_records:updates, input_people:records[0].personIds, ...(personId ? { input_person:personId } : {}),
       });
+      for (const record of records) {
+        if (!record.existing) measureFamilyUsage(client, familyId, 'record_saved', 'record', record.id);
+      }
       return records.map((record,index) => ({
         ...record, file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
       }));

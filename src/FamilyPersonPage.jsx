@@ -69,7 +69,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   timelinePeople = [], onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
   ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing, ringAreaSharing,
-  onSaveRingStory = null, onDeleteRingStory = null, onLockRingStory = null, onLoadRingMedia = null,
+  onSaveRingStory = null, onDeleteRingStory = null, onLockRingStory = null, onLoadRingMedia = null, onRingUsage = null,
   onLoadRingListPhotos = null,
   onAddRingPhoto = null, onAddRingRecordPhotos = null, onAddRingVoice = null, onPolishRingStory = null }) {
   const [showQuestions, setShowQuestions] = useState(false);
@@ -168,7 +168,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         canEdit={ringCanEdit} onSave={onSaveRingStory} onLock={onLockRingStory} onDelete={onDeleteRingStory}
         onLoadLocalMedia={onLoadRingMedia} onLoadLocalPhotos={onLoadRingListPhotos}
         onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
-        onDetailChange={setRingDetailOpen}
+        onDetailChange={setRingDetailOpen} onUsage={onRingUsage}
         canEdit={ringCanEdit} onSave={onSaveRingStory} onDelete={onDeleteRingStory}
         onLock={onLockRingStory} onLoadMedia={onLoadRingMedia} renderStorySharing={renderRingStorySharing}
         onLoadListPhotos={onLoadRingListPhotos}

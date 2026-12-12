@@ -1,4 +1,5 @@
 import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
+import { measureFamilyUsage } from './lib/familyUsage.js';
 import TsumugiDemoPublication from './TsumugiDemoPublication.jsx';
 import { deleteEditableBookStory } from './lib/deleteBookStory.js';
 import BookLoading from './BookLoading.jsx';
@@ -224,6 +225,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [trialSavedNotice, setTrialSavedNotice] = useState(false);
   const storyRef = useRef(null);
   const textRef = useRef('');
+  const savedStoryChanges = useRef(false);
   const savedTextRef = useRef('');
   const saveTimer = useRef(null);
   const savePromiseRef = useRef(null);
@@ -748,7 +750,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setScreen('person');
   };
   const openFreeTrial = publicDemo ? null : id => window.location.assign(trialPersonUrl(id));
+  const measureUsage = (kind, source, resource) => {
+    if (user && !publicDemo && !renderRecords) measureFamilyUsage(dataClient, familyId, kind, source, resource);
+  };
   const openBookIntroduction = (entry = 'home') => {
+    measureUsage('book_entry');
     if (consultationProjectId) {
       const clean = new URL(window.location.href);
       ['consultation','family_person','family_purchase_project'].forEach(key => clean.searchParams.delete(key));
@@ -820,17 +826,20 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setActiveStory(null); setSelectedId(null); setScreen('home');
     if (user) await loadHome(user);
   };
-  const leaveStory = async () => {
+  const leaveStory = async (confirmed = false) => {
     clearTimeout(saveTimer.current);
     if (textRef.current !== savedTextRef.current || savePromiseRef.current) {
       try { await flushText(); }
       catch { setError('保存できていません。再試行してください'); return; }
     }
+    if (confirmed && savedStoryChanges.current && storyRef.current) measureUsage('story_saved', 'free', storyRef.current.id);
+    savedStoryChanges.current = false;
     replaceMedia([]);
     setScreen('person');
     if (person) await loadPerson(person.id);
   };
   const openTreeAt = personId => {
+    measureUsage('tree_opened');
     const centerId = personId || selfId || people[0]?.id || null;
     setTreeCenterId(centerId);
     treeViewRef.current = { centerId, scrollLeft:null, scrollY:0 };
@@ -1174,6 +1183,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         if(error || !data) throw error || new Error('出来事を保存できませんでした。');
         factId=data;
       } else factId = await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
+      measureUsage('timeline_saved', 'timeline', factId);
       setFactDraft(current => ({ ...current, id:factId, collaborative:Boolean(current.audience) }));
       for (const attachment of factDraft.attachments) {
         const photo = await saveFamilyTimelinePhoto(dataClient, user.id, {...person,id:factDraft.person_id}, { id:factId }, attachment);
@@ -1233,7 +1243,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     updateTimelinePhotos(photos => photos.filter(item => item.id !== photo.id));
   };
   const finishStoryWithSharing = async () => {
-    if (!firstStoryScopePending) return leaveStory();
+    if (!firstStoryScopePending) return leaveStory(true);
     try {
       const {data:defaultScope,error}=await dataClient.rpc('family_first_story_sharing',{
         input_story:storyRef.current.id,
@@ -1247,7 +1257,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       storyRef.current=data;
       setActiveStory(data);
       setFirstStoryScopePending(false);
-      await leaveStory();
+      await leaveStory(true);
     } catch {
       setError('共有範囲を保存できませんでした。もう一度お試しください。');
     }
@@ -1265,6 +1275,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       setFirstStoryScopeOpen(false);
       setFirstStoryScopePending(contextualRecords && !existing);
       storyRef.current = row; setActiveStory(row); setStoryQuestion(question);
+      savedStoryChanges.current = false;
       textRef.current = row.body || ''; savedTextRef.current = row.body || '';
       setBody(row.body || ''); replaceMedia(items); setSaveState('saved');
       setScreen('story');
@@ -1286,6 +1297,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       });
       updated = { ...story, body:saved.body, revision:saved.revision };
     }
+    measureUsage('story_saved', story.source, story.id);
     await loadPerson(person.id);
     return updated;
   };
@@ -1421,6 +1433,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (options.analyzeOnly) return {
       raw:data.transcript_raw,readable:data.transcript_readable,essay:data.transcript_essay,
     };
+    measureUsage('story_saved', story.source, story.id);
     await loadPerson(person.id);
     return { ...story, body:data.story.body,
       ...(story.source === 'free' ? {revision:data.story.revision}
@@ -1442,6 +1455,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         });
         storyRef.current = updated; setActiveStory(updated);
         savedTextRef.current = nextText;
+        savedStoryChanges.current = true;
       }
       setSaveState('saved');
       if (person) await loadPerson(person.id);
@@ -1476,6 +1490,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (textRef.current !== savedTextRef.current || savePromiseRef.current) await flushText();
     setSaveState('saving');
     const item = await addFamilyPlaceMedia(dataClient, user.id, storyRef.current.id, file, kind, seconds);
+    savedStoryChanges.current = true;
     const refreshed = await familyPlaceMedia(dataClient, storyRef.current.id);
     replaceMedia(refreshed); setSaveState('saved');
     await loadPerson(person.id);
@@ -1997,6 +2012,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory} onDeleteRingStory={publicDemo ? null : deleteRingStory}
       onLockRingStory={lockRingStory} onLoadRingMedia={loadRingMedia}
+      onRingUsage={(action, story) => measureUsage(action, story.source, story.id)}
       renderRingStorySharing={contextualRecords && person.id===selfId ? selectedStory =>
         selectedStory.source==='free' ? <FamilyStorySharing key={selectedStory.id} client={dataClient}
           story={selectedStory} onSaved={()=>loadPerson(person.id)}/> : null : null}
@@ -2122,7 +2138,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           storyRef.current=updated;setActiveStory(updated);
           const finished=firstStoryScopeOpen;
           setFirstStoryScopePending(false);setFirstStoryScopeOpen(false);
-          if(finished) await leaveStory();
+          if(finished) await leaveStory(true);
         }}/>}
       {!publicDemo && !contextualRecords && <FamilyStoryAudience key={activeStory.id} client={dataClient} familyId={familyId} story={activeStory} canEdit={person.id===selfId} onLock={changeVisibility}/>}
       {publicDemo && person.id === selfId && <label className="fp-visibility">この語りの公開範囲
@@ -2140,7 +2156,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         onVoice={() => setScreen('recording')} onWrite={() => document.querySelector('.answer-body-editor')?.focus()}
         onPhoto={() => setPhotoOpen(true)} showChoices={media.length>0 || Boolean(body)}
         finishLabel="人物ページに戻る" canFinish={saveState==='saved' && !pendingAudioRef.current}
-        onFinish={contextualRecords ? finishStoryWithSharing : leaveStory}/>
+        onFinish={contextualRecords ? finishStoryWithSharing : () => leaveStory(true)}/>
       {recordingError && <div className="fp-error" role="alert">{recordingError}
         {media.some(item => item.asset_type === 'audio') && <button onClick={() => {
           const latest = [...media].reverse().find(item => item.asset_type === 'audio');

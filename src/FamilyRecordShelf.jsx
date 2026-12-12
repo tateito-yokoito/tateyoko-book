@@ -255,7 +255,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     {reading ? <section className="frs-editor">
       <button type="button" className="frs-back" onClick={() => setReading(null)}><ChevronLeft size={18} aria-hidden="true"/>記録へ戻る</button>
       <h2>{reading.title || (reading.kind==='video' ? '記録の動画' : '記録の写真')}</h2>
-      <div className="frs-media frs-full"><RecordMedia record={reading} loadMedia={store.loadMedia} full/></div>
+      <div className="frs-media frs-full"><RecordMedia record={reading} loadMedia={store.loadMedia} full onViewed={store.measureOpen}/></div>
       {reading.memo && <p>{reading.memo}</p>}
       <p className="frs-help">{dateLabel(reading)}</p>
     </section> : draft ? <form className="frs-editor" onSubmit={save}>
@@ -271,7 +271,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       {draft.mode === 'add' ? <ul className="frs-draft-media" aria-label="選んだ写真・動画">
         {draft.records.slice(0,6).map(record => <li key={record.id} className="frs-media"><RecordMedia record={record}/></li>)}
         {draft.records.length > 6 && <li className="frs-more-media">ほか{draft.records.length - 6}件</li>}
-      </ul> : <div className="frs-media frs-full"><RecordMedia key={draft.record.id} record={draft.record} loadMedia={store.loadMedia} full/></div>}
+      </ul> : <div className="frs-media frs-full"><RecordMedia key={draft.record.id} record={draft.record} loadMedia={store.loadMedia} full onViewed={draft.mode === 'edit' ? store.measureOpen : undefined}/></div>}
       {draft.record?.kind === 'photo' && (draft.record.file || store.loadOriginal) && <button className="frs-secondary" type="button"
         disabled={saving || openingCorrection} onClick={openCorrection}><Crop size={17} aria-hidden="true"/>トリミング・補正</button>}
       <RelatedPeoplePicker key={draft.record?.id || 'batch'} center={person} people={people}
