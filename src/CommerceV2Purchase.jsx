@@ -391,7 +391,15 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
                 <span className="block text-lg font-bold">{name}</span>
                 <span className="mt-2 block text-sm leading-6">{description}</span>
                 <span className="mt-2 block text-sm font-semibold">{cover}</span>
-                <span className="mt-3 block text-xl font-bold">{yen(catalogPrices?.[value])}<small className="ml-1 text-xs font-normal">税込</small></span>
+                {value === 'standard' && <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
+                  <span className="whitespace-nowrap">表紙は4色</span>
+                  <span className="inline-flex gap-0.5" aria-hidden="true">
+                    {['#e7dfd0', '#c99299', '#818e72', '#273c5f'].map(color => (
+                      <span key={color} className="h-3 w-3 rounded-sm border border-black/15" style={{ backgroundColor: color }} />
+                    ))}
+                  </span>
+                </span>}
+                <span className="mt-auto block pt-3 text-xl font-bold">{yen(catalogPrices?.[value])}<small className="ml-1 text-xs font-normal">税込</small></span>
               </button>
             ))}
           </div>
