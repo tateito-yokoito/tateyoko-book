@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-12",
-  "vercelDeploymentId": "dpl_72z6aGgDbQoo4XENZzgugzHLfDa3",
-  "previousVercelDeploymentId": "dpl_GZVexpkuJLmp5oorYr3KmVDcPE3s",
-  "sourceBranch": "codex/hp-discount-entry",
-  "sourceCommit": "4c60011b1fff96bd507a8ed8a7797bf47cf993af",
-  "mainJsAsset": "assets/app-DOfGgvLP.js",
-  "mainJsSha256": "eb4a8d5ba18d20101fc8401678c2c4e02c42f460598d87f7297f5ee4d44e0ea2",
-  "entryJsAsset": "assets/app-DOfGgvLP.js",
-  "entryJsSha256": "eb4a8d5ba18d20101fc8401678c2c4e02c42f460598d87f7297f5ee4d44e0ea2",
-  "familyJsAsset": "assets/FamilyPlaceApp-BNskoMoB.js",
-  "familyJsSha256": "0d9b9649418c6fbc9280d3d5208ee954ef528ac100d544e42742aeba0550b724",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-DeAiDYco.js",
-  "bookProductionJsSha256": "f4d635451cf8f6456761720616b77ff76e70aff3b3dd8194fcc287f243a5e46e",
+  "vercelDeploymentId": "dpl_6i1XeayTGGdpkjhiRAFr5AFPxsjV",
+  "previousVercelDeploymentId": "dpl_72z6aGgDbQoo4XENZzgugzHLfDa3",
+  "sourceBranch": "codex/family-profile-render-hotfix",
+  "sourceCommit": "d370e608e9344adfcf7d61dc57b36f26d0c0f77f",
+  "mainJsAsset": "assets/app-BU1y2ywE.js",
+  "mainJsSha256": "802f427e26fa05de1cea0ac5745018ef5c3b7d8c581d3a8f5136b25115f1d6db",
+  "entryJsAsset": "assets/app-BU1y2ywE.js",
+  "entryJsSha256": "802f427e26fa05de1cea0ac5745018ef5c3b7d8c581d3a8f5136b25115f1d6db",
+  "familyJsAsset": "assets/FamilyPlaceApp-CZPeF6qz.js",
+  "familyJsSha256": "a94572b93cc0c5214f101f7e29c36eba22a649a4702661a32619019774e1d8fb",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-PKw9MdHC.js",
+  "bookProductionJsSha256": "e44660bda22adde905fce1fefd5cf061725418ab42a47613fdd93590acbdfec6",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "0bfc82b9b15361257d1dc51ee2d3b83d7c978923d47b243ac39f4c7ee53ba89a",
+  "htmlSha256": "5e40cd928a0cbc7ea0b2a5b50992e640db39d8225ad2c148d50fb2dc5ff550e1",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-Dta8-MKC.js",
-  "adminJsSha256": "5f11be0058c733047196b0bbaa96a1f732fb213a9b71338fc609b8d6a2997917",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-Dc8UapnB.js",
-  "guestCheckoutJsSha256": "ccbe5e57c8afb8dcc6628b34558ec2ec7b66641b1025098e21ffb59222232bac",
+  "adminJsAsset": "assets/AdminReview-BqkmOGpn.js",
+  "adminJsSha256": "2d9ad45d736c419069ca61e061f4e46a1c5d9309903f1f62255a9f3fdc5a8d08",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-BwqBnVDm.js",
+  "guestCheckoutJsSha256": "9bff6fa9d9127ddccc595a5272b5937a2b67af539de810c56f7d8be52ebcd4e1",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -293,5 +293,16 @@
     "productionCustomerWrites": "none",
     "pullRequest": 96,
     "testVerification": "Self, both gift phone paths, additional copies and managed production consultation verified. Synthetic JPY 1000 Stripe test payment confirmed in dpl_B67NofVypPd84Czfyyp2YTVgKVhE. Retested purchase entry and opening the purchased BOOK from the family app after the family timeline integration."
+  },
+  "familyProfileRenderHotfix": {
+    "testDeploymentId": "dpl_FA5bzLrBtYBbrPGAtwPvw7qDuBjt",
+    "candidate": "https://tateyoko-book-5zi837ghi-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/97",
+    "verified": [
+      "profile photo controls render with and without access to records",
+      "app, login and demo routes",
+      "existing purchase deployment and public legal pages"
+    ],
+    "databaseEdgeOrStripeChanges": false
   }
 }
