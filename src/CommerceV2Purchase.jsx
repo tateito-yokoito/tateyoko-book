@@ -331,7 +331,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   );
 
   const canChooseRecipient = !isPreview && !familySubject && !familyInvitation && !approvedConsultation;
-  const [editionStep, extraStep, supportStep] = canChooseRecipient ? ['②', '③', '④'] : ['①', '②', '③'];
+  const [editionStep, supportStep] = canChooseRecipient ? ['②', '③'] : ['①', '②'];
 
   if (isSelection) return (
     <section className="min-h-screen bg-[#f8f7f2] px-5 py-8 text-[#203a34] sm:px-8"
@@ -390,15 +390,15 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         </div>
 
         <div className="mt-6">
-          <h2 className="text-base font-semibold">{extraStep} 追加冊子（任意）</h2>
+          <h2 className="text-base font-semibold">追加冊子（任意）</h2>
           <p className="mt-1 text-sm leading-6 text-[#53645b]">あとから追加できます。</p>
           <div className="mt-1 grid gap-x-5 sm:grid-cols-2">
-            <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-2 text-sm">スタンダード（{yen(catalogPrices?.standardExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={standardExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setStandardExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
-            <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-2 text-sm">プレミアム（{yen(catalogPrices?.premiumExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={premiumExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setPremiumExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
+            <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-1.5 text-sm">スタンダード（{yen(catalogPrices?.standardExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={standardExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setStandardExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
+            <label className="flex items-center justify-between gap-2 border-b border-[#e5e6df] py-1.5 text-sm">プレミアム（{yen(catalogPrices?.premiumExtra)}／冊）<select className="rounded-lg border border-[#cbd4cb] bg-white p-2 text-base" value={premiumExtraCount} disabled={Boolean(approvedConsultation)} onChange={event => { setPremiumExtraCount(Number(event.target.value)); requestKey.current = newRequestKey(); }}>{Array.from({ length: 31 }, (_, count) => <option key={count} value={count}>{count}冊</option>)}</select></label>
           </div>
         </div>
 
-        <product-comparison-media class="mt-5" />
+        <product-comparison-media class="mt-3" />
 
         <div className="mt-9 rounded-xl border border-[#cdd6ca] bg-[#f4f6ef] p-5">
           <h2 className="text-xl font-semibold">{supportStep} おまかせプラン</h2>
