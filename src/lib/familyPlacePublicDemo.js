@@ -219,12 +219,19 @@ function createDemoRecordShelf(store, personId) {
   const { read,write } = store;
   const metadata = ({sourceUrl, adjustedUrl, ...record}) => ({...clone(record), existing:true});
   const find = record => read().records.find(item => item.id === record.id);
-  const saveRecords = records => {
+  const load = () => read().records.filter(record => record.personIds.includes(personId)).map(metadata);
+  const saveRecords = (records, fact) => {
     const state = read();
-    const previous = state.records;
+    const previousRecords = state.records;
+    const previousFacts = state.facts;
     state.records = records;
+    if (fact) state.facts = [...state.facts.filter(item => item.id !== fact.id),fact];
     try { write(); }
-    catch (error) { state.records = previous; throw error; }
+    catch (error) {
+      state.records = previousRecords;
+      state.facts = previousFacts;
+      throw error;
+    }
   };
   const loadFile = (record, adjusted) => {
     const item = find(record);
@@ -232,14 +239,37 @@ function createDemoRecordShelf(store, personId) {
     if (!url) throw new Error('記録のファイルがありません');
     return dataUrlToBlob(url);
   };
+  const withProfileLink = (item, profileEvent) => ({
+    ...item,profileLinks:[...new Set([...(item.profileLinks || []),`${personId}:${profileEvent}`])],
+  });
   return {
-    async load() { return read().records.filter(record => record.personIds.includes(personId)).map(metadata); },
+    supportsEvents:true,
+    async timelineSettings() { return {scope:'private',group_ids:[],groups:[]}; },
+    async load() { return load(); },
+    async loadTimeline() {
+      return load().flatMap(record => [
+        ...(record.eventId ? [{...record,factId:record.eventId}]
+          : record.timelinePersonId === personId && record.title && record.year ? [record] : []),
+        ...(record.profileLinks || []).filter(link => link.startsWith(personId+':'))
+          .map(link => ({...record,factId:link.slice(personId.length+1)})),
+      ]);
+    },
+    async linkProfileEvent(profileEvent, recordId) {
+      if (!load().some(item=>item.id===recordId)) throw new Error('記録を確認してください');
+      saveRecords(read().records.map(item=>item.id===recordId ? withProfileLink(item,profileEvent) : item));
+    },
+    async unlinkProfileEvent(profileEvent, recordId) {
+      saveRecords(read().records.map(item=>item.id===recordId ? {
+        ...item,profileLinks:(item.profileLinks || []).filter(link=>link!==`${personId}:${profileEvent}`),
+      } : item));
+    },
     async loadOriginal(record) { return loadFile(record,false); },
     async loadMedia(record) { return loadFile(record,true); },
     async remove(id) { saveRecords(read().records.filter(record => record.id !== id)); },
-    async save(records) {
+    async save(records, event = null) {
       const prepared = await Promise.all(records.map(async ({file, adjustedFile, saveSharing, existing, ...record}) => ({
         ...record,
+        ...(saveSharing && {sharing:saveSharing,individualScope:saveSharing.scope}),
         sourceUrl:file ? await fileToDataUrl(file) : undefined,
         adjustedUrl:adjustedFile ? await fileToDataUrl(adjustedFile) : undefined,
       })));
@@ -248,16 +278,29 @@ function createDemoRecordShelf(store, personId) {
       if (prepared.some(record => !record.personIds.length || record.personIds.some(id => !people.has(id)))) {
         throw new Error('関連する人物を確認してください');
       }
+      const existing = event && state.facts.find(fact => fact.id === event.id && fact.person_id === personId);
+      if (event?.mode === 'existing' && !existing) throw new Error('出来事を確認してください');
+      const fact = event?.mode === 'new' ? {
+        id:event.id, person_id:personId, family_id:FAMILY_ID, created_by:USER_ID,
+        fact_type:'other', label:event.label.trim(), detail:event.detail || '',
+        event_year:event.year, event_month:event.month, event_day:event.day, show_in_timeline:event.show,
+      } : null;
       const updated = new Map(state.records.map(item => [item.id,item]));
       const saved = prepared.map(record => {
         const before = updated.get(record.id);
-        const next = {...record, sourceUrl:record.sourceUrl || before?.sourceUrl,
+        let next = {...before,...record, sourceUrl:record.sourceUrl || before?.sourceUrl,
           adjustedUrl:record.adjustedUrl || before?.adjustedUrl};
+        if (event?.mode === 'profile') {
+          next = withProfileLink(next,event.id);
+        } else if (event) {
+          next.eventId = event.id;
+          next.timelinePersonId = null;
+        }
         if (!next.sourceUrl) throw new Error('記録のファイルがありません');
         updated.set(record.id,next);
         return metadata(next);
       });
-      saveRecords([...updated.values()]);
+      saveRecords([...updated.values()],fact);
       return saved;
     },
   };
