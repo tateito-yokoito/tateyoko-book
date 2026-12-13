@@ -12848,18 +12848,10 @@ export function Scene_ThemeGuide({ onContinue }) {
     <div className="flow-scene-shell fade-enter answer-light-page book-theme-guide">
       <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col">
         <div className="flex-1 py-6">
-          <div className="text-center">
-            <p className="text-[0.7rem] tracking-[0.26em] text-amber-100/42">はじまりの章</p>
-            <p className="mt-5 text-white/90 text-[1.18rem] leading-loose text-narrative">
-              一週に一つのテーマを、<br />
-              ゆっくりたどります
-            </p>
-            <p className="mt-5 text-sm leading-[2] text-white/45">
-              問いにすぐ答えるだけでなく、写真を見たり、<br />
-              誰かと話したりする時間も大切にします。<br />
-              九つのテーマが、物語の道しるべになります。
-            </p>
-          </div>
+          <h1 className="text-center text-[1.18rem] leading-loose text-narrative">
+            テーマごとに<br />
+            人生をたどっていきます
+          </h1>
 
           <div className="mt-8 glass-card px-5 py-6">
             <div className="flex flex-wrap justify-center gap-2.5">
