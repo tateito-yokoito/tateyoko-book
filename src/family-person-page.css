@@ -76,8 +76,12 @@
 .fp-event-photo-action{padding:0;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px}
 .fp-timeline-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0}
 .fp-timeline-photo-grid figure{margin:0;min-width:0}
-.fp-timeline-photo-grid a{display:block;color:inherit}
-.fp-timeline-photo-grid img,.fp-timeline-photo-placeholder{display:grid;place-items:center;width:100%;aspect-ratio:4/3;object-fit:contain;background:#f2f3ea;border-radius:9px}
+.fp-timeline-media-button{display:block;width:100%;padding:0;border:0;border-radius:9px;background:none;cursor:pointer}
+.fp-timeline-media-button .fp-timeline-thumbnail{width:100%;height:auto;aspect-ratio:4/3;border:0;border-radius:9px;background:#f2f3ea}
+.fp-timeline-media-button .fp-timeline-thumbnail :is(img,video){object-fit:contain}
+.fp-event-photo-edit-row .fp-timeline-media-button{width:68px}
+.fp-event-photo-edit-row .fp-timeline-media-button .fp-timeline-thumbnail{aspect-ratio:1}
+.fp-timeline-photo-placeholder{display:grid;place-items:center;width:100%;aspect-ratio:4/3;object-fit:contain;background:#f2f3ea;border-radius:9px}
 .fp-timeline-photo-grid figcaption,.fp-timeline-photo-placeholder{font-size:12px;color:#526557;overflow-wrap:anywhere}
 .fp-timeline-photo-grid figcaption{margin-top:5px;white-space:pre-wrap}
 .fp-person-memory.fp-event-memories{padding:14px}

@@ -294,7 +294,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
             <strong>{event.label}</strong>
             {event.year && <time>{timelineEventDate(event)}</time>}
           </header>
-          <FamilyTimelineGallery client={timelinePhotoClient} photos={event.photos}/>
+          <FamilyTimelineGallery client={timelinePhotoClient} photos={event.photos}
+            onOpen={(photoId,trigger) => setTimelineViewer({eventId:event.id,photoId,trigger,source:'records'})}/>
         </article>)}</div>}
       {memories.length ? <div className="fp-person-memories">{memories.map(item =>
         <article className="fp-person-memory" key={item.id}>
@@ -364,13 +365,15 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </section>}
     {activeTab === 'timeline' && detailEvent && <TimelineEventDetail event={detailEvent} people={timelinePeople}
       client={timelinePhotoClient} returnFocus={eventDetail.trigger} onClose={() => setEventDetail(null)}
-      onOpenMedia={(photoId,trigger) => setTimelineViewer({eventId:detailEvent.id,photoId,trigger,fromDetail:true})}/>}
-    {galleryEvent && <FamilyTimelineViewer client={timelinePhotoClient} label={galleryEvent.label} photos={galleryEvent.galleryPhotos || galleryEvent.photos}
+      onOpenMedia={(photoId,trigger) => setTimelineViewer({eventId:detailEvent.id,photoId,trigger,source:'detail'})}/>}
+    {galleryEvent && <FamilyTimelineViewer client={timelinePhotoClient} label={galleryEvent.label}
+      photos={['records','editor'].includes(timelineViewer.source) ? galleryEvent.photos : galleryEvent.galleryPhotos || galleryEvent.photos}
       initialPhotoId={timelineViewer.photoId} returnFocus={timelineViewer.trigger}
-      returnLabel={timelineViewer.fromDetail ? '出来事の詳細へ戻る' : undefined}
+      returnLabel={{records:'記録へ戻る',detail:'出来事の詳細へ戻る',editor:'添付の管理へ戻る'}[timelineViewer.source]}
       onClose={() => setTimelineViewer(null)}/>}
     {photoEvent && <FamilyEventPhotoEditor client={timelinePhotoClient} event={photoEvent} onSavePhoto={onSaveTimelinePhoto}
       recordStore={timelineRecordStore} personId={person.id}
+      onOpen={(photoId,trigger) => setTimelineViewer({eventId:photoEvent.id,photoId,trigger,source:'editor'})}
       onEditCaption={onEditTimelineCaption} onRemovePhoto={onRemoveTimelinePhoto} onClose={() => setPhotoEventId(null)}/>}
     {showResumeDialog && <div className="fp-resume-dialog-backdrop" onClick={() => setShowResumeDialog(false)}>
       <section className="fp-resume-dialog" role="dialog" aria-modal="true" aria-labelledby="fp-resume-dialog-title"
