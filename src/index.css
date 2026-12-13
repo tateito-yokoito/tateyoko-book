@@ -452,7 +452,8 @@ input.quiet-input:-webkit-autofill:active {
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  max-width: 100%;
+  flex: 0 0 auto;
+  width: max-content;
   min-height: 44px;
   padding: 0.4375rem 0.6875rem;
   border: 1px solid var(--preference-line);
@@ -462,19 +463,28 @@ input.quiet-input:-webkit-autofill:active {
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.35;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   text-align: start;
 }
 
 .onboarding-choice__check {
   display: grid;
   place-items: center;
-  flex: 0 0 0.875rem;
+  flex: none;
+  width: 0.875rem;
   height: 0.875rem;
   border: 1px solid var(--preference-line);
   border-radius: 3px;
   font-size: 0.75rem;
   line-height: 1;
+}
+
+.onboarding-choice__check > span {
+  visibility: hidden;
+}
+
+.onboarding-choice__label {
+  flex: none;
 }
 
 .onboarding-preferences .onboarding-choice[aria-pressed="true"],
@@ -486,6 +496,10 @@ input.quiet-input:-webkit-autofill:active {
 
 .onboarding-choice[aria-pressed="true"] .onboarding-choice__check {
   border-color: currentColor;
+}
+
+.onboarding-choice[aria-pressed="true"] .onboarding-choice__check > span {
+  visibility: visible;
 }
 
 .onboarding-preferences__actions {
@@ -520,6 +534,12 @@ input.quiet-input:-webkit-autofill:active {
 @media (max-width: 899px) {
   .app-container:has(> .onboarding-preferences) {
     padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  }
+}
+
+@media (max-width: 360px) {
+  .app-container:has(> .onboarding-preferences) {
+    padding-inline: 1rem;
   }
 }
 
