@@ -277,20 +277,30 @@ export function familyPlaceTimeline(person, facts, photos = []) {
   const hasProfileDeath = Boolean(person?.death_year || photos.some(photo => photo.profile_event === 'death-year'));
   const birthFact = ownEntries.find(fact => fact.fact_type === 'birth' && fact.event_year);
   const deathFact = ownEntries.find(fact => fact.fact_type === 'death' && fact.event_year);
+  const mergedFields = type => {
+    const saved = ownEntries.filter(fact => fact.fact_type === type);
+    const notes = [...new Set(saved.filter(fact => !(type === 'birth' && birthPlace
+      && fact.label === '生まれた場所' && fact.detail === birthPlace))
+      .map(fact => fact.detail).filter(Boolean))];
+    const relatedPersonIds = [...new Set(saved.flatMap(fact => fact.related_person_ids || []))]
+      .filter(id => id && id !== person.id);
+    return { mergedFactIds:saved.map(fact => fact.id), detail:notes.join('\n\n'),
+      ...(relatedPersonIds.length > 0 && { relatedPersonIds }) };
+  };
   if (hasProfileBirth) events.push({
     id: 'birth-year', year: person.birth_year,
     month: person.birth_month, day: person.birth_day,
     time: person.birth_time?.slice(0,5), profileEvent: 'birth-year',
     ...(!person.birth_year && birthFact ? { year: birthFact.event_year, month: birthFact.event_month, day: birthFact.event_day } : {}),
-    mergedFactIds: ownEntries.filter(fact => fact.fact_type === 'birth').map(fact => fact.id),
-    label: birthPlace ? `${birthPlace}で生まれる` : '誕生', detail: '',
+    ...mergedFields('birth'),
+    label: birthPlace ? `${birthPlace}で生まれる` : '誕生',
   });
   if (hasProfileDeath) events.push({
     id: 'death-year', year: person.death_year, month: person.death_month, day: person.death_day,
     profileEvent: 'death-year',
     ...(!person.death_year && deathFact ? { year: deathFact.event_year, month: deathFact.event_month, day: deathFact.event_day } : {}),
-    mergedFactIds: ownEntries.filter(fact => fact.fact_type === 'death').map(fact => fact.id),
-    label: '逝去', detail: '',
+    ...mergedFields('death'),
+    label: '逝去',
   });
   for (const fact of entries) {
     // Birth/death years on Person are the canonical profile fields.
@@ -299,8 +309,9 @@ export function familyPlaceTimeline(person, facts, photos = []) {
     events.push({ id: fact.id, year: fact.event_year,
       month: fact.event_month, day: fact.event_day,
       label: fact.label, detail: fact.detail || '',
-      relatedPersonIds: fact.related_person_ids?.length || !isOwn(fact)
-        ? [fact.person_id, ...(fact.related_person_ids || [])].filter(id => id && id !== person.id) : undefined });
+      ...((fact.related_person_ids?.length || !isOwn(fact)) && {
+        relatedPersonIds: [fact.person_id, ...(fact.related_person_ids || [])].filter(id => id && id !== person.id),
+      }) });
   }
   return events.sort((a, b) =>
     (a.year ?? 9999) - (b.year ?? 9999)

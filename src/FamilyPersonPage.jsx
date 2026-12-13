@@ -2,7 +2,7 @@ import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import {FamilyMemberRelative} from './FamilyChangeReview.jsx';
 import FamilyPrivateNote from './FamilyPrivateNote.jsx';
 import FamilyBookShelfSharing from './FamilyBookShelfSharing.jsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Ellipsis, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
@@ -55,6 +55,38 @@ function PublishedBookThumbnail({ book, supabaseClient, preloadedPublication = n
   </div>;
 }
 
+function timelineEventPeople(event, people) {
+  return event.relatedPersonIds?.map(id => people.find(person => person.id === id)?.display_name).filter(Boolean) || [];
+}
+
+function TimelineEventDetail({ event, people, client, returnFocus, onClose, onOpenMedia }) {
+  const dialog = useRef(null);
+  const title = useId();
+  const relatedNames = timelineEventPeople(event,people);
+  const photos = event.galleryPhotos || event.photos;
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  const close = () => {
+    dialog.current.close();
+    returnFocus?.focus({ preventScroll:true });
+    onClose();
+  };
+  return <dialog className="fp-event-photo-dialog fp-timeline-detail" ref={dialog} aria-labelledby={title}
+    onCancel={e => { e.preventDefault(); close(); }}>
+    <header>
+      <button type="button" onClick={close} autoFocus><ChevronLeft aria-hidden="true"/>年表へ戻る</button>
+    </header>
+    <time>{timelineEventDate(event) || '時期未登録'}{event.time && ` ${event.time}`}</time>
+    <h2 id={title}>{event.label}</h2>
+    {relatedNames.length > 0 && <p className="fp-note">関連する人物 {relatedNames.join('、')}</p>}
+    {event.detail && <p className="fp-timeline-detail-note">{event.detail}</p>}
+    {photos.length > 0 && <FamilyTimelineThumbnails client={client} photos={photos} onOpen={onOpenMedia} showAll/>}
+  </dialog>;
+}
+
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
   timelineRecords = [], timelineRecordsError = false, loadTimelineRecord, onOpenTimelineRecord,
@@ -76,6 +108,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   const [ringDetailOpen, setRingDetailOpen] = useState(false);
   const [showResumeDialog, setShowResumeDialog] = useState(false);
   const [photoEventId, setPhotoEventId] = useState(null);
+  const [eventDetail, setEventDetail] = useState(null);
   const [timelineViewer, setTimelineViewer] = useState(null);
   const saved = stories.filter(hasAnswer);
   const savedCount = saved.length + bookStories.length;
@@ -91,6 +124,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   );
   const photoEvents = timeline.filter(event => (event.galleryPhotos || event.photos).length);
   const photoEvent = timeline.find(event => event.id === photoEventId);
+  const detailEvent = timeline.find(event => event.id === eventDetail?.id);
   const galleryEvent = photoEvents.find(event => event.id === timelineViewer?.eventId);
   const { age, status } = personLifeCaption(person);
   const birthDate = personDateCaption(person, 'birth', 'long');
@@ -273,7 +307,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {(timelinePhotosError || timelineRecordsError) && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {timeline.length ? <div className="fp-person-timeline">{timeline.map(item => {
         const galleryPhotos = item.galleryPhotos || item.photos;
-        const relatedNames = item.relatedPersonIds?.map(id=>timelinePeople.find(person=>person.id===id)?.display_name).filter(Boolean) || [];
+        const relatedNames = timelineEventPeople(item,timelinePeople);
         const recordIds = new Map(galleryPhotos.flatMap(photo => {
           const id = photo.record?.id || photo.record_asset_id;
           return id ? [[id,photo.asset_type]] : [];
@@ -282,10 +316,11 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         const managePhotos = !item.fromRecord && onSaveTimelinePhoto && (!canManageTimelineAttachments || canManageTimelineAttachments(item));
         return <article key={item.id} className="fp-person-event">
           <div className="fp-timeline-event-row">
-            <div className="fp-timeline-event-text">
+            <button type="button" className="fp-timeline-event-text" aria-haspopup="dialog" aria-label={item.label + 'の詳細を開く'}
+              onClick={event => setEventDetail({ id:item.id, trigger:event.currentTarget })}>
               <time>{timelineEventDate(item) || '時期未登録'}{item.time && ` ${item.time}`}</time>
               <strong>{item.label}</strong>
-            </div>
+            </button>
             {galleryPhotos.length > 0 && <FamilyTimelineThumbnails client={timelinePhotoClient}
               photos={galleryPhotos} onOpen={(photoId,trigger) => setTimelineViewer({eventId:item.id,photoId,trigger})}/>}
             {(editEvent || managePhotos || Boolean(onOpenTimelineRecord && recordIds.size)) && <details className="fp-timeline-event-menu"
@@ -322,8 +357,12 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {factEditor}
       {!factEditor && onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
+    {activeTab === 'timeline' && detailEvent && <TimelineEventDetail event={detailEvent} people={timelinePeople}
+      client={timelinePhotoClient} returnFocus={eventDetail.trigger} onClose={() => setEventDetail(null)}
+      onOpenMedia={(photoId,trigger) => setTimelineViewer({eventId:detailEvent.id,photoId,trigger,fromDetail:true})}/>}
     {galleryEvent && <FamilyTimelineViewer client={timelinePhotoClient} label={galleryEvent.label} photos={galleryEvent.galleryPhotos || galleryEvent.photos}
       initialPhotoId={timelineViewer.photoId} returnFocus={timelineViewer.trigger}
+      returnLabel={timelineViewer.fromDetail ? '出来事の詳細へ戻る' : undefined}
       onClose={() => setTimelineViewer(null)}/>}
     {photoEvent && <FamilyEventPhotoEditor client={timelinePhotoClient} event={photoEvent} onSavePhoto={onSaveTimelinePhoto}
       recordStore={timelineRecordStore} personId={person.id}

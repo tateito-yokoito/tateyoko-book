@@ -17,7 +17,8 @@ export function getActiveOnboardingRitualScene(project) {
 
 const questionEntryScenes = new Set(['home', 'theme_resume', 'daily_mic_check', 'end_today']);
 
-export function resolveOnboardingRitualEntryScene(requested, project) {
+export function resolveOnboardingRitualEntryScene(requested, project, { allowBookHome = false } = {}) {
+  if (requested === 'home' && allowBookHome) return requested;
   const checkpoint = getActiveOnboardingRitualScene(project);
   if (!checkpoint) return requested;
   return (typeof requested === 'number' && requested >= 0) || questionEntryScenes.has(requested)

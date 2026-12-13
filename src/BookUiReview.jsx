@@ -552,8 +552,12 @@ export default function BookUiReview({ screen }) {
   const questionStyle = screen === 'answer' ? reviewParams.get('question_style') : null;
   const questionSize = screen === 'answer' ? reviewParams.get('question_size') : null;
   const largeText = screen === 'answer' && reviewParams.get('text_scale') === 'large';
+  const showGuideHeader = screen === 'guide';
   return <>
-    <div className={`app-container app-container--book-light book-ui-review-scene${['a', 'b', 'c'].includes(questionFont) ? ` book-question-font--${questionFont}` : ''}${['a', 'b'].includes(questionStyle) ? ` book-question-layout--${questionStyle}` : ''}${['100', '95', '92'].includes(questionSize) ? ` book-question-size--${questionSize}` : ''}${largeText ? ' book-ui-review-scene--large-text' : ''}`}>{view}</div>
+    <div className={`app-container app-container--book-light book-ui-review-scene${showGuideHeader ? ' app-container--supported-story' : ''}${['a', 'b', 'c'].includes(questionFont) ? ` book-question-font--${questionFont}` : ''}${['a', 'b'].includes(questionStyle) ? ` book-question-layout--${questionStyle}` : ''}${['100', '95', '92'].includes(questionSize) ? ` book-question-size--${questionSize}` : ''}${largeText ? ' book-ui-review-scene--large-text' : ''}`}>
+      {showGuideHeader && <SupporterContextFrame headerOnly name="紡木 誠" returnDestination="BOOKホーム" onReturn={() => open('home')} />}
+      {view}
+    </div>
     <a className={`book-ui-review-back${screen === 'answer' ? ' book-ui-review-back--question' : ''}`} href="?book_ui_review=index">画面一覧</a>
   </>;
 }
