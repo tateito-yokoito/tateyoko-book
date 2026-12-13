@@ -219,6 +219,20 @@ test('explicit onboarding steps still resume for an otherwise completed BOOK', (
 });
 
 
+test('BOOK finishing is available while the opening conversation is paused', () => {
+  const project = {
+    access_status: 'paid', onboarding_status: 'in_progress',
+    onboarding_overview_completed_at: '2026-12-13T00:00:00Z',
+  };
+  const questions = [{ onboarding_group: 'starting_conversation', status: 'pending' }];
+  assert.equal(resolvePaidOnboardingScene('book_builder', project, questions), 'book_builder');
+  assert.equal(resolvePaidOnboardingScene(0, project, questions), 0);
+  assert.equal(paidConversationIndex(project, questions), 0);
+  assert.equal(resolveOnboardingRitualEntryScene('book_builder', {
+    ...project, onboarding_ritual_step: 'conversation_complete',
+  }), 'book_builder');
+});
+
 test('returning to BOOK home pauses the opening chapter until it is resumed', () => {
   const project = {
     access_status: 'paid', onboarding_status: 'in_progress',

@@ -39,7 +39,7 @@ const gatedScenes = new Set([
   'starting_conversation_complete', 'theme_guide', 'onboarding_preferences',
   'notification_setup', 'sharing_setup', 'supporter_invite_initial', 'hajimari_complete',
   'theme_intro', 'theme_resume', 'theme_complete', 'theme_more', 'bookend_intro', 'bookend_outro',
-  'photo_story_start', 'book_builder', 'milestone_edit',
+  'photo_story_start', 'milestone_edit',
   'life_outline_summary', 'life_outline_recording', 'life_outline_complete',
   'closing_complete', 'daily_mic_check', 'end_today', 'journey_wait', 'journey_finished',
 ]);
