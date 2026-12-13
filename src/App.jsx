@@ -3316,9 +3316,14 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [recordingRecoveryBusy, setRecordingRecoveryBusy] = useState(false);
   const [recordingRecoveryError, setRecordingRecoveryError] = useState('');
   const [recordingRecoveryDismissed, setRecordingRecoveryDismissed] = useState(false);
-  const isObsoleteInitialRecording = attempt => attempt.mode === 'initial' && !attempt.deferred_at
-    && questionsDB.some(question => Number(question.sequence_order) === Number(attempt.sequence_order ?? attempt.sequenceOrder)
-      && (question.status === 'answered' || Boolean(question.answered_at)));
+  const isObsoleteInitialRecording = attempt => {
+    if (attempt.mode !== 'initial' || attempt.deferred_at) return false;
+    const questionId = attempt.user_question_id || attempt.userQuestionId;
+    return questionsDB.some(question => (
+      questionId ? question.user_question_id === questionId
+        : Number(question.sequence_order) === Number(attempt.sequence_order ?? attempt.sequenceOrder)
+    ) && (question.status === 'answered' || Boolean(question.answered_at)));
+  };
   useEffect(() => {
     if (!user?.id || !foundation?.project?.id || questionsDB.length === 0) {
       setRecoverableRecordings([]);
@@ -3327,7 +3332,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
     let cancelled = false;
     (async () => {
       const { data, error } = await supabaseClient.from('answer_recording_attempts')
-        .select('id,answer_id,sequence_order,mode,storage_paths,created_at,deferred_at')
+        .select('id,answer_id,user_question_id,sequence_order,mode,storage_paths,created_at,deferred_at')
         .eq('user_id', user.id).eq('book_project_id', foundation.project.id)
         .eq('state', 'planned').order('created_at', { ascending: false }).limit(8);
       if (error || cancelled) return;
@@ -3585,6 +3590,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
     addMoreCount: 0,
     editRecordingMode: null,
     targetAnswerId: null,
+    targetQuestionId: null,
     targetSequenceOrder: null,
     editBaseText: "",
     existingAudioPaths: [],
@@ -4089,6 +4095,7 @@ const resetVoiceData = () => {
     addMoreCount: 0,
     editRecordingMode: null,
     targetAnswerId: null,
+    targetQuestionId: null,
     targetSequenceOrder: null,
     editBaseText: "",
     existingAudioPaths: [],
@@ -4679,6 +4686,7 @@ const handleRecordComplete = async (txt, dur, url, blob, details = {}) => {
       const draft = {
         id: draftId, userId: user.id, projectId: foundation.project.id,
         sequenceOrder: Number(nextVoiceData.targetSequenceOrder || currentQ.sequence_order),
+        userQuestionId: nextVoiceData.targetQuestionId || currentQ.user_question_id,
         mode: nextVoiceData.editRecordingMode || 'initial',
         answerId: nextVoiceData.targetAnswerId || null,
         createdAt: Date.now(),
@@ -4811,9 +4819,9 @@ const startEditRecording = async (
     // The existing body is retained byte-for-byte; only the new speech is polished.
   }
 
-  const targetIndex = questionsDB.findIndex(q =>
-    Number(q.sequence_order) === Number(answer.sequence_order)
-  );
+  const targetIndex = questionsDB.findIndex(question => answer.user_question_id
+    ? question.user_question_id === answer.user_question_id
+    : Number(question.sequence_order) === Number(answer.sequence_order));
 
   if (targetIndex >= 0) {
     setProgress(prev => ({
@@ -4861,7 +4869,8 @@ const startEditRecording = async (
     addMoreCount: 0,
     editRecordingMode: mode,
     targetAnswerId: answer.id,
-    targetSequenceOrder: answer.sequence_order,
+    targetQuestionId: answer.user_question_id || null,
+    targetSequenceOrder: questionsDB[targetIndex]?.sequence_order ?? answer.sequence_order,
     editBaseText: target.baseText,
     editBaseTextRevision: target.baseTextRevision,
     existingAudioPaths: target.existingAudioPaths,
@@ -4878,7 +4887,10 @@ const handleTranscribeForReview = async (sourceVoiceData = voiceData) => {
   let failureStage = "upload";
   let failurePoint = "prepare";
   let telemetryAnswerId = sourceVoiceData.targetAnswerId || sourceVoiceData.answerId || null;
-  const telemetryQuestion = questionsDB[progress.currentIndex] || null;
+  const telemetryQuestion = questionsDB.find(question => sourceVoiceData.targetQuestionId
+    ? question.user_question_id === sourceVoiceData.targetQuestionId
+    : Number(question.sequence_order) === Number(sourceVoiceData.targetSequenceOrder))
+    || questionsDB[progress.currentIndex];
   // A failed upload retries with new immutable paths; a transcription retry
   // reuses the already uploaded attempt and never uploads the same path twice.
   const retryingUploadedAttempt = sourceVoiceData.transcriptionFailureStage === 'transcription'
@@ -4895,9 +4907,8 @@ const handleTranscribeForReview = async (sourceVoiceData = voiceData) => {
   }));
 
   try {
-    const currentQ = questionsDB.find(question => Number(question.sequence_order)
-      === Number(sourceVoiceData.targetSequenceOrder)) || questionsDB[progress.currentIndex];
-    const currentSeq = sourceVoiceData.targetSequenceOrder || currentQ?.sequence_order;
+    const currentQ = telemetryQuestion;
+    const currentSeq = currentQ?.sequence_order;
 
 
 const editMode = sourceVoiceData.editRecordingMode || null;
@@ -4976,6 +4987,7 @@ const plannedUploads = audioSegments.map((segment, i) => {
 }).filter(item => item.segment?.blob?.size);
 
 if (useRecordingAttempt && !reuseUploadedAttempt && plannedUploads.length > 0) {
+  failurePoint = "recording_attempt";
   const { error: attemptError } = await supabaseClient.from('answer_recording_attempts').insert({
     id: telemetryAttemptId,
     user_id: user.id,
@@ -5191,6 +5203,7 @@ try {
     ...prev,
     transcriptionStatus: "error",
     transcriptionFailureStage: failureStage,
+    transcriptionFailurePoint: failurePoint,
     transcriptionError: failureStage === "upload"
       ? "音声をサーバーに保存できませんでした。"
       : "文字起こしに失敗しました。",
@@ -5212,13 +5225,15 @@ const resumeStagedRecording = async attempt => {
   try {
     setRecordingRecoveryBusy(true);
     setRecordingRecoveryError('');
-    const questionIndex = questionsDB.findIndex(question =>
-      Number(question.sequence_order) === Number(attempt.sequence_order));
+    const questionIndex = questionsDB.findIndex(question => attempt.user_question_id
+      ? question.user_question_id === attempt.user_question_id
+      : Number(question.sequence_order) === Number(attempt.sequence_order));
     if (questionIndex < 0) throw new Error('この問いを確認できませんでした');
     if (attempt.mode === 'initial') {
       const { data: savedAnswer, error: savedAnswerError } = await supabaseClient.from('answers')
         .select('id').eq('user_id', user.id).eq('book_project_id', foundation.project.id)
-        .eq('sequence_order', attempt.sequence_order).maybeSingle();
+        .eq(attempt.user_question_id ? 'user_question_id' : 'sequence_order',
+          attempt.user_question_id || attempt.sequence_order).maybeSingle();
       if (savedAnswerError) throw savedAnswerError;
       if (savedAnswer) throw new Error('この問いは保存済みです。制作の続きから進めてください。');
     }
@@ -5248,7 +5263,8 @@ const resumeStagedRecording = async attempt => {
       transcriptionFailureStage: 'transcription',
       deferredReturn: attempt.deferred_at ? { scene: scene === 1 ? 'question_library' : scene, index: progress.currentIndex } : null,
       targetAnswerId: attempt.answer_id, answerId: attempt.answer_id,
-      targetSequenceOrder: attempt.sequence_order,
+      targetQuestionId: attempt.user_question_id || answer?.user_question_id || null,
+      targetSequenceOrder: questionsDB[questionIndex].sequence_order,
       editRecordingMode: attempt.mode === 'initial' ? null : attempt.mode,
       editBaseText: answer ? getAnswerTextForEditRecording(answer) : '',
       editBaseTextRevision: Number(answer?.text_revision || 0),
@@ -5272,15 +5288,13 @@ const resumeLocalRecording = async draft => {
   try {
     setRecordingRecoveryBusy(true);
     setRecordingRecoveryError('');
-    const questionIndex = questionsDB.findIndex(question =>
-      Number(question.sequence_order) === Number(draft.sequenceOrder));
-    if (questionIndex < 0) throw new Error('この問いを確認できませんでした');
     let answer = null;
     let existingAudioPaths = [];
     if (draft.mode !== 'initial') {
       const { data, error } = await supabaseClient.from('answers')
         .select('id,user_question_id,sequence_order,selected_style,transcript_essay,transcript_edited,transcript_readable,transcript_clean,transcript_raw,snippet,text_revision')
-        .eq('id', draft.answerId).eq('user_id', user.id).single();
+        .eq('id', draft.answerId).eq('user_id', user.id)
+        .eq('book_project_id', foundation.project.id).single();
       if (error || !data) throw new Error('元の文章を確認できませんでした');
       answer = data;
       if (draft.mode === 'append') {
@@ -5292,10 +5306,17 @@ const resumeLocalRecording = async draft => {
       }
     } else {
       const { data, error } = await supabaseClient.from('answers').select('id')
-        .eq('user_id', user.id).eq('sequence_order', draft.sequenceOrder).maybeSingle();
+        .eq('user_id', user.id).eq('book_project_id', foundation.project.id)
+        .eq(draft.userQuestionId ? 'user_question_id' : 'sequence_order',
+          draft.userQuestionId || draft.sequenceOrder).maybeSingle();
       if (error) throw error;
       if (data) throw new Error('この問いの回答はすでに保存されています。録音の控えは端末に残っています。');
     }
+    const questionId = draft.userQuestionId || answer?.user_question_id;
+    const questionIndex = questionsDB.findIndex(question => questionId
+      ? question.user_question_id === questionId
+      : Number(question.sequence_order) === Number(draft.sequenceOrder));
+    if (questionIndex < 0) throw new Error('この問いを確認できませんでした');
     const segments = draft.segments.map(segment => ({
       ...segment, url: URL.createObjectURL(segment.blob),
     }));
@@ -5307,7 +5328,8 @@ const resumeLocalRecording = async draft => {
       editedText: '', recordingAttemptId: crypto.randomUUID(),
       localRecordingDraftId: draft.id,
       targetAnswerId: answer?.id || null, answerId: answer?.id || null,
-      targetSequenceOrder: draft.sequenceOrder,
+      targetQuestionId: questionId || null,
+      targetSequenceOrder: questionsDB[questionIndex].sequence_order,
       editRecordingMode: draft.mode === 'initial' ? null : draft.mode,
       editBaseText: answer ? getAnswerTextForEditRecording(answer) : '',
       editBaseTextRevision: Number(answer?.text_revision || 0),
@@ -20945,7 +20967,9 @@ export function Scene3_5_VoiceCheck({
         {hasPolishError && !hasTranscriptionError && <p role="status">文章を整えられませんでした。文字起こしの本文は保存できます。</p>}
         {!canCommitMedia && <AnswerSaveStatus state={photoSaveState} onRetry={onPhotoRetry}/>}
         {hasTranscriptionError && <p role="alert">{hasUploadError
-          ? '録音はできましたが、送信できませんでした。通信が戻ったら、同じ録音を送れます。'
+          ? data.transcriptionFailurePoint === 'recording_attempt' || data.transcriptionFailurePoint === 'reserve'
+            ? '録音はできましたが、この問いに声を保存する準備ができませんでした。録り直す前に、同じ録音で保存をお試しください。'
+            : '録音はできましたが、送信できませんでした。通信が戻ったら、同じ録音を送れます。'
           : onDeferTranscription
             ? '録音は届いています。声を残して先に進み、あとから文字起こしできます。'
             : '文字起こしできませんでした。録音を聴いて文章を入力することもできます。'}</p>}

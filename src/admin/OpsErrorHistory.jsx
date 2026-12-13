@@ -15,7 +15,7 @@ const IMPORTANCE = {
 const STAGE = {
   mic_permission: 'マイクの許可', mic_missing: 'マイクが見つからない', mic_unavailable: 'マイクを使用できない',
   recorder_start: '録音の開始', recorder_error: '録音中', empty_recording: '音声の取得',
-  prepare: '音声の準備', reserve: '音声の保存先の確保', storage: '音声の送信',
+  prepare: '音声の準備', reserve: '音声の保存先の確保', recording_attempt: '問いと録音の照合', storage: '音声の送信',
   transcription: '音声から文章への変換', defer_recording: '声だけを保存',
 };
 const STATUS = { open: "未確認", investigating: "調査中", resolved: "復旧・対応済み" };
