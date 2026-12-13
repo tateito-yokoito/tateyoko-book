@@ -1,3 +1,4 @@
+import BookNenrinSharing, { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
 import BookLoading from './BookLoading.jsx';
 import BookParticipantRoles from './BookParticipantRoles.jsx';
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -3364,6 +3365,10 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
     if (scene === 1) emitJourney('question_view', {once:true});
   }, [isInitializing, user?.id, scene, foundation?.project?.id, progress.currentIndex]);
   const [sharingPreference, setSharingPreference] = useState(null);
+  const [legacySharingPerson, setLegacySharingPerson] = useState(null);
+  const sharingSubject = foundation?.project?.subject_person_id;
+  const showNenrinSharing = bookNenrinSharingEnabled && sharingSubject && legacySharingPerson !== sharingSubject;
+
   const [supportedProjects, setSupportedProjects] = useState([]);
   const [receivedProjects, setReceivedProjects] = useState([]);
   const [supportReviewEntry,setSupportReviewEntry]=useState(null);
@@ -6290,6 +6295,43 @@ const completeLifeOutlineReview = async () => {
   }
 };
 
+  async function finishInitialBookSharing(liveScope) {
+    try {
+      setIsInitializing(true);
+
+      const savedPreference = await upsertStorySharingPreference({
+        bookProjectId: foundation?.project?.id,
+        ownerPersonId:
+          foundation?.project?.subject_person_id ||
+          foundation?.person?.id,
+        liveScope
+      });
+
+      setSharingPreference(savedPreference);
+      clearOnboardingSharingDraft(foundation?.project?.id);
+      if (foundation?.project?.onboarding_status !== "completed") {
+        await updateOnboardingRitualStep("support");
+      } else if (getActiveOnboardingRitualScene(foundation?.project)) {
+        await updateOnboardingRitualStep("support");
+      }
+      setScene("supporter_invite_initial");
+      return true;
+    } catch (error) {
+      console.error("initial sharing setup error", error);
+      alert("共有範囲を保存できませんでした。");
+      return false;
+    } finally {
+      setIsInitializing(false);
+    }
+  }
+
+  async function saveBookNenrinAudience(scope, groups) {
+    const { error } = await supabaseClient.rpc('set_book_nenrin_audience', {
+      input_project: foundation?.project?.id, input_scope: scope, input_groups: groups,
+    });
+    if (error) throw error;
+  }
+
 const saveOnboardingPreferencesDraft = async draft => {
   if (!foundation?.project?.id) throw new Error("Project is unavailable");
   const { data: updatedProject, error } = await supabaseClient
@@ -8938,41 +8980,21 @@ if (getProjectRoleInviteTokenFromUrl()) {
         />
       )}
 
-      {scene === "sharing_setup" && (
+      {scene === "sharing_setup" && (showNenrinSharing ?
+        <BookNenrinSharing key={sharingSubject} client={supabaseClient} personId={sharingSubject}
+          onUnavailable={setLegacySharingPerson}
+          onSave={async (scope, groups) => {
+            await saveBookNenrinAudience(scope, groups);
+            if (!await finishInitialBookSharing(scope === "tree" ? "family" : "private")) {
+              throw new Error("Unable to finish sharing setup");
+            }
+          }}/> :
         <Scene_SharingSetup
           key={foundation?.project?.id}
           projectId={foundation?.project?.id}
           initialScope={foundation?.project?.onboarding_preferences?.sharing_scope_draft || sharingPreference?.live_scope || "family"}
           onScopeChange={scope => saveOnboardingPreferencesDraft({ sharing_scope_draft: scope })}
-          onComplete={async (liveScope) => {
-            try {
-              setIsInitializing(true);
-
-              const savedPreference = await upsertStorySharingPreference({
-                bookProjectId: foundation?.project?.id,
-                ownerPersonId:
-                  foundation?.project?.subject_person_id ||
-                  foundation?.person?.id,
-                liveScope
-              });
-
-              setSharingPreference(savedPreference);
-              clearOnboardingSharingDraft(foundation?.project?.id);
-              if (foundation?.project?.onboarding_status !== "completed") {
-                await updateOnboardingRitualStep("support");
-              } else if (getActiveOnboardingRitualScene(foundation?.project)) {
-                await updateOnboardingRitualStep("support");
-              }
-              setScene("supporter_invite_initial");
-              return true;
-            } catch (error) {
-              console.error("initial sharing setup error", error);
-              alert("共有範囲を保存できませんでした。");
-              return false;
-            } finally {
-              setIsInitializing(false);
-            }
-          }}
+          onComplete={finishInitialBookSharing}
         />
       )}
 
@@ -9535,6 +9557,9 @@ if (getProjectRoleInviteTokenFromUrl()) {
       {scene === "sharing_privacy" && (
         <Scene_SharingPrivacySettings
           foundation={foundation}
+          nenrinSettings={showNenrinSharing ? <BookNenrinSharing compact key={sharingSubject}
+            client={supabaseClient} personId={sharingSubject} onUnavailable={setLegacySharingPerson}
+            onSave={saveBookNenrinAudience}/> : null}
           initialPreference={sharingPreference}
           onSavePreference={async ({ familyEnabled, selectedEnabled }) => {
             try {
@@ -15803,6 +15828,7 @@ export function Scene_SettingsHome({
 export function Scene_SharingPrivacySettings({
   foundation,
   initialPreference,
+  nenrinSettings = null,
   onSavePreference,
   onOpenPrivateStories,
   onBack,
@@ -16045,6 +16071,7 @@ export function Scene_SharingPrivacySettings({
       </div>
 
       <div className="space-y-8">
+        {nenrinSettings || <>
         <section>
           <p className="text-white/38 text-xs tracking-[0.18em] mb-4">物語全体</p>
           <div className="space-y-3">
@@ -16158,6 +16185,8 @@ export function Scene_SharingPrivacySettings({
             <p className="text-white/28 text-xs leading-loose">承認後も、氏名・関係・メールアドレスを確認できます。</p>
           </section>
         )}
+
+        </>}
 
         <section className="pt-7 border-t border-white/[0.08]">
           <SettingsMenuButton
