@@ -12382,7 +12382,7 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
           {step === 2 && (
             <>
               <div className="mb-8 text-center">
-                <p className="text-white/82 text-[1rem] text-narrative">
+                <p className="text-white/82 text-[1.16rem] text-narrative">
                   特に話してみたいテーマ
                 </p>
                 <p className="mt-2 text-xs leading-loose text-white/36">
