@@ -1,6 +1,6 @@
 import { familyStorageFullMessage } from './lib/familyStorage.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Crop, ImagePlus, LockKeyhole } from 'lucide-react';
+import { ChevronLeft, Crop, ImagePlus } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
 import { PartialDateFields } from './PersonDateFields.jsx';
 import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
@@ -304,6 +304,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         <label>キャプション（任意）<textarea maxLength={1000} rows={2} value={draft.record.memo || ''}
           onChange={event => changeDetails({memo:event.target.value})}/></label>
       </fieldset>}
+      {draft.sharing && <p className="frs-help">関連する人物を追加しても、公開範囲は変わりません。</p>}
       {draft.sharing && <details className="frs-sharing-details">
         <summary><RecordScopeIcon scope={draft.sharing.scope}/> {draft.mode==='edit' ? '写真・動画の共有範囲' : '保存時の共有範囲'} · {recordScopeLabels[draft.sharing.scope]}</summary>
         <FamilyRecordSharing label="写真・動画自体の共有範囲" value={draft.sharing} groups={pageScope.groups}
@@ -363,7 +364,6 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           </button>
         </li>)}
       </ul> : stored && <p className="frs-empty">この人物に関連する記録はまだありません。</p>}
-      <p className="frs-private"><LockKeyhole size={15} aria-hidden="true"/>関連する人物を追加しても、公開範囲は変わりません。</p>
     </>}
   </section>;
 }
