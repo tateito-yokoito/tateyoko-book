@@ -9,7 +9,7 @@ import { clearOnboardingNotificationDraft, clearOnboardingPreferenceDraft, clear
 import BookAnswerContent, {BookAnswerAudio} from './BookAnswerContent.jsx';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
 import BookChapterEnd from './BookChapterEnd.jsx';
-import {adjacentBookQuestions,bookChapter,nextInChapter,withChapterPositions} from './lib/bookChapter.js';
+import {adjacentBookQuestions,bookChapter,isOpeningFreeQuestion,nextInChapter,withChapterPositions} from './lib/bookChapter.js';
 import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
@@ -3227,6 +3227,8 @@ if (perspectivePoints) {
 function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [isInitializing, setIsInitializing] = useState(true);
   const [scene, setScene] = useState(-1);
+  const [pausedBookProjectId, setPausedBookProjectId] = useState(null);
+  const [openedOpeningQuestionId, setOpenedOpeningQuestionId] = useState(null);
   const [guestClaimError, setGuestClaimError] = useState('');
   const purchaseSelection = commercePurchaseReviewRequested()
     && !new URLSearchParams(window.location.search).has('checkout')
@@ -3428,11 +3430,15 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
       if (scene !== "staff_contact_waiting") setScene("staff_contact_waiting");
       return;
     }
+    const current = questionsDB[progress.currentIndex];
+    if (openedOpeningQuestionId && openedOpeningQuestionId === current?.user_question_id
+      && isOpeningFreeQuestion(current) && ([1, 2, 3, 3.5, 4].includes(scene) || scene === 'recording_mic_check')) return;
     const activeRitualScene = getActiveOnboardingRitualScene(foundation?.project);
+    const allowBookHome = Boolean(pausedBookProjectId && pausedBookProjectId === foundation?.project?.id);
     const resolved = activeRitualScene
-      ? resolveOnboardingRitualEntryScene(scene, foundation?.project)
+      ? resolveOnboardingRitualEntryScene(scene, foundation?.project, { allowBookHome })
       : resolvePaidOnboardingScene(scene, foundation?.project, questionsDB, {
-        notificationPref, sharingPreference, notificationSetupReturnScene
+        notificationPref, sharingPreference, notificationSetupReturnScene, allowBookHome
       });
     if (resolved !== scene) setScene(resolved);
     const index = paidConversationIndex(foundation?.project, questionsDB);
@@ -3440,7 +3446,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
       setProgress(previous => ({ ...previous, currentIndex: index }));
     }
   }, [isInitializing, scene, foundation?.project, questionsDB, notificationPref, sharingPreference,
-    supportContext, receivedContext, progress.currentIndex, notificationSetupReturnScene]);
+    supportContext, receivedContext, progress.currentIndex, notificationSetupReturnScene, pausedBookProjectId, openedOpeningQuestionId]);
 
   const enterUnstartedConnections = (currentUser, connections) => {
     setUser(currentUser);
@@ -7294,7 +7300,7 @@ if (oldTrialAudioPaths.length > 0) {
         await finishRecordedAnswer(currentQ);
         return;
       }
-      if (!isEditRecording && currentQ?.question_id === 'BOOK_OPTIONAL_OPENING_FREE') {
+      if (!isEditRecording && isOpeningFreeQuestion(currentQ)) {
         resetVoiceData();
         setScene('starting_conversation_complete');
         return;
@@ -7637,7 +7643,7 @@ onComplete={handleRecordComplete}
                 ? { ...question, status: 'answered', answered_at: new Date().toISOString() }
                 : question
             ));
-            if (savedQuestion?.question_id === 'BOOK_OPTIONAL_OPENING_FREE') {
+            if (isOpeningFreeQuestion(savedQuestion)) {
               setScene('starting_conversation_complete');
               return;
             }
@@ -7862,6 +7868,34 @@ onComplete={handleRecordComplete}
     setScene(1);
   };
 
+  const finishOpeningFreeQuestion = async () => {
+    setIsInitializing(true);
+    try {
+      if (!['answered', 'skipped'].includes(currentQ.status)) {
+        const target = () => supabaseClient.from('user_questions');
+        const { data, error } = await target().update({ status: 'skipped' })
+          .eq('id', currentQ.user_question_id).eq('book_project_id', bookProjectId)
+          .not('status', 'in', '(answered,skipped)').select('status').maybeSingle();
+        if (error) throw error;
+        const latest = data || (await target().select('status')
+          .eq('id', currentQ.user_question_id).eq('book_project_id', bookProjectId).maybeSingle()).data;
+        if (!['answered', 'skipped'].includes(latest?.status)) throw new Error('追加の問いの進捗を更新できませんでした');
+        setQuestionsDB(questions => questions.map(q => q.user_question_id === currentQ.user_question_id
+          ? { ...q, status: latest.status } : q));
+      }
+      setOpenedOpeningQuestionId(null);
+      setBookBackOriginIndex(null);
+      setJustAnswered(null);
+      setBookSavedAnswerReview(null);
+      setScene('starting_conversation_complete');
+    } catch (error) {
+      console.error('opening question advance error', error);
+      alert('次へ進めませんでした。もう一度お試しください。');
+    } finally {
+      setIsInitializing(false);
+    }
+  };
+
   const refreshBookAnswerPhotos = async () => {
     const adapter = bookPhotoDraftRef.current;
     if (!adapter) throw new Error('写真の保存先を確認できません');
@@ -8002,6 +8036,8 @@ onComplete={handleRecordComplete}
     if (getDeliveryTokenFromUrl()) {
       window.history.replaceState(window.history.state, "", withoutDeliveryToken(window.location.href));
     }
+    setOpenedOpeningQuestionId(null);
+    setPausedBookProjectId(foundation?.project?.id || null);
     setScene("home");
   };
   const returnToHome = () => {
@@ -8027,8 +8063,10 @@ onComplete={handleRecordComplete}
     disabled: bookPhotoSaveState === 'saving' || bookPhotoFinishing,
     onPrevious: legacyBookNeighbors.previous && (()=>void stepBookQuestion(-1,
       questionsDB.findIndex(q=>q.user_question_id===legacyBookNeighbors.previous.user_question_id))),
-    onNext: legacyBookNeighbors.next && (()=>void stepBookQuestion(1,
-      questionsDB.findIndex(q=>q.user_question_id===legacyBookNeighbors.next.user_question_id))),
+    nextLabel: isOpeningFreeQuestion(currentQ) ? '次へ→' : undefined,
+    onNext: isOpeningFreeQuestion(currentQ) ? finishOpeningFreeQuestion
+      : legacyBookNeighbors.next && (()=>void stepBookQuestion(1,
+        questionsDB.findIndex(q=>q.user_question_id===legacyBookNeighbors.next.user_question_id))),
   } : null;
   const returnFromBookHeader = () => {
     if (bookHeaderHome) {
@@ -8818,8 +8856,10 @@ if (getProjectRoleInviteTokenFromUrl()) {
             const rows=await loadUserQuestionSet(user.id,foundation);
             const index=rows.findIndex(q=>q.user_question_id===id);
             if(index<0)throw Error('Question unavailable');
+            const review = await loadBookSavedAnswerReview(rows[index]);
+            setOpenedOpeningQuestionId(id);
             setQuestionsDB(rows);setProgress({total:rows.length,currentIndex:index});
-            resetVoiceData();setBookSavedAnswerReview(await loadBookSavedAnswerReview(rows[index]));setScene(1);
+            resetVoiceData();setBookSavedAnswerReview(review);setScene(1);
           }}/>
       )}
 
@@ -9216,9 +9256,18 @@ if (getProjectRoleInviteTokenFromUrl()) {
          currentIndex={progress.currentIndex}
          returnToFamilyHref={familyBookShelfHref(foundation?.person?.id,foundation?.family?.id)}
          onStartTalking={() => {
-           const activeRitualScene = getActiveOnboardingRitualScene(foundation?.project);
-           if (activeRitualScene) {
-             setScene(activeRitualScene);
+           setPausedBookProjectId(null);
+           const project = foundation?.project;
+           const activeRitualScene = getActiveOnboardingRitualScene(project);
+           const checkpoint = activeRitualScene ?? paidOnboardingCheckpoint(project, questionsDB, {
+             notificationPref, sharingPreference
+           });
+           if (checkpoint !== null) {
+             if (checkpoint === 0) {
+               const nextIndex = paidConversationIndex(project, questionsDB);
+               if (nextIndex >= 0) setProgress(previous => ({ ...previous, currentIndex: nextIndex }));
+             }
+             setScene(checkpoint);
              return;
            }
            if (
