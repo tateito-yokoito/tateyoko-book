@@ -1,3 +1,4 @@
+import { curriculumTheme } from './lib/bookCurriculum.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, ImagePlus, Mic, Pencil, Square, X } from 'lucide-react';
 import { invokeStoryRequest } from './StoryRequestComposer.jsx';
@@ -285,7 +286,7 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
 
   if (loading) return <main className="min-h-screen bg-[#0f172a] p-8 text-center text-white">読み込んでいます…</main>;
   if (!request) return <main className="min-h-screen bg-[#0f172a] p-8 text-center text-white">{error || 'この依頼を開けませんでした。'}</main>;
-  const theme = STORY_THEMES.find(item => item.code === request.themeCode)?.label || '';
+  const theme = (curriculumTheme(request.themeCode) || STORY_THEMES.find(item => item.code === request.themeCode))?.label || '';
   return <div className="min-h-screen bg-[#0f172a] px-5 py-5 text-white"><main className="mx-auto flex w-full max-w-[520px] flex-col">
     {screen !== 'done' && <button type="button" className="mb-7 flex min-h-11 items-center gap-1 self-start text-[1rem] text-white/75" onClick={() => screen === 'question' ? setScreen('intro') : screen === 'confirm' ? setScreen('question') : history.back()}><ChevronLeft size={18}/>戻る</button>}
     {screen === 'intro' && <>

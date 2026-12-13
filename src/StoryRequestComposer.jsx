@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Clipboard } from 'lucide-react';
+import { curriculumRequestOptions } from './lib/bookCurriculum.js';
 import { THEME_EXTRA_QUESTIONS } from './lib/themeExtras.js';
 import { buildStoryRequestQuestionPayload, clearStoryRequestProgress, readStoryRequestProgress, requestMatchesCreatingDraft, storyRequestProgressKey, writeStoryRequestProgress } from './lib/storyRequestComposerProgress.js';
 import QuestionFlowTopBar from './QuestionFlowTopBar.jsx';
@@ -38,6 +39,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
   const [initialProgress] = useState(() => readStoryRequestProgress(progressKey));
   const [step, setStep] = useState(() => ['creating', 'created'].includes(initialProgress?.status) ? 'restoring' : initialProgress?.step || 'questions');
   const [selected, setSelected] = useState(initialProgress?.selected || []);
+  const [edits, setEdits] = useState(initialProgress?.edits || {});
   const [custom, setCustom] = useState(initialProgress?.custom || '');
   const [recipientName, setRecipientName] = useState(initialProgress?.recipientName || '');
   const [relationship, setRelationship] = useState(initialProgress?.relationship || '');
@@ -48,6 +50,10 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
   const available = useMemo(() => {
+    const versioned = curriculumRequestOptions(theme?.code, questions);
+    if (versioned) return versioned.map(option => ({
+      ...option, key: 'extra:' + option.id, answered: false,
+    }));
     const existing = questions.filter(q => q.theme_code === theme?.code && q.content && q.user_question_id);
     const usedExtras = new Set(existing.map(q => q.theme_extra_id).filter(Boolean));
     const base = existing.map(q => ({ key: `source:${q.user_question_id}`, text: q.content,
@@ -59,7 +65,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
   }, [questions, theme?.code]);
   const count = selected.length + (custom.trim() ? 1 : 0);
   const saveEditing = patch => writeStoryRequestProgress(progressKey, {
-    status: 'editing', step, selected, custom, recipientName, relationship, ...patch
+    status: 'editing', step, selected, custom, edits, recipientName, relationship, ...patch
   });
   const toggle = key => {
     const next = selected.includes(key) ? selected.filter(id => id !== key)
@@ -114,11 +120,11 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
   };
   const create = async () => {
     setBusy(true); setError('');
-    const creatingProgress = { status: 'creating', step: 'recipient', selected, custom,
+    const creatingProgress = { status: 'creating', step: 'recipient', selected, custom, edits,
       recipientName, relationship, createStartedAt: new Date().toISOString() };
     writeStoryRequestProgress(progressKey, creatingProgress);
     try {
-      const payload = buildStoryRequestQuestionPayload(selected, custom, available);
+      const payload = buildStoryRequestQuestionPayload(selected, custom, available, edits);
       const result = await invokeStoryRequest(client, { action: 'create', bookProjectId,
         themeCode: theme.code, recipientName: recipientName.trim(), relationship: relationship.trim(), questions: payload });
       writeStoryRequestProgress(progressKey, { status: 'created', requestId: result.requestId });
@@ -158,7 +164,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
       <div className="space-y-2">{available.map(item => <button type="button" key={item.key} onClick={() => toggle(item.key)}
         className={`${quiet} flex items-start gap-3 ${selected.includes(item.key) ? 'border-[#d6bb86] bg-[#d6bb86]/10' : ''}`}>
         <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-white/50">{selected.includes(item.key) && <Check size={14}/>}</span>
-        <span><span className="block leading-[1.7]">{item.text}</span><small className="mt-1 block text-[#d6bb86]">{item.answered ? '本人が語った' : 'まだ語っていない'}</small></span>
+        <span><span className="block leading-[1.7]">{item.title || item.text}</span><small className="mt-1 block text-[#d6bb86]">{item.answered ? '本人が語った' : 'まだ語っていない'}</small></span>
       </button>)}</div>
       <label className="block text-[1rem]">自分で質問をつくる
         <textarea value={custom} onChange={event => { setCustom(event.target.value); saveEditing({ custom: event.target.value }); }} maxLength={500} rows={3} placeholder="相手に聞いてみたいことを書く" className="mt-2 w-full rounded-xl border border-white/25 bg-white/[0.06] p-4 text-[1rem] leading-[1.7] outline-none placeholder:text-white/35"/>
@@ -168,6 +174,15 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     </div>}
     {step === 'recipient' && <div className="mt-10 space-y-6">
       <p className="text-sm text-white/60">選んだ{count}問を送ります。</p>
+      {curriculumRequestOptions(theme?.code) && available.filter(item => selected.includes(item.key)).map(item =>
+        <label key={item.key} className="block">{item.title}
+          <textarea value={edits[item.key] ?? item.text} maxLength={500} rows={3}
+            className="mt-2 w-full rounded-xl border border-white/25 bg-white/[0.06] p-3"
+            onChange={event => {
+              const next = {...edits,[item.key]:event.target.value};
+              setEdits(next); saveEditing({edits:next});
+            }}/>
+        </label>)}
       <label className="block">相手のお名前<input value={recipientName} onChange={event => { setRecipientName(event.target.value); saveEditing({ recipientName: event.target.value }); }} maxLength={80} placeholder="例：誠" className="mt-2 min-h-14 w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 text-[1.1rem] outline-none"/></label>
       <label className="block">あなたとの関係<input value={relationship} onChange={event => { setRelationship(event.target.value); saveEditing({ relationship: event.target.value }); }} maxLength={80} placeholder="例：夫、姉、友人" className="mt-2 min-h-14 w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 text-[1.1rem] outline-none"/></label>
       {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}

@@ -13,6 +13,7 @@ export function readStoryRequestProgress(key, storage = globalThis.localStorage)
       status: ['editing', 'creating', 'created'].includes(value.status) ? value.status : 'editing',
       step: value.step === 'recipient' ? 'recipient' : 'questions',
       selected: Array.isArray(value.selected) ? value.selected.filter(item => typeof item === 'string').slice(0, 3) : [],
+      ...(value.edits && typeof value.edits === 'object' ? {edits:value.edits} : {}),
       custom: typeof value.custom === 'string' ? value.custom.slice(0, 500) : '',
       recipientName: typeof value.recipientName === 'string' ? value.recipientName.slice(0, 80) : '',
       relationship: typeof value.relationship === 'string' ? value.relationship.slice(0, 80) : '',
@@ -47,11 +48,13 @@ export function requestMatchesCreatingDraft(request, draft) {
   return JSON.stringify(expected) === JSON.stringify(actual);
 }
 
-export function buildStoryRequestQuestionPayload(selected, custom, available) {
+export function buildStoryRequestQuestionPayload(selected, custom, available, edits = {}) {
   const questions = selected.map(key => {
     const item = available.find(question => question.key === key);
     if (!item) throw new Error('選択した質問を確認できませんでした');
-    return item.kind === 'source' ? { sourceQuestionId: item.id } : { extraId: item.id };
+    const source = item.kind === 'source' ? { sourceQuestionId: item.id } : { extraId: item.id };
+    return typeof edits[key] === 'string' && edits[key].trim()
+      ? {...source, editedText:edits[key].trim()} : source;
   });
   if (custom.trim()) questions.push({ customText: custom.trim() });
   return questions;

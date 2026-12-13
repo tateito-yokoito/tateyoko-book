@@ -120,7 +120,7 @@ export async function start(paths) {
       const meta = join(path, "case.json");
       try {
         await writeFile(meta, JSON.stringify({ caseId: target.orderId, bookId: target.bookId, batch: "main",
-          label: target.subject, bookTitle: target.bookTitle, targetLabel: "運営用Macの作業用BOOK" }),
+          label: target.subject, bookTitle: target.bookTitle, curriculumVersion: target.curriculumVersion, targetLabel: "運営用Macの作業用BOOK" }),
         { mode: 0o600, flag: "wx" });
       } catch (error) {
         if (error.code !== "EEXIST") throw error;

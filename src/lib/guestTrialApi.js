@@ -1,6 +1,7 @@
+import { BOOK_FREE_QUESTIONS } from './bookCurriculum.js';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './childhoodTrial.js';
 
-const ids = new Set(CHILDHOOD_TRIAL_QUESTIONS.map(question => question.id));
+const ids = new Set([...CHILDHOOD_TRIAL_QUESTIONS,...BOOK_FREE_QUESTIONS].map(question => question.id));
 const personIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tenDays = 10 * 24 * 60 * 60 * 1000;
 
@@ -67,7 +68,7 @@ export function storeGuestTrialSession(storage, key, session) {
   const expiresAt = String(session.expiresAt || '');
   if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) > Date.now() + tenDays + 60000)
     throw new Error('体験の期限を確認できません');
-  const value = { token: session.sessionToken, expiresAt, sessionId: session.sessionId };
+  const value = { token: session.sessionToken, expiresAt, sessionId: session.sessionId, ...(session.questionVersion ? {questionVersion:session.questionVersion} : {}) };
   try { storage.setItem(key, JSON.stringify(value)); }
   catch { throw new Error('このブラウザでは体験を保存できません。プライベートモードを終了して、もう一度お試しください'); }
   return value;

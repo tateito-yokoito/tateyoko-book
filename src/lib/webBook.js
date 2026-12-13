@@ -1,3 +1,4 @@
+import { BOOK_OPENING, BOOK_APPENDIX, BOOK_MAIN_THEMES, curriculumQuestion, curriculumStoryTitle, curriculumThemeForQuestion } from './bookCurriculum.js';
 import { STORY_THEMES } from './storyThemes.js';
 import {compareMediaChronologically} from './mediaOrder.js';
 
@@ -5,7 +6,7 @@ export const finishedText = a => a.transcript_edited || (a.selected_style === 'e
 
 // Use question identity, never array position (optional/unselected answers leave gaps).
 export function questionIdentity(q = {}) {
-  return { questionId: q.question_id || '', themeCode: q.meta_json?.theme_code || q.theme_code || '',
+  return { questionId: q.question_id || '', themeCode: q.meta_json?.theme_code || q.theme_code || curriculumThemeForQuestion(q)?.code || '',
     slot: q.meta_json?.video_slot_key || '', group: q.meta_json?.onboarding_group || '' };
 }
 
@@ -24,7 +25,7 @@ export function snapshotToWebBook(snapshot = {}) {
     if (q.status === 'skipped' || !(transcript || audio.length || photos.length || hasVideo)) return [];
     return [{ order: index + 1, sourceSequenceOrder: a.sequence_order ?? q.sequence_order, sourceAnswerId: a.id, mainFormat: a.meta_json?.main_response_format || 'audio', ...questionIdentity(q),
       chapterTitle: q.chapter_title_snapshot || q.chapter || '',
-      question: q.custom_question_text || q.question_text_snapshot || '', transcript,
+      question: curriculumQuestion(q) ? curriculumStoryTitle(a, transcript) : q.custom_question_text || q.question_text_snapshot || '', transcript,
       audio, photos }];
   });
   const videos = (snapshot.videos || []).filter(v => v.video_storage_path || v.url).map((v, videoIndex) => ({
@@ -53,7 +54,7 @@ export function webBookStorySequence(publication) {
   add(sections.opening,'starting','opening','はじまりの声');
   if(!sections.opening)for(const v of sections.unassignedVideos.filter(v=>v.slot==='opening'))add({order:`video-${v.videoIndex}`,question:v.prompt||v.title||'はじまりの声',audio:[],transcript:v.transcript},'starting','opening','はじまりの声',null,v);
   sections.now.forEach(item=>add(item,'current_self','now','今の私'));
-  sections.themes.forEach(theme=>ordered(theme.items).forEach(item=>add(item,'theme_story',theme.code,`${String(theme.order).padStart(2,'0')}　${theme.label}`,theme)));
+  sections.themes.forEach(theme=>ordered(theme.items).forEach(item=>add(item,'theme_story',theme.code,`${theme.code === BOOK_APPENDIX.code || theme.code === BOOK_OPENING.code ? '' : String(theme.order).padStart(2,'0') + '　'}${theme.label}`,theme)));
   // Unclassified legacy stories remain readable in their saved order.
   ordered(sections.other).forEach(item=>add(item,'theme_story','legacy','残された語り'));
   sections.unassignedVideos.filter(v=>!['opening','closing'].includes(v.slot)).forEach(v=>add({order:`video-${v.videoIndex}`,question:v.prompt||v.title||'映像',audio:[],transcript:v.transcript},'theme_story','legacy','残された語り',null,v));
@@ -83,7 +84,9 @@ export function webBookSections(publication) {
     contributorsByName.get(name).push(item);
   }
   const contributors = [...contributorsByName].map(([name, rows]) => ({name, items: rows}));
-  const themes = STORY_THEMES.map(t => ({ ...t, items: remaining.filter(i => i.themeCode === t.code || (!i.themeCode && [t.label, t.order === 1 ? '幼い頃' : ''].filter(Boolean).includes(i.chapterTitle))) })).filter(t => t.items.length);
+  const hasCurriculum = ownerItems.some(item => curriculumQuestion(item));
+  const sourceThemes = hasCurriculum ? [BOOK_OPENING, ...BOOK_MAIN_THEMES, BOOK_APPENDIX] : STORY_THEMES;
+  const themes = sourceThemes.map(t => ({ ...t, items: remaining.filter(i => i.themeCode === t.code || (!i.themeCode && [t.label, t.order === 1 ? '幼い頃' : ''].filter(Boolean).includes(i.chapterTitle))) })).filter(t => t.items.length);
   const grouped = new Set(themes.flatMap(t => t.items));
   return { name: byId('TY_ONB01'), now: [byId('TY_ONB02'), byId('TY_ONB03')], opening, closing, themes, contributors,
     // Legacy publications without identity must remain accessible, not guessed into a theme.

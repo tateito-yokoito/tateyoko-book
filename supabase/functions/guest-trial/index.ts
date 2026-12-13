@@ -1,3 +1,4 @@
+import curriculum from "../_shared/book-curriculum-20261214.json" with {type:"json"};
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { findPaymentConfirmation, requireStripeEnvironment, stripeRequest } from '../_shared/experience-commerce.ts';
@@ -15,7 +16,7 @@ const allowedOrigins = new Set([
     ? ['https://tateyoko-book-test.vercel.app'] : []),
 ]);
 const encoder = new TextEncoder();
-const trialIds = new Set([
+const childhoodIds = new Set([
   'TY_TRIAL_CHILDHOOD01', 'TY_TRIAL_CHILDHOOD02', 'TY_TRIAL_CHILDHOOD03',
 ]);
 const trialQuestionText: Record<string, string> = {
@@ -23,6 +24,8 @@ const trialQuestionText: Record<string, string> = {
   TY_TRIAL_CHILDHOOD02: 'その頃、よく一緒にいた人を一人思い浮かべてください。どんな人でしたか？',
   TY_TRIAL_CHILDHOOD03: 'その頃、どんな遊びが好きでしたか？',
 };
+const currentIds = new Set(curriculum.freeQuestionIds);
+for (const q of curriculum.questions) if (currentIds.has(q.id)) trialQuestionText[q.id] = q.question;
 const clientFunnelEvents = new Set([
   'trial_conversion_page_viewed', 'trial_problem_section_reached',
   'trial_journey_preview_reached', 'trial_book_preview_reached',
@@ -237,6 +240,8 @@ serve(async request => {
       const body = await request.json().catch(() => ({}));
       const giftToken = body.giftToken;
       const kind = giftToken ? 'gift' : 'self';
+      const questionVersion = kind === 'self' && body.questionVersion === curriculum.version
+        ? curriculum.version : 'childhood_v1';
       if (giftToken && !isToken(giftToken)) return respond({ error: 'リンクを確認できません' }, 400);
       let giftLinkId: string | null = null;
       if (giftToken) {
@@ -262,7 +267,7 @@ serve(async request => {
 
       const sessionToken = token();
       const { data: session, error } = await admin.from('guest_trial_sessions').insert({
-        token_hash: await hash(sessionToken), origin_kind: kind,
+        token_hash: await hash(sessionToken), origin_kind: kind, question_version:questionVersion,
         gift_link_id: giftLinkId, creator_ip_hash: ipHash,
       }).select('id,expires_at').single();
       if (error) throw error;
@@ -270,7 +275,7 @@ serve(async request => {
         .insert({ session_id: session.id, event_name: 'trial_guest_started' });
       if (eventError) console.error('guest-trial start event failed', eventError.code);
       // The guest token is never embedded in a shareable URL or logged.
-      return respond({ sessionToken, sessionId: session.id, expiresAt: session.expires_at });
+      return respond({ sessionToken, sessionId: session.id, expiresAt: session.expires_at, questionVersion });
     }
 
     const form = await request.formData().catch(() => null);
@@ -278,11 +283,12 @@ serve(async request => {
     const sessionToken = form.get('sessionToken');
     if (!isToken(sessionToken)) return respond({ error: '体験を確認できません' }, 401);
     const { data: session, error: sessionError } = await admin.from('guest_trial_sessions')
-      .select('id,status,expires_at,origin_kind,purchase_bound_project_id,polish_attempts').eq('token_hash', await hash(sessionToken)).maybeSingle();
+      .select('id,status,expires_at,origin_kind,purchase_bound_project_id,polish_attempts,question_version').eq('token_hash', await hash(sessionToken)).maybeSingle();
     if (sessionError) throw sessionError;
     if (!session || Date.parse(session.expires_at) <= Date.now() || session.status === 'claimed' || session.status === 'expired')
       return respond({ error: '体験の有効期限が切れています' }, 401);
     const questionId = String(form.get('questionId') || '');
+    const trialIds = session.question_version === curriculum.version ? currentIds : childhoodIds;
 
     if (action === 'status') {
       const { data: answers, error } = await admin.from('guest_trial_answers')
@@ -292,7 +298,7 @@ serve(async request => {
       const { data: photos, error: photoError } = await admin.from('guest_trial_answer_photos')
         .select('id,question_id').eq('session_id', session.id).order('created_at').order('id');
       if (photoError) throw photoError;
-      return respond({ status: session.status, expiresAt: session.expires_at,
+      return respond({ status: session.status, expiresAt: session.expires_at, questionVersion:session.question_version,
         answers: (answers || []).map(answer => ({ ...answer,
           photo_ids: (photos || []).filter(photo => photo.question_id === answer.question_id).map(photo => photo.id),
         })),
@@ -350,7 +356,7 @@ serve(async request => {
       const { data: answers, error } = await admin.from('guest_trial_answers')
         .select('question_id,transcription_state').eq('session_id', session.id);
       if (error) throw error;
-      if (new Set((answers || []).filter(a => a.transcription_state === 'complete')
+      if (new Set((answers || []).filter(a => a.transcription_state === 'complete' && trialIds.has(a.question_id))
         .map(a => a.question_id)).size !== 3)
         return respond({ error: '3問への回答を完了してください' }, 409);
       const { error: completeError } = await admin.from('guest_trial_sessions')

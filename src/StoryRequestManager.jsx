@@ -1,9 +1,10 @@
+import { curriculumTheme } from './lib/bookCurriculum.js';
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, Clipboard, Users } from 'lucide-react';
 import { invokeStoryRequest, STORY_REQUEST_MESSAGE } from './StoryRequestComposer.jsx';
 import { STORY_THEMES } from './lib/storyThemes.js';
 
-const themeLabel = code => STORY_THEMES.find(theme => theme.code === code)?.label || '語り';
+const themeLabel = code => (curriculumTheme(code) || STORY_THEMES.find(theme => theme.code === code))?.label || '語り';
 const textName = value => String(value || '').trim();
 
 export default function StoryRequestManager({ client, bookProjectId, onBack, onLegacy }) {

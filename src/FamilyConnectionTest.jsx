@@ -1,3 +1,4 @@
+import { BOOK_CURRICULUM_VERSION, BOOK_MAIN_THEMES, curriculumQuestion } from './lib/bookCurriculum.js';
 import { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from './BookLoading.jsx';
 import {BookParticipantEntry} from './BookParticipantRoles.jsx';
@@ -287,11 +288,18 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setWorkspace(refreshed);setContinuation(null);
     const next=familyJourney(refreshed);
     if(next.stage==='inactive'){setScene('inactive');return;}
-    const following=nextInChapter(next.pool,recordingQuestion);
+    const isVersionedExtra = curriculumQuestion(recordingQuestion)?.kind === 'extra';
+    const following = isVersionedExtra ? (refreshed.extra_question_ids || [])
+      .map(id => next.pool.find(q => q.id === id && q.available && !q.answered && !q.skipped))
+      .find(Boolean) : nextInChapter(next.pool,recordingQuestion);
     if(!following){setScene('chapterEnd');return;}
     setQuestion(following.id);setTogether(false);setScene('record');
   };
-  const chapterLast=workspace?.questions.find(q=>q.id===question);
+  const versioned = workspace?.curriculum_version === BOOK_CURRICULUM_VERSION;
+  const transitionChapter = versioned && workspace.theme_navigation?.phase === 'complete'
+    ? workspace.questions.find(q => q.theme_code === workspace.theme_navigation.code && curriculumQuestion(q)?.kind === 'basic')
+    : null;
+  const chapterLast=transitionChapter || workspace?.questions.find(q=>q.id===question);
   if(scene==='chapterEnd' && session && workspace && chapterLast) {
     const destination=journey.pool.find(q=>q.available && !q.answered && !q.skipped && bookChapter(q).code!==bookChapter(chapterLast).code);
     const hasBoundary=Boolean(workspace.theme_navigation || ['starting','mainConsent','purchase'].includes(journey.stage));
@@ -308,9 +316,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       onContinue={()=>run(async()=>{
         if(journey.stage==='purchase'){setScene('purchase');return;}
         if(workspace.theme_navigation?.phase==='complete'){
-          const final=workspace.theme_navigation.order>=9;
+          const final=workspace.theme_navigation.order>=(versioned ? BOOK_MAIN_THEMES.length : 9);
           await api.themeNavigate(workspace.project_id,workspace.theme_navigation,final?'finish':'next');
-          await open(workspace.project_id);setScene(final?'stories':'theme');return;
+          await open(workspace.project_id);setScene(final ? (versioned ? 'book' : 'stories') : 'theme');return;
         }
         if(destination){setQuestion(destination.id);setScene('record');return;}
         if(journey.stage==='starting' && producer){await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');return;}

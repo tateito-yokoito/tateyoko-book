@@ -1,3 +1,4 @@
+import { curriculumTheme, curriculumThemeForQuestion } from "./bookCurriculum.js";
 import { STORY_THEMES } from "./storyThemes.js";
 
 // Older questions predate theme_code. Keep their chapter names short on paper
@@ -18,7 +19,7 @@ export function resolveBookTheme(question = {}, answer = {}) {
   const order = Number(question.theme_order ?? meta.theme_order ?? answer.meta_json?.theme_order);
   const hint = String(question.theme_label || meta.theme_label || question.chapter_label
     || question.chapter_title_snapshot || question.chapter || answer.meta_json?.chapter_label || "").trim();
-  const current = STORY_THEMES.find(item => item.code === code)
+  const current = curriculumTheme(code) || curriculumThemeForQuestion(question) || STORY_THEMES.find(item => item.code === code)
     || STORY_THEMES.find(item => item.label === hint || item.order === 1 && hint === "幼い頃")
     || (Number.isInteger(order) && !code ? STORY_THEMES.find(item => item.order === order) : null);
   if (current) return { themeCode: current.code, themeLabel: current.label, themeOrder: current.order };

@@ -1,3 +1,4 @@
+import { BOOK_CURRICULUM_VERSION, BOOK_MAIN_THEMES } from './lib/bookCurriculum.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {Scene_HajimariComplete,Scene_ThemeComplete,Scene_ThemeIntro,formatBookDeliveryDate} from './App.jsx';
 import {STORY_THEMES} from './lib/storyThemes.js';
@@ -25,14 +26,15 @@ export default function FamilyThemeFlow({api,workspace,notificationLabel,deliver
     finally{lock.current=false;}
   };
   const nav=current.theme_navigation;
-  const completed=STORY_THEMES.find(t=>t.order===nav?.order);
-  const intro=STORY_THEMES.find(t=>t.order===(nav?.phase==='first_intro'?1:Number(nav?.order)+1));
+  const themes=current.curriculum_version === BOOK_CURRICULUM_VERSION ? BOOK_MAIN_THEMES : STORY_THEMES;
+  const completed=themes.find(t=>t.order===nav?.order);
+  const intro=themes.find(t=>t.order===(nav?.phase==='first_intro'?1:Number(nav?.order)+1));
   return <div className="fixed inset-0 family-book-theme text-white overflow-y-auto"><div className="mx-auto min-h-[100dvh]">
     {error && <p role="alert" className="text-rose-200 text-sm py-3">{error}</p>}
     {!current.access?.main_started_at && canProduce(current)
-      ? <Scene_HajimariComplete onContinue={()=>act('main')}/>
+      ? <Scene_HajimariComplete themeCount={themes.length} onContinue={()=>act('main')}/>
       : nav?.phase==='complete'
-        ? <Scene_ThemeComplete completedTheme={completed} hasNextTheme={nav.order<9} onContinue={()=>act('next')} onFinish={()=>act('finish','stories')}/>
+        ? <Scene_ThemeComplete completedTheme={completed} hasNextTheme={nav.order<themes.length} onContinue={()=>act('next')} onFinish={()=>act('finish','stories')}/>
         : intro && ['intro','first_intro'].includes(nav?.phase)
           ? <Scene_ThemeIntro theme={intro} isFirstTheme={nav.phase==='first_intro'} notificationLabel={notificationLabel ?? formatBookDeliveryDate(deliveryPreference,deliveryEmailAvailable)} deliveryStatus={deliveryStatus}
               onChangeDelivery={onDeliverySettings ? ()=>act('delivery') : undefined} onWait={()=>act('enter','home')} onContinue={()=>act('enter','question')}/>

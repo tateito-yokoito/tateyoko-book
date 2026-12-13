@@ -1,0 +1,854 @@
+{
+  "version": "koebook_20261214",
+  "themes": [
+    {
+      "id": "opening",
+      "order": 0,
+      "label": "はじまりの章",
+      "purpose": "気軽に語りながら、語ることそのものに慣れる。",
+      "appendixLabel": "私の好きなこと"
+    },
+    {
+      "id": "childhood",
+      "order": 1,
+      "label": "幼い頃",
+      "purpose": "人生の原点に還り、懐かしい風景や人々を思い出す。"
+    },
+    {
+      "id": "youth",
+      "order": 2,
+      "label": "学生時代",
+      "purpose": "世界が広がり、自分の人生を歩み始めた頃を振り返る。"
+    },
+    {
+      "id": "work",
+      "order": 3,
+      "label": "仕事・役割",
+      "purpose": "社会や家庭の中で担ってきた役割と、そこに注いできた時間を振り返る。"
+    },
+    {
+      "id": "turning_points",
+      "order": 4,
+      "label": "人生の転機と出会い",
+      "purpose": "人生の流れを変えた出来事や、自分を形づくってきた人々を振り返る。"
+    },
+    {
+      "id": "family",
+      "order": 5,
+      "label": "家族の記憶と想い",
+      "purpose": "自分へとつながってきた命と、共に歩んできた家族に想いを寄せる。"
+    },
+    {
+      "id": "now_future",
+      "order": 6,
+      "label": "今とこれから",
+      "purpose": "これまでの人生を振り返り、今を見つめ、未来へ言葉を残す。"
+    }
+  ],
+  "questions": [
+    {
+      "id": "BOOK_20261214_OPENING_INTRODUCTION",
+      "themeId": "opening",
+      "kind": "basic",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "opening",
+      "title": "自己紹介",
+      "question": "まずは、簡単に自己紹介をお願いします。",
+      "hint": [
+        "お名前だけでも構いません。",
+        "お仕事のことや、家族のことなどでも。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_OPENING_DAILY_JOY",
+      "themeId": "opening",
+      "kind": "basic",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "opening",
+      "title": "好きなこと、人生の楽しみ",
+      "question": "あなたの好きなことや、日々の楽しみについて教えてください。",
+      "hint": [
+        "趣味、好きな食べ物、音楽、スポーツ、旅、",
+        "休日の過ごし方など、思いつくままに。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_OPENING_FEELINGS",
+      "themeId": "opening",
+      "kind": "basic",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "opening",
+      "title": "今の気持ち",
+      "question": "今回のきっかけや、今のお気持ちを聞かせてください。",
+      "hint": [
+        "楽しみだったり、不安だったり、",
+        "誰に届けたいかなどでも。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_CHILDHOOD_HOME",
+      "themeId": "childhood",
+      "kind": "basic",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "生まれ育った場所",
+      "question": "あなたが生まれ育った場所や、幼い頃の暮らしについて教えてください。",
+      "hint": [
+        "生まれた地域のこと、当時の家、家族",
+        "近所の人たち、当時の暮らしや時代の様子など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_CHILDHOOD_MEMORIES",
+      "themeId": "childhood",
+      "kind": "basic",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "幼い頃の思い出",
+      "question": "幼い頃のことで、今でもよく覚えている思い出はありますか？",
+      "hint": [
+        "よく遊んだ場所、友達、家族とのお出かけ",
+        "嬉しかったこと、叱られたこと、",
+        "印象に残っている出来事など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_CHILDHOOD_SELF",
+      "themeId": "childhood",
+      "kind": "basic",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "子どもの頃の私",
+      "question": "どんな子どもだったと思いますか？",
+      "hint": [
+        "性格、得意だったこと、苦手だったこと、",
+        "夢中になったこと、周りの人から",
+        "よく言われていたことなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_YOUTH_SCHOOL",
+      "themeId": "youth",
+      "kind": "basic",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "学校生活の思い出",
+      "question": "学生時代を振り返って、心に残っている思い出を教えてください。",
+      "hint": [
+        "通っていた学校、友達、先生、授業、",
+        "通学路、休み時間、当時の学校の様子など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_YOUTH_PASSION",
+      "themeId": "youth",
+      "kind": "basic",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "青春の日々",
+      "question": "学生時代、夢中になっていた事といえば？",
+      "hint": [
+        "部活動、勉強、趣味、遊び、恋愛、アルバイト、",
+        "仲間と過ごした時間、何かに打ち込んだことなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_YOUTH_ADULTHOOD",
+      "themeId": "youth",
+      "kind": "basic",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "大人への一歩",
+      "question": "大人になる頃、どんな未来を思い描いていましたか？",
+      "hint": [
+        "将来の夢、進学や就職、進路に迷ったこと、",
+        "故郷を離れた経験、当時の期待や不安など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_WORK_JOURNEY",
+      "themeId": "work",
+      "kind": "basic",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "仕事や役割の歩み",
+      "question": "これまで、どのような仕事をしたり、役割を担ったりしてきましたか？",
+      "hint": [
+        "初めての仕事、転職、独立、家業",
+        "家事や子育て、地域活動など。",
+        "これまでの歩みを、自由にお話しください。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_WORK_EFFORT",
+      "themeId": "work",
+      "kind": "basic",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "力を注いできたこと",
+      "question": "仕事や日々の役割の中で、特に力を注いできたことは何ですか？",
+      "hint": [
+        "一生懸命取り組んだこと、挑戦したこと、",
+        "嬉しかったこと、悔しかったこと、",
+        "仲間との思い出など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_WORK_VALUES",
+      "themeId": "work",
+      "kind": "basic",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "大切にしてきたこと",
+      "question": "仕事や役割を果たす上で、あなたが大切にしてきたことは何ですか？",
+      "hint": [
+        "人との接し方、仕事への向き合い方、",
+        "自分なりの信条やこだわり、",
+        "経験を通じて学んだことなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_TURNING_POINTS_CHANGE",
+      "themeId": "turning_points",
+      "kind": "basic",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "人生の転機",
+      "question": "これまでの人生で、あれは転機だったなと思う出来事は？",
+      "hint": [
+        "新しい環境への一歩、結婚、引っ越し、",
+        "仕事の変化、決断、思いがけない出来事、",
+        "人生の方向が変わった経験など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_TURNING_POINTS_HARDSHIP",
+      "themeId": "turning_points",
+      "kind": "basic",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "人生の山や谷",
+      "question": "これまでで、特に苦しかったこと、苦難や挫折はありますか？",
+      "hint": [
+        "もう勘弁ということでも、乗り越えたことでも",
+        "無理なくお話しできることで大丈夫です。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_TURNING_POINTS_ENCOUNTERS",
+      "themeId": "turning_points",
+      "kind": "basic",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "心に残るご縁",
+      "question": "あなたの人生に影響を与えた人や、心に残っている出会いについて教えてください。",
+      "hint": [
+        "恩師、友人、仲間、人生の伴侶、",
+        "尊敬する人、支えてくれた人、",
+        "忘れられない言葉など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_ANCESTORS",
+      "themeId": "family",
+      "kind": "basic",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "親やご先祖様のこと",
+      "question": "ご両親や祖父母、ご先祖様について、覚えていることや聞いていることを教えてください。",
+      "hint": [
+        "どんな人だったか、思い出、",
+        "家族から聞いた話",
+        "家族の歴史や受け継いできたものなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_MEMORIES",
+      "themeId": "family",
+      "kind": "basic",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "家族との思い出",
+      "question": "家族と過ごしてきた時間の中で、特に心に残っている思い出はありますか？",
+      "hint": [
+        "出会い、結婚、子どもの誕生や成長、",
+        "家族旅行、年中行事、何気ない日常、",
+        "共に過ごした大切な時間など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_FEELINGS",
+      "themeId": "family",
+      "kind": "basic",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "家族への想い",
+      "question": "家族に対して、どんな想いがありますか？",
+      "hint": [
+        "感謝していること、伝えたいこと、",
+        "言葉にしてこなかったこと。",
+        "願っていること、亡くなった人への想いなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_NOW_FUTURE_REFLECTION",
+      "themeId": "now_future",
+      "kind": "basic",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "人生を振り返って",
+      "question": "これまでの人生を振り返って、人生についてどんなことを感じていますか？",
+      "hint": [
+        "経験を通じて学んだこと、自分なりの生き方や信念、",
+        "大切にしてきた言葉、幸せについて思うことなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_NOW_FUTURE_DAYS",
+      "themeId": "now_future",
+      "kind": "basic",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "これからの人生",
+      "question": "これから、どんな日々を過ごしていきたいですか？",
+      "hint": [
+        "楽しみにしていること、やってみたいこと、",
+        "会いたい人、行ってみたい場所、",
+        "これからの夢や目標など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_NOW_FUTURE_MESSAGE",
+      "themeId": "now_future",
+      "kind": "basic",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "main",
+      "title": "未来へ届ける言葉",
+      "question": "これからを生きる家族や、未来の世代へ、どんな言葉を残したいですか？",
+      "hint": [
+        "子どもや孫、まだ見ぬ家族へのメッセージ、",
+        "伝えておきたいこと、願いや励ましなど。",
+        "飾らない言葉で自由に。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_OPENING_BEST_THREE",
+      "themeId": "opening",
+      "kind": "extra",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "after-main",
+      "title": "私のベスト3",
+      "question": "あなたの好きなもの、おすすめしたいもののベスト3を教えてください。",
+      "hint": [
+        "映画、本、音楽、旅先、お店、食べ物など。",
+        "好きなジャンルを選んで、その理由もぜひ。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_OPENING_LAST_MEAL",
+      "themeId": "opening",
+      "kind": "extra",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "after-main",
+      "title": "最後の晩餐",
+      "question": "もし人生最後の日に好きなものを食べられるとしたら、何を食べたいですか？",
+      "hint": [
+        "懐かしい家庭料理、思い出の味、",
+        "大好物、誰かと一緒に食べたいものなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_OPENING_SURPRISE",
+      "themeId": "opening",
+      "kind": "extra",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "after-main",
+      "title": "実はこんな一面も",
+      "question": "家族や周りの人が意外に思うような、あなたの一面はありますか？",
+      "hint": [
+        "意外な特技、趣味、こだわり、",
+        "密かな楽しみ、ちょっとした自慢など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_CHILDHOOD_ERA",
+      "themeId": "childhood",
+      "kind": "extra",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "懐かしいあの時代",
+      "question": "あなたが子どもだった頃は、どんな時代でしたか？",
+      "hint": [
+        "家電、テレビ、食べ物、交通手段、",
+        "流行、町の風景、",
+        "今では見られなくなったものなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_CHILDHOOD_TREASURE",
+      "themeId": "childhood",
+      "kind": "extra",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "子どもの頃の宝物",
+      "question": "子どもの頃、大切にしていたものや、欲しくてたまらなかったものはありますか？",
+      "hint": [
+        "おもちゃ、自転車、洋服、",
+        "本、親に買ってもらったものなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_CHILDHOOD_MISCHIEF",
+      "themeId": "childhood",
+      "kind": "extra",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "忘れられないいたずら",
+      "question": "子どもの頃のいたずらや失敗で、今でも覚えていることはありますか？",
+      "hint": [
+        "親や先生に叱られたこと、",
+        "友達との秘密、今では笑える思い出など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_YOUTH_LOVE",
+      "themeId": "youth",
+      "kind": "extra",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "恋の思い出",
+      "question": "初恋や青春時代の恋愛について、覚えていることはありますか？",
+      "hint": [
+        "好きだった人、片想い、",
+        "初めてのデート、失恋、当時の恋愛事情など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_YOUTH_FRIENDS",
+      "themeId": "youth",
+      "kind": "extra",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "忘れられない仲間",
+      "question": "学生時代の友人や仲間の中で、特に思い出に残っている人はいますか？",
+      "hint": [
+        "親友、一緒に夢を追った仲間、",
+        "今も付き合いのある人、もう一度会いたい人など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_YOUTH_YOUNGER_SELF",
+      "themeId": "youth",
+      "kind": "extra",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "あの頃の自分へ",
+      "question": "学生時代の自分に会えるとしたら、どんな言葉をかけたいですか？",
+      "hint": [
+        "もっとやっておけばよかったこと、",
+        "心配しなくてもよかったこと、",
+        "励ましてあげたいことなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_WORK_FIRST_JOB",
+      "themeId": "work",
+      "kind": "extra",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "働き始めた頃",
+      "question": "初めて仕事をした頃のことを教えてください。",
+      "hint": [
+        "初出勤、初任給、職場の雰囲気、",
+        "先輩や上司、当時の気持ちなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_WORK_MISTAKE",
+      "themeId": "work",
+      "kind": "extra",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "しくじり先生",
+      "question": "自分の経験から、これは真似しない方がいいと伝えたいことはありますか？",
+      "hint": [
+        "大きな失敗、判断を誤ったこと、",
+        "遠回りした経験、今だから笑って話せることなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_WORK_PRIDE",
+      "themeId": "work",
+      "kind": "extra",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "ちょっと自慢したいこと",
+      "question": "これまで頑張ってきた中で、ちょっと自慢したいことはありますか？",
+      "hint": [
+        "達成したこと、褒められたこと、",
+        "誰にも知られていない努力、自分なりの誇りなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_TURNING_POINTS_ROLE_MODEL",
+      "themeId": "turning_points",
+      "kind": "extra",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "尊敬する人",
+      "question": "あなたが尊敬している人や、こんな人になりたいと思った人はいますか？",
+      "hint": [
+        "身近な人、歴史上の人物、著名人、",
+        "人生の師。その人のどんなところに惹かれたかなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_TURNING_POINTS_ANOTHER_CHOICE",
+      "themeId": "turning_points",
+      "kind": "extra",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "もし、あの時",
+      "question": "人生の中で、もしあの時、別の道を選んでいたらと思うことはありますか？",
+      "hint": [
+        "進路、仕事、結婚、大きな決断、",
+        "諦めた夢、選ばなかった人生など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_TURNING_POINTS_NOW_CAN_TELL",
+      "themeId": "turning_points",
+      "kind": "extra",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "今だから話せること",
+      "question": "当時はなかなか話せなかったけれど、今だから話せることはありますか？",
+      "hint": [
+        "胸の内にしまっていた想い、当時の本音、",
+        "家族の知らないエピソードなど。",
+        "話せる範囲で構いません。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_FATHER",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "父のこと",
+      "question": "あなたのお父さんは、どんな方ですか？ または、どんな方でしたか？",
+      "hint": [
+        "人柄、仕事、口癖、教えてくれたこと、",
+        "二人の思い出、今のお父さんへの想いなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_MOTHER",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "母のこと",
+      "question": "あなたのお母さんは、どんな方ですか？ または、どんな方でしたか？",
+      "hint": [
+        "人柄、暮らしぶり、手料理、",
+        "よく言われた言葉、二人の思い出、",
+        "今のお母さんへの想いなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_GRANDPARENTS",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "祖父母のこと",
+      "question": "あなたのおじいさん、おばあさんについて、覚えていることを教えてください。",
+      "hint": [
+        "一緒に過ごした時間、人柄、暮らし、",
+        "聞かせてもらった昔話、受け継いだものなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_FAMILY_HISTORY",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 4,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "わが家に伝わる話",
+      "question": "あなたが知っている、わが家の歴史や昔から伝わる話はありますか？",
+      "hint": [
+        "家のルーツ、先祖の仕事、家族の苦労、",
+        "故郷、家訓、習慣、",
+        "自分しか知らないかもしれない話など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_SIBLINGS",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 5,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "きょうだいのこと",
+      "question": "あなたのきょうだいについて、心に残っていることを教えてください。",
+      "hint": [
+        "幼い頃の関係、一緒に遊んだこと、",
+        "けんか、助け合ったこと、今の想いなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_PARTNER",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 6,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "伴侶との歩み",
+      "question": "人生の伴侶との出会いや、共に歩んできた日々について教えてください。",
+      "hint": [
+        "出会ったきっかけ、結婚、二人で乗り越えたこと、",
+        "何気ない日常、日頃は伝えられていない想いなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_BIRTH",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 7,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "子どもが生まれた日",
+      "question": "お子さんが生まれた時のことを覚えていますか？",
+      "hint": [
+        "生まれるまでの気持ち、初めて顔を見た時のこと、",
+        "名前に込めた想い、その頃の暮らしなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_CHILDREN",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 8,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "子どもへの想い",
+      "question": "お子さんとの思い出や、今のお子さんへの想いを聞かせてください。",
+      "hint": [
+        "成長を感じた瞬間、嬉しかったこと、",
+        "心配したこと、伝えておきたいことなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_FAMILY_GRANDCHILDREN",
+      "themeId": "family",
+      "kind": "extra",
+      "order": 9,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "孫への想い",
+      "question": "お孫さんとの思い出や、お孫さんへの想いを聞かせてください。",
+      "hint": [
+        "初めて会った時の気持ち、一緒に過ごした時間、",
+        "かわいらしいエピソード、これからへの願いなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_NOW_FUTURE_ANOTHER_LIFE",
+      "themeId": "now_future",
+      "kind": "extra",
+      "order": 1,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "もう一度、人生を歩むなら",
+      "question": "もしもう一度人生を歩むとしたら、どんな人生を歩んでみたいですか？",
+      "hint": [
+        "もう一度経験したいこと、違う道への挑戦、",
+        "やり残したこと、同じ人生を歩みたい理由など。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_NOW_FUTURE_DREAM",
+      "themeId": "now_future",
+      "kind": "extra",
+      "order": 2,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "未来への夢",
+      "question": "これからの家族や社会、世界が、どんな未来になってほしいと思いますか？",
+      "hint": [
+        "子どもたちの未来、地域、日本、世界、",
+        "次の世代に受け継がれてほしいものなど。"
+      ]
+    },
+    {
+      "id": "BOOK_20261214_NOW_FUTURE_HAPPINESS",
+      "themeId": "now_future",
+      "kind": "extra",
+      "order": 3,
+      "version": "koebook_20261214",
+      "phase": "after-theme",
+      "title": "私にとっての幸せ",
+      "question": "あなたにとって、幸せとは何ですか？",
+      "hint": [
+        "幸せを感じる瞬間、大切な人、何気ない日常、",
+        "年齢とともに変わってきた幸せの形など。"
+      ]
+    }
+  ],
+  "freeQuestionIds": [
+    "BOOK_20261214_OPENING_DAILY_JOY",
+    "BOOK_20261214_CHILDHOOD_HOME",
+    "BOOK_20261214_FAMILY_MEMORIES"
+  ],
+  "requestPerspectives": [
+    {
+      "id": "REQUEST_20261214_CHILDHOOD_CHILD",
+      "themeId": "childhood",
+      "title": "幼い頃の私",
+      "question": "私は、どんな子どもでしたか？"
+    },
+    {
+      "id": "REQUEST_20261214_CHILDHOOD_UNKNOWN",
+      "themeId": "childhood",
+      "title": "私の知らない昔話",
+      "question": "名前の由来や、私が生まれた頃や幼い頃のこと、覚えていることがあれば教えてください。"
+    },
+    {
+      "id": "REQUEST_20261214_YOUTH_STUDENT",
+      "themeId": "youth",
+      "title": "あの頃の私",
+      "question": "学生時代の私は、どんな人でしたか？"
+    },
+    {
+      "id": "REQUEST_20261214_YOUTH_DAYS",
+      "themeId": "youth",
+      "title": "一緒に過ごした青春",
+      "question": "当時、私と一緒に過ごした時間の中で、心に残っている思い出はありますか？"
+    },
+    {
+      "id": "REQUEST_20261214_YOUTH_NOW",
+      "themeId": "youth",
+      "title": "今だから話せること",
+      "question": "あの頃は言えなかったけれど、今だから話せることはありますか？"
+    },
+    {
+      "id": "REQUEST_20261214_WORK_ROLE",
+      "themeId": "work",
+      "title": "仕事をする私",
+      "question": "仕事や日々の役割に取り組む私を、あなたはどのように見ていましたか？"
+    },
+    {
+      "id": "REQUEST_20261214_WORK_TOGETHER",
+      "themeId": "work",
+      "title": "共に歩んだ日々",
+      "question": "私と一緒に取り組んだことや、共に過ごした時間の中で、印象に残っていることはありますか？"
+    },
+    {
+      "id": "REQUEST_20261214_WORK_RECEIVED",
+      "themeId": "work",
+      "title": "私から受け取ったもの",
+      "question": "私との関わりの中で、心に残っている言葉や、何か影響を受けたことはありますか？"
+    },
+    {
+      "id": "REQUEST_20261214_TURNING_POINTS_MEETING",
+      "themeId": "turning_points",
+      "title": "私たちの出会い",
+      "question": "私と出会った頃のことを覚えていますか？ 当時の印象を教えてください。"
+    },
+    {
+      "id": "REQUEST_20261214_TURNING_POINTS_EVENT",
+      "themeId": "turning_points",
+      "title": "忘れられない出来事",
+      "question": "私との関わりの中で、特に心に残っている出来事はありますか？"
+    },
+    {
+      "id": "REQUEST_20261214_TURNING_POINTS_TIME",
+      "themeId": "turning_points",
+      "title": "あの時の私",
+      "question": "私の人生の転機や、大きな変化があった頃のことを、あなたはどのように覚えていますか？"
+    },
+    {
+      "id": "REQUEST_20261214_FAMILY_MEETING",
+      "themeId": "family",
+      "title": "出会った頃のこと",
+      "question": "出会った頃のこと、最初の印象などを教えてください。"
+    },
+    {
+      "id": "REQUEST_20261214_FAMILY_HISTORY",
+      "themeId": "family",
+      "title": "わが家の物語",
+      "question": "私たちの家族やご先祖様について、残しておきたい話はありますか？"
+    },
+    {
+      "id": "REQUEST_20261214_FAMILY_PRESENCE",
+      "themeId": "family",
+      "title": "家族としての私",
+      "question": "家族としての私は、あなたにとってどんな存在ですか？"
+    },
+    {
+      "id": "REQUEST_20261214_FAMILY_MEMORIES",
+      "themeId": "family",
+      "title": "私との思い出",
+      "question": "私と家族として過ごしてきた時間の中で、心に残っている思い出はありますか？"
+    },
+    {
+      "id": "REQUEST_20261214_NOW_FUTURE_FUTURE",
+      "themeId": "now_future",
+      "title": "あなたのこれから",
+      "question": "あなたがこれからやってみたいことや、楽しみにしていることは何ですか？"
+    },
+    {
+      "id": "REQUEST_20261214_NOW_FUTURE_TOGETHER",
+      "themeId": "now_future",
+      "title": "これから一緒に",
+      "question": "これから私と一緒にやってみたいことや、楽しみにしていることはありますか？"
+    },
+    {
+      "id": "REQUEST_20261214_NOW_FUTURE_MESSAGE",
+      "themeId": "now_future",
+      "title": "私へのメッセージ",
+      "question": "この機会に私に伝えたいことがあれば、自由にお話しください。"
+    }
+  ]
+}

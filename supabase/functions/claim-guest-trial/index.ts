@@ -1,3 +1,4 @@
+import curriculum from "../_shared/book-curriculum-20261214.json" with {type:"json"};
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
@@ -65,7 +66,7 @@ serve(async request => {
       guestSessionId = handoff.guest_trial_session_id;
     }
     const trialLookup = admin.from('guest_trial_sessions')
-      .select('id,token_hash,status,expires_at,origin_kind,claimed_user_id,claimed_project_id,purchase_bound_user_id,purchase_bound_project_id,purchase_bound_at');
+      .select('id,token_hash,status,expires_at,origin_kind,claimed_user_id,claimed_project_id,purchase_bound_user_id,purchase_bound_project_id,purchase_bound_at,question_version');
     const { data: trial, error: trialError } = await (guestSessionId
       ? trialLookup.eq('id', guestSessionId) : trialLookup.eq('token_hash', await sha256(sessionToken)))
       .maybeSingle();
@@ -124,7 +125,8 @@ serve(async request => {
       .select('question_id,audio_path,audio_mime,transcription_state')
       .eq('session_id', trial.id).order('question_id');
     if (answerError) throw answerError;
-    const expected = ['TY_TRIAL_CHILDHOOD01','TY_TRIAL_CHILDHOOD02','TY_TRIAL_CHILDHOOD03'];
+    const expected = trial.question_version === curriculum.version ? curriculum.freeQuestionIds
+      : ['TY_TRIAL_CHILDHOOD01','TY_TRIAL_CHILDHOOD02','TY_TRIAL_CHILDHOOD03'];
     if (answers?.length !== 3 || expected.some(id => !answers.some(a =>
       a.question_id === id && a.transcription_state === 'complete')))
       return respond({ error: '3問の保存状態を確認できません' }, 409);

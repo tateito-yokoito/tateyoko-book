@@ -68,7 +68,7 @@
   background:transparent;
   color:#d0d8df;
 }
-.story-sky-content .recording-question-hint-label{display:none}
+.story-sky-content .recording-question-hint-label:not(.is-curriculum-hint){display:none}
 .story-sky-content .reading-question .recording-question-hint p:not(.recording-question-hint-label){
   margin:0 0 12px;
   font-size:1rem;
