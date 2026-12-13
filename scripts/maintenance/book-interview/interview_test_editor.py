@@ -6,24 +6,9 @@ import os
 import re
 from pathlib import Path
 
-from interview_test_worker import THEMES, check_pause, stage, write
+from interview_test_worker import THEMES, check_pause, interview_themes, stage, write
 from interview_review_questions import normalize_check
 from interview_reference_terms import editor_text, paragraph_names, replace_names
-
-def interview_themes(case):
-    metadata = case / "case.json"
-    if not metadata.exists() or json.loads(metadata.read_text()).get("curriculumVersion") != "koebook_20261214":
-        return THEMES
-    catalog_path = Path(__file__).resolve().parents[3] / "supabase/functions/_shared/book-curriculum-20261214.json"
-    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-    keywords = {theme: words for theme, _, words in THEMES}
-    keyword_groups = {
-        "childhood": ("childhood",), "youth": ("student",), "work": ("work",),
-        "turning_points": ("turning", "people"), "family": ("family",), "now_future": ("future",),
-    }
-    themes = [(theme["id"], theme["label"], " ".join(keywords[key] for key in keyword_groups[theme["id"]]))
-              for theme in catalog["themes"] if theme["order"] > 0]
-    return themes + [("favorites", catalog["themes"][0]["appendixLabel"], keywords["favorites"])]
 
 MAX_SOURCE_CHARS = 2500
 

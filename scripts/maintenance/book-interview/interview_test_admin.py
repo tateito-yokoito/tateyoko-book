@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from interview_test_worker import THEMES, decode, reference_ranges, write
+from interview_test_worker import decode, interview_themes, reference_ranges, write
 from interview_reference_terms import reference_term_candidates
 import interview_quality_review as quality
 
@@ -108,7 +108,7 @@ class Console:
             "review": review,
             "reviewQuestions": review_questions(review) if review else [],
             "book": read(self.case / "test-book.json"),
-            "themes": [row[1] for row in THEMES],
+            "themes": [row[1] for row in interview_themes(self.case)],
             "stage": read(self.case / "stage.json"),
             "generationTiming": self.generation_timing(),
             "pausing": (self.case / "pause-request").exists(),
@@ -323,7 +323,7 @@ class Console:
         rows = incoming["stories"]
         if not isinstance(rows, list) or len(rows) > 500:
             raise ValueError("語り一覧を確認してください")
-        valid = set(row[1] for row in THEMES) | {"テーマ確認"}
+        valid = set(row[1] for row in interview_themes(self.case)) | {"テーマ確認"}
         timing = {part: read(self.case / f"transcript-{part}.json")["duration"]
                   for part in range(1, len(self.sources) + 1)}
         seen = set()
@@ -414,7 +414,7 @@ class Console:
         selected = [r for r in state["stories"] if r["include"]]
         if not selected:
             raise ValueError("確認済みの語りを一つ以上収録してください")
-        rank = {row[1]: index for index, row in enumerate(THEMES)}
+        rank = {row[1]: index for index, row in enumerate(interview_themes(self.case))}
         selected.sort(key=lambda row: rank[row["theme"]])
         (self.case / "proof.pdf").unlink(missing_ok=True)
         book = {"revision": state["revision"], "stories": selected, "confirmed": False}
@@ -455,7 +455,7 @@ class Console:
         book = read(self.case / "test-book.json")
         if not book or book["revision"] != data.get("revision"):
             raise ValueError("反映した版を確認してください")
-        codes = {label: code for code, label, _ in THEMES}
+        codes = {label: code for code, label, _ in interview_themes(self.case)}
         binding = self.binding
         edition = {
             "title": binding.get("bookTitle") or "わたしの物語（制作TEST）",
