@@ -12347,9 +12347,9 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
   };
 
   return (
-    <div className="onboarding-preferences h-full overflow-y-auto fade-enter px-4 py-8">
+    <div className={`onboarding-preferences h-full overflow-y-auto fade-enter px-4 py-8${step === 1 ? " onboarding-preferences--expectations" : ""}`}>
       <div className="onboarding-preferences__inner mx-auto flex min-h-full w-full max-w-[520px] flex-col">
-        <div className="flex-1 py-6">
+        <div className="onboarding-preferences__content flex-1 py-6">
           {step === 1 && (
             <>
               <div className="mb-8 text-center">
@@ -12357,7 +12357,8 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
                   どんな時間にしたいですか
                 </p>
                 <p className="mt-3 text-sm leading-loose text-white/42">
-                  近いものを選んでください。いくつでも選べます。
+                  近いものを選んでください。<br />
+                  <span className="whitespace-nowrap">(複数選択可)</span>
                 </p>
               </div>
 
