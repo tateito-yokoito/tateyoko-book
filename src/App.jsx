@@ -12347,7 +12347,7 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
   };
 
   return (
-    <div className={`onboarding-preferences h-full overflow-y-auto fade-enter px-4 py-8${step <= 2 ? " onboarding-preferences--compact-top" : ""}`}>
+    <div className={`onboarding-preferences h-full overflow-y-auto fade-enter px-4 py-8${step === 3 ? " onboarding-preferences--people" : ""}`}>
       <div className="onboarding-preferences__inner mx-auto flex min-h-full w-full max-w-[520px] flex-col">
         <div className="onboarding-preferences__content flex-1 py-6">
           {step === 1 && (
@@ -12408,7 +12408,7 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
 
           {step === 3 && (
             <>
-              <div className="mb-8 text-center">
+              <div className="onboarding-preferences__people-heading mb-8 text-center">
                 <p className="text-white/90 text-[1.16rem] text-narrative">
                   ご家族や大切な方
                 </p>
@@ -12431,11 +12431,6 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
                   ))}
                 </div>
               </div>
-
-              <p className="mt-7 text-center text-xs leading-loose text-white/32">
-                お名前などを入力する必要はありません。<br />
-                あとから話したくなったときに、自由にお話しいただけます。
-              </p>
             </>
           )}
         </div>

@@ -400,12 +400,46 @@ input.quiet-input:-webkit-autofill:active {
 }
 
 @media (max-width: 899px) {
-  .onboarding-preferences--compact-top {
+  .onboarding-preferences {
     padding-top: 0;
   }
 
-  .onboarding-preferences--compact-top .onboarding-preferences__content {
+  .onboarding-preferences__content {
     padding-top: 0.25rem;
+  }
+
+  .app-container:has(> .onboarding-preferences--people) {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  }
+
+  .onboarding-preferences--people {
+    padding-inline: 0.25rem;
+    padding-bottom: 0;
+  }
+
+  .onboarding-preferences--people .onboarding-preferences__content {
+    padding-bottom: 0.5rem;
+  }
+
+  .onboarding-preferences__people-heading {
+    margin-bottom: 1rem;
+  }
+
+  .onboarding-preferences--people .onboarding-preferences__card {
+    padding: 0.75rem;
+  }
+
+  .onboarding-preferences--people .onboarding-preferences__choices {
+    gap: 0.375rem;
+  }
+
+  .onboarding-preferences--people .onboarding-choice {
+    min-height: 44px;
+    padding-inline: 0.625rem;
+  }
+
+  .onboarding-preferences--people .onboarding-preferences__actions {
+    padding-top: 0.75rem;
   }
 }
 
