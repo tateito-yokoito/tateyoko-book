@@ -133,6 +133,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     timelineRecords, loadTimelineRecord,
   );
   const photoEvents = timeline.filter(event => (event.galleryPhotos || event.photos).length);
+  const visibleTimeline = timeline.filter(event => event.showInTimeline !== false);
   const photoEvent = timeline.find(event => event.id === photoEventId);
   const detailEvent = eventDetail?.tab === activeTab && timeline.find(event => event.id === eventDetail.id);
   const openEventDetail = (id,trigger) => {
@@ -170,7 +171,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     (!canManageTimelineAttachments || canManageTimelineAttachments(item));
   const closeEvent = () => setEventDetail(null);
   const mediaViewer = galleryEvent && <FamilyTimelineViewer client={timelinePhotoClient} label={galleryEvent.label}
-    photos={['records','editor'].includes(timelineViewer.source) ? galleryEvent.photos : galleryEvent.galleryPhotos || galleryEvent.photos}
+    photos={timelineViewer.source === 'editor' ? galleryEvent.photos : galleryEvent.galleryPhotos || galleryEvent.photos}
     initialPhotoId={timelineViewer.photoId} returnFocus={timelineViewer.trigger}
     returnLabel={{records:'記録へ戻る',detail:'出来事の詳細へ戻る',editor:'添付の管理へ戻る'}[timelineViewer.source]}
     onClose={() => setTimelineViewer(null)}/>;
@@ -318,7 +319,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {books.length > 0 && onOpenBook && <a className="fp-person-add-story" href="/contact/">別のBOOK制作を相談する</a>}
     </section>}
     {activeTab === 'memories' && <section className="fp-person-content" role="tabpanel">
-      {recordsContent || <h2>写真と思い出</h2>}
+      {(typeof recordsContent === 'function' ? recordsContent(openEventDetail) : recordsContent) || <h2>写真と思い出</h2>}
       {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {recordsPreview && photoEvents.length > 0 && <h2>年表の添付</h2>}
       {photoEvents.length > 0 && <div className="fp-person-memories">{photoEvents.map(event =>
@@ -330,7 +331,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
               <ChevronRight size={17} aria-hidden="true"/>
             </button>
           </header>
-          <FamilyTimelineGallery client={timelinePhotoClient} photos={event.photos}
+          <FamilyTimelineGallery client={timelinePhotoClient} photos={event.galleryPhotos || event.photos}
             onOpen={(photoId,trigger) => setTimelineViewer({eventId:event.id,photoId,trigger,source:'records'})}/>
         </article>)}</div>}
       {memories.length ? <div className="fp-person-memories">{memories.map(item =>
@@ -347,7 +348,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     {activeTab === 'timeline' && <section className="fp-person-content" role="tabpanel">
       <h2>人生の年表</h2>{timelineAreaSharing}
       {(timelinePhotosError || timelineRecordsError) && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
-      {timeline.length ? <div className="fp-person-timeline">{timeline.map(item => {
+      {visibleTimeline.length ? <div className="fp-person-timeline">{visibleTimeline.map(item => {
         const galleryPhotos = item.galleryPhotos || item.photos;
         const relatedNames = timelineEventPeople(item,timelinePeople);
         const recordIds = timelineLinkedRecords(galleryPhotos);
