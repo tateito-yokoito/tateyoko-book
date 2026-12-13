@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 const KIND = {
+  voice_recording_failed: "マイク・録音",
   voice_upload_failed: "音声の保存",
   voice_transcription_failed: "文字起こし",
   answer_save_failed: "回答の保存",
@@ -10,6 +11,12 @@ const IMPORTANCE = {
   record: { label: "記録のみ", className: "bg-slate-100 text-slate-600", description: "単発の失敗。再試行・自然復旧を確認します。" },
   review: { label: "要確認", className: "bg-amber-100 text-amber-800", description: "同じ操作で失敗が続いています。運営が状況を確認します。" },
   urgent: { label: "至急確認", className: "bg-rose-100 text-rose-800", description: "短時間に失敗が重なっています。優先して調査します。" },
+};
+const STAGE = {
+  mic_permission: 'マイクの許可', mic_missing: 'マイクが見つからない', mic_unavailable: 'マイクを使用できない',
+  recorder_start: '録音の開始', recorder_error: '録音中', empty_recording: '音声の取得',
+  prepare: '音声の準備', reserve: '音声の保存先の確保', storage: '音声の送信',
+  transcription: '音声から文章への変換', defer_recording: '声だけを保存',
 };
 const STATUS = { open: "未確認", investigating: "調査中", resolved: "復旧・対応済み" };
 const when = (value) => value ? new Date(value).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }) : "—";
@@ -76,7 +83,7 @@ export default function OpsErrorHistory({ client, onOpenAccount, onOpenProject }
         <p className="mt-3 text-slate-700">{item.actor_name || "アカウント不明"} ／ {item.project_title || "物語を特定できません"}</p>
         <dl className="mt-3 grid gap-x-5 gap-y-1 text-xs text-slate-500 sm:grid-cols-2">
           <div>初回: {when(item.first_seen_at)}</div><div>最終: {when(item.last_seen_at)}</div>
-          <div>工程: {item.failure_point || "不明"}</div><div>コード: {item.error_code || "記録なし"}{item.http_status ? ` / HTTP ${item.http_status}` : ""}</div>
+          <div>工程: {STAGE[item.failure_point] || item.failure_point || "不明"}</div><div>コード: {item.error_code || "記録なし"}{item.http_status ? ` / HTTP ${item.http_status}` : ""}</div>
           <div>問いID: {item.user_question_id || "記録なし"}</div><div>通知: {item.email_sent_at ? when(item.email_sent_at) : "未送信"}</div>
         </dl>
         {item.events?.length > 0 && <details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer">失敗した操作の時刻を見る（{item.events.length}件）</summary><ol className="mt-2 space-y-1">{item.events.map((event, index) => <li key={`${event.occurred_at}-${index}`}>{index + 1}. {when(event.occurred_at)}</li>)}</ol></details>}

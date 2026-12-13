@@ -1171,6 +1171,12 @@ function isFormalOnboardingQuestion(question) {
   );
 }
 
+function usesStagedBookRecording(question) {
+  return question && !bookendKindForQuestion(question) && (
+    question.onboarding_group === 'starting_conversation' || !isFormalOnboardingQuestion(question)
+  );
+}
+
 // The same answer entry is available throughout the owned story, including
 // the three trial questions. Only voice-specific bookends are excluded.
 export function canWriteStoryQuestion(question) {
@@ -3310,7 +3316,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [recordingRecoveryBusy, setRecordingRecoveryBusy] = useState(false);
   const [recordingRecoveryError, setRecordingRecoveryError] = useState('');
   const [recordingRecoveryDismissed, setRecordingRecoveryDismissed] = useState(false);
-  const isObsoleteInitialRecording = attempt => attempt.mode === 'initial'
+  const isObsoleteInitialRecording = attempt => attempt.mode === 'initial' && !attempt.deferred_at
     && questionsDB.some(question => Number(question.sequence_order) === Number(attempt.sequence_order ?? attempt.sequenceOrder)
       && (question.status === 'answered' || Boolean(question.answered_at)));
   useEffect(() => {
@@ -3321,7 +3327,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
     let cancelled = false;
     (async () => {
       const { data, error } = await supabaseClient.from('answer_recording_attempts')
-        .select('id,answer_id,sequence_order,mode,storage_paths,created_at')
+        .select('id,answer_id,sequence_order,mode,storage_paths,created_at,deferred_at')
         .eq('user_id', user.id).eq('book_project_id', foundation.project.id)
         .eq('state', 'planned').order('created_at', { ascending: false }).limit(8);
       if (error || cancelled) return;
@@ -4666,8 +4672,7 @@ const handleRecordComplete = async (txt, dur, url, blob, details = {}) => {
   nextVoiceData.recordingStopReason = details.stopReason;
   const currentQ = questionsDB[progress.currentIndex];
   const shouldBackUp = Boolean(user?.id && foundation?.project?.id && currentQ?.user_question_id
-    && currentQ.onboarding_group !== 'trial_experience'
-    && !isFormalOnboardingQuestion(currentQ) && !bookendKindForQuestion(currentQ));
+    && usesStagedBookRecording(currentQ));
   if (shouldBackUp && hasBlob) {
     const draftId = crypto.randomUUID();
     try {
@@ -4960,9 +4965,7 @@ const reuseUploadedAttempt = sourceVoiceData.transcriptionFailureStage === 'tran
   && sourceVoiceData.recordingAttemptId
   && Array.isArray(sourceVoiceData.newAudioPaths)
   && sourceVoiceData.newAudioPaths.length > 0;
-const useRecordingAttempt = Boolean(foundation?.project?.id && currentQ?.user_question_id
-  && currentQ?.onboarding_group !== 'trial_experience'
-  && !isFormalOnboardingQuestion(currentQ) && !bookendKindForQuestion(currentQ));
+const useRecordingAttempt = Boolean(foundation?.project?.id && currentQ?.user_question_id && usesStagedBookRecording(currentQ));
 const plannedUploads = audioSegments.map((segment, i) => {
   const contentType = segment?.blob?.type || 'audio/mp4';
   const ext = contentType.includes('mp4') ? 'mp4' : contentType.includes('aac') ? 'aac' : 'webm';
@@ -5057,11 +5060,18 @@ const newTranscriptRaw =
   aiResult.transcript ||
   sourceVoiceData.transcript ||
   "";
+if (paths.length && !String(newTranscriptRaw).trim()) {
+  throw Object.assign(new Error('音声から文字を取得できませんでした'), {code:'empty_transcript'});
+}
 if (!Array.isArray(aiResult.segment_transcripts)
   || aiResult.segment_transcripts.length !== paths.length) {
   throw new Error('録音ごとの文字起こしを確認できませんでした');
 }
 
+void logActivity(supabaseClient, {
+  actorUserId: user.id, bookProjectId: foundation.project.id, answerId: targetAnswerId,
+  action: 'voice_transcription_succeeded', source: 'app',
+});
 const appendBase = editMode === "append" ? String(sourceVoiceData.editBaseText || "") : "";
 const transcriptRaw = joinStoryPassages(appendBase, newTranscriptRaw);
 
@@ -5150,8 +5160,7 @@ try {
   });
 }
 
-    // Only staged attempts are recoverable from the home screen. Trial and
-    // onboarding recordings remain on the review screen until formally saved.
+    // A staged attempt keeps its uploaded files for later recovery.
     return Boolean(useRecordingAttempt && paths.length > 0);
   } catch (error) {
     console.error(error);
@@ -5160,7 +5169,7 @@ try {
     // only. Never include audio, transcripts, storage paths or error messages.
     const safeCode = typeof error?.code === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(error.code)
       ? error.code : null;
-    const safeStatus = Number(error?.statusCode || error?.status || 0);
+    const safeStatus = Number(error?.statusCode || error?.status || error?.context?.status || 0);
     void logActivity(supabaseClient, {
       actorUserId: user?.id,
       bookProjectId: foundation?.project?.id || telemetryQuestion?.book_project_id || null,
@@ -5237,6 +5246,7 @@ const resumeStagedRecording = async attempt => {
         Number(draft.sequenceOrder) === Number(attempt.sequence_order)
         && draft.mode === attempt.mode)?.id || null,
       transcriptionFailureStage: 'transcription',
+      deferredReturn: attempt.deferred_at ? { scene: scene === 1 ? 'question_library' : scene, index: progress.currentIndex } : null,
       targetAnswerId: attempt.answer_id, answerId: attempt.answer_id,
       targetSequenceOrder: attempt.sequence_order,
       editRecordingMode: attempt.mode === 'initial' ? null : attempt.mode,
@@ -6948,7 +6958,7 @@ const handleSaveAnswer = async (tag = null) => {
 
     // A delivery link or an old open tab may bypass the introduction screen.
     // Never turn a save attempt into the main-start event that ends a gift guarantee.
-    if (requiresMainExperienceStart(currentQ) && foundation?.project?.id) {
+    if (!voiceData.recordingAttemptId && requiresMainExperienceStart(currentQ) && foundation?.project?.id) {
       const { data: access, error: accessError } = await supabaseClient.rpc("get_experience_access", {
         input_project_id: foundation.project.id
       });
@@ -6970,7 +6980,7 @@ const handleSaveAnswer = async (tag = null) => {
       const isEditRecording = editMode === "replace" || editMode === "append" || editMode === "voice_only";
       const answerProjectId = foundation?.project?.id || currentQ?.book_project_id || null;
       let ansId = voiceData.targetAnswerId || voiceData.answerId || crypto.randomUUID();
-      if (editMode === 'replace' && voiceData.targetAnswerId) {
+      if (!voiceData.recordingAttemptId && editMode === 'replace' && voiceData.targetAnswerId) {
         const { data: linked, error: linkedError } = await supabaseClient.rpc(
           'is_person_story_linked_answer', { input_answer_id: voiceData.targetAnswerId });
         if (linkedError) throw linkedError;
@@ -6988,6 +6998,22 @@ const handleSaveAnswer = async (tag = null) => {
       }
       telemetrySaveAnswerId = ansId;
 
+      const acceptRecordingSave = (committed, commitError) => {
+        if (commitError) throw commitError;
+        if (committed?.status === 'main_start_required') {
+          setScene(committed.production_started ? "hajimari_complete" : "onboarding_overview");
+          return false;
+        }
+        if (committed?.status === 'linked_audio_protected') {
+          throw Object.assign(new Error('年輪と共有中の音声は差し替えできません。'), {code:'linked_audio'});
+        }
+        if (committed?.status !== 'saved') throw new Error(committed?.status || '音声を確定できませんでした');
+        void logActivity(supabaseClient, {
+          actorUserId: user.id, bookProjectId: answerProjectId, answerId: committed.answer_id,
+          action: 'book_voice_save_succeeded', source: 'app',
+        });
+        return true;
+      };
       if (isEditRecording && voiceData.recordingAttemptId) {
         const { data: committed, error: commitError } = await supabaseClient.rpc('commit_answer_recording_with_segments', {
           input_attempt_id: voiceData.recordingAttemptId,
@@ -7001,9 +7027,7 @@ const handleSaveAnswer = async (tag = null) => {
           input_segment_transcripts: voiceData.recordingSegmentTranscripts || [],
           input_allow_rewrite: editMode === 'append' && voiceData.allowWholeTextRewrite === true,
         });
-        if (commitError || committed?.status !== 'saved') {
-          throw commitError || new Error(committed?.status || '音声を確定できませんでした');
-        }
+        if (!acceptRecordingSave(committed, commitError)) return;
         if (voiceData.localRecordingDraftId) {
           await deleteAnswerRecordingDraft(voiceData.localRecordingDraftId)
             .then(() => setLocalRecordingDrafts(previous => previous.filter(item => item.id !== voiceData.localRecordingDraftId)))
@@ -7064,9 +7088,7 @@ const handleSaveAnswer = async (tag = null) => {
             input_carry_edit_number: bookVoiceCarryText.editNumber,
           } : {}),
         }, privateBookAnswer);
-        if (commitError || committed?.status !== 'saved') {
-          throw commitError || new Error(committed?.status || '音声を確定できませんでした');
-        }
+        if (!acceptRecordingSave(committed, commitError)) return;
         if (bookVoiceCarryText) {
           localStorage.removeItem(draftStorageKey(user.id, answerProjectId, Number(currentSeq)));
           setBookVoiceCarryText(null);
@@ -7077,6 +7099,16 @@ const handleSaveAnswer = async (tag = null) => {
             .catch(error => console.warn('recording backup cleanup failed', error));
         }
         stagedAnswerId = committed.answer_id;
+        if (voiceData.deferredReturn) {
+          const destination = voiceData.deferredReturn;
+          setRecoverableRecordings(items => items.filter(item => item.id !== voiceData.recordingAttemptId));
+          setProgress(previous => ({ ...previous, currentIndex: destination.index }));
+          resetVoiceData();
+          if (indexEntry) leaveIndexedQuestion();
+          else setScene(destination.scene);
+          setSavedNotice('文字起こしした語りを保存しました');
+          return;
+        }
       }
 
       let finalAnswerId = stagedAnswerId || ansId;
@@ -7324,9 +7356,11 @@ if (oldTrialAudioPaths.length > 0) {
         setTrialRetention(await loadFreeTrialRetention(foundation?.project?.id));
       }
 
-      await markUserQuestionAnswered(currentQ?.user_question_id, {
-        strict: currentQ?.onboarding_group !== 'trial_experience',
-      });
+      if (!isInitialStagedRecording) {
+        await markUserQuestionAnswered(currentQ?.user_question_id, {
+          strict: currentQ?.onboarding_group !== 'trial_experience',
+        });
+      }
       emitJourney('save_complete');
       setQuestionsDB(current => current.map(question =>
         question.user_question_id === currentQ?.user_question_id
@@ -7621,15 +7655,64 @@ setScene(1);
       });
       alert(recordingKey && pendingVoiceNavigation.current === recordingKey
         ? "語りは保存済みです。画面を移動できなかったため、もう一度お試しください。"
-        : error?.code === "42501"
-        ? "本編の開始状態を確認できませんでした。録音はこの画面に残っています。"
-        : "保存に失敗しました。");
+        : error?.code === 'linked_audio' ? error.message
+        : "語りを保存できませんでした。録音はこの画面に残っています。時間をおいて保存するか、BOOKホームへ戻れます。");
       emitJourney('save_failed');
       setScene(3.5);
     } finally {
       setIsInitializing(false);
     }
   };
+
+  async function deferCurrentBookRecording() {
+    const attemptId = voiceData.recordingAttemptId;
+    const question = questionsDB[progress.currentIndex];
+    if (!attemptId || !question || !voiceData.newAudioPaths?.length || voiceData.editRecordingMode) return;
+    setIsInitializing(true);
+    try {
+      const {data,error} = await supabaseClient.rpc('defer_book_voice_transcription', {
+        input_attempt_id: attemptId, input_private: privateBookAnswer,
+      });
+      if (error) throw error;
+      if (data?.status === 'main_start_required') {
+        setScene(data.production_started ? 'hajimari_complete' : 'onboarding_overview');
+        return;
+      }
+      if (data?.status !== 'voice_saved') throw new Error('Voice could not be deferred');
+      setRecordingRecoveryDismissed(false);
+      const destination = voiceData.deferredReturn;
+      if (indexEntry) leaveIndexedQuestion();
+      else if (destination) {
+        setProgress(previous => ({ ...previous, currentIndex: destination.index }));
+        setScene(destination.scene);
+      } else {
+        await advanceAfterBookAnswer(question, '声を残しました。文字起こしはあとからできます。');
+      }
+      resetVoiceData();
+      setSavedNotice('声を残しました。文字起こしはあとからできます。');
+    } catch (error) {
+      void logActivity(supabaseClient, {
+        actorUserId: user.id, bookProjectId: foundation.project.id, answerId: voiceData.answerId,
+        action: 'answer_save_failed', source: 'app', outcome: 'failure',
+        metadata: { failure_point:'defer_recording', user_question_id:question.user_question_id,
+          error_code:error?.code || null, attempt_id:attemptId },
+      });
+      setVoiceData(previous => ({...previous, deferError:'声を確定できませんでした。録音はこの画面に残っています。'}));
+    } finally {
+      setIsInitializing(false);
+    }
+  }
+
+  function reportBookRecording(event, point) {
+    if (!user?.id || !foundation?.project?.id) return;
+    const failed = event !== 'recording_end';
+    void logActivity(supabaseClient, {
+      actorUserId:user.id, bookProjectId:foundation.project.id, source:'app',
+      action:failed ? 'voice_recording_failed' : 'voice_recording_succeeded',
+      outcome:failed ? 'failure' : 'success',
+      metadata:{user_question_id:questionsDB[progress.currentIndex]?.user_question_id || null, failure_point:point},
+    });
+  }
 
   const reviewQuestion=questionsDB[progress.currentIndex];
   const reviewQuestionId=reviewQuestion?.user_question_id;
@@ -7677,7 +7760,8 @@ setScene(1);
   onBack={() => setScene(1)}
   registerExitGuard={guard => { recordingExitGuardRef.current = guard; }}
   onJourneyEvent={emitJourney}
-onComplete={handleRecordComplete}
+  onRecordingStatus={reportBookRecording}
+  onComplete={handleRecordComplete}
 />);
   const advanceAfterBookAnswer = async (savedQuestion, notice = 'この文章を残しました') => {
     setWritingQuestion(null);
@@ -8165,17 +8249,17 @@ onComplete={handleRecordComplete}
         </div>
       )}
       {!recordingRecoveryDismissed && (recoverableRecordings.length > 0 || localRecordingDrafts.length > 0)
-        && !writingQuestion && ![-1, 3, 3.5].includes(scene) && (
+        && !writingQuestion && ![-1, 3, 3.5, 'story_pages'].includes(scene) && (
         <div role="status" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-[95] mx-auto max-w-xl rounded-2xl border border-white/20 bg-[#172337] p-5 text-white shadow-2xl">
-          <p className="text-lg">保存途中の声があります</p>
-          <p className="text-sm text-white/65 mt-2">録音の控えから、文字起こしと保存を再開できます。</p>
+          <p className="text-lg">{recoverableRecordings[0]?.deferred_at ? '文字起こし待ちの声があります' : '保存途中の声があります'}</p>
+          <p className="text-sm text-white/65 mt-2">同じ録音で、文字起こしと保存を再開できます。</p>
           {recordingRecoveryError && <p role="alert" className="mt-2 text-amber-200 text-sm">{recordingRecoveryError}</p>}
           <button type="button" onClick={() => {
             if (recoverableRecordings[0]) void resumeStagedRecording(recoverableRecordings[0]);
             else if (localRecordingDrafts[0]) void resumeLocalRecording(localRecordingDrafts[0]);
           }}
             disabled={recordingRecoveryBusy} className="mt-4 w-full min-h-12 rounded-xl bg-white text-slate-900 disabled:opacity-40">
-            {recordingRecoveryBusy ? '準備しています…' : '声の保存を再開する'}
+            {recordingRecoveryBusy ? '準備しています…' : recoverableRecordings[0]?.deferred_at ? '文字起こしを再開する' : '声の保存を再開する'}
           </button>
           <button type="button" onClick={() => setRecordingRecoveryDismissed(true)}
             className="mt-2 w-full min-h-11 text-white/60">あとで</button>
@@ -9890,6 +9974,11 @@ if (getProjectRoleInviteTokenFromUrl()) {
             : setScene(!isFormalOnboardingQuestion(currentQ) && !bookendKindForQuestion(currentQ) && resolvedThemeResumeContext ? "theme_resume" : 0)}
           editingSaved={Boolean(writingQuestion)}
           savedAnswer={(narrationWasReset && !writingQuestion ? null : currentBookReview) || (writingQuestion ? {audio:[],photos:bookAnswerPhotos} : null)}
+          savedExtraActions={recoverableRecordings.some(item => item.deferred_at && Number(item.sequence_order) === Number(currentQ.sequence_order)) &&
+            <button type="button" className="answer-review__finish" disabled={recordingRecoveryBusy}
+              onClick={() => void resumeStagedRecording(recoverableRecordings.find(item => item.deferred_at && Number(item.sequence_order) === Number(currentQ.sequence_order)))}>
+              保存した声を文字起こしする
+            </button>}
           savedPrivacyControl={currentBookReview?.answer?.id ? onSavingChange => <SavedAnswerPrivacyControl key={currentBookReview.answer.id}
             client={supabaseClient} projectId={bookProjectId} answerId={currentBookReview.answer.id} onSavingChange={onSavingChange}/> : undefined}
           writtenReview={justAnswered?.questionId===currentQ.user_question_id && justAnswered.written}
@@ -10040,8 +10129,13 @@ onRetry={() => {
   setScene(3);
 }}
 
-  onRetryTranscription={() => {
-    handleTranscribeForReview(voiceData);
+  onRetryTranscription={() => handleTranscribeForReview(voiceData)}
+  onDeferTranscription={!voiceData.editRecordingMode && voiceData.recordingAttemptId && voiceData.newAudioPaths?.length
+    ? deferCurrentBookRecording : undefined}
+  onLeaveRecordingReview={() => {
+    setRecordingRecoveryDismissed(false);
+    if (indexEntry) leaveIndexedQuestion();
+    else setScene('home');
   }}
   onSelectStyle={(style) => {
     setVoiceData(prev => {
@@ -10251,6 +10345,12 @@ onRetry={() => {
   foundation={foundation}
   questionSet={questionsDB}
   initialAnswerId={storyPagesFocusAnswerId}
+  pendingNarrations={recoverableRecordings.filter(item => item.deferred_at).map(item => ({
+    id:item.id,
+    title:questionsDB.find(question => Number(question.sequence_order) === Number(item.sequence_order))?.content,
+    resume:() => resumeStagedRecording(item),
+  }))}
+  pendingNarrationBusy={recordingRecoveryBusy}
   onOpenLifeOutline={() => {
     setLifeOutlineStatus("idle");
     setLifeOutlineReturnScene("story_pages");
@@ -19858,6 +19958,7 @@ export function Scene_Recording({
   onBack,
   registerExitGuard,
   onJourneyEvent = () => {},
+  onRecordingStatus = () => {},
   onComplete
 }) {
   const bookFlow = useContext(BookQuestionFlow);
@@ -20183,6 +20284,8 @@ const start = async () => {
     console.error(e);
     setStep("mic_error");
     onJourneyEvent(e?.name === 'NotAllowedError' ? 'mic_denied' : 'mic_unavailable');
+    onRecordingStatus('recording_failed', e?.name === 'NotAllowedError' ? 'mic_permission'
+      : e?.name === 'NotFoundError' ? 'mic_missing' : 'mic_unavailable');
   }
 };
 
@@ -20263,6 +20366,11 @@ const startActualRecording = async (preparedStream = null) => {
 
       mediaRef.current.onerror = e => {
         onJourneyEvent('recording_failed');
+        onRecordingStatus('recording_failed','recorder_error');
+        unsafeRecordingRef.current = false;
+        pendingExitRef.current = null;
+        clockRef.current.pause();
+        setStep('mic_error');
         console.error("[recording-debug] MediaRecorder error", {
           runId: debugRunIdRef.current,
           error: e
@@ -20335,8 +20443,8 @@ mediaRef.current.onstop = () => {
 
           mediaRef.current = null;
 
-          alert("音声をうまく取得できませんでした。もう一度、録音をお試しください。");
-          setStep(0);
+          onRecordingStatus('recording_failed','empty_recording');
+          setStep('mic_error');
           return;
         }
 
@@ -20345,6 +20453,7 @@ mediaRef.current.onstop = () => {
         const finalTranscript = [transcriptRef.current, interimRef.current].filter(Boolean).join(" ").trim();
 
         onJourneyEvent('recording_end');
+        onRecordingStatus('recording_end','recording');
         Promise.resolve().then(() => onComplete(
           finalTranscript,
           timeRef.current,
@@ -20429,9 +20538,10 @@ console.log("[recording-debug] recorder-only: wave monitor not used while record
     } catch (e) {
       console.error(e);
       stopWaveMonitor();
-      alert("マイクが使えません: " + e.message);
       onJourneyEvent(e?.name === 'NotAllowedError' ? 'mic_denied' : 'recording_failed');
-      setStep(0);
+      onRecordingStatus('recording_failed', e?.name === 'NotAllowedError' ? 'mic_permission'
+        : e?.name === 'NotFoundError' ? 'mic_missing' : 'recorder_start');
+      setStep('mic_error');
     }
   };
 
@@ -20573,7 +20683,8 @@ const controls = <>
       )}
 
       {step === "mic_error" && (
-        <MicAccessGuide onRetry={start} onContinue={onBack} continueLabel="問いに戻る" />
+        <MicAccessGuide onRetry={start} onContinue={onBack} continueLabel="問いに戻る"
+          message="録音を始められませんでした。マイクの設定を確認するか、問いに戻って文章で答えられます。" />
       )}
 
       {step === "countdown" && question?.onboarding_group === 'trial_experience' && !seasonalMode && !lightMode && (
@@ -20686,6 +20797,8 @@ export function Scene3_5_VoiceCheck({
   onAddMore,
   onRetry,
   onRetryTranscription,
+  onDeferTranscription,
+  onLeaveRecordingReview,
   onSelectStyle,
   onUpdateText,
   onPolishWhole,
@@ -20831,7 +20944,18 @@ export function Scene3_5_VoiceCheck({
         {voiceOnly && <p>この録音はWebブックに残します。今の文章は変更しません。</p>}
         {hasPolishError && !hasTranscriptionError && <p role="status">文章を整えられませんでした。文字起こしの本文は保存できます。</p>}
         {!canCommitMedia && <AnswerSaveStatus state={photoSaveState} onRetry={onPhotoRetry}/>}
-        {hasTranscriptionError && <p role="alert">{hasUploadError ? '音声を保存できませんでした。' : '文字起こしを完了できませんでした。'}</p>}
+        {hasTranscriptionError && <p role="alert">{hasUploadError
+          ? '録音はできましたが、送信できませんでした。通信が戻ったら、同じ録音を送れます。'
+          : onDeferTranscription
+            ? '録音は届いています。声を残して先に進み、あとから文字起こしできます。'
+            : '文字起こしできませんでした。録音を聴いて文章を入力することもできます。'}</p>}
+        {data.deferError && <p role="alert">{data.deferError}</p>}
+        {hasTranscriptionError && !hasUploadError && onDeferTranscription &&
+          <button type="button" className="answer-review__finish" disabled={working || !canCommitMedia} onClick={onDeferTranscription}>
+            {data.deferredReturn ? '声を残したまま戻る' : '声だけ残して次へ'}
+          </button>}
+        {hasUploadError && onLeaveRecordingReview && (data.localRecordingDraftId || data.deferredReturn) &&
+          <button type="button" className="question-mic-secondary" onClick={onLeaveRecordingReview}>録音の控えを残してBOOKホームへ</button>}
         {hasTranscriptionError && onRetryTranscription && <button type="button" className="question-mic-secondary" disabled={working} onClick={onRetryTranscription}>
           {hasUploadError ? '音声の保存をもう一度試す' : '文字起こしをもう一度試す'}
         </button>}
@@ -22345,6 +22469,8 @@ export function Scene_StoryPages({
   user,
   foundation,
   initialAnswerId = null,
+  pendingNarrations = [],
+  pendingNarrationBusy = false,
   questionSet: suppliedQuestionSet = [],
   onOpenLifeOutline,
   onTalkMore,
@@ -23275,6 +23401,15 @@ return (
 
 
       <div className="space-y-5 pb-6" data-story-pages-content>
+        {pendingNarrations.length > 0 && <section className="book-card space-y-3 p-4" aria-label="文字起こし待ちの声">
+          <h2 className="text-base font-semibold">文字起こし待ちの声</h2>
+          {pendingNarrations.map(item => <div key={item.id} className="space-y-1">
+            <p>{item.title || '保存した声'}</p>
+            <button type="button" className="question-mic-secondary" disabled={pendingNarrationBusy} onClick={item.resume}>
+              文字起こしを再開する
+            </button>
+          </div>)}
+        </section>}
         {loading ? (
           <div className="h-full flex items-center justify-center">
             <p className="text-white/35 text-[1rem] tracking-widest animate-pulse">読み込んでいます...</p>

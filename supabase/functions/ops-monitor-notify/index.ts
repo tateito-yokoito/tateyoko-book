@@ -20,7 +20,7 @@ type Finding = {
 
 type Incident = {
   id: string;
-  kind: "voice_upload_failed" | "voice_transcription_failed" | "answer_save_failed";
+  kind: "voice_recording_failed" | "voice_upload_failed" | "voice_transcription_failed" | "answer_save_failed";
   importance: "review" | "urgent";
   attempt_count: number;
   first_seen_at: string;
@@ -31,6 +31,7 @@ type Incident = {
 };
 
 const incidentLabels: Record<Incident["kind"], string> = {
+  voice_recording_failed: "マイク・録音",
   voice_upload_failed: "音声の保存",
   voice_transcription_failed: "文字起こし",
   answer_save_failed: "回答の保存",
