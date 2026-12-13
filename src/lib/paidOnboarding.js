@@ -38,6 +38,7 @@ const gatedScenes = new Set([
   'closing_complete', 'daily_mic_check', 'end_today', 'journey_wait', 'journey_finished',
 ]);
 export function resolvePaidOnboardingScene(requested, project, questions, context = {}) {
+  if (requested === 'home' && context.allowBookHome) return requested;
   if (requested === 'notification_setup' && context.notificationSetupReturnScene) return requested;
   const checkpoint = paidOnboardingCheckpoint(project, questions, context);
   if (checkpoint === null || requested === checkpoint) return requested;

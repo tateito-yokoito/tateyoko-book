@@ -3227,6 +3227,7 @@ if (perspectivePoints) {
 function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [isInitializing, setIsInitializing] = useState(true);
   const [scene, setScene] = useState(-1);
+  const [pausedBookProjectId, setPausedBookProjectId] = useState(null);
   const [guestClaimError, setGuestClaimError] = useState('');
   const purchaseSelection = commercePurchaseReviewRequested()
     && !new URLSearchParams(window.location.search).has('checkout')
@@ -3429,10 +3430,11 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
       return;
     }
     const activeRitualScene = getActiveOnboardingRitualScene(foundation?.project);
+    const allowBookHome = Boolean(pausedBookProjectId && pausedBookProjectId === foundation?.project?.id);
     const resolved = activeRitualScene
-      ? resolveOnboardingRitualEntryScene(scene, foundation?.project)
+      ? resolveOnboardingRitualEntryScene(scene, foundation?.project, { allowBookHome })
       : resolvePaidOnboardingScene(scene, foundation?.project, questionsDB, {
-        notificationPref, sharingPreference, notificationSetupReturnScene
+        notificationPref, sharingPreference, notificationSetupReturnScene, allowBookHome
       });
     if (resolved !== scene) setScene(resolved);
     const index = paidConversationIndex(foundation?.project, questionsDB);
@@ -3440,7 +3442,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
       setProgress(previous => ({ ...previous, currentIndex: index }));
     }
   }, [isInitializing, scene, foundation?.project, questionsDB, notificationPref, sharingPreference,
-    supportContext, receivedContext, progress.currentIndex, notificationSetupReturnScene]);
+    supportContext, receivedContext, progress.currentIndex, notificationSetupReturnScene, pausedBookProjectId]);
 
   const enterUnstartedConnections = (currentUser, connections) => {
     setUser(currentUser);
@@ -8002,6 +8004,7 @@ onComplete={handleRecordComplete}
     if (getDeliveryTokenFromUrl()) {
       window.history.replaceState(window.history.state, "", withoutDeliveryToken(window.location.href));
     }
+    setPausedBookProjectId(foundation?.project?.id || null);
     setScene("home");
   };
   const returnToHome = () => {
@@ -9216,9 +9219,18 @@ if (getProjectRoleInviteTokenFromUrl()) {
          currentIndex={progress.currentIndex}
          returnToFamilyHref={familyBookShelfHref(foundation?.person?.id,foundation?.family?.id)}
          onStartTalking={() => {
-           const activeRitualScene = getActiveOnboardingRitualScene(foundation?.project);
-           if (activeRitualScene) {
-             setScene(activeRitualScene);
+           setPausedBookProjectId(null);
+           const project = foundation?.project;
+           const activeRitualScene = getActiveOnboardingRitualScene(project);
+           const checkpoint = activeRitualScene ?? paidOnboardingCheckpoint(project, questionsDB, {
+             notificationPref, sharingPreference
+           });
+           if (checkpoint !== null) {
+             if (checkpoint === 0) {
+               const nextIndex = paidConversationIndex(project, questionsDB);
+               if (nextIndex >= 0) setProgress(previous => ({ ...previous, currentIndex: nextIndex }));
+             }
+             setScene(checkpoint);
              return;
            }
            if (
