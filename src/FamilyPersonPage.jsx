@@ -89,7 +89,7 @@ function TimelineEventDetail({ event, people, client, returnFocus, onClose, onOp
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
-  timelineRecords = [], timelineRecordsError = false, loadTimelineRecord, onOpenTimelineRecord,
+  initialTimelineEventId, initialStoryId, timelineRecords = [], timelineRecordsError = false, loadTimelineRecord, onOpenTimelineRecord,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, canManageTimelineAttachments, timelineAreaSharing,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
@@ -125,6 +125,11 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   const photoEvents = timeline.filter(event => (event.galleryPhotos || event.photos).length);
   const photoEvent = timeline.find(event => event.id === photoEventId);
   const detailEvent = timeline.find(event => event.id === eventDetail?.id);
+  const initialEvent = timeline.find(event => initialTimelineEventId &&
+    (event.id === initialTimelineEventId || event.mergedFactIds?.includes(initialTimelineEventId)));
+  useEffect(() => {
+    if (initialEvent && activeTab === 'timeline') setEventDetail({id:initialEvent.id});
+  }, [initialEvent?.id, initialTimelineEventId, activeTab]);
   const galleryEvent = photoEvents.find(event => event.id === timelineViewer?.eventId);
   const { age, status } = personLifeCaption(person);
   const birthDate = personDateCaption(person, 'birth', 'long');
@@ -201,7 +206,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         onDetailChange={setRingDetailOpen} localStories={ringStories || []}
         canEdit={ringCanEdit} onSave={onSaveRingStory} onLock={onLockRingStory} onDelete={onDeleteRingStory}
         onLoadLocalMedia={onLoadRingMedia} onLoadLocalPhotos={onLoadRingListPhotos}
-        onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories}
+        onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories} initialStoryId={initialStoryId}
         onDetailChange={setRingDetailOpen} onUsage={onRingUsage}
         canEdit={ringCanEdit} onSave={onSaveRingStory} onDelete={onDeleteRingStory}
         onLock={onLockRingStory} onLoadMedia={onLoadRingMedia} renderStorySharing={renderRingStorySharing}
