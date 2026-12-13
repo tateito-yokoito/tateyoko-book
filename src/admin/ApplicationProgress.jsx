@@ -60,7 +60,7 @@ function ProductionProgress({ row, detail = false }) {
     {date && <small className="block text-slate-600">最終保存 {date}</small>}
     {detail && <small className="block text-slate-600">
       無料3問 {progress.trialAnswered}問 · 追加の語り {progress.extraStories}話
-      {progress.selectedPhotos != null && ` · 選択した語りの写真 ${progress.selectedPhotos}枚`}
+      {progress.selectedPhotos != null && ` · 収録予定の写真 ${progress.selectedPhotos}枚`}
     </small>}
   </div>;
 }

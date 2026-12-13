@@ -38,11 +38,12 @@ returns jsonb language sql stable set search_path = '' as $$
   ), work as (
     select w.answer_ids from public.book_work_manifests w where w.book_project_id=project
   ), photo_refs as (
-    select 'upload:'||m.storage_path as source,m.answer_id,m.created_at
+    select 'upload:'||m.storage_path as source,m.answer_id,m.created_at,
+      m.meta_json#>>'{book_layout,placement}' is distinct from 'excluded' as paper
     from public.media_assets m join eligible_answers a on a.id=m.answer_id
     where m.asset_type='photo' and m.storage_path <> ''
     union all
-    select 'record:'||r.asset_id,r.answer_id,r.created_at
+    select 'record:'||r.asset_id,r.answer_id,r.created_at,true
     from family_private.book_record_photos r join eligible_answers a on a.id=r.answer_id
     where r.book_project_id=project and family_private.book_record_photo_source(r.id) is not null
   )
@@ -56,7 +57,7 @@ returns jsonb language sql stable set search_path = '' as $$
     'savedStories',(select count(*) from saved where kind<>'trial'),
     'selectedStories',(select count(*) from saved s where s.id=any(w.answer_ids)),
     'photoCount',count(distinct p.source),
-    'selectedPhotos',case when w.answer_ids is not null then count(distinct p.source) filter(where p.answer_id=any(w.answer_ids)) end,
+    'selectedPhotos',case when w.answer_ids is not null then count(distinct p.source) filter(where p.paper and p.answer_id=any(w.answer_ids)) end,
     'lastSavedAt',greatest((select max(created_at) from saved),max(p.created_at))
   )
   from (select 1) anchor left join work w on true left join photo_refs p on true
