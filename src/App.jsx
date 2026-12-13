@@ -12357,7 +12357,8 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
                   どんな時間にしたいですか
                 </p>
                 <p className="mt-3 text-sm leading-loose text-white/42">
-                  近いものを選んでください。いくつでも選べます。
+                  近いものを選んでください。<br />
+                  <span className="whitespace-nowrap">(複数選択可)</span>
                 </p>
               </div>
 
