@@ -79,15 +79,16 @@ function TimelineThumbnail({ client, photo }) {
   </span>;
 }
 
-export function FamilyTimelineThumbnails({ client, photos, onOpen }) {
+export function FamilyTimelineThumbnails({ client, photos, onOpen, showAll = false }) {
   const summary = timelineMediaSummary(photos.filter(photo => photo.asset_type !== 'video').length,
     photos.filter(photo => photo.asset_type === 'video').length);
+  const shown = showAll ? photos : photos.slice(0,2);
   return <div className="fp-timeline-thumbnails" role="group" aria-label={summary}>
-    {photos.slice(0,2).map((photo,index) => <button key={photo.id} type="button" className="fp-timeline-preview"
+    {shown.map((photo,index) => <button key={photo.id} type="button" className="fp-timeline-preview"
       aria-label={`${index+1}件目の${photo.asset_type === 'video' ? '動画' : '写真'}を開く`}
       onClick={event => onOpen(photo.id,event.currentTarget)}>
       <TimelineThumbnail client={client} photo={photo}/>
-      {index === 1 && photos.length > 2 && <span className="fp-timeline-preview-count" aria-hidden="true">+{photos.length - 2}</span>}
+      {!showAll && index === 1 && photos.length > 2 && <span className="fp-timeline-preview-count" aria-hidden="true">+{photos.length - 2}</span>}
     </button>)}
   </div>;
 }
@@ -135,7 +136,7 @@ function TimelineViewerMedia({ client, photo }) {
   </>;
 }
 
-export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, returnFocus, onClose }) {
+export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, returnFocus, returnLabel = '年表へ戻る', onClose }) {
   const dialog = useRef(null);
   const title = useId();
   const [index, setIndex] = useState(() => Math.max(0, photos.findIndex(photo => photo.id === initialPhotoId)));
@@ -164,7 +165,7 @@ export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, re
       }
     }}>
     <header>
-      <button type="button" onClick={close} autoFocus><ChevronLeft aria-hidden="true"/>年表へ戻る</button>
+      <button type="button" onClick={close} autoFocus><ChevronLeft aria-hidden="true"/>{returnLabel}</button>
       <h2 id={title}>{label}</h2>
       {photos.length > 1 && <span className="fp-timeline-viewer-position">{shown + 1} / {photos.length}</span>}
     </header>
