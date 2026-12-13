@@ -4,7 +4,7 @@ import { ChevronLeft, RefreshCw } from 'lucide-react';
 const tabs = ['ダッシュボード','利用到達状況','家系図別の利用状況'];
 const labels = {
   trees:'家系図作成', people:'人物登録', books:'有償BOOK購入', production_started:'BOOK制作開始', completed:'BOOK完成',
-  story_saved:'語り保存', story_added:'語り追加（計測開始以降）', record_saved:'写真・動画保存', timeline_saved:'年表の出来事を保存', story_opened:'語り閲覧', voice_played:'肉声再生',
+  story_saved:'語り保存', story_added:'初めて保存を計測した語り', record_saved:'写真・動画保存', timeline_saved:'年表の出来事を保存', story_opened:'語り閲覧', voice_played:'肉声再生',
   photo_opened:'写真閲覧', video_opened:'動画再生', photo:'写真追加', video:'動画追加',
   tree_opened:'家系図を開く', book_entry:'BOOK購入導線', trial_started:'無料3問開始',
   trial_completed:'無料3問完了', joined:'家族参加', invited:'招待',
@@ -81,7 +81,7 @@ function Dashboard({ data, from, through, covered, grain, setGrain }) {
       <Trend points={trendTotals.get(series) || []} label={labels[series]} grain={grain}
         from={from || data.firstTree} through={through} coverage={['trees','books','photo','video'].includes(series) ? null : dayJst(data.startedAt)}/>
       <p className="mt-4 text-sm leading-6 text-slate-600">登録アカウント {format(data.accounts)}　人物 {format(data.rows.reduce((n,r)=>n+r.people,0))}　招待した家系図 {format(data.rows.filter(r=>r.invited).length)}<br/>
-        語り追加 {hasData ? format(trendCount('story_added')) : '未計測'}　写真追加 {format(trendCount('photo'))}　動画追加 {format(trendCount('video'))}　語り閲覧 {hasData ? format(trendCount('story_opened')) : '未計測'}　肉声再生 {hasData ? format(trendCount('voice_played')) : '未計測'}
+        初めて保存を計測した語り {hasData ? format(trendCount('story_added')) : '未計測'}　写真追加 {format(trendCount('photo'))}　動画追加 {format(trendCount('video'))}　語り閲覧 {hasData ? format(trendCount('story_opened')) : '未計測'}　肉声再生 {hasData ? format(trendCount('voice_played')) : '未計測'}
         {!covered && '（行動は計測開始以降）'}</p>
     </div>
   </>;
@@ -190,20 +190,20 @@ function Households({ data, onSelect }) {
     </div>
     <div className="overflow-x-auto"><table className="w-full text-left text-sm">
       <thead className="bg-slate-50 text-slate-600"><tr>
-        {['家系図・登録者','作成日','人物','参加 / 実利用30日','語り / 写真 / 動画','最終利用','最終記録','BOOK','容量'].map(header=><th key={header} scope="col" className="whitespace-nowrap px-3 py-3">{header}</th>)}
+        {['家系図・登録者','作成日','人物','参加 / 実利用30日','語り（家族アプリ）/ 写真 / 動画','最終利用','最終記録','BOOK','容量'].map(header=><th key={header} scope="col" className="whitespace-nowrap px-3 py-3">{header}</th>)}
       </tr></thead>
       <tbody>{rows.map(r=><tr className="border-b border-slate-100" key={r.id}>
         <td className="min-w-32 px-3 py-3"><button type="button" onClick={()=>onSelect(r.id)} className="text-left font-semibold text-emerald-800 hover:underline">{r.name || '名称未設定'}</button>
           <div className="text-xs text-slate-500">{r.owner}{r.excluded && '（集計除外）'}</div></td>
         <td className="whitespace-nowrap px-3">{r.created}</td><td className="px-3">{r.people}</td>
         <td className="whitespace-nowrap px-3">{r.participants} / {r.active_people || (covered ? '0' : '—')}</td>
-        <td className="whitespace-nowrap px-3">{r.stories || '—'} / {r.photos} / {r.videos}</td>
+        <td className="whitespace-nowrap px-3">{format(r.saved_family_stories)} / {r.photos} / {r.videos}</td>
         <td className="whitespace-nowrap px-3">{r.last_active || '—'}</td><td className="whitespace-nowrap px-3">{r.last_record || '—'}</td>
         <td className="whitespace-nowrap px-3">{bookStatus(r)}</td><td className="px-3">{rate(r.used_bytes,r.quota_bytes)}</td>
       </tr>)}</tbody>
     </table></div>
     {!rows.length && <p className="p-5 text-sm text-slate-500">該当する家系図がありません。</p>}
-    <p className="mt-4 text-xs text-slate-500">語りは計測開始後に保存を確認した件数です。実利用・最終利用・最終記録の「—」は未確認です。</p>
+    <p className="mt-4 text-xs text-slate-500">語りは家族アプリに現存する記録の件数です。写真・動画は記録棚の保存件数です。ダッシュボードの保存・閲覧・再生は行動の件数です。</p>
   </div>;
 }
 
