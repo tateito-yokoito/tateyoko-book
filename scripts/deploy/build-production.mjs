@@ -52,6 +52,7 @@ Object.assign(process.env,{
  VITE_FAMILY_PLACE_ENABLED:'true',
  VITE_FAMILY_RECORDS_ENABLED:String(process.env.RELEASE_ENABLE_FAMILY_RECORDS==='true'),
  VITE_FAMILY_SHARING_ENABLED:String(process.env.RELEASE_ENABLE_FAMILY_SHARING==='true'),
+ VITE_BOOK_NENRIN_SHARING_ENABLED:String(process.env.RELEASE_ENABLE_BOOK_NENRIN_SHARING==='true'),
  VITE_BOOK_PRODUCTION_V2_ENABLED:String(enableBookProduction),
  VITE_BOOK_PDF_ENABLED:String(enableBookProduction)
 });
