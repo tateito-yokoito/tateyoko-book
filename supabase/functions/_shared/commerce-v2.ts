@@ -15,6 +15,7 @@ export type QuoteInputV2 = {
   standardExtraCount: number;
   premiumExtraCount: number;
   discountAmount?: number;
+  interviewSupportWaived?: boolean;
   discountScope?: "base_product" | "entire_order";
 };
 export type QuoteLineV2 = {
@@ -117,7 +118,18 @@ export function calculateCommerceV2Quote(
   add(BASE[input.edition], 1);
   add(OPTIONAL.standardExtra, standardCount);
   add(OPTIONAL.premiumExtra, premiumCount);
-  if (input.productionMethod === "interview_staff") add(OPTIONAL.interview, 1);
+  if (input.interviewSupportWaived &&
+    (input.productionMethod !== "interview_staff" || input.edition !== "standard" ||
+      standardCount !== 0 || premiumCount !== 0 || input.discountScope !== "base_product" ||
+      input.discountAmount !== lines[0].lineAmountJpy - 1000)) {
+    throw new Error("確認用割引の注文内容が正しくありません");
+  }
+  if (input.productionMethod === "interview_staff") {
+    const support = catalogLine(OPTIONAL.interview, 1, byCode);
+    lines.push(input.interviewSupportWaived
+      ? { ...support, unitAmountJpy: 0, lineAmountJpy: 0 }
+      : support);
+  }
   const subtotalJpy = lines.reduce((sum, line) => sum + line.lineAmountJpy, 0);
   const discountJpy = input.discountAmount ?? 0;
   // The discount amount must be computed by the trusted campaign validator.

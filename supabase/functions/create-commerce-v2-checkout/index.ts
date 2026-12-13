@@ -69,12 +69,10 @@ serve(async (request) => {
       || discountCode.length > 64) {
       return json({ success: false, error: "商品・割引コードを確認してください" }, 400);
     }
-    // Interview support requires an agreed consultation for an actual order.
-    // The public product card only needs its catalog price before that step.
     const interviewEstimate = body.productionMethod === "interview_staff";
     const { data: estimate, error } = await admin.rpc("get_commerce_v2_quote", {
       input_edition: edition,
-      input_production_method: interviewEstimate ? "self_or_family" : body.productionMethod,
+      input_production_method: body.productionMethod,
       input_standard_extra_count: standardCount,
       input_premium_extra_count: premiumCount,
       // An unowned sentinel only skips the per-account coupon check here.
@@ -89,7 +87,6 @@ serve(async (request) => {
       || estimate.currency !== "jpy" || estimate.tax_included !== true) {
       return json({ success: false, error: "割引コードまたは金額を確認できませんでした" }, 400);
     }
-    let supportAmount = 0;
     if (interviewEstimate) {
       const { data: support, error: supportError } = await admin.from("commerce_products")
         .select("amount_jpy,is_active")
@@ -97,12 +94,11 @@ serve(async (request) => {
       if (supportError || !support?.is_active || !Number.isInteger(support.amount_jpy) ||
         support.amount_jpy !== prices.interviewSupport)
         return json({ success: false, error: "サポート料金を確認できませんでした" }, 503);
-      supportAmount = support.amount_jpy;
     }
     return json({ success: true, purchaseConditions: conditionsEnabled ? purchaseConditions : null, quote: {
-      amount_subtotal: estimate.amount_subtotal + supportAmount,
+      amount_subtotal: estimate.amount_subtotal,
       discount_amount: estimate.discount_amount,
-      amount_total: estimate.amount_total + supportAmount,
+      amount_total: estimate.amount_total,
       currency: "jpy", tax_included: true,
     } });
   }
@@ -221,6 +217,7 @@ serve(async (request) => {
       premiumExtraCount: premiumCount,
       discountAmount: Number(quote.discount_amount || 0),
       discountScope: quote.discount_scope,
+      interviewSupportWaived: quote.interview_support_waived === true,
     }, catalog || []);
     if (calculated.totalJpy !== Number(quote.amount_total)
       || calculated.subtotalJpy !== Number(quote.amount_subtotal)
@@ -369,8 +366,11 @@ serve(async (request) => {
         throw new Error(`新商品のStripe価格が未設定です: ${line.productCode}`);
       }
       const price = await stripeRequest(stripeKey, `prices/${encodeURIComponent(product.stripe_price_id)}`);
-      assertStripePriceMatchesLine(line, price, commerceMode(), product.stripe_product_id);
-      stripeLines.push({ priceId: product.stripe_price_id, quantity: line.quantity });
+      const waived = quote.interview_support_waived === true && line.productCode === "interview_support_v1";
+      const catalogLine = waived ? { ...line, unitAmountJpy: product.amount_jpy } : line;
+      assertStripePriceMatchesLine(catalogLine, price, commerceMode(), product.stripe_product_id);
+      stripeLines.push({ priceId: product.stripe_price_id, productId: product.stripe_product_id,
+        quantity: line.quantity, waived });
     }
     const form = new URLSearchParams();
     form.set("mode", "payment");
@@ -392,7 +392,14 @@ serve(async (request) => {
     form.set("metadata[experience_policy_version]", policy);
     form.set("metadata[pricing_version]", "v2");
     for (const [index, line] of stripeLines.entries()) {
-      form.set(`line_items[${index}][price]`, line.priceId);
+      if (line.waived) {
+        form.set(`line_items[${index}][price_data][product]`, line.productId);
+        form.set(`line_items[${index}][price_data][currency]`, "jpy");
+        form.set(`line_items[${index}][price_data][tax_behavior]`, "inclusive");
+        form.set(`line_items[${index}][price_data][unit_amount]`, "0");
+      } else {
+        form.set(`line_items[${index}][price]`, line.priceId);
+      }
       form.set(`line_items[${index}][quantity]`, String(line.quantity));
     }
     if (Number(quote.discount_amount) > 0) {

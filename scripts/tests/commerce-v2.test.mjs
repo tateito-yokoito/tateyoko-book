@@ -228,3 +228,23 @@ test('interview add-on charges only support at the current catalog price', () =>
   });
   assert.throws(() => calculateInterviewAddonQuote(products.filter(product => product.product_code !== 'interview_support_v1')));
 });
+
+test('verification coupon charges only 1,000 yen for the BOOK with or without interview support', () => {
+  const base = {
+    edition: 'standard', productionMethod: 'self_or_family', standardExtraCount: 0,
+    premiumExtraCount: 0, discountScope: 'base_product', discountAmount: 34000,
+  };
+  const without = calculateCommerceV2Quote(base, catalog);
+  const withSupport = { ...base, productionMethod: 'interview_staff' };
+  assert.equal(without.totalJpy, 1000);
+  assert.equal(calculateCommerceV2Quote(withSupport, catalog).totalJpy, 31000);
+  const waived = { ...withSupport, interviewSupportWaived: true };
+  const withWaiver = calculateCommerceV2Quote(waived, catalog);
+  assert.equal(withWaiver.totalJpy, 1000);
+  assert.deepEqual(withWaiver.lines.slice(0, 1), without.lines);
+  assert.deepEqual(withWaiver.lines[1], {
+    productCode: 'interview_support_v1', quantity: 1, unitAmountJpy: 0, lineAmountJpy: 0,
+  });
+  assert.throws(() => calculateCommerceV2Quote({ ...waived, standardExtraCount: 1 }, catalog));
+  assert.throws(() => calculateCommerceV2Quote({ ...waived, discountAmount: 34001 }, catalog));
+});
