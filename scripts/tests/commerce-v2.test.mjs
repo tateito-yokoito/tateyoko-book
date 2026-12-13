@@ -219,6 +219,26 @@ test('explicit onboarding steps still resume for an otherwise completed BOOK', (
 });
 
 
+test('returning to BOOK home pauses the opening chapter until it is resumed', () => {
+  const project = {
+    access_status: 'paid', onboarding_status: 'in_progress',
+    onboarding_overview_completed_at: '2026-12-13T00:00:00Z',
+  };
+  const questions = [
+    { onboarding_group: 'starting_conversation', status: 'answered' },
+    { onboarding_group: 'starting_conversation', status: 'pending' },
+  ];
+  assert.equal(resolvePaidOnboardingScene('home', project, questions), 0);
+  assert.equal(resolvePaidOnboardingScene('home', project, questions, { allowBookHome: true }), 'home');
+  assert.equal(resolvePaidOnboardingScene(0, project, questions), 0);
+  assert.equal(paidConversationIndex(project, questions), 1);
+
+  const completedChapter = { ...project, onboarding_ritual_step: 'conversation_complete' };
+  assert.equal(resolveOnboardingRitualEntryScene('home', completedChapter), 'starting_conversation_complete');
+  assert.equal(resolveOnboardingRitualEntryScene('home', completedChapter, { allowBookHome: true }), 'home');
+  assert.equal(resolveOnboardingRitualEntryScene(0, completedChapter), 'starting_conversation_complete');
+});
+
 test('interview add-on charges only support at the current catalog price', () => {
   const products = catalog.map(product => product.product_code === 'interview_support_v1'
     ? { ...product, amount_jpy: 30000 } : product);

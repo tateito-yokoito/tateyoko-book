@@ -1,3 +1,5 @@
+import { isOpeningFreeQuestion } from './bookChapter.js';
+
 // One persisted checkpoint model for purchased self and direct-gift projects.
 // Trial answers never satisfy the separate starting_conversation questions.
 export function paidOnboardingApplies(project, questions = []) {
@@ -7,12 +9,16 @@ export function paidOnboardingApplies(project, questions = []) {
     && questions.some(q => q.onboarding_group === 'starting_conversation');
 }
 
+function openingAnswerPending(question) {
+  return question.onboarding_group === 'starting_conversation' && question.status !== 'answered'
+    && !(question.status === 'skipped' && isOpeningFreeQuestion(question));
+}
+
 export function paidOnboardingCheckpoint(project, questions = [], context = {}) {
   // Older projects can be complete without all of the newer milestone timestamps.
   if (project?.onboarding_status === 'completed' || !paidOnboardingApplies(project, questions)) return null;
   if (!project.onboarding_overview_completed_at) return 'onboarding_overview';
-  const conversation = questions.filter(q => q.onboarding_group === 'starting_conversation');
-  if (conversation.some(q => q.status !== 'answered')) return 0;
+  if (questions.some(openingAnswerPending)) return 0;
   if (!project.theme_guide_completed_at) return project.onboarding_ritual_step === 'theme_guide'
     ? 'theme_guide' : 'starting_conversation_complete';
   if (!project.onboarding_preferences_completed_at) return 'onboarding_preferences';
@@ -25,7 +31,7 @@ export function paidOnboardingCheckpoint(project, questions = [], context = {}) 
 
 export function paidConversationIndex(project, questions = []) {
   if (project?.onboarding_status === 'completed' || !paidOnboardingApplies(project, questions)) return -1;
-  return questions.findIndex(q => q.onboarding_group === 'starting_conversation' && q.status !== 'answered');
+  return questions.findIndex(openingAnswerPending);
 }
 
 const gatedScenes = new Set([
@@ -38,6 +44,7 @@ const gatedScenes = new Set([
   'closing_complete', 'daily_mic_check', 'end_today', 'journey_wait', 'journey_finished',
 ]);
 export function resolvePaidOnboardingScene(requested, project, questions, context = {}) {
+  if (requested === 'home' && context.allowBookHome) return requested;
   if (requested === 'notification_setup' && context.notificationSetupReturnScene) return requested;
   const checkpoint = paidOnboardingCheckpoint(project, questions, context);
   if (checkpoint === null || requested === checkpoint) return requested;

@@ -1,9 +1,9 @@
+import { isOpeningFreeQuestion } from './bookChapter.js';
+
 export function requiresMainExperienceStart(question) {
   // The optional opening question is appended to the stored sequence even
   // though it belongs to the starting conversation.
-  const openingFree = question?.onboarding_group === "starting_conversation"
-    && question.question_id === "BOOK_OPTIONAL_OPENING_FREE";
-  return Boolean(question) && question.onboarding_group !== "trial_experience" && !openingFree &&
+  return Boolean(question) && question.onboarding_group !== "trial_experience" && !isOpeningFreeQuestion(question) &&
     (question.sequence_order == null || Number(question.sequence_order) > 4);
 }
 

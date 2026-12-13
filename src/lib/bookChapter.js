@@ -1,5 +1,10 @@
 import {resolveBookTheme} from './bookTheme.js';
 
+export function isOpeningFreeQuestion(question) {
+  return question?.onboarding_group === 'starting_conversation'
+    && question.question_id === 'BOOK_OPTIONAL_OPENING_FREE';
+}
+
 export function bookChapter(q) {
   const group = q.group || q.onboarding_group;
   const labels = {starting_conversation:'はじめの会話',life_outline:'人生のあゆみ',starting_motivation:'はじまりの章',trial_experience:'無料の3問'};
