@@ -56,10 +56,16 @@
 }
 .notification-setup .delivery-contact-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 8px;
   padding-block: 10px;
 }
 .notification-setup .delivery-contact-editor input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   padding-inline: 10px;
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);

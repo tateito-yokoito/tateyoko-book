@@ -4,6 +4,28 @@ import { hasLineIdentity } from "./lib/lineAuth.js";
 import { normalizeSupporterPhone } from "./lib/supporterSms.js";
 import "./notification-contact-channels.css";
 
+function phoneAuthError(problem, verifying) {
+  if (problem?.message === "携帯電話番号を確認してください。") return problem.message;
+  switch (problem?.code) {
+    case "phone_exists":
+    case "user_already_exists":
+      return "この電話番号は別のアカウントに登録されています。登録済みのアカウントをご確認ください。";
+    case "over_sms_send_rate_limit":
+    case "over_request_rate_limit":
+      return "認証の試行が続いています。少し時間をおいてから、もう一度お試しください。";
+    case "otp_expired":
+      return "認証コードが違うか、有効期限が切れています。コードを確認するか、電話番号を入力し直して再送してください。";
+    case "session_expired":
+    case "session_not_found":
+      return "ログインし直してから、もう一度お試しください。";
+    default:
+      if (problem?.name === "AuthSessionMissingError") return "ログインし直してから、もう一度お試しください。";
+      return verifying
+        ? "認証できませんでした。認証コードを確認して、もう一度お試しください。"
+        : "認証コードを送信できませんでした。少し時間をおいてから、もう一度お試しください。";
+  }
+}
+
 export function DeliveryContactRow({ name, checked, disabled, onToggle, status, value, children }) {
   return (
     <div className="delivery-contact-row">
@@ -59,14 +81,13 @@ export default function NotificationContactChannels({
   const oldPhone = !phone && preference?.phone_verified_at && preference?.phone_number;
   const registeredPhone = phone ? "+" + phone.replace(/^\+/, "") : "";
 
-  async function run(action) {
+  async function run(action, messageForError = () => "設定を変更できませんでした。入力内容を確認して、もう一度お試しください。") {
     setBusy(true);
     setError("");
     setFeedback("");
     try { await action(); }
     catch (problem) {
-      setError(problem?.message === "携帯電話番号を確認してください。"
-        ? problem.message : "設定を変更できませんでした。入力内容を確認して、もう一度お試しください。");
+      setError(messageForError(problem));
     } finally { setBusy(false); }
   }
 
@@ -102,6 +123,7 @@ export default function NotificationContactChannels({
         const { error: authError } = await client.auth.updateUser({ phone: normalized });
         if (authError) throw authError;
         setPendingPhone(normalized);
+        setFeedback("SMSで認証コードを送りました。");
       } else {
         const redirect = new URL(window.location.href);
         redirect.hash = "";
@@ -115,7 +137,7 @@ export default function NotificationContactChannels({
         setEditor("");
         setFeedback("確認メールを送りました。メールに記載された手順を完了すると、新しいアドレスに切り替わります。");
       }
-    });
+    }, editor === "phone" ? problem => phoneAuthError(problem, Boolean(pendingPhone)) : undefined);
   }
 
   return (
