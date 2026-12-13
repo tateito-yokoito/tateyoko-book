@@ -58,7 +58,7 @@ export function curriculumRequestOptions(code, questions = []) {
   const answered = new Set(questions.filter(question => question.status === 'answered' || question.answered)
     .map(question => question.question_id || question.id));
   return [...catalog.questions.filter(question => question.themeId === id &&
-      (id !== 'opening' || question.kind === 'extra') && !answered.has(question.id)),
+      (id !== 'opening' || question.kind === 'extra') && (question.kind === 'basic' || !answered.has(question.id))),
     ...catalog.requestPerspectives.filter(question => question.themeId === id)]
     .map(question => ({id: question.id, title: question.title, text: question.question, kind: 'extra'}));
 }

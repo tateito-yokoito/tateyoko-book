@@ -638,7 +638,7 @@ function GuestTrialExperience() {
         {error && <p role="alert" className="mt-6 text-[#a6472d]">{error}</p>}
       </main>}
       {screen === 'theme_intro' && <main className="answer-light-page flex min-h-[100dvh] px-6 py-10">
-        <ChildhoodTrialIntro onStart={() => setScreen('choice')} />
+        <ChildhoodTrialIntro acrossThemes={questionVersion === BOOK_CURRICULUM_VERSION} onStart={() => setScreen('choice')} />
       </main>}
       {screen === 'choice' && <Scene1_MyPage
         question={questions[index]} userName="あなた"

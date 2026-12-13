@@ -136,6 +136,16 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     if (step === 'share') clearStoryRequestProgress(progressKey);
     onBack();
   };
+  const startAnotherRecipient = () => {
+    setCreated(null);
+    setCopied(false);
+    setError('');
+    setMessage(STORY_REQUEST_MESSAGE);
+    setRecipientName('');
+    setRelationship('');
+    setStep('recipient');
+    saveEditing({ step: 'recipient', recipientName: '', relationship: '' });
+  };
   const copyLink = async () => {
     try { await navigator.clipboard.writeText(`${message.trim()}\n\n【質問を見てみる】\n${created.url}`); setCopied(true); }
     catch { setError('リンクをコピーできませんでした。端末の設定を確認してください。'); }
@@ -199,6 +209,8 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
       {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
       <p className="text-sm leading-[1.8] text-white/55">リンクを開いた人が回答できます。送り先を確認してから共有してください。共有をやめても、あとから同じ依頼リンクを送れます。</p>
       <p className="text-sm leading-[1.8] text-white/55">リンクは、宛先の方以外に共有しないでください。</p>
+      {curriculumRequestOptions(theme?.code) && count > 0 && <button type="button" className={quiet}
+        onClick={startAnotherRecipient}>同じ質問を別の方に送る</button>}
       <button type="button" className="min-h-11 w-full text-center text-sm text-white/70 underline underline-offset-4" onClick={returnToTheme}>テーマ終了画面に戻る</button>
     </div>}
   </main></div>;

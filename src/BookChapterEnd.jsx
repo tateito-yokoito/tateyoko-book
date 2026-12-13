@@ -8,7 +8,7 @@ import BookCurriculumExtras from './BookCurriculumExtras.jsx';
 import {STORY_THEMES} from './lib/storyThemes.js';
 import {themeExtraOptions} from './lib/themeExtras.js';
 
-export default function BookChapterEnd({client,projectId,current,questions,onOpenExtra,canRequest,onBack,onContinue,continueLabel,onHome,error}) {
+export default function BookChapterEnd({client,projectId,current,questions,onOpenExtra,canRequest,onBack,onContinue,continueLabel,onHome,onFree,error}) {
   const [view,setView] = useState('menu');
   const [requestTheme,setRequestTheme] = useState(null);
   const [selected,setSelected] = useState([]);
@@ -53,7 +53,7 @@ export default function BookChapterEnd({client,projectId,current,questions,onOpe
   }
   if (view==='more' && afterMain) return <>{failure && <p role="alert">{failure}</p>}
     <BookCurriculumExtras groups={curriculumExtraGroups(questions)} busy={busy}
-      onBack={()=>setView('menu')} onConfirm={startExtras}/></>;
+      onBack={()=>setView('menu')} onConfirm={startExtras} onFree={onFree}/></>;
   if (view==='more') return <ThemeMorePicker theme={theme || chapter} options={options} selectedIds={selected}
     onSelectionChange={setSelected} onBack={()=>setView('menu')}/>;
   if (view==='request' && afterMain && !requestTheme) return <main className="flow-scene-shell answer-light-page">

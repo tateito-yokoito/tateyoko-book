@@ -1,4 +1,4 @@
-import { BOOK_FREE_QUESTIONS } from './bookCurriculum.js';
+import { BOOK_CURRICULUM_VERSION, BOOK_FREE_QUESTIONS } from './bookCurriculum.js';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './childhoodTrial.js';
 
 const ids = new Set([...CHILDHOOD_TRIAL_QUESTIONS,...BOOK_FREE_QUESTIONS].map(question => question.id));
@@ -103,13 +103,14 @@ export function takeGuestTrialResumeToken(location = window.location) {
 }
 
 export async function guestTrialRequest(supabaseUrl, action, { sessionToken, giftToken, questionId, audio,
-  text, style, discountCode, eventName, photo, photoId, locked } = {}) {
+  text, style, discountCode, eventName, photo, photoId, locked, questionVersion } = {}) {
   const endpoint = guestTrialEndpoint(supabaseUrl);
   const url = `${endpoint}?action=${encodeURIComponent(action)}`;
   let body;
   let headers;
   if (action === 'start') {
-    body = JSON.stringify({ giftToken: giftToken || null });
+    body = JSON.stringify({ giftToken: giftToken || null,
+      ...(!giftToken && questionVersion === BOOK_CURRICULUM_VERSION ? { questionVersion } : {}) });
     // A simple CORS request avoids the preflight that some mobile browsers
     // complete without sending the actual start POST. The Edge Function uses
     // request.json(), which parses this body independently of Content-Type.

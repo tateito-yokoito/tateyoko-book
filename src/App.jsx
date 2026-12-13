@@ -10314,6 +10314,7 @@ onRetry={() => {
       )}
       {scene === "all_curriculum_extras" && <BookCurriculumExtras
         groups={curriculumExtraGroups(questionsDB)} busy={themeExtrasBusy}
+        onFree={() => { setBookContentsTab("questions"); setScene("question_library"); }}
         onBack={() => setScene('theme_complete')}
         onConfirm={async selected => {
           if (themeExtrasBusyRef.current) return;
@@ -15313,7 +15314,7 @@ export function Scene_OwnStoryEntry({ onBack, onTryFree, onPurchase }) {
           <p className="text-white/40 text-xs tracking-[0.18em] mb-3">本編から始めたい</p>
           <p className="text-white/90 text-lg text-narrative">人生を辿りはじめる</p>
           <p className="mt-3 text-white/48 text-sm leading-loose">
-            9つのテーマを辿り、BOOKとWebブックへ。
+            テーマごとに人生をたどり、BOOKとWebブックへ。
           </p>
           <span className="mt-5 flex items-center justify-between text-white/82 text-sm">
             たて糸♾️よこ糸を始める <ChevronRight size={18} className="text-white/40" />

@@ -306,6 +306,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     return withSupporterContext(<main className="app-container app-container--book-light"><BookChapterEnd client={client} current={chapterLast}
       projectId={workspace.project_id} questions={workspace.questions}
       canRequest={producer} error={message} onHome={returnToProductionHome}
+      onFree={producer ? ()=>{setContentsTab('questions');setScene('questions');} : undefined}
       onOpenExtra={producer ? async id=>{
         const fresh=await api.workspace(workspace.project_id);
         if(identity.current!==session.user.id || !fresh.questions.some(q=>q.id===id && q.available))throw Error('Question unavailable');
@@ -546,7 +547,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
           {workspace.role==='supporter' ? <button disabled={busy} onClick={()=>run(async()=>{const {data,error}=await client.functions.invoke('create-checkout-session',{body:{orderType:'self',projectId:workspace.project_id,returnContext:'family',expectedPolicyVersion:'2.0',expectedAmount:49800}});if(error || data?.success===false)throw error||Error('checkout');if(data?.checkoutUrl){const url=new URL(data.checkoutUrl);if(url.protocol!=='https:' || url.hostname!=='checkout.stripe.com')throw Error('checkout');location.assign(url.href);}else{await open(workspace.project_id);setScene('home');}})}>TESTの購入画面へ</button> : <p>ご家族の画面から、この物語の続きを購入できます。</p>}
         </section>}
         {['startingConsent','mainConsent'].includes(scene) && <section>
-          <h2>{scene==='startingConsent'?'はじまりの章':'9つのテーマへ'}</h2>
+          <h2>{scene==='startingConsent'?'はじまりの章':versioned ? '6つのテーマへ' : '9つのテーマへ'}</h2>
           {!producer ? <button onClick={()=>{setIntent(false);setScene('delegation');}}>制作の進め方を確認する</button> : <>
             <p>{scene==='startingConsent'?'制作期間の1年間が、ここから始まります。':'語りたい問いから、あなたのペースで進められます。'}</p>
             <label className="check"><input type="checkbox" checked={intent} onChange={e=>setIntent(e.target.checked)}/>内容を確認し、私の意思で始めます</label>

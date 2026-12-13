@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, Check, ChevronLeft } from 'lucide-react';
 import './theme-more.css';
 
-export default function BookCurriculumExtras({ groups, busy, onBack, onConfirm }) {
+export default function BookCurriculumExtras({ groups, busy, onBack, onConfirm, onFree }) {
   const [selected, setSelected] = useState([]);
   const options = groups.flatMap(group => group.options);
   const chosen = options.filter(question => selected.includes(question.id));
@@ -26,6 +26,7 @@ export default function BookCurriculumExtras({ groups, busy, onBack, onConfirm }
           </label>;
         })}</div>
       </details>)}
+      {onFree && <button className="tm-option" type="button" onClick={onFree}>自分で問いを作って語る</button>}
     </div>
     <footer className="tm-footer">
       <p className="tm-count">{chosen.length}問選択中</p>

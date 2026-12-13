@@ -6,6 +6,7 @@ import catalog from '../../supabase/functions/_shared/book-curriculum-20261214.j
 import { BOOK_APPENDIX, BOOK_FREE_QUESTIONS, BOOK_MAIN_THEMES, BOOK_OPENING, curriculumExtraGroups, curriculumExtraOptions, curriculumRequestOptions, storyThemesFor } from '../../src/lib/bookCurriculum.js';
 import { resolveBookTheme } from '../../src/lib/bookTheme.js';
 import { editionFromBookWork } from '../../src/lib/bookEditionAdapter.js';
+import { familyJourney } from '../../src/home/familyHomeModel.js';
 import { webBookSections } from '../../src/lib/webBook.js';
 
 test('versioned question master is complete and seeding is deterministic', () => {
@@ -46,4 +47,18 @@ test('publication groups existing answers by chapter, with a conditional appendi
   assert.equal(edition.stories.at(-1).themeLabel,'私の好きなこと');
   assert.equal(edition.stories.at(-1).question,'旅先の思い出');
   assert.equal(webBookSections({items:[{questionId:questions[0].question_id,themeCode:BOOK_APPENDIX.code,transcript:''}]}).themes.length,0);
+});
+
+test('family home ends the opening after exactly three prompts and counts only basics', () => {
+  const questions = catalog.questions.map((q, i) => ({
+    id: String(i), question_id: q.id, sequence_order: i + 1, available: true,
+    theme_code: 'ty_20261214_' + q.themeId,
+  }));
+  const workspace = {questions, curriculum_version: catalog.version,
+    access: { paid: true, can_create: true, production_started_at: '2026-12-14' }};
+  assert.equal(familyJourney(workspace).starting.length, 3);
+  const first = { ...workspace, access: { ...workspace.access, main_started_at: '2026-12-14' },
+    theme_navigation: {code:BOOK_MAIN_THEMES[0].code} };
+  assert.equal(familyJourney(first).model.theme.total, 3);
+  assert.equal(familyJourney(first).model.theme.label, '幼い頃');
 });
