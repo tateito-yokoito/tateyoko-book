@@ -35,7 +35,7 @@ test('whole family and print plan include every saved person and only saved spou
   assert.ok(plan.paths.some(path => path.id.startsWith('trunk:couple:partner:self')));
 });
 
-test('whole view keeps a spouse’s shorter family branch beside their side of the tree', () => {
+test('whole and lineage views keep a spouse’s shorter family branch beside their side of the tree', () => {
   const members = [
     ['ancestor','male'], ['father','male'], ['mother','female'], ['self','male'], ['partner','female'],
     ['partner-father','male'], ['partner-mother','female'], ['partner-sister','female'],
@@ -50,8 +50,8 @@ test('whole view keeps a spouse’s shorter family branch beside their side of t
     link('pms','parent_child','partner-mother','partner-sister'), link('pfs','parent_child','partner-father','partner-sister'),
   ];
   const branchOrder = ancestorBranchOrder(members,links,'self');
-  for (const style of ['photo','classic']) {
-    const plan = layoutWholeFamily(members,links,{ centerId:'self',branchOrder,layoutMode:'whole',style });
+  for (const layoutMode of ['whole','lineage']) for (const style of ['photo','classic']) {
+    const plan = layoutWholeFamily(members,links,{ centerId:'self',branchOrder,layoutMode,style });
     const x = id => plan.nodes.find(node => node.person.id === id).x;
     const gap = x('mother') - x('partner-father') - TREE_NODE_WIDTH;
     assert.ok(gap >= 0 && gap <= plan.metrics.columnGap+1);
@@ -84,6 +84,31 @@ test('both sides align to the selected person, even when one branch is much olde
   const shifted = layoutWholeFamily(people,relations,{ centerId:'father' });
   assert.equal(shifted.nodes.find(node => node.person.id === 'father').generation,0);
   assert.equal(shifted.nodes.find(node => node.person.id === 'edo').generation,-6);
+});
+
+test('classic disjoint parent lines align with room for the child stems and clear spouse controls', () => {
+  const members = [
+    ['mother','female'], ['father','male'], ['self','male'], ['partner','female'], ['adopter','male'],
+    ['partner-mother','female'], ['partner-father','male'],
+  ].map(([id,gender]) => ({ id,gender,display_name:id }));
+  const links = [
+    link('self-couple','spouse','partner','self'), link('parents','spouse','mother','father'),
+    link('partner-parents','spouse','partner-mother','partner-father'),
+    link('self-mother','parent_child','mother','self'), link('self-father','parent_child','father','self'),
+    link('partner-mother','parent_child','partner-mother','partner'), link('partner-father','parent_child','partner-father','partner'),
+    { ...link('adoption','parent_child','adopter','self'),parentage_kind:'adoptive' },
+  ];
+  const branchOrder = ancestorBranchOrder(members,links,'self');
+  const plan = layoutWholeFamily(members,links,{ centerId:'self',branchOrder,layoutMode:'lineage',style:'classic' });
+  const gap = (id,junction) => plan.nodes.find(node => node.person.id===id).y-junction.y;
+  const selfBranches = plan.childJunctions.filter(junction => junction.childIds.has('self'));
+  assert.ok(selfBranches.every(junction => gap('self',junction)>=20));
+  const couple = plan.paths.find(path => path.id==='self-couple');
+  const control = { group:{ direction:'side', anchors:['self','partner'], label:'配偶者' }, expanded:true };
+  for (const zoom of [1,.42,1.5]) {
+    const [mark] = familyTreeBranchMarks(plan,[control],'self',zoom);
+    assert.ok(Math.abs(mark.y-couple.y)>15);
+  }
 });
 
 test('nearby ancestor and sibling controls stay distinct while the sibling mark stays on its branch', () => {

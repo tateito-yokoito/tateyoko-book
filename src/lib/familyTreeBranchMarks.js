@@ -12,7 +12,7 @@ function clearOfPeople({ x,y },nodes,radius,height) {
     && y > node.y-radius && y < node.y+(node.captionHeight ?? height)+radius);
 }
 
-function anchorSideMarks(marks,nodes,centerId) {
+function anchorSideMarks(marks,nodes,centerId,paths,classic) {
   const anchored = [];
   const sides = marks.filter(mark => mark.group.direction === 'side');
   const center = sides.find(mark => mark.anchor === centerId);
@@ -35,6 +35,15 @@ function anchorSideMarks(marks,nodes,centerId) {
     // doesn't move its control, even beside the selected person's tools.
     if (rightClearance > leftClearance) mark.x = right;
     anchored.push(mark);
+  }
+  for (const mark of anchored) {
+    const rail = paths.find(path => path.rail && path.y === mark.y
+      && mark.x >= path.rail.left-8 && mark.x <= path.rail.right+8);
+    if (!rail) continue;
+    const person = nodes.get(mark.anchor);
+    const towardPerson = person.x+TREE_NODE_WIDTH/2 > mark.x ? 1 : -1;
+    mark.x += towardPerson*18;
+    mark.y = person.y-(classic ? 16 : 12);
   }
   return anchored;
 }
@@ -146,6 +155,6 @@ export function familyTreeBranchMarks(plan,controls,centerId,zoom) {
       addMark(control,anchor,{ x:anchor.x-8,y:anchor.y+(plan.metrics?.middle ?? 53) });
     }
   }
-  return spaceMarks(marks,plan,zoom,anchorSideMarks(marks,nodes,centerId));
+  return spaceMarks(marks,plan,zoom,anchorSideMarks(marks,nodes,centerId,plan.paths,plan.metrics?.classic));
 }
 
