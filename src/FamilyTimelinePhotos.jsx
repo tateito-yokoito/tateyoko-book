@@ -32,7 +32,7 @@ function useTimelineMediaUrl(client, id, file, enabled, record, loadRecord) {
   return { url, error };
 }
 
-function TimelinePhotoImage({ client, photo, file = photo.file || null, loadRecord = photo.loadRecord }) {
+function PendingTimelineMedia({ client, photo, file = photo.file || null, loadRecord = photo.loadRecord }) {
   const isVideo = photo.asset_type === 'video';
   const [play, setPlay] = useState(false);
   const { url, error } = useTimelineMediaUrl(client, photo.id, file, !isVideo || Boolean(file) || play,
@@ -43,11 +43,7 @@ function TimelinePhotoImage({ client, photo, file = photo.file || null, loadReco
     <video src={url} controls playsInline preload="metadata" aria-label={photo.caption || '出来事の動画'}/>
     {!file && <a href={url} download>動画をダウンロード</a>}
   </div>;
-  const description = photo.caption || '出来事の写真';
-  if (file || photo.record) return <img src={url} alt={description}/>;
-  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={description + 'を拡大'}>
-    <img src={url} alt={description}/>
-  </a>;
+  return <img src={url} alt={photo.caption || '出来事の写真'}/>;
 }
 
 function TimelineThumbnail({ client, photo }) {
@@ -85,7 +81,7 @@ export function FamilyTimelineThumbnails({ client, photos, onOpen, showAll = fal
   const shown = showAll ? photos : photos.slice(0,2);
   return <div className="fp-timeline-thumbnails" role="group" aria-label={summary}>
     {shown.map((photo,index) => <button key={photo.id} type="button" className="fp-timeline-preview"
-      aria-label={`${index+1}件目の${photo.asset_type === 'video' ? '動画' : '写真'}を開く`}
+      aria-haspopup="dialog" aria-label={`${index+1}件目の${photo.asset_type === 'video' ? '動画' : '写真'}を開く`}
       onClick={event => onOpen(photo.id,event.currentTarget)}>
       <TimelineThumbnail client={client} photo={photo}/>
       {!showAll && index === 1 && photos.length > 2 && <span className="fp-timeline-preview-count" aria-hidden="true">+{photos.length - 2}</span>}
@@ -106,10 +102,19 @@ function TimelinePhotoCorrection({ file, onComplete, onClose }) {
   </dialog>;
 }
 
-export function FamilyTimelineGallery({ client, photos }) {
-  return <div className="fp-timeline-photo-grid">{photos.map(photo =>
+function OpenTimelineMedia({ client, photo, index, onOpen }) {
+  const kind = photo.asset_type === 'video' ? '動画' : '写真';
+  return <button type="button" className="fp-timeline-media-button" aria-haspopup="dialog"
+    aria-label={photo.caption ? `${photo.caption}の${kind}を開く` : `${index + 1}件目の${kind}を開く`}
+    onClick={event => onOpen(photo.id,event.currentTarget)}>
+    <TimelineThumbnail client={client} photo={photo}/>
+  </button>;
+}
+
+export function FamilyTimelineGallery({ client, photos, onOpen }) {
+  return <div className="fp-timeline-photo-grid">{photos.map((photo,index) =>
     <figure key={photo.id}>
-      <TimelinePhotoImage client={client} photo={photo}/>
+      <OpenTimelineMedia client={client} photo={photo} index={index} onOpen={onOpen}/>
       {photo.caption && <figcaption>{photo.caption}</figcaption>}
     </figure>
   )}</div>;
@@ -240,7 +245,7 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
       }}/>}
     {queue.length > 0 && <section className="fp-event-photo-edit-list" aria-label="保存前の添付">
       {queue.map((photo, index) => <div className="fp-event-photo-edit-row" key={photo.id}>
-        <TimelinePhotoImage client={client} photo={photo} file={photo.file} loadRecord={recordStore?.loadMedia}/>
+        <PendingTimelineMedia client={client} photo={photo} file={photo.file} loadRecord={recordStore?.loadMedia}/>
         <div>
           <label>{index + 1}件目のキャプション（任意）
             <input type="text" value={photo.caption} maxLength={240} disabled={busy} onChange={event =>
@@ -255,7 +260,7 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
   </div>;
 }
 
-export function FamilyEventPhotoEditor({ client, event, onSavePhoto, onEditCaption, onRemovePhoto, onClose, recordStore, personId }) {
+export function FamilyEventPhotoEditor({ client, event, onSavePhoto, onEditCaption, onRemovePhoto, onClose, onOpen, recordStore, personId }) {
   const dialog = useRef(null);
   const [queue, setQueue] = useState([]);
   const [captions, setCaptions] = useState({});
@@ -324,7 +329,7 @@ export function FamilyEventPhotoEditor({ client, event, onSavePhoto, onEditCapti
     {event.photos.length > 0 && <section className="fp-event-photo-edit-list" aria-label="保存した添付">
       <h3>保存した添付</h3>
       {event.photos.map((photo, index) => <div className="fp-event-photo-edit-row" key={photo.id}>
-        <TimelinePhotoImage client={client} photo={photo}/>
+        <OpenTimelineMedia client={client} photo={photo} index={index} onOpen={onOpen}/>
         <div>
           <label>保存した添付{index + 1}件目のキャプション
             <input type="text" value={captions[photo.id] ?? photo.caption} maxLength={240} disabled={busy}
