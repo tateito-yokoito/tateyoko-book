@@ -55,6 +55,10 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       return { ...mapScope(value), canEdit:value.can_edit, groups:value.groups };
     },
 
+    async timelineSettings() {
+      return rpc('family_person_timeline_area',{input_person:personId});
+    },
+
     async saveSettings(sharing) {
       await rpc('set_family_person_record_scope',{
         input_person:personId, input_scope:sharing.scope, input_groups:sharing.groupIds,

@@ -1255,7 +1255,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       const {data,error}=await dataClient.rpc('family_person_timeline_area',{input_person:person.id});
       if(error || !data) {setError('年表の基本共有範囲を読み込めませんでした。');return;}
       const groupIds=data.groups.filter(group=>group.can_select && data.group_ids.includes(group.id)).map(group=>group.id);
-      audience={scope:data.scope==='group' && groupIds.length===0 ? 'private' : data.scope,groupIds};
+      audience={scope:data.scope,groupIds};
+      if (audience.scope==='group' && !groupIds.length) setFactSharingOpen(true);
     }
     if (contextualRecords && item?.collaborative) {
       const {data,error} = await dataClient.rpc('family_collaborative_fact_scope',{input_fact:item.id});
@@ -1292,14 +1293,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       } else factId = await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
       measureUsage('timeline_saved', 'timeline', factId);
       setFactDraft(current => ({ ...current, id:factId, collaborative:Boolean(current.audience) }));
+      let defaultPhotoSharing;
       for (const attachment of factDraft.attachments) {
         if (factDraft.audience && attachment.file) {
           const eventPerson = factDraft.person_id;
           const store = createFamilyRecordShelfStore(dataClient,user.id,familyId,eventPerson,true);
+          defaultPhotoSharing ||= await store.settings();
           await store.save([{
             id:attachment.id,file:attachment.file,kind:attachment.asset_type,memo:attachment.caption,
             personIds:[...new Set([eventPerson,...factDraft.relatedPeople])],
-            saveSharing:{scope:'private',groupIds:[],individual:true},
+            saveSharing:{scope:defaultPhotoSharing.scope,groupIds:defaultPhotoSharing.groupIds,individual:false},
           }],{mode:'existing',id:factId});
           refreshRecordTimeline();
         } else {
@@ -2233,7 +2236,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           value={factDraft.audience} onChange={audience=>setFactDraft(current=>({...current,audience}))}
           groups={homeGroups.map(group=>({...group,can_select:true}))} saving={busy}/>}
         {(canManageFamily || factDraft.audience) && <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
-          recordStore={timelineRecordStore} personId={person.id}
+          recordStore={timelineRecordStore} personId={person.id} honorRecordSharing={Boolean(factDraft.audience)}
           savedPhotos={draftTimelinePhotos} savedCount={draftTimelinePhotos.length}
           onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>}
 

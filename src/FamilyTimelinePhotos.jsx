@@ -189,7 +189,7 @@ export function timelineMediaSummary(photos, videos) {
 }
 
 export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedCount = 0,
-  savedPhotos = [], recordStore = null, personId }) {
+  savedPhotos = [], recordStore = null, personId, honorRecordSharing = false }) {
   const [error, setError] = useState('');
   const [recordPickerOpen, setRecordPickerOpen] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState([]);
@@ -211,7 +211,7 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
     } catch (cause) { setError(cause.message); }
   };
   return <div className="fp-timeline-attachment-picker">
-    <p className="fp-event-photo-privacy"><Lock aria-hidden="true"/>登録した人だけが見られます</p>
+    <p className="fp-event-photo-privacy"><Lock aria-hidden="true"/>{honorRecordSharing ? '写真・動画には、記録の共有範囲が適用されます' : '登録した人だけが見られます'}</p>
     <p className="fp-event-photo-limit">写真・動画 合計 {attachmentCount} / {TIMELINE_ATTACHMENT_LIMIT}件{isFull && '（上限）'}</p>
     <label className="fp-event-photo-picker" aria-disabled={busy || isFull}><Camera aria-hidden="true"/>写真・動画を選ぶ
       <input type="file" accept={timelinePhotoAccept} multiple onChange={select} disabled={busy || isFull}/>

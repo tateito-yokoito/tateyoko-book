@@ -34,6 +34,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const [correctionFile, setCorrectionFile] = useState(null);
   const [openingCorrection, setOpeningCorrection] = useState(false);
   const [pageScope, setPageScope] = useState(null);
+  const [eventScopeSettings, setEventScopeSettings] = useState(null);
+  const [eventScopeError, setEventScopeError] = useState(false);
   const [pageDraft, setPageDraft] = useState(null);
   const [reading, setReading] = useState(null);
   const editorHeading = useRef(null);
@@ -68,6 +70,23 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     && Number(record.year) >= 1 && Number(record.year) <= 9999);
   const commonEvents = store.contextual && Boolean(onOpenEvent);
   const eventChoice = commonEvents ? draft?.eventChoice : null;
+  useEffect(() => {
+    if (eventChoice?.mode !== 'new') return;
+    let active = true;
+    const id = eventChoice.id;
+    setEventScopeSettings(null);
+    setEventScopeError(false);
+    store.timelineSettings().then(settings => {
+      if (!active) return;
+      if (!settings) throw new Error('No timeline settings');
+      setEventScopeSettings(settings);
+      const groupIds = settings.groups.filter(group => group.can_select && settings.group_ids.includes(group.id)).map(group => group.id);
+      setDraft(previous => previous?.eventChoice?.id === id ? {...previous,eventChoice:{
+        ...previous.eventChoice,audience:{scope:settings.scope,groupIds},
+      }} : previous);
+    }).catch(() => { if (active) setEventScopeError(true); });
+    return () => { active = false; };
+  }, [eventChoice?.mode,eventChoice?.id,store]);
   const canSetTimeline = (!commonEvents || Boolean(record?.timelinePersonId && !eventChoice)) && record && (!record.timelinePersonId || record.timelinePersonId === person.id);
   const selectedEvent = draft?.selectedEvent;
   const matchesSelectedEvent = Boolean(record && selectedEvent
@@ -210,7 +229,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     const displayOnTimeline = hasTimelineDate && showOnTimeline;
     const newEvent = eventChoice?.mode === 'new' ? eventChoice : null;
     if (eventChoice && (!draft.personIds.includes(person.id) ||
-      (newEvent && (!newEvent.label?.trim() || (newEvent.show_in_timeline && !Number(newEvent.event_year)))) ||
+      (newEvent && (!newEvent.label?.trim() || !newEvent.audience ||
+        (newEvent.audience.scope==='group' && !newEvent.audience.groupIds.length) ||
+        (newEvent.show_in_timeline && !Number(newEvent.event_year)))) ||
       (eventChoice.mode === 'existing' && !eventChoice.id))) {
       setError('出来事と関連する人物を確認してください。年表に表示する場合は年も入力してください。');
       return;
@@ -218,7 +239,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     const eventBundle = newEvent ? {
       mode:'new',id:newEvent.id,label:newEvent.label,detail:newEvent.detail,
       year:Number(newEvent.event_year) || null,month:Number(newEvent.event_month) || null,
-      day:Number(newEvent.event_day) || null,show:newEvent.show_in_timeline,
+      day:Number(newEvent.event_day) || null,show:newEvent.show_in_timeline,audience:newEvent.audience,
     } : eventChoice;
     if (canSetTimeline && displayOnTimeline && !draft.personIds.includes(person.id)) {
       setError('年表に表示するには、このページの人物を「関連する人物」に追加してください。');
@@ -320,6 +341,15 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         {eventChoice?.mode === 'new' && <FamilyEventFields value={eventChoice} requireYear={eventChoice.show_in_timeline}
           onChange={values => setDraft(current => ({...current,eventChoice:{...current.eventChoice,...values}}))}
           onShow={show_in_timeline => setDraft(current => ({...current,eventChoice:{...current.eventChoice,show_in_timeline}}))}/>}
+        {eventChoice?.mode === 'new' && eventScopeError && <p role="alert">年表の基本共有範囲を読み込めませんでした。出来事の作成を選び直してください。</p>}
+        {eventChoice?.mode === 'new' && eventChoice.audience && eventScopeSettings && <details className="frs-sharing-details">
+          <summary><RecordScopeIcon scope={eventChoice.audience.scope}/>出来事の共有範囲 · {recordScopeLabels[eventChoice.audience.scope]}</summary>
+          <FamilyRecordSharing label="出来事の共有範囲" help="初期値はこの人物ページの年表の設定です。"
+            value={eventChoice.audience} groups={eventScopeSettings.groups}
+            onChange={audience => setDraft(current => ({...current,eventChoice:{...current.eventChoice,audience}}))} saving={saving}/>
+          {eventChoice.audience.scope==='group' && !eventChoice.audience.groupIds.length &&
+            <p className="frs-help">共有先として選べる家族グループがありません。共有範囲を選び直してください。</p>}
+        </details>}
       </fieldset>}
       {draft.record && <fieldset className="frs-metadata" disabled={saving}>
         <label>{commonEvents ? '写真・動画のタイトル（任意）' : '出来事名（任意）'}<input maxLength={recordTitleLimit} value={draft.record.title || ''} onChange={event => changeDetails({title:event.target.value})}/></label>

@@ -63,7 +63,9 @@ end;
 create function family_private.save_family_records_with_event(
   input_person uuid,input_people uuid[],input_records jsonb,input_event jsonb)
 returns void language plpgsql security definer set search_path='' as $$
-declare target uuid; requested uuid; grouping text; payload jsonb; tree uuid; record_key uuid;
+declare
+  target uuid; requested uuid; grouping text; payload jsonb; tree uuid; record_key uuid;
+  event_scope text; event_groups uuid[]; defaults jsonb;
 begin
   grouping:=input_event->>'mode';
   requested:=(input_event->>'id')::uuid;
@@ -82,9 +84,24 @@ begin
     if not found then raise insufficient_privilege; end if;
   end loop;
   if grouping='new' then
+    if jsonb_typeof(input_event->'audience')='object' then
+      event_scope:=input_event->'audience'->>'scope';
+      event_groups:=array(select value::uuid from jsonb_array_elements_text(
+        coalesce(input_event->'audience'->'groupIds','[]'::jsonb)));
+    else
+      defaults:=public.family_person_timeline_area(input_person);
+      event_scope:=defaults->>'scope';
+      event_groups:=array(
+        select (chosen->>'id')::uuid from jsonb_array_elements(defaults->'groups') chosen
+        where (chosen->>'can_select')::boolean and (defaults->'group_ids') ? (chosen->>'id')
+      );
+    end if;
+    if event_scope is null or (event_scope='group' and cardinality(event_groups)=0) then
+      raise exception '出来事の共有先を選んでください' using errcode='22023';
+    end if;
     target:=family_private.save_family_event(input_person,requested,'other',input_event->>'label',
       (input_event->>'year')::integer,(input_event->>'month')::smallint,(input_event->>'day')::smallint,
-      input_event->>'detail', 'private', '{}',input_people,(input_event->>'show')::boolean);
+      input_event->>'detail',event_scope,event_groups,input_people,(input_event->>'show')::boolean);
   else
     if not family_private.event_visible_on_person(input_person,requested) then raise insufficient_privilege; end if;
     target:=requested;
