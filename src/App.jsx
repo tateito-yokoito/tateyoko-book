@@ -12273,8 +12273,8 @@ const ONBOARDING_PREFERENCE_STEPS = [
 function OnboardingChoice({ label, selected, onClick }) {
   return (
     <button type="button" className="onboarding-choice" onClick={onClick} aria-pressed={selected}>
-      <span className="onboarding-choice__check" aria-hidden="true">{selected ? "✓" : ""}</span>
-      <span>{label}</span>
+      <span className="onboarding-choice__check" aria-hidden="true"><span>✓</span></span>
+      <span className="onboarding-choice__label">{label}</span>
     </button>
   );
 }
