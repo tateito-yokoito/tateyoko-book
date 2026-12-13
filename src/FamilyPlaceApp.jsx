@@ -132,6 +132,20 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [ownRelationInputs, setOwnRelationInputs] = useState(null);
   const [promptAfterChange, setPromptAfterChange] = useState(null);
   const [treeCenterId, setTreeCenterId] = useState(null);
+  const treeDisplayKey = publicDemo ? 'tateyoko.demo.tree-display' : 'tateyoko.family.tree-display';
+  const [treeDisplay,setTreeDisplay] = useState(() => {
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(treeDisplayKey)); }
+    catch { /* Browser storage may be unavailable. */ }
+    return { style:saved?.style === 'classic' ? 'classic' : 'photo',
+      era:saved?.era === 'japanese' ? 'japanese' : 'gregorian' };
+  });
+  const changeTreeDisplay = (key,value) => {
+    const next = { ...treeDisplay,[key]:value };
+    setTreeDisplay(next);
+    try { localStorage.setItem(treeDisplayKey,JSON.stringify(next)); }
+    catch { /* Keep the setting for this session. */ }
+  };
   const treeViewRef = useRef((() => {
     try { return JSON.parse(sessionStorage.getItem(treeReturnKey)) || {}; }
     catch { return {}; }
@@ -292,7 +306,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       window.scrollTo(0, Number(treeViewRef.current.scrollY) || 0);
       restoreTreeScrollRef.current = false;
     } else if (editingProfile || screen === 'person' || screen === 'tree') window.scrollTo(0, 0);
-    if (screen === 'profile' && profileSection === 'relations')
+    if (publicDemo && screen === 'profile' && profileSection === 'relations')
       relationSectionRef.current?.scrollIntoView({ block:'start' });
     if (screen === 'profile' && profileSection === 'facts') factForm.current?.scrollIntoView({ block:'start' });
   }, [screen,profileSection]);
@@ -1864,7 +1878,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       centerId={treeCenterId || selfId || people[0]?.id} onCenter={setTreeCenterId}
       onAdd={canManageFamily && !treePreview ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily || (!publicDemo && !treePreview) ? (id,section) => {
         startProfile(people.find(item => item.id === id), true, section);
-      } : null} onHome={goHome} initialView={treeViewRef.current.viewMode} initialZoom={treeViewRef.current.zoom}
+      } : null} canEditRelations={canManageFamily} onHome={goHome} initialView={treeViewRef.current.viewMode} initialZoom={treeViewRef.current.zoom}
       initialBranches={treeViewRef.current.branches} initialGutters={treeViewRef.current.gutters}
       onViewChange={(viewMode,zoom,branches,gutters) => { Object.assign(treeViewRef.current,{ viewMode,zoom,branches,gutters }); }}
       restoreScrollLeft={treeViewRef.current.centerId === (treeCenterId || selfId)
@@ -1874,11 +1888,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onScrollLeft={(scrollLeft, scrollTop) => { treeViewRef.current.scrollLeft = scrollLeft;
         treeViewRef.current.scrollTop = scrollTop;
         treeViewRef.current.centerId = treeCenterId || selfId || people[0]?.id; }}
+      comparison={{ variant:'improved',...treeDisplay }} onDisplaySettingChange={changeTreeDisplay}
       suggestions={treePreview ? [] : relationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
     {screen==='profile' && !publicDemo && person && <FamilyProfileEditor key={person.id}
       client={dataClient} person={person} userId={user.id} people={people}
       recordStore={contextualRecords ? timelineRecordStore : null}
+      initialSectionRef={profileSection === 'relations' ? relationSectionRef : null}
       onSaved={()=>loadHome(user)} onBack={profileReturnToTree ? returnToTree : ()=>setScreen('person')}>
       {canManageFamily && (      <FamilyRelationshipEditor person={person} people={people} relations={relations}
         sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}

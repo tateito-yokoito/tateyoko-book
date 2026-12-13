@@ -7,9 +7,9 @@ function clearanceAt({ x,y },others,gap) {
   return others.reduce((minimum,other) => Math.min(minimum,Math.hypot(other.x-x,other.y-y)),gap);
 }
 
-function clearOfPeople({ x,y },nodes,radius) {
+function clearOfPeople({ x,y },nodes,radius,height) {
   return !nodes.some(node => x > node.x-radius && x < node.x+TREE_NODE_WIDTH+radius
-    && y > node.y-radius && y < node.y+TREE_NODE_HEIGHT+radius);
+    && y > node.y-radius && y < node.y+(node.captionHeight ?? height)+radius);
 }
 
 function anchorSideMarks(marks,nodes,centerId) {
@@ -39,20 +39,20 @@ function anchorSideMarks(marks,nodes,centerId) {
   return anchored;
 }
 
-function anchorSiblingMarks(marks,nodes) {
+function anchorSiblingMarks(marks,nodes,height,classic) {
   const siblings = marks.filter(mark => mark.siblingStem);
   const occupied = marks.filter(mark => !mark.siblingStem);
-  const gap = minimumTouchGap / siblingReferenceZoom;
+  const gap = (classic ? 26 : minimumTouchGap) / siblingReferenceZoom;
   const radius = 10 / Math.sqrt(siblingReferenceZoom);
   for (const mark of siblings) {
-    const limit = Math.max(mark.siblingStem.trunkTop+14,mark.y-88);
+    const limit = Math.max(mark.siblingStem.trunkTop+14,mark.y-(classic ? 26 : 88));
     let bestY = mark.y;
     let clearance = clearanceAt(mark,occupied,gap);
     // Start at the real fork and move only along its own vertical line.
     // A fixed reference scale keeps the mark there while the board zooms.
     for (let y=mark.y-4;y>=limit && clearance<gap;y-=4) {
       const point = { x:mark.x,y };
-      if (!clearOfPeople(point,nodes,radius)) continue;
+      if (!clearOfPeople(point,nodes,radius,height)) continue;
       const candidate = clearanceAt(point,occupied,gap);
       if (candidate > clearance) {
         bestY = y;
@@ -66,24 +66,27 @@ function anchorSiblingMarks(marks,nodes) {
 }
 
 function spaceMarks(marks,plan,zoom,sideMarks) {
-  // The touch areas stay 44 CSS px even as the board scales.
-  const gap = minimumTouchGap / zoom;
+  const classic = plan.metrics?.classic;
+  // Classic markers are sized to keep their hit areas clear of nearby names.
+  const gap = classic ? Math.min(minimumTouchGap/zoom,76/Math.sqrt(zoom)) : minimumTouchGap / zoom;
   const step = Math.min(20,12 / zoom);
   const inkRadius = 10 * Math.min(1,Math.sqrt(zoom)) / zoom;
-  const occupied = [...sideMarks,...anchorSiblingMarks(marks,plan.nodes)];
+  const height = plan.metrics?.height ?? TREE_NODE_HEIGHT;
+  const occupied = [...sideMarks,...anchorSiblingMarks(marks,plan.nodes,height,classic)];
   const order = mark => mark.group.direction === 'up' ? 0 : mark.stub ? 2 : 1;
   const movable = marks.filter(mark => !mark.siblingStem && mark.group.direction !== 'side').sort((a,b) => order(a)-order(b));
   for (const mark of movable) {
     const initial = { x:mark.x,y:mark.y };
     let clearance = clearanceAt(initial,occupied,gap);
-    if (clearance < gap) {
+    if (clearance < gap || (classic && !clearOfPeople(initial,plan.nodes,inkRadius,height))) {
       let best = initial;
       let move = Infinity;
+      if (classic && !clearOfPeople(initial,plan.nodes,inkRadius,height)) clearance = -1;
       for (const dy of [0,-1,-2,1,-3,2,-4]) for (const dx of [0,-1,1,-2,2,-3,3,-4,4,-5,5]) {
-        if (!dx && !dy) continue;
+        if ((!dx && !dy) || (classic && Math.hypot(dx,dy)*step > 54)) continue;
         const point = { x:mark.x+dx*step,y:mark.y+dy*step };
         if (point.x < 10 || point.x > plan.width-10 || point.y < 8 || point.y > plan.height-8) continue;
-        if (!clearOfPeople(point,plan.nodes,inkRadius)) continue;
+        if (!clearOfPeople(point,plan.nodes,inkRadius,height)) continue;
         const nextClearance = clearanceAt(point,occupied,gap);
         const nextMove = Math.hypot(dx,dy*1.2);
         if (nextClearance > clearance || nextClearance === clearance && nextMove < move) {
@@ -126,7 +129,7 @@ export function familyTreeBranchMarks(plan,controls,centerId,zoom) {
       continue;
     }
     const x = positionX(anchor);
-    const y = Math.min(anchor.y + TREE_STEM_JOIN + 4,plan.height-14);
+    const y = Math.min(anchor.y + (anchor.stem ?? plan.metrics?.stem ?? TREE_STEM_JOIN) + 4,plan.height-14);
     const stagger = marks.filter(mark => mark.stub && mark.anchor === anchor.person.id).length;
     const offset = Math.ceil(stagger/2) * (stagger%2 ? 30 : -30);
     addMark(control,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true });
@@ -137,10 +140,10 @@ export function familyTreeBranchMarks(plan,controls,centerId,zoom) {
       || group.anchors.map(id => nodes.get(id)).find(Boolean);
     if (!anchor) continue;
     if (group.direction === 'up') {
-      const x = positionX(anchor), y = anchor.y - 14;
+      const x = positionX(anchor), y = anchor.y - (plan.metrics?.classic ? 12 : 14);
       addMark(control,anchor,{ x,y });
     } else {
-      addMark(control,anchor,{ x:anchor.x-8,y:anchor.y+53 });
+      addMark(control,anchor,{ x:anchor.x-8,y:anchor.y+(plan.metrics?.middle ?? 53) });
     }
   }
   return spaceMarks(marks,plan,zoom,anchorSideMarks(marks,nodes,centerId));

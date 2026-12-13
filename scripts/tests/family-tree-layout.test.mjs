@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutWholeFamily, TREE_NODE_WIDTH } from '../../src/lib/familyTreeLayout.js';
+import { ancestorBranchOrder, layoutWholeFamily, TREE_NODE_WIDTH } from '../../src/lib/familyTreeLayout.js';
 import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { createFamilyTreeBranches } from '../../src/lib/familyTreeBranches.js';
 import { familyTreeBranchMarks } from '../../src/lib/familyTreeBranchMarks.js';
@@ -33,6 +33,31 @@ test('whole family and print plan include every saved person and only saved spou
   assert.ok(levels.get('self') < levels.get('child'));
   assert.equal(levels.get('self'), levels.get('partner'));
   assert.ok(plan.paths.some(path => path.id.startsWith('trunk:couple:partner:self')));
+});
+
+test('whole view keeps a spouse’s shorter family branch beside their side of the tree', () => {
+  const members = [
+    ['ancestor','male'], ['father','male'], ['mother','female'], ['self','male'], ['partner','female'],
+    ['partner-father','male'], ['partner-mother','female'], ['partner-sister','female'],
+  ].map(([id,gender]) => ({ id,gender }));
+  const links = [
+    link('a','parent_child','ancestor','mother'),
+    link('m','spouse','father','mother'),
+    link('f','parent_child','father','self'), link('m-self','parent_child','mother','self'),
+    link('couple','spouse','self','partner'),
+    link('p','spouse','partner-father','partner-mother'),
+    link('pm','parent_child','partner-mother','partner'), link('pf','parent_child','partner-father','partner'),
+    link('pms','parent_child','partner-mother','partner-sister'), link('pfs','parent_child','partner-father','partner-sister'),
+  ];
+  const branchOrder = ancestorBranchOrder(members,links,'self');
+  for (const style of ['photo','classic']) {
+    const plan = layoutWholeFamily(members,links,{ centerId:'self',branchOrder,layoutMode:'whole',style });
+    const x = id => plan.nodes.find(node => node.person.id === id).x;
+    const gap = x('mother') - x('partner-father') - TREE_NODE_WIDTH;
+    assert.ok(gap >= 0 && gap <= plan.metrics.columnGap+1);
+    const partnerBranch = plan.childJunctions.find(branch => branch.childIds.has('partner'));
+    assert.deepEqual(new Set(partnerBranch.parentIds),new Set(['partner-father','partner-mother']));
+  }
 });
 
 test('both sides align to the selected person, even when one branch is much older', () => {
@@ -188,6 +213,20 @@ test('both endings keep the parent branch, while only divorce uses a dashed line
     assert.equal(spouse.past, reason === 'divorced');
     assert.equal(parentBranch(paths), parentBranch(baseline.paths));
   }
+});
+
+test('classic widowhood labels have space from the previous generation’s parent lines', () => {
+  const options = { style:'classic' };
+  const edited = relations.map(row => row.id === 's1' ? { ...row, spouse_end_reason:'widowed' } : row);
+  const baseline = layoutWholeFamily(people,relations,options);
+  const plan = layoutWholeFamily(people,edited,options);
+  const gap = tree => {
+    const spouse = tree.paths.find(path => path.id === 's1');
+    const incoming = tree.childJunctions.find(branch => branch.childIds.has('self'));
+    return spouse.y - incoming.y;
+  };
+  assert.ok(gap(plan) >= 30);
+  assert.ok(gap(plan) > gap(baseline));
 });
 
 test('the shared partner sits between both partners and a child branches from its registered parents', () => {

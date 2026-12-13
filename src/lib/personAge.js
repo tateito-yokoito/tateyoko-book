@@ -4,6 +4,9 @@ const tokyoDate = new Intl.DateTimeFormat('en-US', {
 const japaneseEra = new Intl.DateTimeFormat('ja-JP-u-ca-japanese', {
   timeZone: 'UTC', era: 'long', year: 'numeric',
 });
+// Avoid showing an implausible current age for historical records without death data.
+const MAX_DISPLAYABLE_CURRENT_AGE = 125;
+
 export const japaneseInputEras = { 令和:2019, 平成:1989, 昭和:1926, 大正:1912, 明治:1868 };
 
 function dateParts(person, prefix) {
@@ -76,7 +79,8 @@ export function currentPersonAge(person, now = new Date()) {
   const today = Object.fromEntries(tokyoDate.formatToParts(now)
     .filter(part => ['year','month','day'].includes(part.type))
     .map(part => [part.type, Number(part.value)]));
-  return ageAtDate(birth, today);
+  const age = ageAtDate(birth, today);
+  return age !== null && age <= MAX_DISPLAYABLE_CURRENT_AGE ? age : null;
 }
 
 function ageAtDeath(person) {
@@ -101,5 +105,26 @@ export function personLifeCaption(person, now = new Date()) {
     death,
     age: years === null ? '' : `${deceased ? '享年' : ''}${years}歳`,
     status: deceased && !death ? '故人' : '',
+  };
+}
+
+function treeDate(person, prefix, caption, era, yearOnly = false) {
+  const year = Number(person[prefix+'_year']);
+  if (!caption || !Number.isInteger(year) || year < 1 || year > 9999) return yearOnly ? '' : caption;
+  if (era !== 'japanese') return yearOnly ? `${year}年` : caption;
+  const [_, month, day] = caption.match(/^\d{1,4}\.(\d+)(?:\.(\d+))?$/)
+    || caption.match(/^\d{1,4}年(?:(\d+)月)?(?:(\d+)日)?$/) || [];
+  const [first,last] = japaneseYearLabels(year,Number(month) || 0,Number(day) || 0);
+  const partial = last ? `${first}・${last}` : first;
+  return yearOnly ? partial : partial + (month ? month+'月' : '') + (day ? day+'日' : '');
+}
+
+export function personTreeLifeCaption(person, { era, now } = {}) {
+  const caption = personLifeCaption(person,now);
+  const deceased = isPersonDeceased(person);
+  return {
+    birth:treeDate(person,'birth',caption.birth,era),
+    death:deceased && !caption.age ? treeDate(person,'death',caption.death,era,true) : '',
+    age:deceased || person.is_deceased === false ? caption.age : '',
   };
 }
