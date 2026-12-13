@@ -12,7 +12,8 @@ import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import {nextBookQuestion} from './home/BookQuestionList.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import SeasonalMemoryFlow from './SeasonalMemoryFlow.jsx';
-import LineNotificationConnection from './LineNotificationConnection.jsx';
+import NotificationContactChannels from "./NotificationContactChannels.jsx";
+import { normalizeSupporterPhone as normalizeLoginPhone } from "./lib/supporterSms.js";
 import SupporterContextFrame, { BookHeaderGuards, useBookHeaderGuard, useBookHeaderGuards } from './SupporterContextFrame.jsx';
 import { canFinalizeBookAsSupportRole, canPayForBookAsSupportRole, supportRoleLabel } from './lib/supportRole.js';
 import { photoStoryAccess } from './lib/photoStoryAccess.js';
@@ -1360,11 +1361,12 @@ function formatNextNotificationLabel(preference, now = new Date(), emailAvailabl
   const targetHour = String(hour).padStart(2, "0");
   const targetMinute = String(minute).padStart(2, "0");
   const channels = [
-    emailAvailable && 'メール',
-    preference?.sms_enabled && preference?.phone_verified_at && preference?.phone_number && 'SMS',
+    emailAvailable && preference?.email_enabled !== false && 'メール',
+    preference?.sms_enabled && 'SMS',
     preference?.line_enabled && 'LINE',
   ].filter(Boolean);
-  const deliveryLabel = channels.join('・') || '受け取り方法未設定';
+  if (channels.length === 0) return '受け取りはオフ';
+  const deliveryLabel = channels.join('・');
 
   return (
     `次の問い　${targetDate.getUTCMonth() + 1}/${targetDate.getUTCDate()}` +
@@ -10475,6 +10477,36 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   const [givenName, setGivenName] = useState("");
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loginPhone, setLoginPhone] = useState("");
+  const [phoneCodeSent, setPhoneCodeSent] = useState(false);
+  const [phoneLoginError, setPhoneLoginError] = useState("");
+  const phoneLoginAvailable = !isTrialEntry && !isGiftEntry && !isFamilyInviteEntry &&
+    !isSupporterInviteLogin && !purchaseHandoffToken();
+
+  async function continueWithPhone(event) {
+    event.preventDefault();
+    setLoading(true);
+    setPhoneLoginError("");
+    try {
+      const phone = normalizeLoginPhone(loginPhone);
+      if (!phoneCodeSent) {
+        const { error } = await supabaseClient.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
+        if (error) throw error;
+        setPhoneCodeSent(true);
+      } else {
+        const { data, error } = await supabaseClient.auth.verifyOtp({ phone, token: pin, type: "sms" });
+        if (error || !data.user) throw error || new Error("Authentication incomplete");
+        if (import.meta.env.VITE_FAMILY_CONNECTION_TEST === "true" && !data.user.email &&
+            !hasLineIdentity(data.user)) return; // The family entry handles phone-only sessions.
+        const profile = await ensureProfileExists(data.user);
+        onLogin({ ...profile, id: data.user.id, email: data.user.email || "" });
+      }
+    } catch {
+      setPhoneLoginError("電話番号または認証コードをご確認ください。");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   const handleReturningLineLogin = async () => {
     setLoading(true);
@@ -11098,6 +11130,10 @@ if (isNewMode) {
             {loading ? "送信中..." : "ログイン用メールを送る"}
           </button>
 
+          {phoneLoginAvailable && <button type="button" className="w-full py-3 underline underline-offset-4"
+            onClick={() => { setMode("phone"); setPhoneCodeSent(false); setPin(""); setPhoneLoginError(""); }}
+            disabled={loading}>電話番号でログイン</button>}
+
           {!existingAccountOnly && <button
             type="button"
             onClick={goEntry}
@@ -11107,6 +11143,24 @@ if (isNewMode) {
             戻る
           </button>}
         </div>
+      )}
+
+      {mode === "phone" && (
+        <form className="w-full max-w-[320px] space-y-4 py-10" onSubmit={continueWithPhone}>
+          <label htmlFor="book-phone-login">{phoneCodeSent ? "SMS認証コード" : "登録済みの携帯電話番号"}</label>
+          {phoneCodeSent
+            ? <input key="code" id="book-phone-login" className="quiet-input" inputMode="numeric"
+                autoComplete="one-time-code" required pattern="[0-9]{6}" value={pin}
+                onChange={event => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))} />
+            : <input key="phone" id="book-phone-login" type="tel" className="quiet-input"
+                autoComplete="tel" required value={loginPhone} onChange={event => setLoginPhone(event.target.value)} />}
+          <button type="submit" className="btn-quiet w-full rounded-full py-4" disabled={loading}>
+            {phoneCodeSent ? "ログイン" : "認証コードを送る"}
+          </button>
+          {phoneLoginError && <p role="alert">{phoneLoginError}</p>}
+          <button type="button" className="py-3" disabled={loading}
+            onClick={() => setMode("returning")}>戻る</button>
+        </form>
       )}
 
       {mode === "pin" && (
@@ -23327,7 +23381,6 @@ export function Scene_NotificationSetup({
   adminPreviewClient = null
 }) {
   const supabaseClient = adminPreviewClient || applicationSupabaseClient;
-  const emailUnavailable = !user?.email;
   const weekdayOptions = [
     "日曜日",
     "月曜日",
@@ -23355,23 +23408,8 @@ export function Scene_NotificationSetup({
     initialPreference?.is_active !== false &&
     initialPreference?.schedules?.some(schedule => schedule.enabled !== false && schedule.is_active !== false) === true
   );
-  const initialPhoneVerified = Boolean(
-    initialPreference?.phone_number && initialPreference?.phone_verified_at
-  );
-  const initialSmsEnabled = Boolean(initialPhoneVerified && initialPreference?.sms_enabled);
-  const [smsEnabled, setSmsEnabled] = useState(initialSmsEnabled);
-  const [verifiedPhone, setVerifiedPhone] = useState(
-    initialPhoneVerified ? initialPreference.phone_number : ""
-  );
-  const [phoneNumber, setPhoneNumber] = useState(
-    initialPhoneVerified ? initialPreference.phone_number : ""
-  );
-  const [verificationCode, setVerificationCode] = useState("");
-  const [phoneSetupOpen, setPhoneSetupOpen] = useState(false);
-  const [phoneStep, setPhoneStep] = useState("phone");
-  const [phoneState, setPhoneState] = useState("idle");
-  const [phoneMessage, setPhoneMessage] = useState("");
-  const [maskedPhone, setMaskedPhone] = useState("");
+  const [deliveryPreference, setDeliveryPreference] = useState(initialPreference || {});
+  const [channelSavePending, setChannelSavePending] = useState(false);
   const saveQueueRef = useRef(Promise.resolve());
   const latestSaveRef = useRef(Promise.resolve());
   const saveRequestIdRef = useRef(0);
@@ -23379,7 +23417,6 @@ export function Scene_NotificationSetup({
   const savedTimerRef = useRef(null);
   const undoTimerRef = useRef(null);
   const preferenceRef = useRef(initialPreference || {});
-  const smsEnabledRef = useRef(initialSmsEnabled);
 
   const publishPreference = (patch, nextSchedules = schedules) => {
     const nextPreference = {
@@ -23388,6 +23425,7 @@ export function Scene_NotificationSetup({
       schedules: nextSchedules
     };
     preferenceRef.current = nextPreference;
+    setDeliveryPreference(nextPreference);
     onPreferenceSaved?.(nextPreference);
     return nextPreference;
   };
@@ -23450,9 +23488,6 @@ export function Scene_NotificationSetup({
           hour: first.hour,
           minute: first.minute,
           timezone: "Asia/Tokyo",
-          email_enabled: true,
-          sms_enabled: smsEnabledRef.current,
-          delivery_channel: smsEnabledRef.current ? "both" : "email",
           is_active: true,
         }, savedSchedules);
         if (keepOnboardingDraft && saveRequestIdRef.current === requestId) {
@@ -23553,128 +23588,23 @@ export function Scene_NotificationSetup({
     applySchedules(next);
   };
 
-  const saveSmsSetting = async enabled => {
-    setPhoneState("saving");
-    setPhoneMessage("");
-    if (notificationAccess) {
-      const request = saveQueueRef.current.catch(()=>undefined).then(()=>notificationAccess.saveSms(enabled));
-      saveQueueRef.current = request;
-      latestSaveRef.current = request;
-      const saved = await request;
-      smsEnabledRef.current = Boolean(saved.sms_enabled);
-      setSmsEnabled(Boolean(saved.sms_enabled));
-      publishPreference(saved);
-      setPhoneState("idle");
-      return;
-    }
-    const { data, error } = await supabaseClient.rpc("save_own_sms_delivery_setting", {
-      input_enabled: enabled
+  const saveContactChannel = async (channel, enabled) => {
+    setChannelSavePending(true);
+    const request = saveQueueRef.current.catch(() => undefined).then(async () => {
+      if (notificationAccess) return notificationAccess.saveSms(enabled);
+      const { data, error } = await supabaseClient.rpc("save_own_question_delivery_channels", {
+        [channel === "email" ? "receive_email" : "receive_sms"]: enabled,
+      });
+      if (error) throw error;
+      return data;
     });
-    if (error) throw error;
-
-    const saved = Array.isArray(data) ? data[0] : data;
-    smsEnabledRef.current = enabled;
-    setSmsEnabled(enabled);
-    publishPreference({
-      ...(saved || {}),
-      email_enabled: true,
-      sms_enabled: enabled,
-      delivery_channel: enabled ? "both" : "email"
-    });
-    setPhoneState("idle");
-  };
-
-  const disableSms = async () => {
+    saveQueueRef.current = request;
+    latestSaveRef.current = request.catch(() => undefined);
     try {
-      await saveSmsSetting(false);
-    } catch (error) {
-      console.error("SMS setting save error", error);
-      setPhoneState("error");
-      setPhoneMessage("SMSの設定を変更できませんでした。もう一度お試しください。");
+      publishPreference(await request, preferenceRef.current.schedules || schedules);
+    } finally {
+      setChannelSavePending(false);
     }
-  };
-
-  const enableVerifiedSms = async () => {
-    try {
-      await saveSmsSetting(true);
-    } catch (error) {
-      console.error("SMS setting save error", error);
-      setPhoneState("error");
-      setPhoneMessage("SMSの設定を変更できませんでした。もう一度お試しください。");
-    }
-  };
-
-  const openPhoneSetup = () => {
-    if (notificationAccess) {
-      alert("認証に使う電話番号の変更は、縦糸横糸サポートへご連絡ください。");
-      return;
-    }
-    setPhoneNumber(verifiedPhone || "");
-    setVerificationCode("");
-    setMaskedPhone("");
-    setPhoneStep("phone");
-    setPhoneState("idle");
-    setPhoneMessage("");
-    setPhoneSetupOpen(true);
-  };
-
-  const closePhoneSetup = () => {
-    if (phoneState === "sending" || phoneState === "verifying") return;
-    setPhoneSetupOpen(false);
-    setPhoneState("idle");
-    setPhoneMessage("");
-  };
-
-  const startPhoneVerification = async () => {
-    setPhoneState("sending");
-    setPhoneMessage("");
-    const { data, error } = await supabaseClient.functions.invoke("start-phone-verification", {
-      body: { phoneNumber }
-    });
-
-    if (error || !data?.success) {
-      console.error("phone verification start error", error || data?.error);
-      setPhoneState("error");
-      setPhoneMessage(data?.error || "認証コードを送信できませんでした。");
-      return;
-    }
-
-    setMaskedPhone(data.maskedPhone || phoneNumber);
-    setVerificationCode("");
-    setPhoneStep("code");
-    setPhoneState("idle");
-  };
-
-  const verifyPhoneNumber = async () => {
-    setPhoneState("verifying");
-    setPhoneMessage("");
-    const { data, error } = await supabaseClient.functions.invoke("verify-phone-number", {
-      body: { code: verificationCode }
-    });
-
-    if (error || !data?.success || !data?.preference) {
-      console.error("phone verification error", error || data?.error);
-      setPhoneState("error");
-      setPhoneMessage(data?.error || "認証コードを確認できませんでした。");
-      return;
-    }
-
-    const saved = data.preference;
-    const nextPhone = saved.phone_number || phoneNumber;
-    setVerifiedPhone(nextPhone);
-    setPhoneNumber(nextPhone);
-    smsEnabledRef.current = true;
-    setSmsEnabled(true);
-    publishPreference({
-      ...saved,
-      email_enabled: true,
-      sms_enabled: true,
-      delivery_channel: "both"
-    });
-    setPhoneStep("phone");
-    setPhoneState("idle");
-    setPhoneMessage("");
-    setPhoneSetupOpen(false);
   };
 
   const finishAndContinue = async () => {
@@ -23712,20 +23642,16 @@ export function Scene_NotificationSetup({
       ) : null}
 
       <div className="notification-setup__content flex-1 flex flex-col justify-start">
-        <div className="notification-setup__intro text-center mb-10">
-          <p className="text-white/90 text-[1.1rem] text-narrative mb-4">
+        <div className="notification-setup__intro text-center mb-6">
+          <p className="text-white/90 text-[1.1rem] text-narrative mb-2">
             {recipientMode === "facilitator" && storyName
               ? `${withHonorific(storyName)}の問いを、あなたに届けます`
-              : "選んだ時間に、問いをひとつ届けます"}
+              : "選んだ時間に、問いを届けます。"}
           </p>
-
-          <p className="text-white/48 text-[1rem] leading-loose">
+          <p className="text-white/48 text-[.95rem] leading-relaxed">
             {recipientMode === "facilitator"
               ? "親御さんへの登録や配信はありません"
-              : "テーマに沿って、少しずつ進みます"}
-          </p>
-          <p className="mt-1 text-white/48 text-[1rem] leading-loose">
-            週1〜3回、語りやすい時間を選んでください
+              : <>一人で静かに向き合える時間が<br />オススメです。</>}
           </p>
         </div>
 
@@ -23770,184 +23696,28 @@ export function Scene_NotificationSetup({
 
         <div className="notification-setup__schedule-note mt-4 space-y-1 text-center text-[1rem] leading-relaxed text-white/30">
           <p>時間はあとで変更できます。</p>
-          <p>届くのを待たず、いつでも語れます。</p>
         </div>
 
         <div className="notification-setup__channels mt-8 pt-7 border-t border-white/[0.08]">
           <p className="mb-4 text-white/68 text-[1rem] text-narrative">受け取り方法</p>
 
-          <div className="space-y-3">
-            {import.meta.env.VITE_LINE_AUTH_ENABLED === 'true' && !adminReadOnly && !notificationAccess && (
-              <LineNotificationConnection client={supabaseClient} initialEnabled={initialPreference?.line_enabled} ready={scheduleReadyForLine} onChanged={patch => publishPreference(patch)} />
-            )}
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-4 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-white/[0.07] flex items-center justify-center shrink-0">
-                <Mail size={17} className="text-white/62" strokeWidth={1.7} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-white/82 text-[1rem]">メール</p>
-                  {!emailUnavailable && <Check size={14} className="text-emerald-200/70" strokeWidth={2} />}
-                </div>
-                <p className="mt-1 text-white/34 text-[1rem] truncate">{emailUnavailable ? "メール未登録" : user?.email || "登録メールアドレス"}</p>
-              </div>
-              <span className="text-white/30 text-[1rem]">{emailUnavailable ? "—" : "常に受け取る"}</span>
-            </div>
-
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-4">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-white/[0.07] flex items-center justify-center shrink-0">
-                  <Smartphone size={17} className="text-white/62" strokeWidth={1.7} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-white/82 text-[1rem]">{notificationAccess && verifiedPhone ? "SMS認証済み" : "SMS"}</p>
-                    {smsEnabled && <Check size={14} className="text-emerald-200/70" strokeWidth={2} />}
-                  </div>
-                  <p className="mt-1 text-white/34 text-[1rem] truncate">
-                    {verifiedPhone || (emailUnavailable ? "携帯電話番号の認証が必要です" : "メールに加えて、SMSでも受け取れます")}
-                  </p>
-                </div>
-
-                {smsEnabled ? (
-                  <button
-                    type="button"
-                    onClick={disableSms}
-                    disabled={phoneState === "saving"}
-                    className="px-3 py-2 rounded-full border border-white/10 text-white/42 text-[1rem] disabled:opacity-40"
-                  >
-                    停止
-                  </button>
-                ) : verifiedPhone ? (
-                  <button
-                    type="button"
-                    onClick={enableVerifiedSms}
-                    disabled={phoneState === "saving"}
-                    className="px-3 py-2 rounded-full border border-white/14 text-white/68 text-[1rem] disabled:opacity-40"
-                  >
-                    再開
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={openPhoneSetup}
-                    className="px-3 py-2 rounded-full border border-white/14 text-white/68 text-[1rem]"
-                  >
-                    追加
-                  </button>
-                )}
-              </div>
-
-              {verifiedPhone && !phoneSetupOpen && (
-                <button
-                  type="button"
-                  onClick={openPhoneSetup}
-                  className="mt-3 ml-12 text-white/30 text-[1rem] underline underline-offset-4"
-                >
-                  電話番号を変更
-                </button>
-              )}
-
-              {phoneSetupOpen && (
-                <div className="mt-5 pt-5 border-t border-white/[0.07]">
-                  {phoneStep === "phone" ? (
-                    <>
-                      <label className="block text-white/48 text-[1rem] mb-2" htmlFor="notification-phone-number">
-                        携帯電話番号
-                      </label>
-                      <input
-                        id="notification-phone-number"
-                        type="tel"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        value={phoneNumber}
-                        onChange={event => setPhoneNumber(event.target.value)}
-                        placeholder="09012345678"
-                        className="w-full rounded-xl border border-white/10 bg-white/[0.035] px-4 py-3 text-white/88 placeholder:text-white/20 outline-none focus:border-white/25"
-                      />
-                      <p className="mt-2 text-white/28 text-[1rem] leading-relaxed">
-                        認証後、問いのお知らせをSMSでもお届けします。
-                      </p>
-                      <div className="mt-4 flex gap-2">
-                        <button
-                          type="button"
-                          onClick={closePhoneSetup}
-                          className="flex-1 py-3 rounded-full border border-white/10 text-white/42 text-[1rem]"
-                        >
-                          キャンセル
-                        </button>
-                        <button
-                          type="button"
-                          onClick={startPhoneVerification}
-                          disabled={phoneState === "sending" || !phoneNumber.trim()}
-                          className="flex-[1.5] py-3 rounded-full bg-white/10 text-white/82 text-[1rem] disabled:opacity-35"
-                        >
-                          {phoneState === "sending" ? "送信しています..." : "認証コードを送る"}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-white/48 text-[1rem] leading-relaxed">
-                        {maskedPhone} に届いた6桁のコードを入力してください
-                      </p>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        value={verificationCode}
-                        onChange={event => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                        placeholder="000000"
-                        aria-label="SMS認証コード"
-                        className="mt-3 w-full rounded-xl border border-white/10 bg-white/[0.035] px-4 py-3 text-center tracking-[0.35em] text-white/88 placeholder:text-white/20 outline-none focus:border-white/25"
-                      />
-                      <div className="mt-4 flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPhoneStep("phone");
-                            setPhoneState("idle");
-                            setPhoneMessage("");
-                          }}
-                          className="flex-1 py-3 rounded-full border border-white/10 text-white/42 text-[1rem]"
-                        >
-                          戻る
-                        </button>
-                        <button
-                          type="button"
-                          onClick={verifyPhoneNumber}
-                          disabled={phoneState === "verifying" || verificationCode.length !== 6}
-                          className="flex-[1.5] py-3 rounded-full bg-white/10 text-white/82 text-[1rem] disabled:opacity-35"
-                        >
-                          {phoneState === "verifying" ? "確認しています..." : "確認して追加"}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {phoneMessage && <p className="mt-3 text-rose-200/70 text-[1rem] leading-relaxed">{phoneMessage}</p>}
-            </div>
-          </div>
+          <NotificationContactChannels client={supabaseClient} accountId={user?.id}
+            preference={deliveryPreference} safeDelivery={Boolean(notificationAccess)}
+            readyForLine={scheduleReadyForLine} readOnly={adminReadOnly}
+            onSave={saveContactChannel}
+            onChanged={patch => publishPreference(patch, preferenceRef.current.schedules || schedules)} />
         </div>
 
-        <div className="notification-setup__status mt-6 text-center min-h-[70px]">
-          <p className="text-white/40 text-[1rem] leading-loose">
-            {emailUnavailable ? 'メールの登録は不要です。使いやすい方法で受け取れます。' : '登録済みのメールでもお届けします。SMSも追加できます。'}
-          </p>
-
+        <div className="notification-setup__status mt-4 text-center">
           {saveState === "saving" && <p className="mt-3 text-white/28 text-[1rem]">保存しています...</p>}
           {saveState === "saved" && <p className="mt-3 text-white/42 text-[1rem]">✓ 保存しました</p>}
           {saveState === "error" && <button type="button" onClick={() => persistSchedules(schedules)} className="mt-3 text-rose-200/70 text-[1rem] underline underline-offset-4">保存できませんでした。もう一度</button>}
-          {saveState === "idle" && <p className="mt-3 text-white/28 text-[1rem] leading-loose">変更すると自動で保存されます</p>}
           {removedSchedule && <button type="button" onClick={undoRemove} className="mt-3 ml-4 text-white/48 text-[1rem] underline underline-offset-4">削除を元に戻す</button>}
         </div>
       </div>
 
       {onComplete && (!onBack || showCompleteButton) && (
-        <button type="button" onClick={finishAndContinue} disabled={saveState === "saving" || (notificationAccess && phoneState === "saving")} className="notification-setup__submit btn-quiet bg-white/10 w-full py-4 rounded-full text-white disabled:opacity-40">
+        <button type="button" onClick={finishAndContinue} disabled={saveState === "saving" || channelSavePending} className="notification-setup__complete notification-setup__submit btn-quiet bg-white/10 w-full py-4 rounded-full text-white disabled:opacity-40">
           {completeLabel}
         </button>
       )}

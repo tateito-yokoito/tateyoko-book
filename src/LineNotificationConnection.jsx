@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { hasLineIdentity, linkLineToCurrentAccount, markLineNotificationReturn, startLineSignIn } from './lib/lineAuth.js';
 
 // Uses the current session, never an ID or destination supplied by the UI.
-export default function LineNotificationConnection({ client, initialEnabled, ready = true, onChanged }) {
+export default function LineNotificationConnection({ client, initialEnabled, ready = true, onChanged, Row }) {
   const [state, setState] = useState('loading');
   const [enabled, setEnabled] = useState(Boolean(initialEnabled));
   const [message, setMessage] = useState('');
@@ -61,22 +61,16 @@ export default function LineNotificationConnection({ client, initialEnabled, rea
     } catch { window.sessionStorage.removeItem('tateyoko:line-notification-return'); setState('error'); setMessage('LINEの確認を開けませんでした。もう一度お試しください。'); }
   }
   const busy = state === 'loading';
-  return <section className="rounded-2xl border border-white/20 bg-white/[0.025] p-4" aria-label="LINEの受け取り設定">
-    <div className="flex items-center justify-between gap-3">
-      <h3 className="text-white text-base font-semibold">LINE</h3>
-      <span className="text-white/80 text-base">{busy ? '確認中…' : state === 'active' ? enabled ? '受け取り中' : '友だち追加済み' : '未設定'}</span>
-    </div>
-    <p className="mt-2 text-white/80 text-base leading-relaxed">
-      {state === 'active' ? ready ? '選んだ時間に、LINEで問いをお届けします。' : '受け取り時間を保存すると、LINEで問いを受け取れます。' : state === 'reachable_unconfirmed' ? 'LINEで友だち状態を確認してください。' : state === 'error' ? 'LINEの状態を確認できませんでした。' : '縦糸＋横糸を友だち追加すると、LINEで問いを受け取れます。'}
-    </p>
-    {message && <p role="alert" className="mt-2 text-rose-200">{message}</p>}
-    <div className="mt-3 flex flex-wrap gap-3">
-      {state === 'active' ? <button type="button" disabled={!enabled && !ready} onClick={() => check(enabled ? 'disable' : 'enable')} className="rounded-full border border-white/30 px-5 py-3 text-white disabled:opacity-50">{enabled ? 'LINEの通知を停止' : ready ? 'LINEで受け取る' : '先に受け取り時間を保存'}</button>
-        : linked && state === 'reachable_unconfirmed' ? <button type="button" onClick={confirmFriendship} className="rounded-full bg-[#06c755] px-5 py-3 font-semibold text-white">LINEの状態を確認</button>
-        : linked && state === 'error' ? null
-        : linked ? <a href="https://line.me/R/ti/p/%40558hxwaz" target="_blank" rel="noopener noreferrer" className="rounded-full bg-[#06c755] px-5 py-3 font-semibold text-white">LINEで友だち追加</a>
-        : <button type="button" disabled={busy} onClick={connect} className="rounded-full bg-[#06c755] px-5 py-3 font-semibold text-white disabled:opacity-50">LINEにつなぐ</button>}
-      {!busy && <button type="button" onClick={() => check()} className="px-3 py-3 text-white/80 underline underline-offset-4">もう一度確認</button>}
-    </div>
-  </section>;
+  return (
+    <Row name="LINE" checked={enabled} disabled={busy || !linked || (!enabled && (state !== 'active' || !ready))}
+      onToggle={next => check(next ? 'enable' : 'disable')}
+      status={message || (busy ? '確認中' : linked ? state === 'active' ? '連携済み' : '連携済み・配信未確認' : '未設定')}>
+      {!busy && state !== 'active' && (
+        !linked ? <button type="button" onClick={connect}>つなぐ</button> :
+        state === 'reachable_unconfirmed' ? <button type="button" onClick={confirmFriendship}>確認</button> :
+        state === 'error' ? <button type="button" onClick={() => check()}>再確認</button> :
+        <a href="https://line.me/R/ti/p/%40558hxwaz" target="_blank" rel="noopener noreferrer">友だち追加</a>
+      )}
+    </Row>
+  );
 }
