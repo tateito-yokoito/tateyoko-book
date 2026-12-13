@@ -93,15 +93,7 @@ function TimelineEventDetail({ event, people, client, returnLabel, onClose, onOp
       {onManage && <button type="button" className="fp-person-add-story" onClick={onManage}>
         {event.photos.length ? '添付を管理する' : '写真・動画を添える'}</button>}
     </article>
-  </main>
-  {detailEvent && <TimelineEventDetail event={detailEvent} people={timelinePeople} client={timelinePhotoClient}
-    returnLabel={activeTab === 'memories' ? '記録へ戻る' : '年表へ戻る'} onClose={closeEvent}
-    onOpenMedia={(photoId,trigger) => setTimelineViewer({eventId:detailEvent.id,photoId,trigger,source:'detail'})}
-    onOpenRecord={onOpenTimelineRecord && (id => { closeEvent(); onOpenTimelineRecord(id); })}
-    onEdit={canEditEvent(detailEvent) && (() => { closeEvent(); onEditFact(detailEvent.id); })}
-    onManage={canManagePhotos(detailEvent) && (() => { closeEvent(); setPhotoEventId(detailEvent.id); })}/>}
-  {mediaViewer}
-  </>;
+  </main>;
 }
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
