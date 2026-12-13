@@ -1,3 +1,4 @@
+import { hasLineIdentity } from "./lib/lineAuth.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
@@ -288,14 +289,16 @@ function CanonicalRedirect({url, label}) {
 
 function FamilyTestGate({params}) {
   const [ready, setReady] = React.useState(false);
+  const isPhoneOnly = user => Boolean(user?.phone && !user.email &&
+    !hasLineIdentity(user));
   const [phoneAccount, setPhoneAccount] = React.useState(false);
   React.useEffect(() => {
     let live = true;
     adminSupabaseClient.auth.getSession().then(({data}) => {
       if (!live) return;
-      setPhoneAccount(Boolean(data?.session?.user?.phone)); setReady(true);
+      setPhoneAccount(isPhoneOnly(data?.session?.user)); setReady(true);
     }).catch(()=>{if(live)setReady(true);});
-    const {data}=adminSupabaseClient.auth.onAuthStateChange((_event,session)=>{if(live)setPhoneAccount(Boolean(session?.user?.phone));});
+    const {data}=adminSupabaseClient.auth.onAuthStateChange((_event,session)=>{if(live)setPhoneAccount(isPhoneOnly(session?.user));});
     return () => {live=false;data.subscription.unsubscribe();};
   }, []);
   if (!ready) return <p>準備しています…</p>;

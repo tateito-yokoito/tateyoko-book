@@ -1,0 +1,79 @@
+.notification-setup .delivery-contact-list {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 6px;
+}
+.notification-setup .delivery-contact-help,
+.notification-setup .delivery-contact-feedback {
+  margin-block: 6px 10px;
+  font-size: .875rem;
+}
+.notification-setup .delivery-contact-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(64px, auto);
+  align-items: center;
+  min-height: 66px;
+  gap: 4px;
+  padding: 4px 10px 4px 0;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 23%, transparent);
+  border-radius: 14px;
+}
+.notification-setup .delivery-contact-checkbox {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+}
+.notification-setup .delivery-contact-checkbox input {
+  width: 19px;
+  height: 19px;
+  accent-color: #26483b;
+}
+.notification-setup .delivery-contact-registration,
+.notification-setup .delivery-contact-actions {
+  display: grid;
+  align-content: center;
+}
+.notification-setup .delivery-contact-registration span {
+  font-size: .8rem;
+  opacity: .85;
+  line-height: 1.4;
+}
+.notification-setup .delivery-contact-address {
+  overflow-wrap: anywhere;
+}
+.notification-setup .delivery-contact-actions a,
+.notification-setup .delivery-contact-actions button,
+.notification-setup .delivery-contact-editor button {
+  display: inline-grid;
+  align-items: center;
+  text-align: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 999px;
+  font-size: .8rem;
+}
+.notification-setup .delivery-contact-editor {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px;
+}
+.notification-setup .delivery-contact-editor input {
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 8px;
+  background: transparent;
+  font-size: 1rem;
+}
+.notification-setup .delivery-contact-editor > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.notification-setup .notification-setup__complete {
+  border-radius: 999px;
+  background: #26483b !important;
+  color: #fff !important;
+}
