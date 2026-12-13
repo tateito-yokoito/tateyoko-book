@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-13",
-  "vercelDeploymentId": "dpl_6UhKzegy7BhLHk99yFUPdRz1dKYn",
-  "previousVercelDeploymentId": "dpl_A7uC1bYG39rCmUPv7D33TTVoXmas",
-  "sourceBranch": "codex/book-theme-guide-copy-release-20261213",
-  "sourceCommit": "638d87762fc11a8dba76b28f41955b796eed9a5b",
-  "mainJsAsset": "assets/app-DScAn4Uw.js",
-  "mainJsSha256": "add33e068b96273495f5665110c31310689b54bcf322e5c1c70d507b97accbd6",
-  "entryJsAsset": "assets/app-DScAn4Uw.js",
-  "entryJsSha256": "add33e068b96273495f5665110c31310689b54bcf322e5c1c70d507b97accbd6",
-  "familyJsAsset": "assets/FamilyPlaceApp-CPAXrWYp.js",
-  "familyJsSha256": "cce2162be5521f76115dbba48fc5eaa5b89b76668b83729a18ef83d941626202",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-D1qiQn5G.js",
-  "bookProductionJsSha256": "1fa1bd0a3cbc7ae60d282921fa2f18c5cf3c7a618e60fc89a584b6e26a6694bc",
+  "vercelDeploymentId": "dpl_EfkTE7phApRU45x56SBRJjjXJx2z",
+  "previousVercelDeploymentId": "dpl_6UhKzegy7BhLHk99yFUPdRz1dKYn",
+  "sourceBranch": "codex/book-preferences-mobile-spacing-release-20261213",
+  "sourceCommit": "016d031a3ae88cfbef7984840f2eecd51c691a46",
+  "mainJsAsset": "assets/app-CrV0NgXm.js",
+  "mainJsSha256": "73c449c1305c121e0e81672a721166098981ecad45d6292b4b34418c0a663d32",
+  "entryJsAsset": "assets/app-CrV0NgXm.js",
+  "entryJsSha256": "73c449c1305c121e0e81672a721166098981ecad45d6292b4b34418c0a663d32",
+  "familyJsAsset": "assets/FamilyPlaceApp-JerWQTZM.js",
+  "familyJsSha256": "a90a89aa55ff03667e09aec4a2f479ecfcb368c966fdf11ec2eb4dfeb10f2cc9",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-nsRwuJXN.js",
+  "bookProductionJsSha256": "c2fe09ae2983f935a6c3c4f1b76b30f5957bee67bf7359e1e30fe742ac7fcc5f",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "44ffc64355d423532d322d4dbbd225222fdb13606d9e4f37ddd16fd86785ceb0",
+  "htmlSha256": "78da4a01f2a398b5da42ce0f18684a9a7e503cc842b563aa602e1ffd4d9b99be",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-DgRptZgH.js",
-  "adminJsSha256": "bf1d8e2756cf1a5b340248c4bcbf1ef87371298fcf20e1bd5a692f4c402eb4fd",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-uBu4dvy_.js",
-  "guestCheckoutJsSha256": "4464468d45511315ba4f930c602f49368ae2bc6608e4b67314a977fa26b84996",
+  "adminJsAsset": "assets/AdminReview-6OM2hfk9.js",
+  "adminJsSha256": "4b653c665916e72db070880b6ded99521ddc7015dbd4d467963017fc9e445389",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CcRr9Sji.js",
+  "guestCheckoutJsSha256": "5bf37d055e3e0c1952987229bb2ff5c9f09007593b9a504d624e5a8b34555b12",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-CBQpRmXf.js",
-  "familyTreeJsSha256": "25907d96851b9ac31f2048ec4f1d2c345c79b07581963072f9cecbd1bf77b458",
+  "familyTreeJsAsset": "assets/FamilyTree-Avj7dVNA.js",
+  "familyTreeJsSha256": "4bc1a37b124c8473938f32b36b7df8940f0cac6b8caabae7f46db7a668882eb3",
   "familyTreeCssAsset": "assets/FamilyTree-CcgUwEfX.css",
   "familyTreeCssSha256": "c7eb0b49cea2fdcb0c76ed65e81976ce9efb2138bf56a69b01ab9bdf6479a4c1",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-BjDzf7uO.js",
-  "householdPickerJsSha256": "7b2fbc9a3b9c30b6a26fa31d79e936c28fd1302f4bb23bae4e027f51b9b64c89",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-OGhiEDjC.js",
+  "householdPickerJsSha256": "8e091db5177643178be60cad5de364ec47ff5ece8888029605a863d0e046c494",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -599,5 +599,17 @@
       "published asset checksums and public route smoke tests"
     ],
     "databaseEdgeOrStripeChanges": false
-  }
+  },
+  "bookPreferencesMobileSpacingRelease": {
+    "testDeploymentId": "dpl_7EfxxHgX5EqY3cieQVY2JGQvRaPw",
+    "candidate": "https://tateyoko-book-it3epgbr9-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/116",
+    "verified": [
+      "mobile step-one spacing and multiline selection hint in deployed TEST and production bundles",
+      "published asset checksums and public route smoke tests"
+    ],
+    "databaseEdgeOrStripeChanges": false
+  },
+  "bookPreferencesSpacingCssAsset": "assets/index-CK8Ep59v.css",
+  "bookPreferencesSpacingCssSha256": "1c43269bf4f34a42be7f6d00a896e9da3da2553333a9b5db585ddc880d3a5cb7"
 }
