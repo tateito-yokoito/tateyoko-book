@@ -18,8 +18,10 @@ function Fixture() {
   </>;
   if (new URLSearchParams(location.search).has('support')) return <Scene_SupportRecordingAssist user={{id:'supporter'}} project={{book_project_id:'mother-story',subject_name:'お母様'}} questionSet={questions} onBack={() => {}} onSaved={async () => {
     window.refreshCount = (window.refreshCount || 0) + 1;
-    setQuestions(q => q.map((item,i) => i === 0 ? {...item,status:'answered',answer_id:'saved-answer'} : item));
     if (window.failRefresh) throw Error('Refresh failed');
+    const updated = questions.map((item,i) => i === 0 ? {...item,status:'answered',answer_id:'saved-answer'} : item);
+    setQuestions(updated);
+    return { questionSet: updated };
   }} />;
   if (done) return <Scene3_5_VoiceCheck data={done} onAddMore={() => setDone(null)} onProceed={() => {}} onRetry={() => setDone(null)} />;
   return <Scene_Recording autoStart question={question} userName="テスト" progress={{currentIndex:0,total:1}} onComplete={(text,duration,url,blob,details) => {

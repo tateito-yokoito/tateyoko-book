@@ -22,10 +22,10 @@ const assert = require('node:assert/strict');
   });
   const server = http.createServer((_request, response) => {
     if (_request.url === '/fixture.js') {
-      response.setHeader('Content-Type', 'application/javascript');
+      response.setHeader('Content-Type', 'application/javascript; charset=utf-8');
       response.end(fs.readFileSync(path.join(temp, 'fixture.js')));
     } else {
-      response.setHeader('Content-Type', 'text/html');
+      response.setHeader('Content-Type', 'text/html; charset=utf-8');
       response.end('<div id="root"></div><script src="/fixture.js"></script>');
     }
   });
@@ -39,8 +39,9 @@ const assert = require('node:assert/strict');
       await page.addInitScript(() => {
         window.SpeechRecognition = undefined;
         window.webkitSpeechRecognition = undefined;
+        const audioTrack = { kind: 'audio', enabled: true, readyState: 'live', stop() {} };
         navigator.mediaDevices.getUserMedia = async () => ({
-          active: true, getTracks: () => [{ kind: 'audio', enabled: true, readyState: 'live', stop() {} }],
+          active: true, getTracks: () => [audioTrack], getAudioTracks: () => [audioTrack],
         });
         window.MediaRecorder = class {
           static isTypeSupported() { return true; }

@@ -67,7 +67,7 @@ const assert = require('node:assert/strict');
             window.calls.push({type:name,body});
             return {error:window.failTranscription?{message:'Transcription unavailable'}:null,data:{success:true,transcript_raw:'今回の語り',transcript_readable:'今回の語り',transcript_essay:'今回の語り'}};
           }},
-          rpc:async(name,args)=>{window.calls.push({type:'save',name,args});return{error:window.failSave?{message:'Save unavailable'}:null,data:'saved-answer'};}
+          rpc:async(name,args)=>{const isSave=name==='append_supporter_recording';window.calls.push({type:isSave?'save':'rpc',name,args});return{error:isSave&&window.failSave?{message:'Save unavailable'}:null,data:'saved-answer'};}
         };
       },{real,ios});
       await page.goto(base+suffix);return page;
@@ -121,13 +121,9 @@ const assert = require('node:assert/strict');
     assert.deepEqual(p.errors,[]);await p.close();
 
     const s=await pageFor('/?support=1');
-    const start=async()=>{
-      await s.getByRole('button',{name:'録音を始める',exact:true}).click();
-      // Existing supporter flow includes the recorder's own start screen.
-      if(await s.getByRole('button',{name:'録音を始める',exact:true}).count()) await s.getByRole('button',{name:'録音を始める',exact:true}).click();
-      await s.clock.runFor(4000);
-    };
-    await start();
+    await s.getByRole('button',{name:'声で語る',exact:true}).click();
+    await s.getByRole('button',{name:'録音を始める',exact:true}).click();
+    await s.clock.runFor(4000);
     await s.evaluate(()=>window.failUpload=true);
     await s.clock.runFor(600000);
     await s.getByRole('button',{name:'保存をもう一度試す'}).waitFor();
@@ -135,32 +131,24 @@ const assert = require('node:assert/strict');
     await s.evaluate(()=>{window.failUpload=false;window.failTranscription=true;});
     await s.getByRole('button',{name:'保存をもう一度試す'}).click();
     await s.getByText(/文字起こしを取得できませんでした。音声はアップロード済み/).waitFor();
-    await s.clock.runFor(1000);
-    await s.screenshot({path:path.join(temp,'supporter-review.png'),fullPage:true});
     await s.evaluate(()=>window.failSave=true);
-    await s.getByRole('button',{name:'保存して続きを話す'}).click();
+    await s.getByRole('button',{name:'保存・次へ',exact:true}).click();
     await s.getByText('語りを保存できませんでした。もう一度お試しください。',{exact:true}).waitFor();
     assert.equal(await s.evaluate(()=>window.recorders.length),1,'Failed save must not start another recording');
-    await s.evaluate(()=>{window.failSave=false;window.failTranscription=false;window.failRefresh=true;});
-    await s.getByRole('button',{name:'保存して続きを話す'}).click();
-    await s.getByRole('button',{name:'録音を始める',exact:true}).waitFor();
-    const saves1=await s.evaluate(()=>window.calls.filter(c=>c.type==='save'));
-    assert.equal(saves1[0].args.input_answer_id,saves1[1].args.input_answer_id,'Retry uses same segment ID');
-    assert.equal(saves1[1].args.input_transcript_readable,'','Audio-only save is allowed');
-    assert.equal(await s.getByText('次の問いです',{exact:true}).count(),0,'Question stays pinned after refresh');
-    await s.getByRole('button',{name:'録音を始める',exact:true}).click();
-    await s.clock.runFor(10000);
-    await s.getByRole('button',{name:'録音を終える',exact:true}).click();
-    await s.clock.runFor(2000);
-    await s.getByRole('button',{name:'この内容で保存する',exact:true}).click();
-    await s.getByText('声を保存しました',{exact:true}).waitFor();
+    await s.evaluate(()=>{window.failSave=false;window.failRefresh=true;});
+    await s.getByRole('button',{name:'保存・次へ',exact:true}).click();
+    await s.getByText(/語りは保存済みです。画面を移動できなかった/).waitFor();
+    await s.evaluate(()=>window.failRefresh=false);
+    await s.getByRole('button',{name:'保存・次へ',exact:true}).click();
+    await s.getByText('次の問いです',{exact:true}).waitFor();
     const saves=await s.evaluate(()=>window.calls.filter(c=>c.type==='save'));
-    assert.equal(saves.length,3);
+    assert.equal(saves.length,2,'A failed refresh must not submit an already saved recording');
+    assert.equal(saves[0].args.input_answer_id,saves[1].args.input_answer_id,'Retry uses same segment ID');
+    assert.equal(saves[1].args.input_transcript_readable,'','Audio-only save is allowed');
     assert.ok(saves.every(c=>c.name==='append_supporter_recording'&&c.args.input_user_question_id==='question-1'));
-    assert.notEqual(saves[2].args.input_answer_id,saves[1].args.input_answer_id);
     const uploads=await s.evaluate(()=>window.calls.filter(c=>c.type==='upload'));
+    assert.equal(uploads.length,2);
     assert.equal(uploads[0].path,uploads[1].path,'Upload retry keeps the same bytes/path');
-    assert.notEqual(uploads[2].path,uploads[1].path,'Continuation has a new immutable path');
     assert.deepEqual(s.errors,[]);await s.close();
 
     // A real local MediaRecorder must deliver a decodable final audio blob too.
@@ -172,6 +160,6 @@ const assert = require('node:assert/strict');
     const decoded=await r.evaluate(async()=>{const c=new AudioContext();const b=await c.decodeAudioData(await window.lastBlob.arrayBuffer());await c.close();return{duration:b.duration,length:b.length};});
     assert.ok(decoded.duration>2&&decoded.length>0);
     assert.deepEqual(r.errors,[]);await r.close();
-    console.log(`PASS browser: 9-minute warning, pause exclusion, 10-minute stop once, continuation, support upload/save retry, audio-only save, question pinning, distinct segment paths, real decodable MediaRecorder audio. Screenshots: ${temp}`);
+    console.log(`PASS browser: 9-minute warning, pause exclusion, 10-minute stop once, continuation, support upload/save retry, audio-only save, navigation after an acknowledged save, real decodable MediaRecorder audio. Screenshots: ${temp}`);
   } finally {await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

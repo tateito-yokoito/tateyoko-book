@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { buildTranscriptionPrompt } from "../_shared/story-ai-prompts.ts";
+import { containsTranscriptionInstructions, transcribeWithVocabulary, vocabularyPrompt } from "../_shared/book-transcription-context.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireExperienceProcessing } from "../_shared/experience-access.ts";
 import { requireFamilyProjectAccess, requireFamilyAssetAccess, familyPendingVoiceScope } from "../_shared/family-access.ts";
@@ -62,7 +62,8 @@ serve(async (req) => {
     const seasonalRecordId = String(body.seasonalRecordId || "").trim();
     if (freeStoryId && seasonalRecordId) throw new Error("Forbidden");
     const answerId = freeStoryId || seasonalRecordId || String(body.answerId || "").trim();
-    const fallbackTranscript = String(body.fallbackTranscript || "").trim();
+    const browserTranscript = String(body.fallbackTranscript || "").trim();
+    const fallbackTranscript = containsTranscriptionInstructions(browserTranscript) ? "" : browserTranscript;
     const questionText = String(body.questionText || "").trim();
     const previousTranscript = String(body.previousTranscript || "").trim();
     let bookProjectId = String(body.bookProjectId || "").trim();
@@ -159,44 +160,25 @@ serve(async (req) => {
       const audioFile = new File([audioBlob], fileName, {
         type: audioBlob.type || inferAudioContentType(fileName)
       });
-      const priorText = [previousTranscript, ...transcripts]
-        .filter(Boolean)
-        .join("\n\n")
-        .slice(-1200);
-      const transcriptionPrompt = buildTranscriptionPrompt(
-        questionText,
-        contextTerms,
-        priorText
-      );
+      const transcript = await transcribeWithVocabulary(async prompt => {
+        const formData = new FormData();
+        formData.append("file", audioFile);
+        formData.append("model", TRANSCRIPTION_MODEL);
+        formData.append("language", "ja");
+        formData.append("temperature", "0");
+        if (prompt) formData.append("prompt", prompt);
 
-      const formData = new FormData();
-      formData.append("file", audioFile);
-      formData.append("model", TRANSCRIPTION_MODEL);
-      formData.append("language", "ja");
-      formData.append("temperature", "0");
-      if (transcriptionPrompt) formData.append("prompt", transcriptionPrompt);
-
-      const transcriptionResponse = await fetch(
-        "https://api.openai.com/v1/audio/transcriptions",
-        {
+        const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
           method: "POST",
-          headers: { Authorization: `Bearer ${openaiApiKey}` },
+          headers: { Authorization: "Bearer " + openaiApiKey },
           body: formData
-        }
-      );
-
-      if (!transcriptionResponse.ok) {
-        const errorText = await transcriptionResponse.text();
-        console.error("OpenAI transcription error", {
-          status: transcriptionResponse.status,
-          path,
-          error: errorText
         });
-        throw new Error("文字起こしに失敗しました");
-      }
-
-      const transcriptionJson = await transcriptionResponse.json();
-      const transcript = String(transcriptionJson?.text || "").trim();
+        if (!response.ok) {
+          console.error("OpenAI transcription request failed", { status: response.status });
+          throw new Error("文字起こしに失敗しました");
+        }
+        return (await response.json())?.text;
+      }, vocabularyPrompt(contextTerms), questionText);
       transcripts.push(transcript);
     }
 
