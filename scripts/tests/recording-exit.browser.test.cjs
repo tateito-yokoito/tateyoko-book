@@ -39,8 +39,9 @@ const assert = require('node:assert/strict');
       await page.addInitScript(() => {
         window.SpeechRecognition = undefined;
         window.webkitSpeechRecognition = undefined;
+        const audioTrack = { kind: 'audio', enabled: true, readyState: 'live', stop() {} };
         navigator.mediaDevices.getUserMedia = async () => ({
-          active: true, getTracks: () => [{ kind: 'audio', enabled: true, readyState: 'live', stop() {} }],
+          active: true, getTracks: () => [audioTrack], getAudioTracks: () => [audioTrack],
         });
         window.MediaRecorder = class {
           static isTypeSupported() { return true; }

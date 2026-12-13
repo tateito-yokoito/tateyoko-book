@@ -28,3 +28,9 @@ test('BOOK review retries already uploaded audio without reserving it again or r
   assert.match(handler, /checkedBookTranscription\(aiResult, paths.length\)/);
   assert.doesNotMatch(handler, /aiResult\.transcript \|\|\s*sourceVoiceData\.transcript/);
 });
+
+test('manual text can be saved with uploaded audio when transcription did not finish', () => {
+  const source = readFileSync(new URL('../../src/App.jsx', import.meta.url), 'utf8');
+  assert.match(source, /recordingSegmentTranscripts: null,\s*recordingTranscriptRaw: '',\s*newAudioPaths: paths/);
+  assert.equal([...source.matchAll(/input_segment_transcripts: voiceData.recordingSegmentTranscripts \?\? null,/g)].length, 2);
+});

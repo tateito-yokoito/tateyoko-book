@@ -5046,6 +5046,8 @@ failurePoint = "transcription";
 setVoiceData(prev => ({
   ...prev,
   recordingAttemptId: useRecordingAttempt ? telemetryAttemptId : null,
+  recordingSegmentTranscripts: null,
+  recordingTranscriptRaw: '',
   newAudioPaths: paths,
   answerId: targetAnswerId,
   storagePath: combinedStoragePaths[combinedStoragePaths.length - 1] || prev.storagePath || null,
@@ -7027,12 +7029,13 @@ const handleSaveAnswer = async (tag = null) => {
           input_attempt_id: voiceData.recordingAttemptId,
           input_base_text_revision: Number(voiceData.editBaseTextRevision || 0),
           input_body: editMode === 'voice_only' ? null : voiceData.editedText,
-          input_transcript_raw: voiceData.recordingTranscriptRaw || voiceData.transcript || '',
+          input_transcript_raw: voiceData.transcriptionStatus === 'error' ? '' :
+            voiceData.recordingTranscriptRaw || voiceData.transcript || '',
           input_transcript_clean: voiceData.transcriptClean || '',
           input_transcript_readable: voiceData.transcriptReadable || '',
           input_transcript_essay: voiceData.transcriptEssay || '',
           input_selected_style: voiceData.selectedStyle || 'readable',
-          input_segment_transcripts: voiceData.recordingSegmentTranscripts || [],
+          input_segment_transcripts: voiceData.recordingSegmentTranscripts ?? null,
           input_allow_rewrite: editMode === 'append' && voiceData.allowWholeTextRewrite === true,
         });
         if (!acceptRecordingSave(committed, commitError)) return;
@@ -7081,12 +7084,13 @@ const handleSaveAnswer = async (tag = null) => {
           input_base_text_revision: 0,
           input_body: bookVoiceCarryText
             ? `${bookVoiceCarryText.body}\n\n${voiceData.editedText || ''}` : voiceData.editedText,
-          input_transcript_raw: voiceData.recordingTranscriptRaw || voiceData.transcript || '',
+          input_transcript_raw: voiceData.transcriptionStatus === 'error' ? '' :
+            voiceData.recordingTranscriptRaw || voiceData.transcript || '',
           input_transcript_clean: voiceData.transcriptClean || '',
           input_transcript_readable: voiceData.transcriptReadable || '',
           input_transcript_essay: voiceData.transcriptEssay || '',
           input_selected_style: voiceData.selectedStyle || 'readable',
-          input_segment_transcripts: voiceData.recordingSegmentTranscripts || [],
+          input_segment_transcripts: voiceData.recordingSegmentTranscripts ?? null,
           input_allow_rewrite: false,
           ...(stagedBookPhotoIds.length || bookVoiceCarryText ? { input_photo_ids: stagedBookPhotoIds } : {}),
           ...(bookVoiceCarryText ? {
@@ -20397,9 +20401,7 @@ mediaRef.current.onstop = () => {
     finalMimeType: mimeTypeRef.current || mediaRef.current?.mimeType || "",
     chunks: getChunksDebug(),
     stream: getStreamDebug(),
-    duration: timeRef.current,
-    transcriptRef: transcriptRef.current,
-    interimRef: interimRef.current
+    duration: timeRef.current
   });
 
   if (suppressCompleteRef.current) {
