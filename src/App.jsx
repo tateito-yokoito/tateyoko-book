@@ -12932,7 +12932,7 @@ export function Scene_ThemeComplete({ onAdd, onBack, continueLabel, error, compl
       <p>語っておきたいことや、もう少し深く語りたいことはありますか？</p>
       <p>気になるテーマや質問を自由にお選びください。</p>
       <button type="button" className="book-primary-action rounded-full py-4" onClick={onFinish}>BOOKの仕上げへ進む</button>
-      <button type="button" className="question-mic-secondary" onClick={onMore}>もう少し語る</button>
+      {onMore && <button type="button" className="question-mic-secondary" onClick={onMore}>もう少し語る</button>}
       {onRequestFamilyMemory && <button type="button" className="question-mic-secondary" onClick={onRequestFamilyMemory}>他の人にも質問を送る</button>}
     </div>
   </main>;
