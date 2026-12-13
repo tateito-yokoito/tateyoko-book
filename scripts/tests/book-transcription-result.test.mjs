@@ -20,10 +20,11 @@ test('does not accept a rejected, incomplete or mismatched transcription as comp
     { code: 'invalid_transcript_segments' });
 });
 
-test('BOOK review retries already uploaded audio without reserving it again or restoring rejected text', () => {
+test('BOOK review renews first-recording permission and reuses the same audio on retry', () => {
   const source = readFileSync(new URL('../../src/App.jsx', import.meta.url), 'utf8');
   const handler = source.slice(source.indexOf('const handleTranscribeForReview ='), source.indexOf('const resumeStagedRecording ='));
-  assert.match(handler, /if \(!retryingUploadedAttempt [^\n]+\) \{\s*failurePoint = "reserve"/);
+  assert.match(handler, /\(!retryingUploadedAttempt \|\| !editMode\)/);
+  assert.match(handler, /failurePoint = retryingUploadedAttempt \? "retry_permission" : "reserve"/);
   assert.match(handler, /if \(retryingUploadedAttempt\) \{\s*paths = \[\.\.\.sourceVoiceData.newAudioPaths\]/);
   assert.match(handler, /checkedBookTranscription\(aiResult, paths.length\)/);
   assert.doesNotMatch(handler, /aiResult\.transcript \|\|\s*sourceVoiceData\.transcript/);

@@ -4939,8 +4939,9 @@ if (!sourceVoiceData.targetAnswerId && !retryingUploadedAttempt) {
   telemetryAnswerId = targetAnswerId;
 }
 
-if (!retryingUploadedAttempt && foundation?.project?.id && currentQ?.user_question_id) {
-  failurePoint = "reserve";
+// The first recording can be resumed after its upload permit has expired.
+if ((!retryingUploadedAttempt || !editMode) && foundation?.project?.id && currentQ?.user_question_id) {
+  failurePoint = retryingUploadedAttempt ? "retry_permission" : "reserve";
   const { error: permitError } = await supabaseClient.rpc('reserve_recording_audio_upload', {
     input_project_id: foundation.project.id,
     input_question_id: currentQ.user_question_id,
