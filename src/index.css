@@ -399,6 +399,16 @@ input.quiet-input:-webkit-autofill:active {
   transition: background 1.6s ease-out;
 }
 
+@media (max-width: 899px) {
+  .onboarding-preferences--expectations {
+    padding-top: 0;
+  }
+
+  .onboarding-preferences--expectations .onboarding-preferences__content {
+    padding-top: 0.25rem;
+  }
+}
+
 /* The setup steps are task screens, not narrow reading pages, on desktop. */
 @media (min-width: 900px) {
   .app-container.app-container--desktop-setup {
