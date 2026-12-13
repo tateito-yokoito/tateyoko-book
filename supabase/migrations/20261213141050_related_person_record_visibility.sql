@@ -1,5 +1,23 @@
 begin;
 
+-- A legacy self link can be created by the account on unmanaged people.
+-- The added audience requires a server-verified identity for this exact person.
+create function family_private.related_person_account(input_family uuid,input_person uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+  select family_private.record_shelf_person(input_family,input_person)
+    and public.family_ring_is_self(input_person)
+    and (
+      exists(select from public.family_subject_bindings b
+        where b.person_id=input_person and b.subject_user_id=auth.uid())
+      or exists(select from public.family_memberships m
+        join family_private.household_invites i on i.family_id=m.family_id and i.person_id=m.person_id
+          and i.accepted_by=m.user_id and i.include_family and i.accepted_at is not null
+        where m.family_id=input_family and m.person_id=input_person and m.user_id=auth.uid()
+          and m.status='active' and m.accepted_at is not null and m.revoked_at is null)
+    );
+$$;
+revoke all on function family_private.related_person_account(uuid,uuid) from public,anon,authenticated;
+
 -- Access for the verified person applies in their own context, in addition to the
 -- existing audience. Both item-level and page-level private scopes block this exception.
 create or replace function family_private.read_family_record_context(
@@ -15,7 +33,7 @@ create or replace function family_private.read_family_record_context(
     and family_private.record_shelf_person(p.family_id,p.id)
     and (a.owner_user_id=auth.uid() or
       family_private.family_record_scope_allows(a.family_id,coalesce(aset.scope,'private'),aset.group_ids)
-      or (a.removed_at is null and public.family_ring_is_self(p.id)
+      or (a.removed_at is null and family_private.related_person_account(p.family_id,p.id)
         and coalesce(aset.scope,'private') <> 'private' and coalesce(page.scope,'tree') <> 'private'))
     and (public.family_ring_is_self(p.id) or
       family_private.family_record_scope_allows(p.family_id,coalesce(page.scope,'tree'),page.group_ids));
@@ -41,7 +59,7 @@ returns setof jsonb language sql stable security definer set search_path='' as $
       select from family_private.timeline_fact_people linked where linked.fact_id=f.id and linked.person_id=input_person))
     and (f.created_by=auth.uid() or (family_private.family_person_timeline_area_allows(f.family_id,input_person)
       and public.family_shared_record_visible('fact',f.id))
-      or (public.family_ring_is_self(input_person) and coalesce(audience.scope,'private') <> 'private'
+      or (family_private.related_person_account(f.family_id,input_person) and coalesce(audience.scope,'private') <> 'private'
         and coalesce(source_scope.scope,'tree') <> 'private' and coalesce(target_scope.scope,'tree') <> 'private'))
   order by f.event_year,f.event_month,f.event_day,f.id;
 $$;
