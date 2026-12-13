@@ -118,6 +118,26 @@ returns setof text language sql stable security definer set search_path='' as $$
   where family_id=input_family and viewer_id=auth.uid() and family_private.record_shelf_member(input_family);
 $$;
 
+-- Archive or reissue may change the visible Web BOOK link. The work's first
+-- publication time remains stable and is returned only for currently readable works.
+create function family_private.home_completed_books(input_family uuid)
+returns table(book_project_id uuid,public_id text,title text,person_id uuid,
+  first_publication timestamptz,author_id uuid)
+language sql stable security definer set search_path='' as $$
+  select distinct on (b.book_project_id) b.book_project_id,b.public_id,b.title,p.person_id,
+    first.published_at,coalesce(work.confirmed_by,first.created_by)
+  from family_private.home_active_people(input_family) p
+  cross join lateral public.list_contextual_family_place_person_books(p.person_id) b
+  join public.book_projects project on project.id=b.book_project_id and project.family_id=input_family
+  left join public.book_work_manifests work on work.book_project_id=b.book_project_id
+  cross join lateral (
+    select v.published_at,v.created_by from public.voice_publications v
+    where v.book_project_id=b.book_project_id and v.published_at is not null
+    order by v.published_at,v.id limit 1
+  ) first
+  order by b.book_project_id,b.published_at desc nulls last,b.publication_id;
+$$;
+
 create function public.family_home_growth(input_family uuid)
 returns jsonb language sql security invoker set search_path=''
 begin atomic
@@ -132,10 +152,7 @@ begin atomic
     join people c on c.person_id=r.person_b_id
     where r.family_id=input_family and r.relation_type='parent_child' and r.archived_at is null
   ), books as materialized (
-    select distinct on (b.book_project_id) b.book_project_id,b.public_id,b.title,b.published_at,p.person_id,
-      min(b.published_at) over(partition by b.book_project_id) first_publication
-    from people p cross join lateral public.list_contextual_family_place_person_books(p.person_id) b
-    order by b.book_project_id,b.published_at desc nulls last,b.publication_id
+    select * from family_private.home_completed_books(input_family)
   ), events as materialized (
     select distinct on (id) id,person_id,label,created_by,created_at
     from (
@@ -199,7 +216,7 @@ begin atomic
     union all select 'memories','memory',m.id,m.person_id,coalesce(t.saved_at,m.created_at),
       coalesce(t.actor_id,m.created_by),m.caption,m.event_id,true from legacy_media m
       left join family_private.home_save_times('timeline_media',array(select id from legacy_media)) t on t.entity_id=m.id
-    union all select 'books','book',b.book_project_id,b.person_id,b.first_publication,null,b.title,b.public_id,true from books b
+    union all select 'books','book',b.book_project_id,b.person_id,b.first_publication,b.author_id,b.title,b.public_id,true from books b
     union all select null,'event',e.id,e.person_id,e.created_at,e.created_by,e.label,e.id::text,true from events e
   ), recent as (
     select s.*, s.kind||':'||s.id::text entry_key,a.name actor_name,a.person_id actor_person_id,p.name subject_name
@@ -247,11 +264,11 @@ end;
 revoke all on function family_private.capture_home_first_save(),
   family_private.home_tree_members(uuid),family_private.home_active_people(uuid),family_private.home_memory_rows(uuid),
   family_private.home_actor_people(uuid),family_private.home_save_times(text,uuid[]),family_private.home_read_keys(uuid),
-  family_private.home_save_receipt(uuid,text[]),public.family_home_growth(uuid),public.confirm_family_home_activity(uuid,text[])
+  family_private.home_save_receipt(uuid,text[]),family_private.home_completed_books(uuid),public.family_home_growth(uuid),public.confirm_family_home_activity(uuid,text[])
 from public,anon,authenticated;
 grant execute on function family_private.home_tree_members(uuid),family_private.home_active_people(uuid),
   family_private.home_memory_rows(uuid),family_private.home_actor_people(uuid),family_private.home_save_times(text,uuid[]),
-  family_private.home_read_keys(uuid),family_private.home_save_receipt(uuid,text[]),public.family_home_growth(uuid),
+  family_private.home_read_keys(uuid),family_private.home_save_receipt(uuid,text[]),family_private.home_completed_books(uuid),public.family_home_growth(uuid),
   public.confirm_family_home_activity(uuid,text[]) to authenticated;
 
 commit;

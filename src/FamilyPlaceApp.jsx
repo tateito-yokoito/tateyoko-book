@@ -260,6 +260,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   })());
   const person = people.find(item => item.id === selectedId) || null;
   const personAccountScope = JSON.stringify([user?.id, familyId]);
+  const currentHomeAccountScope = useRef(personAccountScope);
+  currentHomeAccountScope.current = personAccountScope;
   const personScope = selectedId ? JSON.stringify([personAccountScope, selectedId]) : null;
   const currentPersonScope = useRef(personScope);
   useLayoutEffect(() => { currentPersonScope.current = personScope; }, [personScope]);
@@ -903,9 +905,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const openHomeActivity = async item => {
     setHomeActivityMessage('');
     const entries = item.entries || [item];
-    const {data,error:failure} = await dataClient.rpc('confirm_family_home_activity',{
-      input_family:familyId,input_keys:entries.map(entry => entry.key),
-    }).catch(() => ({error:true}));
+    let response;
+    try {
+      response = await dataClient.rpc('confirm_family_home_activity',{
+        input_family:familyId,input_keys:entries.map(entry => entry.key),
+      });
+    } catch {
+      response = {error:true};
+    }
+    if (currentHomeAccountScope.current !== personAccountScope) return;
+    const {data,error:failure} = response;
     const entry = entries.find(candidate => data?.keys?.includes(candidate.key));
     if (failure || !entry) {
       setHomeActivityMessage(failure ? '記録を確認できませんでした。もう一度お試しください。' : 'この記録は現在表示できません。');
@@ -2157,7 +2166,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)
         ? facts.some(fact=>fact.id===item.id && fact.created_by===user.id) : canManageFamily}
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
-      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setHomeRecordDraft(null); setFactDraft(null); setTrialSavedNotice(false); setTimelineSourceRecord(null); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
+      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setHomeRecordDraft(null); setFactDraft(null); setTrialSavedNotice(false); setTimelineSourceRecord(null); setHomeActivityIntent(null); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
       backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
       onOpenTree={() => openTreeAt(person.id)}
       onProfile={!person.profile_read_only && (canManageFamily || !publicDemo) ? () => startProfile() : null}
