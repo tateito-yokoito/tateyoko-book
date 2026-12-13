@@ -138,15 +138,16 @@ export default function FamilyHome({ people = [], relations = [], groups = [], b
   onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null }) {
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = people.filter(person => person.book_in_production && !resumablePeople.has(person.id));
+  const treeIllustration = <span className="mobile-tree-visual" aria-hidden="true">
+    <svg viewBox="0 0 78 56"><path d="M19 23V28H59V23M39 28V33" fill="none" stroke="#8fa886" strokeWidth="1.5" strokeLinecap="round"/></svg>
+    <span className="mobile-tree-person first"><FamilyAvatar person={{gender:'male',birth_year:1950}}/></span>
+    <span className="mobile-tree-person second"><FamilyAvatar person={{gender:'female',birth_year:1953}}/></span>
+    <span className="mobile-tree-person third"><FamilyAvatar person={{gender:'male',birth_year:1981}}/></span>
+  </span>;
   const treeEntry = <button type="button" className="fp-home-tree-entry pc-tree-feature" onClick={onTree} aria-label="家系図を開く">
           <span className="fp-home-tree-icon"><Network aria-hidden="true"/></span>
           <span className="pc-tree-copy"><strong>家系図を開く</strong><span className="mobile-tree-tagline">みんなで育てる 家族の宝</span></span>
-          <span className="mobile-tree-visual" aria-hidden="true">
-            <svg viewBox="0 0 78 56"><path d="M19 23V28H59V23M39 28V33" fill="none" stroke="#8fa886" strokeWidth="1.5" strokeLinecap="round"/></svg>
-            <span className="mobile-tree-person first"><FamilyAvatar person={{gender:'male',birth_year:1950}}/></span>
-            <span className="mobile-tree-person second"><FamilyAvatar person={{gender:'female',birth_year:1953}}/></span>
-            <span className="mobile-tree-person third"><FamilyAvatar person={{gender:'male',birth_year:1981}}/></span>
-          </span>
+          {treeIllustration}
           <FamilyTreeShowcase/>
           <ChevronRight aria-hidden="true"/>
         </button>;
@@ -172,7 +173,7 @@ export default function FamilyHome({ people = [], relations = [], groups = [], b
         {growth.message && <p role="status" className="fhg-empty">{growth.message}</p>}
         <FamilyHomeGrowth key={storageKey} storageKey={storageKey} books={books} onResumeBook={onResumeBook}
           stats={growth.stats} news={growth.news} status={growth.status} onActivity={growth.onActivity}
-          people={people} onTree={onTree} onPickRecords={onPickRecords}/>
+          people={people} onTree={onTree} treeIllustration={treeIllustration} onPickRecords={onPickRecords}/>
         {!selfId && onAddPerson && <button type="button" className="fp-home-primary" onClick={onAddPerson}><Plus aria-hidden="true"/>自分を登録する</button>}
         {peopleSection}
         <div className="fhg-utilities">

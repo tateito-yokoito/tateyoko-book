@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronRight, ImagePlus, Network, Users } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Image, ImagePlus, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { timelinePhotoAccept } from './lib/familyTimelinePhotos.js';
 import './family-home-growth.css';
@@ -12,10 +12,10 @@ const indicators = [
 const formatDate = new Intl.DateTimeFormat('ja-JP',{ timeZone:'Asia/Tokyo',month:'long',day:'numeric' });
 const formatNumber = new Intl.NumberFormat('ja-JP');
 
-function useExpanded(key) {
+function useExpanded(key, initiallyOpen = true) {
   const [expanded,setExpanded] = useState(() => {
-    try { return localStorage.getItem(key) !== 'closed'; }
-    catch { return true; }
+    try { return (localStorage.getItem(key) ?? (initiallyOpen ? 'open' : 'closed')) === 'open'; }
+    catch { return initiallyOpen; }
   });
   return [expanded,() => {
     const next = !expanded;
@@ -53,29 +53,24 @@ function MetricValue({ metric, unit }) {
   return metric?.total == null ? '—' : <>{formatNumber.format(metric.total)}<small>{unit}</small></>;
 }
 
-function GrowthCard({ storageKey, stats, status, onTree }) {
+function GrowthCard({ storageKey, stats, status, onTree, treeIllustration }) {
   const [open,toggle] = useExpanded(storageKey + ':growth');
   const id = useId();
-  const m = stats || {};
-  return <section className="fhg-growth" aria-label="家系図と家族の成長">
-    <div className="fhg-tree-head">
-      <button type="button" className="fhg-tree-link" onClick={onTree}>
-        <Network aria-hidden="true"/><span><strong>家系図を開く <ChevronRight aria-hidden="true"/></strong><small>みんなで育てる 家族の宝</small></span>
-      </button>
-      <FoldButton expanded={open} controls={id} onClick={toggle} label={open ? '家系図の情報を折りたたむ' : '家系図の情報を展開する'}/>
-    </div>
-    <div id={id}>
+  const metrics = stats || {};
+  const hasIncrease = indicators.some(([key]) => metrics[key]?.increase > 0);
+  return <section className="fhg-growth" aria-label="家系図と家族のつながり">
+    <button type="button" className="fhg-tree-link" onClick={onTree}>
+      <span><strong>家系図を開く</strong><small>みんなで育てる 家族の宝</small></span>
+      {treeIllustration}<ChevronRight aria-hidden="true"/>
+    </button>
+    <FoldButton expanded={open} controls={id} onClick={toggle}>家族のつながりと記録</FoldButton>
+    <div id={id} className="fhg-growth-content" hidden={!open}>
       {status === 'error' ? <p className="fhg-empty" role="status">家族の情報を読み込めませんでした。</p> :
         status === 'loading' ? <p className="fhg-empty" role="status">家族の情報を読み込んでいます。</p> :
-        open ? <><dl className="fhg-metrics">{indicators.map(([key,label,unit]) =>
-          <div key={key}><dt>{label}{m[key]?.increase>0 && <span className="fhg-gain">＋{m[key].increase}{unit}</span>}</dt>
-            <dd><MetricValue metric={m[key]} unit={unit}/></dd></div>)}</dl>
-          <p className="fhg-metrics-note">＋は直近30日間の増加</p></> :
-          <div className="fhg-overview">
-            <div><b><MetricValue metric={m.people} unit="人"/></b>のつながり{m.people?.increase>0 && <span className="fhg-gain">＋{m.people.increase}人</span>}
-              <span> ・ <MetricValue metric={m.participants} unit="人"/>が参加中</span></div>
-            <div>語り<MetricValue metric={m.stories} unit="話"/> ・ 思い出<MetricValue metric={m.memories} unit="件"/> ・ BOOK<MetricValue metric={m.books} unit="冊"/></div>
-          </div>}
+        <><dl className="fhg-metrics">{indicators.map(([key,label,unit]) =>
+          <div key={key}><dt>{label}{metrics[key]?.increase>0 && <span className="fhg-gain">＋{metrics[key].increase}{unit}</span>}</dt>
+            <dd><MetricValue metric={metrics[key]} unit={unit}/></dd></div>)}</dl>
+          {hasIncrease && <p className="fhg-metrics-note">＋は直近30日間の増加</p>}</>}
     </div>
   </section>;
 }
@@ -96,60 +91,63 @@ function activityLabel(item) {
 
 function News({ storageKey, news, status, people, onActivity, onPickRecords }) {
   const id = useId();
-  const [open,toggle] = useExpanded(storageKey + ':news');
-  const [all,setAll] = useState(false);
+  const [open,toggle] = useExpanded(storageKey + ':record-history', false);
   const [openBatch,setOpenBatch] = useState(null);
-  const unread = news.filter(item => item.unread).length;
   const byId = new Map(people.map(person => [person.id,person]));
+  const [latest, ...history] = news;
+
+  function renderRecord(item, compact = false) {
+    const portrait = byId.get(item.actor_person_id || item.person_id);
+    const expanded = openBatch === item.key;
+    const batchId = id + '-' + item.key;
+    return <div className="fhg-news-item" key={item.key}>
+      <button className="fhg-news-row" type="button" aria-expanded={item.count>1 ? expanded : undefined}
+        aria-controls={item.count>1 ? batchId : undefined} onClick={() => {
+          if (item.count>1) setOpenBatch(expanded ? null : item.key);
+          else onActivity(item);
+        }}>
+        <span className="fhg-avatar">{portrait ? <FamilyAvatar person={portrait}/> :
+          item.kind === 'memory' ? <Image aria-hidden="true"/> : <Users aria-hidden="true"/>}</span>
+        <span><strong>{activityLabel(item)}</strong>
+          <small>{item.unread && <b className="fhg-new">NEW</b>} <time dateTime={item.at}>{formatDate.format(new Date(item.at))}</time></small>
+          {!compact && item.count===1 && item.title && <small>{item.title}</small>}</span>
+        {item.count>1 ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}
+      </button>
+      {item.count>1 && <ul id={batchId} className="fhg-batch" hidden={!expanded}>
+        {item.entries.map((entry,index) => <li key={entry.key}><button type="button" onClick={() => onActivity(entry)}>
+          <span>{(entry.kind === 'person' ? entry.subject_name : entry.title) || `思い出 ${index+1}`}</span>
+          {entry.unread && <b className="fhg-new">NEW</b>}<ChevronRight aria-hidden="true"/>
+        </button></li>)}
+      </ul>}
+    </div>;
+  }
+
   return <section className="fhg-news">
-    <header><h2>家族の新しい記録</h2>
-      {unread>0 && <span className="fhg-news-count">新着{unread}件</span>}
-      <FoldButton expanded={open} controls={id} onClick={toggle} label={open ? '新しい記録を折りたたむ' : '新しい記録を展開する'}/>
+    <header><h2>家族の記録</h2>
+      {onPickRecords && <label className="fhg-upload"><ImagePlus aria-hidden="true"/>写真・動画を残す
+        <input type="file" accept={timelinePhotoAccept} multiple aria-label="写真・動画を残す" onChange={event => {
+          const files = Array.from(event.currentTarget.files || []);
+          event.currentTarget.value = '';
+          if (files.length) onPickRecords(files);
+        }}/></label>}
     </header>
-    <div id={id} hidden={!open} className="fhg-news-content">
-      <div className="fhg-news-list">
-        {news.length ? <>
-          {(all ? news : news.slice(0,3)).map(item => {
-            const portrait = byId.get(item.actor_person_id || item.person_id);
-            const expanded = openBatch === item.key;
-            const batchId = id + '-' + item.key;
-            return <div className="fhg-news-item" key={item.key}>
-              <button className="fhg-news-row" type="button" aria-expanded={item.count>1 ? expanded : undefined}
-                aria-controls={item.count>1 ? batchId : undefined} onClick={() => {
-                  if (item.count>1) setOpenBatch(expanded ? null : item.key);
-                  else onActivity(item);
-                }}>
-                <span className="fhg-avatar">{portrait ? <FamilyAvatar person={portrait}/> : <Users aria-hidden="true"/>}</span>
-                <span><small>{item.unread && <b className="fhg-new">NEW</b>} <time dateTime={item.at}>{formatDate.format(new Date(item.at))}</time></small>
-                  <strong>{activityLabel(item)}</strong>{item.count===1 && item.title && <small>{item.title}</small>}</span>
-                {item.count>1 ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}
-              </button>
-              {item.count>1 && <ul id={batchId} className="fhg-batch" hidden={!expanded}>
-                {item.entries.map((entry,index) => <li key={entry.key}><button type="button" onClick={() => onActivity(entry)}>
-                  <span>{(entry.kind === 'person' ? entry.subject_name : entry.title) || `思い出 ${index+1}`}</span>
-                  {entry.unread && <b className="fhg-new">NEW</b>}<ChevronRight aria-hidden="true"/>
-                </button></li>)}
-              </ul>}
-            </div>;
-          })}
-          {news.length>3 && <button className="fhg-more" type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? '最新3件に戻す' : 'すべて見る'} <ChevronRight aria-hidden="true"/></button>}
-        </> : <p className="fhg-empty" role="status">{status === 'error' ? '新しい記録を読み込めませんでした。' :
-          status === 'loading' ? '読み込み中…' : '新しい記録が追加されると、ここに表示されます。'}</p>}
+    {latest ? <>
+      <div className="fhg-news-latest">
+        {renderRecord(latest, true)}
+        {history.length > 0 && <FoldButton expanded={open} controls={id} onClick={toggle}>
+          {open ? '履歴を閉じる' : '履歴を見る'}
+        </FoldButton>}
       </div>
-    </div>
-    {onPickRecords && <label className="fhg-upload"><ImagePlus aria-hidden="true"/>写真・動画を残す
-      <input type="file" accept={timelinePhotoAccept} multiple aria-label="写真・動画を残す" onChange={event => {
-        const files = Array.from(event.currentTarget.files || []);
-        event.currentTarget.value = '';
-        if (files.length) onPickRecords(files);
-      }}/></label>}
+      {history.length > 0 && <div id={id} hidden={!open} className="fhg-news-content">{history.map(item => renderRecord(item))}</div>}
+    </> : <p className="fhg-empty" role="status">{status === 'error' ? '新しい記録を読み込めませんでした。' :
+      status === 'loading' ? '読み込み中…' : '新しい記録が追加されると、ここに表示されます。'}</p>}
   </section>;
 }
 
-export default function FamilyHomeGrowth({ storageKey, books, onResumeBook, stats, status, news, people, onTree, onActivity, onPickRecords }) {
+export default function FamilyHomeGrowth({ storageKey, books, onResumeBook, stats, status, news, people, onTree, treeIllustration, onActivity, onPickRecords }) {
   return <>
     <BooksInProduction books={books} onResume={onResumeBook}/>
-    <GrowthCard storageKey={storageKey} stats={stats} status={status} onTree={onTree}/>
+    <GrowthCard storageKey={storageKey} stats={stats} status={status} onTree={onTree} treeIllustration={treeIllustration}/>
     <News storageKey={storageKey} status={status} news={news} people={people} onActivity={onActivity} onPickRecords={onPickRecords}/>
   </>;
 }
