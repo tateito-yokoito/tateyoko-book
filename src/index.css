@@ -400,11 +400,11 @@ input.quiet-input:-webkit-autofill:active {
 }
 
 @media (max-width: 899px) {
-  .onboarding-preferences--expectations {
+  .onboarding-preferences--compact-top {
     padding-top: 0;
   }
 
-  .onboarding-preferences--expectations .onboarding-preferences__content {
+  .onboarding-preferences--compact-top .onboarding-preferences__content {
     padding-top: 0.25rem;
   }
 }

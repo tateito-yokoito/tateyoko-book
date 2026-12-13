@@ -12347,7 +12347,7 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
   };
 
   return (
-    <div className={`onboarding-preferences h-full overflow-y-auto fade-enter px-4 py-8${step === 1 ? " onboarding-preferences--expectations" : ""}`}>
+    <div className={`onboarding-preferences h-full overflow-y-auto fade-enter px-4 py-8${step <= 2 ? " onboarding-preferences--compact-top" : ""}`}>
       <div className="onboarding-preferences__inner mx-auto flex min-h-full w-full max-w-[520px] flex-col">
         <div className="onboarding-preferences__content flex-1 py-6">
           {step === 1 && (
@@ -12382,11 +12382,12 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
           {step === 2 && (
             <>
               <div className="mb-8 text-center">
-                <p className="text-white/82 text-[1rem] text-narrative">
+                <p className="text-white/82 text-[1.16rem] text-narrative">
                   特に話してみたいテーマ
                 </p>
                 <p className="mt-2 text-xs leading-loose text-white/36">
-                  テーマの順番は変わりません。話を深める参考にします。
+                  <span className="whitespace-nowrap">テーマの順番は変わりません。</span><br />
+                  <span className="whitespace-nowrap">話を深める参考にします。</span>
                 </p>
               </div>
 
