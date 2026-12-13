@@ -1,0 +1,66 @@
+.book-nenrin-sharing {
+  display:grid;
+  gap:16px;
+  width:min(100%, 490px);
+  margin:0 auto;
+  padding:24px 16px;
+  color:var(--book-text,#223a30);
+  line-height:1.5;
+}
+.book-nenrin-sharing--compact { padding:0; }
+.book-nenrin-sharing header { display:grid;gap:6px;text-align:center; }
+.book-nenrin-sharing h1 { font-size:1.25rem;font-weight:700; }
+.book-nenrin-sharing p { font-size:.875rem; }
+.book-nenrin-flow { display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;text-align:center; }
+.book-nenrin-flow > div {
+  display:grid;
+  justify-items:center;
+  gap:4px;
+  padding:8px 3px;
+  border:1px solid #cad6ca;
+  border-radius:12px;
+  background:#fffefa;
+}
+.book-nenrin-flow strong { display:flex;align-items:center;gap:4px;font-size:.9rem; }
+.book-nenrin-flow small,.book-nenrin-flow > div > span { font-size:.75rem; }
+.book-nenrin-flow > div > span { padding:3px 5px;background:#edf3e9;border-radius:5px; }
+.book-nenrin-flow > span { display:grid;justify-items:center;gap:2px;color:#2e5948; }
+.book-nenrin-sharing svg { width:18px;height:18px;flex:none; }
+.book-nenrin-sharing fieldset { display:grid;gap:7px;min-width:0; }
+.book-nenrin-sharing legend { font-size:1rem;font-weight:700;margin-bottom:7px; }
+.book-nenrin-sharing legend small { font-size:.78rem;color:#516457;font-weight:400;margin-inline-start:4px; }
+.book-nenrin-choice {
+  display:grid;
+  grid-template-columns:18px 28px minmax(0,1fr);
+  align-items:center;
+  gap:8px;
+  min-height:60px;
+  padding:8px 10px;
+  border:1px solid #aebaad;
+  border-radius:12px;
+  background:#fffefa;
+}
+.book-nenrin-choice:has(:checked) { border-color:#24483a;background:#edf3e9;box-shadow:inset 0 0 0 1px #24483a; }
+.book-nenrin-choice:has(:disabled):not(:has(:checked)) { background:#f2f2ed; }
+.book-nenrin-choice input { width:17px;height:17px;accent-color:#24483a; }
+.book-nenrin-choice > svg { color:#24483a; }
+.book-nenrin-choice strong { display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;font-size:.97rem; }
+.book-nenrin-choice strong small { background:#24483a;color:#fff;border-radius:5px;padding:1px 5px;font-size:.7rem; }
+.book-nenrin-choice > span > span { display:block;font-size:.8rem;color:#4d6055; }
+.book-nenrin-group { display:flex;align-items:center;gap:8px;padding-inline:8px;font-size:.875rem; }
+.book-nenrin-group select {
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  border:1px solid #aebaad;
+  border-radius:9px;
+  padding-inline:8px;
+  font-size:1rem;
+  background:#fffefa;
+}
+.book-nenrin-assurance { border-top:1px solid #cad6ca;padding-top:9px;display:grid;gap:3px; }
+.book-nenrin-assurance h2 { font-size:.95rem;font-weight:700; }
+.book-nenrin-assurance p:first-of-type { display:flex;align-items:center;gap:5px; }
+.book-nenrin-assurance p:last-of-type { padding-inline-start:23px;color:#4d6055; }
+.book-nenrin-sharing button { min-height:46px;border-radius:999px;background:#24483a;color:#fff;font-weight:700; }
+.book-nenrin-sharing button:disabled { opacity:.65; }

@@ -365,7 +365,7 @@ export async function familyPlaceBookStories(client, personId, projects, freeSto
   });
   if (editionError) throw editionError;
   const byAnswerId = new Map((answers || []).map(answer => [answer.id, answer]));
-  for (const answer of delegated || []) byAnswerId.set(answer.id, { ...answer, ring_can_edit:true });
+  for (const answer of delegated || []) byAnswerId.set(answer.id, { ...answer, ring_can_edit:answer.ring_can_edit !== false });
   for (const edition of editions || []) {
     if (!ids.includes(edition.book_project_id)) continue;
     byAnswerId.set(edition.answer_id, {

@@ -1,3 +1,4 @@
+import { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
 import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
 import { measureFamilyUsage } from './lib/familyUsage.js';
 import TsumugiDemoPublication from './TsumugiDemoPublication.jsx';
@@ -1436,6 +1437,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (!user || !person || (person.id !== selfId && !story.canLock)) throw new Error('この語りの公開範囲を変更できません。');
     let updated;
     if (story.source === 'book' && story.canLock) updated = await setCompletedBookStoryVisibility(dataClient,story,locked);
+    else if (story.source === 'book' && bookNenrinSharingEnabled) {
+      const { data, error } = await dataClient.rpc('set_book_answer_lock', {
+        p: story.projectId, target: story.id, locked, expected: story.visibility === 'private',
+      });
+      if (error) throw error;
+      updated = { ...story, visibility: data ? 'private' : 'family' };
+    }
     else if (story.source === 'book') updated = await updateFamilyPlaceBookStory(dataClient, story,
       story.body, locked);
     else {

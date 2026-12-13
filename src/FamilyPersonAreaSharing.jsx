@@ -49,7 +49,7 @@ export default function FamilyPersonAreaSharing({client,personId,onSaved,kind='t
     </button>}
     {draft && <FamilyRecordSharing value={draft} groups={settings.groups} onChange={setDraft}
       canEdit={settings.can_edit} label={area+"の基本共有範囲"} saving={saving}
-      help={help}
+      help={kind === 'ring' && settings.book_stories_enabled ? '年輪の共有範囲です。BOOKから反映された語りにも適用されます。語りごとの鍵は優先されます。' : help}
       onSave={settings.can_edit ? save : null} onClose={()=>setDraft(null)}/>}
     {error && <p className="fp-error" role="alert">{error}</p>}
   </div>;
