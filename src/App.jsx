@@ -12246,19 +12246,35 @@ export function Scene_OnboardingPace({ onNext }) {
   );
 }
 
+const ONBOARDING_PREFERENCE_STEPS = [
+  {
+    field: "expectations",
+    title: "どんな時間にしたいですか",
+    instructions: ["近いものを選んでください。", "(複数選択可)"],
+    choices: ONBOARDING_EXPECTATION_OPTIONS,
+    exclusive: "まだよく分からない",
+  },
+  {
+    field: "preferred_themes",
+    title: "特に話してみたいテーマ",
+    instructions: ["テーマの順番は変わりません。", "話を深める参考にします。"],
+    choices: [...STORY_THEMES.map(theme => theme.label), "まだ決めていない"],
+    exclusive: "まだ決めていない",
+  },
+  {
+    field: "people",
+    title: "ご家族や大切な方",
+    instructions: ["今後、話題にしてもよい方を選んでください"],
+    choices: ONBOARDING_PEOPLE_OPTIONS,
+    exclusive: "今回は選ばない",
+  },
+];
+
 function OnboardingChoice({ label, selected, onClick }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected}
-      className={`onboarding-choice rounded-full border px-4 py-2.5 text-sm leading-relaxed transition-colors ${
-        selected
-          ? "border-amber-100/38 bg-amber-100/10 text-amber-50/90"
-          : "border-white/10 bg-white/[0.025] text-white/55"
-      }`}
-    >
-      {label}
+    <button type="button" className="onboarding-choice" onClick={onClick} aria-pressed={selected}>
+      <span className="onboarding-choice__check" aria-hidden="true">{selected ? "✓" : ""}</span>
+      <span>{label}</span>
     </button>
   );
 }
@@ -12346,112 +12362,38 @@ function Scene_OnboardingPreferences({ projectId, initialValue, completedAt, onD
     }
   };
 
+  const { field, title, instructions, choices, exclusive } = ONBOARDING_PREFERENCE_STEPS[step - 1];
+  const selected = draft[field];
+
   return (
-    <div className={`onboarding-preferences h-full overflow-y-auto fade-enter px-4 py-8${step === 3 ? " onboarding-preferences--people" : ""}`}>
-      <div className="onboarding-preferences__inner mx-auto flex min-h-full w-full max-w-[520px] flex-col">
-        <div className="onboarding-preferences__content flex-1 py-6">
-          {step === 1 && (
-            <>
-              <div className="mb-8 text-center">
-                <p className="text-white/90 text-[1.16rem] text-narrative">
-                  どんな時間にしたいですか
-                </p>
-                <p className="mt-3 text-sm leading-loose text-white/42">
-                  近いものを選んでください。<br />
-                  <span className="whitespace-nowrap">(複数選択可)</span>
-                </p>
-              </div>
-
-              <div className="onboarding-preferences__card glass-card p-5">
-                <div className="onboarding-preferences__choices flex flex-wrap justify-center gap-2.5">
-                  {ONBOARDING_EXPECTATION_OPTIONS.map(option => (
-                    <OnboardingChoice
-                      key={option}
-                      label={option}
-                      selected={draft.expectations.includes(option)}
-                      onClick={() => updateDraft({ expectations:
-                        toggleOnboardingChoice(draft.expectations, option, "まだよく分からない")
-                      })}
-                    />
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <div className="mb-8 text-center">
-                <p className="text-white/82 text-[1.16rem] text-narrative">
-                  特に話してみたいテーマ
-                </p>
-                <p className="mt-2 text-xs leading-loose text-white/36">
-                  <span className="whitespace-nowrap">テーマの順番は変わりません。</span><br />
-                  <span className="whitespace-nowrap">話を深める参考にします。</span>
-                </p>
-              </div>
-
-              <div className="onboarding-preferences__choices flex flex-wrap justify-center gap-2.5">
-                {[...STORY_THEMES.map(theme => theme.label), "まだ決めていない"].map(option => (
-                  <OnboardingChoice
-                    key={option}
-                    label={option}
-                    selected={draft.preferred_themes.includes(option)}
-                    onClick={() => updateDraft({ preferred_themes:
-                      toggleOnboardingChoice(draft.preferred_themes, option, "まだ決めていない")
-                    })}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-
-          {step === 3 && (
-            <>
-              <div className="onboarding-preferences__people-heading mb-8 text-center">
-                <p className="text-white/90 text-[1.16rem] text-narrative">
-                  ご家族や大切な方
-                </p>
-                <p className="mt-3 text-sm leading-loose text-white/42">
-                  今後、話題にしてもよい方を選んでください
-                </p>
-              </div>
-
-              <div className="onboarding-preferences__card glass-card p-5">
-                <div className="onboarding-preferences__choices flex flex-wrap justify-center gap-2.5">
-                  {ONBOARDING_PEOPLE_OPTIONS.map(option => (
-                    <OnboardingChoice
-                      key={option}
-                      label={option}
-                      selected={draft.people.includes(option)}
-                      onClick={() => updateDraft({ people:
-                        toggleOnboardingChoice(draft.people, option, "今回は選ばない")
-                      })}
-                    />
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
+    <div className="onboarding-preferences fade-enter">
+      <div className="onboarding-preferences__inner">
+        <header className="onboarding-preferences__heading">
+          <p className="onboarding-preferences__step">設定 {step} / {ONBOARDING_PREFERENCE_STEPS.length}</p>
+          <h1>{title}</h1>
+          <p className="onboarding-preferences__help">
+            {instructions.map(line => <span key={line}>{line}</span>)}
+          </p>
+        </header>
+        <div className="onboarding-preferences__choices" role="group" aria-label={title}>
+          {choices.map(option => (
+            <OnboardingChoice
+              key={option}
+              label={option}
+              selected={selected.includes(option)}
+              onClick={() => updateDraft({ [field]: toggleOnboardingChoice(selected, option, exclusive) })}
+            />
+          ))}
         </div>
-
-        <div className="onboarding-preferences__actions flex gap-3 pt-5">
+        <div className="onboarding-preferences__actions">
           {step > 1 && (
-            <button
-              type="button"
-              onClick={goBack}
-              disabled={saveState === "saving"}
-              className="btn-quiet w-1/3 rounded-full border border-white/10 py-4 text-white/55"
-            >
+            <button type="button" onClick={goBack} disabled={saveState === "saving"}
+              className="onboarding-preferences__back">
               戻る
             </button>
           )}
-          <button
-            type="button"
-            onClick={advance}
-            disabled={saveState === "saving"}
-            className="btn-quiet flex-1 rounded-full bg-white/10 py-4 text-white"
-          >
+          <button type="button" onClick={advance} disabled={saveState === "saving"}
+            className="onboarding-preferences__next">
             {step < 3 ? "次へ" : "この内容で進む"}
           </button>
         </div>

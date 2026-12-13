@@ -399,47 +399,127 @@ input.quiet-input:-webkit-autofill:active {
   transition: background 1.6s ease-out;
 }
 
+.onboarding-preferences {
+  --preference-line: color-mix(in srgb, var(--book-muted) 64%, var(--book-surface));
+  padding: 0.25rem 0.25rem 0;
+}
+
+.onboarding-preferences__inner {
+  width: min(100%, 390px);
+  margin-inline: auto;
+  color: var(--book-ink);
+}
+
+.onboarding-preferences__heading {
+  min-height: 7.5rem;
+  margin-bottom: 0.875rem;
+  text-align: center;
+}
+
+.onboarding-preferences__step {
+  margin-bottom: 0.375rem;
+  color: var(--book-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.onboarding-preferences__heading h1 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.onboarding-preferences__help {
+  margin-top: 0.5rem;
+  color: var(--book-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.onboarding-preferences__help span {
+  display: block;
+}
+
+.onboarding-preferences__choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4375rem;
+}
+
+.onboarding-preferences .onboarding-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.4375rem 0.6875rem;
+  border: 1px solid var(--preference-line);
+  border-radius: 999px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.onboarding-choice__check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 0.875rem;
+  height: 0.875rem;
+  border: 1px solid var(--preference-line);
+  border-radius: 3px;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.onboarding-preferences .onboarding-choice[aria-pressed="true"],
+.onboarding-preferences .onboarding-preferences__next {
+  border-color: var(--book-primary);
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+}
+
+.onboarding-choice[aria-pressed="true"] .onboarding-choice__check {
+  border-color: currentColor;
+}
+
+.onboarding-preferences__actions {
+  display: flex;
+  gap: 0.625rem;
+  margin-top: 1.125rem;
+}
+
+.onboarding-preferences__actions button {
+  min-height: 48px;
+  padding: 0.625rem;
+  border: 1px solid var(--preference-line);
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.onboarding-preferences__back {
+  flex: 0 0 26%;
+  background: var(--book-surface);
+}
+
+.onboarding-preferences__next {
+  flex: 1;
+}
+
+.onboarding-preferences__actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 @media (max-width: 899px) {
-  .onboarding-preferences {
-    padding-top: 0;
-  }
-
-  .onboarding-preferences__content {
-    padding-top: 0.25rem;
-  }
-
-  .app-container:has(> .onboarding-preferences--people) {
+  .app-container:has(> .onboarding-preferences) {
     padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
-  }
-
-  .onboarding-preferences--people {
-    padding-inline: 0.25rem;
-    padding-bottom: 0;
-  }
-
-  .onboarding-preferences--people .onboarding-preferences__content {
-    padding-bottom: 0.5rem;
-  }
-
-  .onboarding-preferences__people-heading {
-    margin-bottom: 1rem;
-  }
-
-  .onboarding-preferences--people .onboarding-preferences__card {
-    padding: 0.75rem;
-  }
-
-  .onboarding-preferences--people .onboarding-preferences__choices {
-    gap: 0.375rem;
-  }
-
-  .onboarding-preferences--people .onboarding-choice {
-    min-height: 44px;
-    padding-inline: 0.625rem;
-  }
-
-  .onboarding-preferences--people .onboarding-preferences__actions {
-    padding-top: 0.75rem;
   }
 }
 
@@ -450,28 +530,12 @@ input.quiet-input:-webkit-autofill:active {
     padding: 3.5rem clamp(2rem, 5vw, 4rem) 4rem;
   }
 
-  .onboarding-preferences,
   .notification-setup,
   .sharing-setup {
     width: 100%;
     padding: 0;
   }
 
-  .onboarding-preferences__inner {
-    max-width: 840px;
-    min-height: min(760px, calc(100dvh - 7.5rem));
-    justify-content: center;
-  }
-
-  .onboarding-preferences__inner > div:first-child {
-    flex: 0 0 auto;
-  }
-
-  .onboarding-preferences__inner .text-center {
-    margin-bottom: 2rem;
-  }
-
-  .onboarding-preferences__inner .text-center p:first-child,
   .sharing-setup__inner > div:first-child p:first-child,
   .notification-setup__intro p:first-child {
     font-family: var(--font-ui);
@@ -481,48 +545,11 @@ input.quiet-input:-webkit-autofill:active {
     letter-spacing: 0.015em;
   }
 
-  .onboarding-preferences__inner .text-center p:not(:first-child),
   .sharing-setup__inner > div:first-child p:not(:first-child) {
     color: rgba(255, 255, 255, 0.72);
     font-size: 1.05rem;
   }
 
-  .onboarding-preferences__card {
-    padding: 1.75rem;
-  }
-
-  .onboarding-preferences__choices {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.85rem;
-  }
-
-  .onboarding-preferences__choices .onboarding-choice {
-    min-height: 4.25rem;
-    padding: 0.85rem 1.25rem;
-    border-radius: 1rem;
-    font-size: 1.05rem;
-    text-align: left;
-  }
-
-  .onboarding-preferences__choices .onboarding-choice:not([aria-pressed="true"]) {
-    color: rgba(255, 255, 255, 0.77);
-    border-color: rgba(255, 255, 255, 0.16);
-  }
-
-  .onboarding-preferences__choices .onboarding-choice[aria-pressed="true"] {
-    background: rgba(254, 243, 199, 0.16);
-    border-color: rgba(254, 243, 199, 0.76);
-    color: #fff;
-  }
-
-  .onboarding-preferences__actions {
-    width: min(100%, 380px);
-    align-self: center;
-    padding-top: 2rem;
-  }
-
-  .onboarding-preferences__actions button,
   .sharing-setup__submit,
   .notification-setup__submit {
     min-height: 3.75rem;
