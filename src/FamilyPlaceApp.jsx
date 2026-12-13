@@ -14,6 +14,7 @@ import FamilyRecordSharing from './FamilyRecordSharing.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
 import { BirthDateFields, PartialDateFields } from './PersonDateFields.jsx';
+import { familyHomeGrowth } from './lib/familyHomeGrowth.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
@@ -158,7 +159,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [existingPersonId, setExistingPersonId] = useState('');
   const [homeGroups, setHomeGroups] = useState(() => isPublicDemoHome ? publicFamilyDemoHomeGroups : []);
   const [offerGroupSetup, setOfferGroupSetup] = useState(false);
-  const [homeBooks, setHomeBooks] = useState([]);
+  const [homeBooks, setHomeBooks] = useState(null);
+  const [homeSnapshot, setHomeSnapshot] = useState(null);
+  const [homeActivityIntent, setHomeActivityIntent] = useState(null);
+  const [homeActivityMessage, setHomeActivityMessage] = useState('');
   const [selfId, setSelfId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const demoRecordStore = useMemo(() => publicDemo && !renderRecords && selectedId
@@ -437,10 +441,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         setOfferGroupSetup(joinedWithoutGroup && selfId && !data?.length);
       }
     });
+    const bookScope = JSON.stringify([user?.id,familyId]);
     if (!publicDemo) void (async () => {
       const ids = new Set(people.map(item => item.id));
       const [direct, supported] = await Promise.all([
-        dataClient.from('book_projects').select('id,subject_person_id,owner_user_id,access_status,status')
+        dataClient.from('book_projects').select('id,subject_person_id,owner_user_id,access_status,status,created_at')
           .eq('project_type','koebook').eq('family_id',familyId).eq('status','active').order('created_at',{ascending:false}),
         dataClient.rpc('list_supported_story_projects'),
       ]);
@@ -455,14 +460,49 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         ]);
         const allowed = journey.data?.project_id === book.id && (journey.data.can_produce || journey.data.role === 'subject');
         const own = book.owner_user_id === user.id && book.subject_person_id === selfId;
-        return phase === 'producing' && (allowed || own) ? {
+        if (phase !== 'producing' || (!allowed && !own)) return null;
+        const {data:latest} = await dataClient.from('answers').select('created_at,user_questions!inner(answered_at)')
+          .eq('book_project_id',book.id).not('user_questions.answered_at','is',null)
+          .order('created_at',{ascending:false}).limit(1).maybeSingle();
+        return {
           id:book.id, personId:book.subject_person_id, name:people.find(item => item.id === book.subject_person_id)?.display_name,
-        } : null;
+          createdAt:book.created_at || '',
+          producedAt:Math.max(Date.parse(latest?.created_at) || 0, Date.parse(latest?.user_questions?.answered_at) || 0),
+        };
       }));
-      if (active) setHomeBooks(producing.filter(Boolean));
-    })().catch(() => { if (active) setHomeBooks([]); });
+      if (active) setHomeBooks({scope:bookScope,books:producing.filter(Boolean).sort((a,b) =>
+        b.producedAt - a.producedAt || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : a.id.localeCompare(b.id)))});
+    })().catch(() => { if (active) setHomeBooks({scope:bookScope,books:[]}); });
     return () => { active = false; };
   }, [dataClient, familyId, groupPreview, homePreview, people, publicDemo, screen, selfId, user?.id]);
+
+  useEffect(() => {
+    if (!familyId || !user?.id || publicDemo || renderRecords || screen !== 'home') return;
+    let active = true;
+    let request = 0;
+    const refresh = async () => {
+      const latest = ++request;
+      setHomeSnapshot({scope:personAccountScope,value:null,status:'loading'});
+      try {
+        const result = await dataClient.rpc('family_home_growth',{input_family:familyId});
+        if (result.error) throw result.error;
+        if (active && latest === request) setHomeSnapshot({scope:personAccountScope,value:result.data,status:'ready'});
+      } catch {
+        if (active && latest === request) setHomeSnapshot({scope:personAccountScope,value:null,status:'error'});
+      }
+    };
+    const refreshWhenVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    void refresh();
+    const timer = window.setInterval(refreshWhenVisible,60000);
+    window.addEventListener('pageshow',refreshWhenVisible);
+    document.addEventListener('visibilitychange',refreshWhenVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('pageshow',refreshWhenVisible);
+      document.removeEventListener('visibilitychange',refreshWhenVisible);
+    };
+  }, [dataClient, familyId, personAccountScope, publicDemo, renderRecords, screen, user?.id]);
 
   const loadPerson = useCallback(async personId => {
     const scope = JSON.stringify([personAccountScope, personId]);
@@ -758,6 +798,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     personLoadEpoch.current++;
     setProfileReturnToTree(false);
     setHomeRecordDraft(null);
+    setHomeActivityIntent(null);
     setPersonEntry(entry);
     setError(''); setReprintNotice(''); setTimelineSourceRecord(null); setSelectedId(id); setActiveTab(recordsEnabled ? 'memories' : 'ring');
     if (id !== selectedId) setLoadedPersonScope(null);
@@ -859,6 +900,39 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     treeViewRef.current = { centerId, scrollLeft:null, scrollY:0 };
     setScreen('tree'); setError('');
   };
+  const openHomeActivity = async item => {
+    setHomeActivityMessage('');
+    const entries = item.entries || [item];
+    const {data,error:failure} = await dataClient.rpc('confirm_family_home_activity',{
+      input_family:familyId,input_keys:entries.map(entry => entry.key),
+    }).catch(() => ({error:true}));
+    const entry = entries.find(candidate => data?.keys?.includes(candidate.key));
+    if (failure || !entry) {
+      setHomeActivityMessage(failure ? '記録を確認できませんでした。もう一度お試しください。' : 'この記録は現在表示できません。');
+      return;
+    }
+    if (entry.kind === 'book' && entry.target) {
+      window.location.assign('/?voice=' + encodeURIComponent(entry.target));
+      return;
+    }
+    if (entry.kind === 'person' || entry.kind === 'participant') {
+      openTreeAt(entry.person_id);
+      return;
+    }
+    if (!entry.person_id) return;
+    openPerson(entry.person_id);
+    if (entry.kind === 'story') {
+      setHomeActivityIntent({personId:entry.person_id,storyId:entry.id});
+      setActiveTab('ring');
+    } else if (entry.kind === 'event' || entry.kind === 'memory' && entry.target) {
+      setHomeActivityIntent({personId:entry.person_id,eventId:entry.target});
+      setActiveTab('timeline');
+    } else if (entry.kind === 'memory') {
+      setTimelineSourceRecord(entry.id);
+      setActiveTab('memories');
+    }
+  };
+
   const openTree = () => openTreeAt(null);
   const startAddPerson = (anchorId = null, relation = '') => {
     if (anchorId && screen === 'tree') rememberTreeView();
@@ -1853,7 +1927,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         }}/>;
     })()}
     {screen === 'home' && <FamilyHome people={people} relations={relations} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
-      books={homeBooks} storageKey={isPublicDemoHome ? 'family-home-groups:public-demo' :
+      books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
+      growth={!publicDemo && !renderRecords && familyId ? {
+        ...(homeSnapshot?.scope !== personAccountScope || homeSnapshot.status === 'loading'
+          ? {stats:null,news:[],status:'loading'} : familyHomeGrowth(homeSnapshot.value)),
+        onActivity:openHomeActivity,message:homeActivityMessage,
+      } : null}
+      storageKey={isPublicDemoHome ? 'family-home-groups:public-demo' :
         `family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
       onAddPerson={canManageFamily ? () => selfId ? startAddPerson() : setScreen('onboarding') : null}
       onOpenPerson={(id,tab) => { openPerson(id); if (tab) setActiveTab(tab); }} onTree={openTree}
@@ -2006,6 +2086,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         onRetry={failedPersonScope === personScope ? () => retryPersonLoad(attempt => attempt + 1) : undefined}
         onBack={personEntry === 'tree' ? returnToTree : goHome}/>}
     {screen === 'person' && person && loadedPersonScope === personScope && failedPersonScope !== personScope && <FamilyPersonPage key={person.id} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={stories} bookStories={bookStories}
+      initialTimelineEventId={homeActivityIntent?.personId === person.id ? homeActivityIntent.eventId : null}
+      initialStoryId={homeActivityIntent?.personId === person.id ? homeActivityIntent.storyId : null}
       ringStories={[
         ...stories.filter(row => Boolean(row.body || row.transcript_raw || row.media_count)).map(row => ({
           source:'free', id:row.id, theme:CHILDHOOD_TRIAL_QUESTIONS.some(q => q.id === row.question_key) ? '幼い頃' : '無料3問', question:row.question_text,
