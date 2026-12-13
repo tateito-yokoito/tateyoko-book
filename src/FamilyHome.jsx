@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronRight, ExternalLink, Home, Image, ImagePlus, Network, Plus, Settings, Users } from 'lucide-react';
+import FamilyHomeGrowth from './FamilyHomeGrowth.jsx';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { timelinePhotoAccept } from './lib/familyTimelinePhotos.js';
 import './family-place-home.css';
@@ -134,7 +135,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
 }
 
 export default function FamilyHome({ people = [], relations = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
-  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null }) {
+  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null }) {
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = people.filter(person => person.book_in_production && !resumablePeople.has(person.id));
   const treeEntry = <button type="button" className="fp-home-tree-entry pc-tree-feature" onClick={onTree} aria-label="家系図を開く">
@@ -149,7 +150,14 @@ export default function FamilyHome({ people = [], relations = [], groups = [], b
           <FamilyTreeShowcase/>
           <ChevronRight aria-hidden="true"/>
         </button>;
-  return <div className="fp-home-shell">
+  const peopleSection = <section id="fp-home-people">
+          <div className="fp-home-people-heading"><h2>家族の人たち</h2>
+            {selfId && onAddPerson && <button type="button" onClick={onAddPerson}><Plus aria-hidden="true"/>家族を追加</button>}
+          </div>
+          <FamilyPeople key={storageKey} people={people} groups={groups} storageKey={storageKey}
+            onOpenPerson={onOpenPerson} onManageGroups={onManageGroups}/>
+        </section>;
+  return <div className={growth ? "fp-home-shell fp-home-growth-v5" : "fp-home-shell"}>
     <header className="fp-home-header">
       <span className="fp-home-brand"><img src="/brand-logo-symbol.svg" alt=""/>たて糸♾️よこ糸</span>
       {onSettings && <span className="fp-home-header-icons">
@@ -160,7 +168,20 @@ export default function FamilyHome({ people = [], relations = [], groups = [], b
       <section className="fp-home-hero" aria-label="家族のチカラは、人生を照らす。">
         <h1>家族のチカラは、<br/>人生を照らす。</h1>
       </section>
-      <section className="fp-home-content" aria-label="家族の人生の物語">
+      {growth ? <section className="fp-home-growth-layout" aria-label="家族のホーム">
+        {growth.message && <p role="status" className="fhg-empty">{growth.message}</p>}
+        <FamilyHomeGrowth key={storageKey} storageKey={storageKey} books={books} onResumeBook={onResumeBook}
+          stats={growth.stats} news={growth.news} status={growth.status} onActivity={growth.onActivity}
+          people={people} onTree={onTree} onPickRecords={onPickRecords}/>
+        {!selfId && onAddPerson && <button type="button" className="fp-home-primary" onClick={onAddPerson}><Plus aria-hidden="true"/>自分を登録する</button>}
+        {peopleSection}
+        <div className="fhg-utilities">
+          {onOpenBook && <button type="button" onClick={onOpenBook}>人生のBOOKについて見る</button>}
+          {(sampleBookHref || desktopSampleBookHref) && <a href={sampleBookHref || desktopSampleBookHref}>完成BOOKのサンプルを見る</a>}
+          <a href="https://www.tateito-yokoito.jp/" target="_blank" rel="noopener noreferrer">たて糸♾️よこ糸のサービスを見る</a>
+        </div>
+        {onSwitchAccount && <button type="button" className="fp-home-switch-account" onClick={onSwitchAccount}>別のアカウントで開く</button>}
+      </section> : <section className="fp-home-content" aria-label="家族の人生の物語">
         <div className="fp-home-desktop-tree">{treeEntry}</div>
         <FamilyHomeRecordEntry onPick={onPickRecords}/>
         <div className="fp-home-primary-column">
@@ -197,15 +218,9 @@ export default function FamilyHome({ people = [], relations = [], groups = [], b
         </div>
         <div className="fp-home-mobile-tree">{treeEntry}</div>
         </div>
-        <section id="fp-home-people">
-          <div className="fp-home-people-heading"><h2>家族の人たち</h2>
-            {selfId && onAddPerson && <button type="button" onClick={onAddPerson}><Plus aria-hidden="true"/>家族を追加</button>}
-          </div>
-          <FamilyPeople key={storageKey} people={people} groups={groups} storageKey={storageKey}
-            onOpenPerson={onOpenPerson} onManageGroups={onManageGroups}/>
-        </section>
+        {peopleSection}
         {onSwitchAccount && <button type="button" className="fp-home-switch-account" onClick={onSwitchAccount}>別のアカウントで開く</button>}
-      </section>
+      </section>}
     </main>
   </div>;
 }

@@ -12,7 +12,7 @@ const FamilyRecordPicker = React.lazy(() => import('./FamilyRecordPicker.jsx'));
 // The same reading surface is used by the family app and its isolated review.
 export default function FamilyRingContent({ stories, canEdit = false, onSave, onLock, onDelete,
   onLoadMedia, onLoadListPhotos, onAddPhoto, onAddRecordPhotos, recordStore, personId, onAddVoice, onPolish, onAddStory, onDetailChange, onUsage,
-  questions = [], loading = false, themeLabels = [], renderThemeActions, renderStorySharing }) {
+  initialStoryId, questions = [], loading = false, themeLabels = [], renderThemeActions, renderStorySharing }) {
   const [openTheme, setOpenTheme] = useState(null);
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(false);
@@ -101,6 +101,14 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
       else revoke(nextMedia);
     } catch { if (request === mediaRequest.current) setMediaError('写真・音声を読み込めませんでした。'); }
   };
+  const openedInitialStory = useRef(null);
+  useEffect(() => {
+    if (!initialStoryId || openedInitialStory.current === initialStoryId) return;
+    const story = stories.find(item => item.id === initialStoryId);
+    if (!story) return;
+    openedInitialStory.current = initialStoryId;
+    void openStory(story);
+  }, [stories, initialStoryId]);
   const goBack = () => {
     mediaRequest.current += 1;
     setSelected(null); setEditing(false); setRecording(false); setPhotoOpen(false);
