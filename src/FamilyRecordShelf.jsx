@@ -344,7 +344,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         {eventChoice?.mode === 'new' && eventScopeError && <p role="alert">年表の基本共有範囲を読み込めませんでした。出来事の作成を選び直してください。</p>}
         {eventChoice?.mode === 'new' && eventChoice.audience && eventScopeSettings && <details className="frs-sharing-details">
           <summary><RecordScopeIcon scope={eventChoice.audience.scope}/>出来事の共有範囲 · {recordScopeLabels[eventChoice.audience.scope]}</summary>
-          <FamilyRecordSharing label="出来事の共有範囲" help="初期値はこの人物ページの年表の設定です。"
+          <FamilyRecordSharing label="出来事の共有範囲" help="初期値はこの人物ページの年表の設定です。非公開を除き、関連する本人もこの出来事を見られます。"
             value={eventChoice.audience} groups={eventScopeSettings.groups}
             onChange={audience => setDraft(current => ({...current,eventChoice:{...current.eventChoice,audience}}))} saving={saving}/>
           {eventChoice.audience.scope==='group' && !eventChoice.audience.groupIds.length &&
@@ -378,7 +378,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         <label>キャプション（任意）<textarea maxLength={1000} rows={2} value={draft.record.memo || ''}
           onChange={event => changeDetails({memo:event.target.value})}/></label>
       </fieldset>}
-      {draft.sharing && <p className="frs-help">関連する人物を追加しても、公開範囲は変わりません。</p>}
+      {draft.sharing && <p className="frs-help">非公開を除き、家系図に参加している関連人物の本人も、この写真・動画を見られます。</p>}
       {draft.sharing && <details className="frs-sharing-details">
         <summary><RecordScopeIcon scope={draft.sharing.scope}/> {draft.mode==='edit' ? '写真・動画の共有範囲' : '保存時の共有範囲'} · {recordScopeLabels[draft.sharing.scope]}</summary>
         <FamilyRecordSharing label="写真・動画自体の共有範囲" value={draft.sharing} groups={pageScope.groups}

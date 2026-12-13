@@ -2232,7 +2232,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         {factDraft.audience && <button className="fp-event-photo-action" type="button"
           onClick={()=>setFactSharingOpen(value=>!value)}>出来事の共有範囲</button>}
         {factDraft.audience && factSharingOpen && <FamilyRecordSharing label="出来事の共有範囲"
-          help="年表の基本共有範囲内で、出来事を読む相手を選べます。"
+          help="非公開を除き、家系図に参加している関連人物の本人も、この出来事を見られます。"
           value={factDraft.audience} onChange={audience=>setFactDraft(current=>({...current,audience}))}
           groups={homeGroups.map(group=>({...group,can_select:true}))} saving={busy}/>}
         {(canManageFamily || factDraft.audience) && <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
