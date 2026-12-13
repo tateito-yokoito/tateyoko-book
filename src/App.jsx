@@ -12840,8 +12840,12 @@ function Scene_ThemeResume({ theme, questionNumber, carriedTrial, onReviewCarrie
 }
 
 export function Scene_ThemeGuide({ onContinue }) {
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
   return (
-    <div className="flow-scene-shell fade-enter answer-light-page">
+    <div className="flow-scene-shell fade-enter answer-light-page book-theme-guide">
       <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col">
         <div className="flex-1 py-6">
           <div className="text-center">
