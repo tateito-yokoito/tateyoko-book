@@ -33,8 +33,14 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     await uploadFamilyMedia(client, bucket, path(originalPath(record.id)), record.file);
   }
 
+  async function loadEventRecords() {
+    if (!contextual || !personId) return [];
+    return rpc('list_family_event_records',{input_person:personId});
+  }
+
   return {
     contextual,
+    loadEventRecords,
     prepareOriginal,
     remove:contextual ? async assetId => {
       await rpc('remove_authored_family_record',{input_asset:assetId});
@@ -71,13 +77,14 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     async load() {
       const pageSize = 100;
       const result = [];
+      const links = new Map((await loadEventRecords()).map(row => [row.id,row.fact_id]));
       for (let offset = 0;; offset += pageSize) {
         if (contextual) {
           const rows = await rpc('family_record_shelf_for_person',{input_person:personId,input_offset:offset});
           result.push(...rows.map(row=>({
             id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
             year:row.event_year, month:row.event_month, day:row.event_day, createdAt:row.created_at,
-            canEdit:row.can_edit, individualScope:row.individual_scope, existing:true, personIds:[personId],
+            canEdit:row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:[personId],
           })));
           if (rows.length < pageSize) return result;
           continue;
@@ -98,7 +105,9 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     },
 
     async loadTimeline() {
-      const result = [];
+      const result = (await loadEventRecords()).map(row => ({
+        id:row.id, factId:row.fact_id, kind:row.asset_type, title:row.title, memo:row.caption,
+      }));
       for (let offset = 0;; offset += 100) {
         const rows = await rpc('list_family_record_timeline',{input_person:personId,input_offset:offset});
         result.push(...rows.map(row => ({
@@ -129,7 +138,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       return download(record.adjustmentId ? adjustmentPath(record.id, record.adjustmentId) : originalPath(record.id));
     },
 
-    async save(records) {
+    async save(records, event = null) {
       const updates = [];
       for (const record of records) {
         if (record.file && !record.existing) await prepareOriginal(record);
@@ -145,14 +154,14 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
           ...(contextual && record.saveSharing ? { sharing:record.saveSharing } : {}),
         });
       }
-      await rpc(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',{
-        input_records:updates, input_people:records[0].personIds, ...(personId ? { input_person:personId } : {}),
-      });
+      const args = {input_records:updates, input_people:records[0].personIds, ...(personId ? {input_person:personId} : {})};
+      if (event) await rpc('save_family_records_with_event',{...args,input_event:event});
+      else await rpc(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',args);
       for (const record of records) {
         if (!record.existing) measureFamilyUsage(client, familyId, 'record_saved', 'record', record.id);
       }
       return records.map((record,index) => ({
-        ...record, file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
+        ...record, ...(event && {eventId:event.id}), file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
       }));
     },
   };

@@ -2,6 +2,7 @@ import { familyStorageFullMessage } from './lib/familyStorage.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Crop, ImagePlus } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
+import FamilyEventFields from './FamilyEventFields.jsx';
 import { PartialDateFields } from './PersonDateFields.jsx';
 import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
 import { timelineAssetType, timelinePhotoAccept, validateFamilyMediaFiles } from './lib/familyTimelinePhotos.js';
@@ -24,7 +25,7 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onTimelineChanged, initialRecordId, initialUpload, samples = [], store = previewStore }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onOpenEvent, onTimelineChanged, initialRecordId, initialUpload, samples = [], store = previewStore }) {
   const [stored, setStored] = useState(null);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -65,7 +66,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const record = draft?.record;
   const hasTimelineDate = Boolean(record?.title?.trim() && Number.isInteger(Number(record.year))
     && Number(record.year) >= 1 && Number(record.year) <= 9999);
-  const canSetTimeline = record && (!record.timelinePersonId || record.timelinePersonId === person.id);
+  const commonEvents = store.contextual && Boolean(onOpenEvent);
+  const eventChoice = commonEvents ? draft?.eventChoice : null;
+  const canSetTimeline = (!commonEvents || Boolean(record?.timelinePersonId && !eventChoice)) && record && (!record.timelinePersonId || record.timelinePersonId === person.id);
   const selectedEvent = draft?.selectedEvent;
   const matchesSelectedEvent = Boolean(record && selectedEvent
     && (record.title || '').trim() === selectedEvent.title.trim()
@@ -158,7 +161,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       setDraft({
         ...draft, index, record:draft.records[index], savedCount,
         sharing:pageScope && {scope:pageScope.scope, groupIds:pageScope.groupIds, individual:false},
-        sharingChanged:false, eventTitleShortened:false, selectedEvent:null,
+        sharingChanged:false, eventTitleShortened:false, selectedEvent:null, eventChoice:null,
       });
       return;
     }
@@ -205,6 +208,18 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     event.preventDefault();
     if (!draft.personIds.length || saving) return;
     const displayOnTimeline = hasTimelineDate && showOnTimeline;
+    const newEvent = eventChoice?.mode === 'new' ? eventChoice : null;
+    if (eventChoice && (!draft.personIds.includes(person.id) ||
+      (newEvent && (!newEvent.label?.trim() || (newEvent.show_in_timeline && !Number(newEvent.event_year)))) ||
+      (eventChoice.mode === 'existing' && !eventChoice.id))) {
+      setError('出来事と関連する人物を確認してください。年表に表示する場合は年も入力してください。');
+      return;
+    }
+    const eventBundle = newEvent ? {
+      mode:'new',id:newEvent.id,label:newEvent.label,detail:newEvent.detail,
+      year:Number(newEvent.event_year) || null,month:Number(newEvent.event_month) || null,
+      day:Number(newEvent.event_day) || null,show:newEvent.show_in_timeline,
+    } : eventChoice;
     if (canSetTimeline && displayOnTimeline && !draft.personIds.includes(person.id)) {
       setError('年表に表示するには、このページの人物を「関連する人物」に追加してください。');
       return;
@@ -224,7 +239,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           displayOnTimeline,
           timelinePersonId:displayOnTimeline ? person.id : null,
         }),
-      })));
+      })), eventBundle);
       onTimelineChanged?.();
       if (store.contextual) {
         try { setStored(await store.load()); }
@@ -257,6 +272,10 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       <h2>{reading.title || (reading.kind==='video' ? '記録の動画' : '記録の写真')}</h2>
       <div className="frs-media frs-full"><RecordMedia record={reading} loadMedia={store.loadMedia} full onViewed={store.measureOpen}/></div>
       {reading.memo && <p>{reading.memo}</p>}
+      {reading.canEdit !== false && <button type="button" className="frs-secondary" onClick={() => {
+        setReading(null);
+        void edit(reading);
+      }}>写真・動画を編集する</button>}
       <p className="frs-help">{dateLabel(reading)}</p>
     </section> : draft ? <form className="frs-editor" onSubmit={save}>
       <button className="frs-back" type="button" disabled={saving || openingCorrection} onClick={() => {
@@ -277,9 +296,34 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       <RelatedPeoplePicker key={draft.record?.id || 'batch'} center={person} people={people}
         relations={relations} groups={groups} compact={draft.mode !== 'add'}
         selected={draft.personIds} disabled={saving} onChange={personIds => setDraft(current => ({ ...current, personIds }))}/>
+      {commonEvents && <fieldset className="frs-metadata" disabled={saving}>
+        <legend>出来事への追加</legend>
+        <label>出来事<select value={eventChoice?.mode || ''} onChange={event => {
+          const mode = event.target.value;
+          setDraft(current => ({...current,eventChoice:mode === 'new'
+            ? {mode,id:crypto.randomUUID(),label:current.record?.title || '',show_in_timeline:false}
+            : mode === 'existing' ? {mode,id:''} : null}));
+        }}>
+          <option value="">{draft.record?.eventId ? '現在の出来事との紐づきを維持' : '写真・動画だけを保存'}</option>
+          <option value="new">新しい出来事を作る</option>
+          {timelineEvents.some(item => item.factId) && <option value="existing">既存の出来事に追加</option>}
+        </select></label>
+        {eventChoice?.mode === 'existing' && <label>追加する出来事<select required value={eventChoice.id} onChange={event => {
+          const id = event.target.value;
+          setDraft(current => ({...current,eventChoice:{mode:'existing',id}}));
+        }}>
+          <option value="">出来事を選ぶ</option>
+          {timelineEvents.filter(item => item.factId).map(item => <option key={item.factId} value={item.factId}>
+            {[item.label,dateLabel(item)].filter(Boolean).join('　')}
+          </option>)}
+        </select></label>}
+        {eventChoice?.mode === 'new' && <FamilyEventFields value={eventChoice} requireYear={eventChoice.show_in_timeline}
+          onChange={values => setDraft(current => ({...current,eventChoice:{...current.eventChoice,...values}}))}
+          onShow={show_in_timeline => setDraft(current => ({...current,eventChoice:{...current.eventChoice,show_in_timeline}}))}/>}
+      </fieldset>}
       {draft.record && <fieldset className="frs-metadata" disabled={saving}>
-        <label>出来事名（任意）<input maxLength={recordTitleLimit} value={draft.record.title || ''} onChange={event => changeDetails({title:event.target.value})}/></label>
-        {timelineEvents.length > 0 && <label className="frs-event-picker">
+        <label>{commonEvents ? '写真・動画のタイトル（任意）' : '出来事名（任意）'}<input maxLength={recordTitleLimit} value={draft.record.title || ''} onChange={event => changeDetails({title:event.target.value})}/></label>
+        {!commonEvents && timelineEvents.length > 0 && <label className="frs-event-picker">
           <select aria-label="年表から選ぶ" value="" onChange={event => useTimelineEvent(event.target.value)}>
             <option value="" disabled>年表から選ぶ</option>
             {timelineEvents.map(event => <option key={event.id} value={event.id}>
@@ -352,8 +396,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       {error && <p className="fp-error" role="alert">{error}</p>}
       {records.length > 0 ? <ul className="frs-grid">
         {records.map((record, index) => <li key={record.id}>
-          <button type="button" className="frs-tile" onClick={() => edit(record)} disabled={!stored || saving}
-            aria-label={`${record.title || `未整理の${record.kind === 'video' ? '動画' : '写真'} ${index + 1}`}を${record.canEdit===false ? '見る' : '編集'}${record.individualScope ? '（個別設定・'+recordScopeLabels[record.individualScope]+'）' : ''}`}>
+          <button type="button" className="frs-tile" onClick={() => record.eventId && onOpenEvent
+            ? onOpenEvent(record.eventId) : edit(record)} disabled={!stored || saving}
+            aria-label={`${record.title || `未整理の${record.kind === 'video' ? '動画' : '写真'} ${index + 1}`}を${record.eventId && onOpenEvent || record.canEdit===false ? '見る' : '編集'}${record.individualScope ? '（個別設定・'+recordScopeLabels[record.individualScope]+'）' : ''}`}>
             <span className="frs-media"><RecordMedia record={record} loadMedia={store.loadMedia}/></span>
             <span className="frs-caption">
               {record.individualScope && <span className="frs-item-scope" role="img"

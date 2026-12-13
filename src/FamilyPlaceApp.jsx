@@ -14,7 +14,8 @@ import FamilyStorySharing from './FamilyStorySharing.jsx';
 import FamilyRecordSharing from './FamilyRecordSharing.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
-import { BirthDateFields, PartialDateFields } from './PersonDateFields.jsx';
+import FamilyEventFields from './FamilyEventFields.jsx';
+import { BirthDateFields } from './PersonDateFields.jsx';
 import { familyHomeGrowth } from './lib/familyHomeGrowth.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
@@ -290,9 +291,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return () => { active = false; };
   }, [activeTab, screen, selectedId, timelineSource, recordTimelineVersion]);
   const currentRecordTimeline = recordTimeline?.source === timelineSource ? recordTimeline : null;
-  const recordPickerEvents = activeTab === 'memories' && currentRecordTimeline?.records?.length
+  const recordPickerEvents = (activeTab === 'memories' && currentRecordTimeline?.records?.length
     ? addTimelineRecordMedia(timelineEvents.map(event => ({ ...event, photos:[] })), currentRecordTimeline.records)
-    : timelineEvents;
+    : timelineEvents).map(event => ({...event,
+      factId:facts.some(fact => fact.id === event.id) ? event.id : event.mergedFactIds?.[0] || null,
+    }));
   const draftTimelineEvent = factDraft?.id && (timelineEvents.find(item =>
     item.id === factDraft.id || item.mergedFactIds?.includes(factDraft.id)) || { id:factDraft.id });
   const draftTimelinePhotos = draftTimelineEvent ? timelinePhotosForEvent(currentTimelinePhotos, draftTimelineEvent) : [];
@@ -1261,22 +1264,28 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     }
     const sourceId = item?.person_id || person.id;
     setFactDraft({ ...(item || {...emptyFactDraft(), ...(contextualRecords && {fact_type:'other'})}), attachments:[], audience,
+      show_in_timeline:item?.show_in_timeline !== false, yearWasMissing:Boolean(item && item.show_in_timeline !== false && !item.event_year),
       person_id:sourceId, relatedPeople:[sourceId, ...(item?.related_person_ids || [])] });
+    if (activeTab === 'memories') setActiveTab('timeline');
   };
   const saveFact = async event => {
     event.preventDefault();
     if (factSaveLock.current || busy) return;
+    if (!factDraft.label?.trim() || ((!factDraft.id || factDraft.show_in_timeline && !factDraft.yearWasMissing) && !Number(factDraft.event_year))) {
+      setFactError('年表に表示する出来事には、出来事名と年を入力してください。');
+      return;
+    }
     factSaveLock.current = true;
     setBusy(true); setFactError('');
     let factId;
     let remaining = factDraft.attachments.length;
     try {
       if (factDraft.audience) {
-        const {data,error} = await dataClient.rpc('save_family_timeline_with_people',{
+        const {data,error} = await dataClient.rpc('save_family_event',{
           input_person:factDraft.person_id, input_people:factDraft.relatedPeople,input_fact:factDraft.id || factDraft.draft_id,input_kind:factDraft.fact_type,
           input_label:factDraft.label,input_year:Number(factDraft.event_year)||null,input_month:Number(factDraft.event_month)||null,
           input_day:Number(factDraft.event_day)||null,input_detail:factDraft.detail||'',
-          input_scope:factDraft.audience.scope,input_groups:factDraft.audience.groupIds,
+          input_scope:factDraft.audience.scope,input_groups:factDraft.audience.groupIds,input_show:factDraft.show_in_timeline,
         });
         if(error || !data) throw error || new Error('出来事を保存できませんでした。');
         factId=data;
@@ -1284,8 +1293,19 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       measureUsage('timeline_saved', 'timeline', factId);
       setFactDraft(current => ({ ...current, id:factId, collaborative:Boolean(current.audience) }));
       for (const attachment of factDraft.attachments) {
-        const photo = await saveFamilyTimelinePhoto(dataClient, user.id, {...person,id:factDraft.person_id}, { id:factId }, attachment);
-        updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
+        if (factDraft.audience && attachment.file) {
+          const eventPerson = factDraft.person_id;
+          const store = createFamilyRecordShelfStore(dataClient,user.id,familyId,eventPerson,true);
+          await store.save([{
+            id:attachment.id,file:attachment.file,kind:attachment.asset_type,memo:attachment.caption,
+            personIds:[...new Set([eventPerson,...factDraft.relatedPeople])],
+            saveSharing:{scope:'private',groupIds:[],individual:true},
+          }],{mode:'existing',id:factId});
+          refreshRecordTimeline();
+        } else {
+          const photo = await saveFamilyTimelinePhoto(dataClient, user.id, {...person,id:factDraft.person_id}, { id:factId }, attachment);
+          updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
+        }
         remaining--;
         setFactDraft(current => ({ ...current,
           attachments:current.attachments.filter(item => item.id !== attachment.id) }));
@@ -2139,7 +2159,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         if (!canDiscardFactAttachments()) return;
         setFactDraft(null); setTimelineSourceRecord(id); setActiveTab('memories');
       } : null}
-      recordsContent={activeTab === 'memories' && (renderRecords?.({
+      recordsContent={activeTab === 'memories' && (openEvent => renderRecords?.({
         person, people, relations, initialRecordId:timelineSourceRecord, timelineEvents:recordPickerEvents, onTimelineChanged:refreshRecordTimeline,
         groups:familyHomeDisplayGroups(homeGroups),
       }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
@@ -2148,7 +2168,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
-            timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} contextual={contextualRecords}
+            timelineEvents={recordPickerEvents} onOpenEvent={contextualRecords ? openEvent : null}
+            onTimelineChanged={() => { refreshRecordTimeline(); void loadPerson(person.id); }} contextual={contextualRecords}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
@@ -2163,7 +2184,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       accountBookStarted={accountBookStarted}
       trialSavedNotice={trialSavedNotice}
       facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
-      timelineRecords={activeTab === 'timeline' ? currentRecordTimeline?.records : undefined}
+      timelineRecords={activeTab === 'timeline' ? currentRecordTimeline?.records
+        : activeTab === 'memories' ? currentRecordTimeline?.records?.filter(record => record.factId) : undefined}
       timelineRecordsError={activeTab === 'timeline' && currentRecordTimeline?.error}
       loadTimelineRecord={timelineSource?.loadMedia}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={timelineRecordStore}
@@ -2196,13 +2218,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           <option value="marriage">結婚</option><option value="residence">居住</option>{!publicDemo && <option value="other">その他</option>}
           <option value="birth">誕生</option><option value="death">逝去</option>
         </select></label>
-        <label>出来事<input required maxLength={120} value={factDraft.label}
-          onChange={event => setFactDraft({...factDraft,label:event.target.value})}/></label>
-        <PartialDateFields key={factDraft.id || factDraft.draft_id} label="年月日（分かる範囲で）" prefix="event"
-          minYear={1} maxYear={9999} sequential value={factDraft}
-          onChange={({event_year,event_month,event_day})=>setFactDraft(current=>({...current,event_year,event_month,event_day}))}/>
-        <label>補足（任意）<textarea value={factDraft.detail || ''}
-          onChange={event => setFactDraft({...factDraft,detail:event.target.value})}/></label>
+        <FamilyEventFields key={factDraft.id || factDraft.draft_id} value={factDraft}
+          requireYear={!factDraft.id || factDraft.show_in_timeline && !factDraft.yearWasMissing}
+          onChange={values => setFactDraft(current => ({...current,...values}))}
+          onShow={factDraft.audience ? show_in_timeline => setFactDraft(current => ({...current,show_in_timeline})) : null}/>
         {factDraft.audience && <RelatedPeoplePicker
           center={people.find(item=>item.id===factDraft.person_id) || person} people={people} relations={relations}
           groups={familyHomeDisplayGroups(homeGroups)} selected={factDraft.relatedPeople} requiredId={factDraft.person_id}
