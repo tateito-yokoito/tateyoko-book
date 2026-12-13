@@ -27,3 +27,5 @@
 .ft-suggestion-sheet .fr-question-people>div{display:flex;align-items:center;gap:6px;max-width:48%}
 .ft-suggestion-sheet .fr-question-people .family-avatar{width:38px;height:38px}
 .ft-suggestion-sheet .fr-question p{margin:10px 0;font-size:16px}
+
+.fr-section[data-section-entry="true"]{min-block-size:calc(100svh - 76px)}

@@ -1,6 +1,6 @@
 import FamilyRecordPicker from './FamilyRecordPicker.jsx';
 import FamilyPortraitField from './FamilyPortraitField.jsx';
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import PersonNameFields from './PersonNameFields.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
 import {PartialDateFields} from './PersonDateFields.jsx';
@@ -19,7 +19,7 @@ function normalized(k,v){
 }
 function dataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
 
-export default function FamilyProfileEditor({client,person,userId,people,recordStore,onBack,onSaved,children}){
+export default function FamilyProfileEditor({client,person,userId,people,recordStore,initialSectionRef,onBack,onSaved,children}){
   const [state,setState]=useState(null),[patch,setPatch]=useState({}),[status,setStatus]=useState('');
   const [busy,setBusy]=useState(false),[groups,setGroups]=useState([]),[error,setError]=useState('');
   const [leaving,setLeaving]=useState(false),[candidate,setCandidate]=useState(null),[receipt,setReceipt]=useState('');
@@ -38,6 +38,11 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
       .then(([s,g])=>{if(active){install(s);setGroups(g.data||[]);}}).catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;};
   },[client,person.id,person.family_id]);
+  const ready = Boolean(state || error);
+  useLayoutEffect(() => {
+    // Mount the profile fields before scrolling to the relationship section.
+    if (ready) initialSectionRef?.current?.scrollIntoView({ block:'start' });
+  },[ready,initialSectionRef]);
   function write(value){
     const op=queue.current.catch(()=>{}).then(async()=>{
       if(value && value!==latest.current)return;

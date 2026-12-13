@@ -53,6 +53,23 @@ export function treeNeighbors(centerId, people, relations) {
   return { parents, spouses, siblings, children, partnerParents };
 }
 
+export function familyTreeAncestorDistances(centerId, relations) {
+  const parents = new Map();
+  for (const link of relations) {
+    if (link.relation_type !== 'parent_child') continue;
+    if (!parents.has(link.person_b_id)) parents.set(link.person_b_id,[]);
+    parents.get(link.person_b_id).push(link.person_a_id);
+  }
+  const distances = new Map([[centerId,0]]);
+  // Map iteration visits newly appended entries in breadth-first order.
+  for (const [id,distance] of distances) {
+    for (const parent of parents.get(id) || []) {
+      if (!distances.has(parent)) distances.set(parent,distance+1);
+    }
+  }
+  return distances;
+}
+
 export function familyTreeScope(mode, centerId, people, relations) {
   if (mode === 'whole') return { people, relations };
   const visible = new Set([centerId]);

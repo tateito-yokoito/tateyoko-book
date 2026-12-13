@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentPersonAge, japaneseYearLabels, personDateCaption, personLifeCaption,
+import { currentPersonAge, japaneseYearLabels, personDateCaption, personLifeCaption, personTreeLifeCaption,
   yearFromJapaneseEra, yearWithEra } from '../../src/lib/personAge.js';
 
 test('uses the Japanese calendar day for the birthday boundary', () => {
@@ -72,4 +72,30 @@ test('omits age when a precise current age is unavailable', () => {
     { birth_year: 2027, birth_month: 1, birth_day: 1 },
     { birth_year: 1980, birth_month: 11, birth_day: 23, death_year: 2020 },
   ]) assert.equal(currentPersonAge(person, today), null);
+});
+
+test('comparison captions prioritize known age, then the death year for deceased people', () => {
+  const now = new Date('2026-12-13T12:00:00+09:00');
+  const dates = { birth_year:1910, birth_month:1, birth_day:17 };
+  assert.deepEqual(personTreeLifeCaption({ ...dates,is_deceased:false },{ now }),
+    { birth:'1910.1.17',death:'',age:'116歳' });
+  assert.deepEqual(personTreeLifeCaption(dates,{ now }),{ birth:'1910.1.17',death:'',age:'' });
+  assert.equal(personTreeLifeCaption({ ...dates,death_year:1987,death_month:3 }).age,'享年77歳');
+  assert.equal(personTreeLifeCaption({ ...dates,death_year:1987,death_month:3 }).death,'');
+  assert.deepEqual(personTreeLifeCaption({ ...dates,death_year:1987 }),
+    { birth:'1910.1.17',death:'1987年',age:'' });
+  assert.equal(personTreeLifeCaption({ birth_year:1909,death_year:1989,death_month:2 },
+    { era:'japanese' }).death,'平成元年');
+  assert.deepEqual(personTreeLifeCaption({ ...dates,is_deceased:true,death_month:6 }),
+    { birth:'1910.1.17',death:'',age:'' });
+});
+
+
+test('a historic birth date does not display an implausible current age or imply death', () => {
+  const now = new Date('2026-12-13T12:00:00+09:00');
+  const person = { birth_year:1884, birth_month:1, birth_day:1, is_deceased:false };
+  assert.equal(currentPersonAge(person,now),null);
+  assert.deepEqual(personLifeCaption(person,now),{ birth:'1884.1.1',death:'',age:'',status:'' });
+  assert.deepEqual(personTreeLifeCaption(person,{ now }),{ birth:'1884.1.1',death:'',age:'' });
+  assert.equal(personTreeLifeCaption({ ...person,is_deceased:true,death_year:1975 },{ now }).age,'享年91歳');
 });

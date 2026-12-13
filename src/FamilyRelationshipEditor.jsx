@@ -75,7 +75,7 @@ export default function FamilyRelationshipEditor({ person, people, relations, su
     && [item.person_a_id,item.person_b_id,item.child_id,item.anchor_parent_id].includes(person.id));
   const close = () => { setEditing(null); setOtherId(''); setRole(''); setSpouseEndReason(null); };
   const heading = `${person.display_name}さんの家族関係`;
-  return <section ref={sectionRef} className="fr-section" aria-label={heading}>
+  return <section ref={sectionRef} className="fr-section" data-section-entry={primaryHeading || undefined} aria-label={heading}>
     {primaryHeading ? <h1>{heading}</h1> : <h2>{heading}</h2>}
     {current.length ? <div className="fr-list">{current.map(item => <div className="fr-row" key={item.relation.id}>
       <FamilyAvatar person={item.other}/><span><small>{spouseEndReasonLabels[item.relation.spouse_end_reason] || parentageLabel(item.relation,item.role,item.other) || relationLabel(item.role,item.other)}</small>
