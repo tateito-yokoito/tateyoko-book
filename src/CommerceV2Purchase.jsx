@@ -521,8 +521,16 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           <div className="flex justify-between gap-4"><dt className="text-white/70">制作方法</dt><dd className="text-right">{method === 'interview_staff' ? 'おまかせプラン' : '自分・家族で制作する'}</dd></div>
           {standardExtraCount > 0 && <div className="flex justify-between gap-4"><dt className="text-white/70">追加スタンダード冊子</dt><dd>{standardExtraCount}冊</dd></div>}
           {premiumExtraCount > 0 && <div className="flex justify-between gap-4"><dt className="text-white/70">追加プレミアム冊子</dt><dd>{premiumExtraCount}冊</dd></div>}
-          {discountCode.trim() && <div className="flex justify-between gap-4"><dt className="text-white/70">割引コード</dt><dd className="break-all text-right">{discountCode.trim()}</dd></div>}
+          {!approvedConsultation && discountCode.trim() && <div className="flex justify-between gap-4"><dt className="text-white/70">割引コード</dt><dd className="break-all text-right">{discountCode.trim()}</dd></div>}
         </dl>
+        {approvedConsultation && <label className="mt-5 block text-sm">
+          割引コード（お持ちの方）
+          <input className="mt-2 w-full rounded-lg border border-[#bfc9bd] bg-white p-3 text-base text-[#244c3c]"
+            value={discountCode} disabled={busy} onChange={event => {
+              setDiscountCode(event.target.value);
+              requestKey.current = newRequestKey();
+            }} />
+        </label>}
         <div className="mt-6 space-y-3 border-t border-white/20 pt-5" aria-live="polite">
           <p className="flex justify-between gap-4"><span className="text-white/70">商品・オプション</span><span>{quote ? Number(quote.amount_subtotal).toLocaleString('ja-JP') + '円' : '確認中'}</span></p>
           <p className="flex justify-between gap-4"><span className="text-white/70">割引</span><span>{quote ? '−' + Number(quote.discount_amount || 0).toLocaleString('ja-JP') + '円' : '—'}</span></p>
