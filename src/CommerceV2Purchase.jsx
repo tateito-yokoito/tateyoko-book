@@ -383,23 +383,25 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
 
         <div className="mt-9">
           <h2 className={stepHeadingClass}>{editionStep} BOOKの装いを選ぶ</h2>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            {[['standard', 'スタンダード', '軽やかで、手に取りやすい一冊。', '上質なソフトカバー'], ['premium', 'プレミアム', '想いをのせる、特別な装い。', '布貼り上製本・箔押し']].map(([value, name, description, cover]) => (
+          <div className="mt-3 grid grid-cols-2 gap-x-3">
+            {[['standard', 'スタンダード', '軽やかで、手に取りやすい一冊。', '上質なソフトカバー'], ['premium', 'プレミアム', '想いをのせる、特別な装い。', '布貼り上製本']].map(([value, name, description, cover]) => (
               <button key={value} type="button" aria-pressed={edition === value} disabled={Boolean(approvedConsultation)} onClick={() => { setEdition(value); requestKey.current = newRequestKey(); }}
-                className={`flex flex-col items-start rounded-xl border px-4 py-3 text-left ${edition === value ? 'border-[#315a49] bg-white' : 'border-[#cfd5ca] bg-[#f1f6ef]'}`}>
+                className={`row-span-6 grid min-w-0 grid-cols-1 items-start rounded-xl border px-4 py-3 text-left [grid-template-rows:subgrid] ${edition === value ? 'border-[#315a49] bg-white' : 'border-[#cfd5ca] bg-[#f1f6ef]'}`}>
                 <span className="mb-1 block text-xs text-[#2a6550]">{edition === value ? '✓ 選択中' : '選択する'}</span>
                 <span className="block text-lg font-bold">{name}</span>
                 <span className="mt-2 block text-sm leading-6">{description}</span>
                 <span className="mt-2 block text-sm font-semibold">{cover}</span>
-                {value === 'standard' && <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
-                  <span className="whitespace-nowrap">表紙は4色</span>
-                  <span className="inline-flex gap-0.5" aria-hidden="true">
-                    {['#e7dfd0', '#c99299', '#818e72', '#273c5f'].map(color => (
-                      <span key={color} className="h-3 w-3 rounded-sm border border-black/15" style={{ backgroundColor: color }} />
-                    ))}
-                  </span>
-                </span>}
-                <span className="mt-auto block pt-3 text-xl font-bold">{yen(catalogPrices?.[value])}<small className="ml-1 text-xs font-normal">税込</small></span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
+                  {value === 'standard' ? <>
+                    <span className="whitespace-nowrap">表紙は4色</span>
+                    <span className="inline-flex gap-0.5" aria-hidden="true">
+                      {['#e7dfd0', '#c99299', '#818e72', '#273c5f'].map(color => (
+                        <span key={color} className="h-3 w-3 rounded-sm border border-black/15" style={{ backgroundColor: color }} />
+                      ))}
+                    </span>
+                  </> : '箔押し'}
+                </span>
+                <span className="block pt-3 text-xl font-bold">{yen(catalogPrices?.[value])}<small className="ml-1 text-xs font-normal">税込</small></span>
               </button>
             ))}
           </div>
