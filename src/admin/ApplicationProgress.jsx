@@ -43,6 +43,28 @@ export function describeApplication(row) {
   return ["制作中", "制作開始済み", "見守り"];
 }
 
+function ProductionProgress({ row, detail = false }) {
+  const progress = row.productionProgress;
+  if (!progress) return <span>進み具合を取得できません</span>;
+
+  const date = progress.lastSavedAt && formatDay.format(new Date(progress.lastSavedAt));
+  const stage = progress.selectedStories > 0 ? "紙面プレビュー準備中"
+    : row.interview ? "聞き取り制作中" : "語りを収録中";
+  const count = progress.selectedStories > 0 ? `収録予定 ${progress.selectedStories}話`
+    : row.interview ? `BOOK反映済み ${progress.savedStories}話`
+    : `本編 ${progress.mainAnswered}${progress.mainTotal ? ` / ${progress.mainTotal}` : ""}問に回答`;
+
+  return <div className="space-y-0.5">
+    <div className="font-semibold">{stage}</div>
+    <div>{count} · 写真 {progress.photoCount}枚</div>
+    {date && <small className="block text-slate-600">最終保存 {date}</small>}
+    {detail && <small className="block text-slate-600">
+      無料3問 {progress.trialAnswered}問 · 追加の語り {progress.extraStories}話
+      {progress.selectedPhotos != null && ` · 選択した語りの写真 ${progress.selectedPhotos}枚`}
+    </small>}
+  </div>;
+}
+
 export default function ApplicationProgress({ client, initialId, openInterview, openIndividual, openCompleted }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
@@ -73,6 +95,7 @@ export default function ApplicationProgress({ client, initialId, openInterview, 
   const visible = matching.filter(row => stage === "すべて" || row.stage === stage);
   if (ascending) visible.sort((left, right) =>
     (left.appliedAt ?? "\uffff").localeCompare(right.appliedAt ?? "\uffff"));
+  const showProgress = stage === "制作中";
   const detail = rows?.find(row => row.caseId === selected);
   return <section className="space-y-4">
     <nav className="flex flex-wrap gap-2" aria-label="申込みの進捗">
@@ -92,16 +115,17 @@ export default function ApplicationProgress({ client, initialId, openInterview, 
     {error && <p role="alert">{error}</p>}
     {!rows && !error && <p role="status">申込みを読み込んでいます…</p>}
     {rows && (!visible.length ? <p>該当する案件はありません。</p> : <div className="overflow-x-auto rounded-xl border border-[#b9c9bd] bg-white">
-      <table className="w-full min-w-[650px] text-left text-sm">
+      <table className={`w-full text-left text-sm ${showProgress ? "min-w-[820px]" : "min-w-[650px]"}`}>
         <thead className="bg-[#eef3eb]"><tr>
           <th className="p-3" scope="col" aria-sort={ascending ? "ascending" : "descending"}><button type="button" onClick={() => setAscending(!ascending)}>申込日 {ascending ? "↑" : "↓"}</button></th>
-          {["申込者","入口・申込み内容","状態","次の対応"].map(label => <th className="p-3" key={label} scope="col">{label}</th>)}
+          {["申込者", "入口・申込み内容", "状態", ...(showProgress ? ["制作の進み具合"] : []), "次の対応"].map(label => <th className="p-3" key={label} scope="col">{label}</th>)}
         </tr></thead>
         <tbody className="divide-y">{visible.map(row => <tr key={row.caseId}>
           <td className="whitespace-nowrap p-3">{row.appliedAt ? formatDay.format(new Date(row.appliedAt)) : "—"}</td>
           <td className="p-3"><button type="button" className="font-semibold underline" onClick={() => setSelected(row.caseId)}>{row.applicant}</button><small className="block">{row.receiptNumber}</small></td>
           <td className="p-3">{row.origin}<small className="block">{row.gift ? "ギフト" : "本人用"}{row.interview ? "・聞き取り付き" : ""}</small></td>
           <td className="p-3">{row.status}{row.paid && <small className="block">{row.orderStatus === "zero_paid" ? "支払い不要" : "入金済み"}</small>}</td>
+          {showProgress && <td className="p-3"><ProductionProgress row={row}/></td>}
           <td className="p-3">{row.next}</td>
         </tr>)}</tbody>
       </table>
@@ -112,6 +136,7 @@ export default function ApplicationProgress({ client, initialId, openInterview, 
       </div>
       <p>{detail.receiptNumber}　{detail.amount != null ? `税込 ${Number(detail.amount).toLocaleString("ja-JP")}円` : ""}</p>
       <p>対象者　{detail.subject}　決済日　{detail.paidAt ? formatDay.format(new Date(detail.paidAt)) : "—"}</p>
+      {detail.stage === "制作中" && <ProductionProgress row={detail} detail/>}
       <div className="flex flex-wrap gap-2">
         {detail.interview && <button className={button} type="button" onClick={() => openInterview(detail.caseId)}>インタビュー制作を開く</button>}
         {detail.isApplication && openIndividual && <button className={button} type="button" onClick={() => openIndividual(detail.caseId)}>申込み・決済の操作を開く</button>}
