@@ -48,6 +48,7 @@ import WrittenAnswerEditor from "./WrittenAnswerEditor.jsx";
 import { polishBookText } from "./lib/polishBookText.js";
 import { AnswerPolishButton, AnswerTextCandidate, AnswerTextFields, AnswerTextLayout } from "./AnswerTextShared.jsx";
 import { QuestionCopy, QuestionGuidanceLine, questionGuidance } from './QuestionCopy.jsx';
+import { checkedBookTranscription } from './lib/bookTranscriptionResult.js';
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerPrivacyControl, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, SavedAnswerPrivacyControl, VoiceAnswerOptions } from './AnswerInputUI.jsx';
 import { saveBookAnswerWithPrivacy } from './lib/bookAnswerPrivacy.js';
 import { BookAnswerPhotoDraft } from './lib/bookAnswerPhotoDraft.js';
@@ -4661,8 +4662,7 @@ const handleRecordComplete = async (txt, dur, url, blob, details = {}) => {
   console.log("recorded blob", {
     type: blob?.type,
     size: blob?.size,
-    duration: dur,
-    transcript: txt
+    duration: dur
   });
 
   const hasBlob = !!blob && blob.size > 0;
@@ -4884,8 +4884,6 @@ const startEditRecording = async (
 
 
 const handleTranscribeForReview = async (sourceVoiceData = voiceData) => {
-  let failureStage = "upload";
-  let failurePoint = "prepare";
   let telemetryAnswerId = sourceVoiceData.targetAnswerId || sourceVoiceData.answerId || null;
   const telemetryQuestion = questionsDB.find(question => sourceVoiceData.targetQuestionId
     ? question.user_question_id === sourceVoiceData.targetQuestionId
@@ -4897,6 +4895,8 @@ const handleTranscribeForReview = async (sourceVoiceData = voiceData) => {
     && sourceVoiceData.recordingAttemptId
     && Array.isArray(sourceVoiceData.newAudioPaths)
     && sourceVoiceData.newAudioPaths.length > 0;
+  let failureStage = retryingUploadedAttempt ? 'transcription' : 'upload';
+  let failurePoint = 'prepare';
   const telemetryAttemptId = retryingUploadedAttempt
     ? sourceVoiceData.recordingAttemptId : crypto.randomUUID();
   setVoiceData(prev => ({
@@ -4920,7 +4920,7 @@ let targetAnswerId =
   crypto.randomUUID();
 telemetryAnswerId = targetAnswerId;
 
-if (!sourceVoiceData.targetAnswerId) {
+if (!sourceVoiceData.targetAnswerId && !retryingUploadedAttempt) {
   const projectId = foundation?.project?.id || currentQ?.book_project_id || null;
   let existingAnswerQuery = supabaseClient
     .from("answers")
@@ -4939,7 +4939,7 @@ if (!sourceVoiceData.targetAnswerId) {
   telemetryAnswerId = targetAnswerId;
 }
 
-if (foundation?.project?.id && currentQ?.user_question_id) {
+if (!retryingUploadedAttempt && foundation?.project?.id && currentQ?.user_question_id) {
   failurePoint = "reserve";
   const { error: permitError } = await supabaseClient.rpc('reserve_recording_audio_upload', {
     input_project_id: foundation.project.id,
@@ -4972,10 +4972,6 @@ const uploadStartIndex =
     ? existingAudioPaths.length
     : 0;
 
-const reuseUploadedAttempt = sourceVoiceData.transcriptionFailureStage === 'transcription'
-  && sourceVoiceData.recordingAttemptId
-  && Array.isArray(sourceVoiceData.newAudioPaths)
-  && sourceVoiceData.newAudioPaths.length > 0;
 const useRecordingAttempt = Boolean(foundation?.project?.id && currentQ?.user_question_id && usesStagedBookRecording(currentQ));
 const plannedUploads = audioSegments.map((segment, i) => {
   const contentType = segment?.blob?.type || 'audio/mp4';
@@ -4986,7 +4982,7 @@ const plannedUploads = audioSegments.map((segment, i) => {
     path: `${recordingStorageRoot(user.id, foundation.project.id, targetAnswerId)}/${uniquePart}.${ext}` };
 }).filter(item => item.segment?.blob?.size);
 
-if (useRecordingAttempt && !reuseUploadedAttempt && plannedUploads.length > 0) {
+if (useRecordingAttempt && !retryingUploadedAttempt && plannedUploads.length > 0) {
   failurePoint = "recording_attempt";
   const { error: attemptError } = await supabaseClient.from('answer_recording_attempts').insert({
     id: telemetryAttemptId,
@@ -5001,7 +4997,7 @@ if (useRecordingAttempt && !reuseUploadedAttempt && plannedUploads.length > 0) {
   if (attemptError) throw attemptError;
 }
 
-if (reuseUploadedAttempt) {
+if (retryingUploadedAttempt) {
   paths = [...sourceVoiceData.newAudioPaths];
 } else for (let i = 0; i < plannedUploads.length; i++) {
       failurePoint = "storage";
@@ -5067,18 +5063,8 @@ setVoiceData(prev => ({
         editMode === "append" ? sourceVoiceData.editBaseText || "" : ""
     });
 
-const newTranscriptRaw =
-  aiResult.transcript_raw ||
-  aiResult.transcript ||
-  sourceVoiceData.transcript ||
-  "";
-if (paths.length && !String(newTranscriptRaw).trim()) {
-  throw Object.assign(new Error('音声から文字を取得できませんでした'), {code:'empty_transcript'});
-}
-if (!Array.isArray(aiResult.segment_transcripts)
-  || aiResult.segment_transcripts.length !== paths.length) {
-  throw new Error('録音ごとの文字起こしを確認できませんでした');
-}
+const { text: newTranscriptRaw, segments: recordingSegmentTranscripts } =
+  checkedBookTranscription(aiResult, paths.length);
 
 void logActivity(supabaseClient, {
   actorUserId: user.id, bookProjectId: foundation.project.id, answerId: targetAnswerId,
@@ -5090,7 +5076,7 @@ const transcriptRaw = joinStoryPassages(appendBase, newTranscriptRaw);
 const firstData = {
   ...sourceVoiceData,
   recordingAttemptId: useRecordingAttempt ? telemetryAttemptId : null,
-  recordingSegmentTranscripts: aiResult.segment_transcripts,
+  recordingSegmentTranscripts,
   newAudioPaths: paths,
   answerId: targetAnswerId,
   storagePath: combinedStoragePaths[combinedStoragePaths.length - 1] || sourceVoiceData.storagePath || null,
