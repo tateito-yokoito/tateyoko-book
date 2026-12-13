@@ -320,6 +320,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       relationSectionRef.current?.scrollIntoView({ block:'start' });
     if (screen === 'profile' && profileSection === 'facts') factForm.current?.scrollIntoView({ block:'start' });
   }, [screen,profileSection]);
+  const openFactEditorKey = factDraft?.id || factDraft?.draft_id;
+  useEffect(() => {
+    if (screen === 'person' && activeTab === 'timeline' && openFactEditorKey)
+      factForm.current?.scrollIntoView({block:'start'});
+  }, [screen,activeTab,openFactEditorKey]);
+
 
   useEffect(() => {
     if (!editingProfile) return;

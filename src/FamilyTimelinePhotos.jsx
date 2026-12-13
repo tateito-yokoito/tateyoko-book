@@ -46,12 +46,12 @@ function PendingTimelineMedia({ client, photo, file = photo.file || null, loadRe
   return <img src={url} alt={photo.caption || '出来事の写真'}/>;
 }
 
-function TimelineThumbnail({ client, photo }) {
+function TimelineThumbnail({ client, photo, showStatus = false }) {
   const tile = useRef(null);
   const [visible, setVisible] = useState(false);
   const [frameUnavailable, setFrameUnavailable] = useState(false);
   const isVideo = photo.asset_type === 'video';
-  const { url } = useTimelineMediaUrl(client, photo.id, photo.file, visible, photo.record, photo.loadRecord);
+  const { url, error } = useTimelineMediaUrl(client, photo.id, photo.file, visible, photo.record, photo.loadRecord);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
@@ -71,7 +71,10 @@ function TimelineThumbnail({ client, photo }) {
       <span className="fp-timeline-thumbnail-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span>
     </> : url && !frameUnavailable
       ? <img src={url} alt="" onError={() => setFrameUnavailable(true)}/>
-      : <Image size={17} aria-hidden="true"/>}
+      : showStatus && (error || frameUnavailable || visible)
+        ? <span className="fp-timeline-thumbnail-status" aria-hidden="true">
+          {error || frameUnavailable ? 'プレビューを表示できません' : '読み込み中…'}
+        </span> : <Image size={17} aria-hidden="true"/>}
   </span>;
 }
 
@@ -102,19 +105,19 @@ function TimelinePhotoCorrection({ file, onComplete, onClose }) {
   </dialog>;
 }
 
-function OpenTimelineMedia({ client, photo, index, onOpen }) {
+function OpenTimelineMedia({ client, photo, index, onOpen, showStatus }) {
   const kind = photo.asset_type === 'video' ? '動画' : '写真';
   return <button type="button" className="fp-timeline-media-button" aria-haspopup="dialog"
     aria-label={photo.caption ? `${photo.caption}の${kind}を開く` : `${index + 1}件目の${kind}を開く`}
     onClick={event => onOpen(photo.id,event.currentTarget)}>
-    <TimelineThumbnail client={client} photo={photo}/>
+    <TimelineThumbnail client={client} photo={photo} showStatus={showStatus}/>
   </button>;
 }
 
 export function FamilyTimelineGallery({ client, photos, onOpen }) {
   return <div className="fp-timeline-photo-grid">{photos.map((photo,index) =>
     <figure key={photo.id}>
-      <OpenTimelineMedia client={client} photo={photo} index={index} onOpen={onOpen}/>
+      <OpenTimelineMedia client={client} photo={photo} index={index} onOpen={onOpen} showStatus/>
       {photo.caption && <figcaption>{photo.caption}</figcaption>}
     </figure>
   )}</div>;
