@@ -34,7 +34,7 @@ export default function FamilyBookShelfSharing({ client, publicationId }) {
       本棚の共有範囲
     </button>}
     {draft && <FamilyRecordSharing value={draft} onChange={setDraft} groups={settings.groups}
-      label="本棚の共有範囲" saving={busy} onSave={save} onClose={()=>setDraft(null)}
+      label="本棚の共有範囲" recommendGroup saving={busy} onSave={save} onClose={()=>setDraft(null)}
       help={settings.configured
         ? '家族アプリの本棚に適用されます。発行済みのリンク・QR・合言葉には影響しません。'
         : '家族アプリの本棚でこの作品を読める相手を選びます。発行済みのリンク・QR・合言葉とは別の設定です。'}/>}

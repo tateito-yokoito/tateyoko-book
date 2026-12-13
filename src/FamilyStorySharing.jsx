@@ -44,7 +44,7 @@ export default function FamilyStorySharing({ client, story, decidingFirst, onOpe
       <RecordScopeIcon scope={choices.scope}/>
     </button>}
     {draft && <FamilyRecordSharing value={draft} onChange={setDraft} groups={choices?.groups || []}
-      label="語りの共有範囲" saving={saving} onSave={save} onClose={()=>{setDraft(null);onClose?.();}}
+      label="語りの共有範囲" recommendGroup saving={saving} onSave={save} onClose={()=>{setDraft(null);onClose?.();}}
       help={decidingFirst && !choices?.groups.length
         ? '家族グループがまだありません。非公開で残してから、設定でグループを作れます。'
         : 'この語りを読む相手を選べます。共有範囲はあとから変更できます。'}/>}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React,{useId} from 'react';
 import { GitFork, LockKeyhole, Users } from 'lucide-react';
 
 const icons = { tree:GitFork, group:Users, private:LockKeyhole };
@@ -10,7 +10,8 @@ export function RecordScopeIcon({ scope, size = 17 }) {
 }
 
 export default function FamilyRecordSharing({ value, onChange, groups, onSave, onClose, label,
-  help, saving, canEdit = true, scopeLegend = '共有する相手' }) {
+  help, saving, canEdit = true, recommendGroup = false, scopeLegend = '共有する相手' }) {
+  const radioGroup = useId();
   const selectedGroups = groups.filter(group=>value.groupIds.includes(group.id));
   return <section className="frs-sharing" aria-label={label}>
     <h3>{label}</h3>
@@ -20,10 +21,10 @@ export default function FamilyRecordSharing({ value, onChange, groups, onSave, o
       {scopeLegend && <legend className="frs-help">{scopeLegend}</legend>}
       {Object.entries(recordScopeLabels).map(([scope,text]) => <React.Fragment key={scope}>
         <label>
-          <input type="radio" name={onSave ? 'record-page-scope' : 'record-file-scope'} value={scope} checked={value.scope===scope}
+          <input type="radio" name={radioGroup} value={scope} checked={value.scope===scope}
             disabled={scope==='group' && !groups.some(group=>group.can_select) && !value.groupIds.length}
             onChange={() => onChange({ scope, groupIds:scope==='group' ? value.groupIds : [] })}/>
-          <RecordScopeIcon scope={scope}/> {text}
+          <RecordScopeIcon scope={scope}/> {text}{scope==='group' && recommendGroup && <small>おすすめ</small>}
         </label>
         {scope==='group' && value.scope==='group' && <div role="group" aria-label="共有する家族グループ">
           {groups.map(group => <label key={group.id} className="frs-sharing-group">
