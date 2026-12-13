@@ -111,6 +111,25 @@ test('classic disjoint parent lines align with room for the child stems and clea
   }
 });
 
+test('classic child controls stay near short captions when branches open and close', () => {
+  const members = [
+    { id:'parent',display_name:'田中 幸一' },
+    { id:'child',display_name:'田中 花子' },
+  ];
+  const edges = [link('parent-child','parent_child','parent','child')];
+  for (const expanded of [false,true]) {
+    const plan = layoutWholeFamily(expanded ? members : members.slice(0,1),expanded ? edges : [],
+      { centerId:'parent',layoutMode:'lineage',style:'classic' });
+    const parent = plan.nodes.find(node => node.person.id==='parent');
+    const control = { expanded,group:{ direction:'down',anchors:['parent'],family:{ children:['child'] },label:'子ども' } };
+    for (const zoom of [.69,1.26,1.88]) {
+      const [mark] = familyTreeBranchMarks(plan,[control],'parent',zoom);
+      assert.equal(mark.x,parent.x+TREE_NODE_WIDTH/2);
+      assert.equal(mark.y-parent.y-parent.visibleCaptionHeight,22);
+    }
+  }
+});
+
 test('nearby ancestor and sibling controls stay distinct while the sibling mark stays on its branch', () => {
   const fixture = extendedPublicFamilyDemoTree();
   const { relations } = fixture;

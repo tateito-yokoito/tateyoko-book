@@ -2,14 +2,18 @@ import { TREE_NODE_HEIGHT, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './familyTreeL
 
 const minimumTouchGap = 48;
 const siblingReferenceZoom = .42;
+const classicBranchGap = 22;
 
 function clearanceAt({ x,y },others,gap) {
   return others.reduce((minimum,other) => Math.min(minimum,Math.hypot(other.x-x,other.y-y)),gap);
 }
 
 function clearOfPeople({ x,y },nodes,radius,height) {
-  return !nodes.some(node => x > node.x-radius && x < node.x+TREE_NODE_WIDTH+radius
-    && y > node.y-radius && y < node.y+(node.captionHeight ?? height)+radius);
+  return !nodes.some(node => {
+    const inset = node.visibleCaptionHeight === undefined ? 0 : 4;
+    return x > node.x+inset-radius && x < node.x+TREE_NODE_WIDTH-inset+radius
+      && y > node.y-radius && y < node.y+(node.visibleCaptionHeight ?? height)+radius;
+  });
 }
 
 function anchorSideMarks(marks,nodes,centerId,paths,classic) {
@@ -91,14 +95,15 @@ function spaceMarks(marks,plan,zoom,sideMarks) {
       let best = initial;
       let move = Infinity;
       if (classic && !clearOfPeople(initial,plan.nodes,inkRadius,height)) clearance = -1;
+      const maxMove = mark.nearParent ? classicBranchGap : 54;
       for (const dy of [0,-1,-2,1,-3,2,-4]) for (const dx of [0,-1,1,-2,2,-3,3,-4,4,-5,5]) {
-        if ((!dx && !dy) || (classic && Math.hypot(dx,dy)*step > 54)) continue;
+        if ((!dx && !dy) || (classic && Math.hypot(dx,dy)*step > maxMove)) continue;
         const point = { x:mark.x+dx*step,y:mark.y+dy*step };
         if (point.x < 10 || point.x > plan.width-10 || point.y < 8 || point.y > plan.height-8) continue;
         if (!clearOfPeople(point,plan.nodes,inkRadius,height)) continue;
         const nextClearance = clearanceAt(point,occupied,gap);
         const nextMove = Math.hypot(dx,dy*1.2);
-        if (nextClearance > clearance || nextClearance === clearance && nextMove < move) {
+        if (nextClearance > clearance || !mark.nearParent && nextClearance === clearance && nextMove < move) {
           best = point;
           clearance = nextClearance;
           move = nextMove;
@@ -114,6 +119,8 @@ function spaceMarks(marks,plan,zoom,sideMarks) {
 export function familyTreeBranchMarks(plan,controls,centerId,zoom) {
   const nodes = new Map(plan.nodes.map(node => [node.person.id,node]));
   const marks = [];
+  const usedJunctions = new Set();
+  const classic = plan.metrics?.classic;
   const positionX = node => node.x + TREE_NODE_WIDTH / 2;
   const addMark = (control,anchor,point,subject = anchor,relationship = control.group.label) => {
     marks.push({ ...control,anchor:anchor.person.id, ...point,
@@ -126,22 +133,31 @@ export function familyTreeBranchMarks(plan,controls,centerId,zoom) {
     const junctions = plan.childJunctions.filter(junction => junction.parentIds.every(id => group.anchors.includes(id))
       && children.some(id => junction.childIds.has(id)));
     junctions.sort((a,b) => b.parentIds.length-a.parentIds.length);
-    const junction = junctions.find(({ x,y }) => !marks.some(mark => mark.x === x && mark.y === y));
+    const junction = junctions.find(item => !usedJunctions.has(item));
     const anchor = parents.find(node => node.person.id === centerId)
       || (junction && nodes.get(junction.parentIds[0])) || parents[0];
     if (junction) {
+      usedJunctions.add(junction);
       const onlyChild = junction.childIds.size === 1 && nodes.get(junction.childIds.values().next().value);
-      if (!expanded && onlyChild) {
+      if (classic) {
+        const couple = junction.parentIds.length === 2;
+        const { originX,originY,y } = junction;
+        const parentCaption = anchor.y+anchor.visibleCaptionHeight;
+        const cap = couple ? Math.max(originY+12,Math.min(originY+classicBranchGap,y-6)) : parentCaption+classicBranchGap;
+        addMark(control,anchor,{ x:originX,y:cap,nearParent:true },
+          !expanded && onlyChild ? onlyChild : anchor,!expanded && onlyChild ? 'きょうだい' : group.label);
+      } else if (!expanded && onlyChild) {
         const { x,y,trunkTop } = junction;
         addMark(control,anchor,{ x,y,siblingStem:{ trunkTop } },onlyChild,'きょうだい');
       } else addMark(control,anchor,{ x:junction.x,y:junction.y });
       continue;
     }
     const x = positionX(anchor);
-    const y = Math.min(anchor.y + (anchor.stem ?? plan.metrics?.stem ?? TREE_STEM_JOIN) + 4,plan.height-14);
+    const offsetY = classic ? anchor.visibleCaptionHeight+classicBranchGap : (plan.metrics?.stem ?? TREE_STEM_JOIN)+4;
+    const y = Math.min(anchor.y+offsetY,plan.height-14);
     const stagger = marks.filter(mark => mark.stub && mark.anchor === anchor.person.id).length;
     const offset = Math.ceil(stagger/2) * (stagger%2 ? 30 : -30);
-    addMark(control,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true });
+    addMark(control,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true,nearParent:classic });
   }
   for (const control of controls.filter(({ group }) => group.direction !== 'down')) {
     const { group } = control;

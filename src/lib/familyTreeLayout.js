@@ -79,12 +79,13 @@ function compactClassicName(name) {
 }
 
 // Allow extra row height when a name or a date needs more than one line.
-function classicCaptionHeight(person, era, minimum, compactName) {
+function classicCaptionHeight(person, era, compactName) {
   const { birth,death,age } = personTreeLifeCaption(person,{ era });
-  const lines = (value,perLine) => Math.ceil(Array.from(value || '').length/perLine);
-  const nameLines = compactName ? 1 : Math.max(1,lines(person.display_name,5));
-  return Math.max(minimum, nameLines*24
-    + (lines(birth,8)+lines(death ? '没 '+death : '',8))*14 + (age ? 16 : 0));
+  const nameLength = Array.from((person.display_name || '').replace(/\s/g,'')).length;
+  const nameLines = compactName ? 1 : Math.max(1,Math.ceil(nameLength/5));
+  const dateLines = date => Math.ceil(Array.from(date).reduce((width,char) =>
+    width + (/^[\u0020-\u007e]$/.test(char) ? .65 : 1),0)/8);
+  return nameLines*24 + (dateLines(birth)+dateLines(death ? '没 '+death : ''))*14 + (age ? 16 : 0);
 }
 
 function separateParentLanes(forks) {
@@ -782,7 +783,8 @@ function buildTree(people, relations, { centerId, generations, branchOrder, layo
         const node={person,x:block.offset+pools[poolIndex].shift+block.offsets[i],y:rowY,generation};
         if (classic) {
           node.compactName = compactClassicName(person.display_name);
-          node.captionHeight = classicCaptionHeight(person,era,nodeHeight,node.compactName);
+          node.visibleCaptionHeight = classicCaptionHeight(person,era,node.compactName);
+          node.captionHeight = Math.max(nodeHeight,node.visibleCaptionHeight);
           node.stem = node.captionHeight+5;
         }
         rowNodes.push(node); nodes.push(node); placed.set(person.id,node);
@@ -911,7 +913,7 @@ function buildTree(people, relations, { centerId, generations, branchOrder, layo
   const spouseStarts = new Map();
   for (const fork of forks) {
     const { key,parentIds,childIds,kind,originX,originY,trunkTop,direct,x,y,children,route } = fork;
-    childJunctions.push({ parentIds,childIds,kind,x,y,trunkTop });
+    childJunctions.push({ parentIds,childIds,kind,x,y,trunkTop,originX,originY });
     const trunk = direct ? `M ${originX} ${originY} V ${y}` : `M ${originX} ${originY} V ${trunkTop} H ${x} V ${y}`;
     const points = [{x:originX,y:originY},...(direct ? [] : [{x:originX,y:trunkTop},{x,y:trunkTop}]),{x,y}];
     const trunkId = `trunk:${key}`;
