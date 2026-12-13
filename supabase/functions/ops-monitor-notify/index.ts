@@ -1,10 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireResendReceipt, resendFailureCode } from "../_shared/resend-receipt.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
 const resendKey = Deno.env.get("RESEND_API_KEY")?.trim();
 const alertFrom = Deno.env.get("OPS_ALERT_FROM")?.trim()
-  || "たて糸♾️よこ糸 監視 <hello@tateito-yokoito.jp>";
+  || "縦糸横糸 監視 <hello@tateito-yokoito.jp>";
 const appUrl = Deno.env.get("APP_URL")?.trim()
   || "https://www.tateito-yokoito.jp";
 
@@ -20,7 +21,7 @@ type Finding = {
 
 type Incident = {
   id: string;
-  kind: "voice_upload_failed" | "voice_transcription_failed" | "answer_save_failed";
+  kind: "voice_recording_failed" | "voice_upload_failed" | "voice_transcription_failed" | "answer_save_failed";
   importance: "review" | "urgent";
   attempt_count: number;
   first_seen_at: string;
@@ -31,6 +32,7 @@ type Incident = {
 };
 
 const incidentLabels: Record<Incident["kind"], string> = {
+  voice_recording_failed: "マイク・録音",
   voice_upload_failed: "音声の保存",
   voice_transcription_failed: "文字起こし",
   answer_save_failed: "回答の保存",
@@ -69,7 +71,7 @@ function json(body: Record<string, unknown>, status = 200) {
 async function sendFinding(finding: Finding, alertEmail: string) {
   const label = labels[finding.kind] || "監視で異常を検知しました";
   const body = [
-    `たて糸♾️よこ糸の自動監視: ${label}`,
+    `縦糸横糸の自動監視: ${label}`,
     `直近の該当件数: ${finding.affected_count}`,
     `初回検知 (UTC): ${finding.first_detected_at}`,
     `最初の確認: ${firstChecks[finding.kind]}`,
@@ -84,18 +86,17 @@ async function sendFinding(finding: Finding, alertEmail: string) {
     headers: {
       Authorization: `Bearer ${resendKey}`,
       "Content-Type": "application/json",
+      "Idempotency-Key": `ops-finding/${finding.fingerprint}`,
     },
     body: JSON.stringify({
       from: alertFrom,
       to: alertEmail,
-      subject: `【たて糸♾️よこ糸・運営監視】${label}`,
+      subject: `【縦糸横糸・運営監視】${label}`,
       text: body,
     }),
   });
 
-  if (!response.ok) {
-    throw new Error(`Resend returned ${response.status}`);
-  }
+  return await requireResendReceipt(response);
 }
 
 async function sendIncident(incident: Incident, alertEmail: string) {
@@ -116,14 +117,15 @@ async function sendIncident(incident: Incident, alertEmail: string) {
   ].join("\n");
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json",
+      "Idempotency-Key": `ops-incident/${incident.id}/${incident.importance}` },
     body: JSON.stringify({
       from: alertFrom, to: alertEmail,
-      subject: `【たて糸♾️よこ糸・${importance}】${label}の失敗（${incident.attempt_count}回）`,
+      subject: `【縦糸横糸・${importance}】${label}の失敗（${incident.attempt_count}回）`,
       text: body,
     }),
   });
-  if (!response.ok) throw new Error(`Resend returned ${response.status}`);
+  return await requireResendReceipt(response);
 }
 
 async function sendTestEmail(alertEmail: string) {
@@ -136,11 +138,11 @@ async function sendTestEmail(alertEmail: string) {
     body: JSON.stringify({
       from: alertFrom,
       to: alertEmail,
-      subject: "【たて糸♾️よこ糸・運営監視】接続テスト（異常ではありません）",
+      subject: "【縦糸横糸・運営監視】接続テスト（異常ではありません）",
       text: "自動監視の通知経路を確認するためのテストメールです。異常は検知されていません。",
     }),
   });
-  if (!response.ok) throw new Error(`Resend returned ${response.status}`);
+  return await requireResendReceipt(response);
 }
 
 async function isSiteReachable() {
@@ -199,8 +201,9 @@ Deno.serve(async (request) => {
   }
   if (payload.test === true) {
     try {
-      await sendTestEmail(alertEmail);
-      return json({ ok: true, test: true });
+      const resendId = await sendTestEmail(alertEmail);
+      console.info("ops monitor test email accepted", { resendId });
+      return json({ ok: true, test: true, resendId });
     } catch (error) {
       console.error("ops monitor test email failed", error instanceof Error ? error.message : "unknown");
       return json({ error: "Test email failed" }, 502);
@@ -251,13 +254,14 @@ Deno.serve(async (request) => {
   let sentCount = 0;
   for (const finding of (findings || []) as Finding[]) {
     try {
-      await sendFinding(finding, alertEmail);
+      const resendId = await sendFinding(finding, alertEmail);
       const { error: markError } = await supabase
         .from("ops_monitor_findings")
         .update({ email_sent_at: new Date().toISOString() })
         .eq("fingerprint", finding.fingerprint)
         .is("email_sent_at", null);
       if (markError) throw new Error(`Alert mark failed: ${markError.code}`);
+      console.info("ops monitor finding email accepted", { fingerprint: finding.fingerprint, resendId });
       sentCount += 1;
     } catch (error) {
       console.error("ops monitor alert delivery failed", {
@@ -287,22 +291,33 @@ Deno.serve(async (request) => {
       return json({ error: "Incident claim failed", sentCount }, 503);
     }
     for (const incident of (pendingIncidents || []) as Incident[]) {
+      let resendId: string;
       try {
-        await sendIncident(incident, alertEmail);
-        const { error: finishError } = await supabase.rpc("finish_ops_error_notification", {
-          input_id: incident.id, input_importance: incident.importance, input_sent: true,
-        });
-        if (finishError) throw new Error(`Incident mark failed: ${finishError.code}`);
-        incidentSentCount += 1;
+        resendId = await sendIncident(incident, alertEmail);
       } catch (error) {
         console.error("ops monitor incident delivery failed", {
           id: incident.id, message: error instanceof Error ? error.message : "unknown",
         });
-        await supabase.rpc("finish_ops_error_notification", {
-          input_id: incident.id, input_importance: incident.importance, input_sent: false,
+        const { error: recordError } = await supabase.rpc("record_ops_error_notification_result", {
+          input_id: incident.id, input_importance: incident.importance,
+          input_sent: false, input_error_code: resendFailureCode(error),
         });
+        if (recordError) console.error("ops monitor failure record failed", recordError.code);
         return json({ error: "Incident delivery failed", sentCount, incidentSentCount }, 502);
       }
+      const { data: recorded, error: recordError } = await supabase.rpc(
+        "record_ops_error_notification_result", {
+          input_id: incident.id, input_importance: incident.importance,
+          input_sent: true, input_resend_id: resendId,
+        });
+      if (recordError || !recorded) {
+        console.error("ops monitor receipt record failed", {
+          id: incident.id, code: recordError?.code || "claim_missing", resendId,
+        });
+        return json({ error: "Incident receipt record failed", sentCount, incidentSentCount }, 502);
+      }
+      console.info("ops monitor incident email accepted", { id: incident.id, resendId });
+      incidentSentCount += 1;
     }
   }
 

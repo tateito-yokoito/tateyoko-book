@@ -6,7 +6,7 @@ const GUIDE_STEPS = new Set([
   'safari-settings', 'safari-allow', 'unknown'
 ]);
 
-export default function MicAccessGuide({ onRetry, onContinue, continueLabel = '問いだけ先に見る' }) {
+export default function MicAccessGuide({ onRetry, onContinue, continueLabel = '問いだけ先に見る', message }) {
   const [step, setStep] = useState('error');
   const go = (next) => {
     if (GUIDE_STEPS.has(next)) setStep(next);
@@ -16,7 +16,7 @@ export default function MicAccessGuide({ onRetry, onContinue, continueLabel = '�
     {step === 'error' && <>
       <p className="mic-guide-kicker">録音の準備</p>
       <h2>マイクが<br />使えませんでした</h2>
-      <p className="mic-guide-copy">だいじょうぶ。<br />一緒に直せます。</p>
+      <p className="mic-guide-copy">{message || <>だいじょうぶ。<br />一緒に直せます。</>}</p>
       <button type="button" className="mic-guide-primary" onClick={() => go('choose')}>使えるようにする</button>
     </>}
 
