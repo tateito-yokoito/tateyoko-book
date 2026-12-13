@@ -31,3 +31,21 @@ test('a regular or extra story question still requires explicit main experience 
   assert.equal(requiresMainExperienceStart({ sequence_order: 31, question_role: 'theme_extra' }), true);
   assert.equal(requiresMainExperienceStart({ sequence_order: 30, onboarding_group: 'starting_conversation' }), true);
 });
+
+test('skipping the optional opening question advances and stays complete after reload', () => {
+  const project = {
+    access_status: 'paid', onboarding_status: 'in_progress',
+    onboarding_overview_completed_at: '2026-12-13T00:00:00Z',
+  };
+  const required = [1, 2, 3].map(sequence_order => ({
+    sequence_order, status: 'answered', onboarding_group: 'starting_conversation',
+  }));
+  const optional = { question_id: 'BOOK_OPTIONAL_OPENING_FREE', status: 'pending',
+    onboarding_group: 'starting_conversation', sequence_order: 30 };
+
+  assert.equal(paidOnboardingCheckpoint(project, [...required, optional]), 0);
+  assert.equal(paidOnboardingCheckpoint(project, [...required, { ...optional, status: 'skipped' }]),
+    'starting_conversation_complete');
+  assert.equal(paidOnboardingCheckpoint(project, [{ ...required[0], status: 'pending' }, ...required.slice(1),
+    { ...optional, status: 'skipped' }]), 0);
+});
