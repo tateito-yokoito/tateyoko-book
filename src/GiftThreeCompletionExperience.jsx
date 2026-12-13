@@ -35,7 +35,7 @@ export default function GiftThreeCompletionExperience({
 
       <section id="gift-three-about" className="g3-completion-about" aria-labelledby="gift-three-about-title">
         <h2 id="gift-three-about-title">たて糸♾️よこ糸</h2>
-        <p>本編では、先ほどの3つの語りを引き継ぎ、さらに9つのテーマの問いに語りながら人生を辿っていきます。</p>
+        <p>本編では、先ほどの3つの語りを引き継ぎ、テーマごとの問いに答えながら人生をたどっていきます。</p>
         <h3 className="g3-completion-products-title">語りは2つの作品に。</h3>
         <div className="tc-fast-products" aria-label="語りから生まれる二つの作品">
           <figure><img src="/site/hp-story-preview/price-book-rose-user.png" alt="たて糸♾️よこ糸ブックの表紙イメージ" loading="lazy" />

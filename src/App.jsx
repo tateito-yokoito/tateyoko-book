@@ -9035,6 +9035,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
 
       {scene === "theme_guide" && (
         <Scene_ThemeGuide
+          themes={activeStoryThemes}
           onContinue={completeThemeGuide}
         />
       )}
@@ -9048,7 +9049,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
 
       {scene === "theme_intro" && foundation?.project?.onboarding_status !== "completed" && (
         <Scene_ThemeIntro
-          theme={STORY_THEMES[0]}
+          theme={activeStoryThemes[0]}
           isFirstTheme
           carriedTrial={{ client: supabaseClient, userId: user?.id, projectId: foundation?.project?.id }}
           onReviewCarriedTrial={openCarriedAnswer}
@@ -13051,7 +13052,7 @@ function Scene_ThemeResume({ theme, questionNumber, carriedTrial, onReviewCarrie
   );
 }
 
-export function Scene_ThemeGuide({ onContinue }) {
+export function Scene_ThemeGuide({ onContinue, themes = STORY_THEMES }) {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
@@ -13067,7 +13068,7 @@ export function Scene_ThemeGuide({ onContinue }) {
 
           <div className="mt-8 glass-card px-5 py-6">
             <div className="flex flex-wrap justify-center gap-2.5">
-              {STORY_THEMES.map(theme => (
+              {themes.map(theme => (
                 <span
                   key={theme.code}
                   className="rounded-full border border-white/10 bg-white/[0.025] px-4 py-2 text-sm text-white/55"
