@@ -103,7 +103,9 @@ serve(async (req) => {
       if (pendingVoice) {
         if (JSON.stringify(audioPaths) !== JSON.stringify(pendingVoice.paths)) throw new Error("Forbidden");
       } else {
-        await requireExperienceProcessing(serviceClient, bookProjectId, user.id, answerId, String(body.userQuestionId || ""));
+        await requireExperienceProcessing(
+          serviceClient, bookProjectId, user.id, answerId, String(body.userQuestionId || ""), "default", audioPaths,
+        );
       }
       for (const path of audioPaths) {
         const familyAsset = await requireFamilyAssetAccess(serviceClient, "audio", path, user.id, bookProjectId);
