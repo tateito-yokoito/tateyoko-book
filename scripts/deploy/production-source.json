@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-13",
-  "vercelDeploymentId": "dpl_FoVkPgfJ7eqdxDnYwfcd3Rro92EM",
-  "previousVercelDeploymentId": "dpl_6m2TZUUaC6wakEYKZmpjZMZMCszw",
-  "sourceBranch": "codex/family-home-sms-mobile-20261213",
-  "sourceCommit": "1701de3295ada08b57ff4c088de7ff70ce73cd05",
-  "mainJsAsset": "assets/app-ljHvpd6s.js",
-  "mainJsSha256": "69ebc53f602d9d1d5d5d6f40cfc4cff53812302395d22ac3d7dbfce32d8becb8",
-  "entryJsAsset": "assets/app-ljHvpd6s.js",
-  "entryJsSha256": "69ebc53f602d9d1d5d5d6f40cfc4cff53812302395d22ac3d7dbfce32d8becb8",
-  "familyJsAsset": "assets/FamilyPlaceApp-B6jCEErg.js",
-  "familyJsSha256": "9c31dde6730a794c105b0c482e54816a71511843e03a986481cd12c4e1a73b42",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-BAwfZ9KF.js",
-  "bookProductionJsSha256": "42f610b74554b4edf68c4968ffb807f7181ae60e387c1b91a86d1aa3aabde1e5",
+  "vercelDeploymentId": "dpl_2BVBXJyaeuhwWKkJ4uFUB2sfJCDH",
+  "previousVercelDeploymentId": "dpl_FoVkPgfJ7eqdxDnYwfcd3Rro92EM",
+  "sourceBranch": "codex/book-nenrin-sharing-release-20261213",
+  "sourceCommit": "d7f9c8a50af1073cbcf8ec2483ff2066400caed1",
+  "mainJsAsset": "assets/app-Bixew6fi.js",
+  "mainJsSha256": "a1e4548dd550bf34baa03da838e16dee7124375b84a207cbd533ead1b27450bf",
+  "entryJsAsset": "assets/app-Bixew6fi.js",
+  "entryJsSha256": "a1e4548dd550bf34baa03da838e16dee7124375b84a207cbd533ead1b27450bf",
+  "familyJsAsset": "assets/FamilyPlaceApp-8w_yH49O.js",
+  "familyJsSha256": "3c139494a29abde09f0355fe1070be6db812d88649fcea46df59e321eaa4e61c",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-DN-Rr_cn.js",
+  "bookProductionJsSha256": "da3b899d0524dd0524c3978c76d40fbbfacb78dcdb49819b650cc10021a98b24",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "3e4ac208b279516906a7d1c8edd7ff8c60c3a1b1d4c591cd353cc978f523e516",
+  "htmlSha256": "dbd9d15ce40b72cc6da6d6bf9f690c88a6af4d860745399bb15cc0e25acc1b4d",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-CySejCEq.js",
-  "adminJsSha256": "862380fbd779fd002d33a085e8c3d8af534059f7a27013082c94e88f64544c25",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-BXDGhYGG.js",
-  "guestCheckoutJsSha256": "af83097d3e5a4806203740feddc4b7628be138831dbc4f1906b50af49031af24",
+  "adminJsAsset": "assets/AdminReview-BtEpHDXi.js",
+  "adminJsSha256": "ae8cea19726d160ec1d4a70e0cfb781208426664475af66ae48bb9f6fd7d8c1f",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CngxWAWW.js",
+  "guestCheckoutJsSha256": "bdee41f3e949af98359b2b17d377b7e14e7e48769f85e3dda844748672db156b",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-BAX_TGJg.js",
-  "familyTreeJsSha256": "d1fb7d4f83f9f91839777644f0e81529d466fead2275233eb5bba57c245a8eae",
+  "familyTreeJsAsset": "assets/FamilyTree-Doi7Fxxk.js",
+  "familyTreeJsSha256": "e5c1f6947ad84b48d811a40b2549414693ca06a11001109c55c61c96c48c953e",
   "familyTreeCssAsset": "assets/FamilyTree-C42yYWf3.css",
   "familyTreeCssSha256": "9befb9946edea8522027e388b25ea78c3ceb0cb6543990191f9fd683a247b697",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-CkHVOMWA.js",
-  "householdPickerJsSha256": "e228a511e5330b5ab62354b412214e323060b478b563530dae7375335e38b969",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-B5FHqQOj.js",
+  "householdPickerJsSha256": "610005ec9e9248fec533ac3fda20bca20cb35df7752b28161b6239881f54771b",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -576,8 +576,8 @@
       "production database function and migration record matched TEST"
     ]
   },
-  "openingThemeGuideCssAsset": "assets/app-I96UqZRJ.css",
-  "openingThemeGuideCssSha256": "34dd0f55ce088f3cbec24d7085ca0d5163f102c6d247025a7d8ae9699f6459f4",
+  "openingThemeGuideCssAsset": "assets/app-qatD7W7J.css",
+  "openingThemeGuideCssSha256": "2511525993b88833598d3f7574164d967d11cc18b5c974b5c07c62253af6a271",
   "familyTreeConnectionRefinements": {
     "testDeploymentId": "dpl_ESdA913HRW68gd1ff2o447ZLkSqS",
     "candidate": "https://tateyoko-book-pwdeh8akk-tateito-yokoito.vercel.app",
@@ -697,5 +697,33 @@
     "pending": [
       "Receipt on a real device at a previously unregistered number. The available number is the only sign-in method for an existing account."
     ]
+  },
+  "bookNenrinSharingRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/124",
+    "testDeploymentId": "dpl_B9CWBMagEyWrJwYsr6dBswgamsXF",
+    "migrations": [
+      "20261213104130_book_nenrin_sharing_audience",
+      "20261213104707_preserve_existing_book_nenrin_audiences"
+    ],
+    "legacyVerification": {
+      "legacy_role_checks": 76,
+      "books_with_sampled_answers": 30,
+      "unchanged_setting_counts": {
+        "BOOK共有設定": 19,
+        "個別の共有先": 1,
+        "BOOKの語りの鍵": 288,
+        "年輪の共有設定": 0,
+        "年輪の語りの鍵": 0,
+        "家族の記録の共有設定": 1
+      },
+      "result": "verified"
+    },
+    "verified": [
+      "Matching TEST and production commit and served asset hashes",
+      "Existing BOOK and nenrin settings and role-based access remained unchanged",
+      "Production database checked with rolled-back synthetic accounts: two-way settings, three audiences, future member, story lock and unlock, draft and audio protection",
+      "Mobile BOOK and nenrin sharing controls, live family demo, operations sign-in and guest checkout entry"
+    ],
+    "edgeOrStripeChanges": false
   }
 }
