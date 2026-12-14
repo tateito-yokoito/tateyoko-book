@@ -34,3 +34,14 @@ test('nearby additions by one actor group after visibility filtering and keep in
   ]);
   assert.deepEqual(news[0].entries,[one,two]);
 });
+
+test('home summarizes all visible updates and shows the latest five source entries', () => {
+  const updates = ['memory','story','event','memory','book','story','participant'].map((kind,index) => ({
+    key:String(index),kind,at:'2026-12-12T00:0' + (9-index) + ':00Z',
+  }));
+  const {summary,news} = build([],[],updates);
+  assert.deepEqual(summary,[
+    {label:'記録',count:2},{label:'語り',count:2},{label:'ほか',count:3},
+  ]);
+  assert.deepEqual(news.flatMap(item => item.entries.map(entry => entry.key)),['0','1','2','3','4']);
+});

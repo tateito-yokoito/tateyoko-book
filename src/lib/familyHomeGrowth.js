@@ -1,6 +1,10 @@
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const activityBatchWindow = 5 * 60 * 1000;
 const metrics = ['people','participants','stories','memories','books'];
+const activityKinds = [
+  ['memory','記録'], ['story','語り'], ['event','年表'],
+  ['person','人物登録'], ['participant','参加'], ['book','BOOK完成'],
+];
 
 function generationDepth(graph, cutoff) {
   const levels = new Map(graph.people.filter(person => Date.parse(person.at) <= cutoff)
@@ -55,5 +59,12 @@ export function familyHomeGrowth(snapshot) {
   const older = generationDepth(graph,asOf - THIRTY_DAYS_MS);
   const stats = Object.fromEntries(metrics.map(key => [key,snapshot.stats[key] || {total:0,increase:0}]));
   stats.generations = {total,increase:total !== null && older !== null ? Math.max(0,total - older) : 0};
-  return {stats,news:groupActivity(snapshot.news),status:'ready'};
+  const counts = new Map();
+  for (const entry of snapshot.news) counts.set(entry.kind,(counts.get(entry.kind) || 0) + 1);
+  const activity = activityKinds.flatMap(([kind,label]) =>
+    counts.has(kind) ? [{ label,count:counts.get(kind) }] : []);
+  const other = activity.slice(2).reduce((total,item) => total + item.count,0);
+  const summary = activity.slice(0,2);
+  if (other) summary.push({ label:'ほか',count:other });
+  return {stats,summary,news:groupActivity(snapshot.news.slice(0,5)),status:'ready'};
 }

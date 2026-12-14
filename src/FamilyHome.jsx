@@ -171,8 +171,8 @@ export default function FamilyHome({ people = [], relations = [], groups = [], b
       </section>
       {growth ? <section className="fp-home-growth-layout" aria-label="家族のホーム">
         {growth.message && <p role="status" className="fhg-empty">{growth.message}</p>}
-        <FamilyHomeGrowth key={storageKey} storageKey={storageKey} books={books} onResumeBook={onResumeBook}
-          stats={growth.stats} news={growth.news} status={growth.status} onActivity={growth.onActivity}
+        <FamilyHomeGrowth key={storageKey} books={books} onResumeBook={onResumeBook}
+          stats={growth.stats} summary={growth.summary} news={growth.news} status={growth.status} onActivity={growth.onActivity}
           people={people} onTree={onTree} treeIllustration={treeIllustration} onPickRecords={onPickRecords}/>
         {!selfId && onAddPerson && <button type="button" className="fp-home-primary" onClick={onAddPerson}><Plus aria-hidden="true"/>自分を登録する</button>}
         {peopleSection}
