@@ -16,7 +16,7 @@ import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './Fa
 import FamilySharingGroups from './FamilySharingGroups.jsx';
 import { FamilyRecordEditor, FamilyRecordMetadata } from './FamilyRecordEditor.jsx';
 import { BirthDateFields } from './PersonDateFields.jsx';
-import { familyHomeGrowth } from './lib/familyHomeGrowth.js';
+import { useFamilyHomeGrowth } from './lib/useFamilyHomeGrowth.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
@@ -166,7 +166,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [homeGroups, setHomeGroups] = useState(() => isPublicDemoHome ? publicFamilyDemoHomeGroups : []);
   const [offerGroupSetup, setOfferGroupSetup] = useState(false);
   const [homeBooks, setHomeBooks] = useState(null);
-  const [homeSnapshot, setHomeSnapshot] = useState(null);
   const [homeActivityIntent, setHomeActivityIntent] = useState(null);
   const [homeActivityMessage, setHomeActivityMessage] = useState('');
   const [selfId, setSelfId] = useState(null);
@@ -509,34 +508,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return () => { active = false; };
   }, [dataClient, familyId, groupPreview, homePreview, people, publicDemo, screen, selfId, user?.id]);
 
-  useEffect(() => {
-    if (!familyId || !user?.id || publicDemo || renderRecords || screen !== 'home') return;
-    let active = true;
-    let request = 0;
-    const refresh = async () => {
-      const latest = ++request;
-      setHomeSnapshot(previous => previous?.scope === personAccountScope && previous.status === 'ready'
-        ? previous : {scope:personAccountScope,value:null,status:'loading'});
-      try {
-        const result = await dataClient.rpc('family_home_growth',{input_family:familyId});
-        if (result.error) throw result.error;
-        if (active && latest === request) setHomeSnapshot({scope:personAccountScope,value:result.data,status:'ready'});
-      } catch {
-        if (active && latest === request) setHomeSnapshot({scope:personAccountScope,value:null,status:'error'});
-      }
-    };
-    const refreshWhenVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
-    void refresh();
-    const timer = window.setInterval(refreshWhenVisible,60000);
-    window.addEventListener('pageshow',refreshWhenVisible);
-    document.addEventListener('visibilitychange',refreshWhenVisible);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      window.removeEventListener('pageshow',refreshWhenVisible);
-      document.removeEventListener('visibilitychange',refreshWhenVisible);
-    };
-  }, [dataClient, familyId, personAccountScope, publicDemo, renderRecords, screen, user?.id]);
+  const homeGrowth = useFamilyHomeGrowth(dataClient, familyId, user?.id,
+    !publicDemo && !renderRecords && screen === 'home');
 
   const loadPerson = useCallback(async personId => {
     const scope = JSON.stringify([personAccountScope, personId]);
@@ -2004,8 +1977,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {screen === 'home' && <FamilyHome people={people} relations={relations} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
       growth={!publicDemo && !renderRecords && familyId ? {
-        ...(homeSnapshot?.scope !== personAccountScope || homeSnapshot.status === 'loading'
-          ? {stats:null,news:[],status:'loading'} : familyHomeGrowth(homeSnapshot.value)),
+        ...homeGrowth,
         onActivity:openHomeActivity,message:homeActivityMessage,
       } : null}
       storageKey={isPublicDemoHome ? 'family-home-groups:public-demo' :
