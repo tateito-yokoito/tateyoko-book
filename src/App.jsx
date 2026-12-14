@@ -12849,11 +12849,11 @@ function ThemePreview({
   return (
     <div className="theme-preview">
       <div className="text-center">
-        <div className="flex items-baseline justify-center gap-2 whitespace-nowrap">
+        <div className="flex flex-wrap items-baseline justify-center gap-x-2">
           <p className="text-[0.58rem] tracking-[0.1em] text-amber-100/42 min-[360px]:text-[0.64rem]">{eyebrow}</p>
           <h2 className="text-[1rem] leading-relaxed text-white/92 text-narrative min-[360px]:text-[1.12rem]">「{theme.label}」</h2>
         </div>
-        <p className="mt-3 whitespace-nowrap text-[0.7rem] leading-loose text-white/48 min-[360px]:text-[0.8rem]">{theme.summary}</p>
+        <p className="mt-3 text-balance text-[0.7rem] leading-loose text-white/48 min-[360px]:text-[0.8rem]">{theme.summary}</p>
       </div>
       <ThemeMemoryVisual theme={theme} />
       {theme.opening && (
@@ -12889,8 +12889,8 @@ export function Scene_HajimariComplete({ onContinue, hasTrialStories = false, th
       <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col justify-center text-center">
         <div>
           <h1 className="text-[1rem] leading-[2.1] text-white/92 text-narrative min-[360px]:text-[1.1rem]">
-            <span className="block whitespace-nowrap">「はじまりの章」を終え、</span>
-            <span className="block whitespace-nowrap">あなたの物語の扉がひらきました。</span>
+            <span className="block">「はじまりの章」を終え、</span>
+            <span className="block text-balance">あなたの物語の扉がひらきました。</span>
           </h1>
         </div>
 
@@ -14998,7 +14998,7 @@ function BookCoverPreview({
   return (
     <div className="flex justify-center" aria-label="表紙プレビュー">
       <div
-        className="relative aspect-[1067/809] w-full max-w-[760px] overflow-hidden"
+        className="book-cover-preview relative aspect-[1067/809] w-full max-w-[760px] overflow-hidden"
         style={{ containerType: "inline-size" }}
       >
         <img
@@ -15087,27 +15087,27 @@ function CoverSuggestionPicker({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[150] flex items-end justify-center bg-[#020816]/78 p-0 backdrop-blur-sm md:items-center md:p-6" onMouseDown={onClose}>
+    <div className="book-cover-suggestions fixed inset-0 z-[10001] flex items-end justify-center p-0 md:items-center md:p-6" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="cover-suggestion-title"
-        className="w-full rounded-t-[2rem] border border-white/[0.1] bg-[#101a30] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl md:max-w-[34rem] md:rounded-[2rem] md:p-7"
+        className="book-cover-suggestions__panel max-h-full w-full overflow-y-auto rounded-t-3xl border px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-xl md:max-w-[34rem] md:rounded-3xl md:p-7"
         onMouseDown={event => event.stopPropagation()}
       >
-        <div className="mb-5 flex items-center justify-between gap-3 md:gap-4">
+        <div className="mb-4 flex items-center justify-between gap-3 md:gap-4">
           <div>
-            <p id="cover-suggestion-title" className="text-narrative text-[0.88rem] text-white/82 md:text-[1rem]">タイトル/サブタイトルのおすすめ</p>
-            <p className="mt-1 text-[0.65rem] text-white/30">左右に送って、組み合わせを選べます</p>
+            <h2 id="cover-suggestion-title" className="text-lg font-semibold">表紙タイトルの候補</h2>
+            <p className="book-cover-suggestions__hint mt-1 text-sm">タイトルとサブタイトルを選べます。</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full border border-white/10 px-4 py-2 text-xs text-white/42">
+          <button type="button" onClick={onClose} className="book-cover-suggestions__control min-h-11 shrink-0 rounded-full border px-4 text-sm">
             閉じる
           </button>
         </div>
 
         {status === "loading" ? (
-          <div className="flex min-h-[10rem] items-center justify-center rounded-3xl border border-white/[0.07] bg-white/[0.02]">
-            <p className="animate-pulse text-sm text-white/38">候補を考えています…</p>
+          <div className="book-cover-suggestions__card flex min-h-[10rem] items-center justify-center rounded-3xl border">
+            <p className="book-cover-suggestions__hint text-sm" role="status">候補を考えています…</p>
           </div>
         ) : (
           <>
@@ -15127,11 +15127,12 @@ function CoverSuggestionPicker({
                   <button
                     type="button"
                     onClick={() => onSelect(suggestion)}
-                    className="flex min-h-[10rem] w-full flex-col items-center justify-center rounded-3xl border border-amber-100/15 bg-amber-50/[0.045] px-8 py-7 text-center transition hover:bg-amber-50/[0.075]"
+                    tabIndex={index === activeIndex ? 0 : -1}
+                    className="book-cover-suggestions__card flex min-h-[10rem] w-full flex-col items-center justify-center rounded-2xl border px-4 py-5 text-center transition md:px-8"
                   >
-                    <span className="block text-narrative text-[1.05rem] leading-relaxed text-white/82">{suggestion.title}</span>
-                    <span className="mt-3 block text-narrative text-[0.78rem] leading-relaxed text-white/42">{suggestion.subtitle}</span>
-                    <span className="mt-5 block text-[0.62rem] tracking-wider text-amber-100/42">この組み合わせを使う</span>
+                    <span className="block text-xl font-semibold leading-relaxed">{suggestion.title}</span>
+                    <span className="book-cover-suggestions__hint mt-2 block text-sm leading-relaxed">{suggestion.subtitle}</span>
+                    <span className="book-cover-suggestions__action mt-4 block rounded-full px-4 py-2 text-sm font-medium">この組み合わせを使う</span>
                   </button>
                 </div>
               ))}
@@ -15143,11 +15144,11 @@ function CoverSuggestionPicker({
                 onClick={() => moveTo(activeIndex - 1)}
                 disabled={activeIndex === 0}
                 aria-label="前の候補"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/45 disabled:opacity-20"
+                className="book-cover-suggestions__control flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-45"
               >
                 <ChevronLeft size={16} />
               </button>
-              <p className="min-w-[3.5rem] text-center text-[0.68rem] tabular-nums text-white/42" aria-label={`${activeIndex + 1} / ${visibleSuggestions.length}`}>
+              <p className="book-cover-suggestions__hint min-w-[3.5rem] text-center text-sm tabular-nums" aria-live="polite">
                 {activeIndex + 1} / {visibleSuggestions.length}
               </p>
               <button
@@ -15155,7 +15156,7 @@ function CoverSuggestionPicker({
                 onClick={() => moveTo(activeIndex + 1)}
                 disabled={activeIndex === visibleSuggestions.length - 1}
                 aria-label="次の候補"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/45 disabled:opacity-20"
+                className="book-cover-suggestions__control flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-45"
               >
                 <ChevronRight size={16} />
               </button>
@@ -15163,7 +15164,7 @@ function CoverSuggestionPicker({
           </>
         )}
 
-        {message && <p className="mt-2 text-center text-[0.65rem] leading-relaxed text-rose-200/58">{message}</p>}
+        {message && <p className="book-cover-suggestions__message mt-2 text-center text-sm leading-relaxed">{message}</p>}
       </div>
     </div>,
     document.body

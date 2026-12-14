@@ -192,8 +192,9 @@
 .answer-text-layout--light [role="dialog"] button.bg-white{background:var(--book-primary, #284c40);color:#fff}
 
 /* Chapter screens share the same paper and readable type as seasonal answers. */
-.app-container:has(> .answer-light-page){max-width:none;padding:0;background:var(--book-page, #f5f2ea);color:var(--book-ink, #26352f)}
+.app-container:has(> .answer-light-page){max-width:none;padding:var(--book-scene-header-offset, 0px) 0 0;background:var(--book-page, #f5f2ea);color:var(--book-ink, #26352f)}
 .answer-light-page{min-height:100dvh;background:var(--book-page, #f5f2ea);color:var(--book-ink, #26352f);font-family:'Noto Sans JP',sans-serif}
+.app-container--supported-story > .answer-light-page{min-height:calc(100dvh - var(--book-scene-header-offset, 0px))}
 .answer-light-page [class*="text-white"],.answer-light-page [class*="text-amber"]{color:var(--book-muted, #53665b)}
 .answer-light-page h1,.answer-light-page h2{color:var(--book-ink, #26352f)}
 .answer-light-page .glass-card,.answer-light-page .theme-choice-card{background:var(--book-surface, #fffdf8);border-color:var(--book-line, #d9d9ce);color:var(--book-ink, #26352f);box-shadow:none}

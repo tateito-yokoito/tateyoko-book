@@ -1,3 +1,44 @@
+.book-cover-preview {
+  /* Crop inside the dark corners, then restore the original display width. */
+  clip-path: inset(2%);
+  transform: scale(1.04167);
+}
+
+/* This picker is portaled to body, outside the light BOOK container. */
+.book-cover-suggestions {
+  background: rgb(36 59 49 / 30%);
+  backdrop-filter: blur(2px);
+  font-family: var(--book-ui-font, sans-serif);
+  color: var(--book-ink, #243b31);
+}
+.book-cover-suggestions__panel {
+  background: var(--book-page, #f8f7f2);
+  color: var(--book-ink, #243b31);
+  border-color: var(--book-line, #c9cfc5);
+}
+.book-cover-suggestions__card {
+  background: var(--book-edit-surface, #eef2eb);
+  border-color: var(--book-line, #c9cfc5);
+}
+.book-cover-suggestions__control {
+  background: var(--book-surface, #fffefa);
+  border-color: var(--book-line, #c9cfc5);
+}
+.book-cover-suggestions__control { color: var(--book-primary, #284c40); }
+.book-cover-suggestions :is(button.book-cover-suggestions__card, .book-cover-suggestions__control):enabled:hover {
+  border-color: var(--book-accent, #5c7a57);
+}
+.book-cover-suggestions__hint { color: var(--book-muted, #53665b); }
+.book-cover-suggestions__action {
+  background: var(--book-primary, #284c40);
+  color: var(--book-on-primary, #fff);
+}
+.book-cover-suggestions__message { color: var(--book-error, #a34b35); }
+.book-cover-suggestions :is(.book-cover-suggestions__card, .book-cover-suggestions__control):focus-visible {
+  outline: 2px solid var(--book-focus, #ad5a41);
+  outline-offset: -3px;
+}
+
 /* Shared BOOK customer palette. The family app and public Web book have their own styles. */
 body:has(:is(.app-container--book-light, .book-user-light)) {
   background: var(--book-page);
