@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
+import { guestTrialClaimRequested, guestTrialReturnUrl } from './lib/guestTrialClaim.js';
 import { checkoutErrorMessage } from './lib/checkoutErrorMessage.js';
 import SupportConsultationInline from './SupportConsultationInline.jsx';
 import OmakasePlan, { omakaseConsultationLabel, omakasePlanTitle } from './OmakasePlan.jsx';
@@ -346,9 +347,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
       style={{ fontFamily: 'var(--book-ui-font, "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif)' }}>
       <div className="mx-auto max-w-2xl">
         <button type="button" onClick={onSelectionBack || (() => {
-          const url = new URL(window.location.href);
-          window.location.assign(url.searchParams.get('guest_trial_claim') === '1'
-            ? '/?guest_trial=1' : '/');
+          window.location.assign(guestTrialClaimRequested() ? guestTrialReturnUrl() : '/');
         })} className="mb-6 flex min-h-11 items-center text-sm text-[#284c40]">← 戻る</button>
         {isPreview && <p role="status" className="rounded-lg border border-amber-600 bg-amber-50 p-3 text-sm font-bold text-amber-900">画面プレビュー：注文・決済・作品作成は行いません。対象：{previewSubjectName}さん</p>}
         <p className="text-xs tracking-[0.18em] text-[#65756b]">たて糸♾️よこ糸 BOOK</p>

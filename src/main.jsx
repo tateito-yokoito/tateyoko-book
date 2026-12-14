@@ -9,6 +9,7 @@ import BookLoading from "./BookLoading.jsx";
 import PurchaseSelectionEntry from './PurchaseSelectionEntry.jsx';
 import { commercePurchaseReviewRequested, readCommercePurchaseIntent, saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { purchaseHandoffToken, restorePurchaseHandoff, savePendingGuestHandoff } from './lib/commercePurchaseHandoff.js';
+import { guestTrialClaimRequested, guestTrialReturnUrl } from './lib/guestTrialClaim.js';
 import { canonicalPurchaseUrl } from './lib/canonicalPurchaseUrl.js';
 import GiftThreeQuestionsPage from "./gift-three-questions.jsx";
 import PublishedWebBook from "./PublishedWebBook.jsx";
@@ -122,7 +123,10 @@ function PurchaseHandoffGate({ token }) {
       if (handoff.hasGuestTrial) savePendingGuestHandoff(window.localStorage, token);
       const url = new URL(window.location.href);
       url.searchParams.delete('purchase_handoff');
-      if (!handoff.hasGuestTrial) url.searchParams.delete('guest_trial_claim');
+      if (!handoff.hasGuestTrial) {
+        url.searchParams.delete('guest_trial_claim');
+        url.searchParams.delete('trial_person');
+      }
       window.location.replace(url.toString());
     } catch (cause) {
       setError(cause?.message || '購入手続きを引き継げませんでした');
@@ -143,8 +147,11 @@ function PurchaseHandoffGate({ token }) {
     <p role="alert" className="mt-6 leading-7">{error}</p>
     <p className="mt-6 leading-7 text-white/75">前回の物語を開く場合は、通常のアプリ入口からLINEでログインしてください。</p>
     <a className="mt-6 block rounded-full border border-white/30 px-5 py-4 text-center" href="/?app=1">前回の物語を開く</a>
-    <a className="mt-3 block px-5 py-3 text-center text-white/75 underline underline-offset-4" href="/?app=1&entry=purchase">商品選択からやり直す</a>
-    <p className="mt-5 text-sm leading-7 text-white/70">無料3問の回答は保存期限内であれば再開URLから開けます。商品選択から手続きをやり直してください。</p>
+    <a className="mt-3 block px-5 py-3 text-center text-white/75 underline underline-offset-4"
+        href={guestTrialClaimRequested() ? guestTrialReturnUrl() : '/?app=1&entry=purchase'}>
+        {guestTrialClaimRequested() ? '無料3問の語りに戻る' : '商品選択からやり直す'}
+      </a>
+    <p className="mt-5 text-sm leading-7 text-white/70">無料3問の回答は保存期限内であれば、同じブラウザーや再開URLから開けます。</p>
   </main>;
   return <main className="flex min-h-screen items-center justify-center text-white">購入内容を確認しています…</main>;
 }
@@ -216,7 +223,10 @@ function RootScreen() {
       <p className="mt-7 leading-8 text-white/75">メールのURLが別のタブで開いた場合は、元の認証画面に戻り、メールに記載された数字を入力してください。無料3問の語りも元のタブに残っています。</p>
       <p className="mt-5 text-sm leading-7 text-white/60">元のタブがない場合は、無料3問の再開URLから開き直してください。</p>
       <a className="mt-8 block rounded-full border border-white/30 px-5 py-4 text-center" href="/?app=1">前回の物語を開く</a>
-      <a className="mt-3 block px-5 py-3 text-center text-white/75 underline underline-offset-4" href="/?app=1&entry=purchase">商品選択からやり直す</a>
+      <a className="mt-3 block px-5 py-3 text-center text-white/75 underline underline-offset-4"
+        href={guestTrialClaimRequested() ? guestTrialReturnUrl() : '/?app=1&entry=purchase'}>
+        {guestTrialClaimRequested() ? '無料3問の語りに戻る' : '商品選択からやり直す'}
+      </a>
     </main>;
   }
 
