@@ -185,12 +185,19 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     }).catch(()=>{});
     return ()=>{live=false;};
   },[api,confirmationProjectId]);
-  const startConfirmation=()=>run(async()=>{
-    const projectId=workspace.project_id;
-    const confirmation=await api.startConfirmation(projectId);
-    setWorkspace(current=>current?.project_id===projectId ? {...current,confirmation} : current);
-    setScene('book');
-  });
+  const canEndStoryFlow=Boolean(!reviewMode && producer && journey?.stage==='main'
+    && journey.main.some(q=>q.answered) && workspace.confirmation?.can_start && renderBook);
+  const startConfirmation=()=>{
+    if(!canEndStoryFlow || !window.confirm('順番に問いに答える流れをここで終え、収録内容の確認・追記に切り替えますか？ 未回答の質問には、あとから選んで答えられます。'))return;
+    return run(async()=>{
+      const projectId=workspace.project_id;
+      const actor=identity.current;
+      const confirmation=await api.startConfirmation(projectId);
+      if(identity.current!==actor)return;
+      setWorkspace(current=>current?.project_id===projectId ? {...current,confirmation} : current);
+      setScene('home');
+    });
+  };
   const productionDelivery=allowProduction && familyAppEntry && deliveryAllowed;
   const canOpenDelivery=Boolean(renderDelivery && (productionDelivery || (!allowProduction && workspace?.role==='subject')));
   const deliveryUserId=session?.user?.id, deliveryProjectId=workspace?.project_id;
@@ -417,6 +424,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     onBack:()=>{setScene(deliveryReturn);},
   });
   if(session && workspace && scene==='questions') return withSupporterContext(<BookContents initialTab={contentsTab} client={client} projectId={workspace.project_id} questions={workspace.questions} visibleAnswers={workspace.answers}
+          onFinishStoryFlow={canEndStoryFlow && !busy ? startConfirmation : undefined}
           canPrepare={producer} onRefresh={async()=>{const fresh=await api.workspace(workspace.project_id);setWorkspace(fresh);}}
           onAnswer={producer || needsRecordingConsent ? q=>{setStoryReturn('questions');setContentsTab('questions');selectRecording(q.id);}:null}
           onStory={producer ? a=>openContentsStory(a.id):null} onPhoto={producer?()=>setScene('photo'):undefined} onVideo={producer?openVideo:undefined}
@@ -489,7 +497,6 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     </section>}
     {home && <ApprovedHome {...approvedHomeData}
       productionConfirmation={reviewMode}
-      onStartConfirmation={!reviewMode && producer && workspace.confirmation?.can_start && renderBook ? startConfirmation : undefined}
       onReviewContents={()=>{setContentsTab('stories');setScene('questions');}}
       onAddFromQuestions={()=>{setContentsTab('questions');setScene('questions');}}
       invitationCards={workspace.role === 'supporter' && workspace.can_invite && <section className="ah-group">
