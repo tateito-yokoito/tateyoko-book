@@ -99,6 +99,8 @@ fs.copyFileSync('public/family-place-mobile-redirect.js',path.join(outDir,'famil
 // production overlay is not reused for the TEST deployment.
 await build({configFile:'vite.postcta-overlay.config.js',envDir:false,
  build:{outDir:path.join(outDir,'assets'),emptyOutDir:false}});
+// The overlay copies public files into assets. Only the configured root worker is served.
+fs.rmSync(path.join(outDir,'assets/pwa-sw.js'),{force:true});
 const files=filesUnder(outDir);
 assert.equal(files.some(p=>/AdminReview.*\.js$/.test(p)),recoveryReview);
 assert.ok(files.every(p=>!/(?:private|\.env|sourcemap|\.map$)/i.test(path.relative(outDir,p))));
