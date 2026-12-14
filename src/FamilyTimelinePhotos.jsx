@@ -1,4 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { openFamilyVideo } from './lib/familyVideoPlayback.js';
+import { useFamilyMedia, useVisibleFamilyMedia } from './lib/useFamilyMedia.js';
 import { Camera, ChevronLeft, ChevronRight, Image, Lock, Play } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
 import FamilyRecordSharing, { RecordScopeIcon, recordScopeLabels } from './FamilyRecordSharing.jsx';
@@ -9,73 +11,51 @@ import {
 
 const FamilyRecordPicker = React.lazy(() => import('./FamilyRecordPicker.jsx'));
 
-function useTimelineMediaUrl(client, id, file, enabled, record, loadRecord) {
-  const [url, setUrl] = useState('');
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    let objectUrl;
-    setUrl('');
-    setError(false);
-    const source = file ? Promise.resolve(file)
-      : record && loadRecord ? loadRecord(record) : downloadFamilyTimelinePhoto(client, id);
-    source.then(blob => {
-      if (!active) return;
-      objectUrl = URL.createObjectURL(blob);
-      setUrl(objectUrl);
-    }).catch(() => { if (active) setError(true); });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [client, id, file, enabled, record, loadRecord]);
-  return { url, error };
+function useTimelineMediaUrl(client, photo, file, enabled, loadRecord, streamVideo) {
+  const record = photo.record;
+  return useFamilyMedia({
+    id:photo.id,
+    revision:record?.adjustmentId || photo.storage_path,
+    file, enabled, loaderScope:loadRecord || client,
+    load:record && loadRecord ? () => loadRecord(record) : () => downloadFamilyTimelinePhoto(client, photo.id),
+    openStream:streamVideo && !file && (record
+      ? (photo.openRecordVideo ? () => photo.openRecordVideo(record) : null)
+      : () => openFamilyVideo(client, { kind:'timeline', id:photo.id })),
+  });
 }
 
 function PendingTimelineMedia({ client, photo, file = photo.file || null, loadRecord = photo.loadRecord }) {
   const isVideo = photo.asset_type === 'video';
   const [play, setPlay] = useState(false);
-  const { url, error } = useTimelineMediaUrl(client, photo.id, file, !isVideo || Boolean(file) || play,
-    photo.record, loadRecord);
+  const { url, error, retry, handlePlaybackError } = useTimelineMediaUrl(client, photo, file,
+    !isVideo || Boolean(file) || play, loadRecord, isVideo);
   if (isVideo && !file && !play) return <button className="fp-timeline-video-open" type="button" onClick={() => setPlay(true)}>動画を開く</button>;
-  if (!url) return <span className="fp-timeline-photo-placeholder">{error ? 'ファイルを開けません' : '読み込み中…'}</span>;
+  if (error) return <button type="button" className="fp-timeline-video-open" onClick={retry}>もう一度試す</button>;
+  if (!url) return <span className="fp-timeline-photo-placeholder">読み込み中…</span>;
   if (isVideo) return <div className="fp-timeline-video">
-    <video src={url} controls playsInline preload="metadata" aria-label={photo.caption || '出来事の動画'}/>
+    <video src={url} controls playsInline preload="metadata" onError={handlePlaybackError} aria-label={photo.caption || '出来事の動画'}/>
     {!file && <a href={url} download>動画をダウンロード</a>}
   </div>;
-  return <img src={url} alt={photo.caption || '出来事の写真'}/>;
+  return <img src={url} alt={photo.caption || '出来事の写真'} onError={handlePlaybackError}/>;
 }
 
 function TimelineThumbnail({ client, photo, showStatus = false }) {
   const tile = useRef(null);
-  const [visible, setVisible] = useState(false);
-  const [frameUnavailable, setFrameUnavailable] = useState(false);
+  const visible = useVisibleFamilyMedia(tile);
   const isVideo = photo.asset_type === 'video';
-  const { url, error } = useTimelineMediaUrl(client, photo.id, photo.file, visible, photo.record, photo.loadRecord);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      setVisible(true);
-      observer.disconnect();
-    }, { rootMargin:'96px' });
-    observer.observe(tile.current);
-    return () => observer.disconnect();
-  }, []);
+  const { url, error, handlePlaybackError } = useTimelineMediaUrl(client, photo, photo.file,
+    visible && (!isVideo || Boolean(photo.file)), photo.loadRecord, false);
 
   return <span ref={tile} className="fp-timeline-thumbnail">
     {isVideo ? <>
-      {url && !frameUnavailable && <video src={url + '#t=0.001'} muted playsInline preload="auto"
-        aria-hidden="true" onError={() => setFrameUnavailable(true)}/>}
+      {url && !error && <video src={url + '#t=0.001'} muted playsInline preload="metadata"
+        aria-hidden="true" onError={handlePlaybackError}/>}
       <span className="fp-timeline-thumbnail-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span>
-    </> : url && !frameUnavailable
-      ? <img src={url} alt="" onError={() => setFrameUnavailable(true)}/>
-      : showStatus && (error || frameUnavailable || visible)
-        ? <span className="fp-timeline-thumbnail-status" aria-hidden="true">
-          {error || frameUnavailable ? 'プレビューを表示できません' : '読み込み中…'}
-        </span> : <Image size={17} aria-hidden="true"/>}
+    </> : url && !error
+      ? <img src={url} alt="" onError={handlePlaybackError}/>
+      : showStatus && error
+        ? <span className="fp-timeline-thumbnail-status" aria-hidden="true">プレビューを表示できません</span>
+        : <Image size={17} aria-hidden="true"/>}
   </span>;
 }
 
@@ -125,18 +105,18 @@ export function FamilyTimelineGallery({ client, photos, onOpen }) {
 }
 
 function TimelineViewerMedia({ client, photo }) {
-  const [playbackError, setPlaybackError] = useState(false);
-  const { url, error } = useTimelineMediaUrl(client, photo.id, photo.file, true, photo.record, photo.loadRecord);
   const isVideo = photo.asset_type === 'video';
-  const canDownload = isVideo && url && !error && !playbackError && !photo.file;
+  const { url, error, retry, handlePlaybackError } = useTimelineMediaUrl(client, photo, photo.file,
+    true, photo.loadRecord, isVideo);
+  const canDownload = isVideo && url && !error && !photo.file;
   const description = photo.caption || (isVideo ? '出来事の動画' : '出来事の写真');
   return <>
     <div className="fp-timeline-viewer-media">
-      {error || playbackError ? <p role="alert">ファイルを開けませんでした。</p>
-        : !url ? <p role="status">読み込み中…</p>
+      {error ? <p role="alert">ファイルを開けませんでした。 <button type="button" onClick={retry}>もう一度試す</button></p>
+        : !url ? <p role="status">{isVideo ? '動画を準備しています…' : '写真を読み込んでいます…'}</p>
         : isVideo ? <video src={url} controls playsInline preload="metadata" aria-label={description}
-          onError={() => setPlaybackError(true)}/>
-        : <img src={url} alt={description} onError={() => setPlaybackError(true)}/>}
+          onError={handlePlaybackError}/>
+        : <img src={url} alt={description} onError={handlePlaybackError}/>}
     </div>
     {(photo.caption || canDownload) && <footer>
       {photo.caption && <p>{photo.caption}</p>}

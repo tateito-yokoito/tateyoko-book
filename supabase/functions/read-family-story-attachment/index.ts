@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, range",
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
 };
@@ -33,13 +33,23 @@ Deno.serve(async req => {
   const { data, error } = await caller.rpc(resolver, args).maybeSingle();
   if (error || !data) return fail(404);
   const objectPath = [data.bucket, ...data.path.split("/")].map(encodeURIComponent).join("/");
+  const range = req.headers.get("Range");
+  if (range && (!/^(bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12}))$/.test(range)
+    || (!personRecord && body.kind !== "timeline"))) return fail(400);
   const object = await fetch(`${url}/storage/v1/object/authenticated/${objectPath}`, {
-    headers: { apikey:storageKey, Authorization:`Bearer ${storageKey}` },
-  });
+    headers: { apikey:storageKey, Authorization:`Bearer ${storageKey}`, ...(range ? { Range:range } : {}) },
+    signal:req.signal,
+  }).catch(() => null);
+  if (!object) return fail(503);
   if (!object.ok || !object.body) {
     await object.body?.cancel();
-    return fail(404);
+    return fail(object.status >= 500 || object.status === 429 ? 503 : object.status === 416 ? 416 : 404);
   }
-  return new Response(object.body, { headers: { ...headers, "Content-Type": "application/octet-stream",
-    "X-Media-Type": object.headers.get("Content-Type") || "", "Access-Control-Expose-Headers": "X-Media-Type" } });
+  const rangeHeaders: Record<string, string> = {};
+  for (const name of ["Content-Range", "Content-Length", "Accept-Ranges"]) {
+    const value = object.headers.get(name);
+    if (value) rangeHeaders[name] = value;
+  }
+  return new Response(object.body, { status:object.status, headers: { ...headers, ...rangeHeaders, "Content-Type": "application/octet-stream",
+    "X-Media-Type": object.headers.get("Content-Type") || "", "Access-Control-Expose-Headers": "X-Media-Type, Content-Range, Content-Length, Accept-Ranges" } });
 });

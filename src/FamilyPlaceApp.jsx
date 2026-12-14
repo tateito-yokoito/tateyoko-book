@@ -238,6 +238,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [booksStatus, setBooksStatus] = useState('loading');
   const [loadedPersonScope, setLoadedPersonScope] = useState(null);
   const [failedPersonScope, setFailedPersonScope] = useState(null);
+  const booksLoadScope = useRef(null);
   const [personLoadAttempt, retryPersonLoad] = useState(0);
   const [checkoutProjectId, setCheckoutProjectId] = useState(null);
   const [consultationProjectId, setConsultationProjectId] = useState(null);
@@ -286,7 +287,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const facts = factData?.personId === selectedId ? factData.items : [];
   const linkedFactIds = useMemo(() => (factData?.personId === selectedId ? factData.items : [])
     .filter(fact => fact.person_id && fact.person_id !== selectedId).map(fact => fact.id),[factData,selectedId]);
-  const timelinePhotoScope = user && selectedId ? `${user.id}:${selectedId}` : null;
+  const timelinePhotoScope = user && selectedId ? JSON.stringify([user.id,familyId,selectedId]) : null;
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
   const [homeRecordDraft, setHomeRecordDraft] = useState(null);
@@ -298,7 +299,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     void loadPerson(selectedId);
   };
   useEffect(() => {
-    setRecordTimeline(null);
     if (!['timeline','memories'].includes(activeTab) || screen !== 'person' || !selectedId || !timelineSource) return;
     let active = true;
     const load = timelineSource.loadTimeline?.() || timelineSource.load().then(rows => rows.filter(record =>
@@ -517,11 +517,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const epoch = ++personLoadEpoch.current;
     const isCurrent = () => epoch === personLoadEpoch.current && currentPersonScope.current === scope;
     setLoadedPersonScope(previous => previous === scope ? previous : null);
-    setBooksStatus('loading');
-    setProjectsStatus('loading');
-    const [nextFacts, nextStories, bookResult, projectResult] = await Promise.all([
-      familyPlaceFacts(dataClient, personId, contextualRecords),
-      familyPlaceStories(dataClient, personId),
+    if (booksLoadScope.current !== scope) {
+      booksLoadScope.current = scope;
+      setPublishedBooks([]);
+      setDemoPublishedBook(null);
+      setVisibleBookProjects([]);
+      setBookStories([]);
+      setBooksStatus('loading');
+      setProjectsStatus('loading');
+    }
+    const booksAndProjects = Promise.all([
       publicDemo && !treePreview && personId === 'self'
         ? supabaseClient.functions.invoke('public-voice', {
           body: { publicId:SAMPLE_WEB_BOOK_ID },
@@ -540,9 +545,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       familyPlaceVisibleBookProjects(dataClient, personId)
         .then(data => ({ data })).catch(error => ({ error })),
     ]);
+    const [nextFacts, nextStories] = await Promise.all([
+      familyPlaceFacts(dataClient, personId, contextualRecords),
+      familyPlaceStories(dataClient, personId),
+    ]);
     if (!isCurrent()) return;
     setFacts({ personId, items: nextFacts });
     setStories(nextStories);
+    setLoadedPersonScope(scope);
+    const [bookResult, projectResult] = await booksAndProjects;
+    if (!isCurrent()) return;
     if (bookResult.error) { setPublishedBooks([]); setDemoPublishedBook(null); setBooksStatus('error'); }
     else { setPublishedBooks(bookResult.data); setDemoPublishedBook(bookResult.publication || null); setBooksStatus('ready'); }
     if (projectResult.error) { setVisibleBookProjects([]); setBookStories([]); setProjectsStatus('error'); }
@@ -2171,7 +2183,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             initialEditorId={id} onEditorDone={onEditorDone} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} eventEditingEnabled onTimelineChanged={reloadRecordEvents} store={demoRecordStore}/>
             : <FamilyAccountRecords key={id} client={dataClient} userId={user.id} familyId={familyId}
-              person={person} people={people} relations={relations} initialEditorId={id} onEditorDone={onEditorDone}
+              existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialEditorId={id} onEditorDone={onEditorDone}
               groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords}
               onTimelineChanged={reloadRecordEvents}/>}
         </React.Suspense> : null}
@@ -2184,7 +2196,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           onTimelineChanged={reloadRecordEvents} store={demoRecordStore}
           initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
-            person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
+            existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} onOpenEvent={contextualRecords ? openEvent : null}
             onTimelineChanged={reloadRecordEvents} contextual={contextualRecords}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
@@ -2204,7 +2216,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       timelineRecords={activeTab === 'timeline' ? currentRecordTimeline?.records
         : activeTab === 'memories' ? currentRecordTimeline?.records?.filter(record => record.factId) : undefined}
       timelineRecordsError={activeTab === 'timeline' && currentRecordTimeline?.error}
-      loadTimelineRecord={timelineSource?.loadMedia}
+      loadTimelineRecord={timelineSource?.loadMedia} openTimelineRecordVideo={timelineSource?.openVideo}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={demoRecordStore || timelineRecordStore}
       attachmentSharingGroups={attachmentSharingGroups}
       onUnlinkProfileRecord={(demoRecordStore || contextualRecords) ? unlinkProfileEventRecord : null}

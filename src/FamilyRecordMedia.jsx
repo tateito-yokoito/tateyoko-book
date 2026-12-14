@@ -1,49 +1,29 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Play } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Image, Play } from 'lucide-react';
+import { useFamilyMedia, useVisibleFamilyMedia } from './lib/useFamilyMedia.js';
 
-export default function FamilyRecordMedia({ record, full = false, loadMedia, onViewed }) {
+export default function FamilyRecordMedia({ record, full = false, loadMedia, openVideo, onViewed }) {
   const container = useRef(null);
-  const [objectUrl, setObjectUrl] = useState('');
-  const [failed, setFailed] = useState(false);
   const file = record.adjustedFile || record.file;
-  useEffect(() => {
-    let active = true;
-    let url;
-    let observer;
-    const show = blob => {
-      if (!active) return;
-      url = URL.createObjectURL(blob);
-      setObjectUrl(url);
-    };
-    setObjectUrl('');
-    setFailed(false);
-    if (file) show(file);
-    else if (loadMedia && !record.url) {
-      const load = () => loadMedia(record).then(show).catch(() => { if (active) setFailed(true); });
-      if (full || !window.IntersectionObserver) load();
-      else {
-        observer = new IntersectionObserver(([entry]) => {
-          if (!entry.isIntersecting) return;
-          observer.disconnect();
-          load();
-        }, { rootMargin:'120px' });
-        observer.observe(container.current.parentElement);
-      }
-    }
-    return () => {
-      active = false;
-      observer?.disconnect();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [file, record, loadMedia, full]);
-  const url = objectUrl || record.url;
-  return <span ref={container} style={{ display:'contents' }}>
-    {failed && <span>読み込めませんでした</span>}
-    {url && (record.kind === 'video' ? <>
-      <video src={full ? url : url + '#t=0.001'} controls={full} muted={!full} playsInline
-        onPlaying={onViewed ? () => onViewed(record) : undefined}
-        preload={full ? 'metadata' : 'auto'} aria-label={full ? record.title || '記録の動画' : undefined} aria-hidden={!full}/>
-      {!full && <span className="frs-play"><Play size={15} fill="currentColor" aria-hidden="true"/></span>}
-    </> : <img src={url} alt={full ? record.title || '記録の写真' : ''} loading="lazy" onLoad={onViewed ? () => onViewed(record) : undefined}/>)}
+  const video = record.kind === 'video';
+  const visible = useVisibleFamilyMedia(container, full);
+  const remoteVideoTile = video && !full && !file && !record.url;
+  const { url, error, retry, handlePlaybackError } = useFamilyMedia({
+    id:record.id, revision:record.adjustmentId, file, source:record.url,
+    enabled:visible && !remoteVideoTile, loaderScope:loadMedia,
+    load:loadMedia ? () => loadMedia(record) : null,
+    openStream:video && full && openVideo ? () => openVideo(record) : null,
+  });
+  const label = record.title || (video ? '記録の動画' : '記録の写真');
+  return <span ref={container} className="frs-media-content">
+    {error ? full ? <span role="status">ファイルを開けませんでした。 <button type="button" onClick={retry}>もう一度試す</button></span>
+      : <Image size={20} aria-hidden="true"/> :
+      url ? (video ? <video src={full ? url : url + '#t=0.001'} controls={full} muted={!full} playsInline
+        onPlaying={onViewed ? () => onViewed(record) : undefined} onError={handlePlaybackError}
+        preload="metadata" aria-label={full ? label : undefined} aria-hidden={!full}/>
+      : <img src={url} alt={full ? label : ''} onError={handlePlaybackError} onLoad={onViewed ? () => onViewed(record) : undefined}/>)
+      : full ? <span role="status">{video ? '動画を準備しています…' : '写真を読み込んでいます…'}</span>
+      : !video && <Image size={20} aria-hidden="true"/>}
+    {video && !full && <span className="frs-play"><Play size={18} fill="currentColor" aria-hidden="true"/></span>}
   </span>;
 }

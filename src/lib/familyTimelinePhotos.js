@@ -1,3 +1,4 @@
+import { readFamilyAttachment } from './familyAttachmentData.js';
 import { familyMediaSizeLimit, uploadFamilyMedia } from './familyStorage.js';
 
 const table = 'family_timeline_photos';
@@ -75,11 +76,8 @@ export async function saveFamilyTimelinePhoto(client, userId, person, event, pho
   return updated.data;
 }
 
-export async function downloadFamilyTimelinePhoto(client, id) {
-  const { data, error, response } = await client.functions.invoke('read-family-story-attachment',{body:{kind:'timeline',id}});
-  if (error) throw error;
-  const mime=response?.headers.get('X-Media-Type');
-  return mime ? data.slice(0,data.size,mime) : data;
+export function downloadFamilyTimelinePhoto(client, id) {
+  return readFamilyAttachment(client, 'timeline', id);
 }
 
 export async function editFamilyTimelinePhotoCaption(client, id, caption) {
@@ -102,7 +100,7 @@ export async function familyTimelinePhotoUsage(client, familyId) {
   return { count: Number(data[0]?.photo_count || 0), videos: Number(data[0]?.video_count || 0), bytes: Number(data[0]?.used_bytes || 0) };
 }
 
-export function addTimelineRecordMedia(events, records, loadRecord) {
+export function addTimelineRecordMedia(events, records, loadRecord, openRecordVideo) {
   if (!records.length) return events;
   const timeline = events.map(event => ({ ...event, galleryPhotos:[...event.photos] }));
   const eventKey = ({ year, month, day }, label) => JSON.stringify([label, +year || 0, +month || 0, +day || 0]);
@@ -121,7 +119,7 @@ export function addTimelineRecordMedia(events, records, loadRecord) {
     if (!event.photos.some(photo => photo.record_asset_id === record.id)) {
       event.galleryPhotos.push({
         id:'record-' + record.id, caption:record.memo, asset_type:record.kind,
-        record, loadRecord, file:record.adjustedFile || record.file,
+        record, loadRecord, openRecordVideo, file:record.adjustedFile || record.file,
       });
     }
   }

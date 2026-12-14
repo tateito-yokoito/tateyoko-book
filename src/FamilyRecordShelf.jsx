@@ -26,6 +26,7 @@ function dateLabel({ year, month, day }) {
 
 export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onOpenEvent, eventEditingEnabled = Boolean(onOpenEvent), onTimelineChanged, initialRecordId, initialEditorId, onEditorDone, initialUpload, samples = [], store = previewStore }) {
   const [stored, setStored] = useState(null);
+  const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -34,6 +35,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const [correctionFile, setCorrectionFile] = useState(null);
   const [openingCorrection, setOpeningCorrection] = useState(false);
   const [pageScope, setPageScope] = useState(null);
+  const [pageScopeError, setPageScopeError] = useState(false);
   const [eventScopeSettings, setEventScopeSettings] = useState(null);
   const [eventScopeError, setEventScopeError] = useState(false);
   const [pageDraft, setPageDraft] = useState(null);
@@ -51,9 +53,14 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
 
   useEffect(() => {
     let active = true;
-    Promise.all([store.load(),store.contextual ? store.settings() : null]).then(async ([rows,settings]) => {
+    setError('');
+    setPageScopeError(false);
+    if (store.contextual) store.settings().then(settings => {
+      if (active) setPageScope(settings);
+    }).catch(() => { if (active) setPageScopeError(true); });
+    store.load().then(async rows => {
       if (!active) return;
-      setStored(rows); setPageScope(settings);
+      setStored(rows);
       const targetId = initialEditorId || initialRecordId;
       if (!targetId) return;
       const target = rows.find(row => row.id === targetId && row.personIds.includes(person.id));
@@ -62,10 +69,10 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       const editable = store.forEdit ? await store.forEdit(target) : target;
       if (active) setDraft({mode:'edit', personIds:editable.personIds, record:editable, sharing:editable.sharing});
     }).catch(() => {
-      if (active) setError('記録を読み込めませんでした。画面を開き直して、もう一度お試しください。');
+      if (active) setError('記録を読み込めませんでした。');
     });
     return () => { active = false; };
-  }, [store, initialRecordId, initialEditorId, person.id]);
+  }, [store, initialRecordId, initialEditorId, person.id, reload]);
 
   const record = draft?.record;
   const hasTimelineDate = Boolean(record?.title?.trim() && Number.isInteger(Number(record.year))
@@ -302,7 +309,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     {reading ? <section className="frs-editor">
       {!initialEditorId && <button type="button" className="frs-back" onClick={() => setReading(null)}><ChevronLeft size={18} aria-hidden="true"/>記録へ戻る</button>}
       <h2>{reading.title || (reading.kind==='video' ? '記録の動画' : '記録の写真')}</h2>
-      <div className="frs-media frs-full"><RecordMedia record={reading} loadMedia={store.loadMedia} full onViewed={store.measureOpen}/></div>
+      <div className="frs-media frs-full"><RecordMedia record={reading} loadMedia={store.loadMedia} openVideo={store.openVideo} full onViewed={store.measureOpen}/></div>
       {reading.memo && <p>{reading.memo}</p>}
       {reading.canEdit !== false && <button type="button" className="frs-secondary" onClick={() => {
         setReading(null);
@@ -322,7 +329,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       {draft.mode === 'add' ? <ul className="frs-draft-media" aria-label="選んだ写真・動画">
         {draft.records.slice(0,6).map(record => <li key={record.id} className="frs-media"><RecordMedia record={record}/></li>)}
         {draft.records.length > 6 && <li className="frs-more-media">ほか{draft.records.length - 6}件</li>}
-      </ul> : <div className="frs-media frs-full"><RecordMedia key={draft.record.id} record={draft.record} loadMedia={store.loadMedia} full onViewed={draft.mode === 'edit' ? store.measureOpen : undefined}/></div>}
+      </ul> : <div className="frs-media frs-full"><RecordMedia key={draft.record.id} record={draft.record} loadMedia={store.loadMedia} openVideo={store.openVideo} full onViewed={draft.mode === 'edit' ? store.measureOpen : undefined}/></div>}
       {draft.record?.kind === 'photo' && (draft.record.file || store.loadOriginal) && <button className="frs-secondary" type="button"
         disabled={saving || openingCorrection} onClick={openCorrection}><Crop size={17} aria-hidden="true"/>トリミング・補正</button>}
       <RelatedPeoplePicker key={draft.record?.id || 'batch'} center={person} people={people}
@@ -432,10 +439,13 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           aria-label={`記録の基本共有範囲 · ${recordScopeLabels[pageScope.scope]}`}
           onClick={() => setPageDraft(pageDraft ? null : pageScope)}><RecordScopeIcon scope={pageScope.scope}/></button>}
         <label className="frs-primary frs-file"><ImagePlus size={19} aria-hidden="true"/>写真・動画を追加
-          <input type="file" accept={timelinePhotoAccept} multiple onChange={pick} disabled={!stored || saving}
+          <input type="file" accept={timelinePhotoAccept} multiple onChange={pick} disabled={!stored || saving || (store.contextual && !pageScope)}
             aria-label="写真・動画を追加"/>
         </label>
       </div>
+      {pageScopeError && !pageScope && <p className="frs-help" role="status">
+        記録の共有設定を確認できませんでした。<button type="button" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>
+      </p>}
       {pageDraft && <FamilyRecordSharing label="この人物ページの基本共有範囲"
         scopeLegend={null}
         value={pageDraft} onChange={setPageDraft} groups={pageScope.groups} canEdit={pageScope.canEdit}
@@ -443,6 +453,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       <p className="frs-help">年代やメモは、あとから追加できます。</p>
       {notice && <p className="frs-notice" role="status">{notice}</p>}
       {error && <p className="fp-error" role="alert">{error}</p>}
+      {!stored && (error ? <button type="button" className="frs-secondary" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>
+        : <p className="frs-help" role="status">記録を読み込んでいます…</p>)}
       {records.length > 0 ? <ul className="frs-grid">
         {records.map((record, index) => {
           const label = record.title || eventsById.get(record.eventId)?.label;

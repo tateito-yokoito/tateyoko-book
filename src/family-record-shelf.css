@@ -78,3 +78,5 @@
 
 .frs-metadata .frs-timeline-option{display:flex;align-items:center;gap:8px;min-height:44px}
 .frs-metadata .frs-timeline-option input{width:17px;min-height:0;height:17px;margin:0;accent-color:#315b45}
+
+.frs-media-content{display:grid;place-items:center;width:100%;height:100%;color:#456552}

@@ -1,0 +1,86 @@
+import { useEffect, useRef, useState } from 'react';
+
+function canRetry(error) {
+  const status = error?.context?.status ?? error?.status;
+  return error?.name === 'FunctionsFetchError' || error instanceof TypeError
+    || status === 408 || status === 429 || (status >= 500 && status < 600);
+}
+
+export function useFamilyMedia({ id, revision, file, source, load, openStream, enabled, loaderScope }) {
+  const [media, setMedia] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [preferFile, setPreferFile] = useState(false);
+  const actions = useRef(null);
+  actions.current = { load, openStream };
+  useEffect(() => {
+    if (!enabled || source) return;
+    const identity = { id, revision, file, loaderScope };
+    let active = true;
+    let release;
+    let timer;
+    let retried = false;
+    const show = (url, streaming = false) => {
+      if (active) setMedia({ ...identity, url, streaming });
+    };
+    const showFile = blob => {
+      if (!active) return;
+      if (!(blob instanceof Blob) || !blob.size) throw new Error('メディアを開けません');
+      const url = URL.createObjectURL(blob);
+      release = () => URL.revokeObjectURL(url);
+      show(url);
+    };
+    async function start() {
+      try {
+        if (file) return showFile(file);
+        const stream = !preferFile && actions.current.openStream?.();
+        if (stream) {
+          release = stream.release;
+          show(stream.url, true);
+        } else if (actions.current.load) await Promise.resolve(actions.current.load()).then(showFile);
+      } catch (error) {
+        if (!active) return;
+        if (!retried && canRetry(error)) {
+          retried = true;
+          timer = setTimeout(start, 300);
+        } else setMedia({ ...identity, error:true });
+      }
+    }
+    void start();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      release?.();
+    };
+  }, [id, revision, file, enabled, source, attempt, preferFile, loaderScope]);
+  const current = media && media.id === id && media.revision === revision && media.file === file
+    && media.loaderScope === loaderScope ? media : null;
+  function handlePlaybackError() {
+    if (current?.streaming) {
+      setMedia(null);
+      setPreferFile(true);
+    } else if (!current?.error) setMedia({ id, revision, file, loaderScope, error:true });
+  }
+  return {
+    url: source || current?.url || '',
+    error: Boolean(current?.error),
+    retry: () => { setMedia(null); setPreferFile(false); setAttempt(count => count + 1); },
+    handlePlaybackError,
+  };
+}
+
+export function useVisibleFamilyMedia(target, eager = false) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (eager || visible) return;
+    if (!globalThis.IntersectionObserver) { setVisible(true); return; }
+    if (!target.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setVisible(true);
+      observer.disconnect();
+    }, { rootMargin:'120px' });
+    observer.observe(target.current);
+    return () => observer.disconnect();
+  }, [eager, target, visible]);
+  return eager || visible;
+}
