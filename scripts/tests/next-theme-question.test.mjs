@@ -77,3 +77,47 @@ test('only an identified helper receives the helper badge', async () => {
   assert.equal(supportRoleLabel('helper'),'お手伝い中');
   assert.equal(supportRoleLabel(undefined),'');
 });
+
+test('all saved or skipped main questions make the BOOK ready for finishing', async () => {
+  const {familyJourney}=await import('../../src/home/familyHomeModel.js');
+  const workspace={
+    access:{paid:true,can_create:true,main_started_at:'2026-12-14'},
+    questions:[
+      {id:'answered',sequence_order:5,theme_code:'ty_theme_childhood',available:true,answered:true},
+      {id:'skipped',sequence_order:6,theme_code:'ty_theme_childhood',available:true,skipped:true},
+    ],
+  };
+  const finished=familyJourney(workspace);
+  assert.equal(finished.next,null);
+  assert.equal(finished.mainComplete,true);
+  const pending={id:'pending',sequence_order:7,theme_code:'ty_theme_childhood',available:true};
+  assert.equal(familyJourney({...workspace,questions:[...workspace.questions,pending]}).next.id,'pending');
+  assert.equal(familyJourney({...workspace,questions:[...workspace.questions,{...pending,available:false}]}).mainComplete,false);
+  assert.equal(familyJourney({...workspace,questions:[]}).mainComplete,false);
+});
+
+test('an archived question cannot stop the active BOOK stories from loading', async () => {
+  const {createFamilyStoryAccess}=await import('../../src/lib/familyStories.js');
+  const active={id:'saved',book_project_id:'book',user_question_id:'active'};
+  const archived={id:'older',book_project_id:'book',user_question_id:'archived'};
+  let results=[active,archived];
+  let mediaRequested;
+  const client={from:table=>{
+    const query={
+      select:()=>query,eq:()=>query,
+      in:(_key,ids)=>{mediaRequested=ids;return query;},
+      order:async()=>({data:table==='answers'?results:[]}),
+    };
+    return query;
+  }};
+  const api={workspace:async()=>({
+    project_id:'book',role:'subject',access:{paid:true,can_create:true},
+    questions:[{id:'active',sequence_order:5,available:true,answered:true}],
+  })};
+  const access=createFamilyStoryAccess(client,api,'book');
+  const loaded=await access.list();
+  assert.deepEqual(loaded.answers,[{...active,sequence_order:1}]);
+  assert.deepEqual(mediaRequested,['saved']);
+  results=[active,{...archived,book_project_id:'another-book'}];
+  await assert.rejects(access.list(),/保存先/);
+});

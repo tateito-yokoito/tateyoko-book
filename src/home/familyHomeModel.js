@@ -19,12 +19,16 @@ export function familyJourney(workspace) {
     stage = ['chapter_complete','theme_intro','completed'].includes(workspace.ritual_step) ? 'mainConsent' : 'starting';
   } else if (trial.length && trial.every(q => q.answered === true)) stage = 'purchase';
   const next = pool.find(q => q.available && !q.answered && !q.skipped) || (stage === 'main' ? null : pool.find(q => q.available && !q.skipped)) || null;
+  const basic = main.filter(q => versioned ? curriculumQuestion(q)?.kind === 'basic'
+    : !q.theme_extra_id && !['custom_story','theme_extra','opening_free'].includes(q.question_role));
+  const mainComplete = stage === 'main' && basic.some(q => q.answered === true)
+    && basic.every(q => q.answered === true || q.skipped === true);
   const themes = versioned ? BOOK_MAIN_THEMES : STORY_THEMES;
   const theme = themes.find(t => t.code === workspace.theme_navigation?.code || (!workspace.theme_navigation && t.code === next?.theme_code)) || themes[0];
   const sameTheme = stage === 'main' ? main.filter(q => q.theme_code === theme.code &&
     (!versioned || curriculumQuestion(q)?.kind === 'basic')) : pool;
   const isStarting = ['starting','startingConsent','mainConsent'].includes(stage);
-  return {stage, next, pool, main, starting, model: {
+  return {stage, next, pool, main, starting, mainComplete, model: {
     phase: 'beginning', storyCount: workspace.answers?.length || 0,
     theme: {label: isStarting ? BOOK_OPENING.label : theme.label, order: isStarting ? null : theme.order,
       total: sameTheme.length, answered: sameTheme.filter(q => q.answered).length},
