@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.108.2";
-import { encodeBase64 } from "jsr:@std/encoding@1.0.10/base64";
+import { addMediaSize, demoMediaBucket, mapPublicationMedia, publicationPaths, ReviewError } from "./media.js";
 import fixture from "./people.json" with { type: "json" };
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -20,7 +20,8 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const photoType = /^image\/(jpeg|png|webp)$/;
 const audioType = /^audio\/(mp4|mpeg|webm|ogg|wav|wave|aac|x-m4a|x-wav)$/;
 
-class ReviewError extends Error {}
+type SourceMedia = { bucket: string; path: string; size: number; mime: string; version: string };
+const publicationMedia = client.storage.from(demoMediaBucket);
 
 function validateSelection(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > 20 ||
@@ -49,14 +50,15 @@ async function enumerate(ownerId: string) {
 
 async function snapshot(ownerId: string, content: Awaited<ReturnType<typeof enumerate>>, skipEmptyStories = false) {
   let bytes = 0;
-  async function dataUrl(bucket: string, path: string, type: RegExp) {
-    const { data, error } = await client.storage.from(bucket).download(path);
+  const media: SourceMedia[] = [];
+  async function mediaReference(bucket: string, path: string, type: RegExp) {
+    const { data, error } = await client.storage.from(bucket).info(path);
     if (error || !data) throw new ReviewError("選んだファイルを取得できませんでした。");
-    const mime = data.type.split(";")[0];
-    if (!type.test(mime) || !data.size) throw new ReviewError("公開に対応していないファイル形式です。");
-    bytes += data.size;
-    if (bytes > 8_000_000) throw new ReviewError("公開するファイルの合計は8MBまでです。点数を減らすか、小さめの写真に差し替えてください。");
-    return `data:${mime};base64,${encodeBase64(await data.arrayBuffer())}`;
+    const mime = data.contentType?.split(";")[0] || "";
+    if (!type.test(mime)) throw new ReviewError("公開に対応していないファイル形式です。");
+    const size = data.size ?? 0;
+    bytes = addMediaSize(bytes, size);
+    return String(media.push({ bucket, path, size, mime, version: data.version }) - 1);
   }
 
   const records = [];
@@ -66,7 +68,7 @@ async function snapshot(ownerId: string, content: Awaited<ReturnType<typeof enum
       id: row.id, title: row.title, memo: row.caption, year: row.event_year, month: row.event_month,
       day: row.event_day, createdAt: row.created_at,
       personIds: row.family_record_people.map(person => ids[person.person_id]).sort(),
-      sourceUrl: await dataUrl("family-record-media", `${ownerId}/${row.id}/${variant}`, photoType),
+      sourceUrl: await mediaReference("family-record-media", `${ownerId}/${row.id}/${variant}`, photoType),
     });
   }
   const stories = [];
@@ -79,7 +81,7 @@ async function snapshot(ownerId: string, content: Awaited<ReturnType<typeof enum
     for (const clip of audio.data) {
       if (!["family-free-media", "audio"].includes(clip.storage_bucket) ||
           !clip.storage_path.startsWith(ownerId + "/")) throw new ReviewError("語りの音声を確認できませんでした。");
-      clips.push(await dataUrl(clip.storage_bucket, clip.storage_path, audioType));
+      clips.push(await mediaReference(clip.storage_bucket, clip.storage_path, audioType));
     }
     const body = row.body || row.transcript_readable || "";
     if (!body.trim() && !clips.length) {
@@ -91,7 +93,67 @@ async function snapshot(ownerId: string, content: Awaited<ReturnType<typeof enum
       question: row.question_text, body, updatedAt: row.updated_at, clips,
     });
   }
-  return { records, stories };
+  return { snapshot: { records, stories }, media };
+}
+
+type Publication = Awaited<ReturnType<typeof snapshot>>["snapshot"];
+
+async function signPublishedMedia(snapshot: Publication) {
+  const paths = publicationPaths(snapshot);
+  const signed = new Map<string, string>();
+  for (let i = 0; i < paths.length; i += 100) {
+    const { data, error } = await publicationMedia.createSignedUrls(paths.slice(i, i + 100), 86_400);
+    if (error) throw error;
+    for (const item of data) {
+      if (item.path && item.signedUrl) signed.set(item.path, item.signedUrl);
+    }
+  }
+  if (signed.size !== paths.length) throw new Error("Published media could not be signed");
+  return mapPublicationMedia(snapshot, (path: string) => signed.get(path) ?? path);
+}
+
+async function previewMedia({ snapshot, media }: Awaited<ReturnType<typeof snapshot>>) {
+  const urls = await Promise.all(media.map(async ({ bucket, path }) => {
+    const { data, error } = await client.storage.from(bucket).createSignedUrl(path, 600);
+    if (error) throw error;
+    return data.signedUrl;
+  }));
+  return mapPublicationMedia(snapshot, (index: string) => urls[Number(index)]);
+}
+
+async function removePublishedMedia(paths: string[]) {
+  for (let i = 0; i < paths.length; i += 100) {
+    try {
+      const { error } = await publicationMedia.remove(paths.slice(i, i + 100));
+      if (error) console.error("Tsumugi demo media cleanup failed", error.name);
+    } catch {
+      console.error("Tsumugi demo media cleanup failed");
+    }
+  }
+}
+
+async function copyPublication(selection: Awaited<ReturnType<typeof snapshot>>) {
+  const prefix = "published/" + crypto.randomUUID();
+  const paths = selection.media.map((_, index) => prefix + "/" + index);
+  for (let i = 0; i < paths.length; i += 4) {
+    const copied = await Promise.allSettled(selection.media.slice(i, i + 4).map(async (source, index) => {
+      const target = paths[i + index];
+      const { error } = await client.storage.from(source.bucket).copy(source.path, target, {
+        destinationBucket: demoMediaBucket,
+      });
+      if (error) throw error;
+      const result = await publicationMedia.info(target);
+      if (result.error || result.data.size !== source.size ||
+          result.data.contentType?.split(";")[0] !== source.mime) {
+        throw new Error("Published media does not match the reviewed file");
+      }
+    }));
+    if (copied.some(result => result.status === "rejected")) {
+      await removePublishedMedia(paths.slice(0, i + 4));
+      throw new ReviewError("公開するファイルを保存できませんでした。少し待ってから、もう一度お試しください。");
+    }
+  }
+  return mapPublicationMedia(selection.snapshot, (index: string) => paths[Number(index)]);
 }
 
 async function fingerprint(value: unknown) {
@@ -109,7 +171,7 @@ Deno.serve(async request => {
     if (data?.action === "read") {
       const published = await client.from(table).select("snapshot").eq("singleton", true).single();
       if (published.error) throw published.error;
-      return send(published.data.snapshot);
+      return send(await signPublishedMedia(published.data.snapshot));
     }
     const token = request.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
     if (!token) return send({ error: "ログインしてください。" }, 401);
@@ -153,16 +215,21 @@ Deno.serve(async request => {
       }
       selection = await snapshot(user.id, { records, stories });
       const digest = await fingerprint(selection);
-      if (data.action === "review") return send({ selection, digest });
+      if (data.action === "review") return send({ selection: await previewMedia(selection), digest });
       if (data.digest !== digest) {
         return send({ error: "確認後に内容が変更されました。もう一度、公開する内容を確認してください。" }, 409);
       }
     }
+    const nextSnapshot = await copyPublication(selection);
     const updated = await client.from(table).update({
-      snapshot: selection, revision: published.data.revision + 1, published_at: new Date().toISOString(),
+      snapshot: nextSnapshot, revision: published.data.revision + 1, published_at: new Date().toISOString(),
     }).eq("singleton", true).eq("revision", published.data.revision).select("revision").maybeSingle();
     if (updated.error) throw updated.error;
-    if (!updated.data) return send({ error: "公開デモが先に更新されました。もう一度お試しください。" }, 409);
+    if (!updated.data) {
+      await removePublishedMedia(publicationPaths(nextSnapshot));
+      return send({ error: "公開デモが先に更新されました。もう一度お試しください。" }, 409);
+    }
+    await removePublishedMedia(publicationPaths(published.data.snapshot));
     return send({ revision: updated.data.revision });
   } catch (error) {
     if (error instanceof ReviewError) return send({ error: error.message }, 400);
