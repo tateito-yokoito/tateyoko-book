@@ -1,3 +1,4 @@
+import BookCustomerConfirmation from "./BookCustomerConfirmation.jsx";
 import { useEffect, useState } from "react";
 
 const stages = ["入金待ち", "制作開始待ち", "制作中", "BOOK確認", "印刷・発送", "納品完了", "終了", "すべて"];
@@ -137,6 +138,7 @@ export default function ApplicationProgress({ client, initialId, openInterview, 
       <p>{detail.receiptNumber}　{detail.amount != null ? `税込 ${Number(detail.amount).toLocaleString("ja-JP")}円` : ""}</p>
       <p>対象者　{detail.subject}　決済日　{detail.paidAt ? formatDay.format(new Date(detail.paidAt)) : "—"}</p>
       {detail.stage === "制作中" && <ProductionProgress row={detail} detail/>}
+      {detail.bookId && detail.stage === "制作中" && <BookCustomerConfirmation key={detail.bookId} client={client} bookId={detail.bookId}/>}
       <div className="flex flex-wrap gap-2">
         {detail.interview && <button className={button} type="button" onClick={() => openInterview(detail.caseId)}>インタビュー制作を開く</button>}
         {detail.isApplication && openIndividual && <button className={button} type="button" onClick={() => openIndividual(detail.caseId)}>申込み・決済の操作を開く</button>}
