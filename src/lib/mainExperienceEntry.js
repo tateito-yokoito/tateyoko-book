@@ -1,6 +1,9 @@
 import { isOpeningFreeQuestion } from './bookChapter.js';
+import { curriculumQuestion } from './bookCurriculum.js';
 
 export function requiresMainExperienceStart(question) {
+  const versioned = curriculumQuestion(question);
+  if (versioned) return versioned.phase !== 'opening';
   // The optional opening question is appended to the stored sequence even
   // though it belongs to the starting conversation.
   return Boolean(question) && question.onboarding_group !== "trial_experience" && !isOpeningFreeQuestion(question) &&

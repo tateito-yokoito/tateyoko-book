@@ -1,3 +1,4 @@
+import { BOOK_CURRICULUM_VERSION, BOOK_FREE_QUESTIONS, curriculumThemeForQuestion } from './lib/bookCurriculum.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PhotoCorrectionFlow, QuestionAnswerSurface, Scene1_MyPage, Scene_Recording, ensureUserFoundation, ensureUserQuestions, supabaseClient } from './App.jsx';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
@@ -34,12 +35,20 @@ const trialPersonId = new URLSearchParams(window.location.search).get('person') 
 const contextualSharing = import.meta.env.VITE_FAMILY_SHARING_ENABLED === 'true'
   || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && new URLSearchParams(window.location.search).get('family_record_sharing') === '1');
-const questions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) => ({
-  ...question, question_id: question.id, onboarding_group: 'trial_experience',
-  content: question.content, prompt_hint: question.hint,
-  chapter_label: '幼い頃', theme_label: '幼い頃', theme_order: 1,
+const trialQuestions = source => source.map((question, index) => ({
+  ...question, content: question.content || question.question,
+  chapter_label: curriculumThemeForQuestion(question)?.label || '幼い頃',
+  question_id: question.id, onboarding_group: 'trial_experience',
+  prompt_hint: Array.isArray(question.hint) ? question.hint.join('\n') : question.hint,
+  theme_label: curriculumThemeForQuestion(question)?.label || '幼い頃', theme_order: 1,
   sequence_order: index + 1, chapterPosition: index + 1,
 }));
+
+const legacyQuestions = trialQuestions(CHILDHOOD_TRIAL_QUESTIONS);
+const currentQuestions = trialQuestions(BOOK_FREE_QUESTIONS);
+const questionsFor = version => version === BOOK_CURRICULUM_VERSION ? currentQuestions : legacyQuestions;
+const useCurrentFreeTrial = import.meta.env.VITE_BOOK_CURRICULUM_ENABLED === 'true' &&
+  !giftToken && !trialPersonId && !new URLSearchParams(window.location.search).has('save');
 
 function GuestTrialPolishControls({ session, question, text, onUse, onSave, disabled,
   reviewMode = false, boxBody = false, onBlockedChange, children }) {
@@ -162,6 +171,8 @@ function GuestTrialExperience() {
     if (confirmDiscard) discardDialogRef.current?.showModal();
   }, [confirmDiscard]);
 
+  const [questionVersion, setQuestionVersion] = useState(null);
+  const questions = questionsFor(questionVersion || session?.questionVersion);
   const trialToken = session?.token;
   const currentQuestionId = questions[index].id;
   useEffect(() => {
@@ -211,6 +222,8 @@ function GuestTrialExperience() {
 
   const refresh = useCallback(async currentSession => {
     const state = await guestTrialRequest(TRIAL_API, 'status', { sessionToken: currentSession.token });
+    setQuestionVersion(state.questionVersion);
+    const questions = questionsFor(state.questionVersion);
     const rows = state.answers || [];
     setAnswers(rows);
     if (state.status === 'checkout_pending') {
@@ -257,7 +270,7 @@ function GuestTrialExperience() {
         if (resumeToken) {
           const state = await guestTrialRequest(TRIAL_API, 'status', { sessionToken: resumeToken });
           saved = storeGuestTrialSession(localStorage, nextKey, {
-            sessionToken: resumeToken, expiresAt: state.expiresAt,
+            sessionToken: resumeToken, expiresAt: state.expiresAt, questionVersion:state.questionVersion,
           });
         } else saved = readGuestTrialSession(localStorage, nextKey);
       }
@@ -297,7 +310,7 @@ function GuestTrialExperience() {
       let current = session;
       if (!current) {
         ensureGuestTrialStorage(localStorage);
-        const issued = await guestTrialRequest(TRIAL_API, 'start', { giftToken });
+        const issued = await guestTrialRequest(TRIAL_API, 'start', { giftToken, ...(useCurrentFreeTrial ? {questionVersion:BOOK_CURRICULUM_VERSION} : {}) });
         current = storeGuestTrialSession(localStorage, key, issued);
         setSession(current);
       }
@@ -625,7 +638,7 @@ function GuestTrialExperience() {
         {error && <p role="alert" className="mt-6 text-[#a6472d]">{error}</p>}
       </main>}
       {screen === 'theme_intro' && <main className="answer-light-page flex min-h-[100dvh] px-6 py-10">
-        <ChildhoodTrialIntro onStart={() => setScreen('choice')} />
+        <ChildhoodTrialIntro acrossThemes={questionVersion === BOOK_CURRICULUM_VERSION} onStart={() => setScreen('choice')} />
       </main>}
       {screen === 'choice' && <Scene1_MyPage
         question={questions[index]} userName="あなた"
@@ -643,7 +656,7 @@ function GuestTrialExperience() {
         onEndToday={openExit}
       />}
       {screen === 'write' && <QuestionAnswerSurface question={questions[index]} userName="あなた"
-        sectionLabel="幼い頃" compactHint reviewingAnswer brightAnswer
+        sectionLabel={questions[index].chapter_label} compactHint reviewingAnswer brightAnswer
         storyProgress={{currentIndex:index,total:3}} onBack={()=>setScreen('choice')}>
         <div className="inline-story-editor book-answer-writing">
           <GuestTrialPolishControls key={questions[index].id} session={session} question={questions[index]}
@@ -663,7 +676,7 @@ function GuestTrialExperience() {
         {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
       </div>}
       {screen === 'saving' && <QuestionAnswerSurface question={questions[index]} userName="あなた"
-        sectionLabel="幼い頃" brightAnswer storyProgress={{currentIndex:index,total:3}}>
+        sectionLabel={questions[index].chapter_label} brightAnswer storyProgress={{currentIndex:index,total:3}}>
         <p role="status">文字起こし中…</p>
       </QuestionAnswerSurface>}
       {screen === 'save_error' && <main className="answer-flow-column py-20 text-center">
@@ -678,7 +691,7 @@ function GuestTrialExperience() {
           className="mt-4 w-full rounded-full border border-white/35 px-6 py-4 disabled:opacity-40">入力した文章で進む</button>
         <button type="button" onClick={() => setScreen('record')} className="mt-6 block w-full text-white/60 underline">録音し直す</button>
       </main>}
-      {screen === 'review' && <Scene1_MyPage question={questions[index]} userName="あなた" sectionLabel="幼い頃"
+      {screen === 'review' && <Scene1_MyPage question={questions[index]} userName="あなた" sectionLabel={questions[index].chapter_label}
         storyProgress={{currentIndex:index,total:3}} lightMode expandSavedBody
         onBack={()=>editing ? setEditing(false) : setScreen('choice')}
         savedAnswer={{answer:{transcript_edited:transcript},photos,audio:pendingAudioUrl ? [{url:pendingAudioUrl}] : []}}

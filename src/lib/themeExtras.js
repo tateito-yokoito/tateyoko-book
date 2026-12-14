@@ -1,3 +1,4 @@
+import { curriculumExtraOptions } from "./bookCurriculum.js";
 import { STORY_THEMES } from './storyThemes.js';
 import { publishedCopyFor } from './questionCopy.js';
 
@@ -53,6 +54,8 @@ export const THEME_EXTRA_QUESTIONS = {
 };
 
 export function themeExtraOptions(themeCode, questions = []) {
+  const versioned = curriculumExtraOptions(themeCode, questions);
+  if (versioned) return versioned;
   const used = new Set(questions.filter(question => question?.meta_json?.theme_extra_id || question?.theme_extra_id)
     .map(question => question.meta_json?.theme_extra_id || question.theme_extra_id));
   const theme = STORY_THEMES.find(item => item.code === themeCode);

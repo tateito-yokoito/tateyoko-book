@@ -1,3 +1,4 @@
+import { curriculumTheme } from "./bookCurriculum.js";
 import { STORY_THEMES } from './storyThemes.js';
 
 export function getThemeResumeContext(questionSet, currentIndex = 0) {
@@ -28,7 +29,7 @@ export function getThemeResumeContext(questionSet, currentIndex = 0) {
   const questionNumber = questionsInTheme.findIndex(
     ({ questionIndex }) => questionIndex === resumeQuestion.questionIndex
   ) + 1;
-  const theme = STORY_THEMES.find(item => item.order === themeOrder) || {
+  const theme = curriculumTheme(resumeQuestion.question.theme_code) || STORY_THEMES.find(item => item.order === themeOrder) || {
     label:
       resumeQuestion.question?.theme_label ||
       resumeQuestion.question?.chapter_label ||

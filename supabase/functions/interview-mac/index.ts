@@ -44,7 +44,7 @@ async function targets(db: Client, mode: string, orderId?: string, page = 0) {
   const orders = await Promise.all(rows.slice(0, pageSize).map(async order => {
     if (mode === "test" && !await isSynthetic(db, order)) return null;
     const [projectResult, contractResult, finishedResult, refundResult] = await Promise.all([
-      db.from("book_projects").select("id,title,subject_person_id").eq("id", order.book_project_id)
+      db.from("book_projects").select("id,title,subject_person_id,base_question_set_id").eq("id", order.book_project_id)
         .eq("status", "active").eq("access_status", "paid").maybeSingle(),
       db.from("experience_contracts").select("book_project_id,subject_person_id").eq("order_id", order.id)
         .not("payment_confirmed_at", "is", null).is("refund_confirmed_at", null).maybeSingle(),
@@ -60,7 +60,10 @@ async function targets(db: Client, mode: string, orderId?: string, page = 0) {
     const person = unwrap(await db.from("persons").select("display_name")
       .eq("id", project.subject_person_id).maybeSingle());
     if (!person?.display_name || !project.title) return null;
-    return { orderId: order.id, bookId: project.id, subject: person.display_name, bookTitle: project.title };
+    const curriculum = project.base_question_set_id ? unwrap(await db.from("question_sets").select("code")
+      .eq("id", project.base_question_set_id).maybeSingle()) : null;
+    return { orderId: order.id, bookId: project.id, subject: person.display_name, bookTitle: project.title,
+      curriculumVersion: curriculum?.code || null };
   }));
   return { cases: orders.filter(row => row !== null), more: rows.length > pageSize };
 }

@@ -24,7 +24,7 @@ export default function ThemeMorePicker({ theme, options = [], selectedIds = [],
           <div className="tm-options">{items.map(option => <label className={`tm-option ${selectedIds.includes(option.id) ? 'is-selected' : ''}`} key={option.id}>
             <input type="checkbox" checked={selectedIds.includes(option.id)} onChange={() => toggle(option.id)}/>
             <span className="tm-check" aria-hidden="true">{selectedIds.includes(option.id) && <Check size={15}/>}</span>
-            <span><span className="tm-option-text">{option.text}</span>{option.description && <span className="tm-description">{option.description}</span>}</span>
+            <span><span className="tm-option-text">{option.title || option.text}</span>{option.description && <span className="tm-description">{option.description}</span>}</span>
           </label>)}</div></fieldset>;
       })}
     </div>

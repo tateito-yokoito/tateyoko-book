@@ -29,7 +29,7 @@ export function AnswerTextLayout({ question, theme, progress, onBack, children, 
         <div className="answer-text-layout__prompt">
           <QuestionFlowTopBar onBack={onBack} position={question?.chapterPosition} theme={theme || question?.theme_label || question?.chapter_label || ''} progress={progress} />
           <h2 className="answer-text-question mt-3.5 mb-4 text-center text-[1.3rem] leading-[1.7]"><QuestionCopy text={question?.content || question?.question_text_snapshot} /></h2>
-          {guidance.length > 0 && <div className="answer-text-guidance" aria-label="話すヒント">
+          {guidance.length > 0 && <div className="answer-text-guidance" aria-label="語りのヒント">
             {guidance.map(line => <QuestionGuidanceLine key={line} text={line} />)}
           </div>}
         </div>

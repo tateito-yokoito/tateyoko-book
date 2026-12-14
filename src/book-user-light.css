@@ -114,6 +114,9 @@ body:has(:is(.app-container--book-light, .book-user-light)) {
   text-align: center;
   font-family: var(--book-ui-font);
 }
+:is(.app-container--book-light, .book-user-light) .reading-question .recording-question-hint-label.is-curriculum-hint {
+  color: var(--book-muted);
+}
 :is(.app-container--book-light, .book-user-light) .question-flow-content--entry .reading-question .recording-question-hint p:not(.recording-question-hint-label) {
   margin: 0;
   line-height: 1.7;

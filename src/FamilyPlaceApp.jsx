@@ -14,7 +14,7 @@ import FamilyStorySharing from './FamilyStorySharing.jsx';
 import FamilyRecordSharing from './FamilyRecordSharing.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
-import FamilyEventFields from './FamilyEventFields.jsx';
+import { FamilyRecordEditor, FamilyRecordMetadata } from './FamilyRecordEditor.jsx';
 import { BirthDateFields } from './PersonDateFields.jsx';
 import { familyHomeGrowth } from './lib/familyHomeGrowth.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -28,7 +28,7 @@ import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
 import FamilyHome, { FamilyHomeNav, familyHomeDisplayGroups } from './FamilyHome.jsx';
 import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
-import { TimelineAttachmentPicker } from './FamilyTimelinePhotos.jsx';
+import { TimelineAttachmentPicker, defaultAttachmentSharing, hasIncompleteAttachmentSharing } from './FamilyTimelinePhotos.jsx';
 import { familyStorageFullMessage, familyStorageQuota, formatFamilyStorage } from './lib/familyStorage.js';
 import { familyBookProjectShelfHref, familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook, loadBookProductionProject, loadSupportedBookProductionProject } from './lib/bookProductionEntry.js';
 import FamilyBookReprint from './FamilyBookReprint.jsx';
@@ -69,6 +69,10 @@ import { createFamilyRecordShelfStore } from './lib/familyRecordShelfData.js';
 import { publicFamilyDemo, publicDemoUser } from './lib/familyPlacePublicDemo.js';
 import { publicFamilyDemoHomeGroups } from './lib/familyTreeDemoData.js';
 
+const toAttachmentRecord = (attachment, personIds) => ({
+  id:attachment.id,file:attachment.file,kind:attachment.asset_type,memo:attachment.caption,
+  createdAt:new Date().toISOString(),personIds,saveSharing:{...defaultAttachmentSharing,...attachment.sharing},
+});
 const personTrialQuestions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) =>
   ({ id: question.id, slot: index + 1, text: question.content }));
 const BookPurchaseJourney = React.lazy(() => import('./BookPurchaseJourneyPreview.jsx'));
@@ -174,6 +178,19 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     && (!contextualRecords || timelineRecordPersonId)
     ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords) : null,
   [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId]);
+  const [attachmentRecordSettings, setAttachmentRecordSettings] = useState(null);
+  useEffect(() => {
+    if (!contextualRecords || !timelineRecordStore) return;
+    let active = true;
+    timelineRecordStore.settings().then(settings => {
+      if (active) setAttachmentRecordSettings({store:timelineRecordStore,groups:settings.groups});
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [contextualRecords,timelineRecordStore]);
+  const attachmentSharingGroups = publicDemo
+    ? homeGroups.map(group=>({...group,can_select:true}))
+    : contextualRecords ? attachmentRecordSettings?.store === timelineRecordStore
+      ? attachmentRecordSettings.groups : [] : null;
   const timelineSource = useMemo(() => {
     if (renderRecords) return { load:loadPreviewRecords };
     if (demoRecordStore) return demoRecordStore;
@@ -277,6 +294,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [recordTimeline, setRecordTimeline] = useState(null);
   const [recordTimelineVersion, setRecordTimelineVersion] = useState(0);
   const refreshRecordTimeline = () => setRecordTimelineVersion(version => version + 1);
+  const reloadRecordEvents = () => {
+    refreshRecordTimeline();
+    void loadPerson(selectedId);
+  };
   useEffect(() => {
     setRecordTimeline(null);
     if (!['timeline','memories'].includes(activeTab) || screen !== 'person' || !selectedId || !timelineSource) return;
@@ -320,6 +341,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       relationSectionRef.current?.scrollIntoView({ block:'start' });
     if (screen === 'profile' && profileSection === 'facts') factForm.current?.scrollIntoView({ block:'start' });
   }, [screen,profileSection]);
+  const openFactEditorKey = !factDraft?.openedInEditor && (factDraft?.id || factDraft?.draft_id);
+  useEffect(() => {
+    if (screen === 'person' && activeTab === 'timeline' && openFactEditorKey)
+      factForm.current?.scrollIntoView({block:'start'});
+  }, [screen,activeTab,openFactEditorKey]);
+
 
   useEffect(() => {
     if (!editingProfile) return;
@@ -1246,7 +1273,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   };
   const canDiscardFactAttachments = () => !factDraft?.attachments?.length
     || window.confirm('保存していない添付があります。閉じますか？');
-  const openFact = async item => {
+  const openFact = async (item, inEditor = false) => {
     if (busy || !canDiscardFactAttachments()) return;
     setFactError('');
     setFactSharingOpen(false);
@@ -1266,12 +1293,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const sourceId = item?.person_id || person.id;
     setFactDraft({ ...(item || {...emptyFactDraft(), ...(contextualRecords && {fact_type:'other'})}), attachments:[], audience,
       show_in_timeline:item?.show_in_timeline !== false, yearWasMissing:Boolean(item && item.show_in_timeline !== false && !item.event_year),
-      person_id:sourceId, relatedPeople:[sourceId, ...(item?.related_person_ids || [])] });
-    if (activeTab === 'memories') setActiveTab('timeline');
+      person_id:sourceId, openedInEditor:inEditor, relatedPeople:[sourceId, ...(item?.related_person_ids || [])] });
+    if (!inEditor && activeTab === 'memories') setActiveTab('timeline');
+    return true;
   };
   const saveFact = async event => {
     event.preventDefault();
-    if (factSaveLock.current || busy) return;
+    if (factSaveLock.current || busy || hasIncompleteAttachmentSharing(factDraft.attachments)) return;
     if (!factDraft.label?.trim() || ((!factDraft.id || factDraft.show_in_timeline && !factDraft.yearWasMissing) && !Number(factDraft.event_year))) {
       setFactError('年表に表示する出来事には、出来事名と年を入力してください。');
       return;
@@ -1293,17 +1321,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       } else factId = await saveFamilyPlaceFact(dataClient, user.id, person, factDraft);
       measureUsage('timeline_saved', 'timeline', factId);
       setFactDraft(current => ({ ...current, id:factId, collaborative:Boolean(current.audience) }));
-      let defaultPhotoSharing;
       for (const attachment of factDraft.attachments) {
-        if (factDraft.audience && attachment.file) {
+        if ((contextualRecords || demoRecordStore) && attachment.file) {
           const eventPerson = factDraft.person_id;
-          const store = createFamilyRecordShelfStore(dataClient,user.id,familyId,eventPerson,true);
-          defaultPhotoSharing ||= await store.settings();
-          await store.save([{
-            id:attachment.id,file:attachment.file,kind:attachment.asset_type,memo:attachment.caption,
-            personIds:[...new Set([eventPerson,...factDraft.relatedPeople])],
-            saveSharing:{scope:defaultPhotoSharing.scope,groupIds:defaultPhotoSharing.groupIds,individual:false},
-          }],{mode:'existing',id:factId});
+          const store = demoRecordStore || createFamilyRecordShelfStore(dataClient,user.id,familyId,eventPerson,true);
+          await store.save([toAttachmentRecord(attachment,[...new Set([eventPerson,...factDraft.relatedPeople])])],
+            {mode:'existing',id:factId});
           refreshRecordTimeline();
         } else {
           const photo = await saveFamilyTimelinePhoto(dataClient, user.id, {...person,id:factDraft.person_id}, { id:factId }, attachment);
@@ -1343,9 +1366,20 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     photos: change(previous?.scope === timelinePhotoScope ? previous.photos : []),
   }));
   const addTimelinePhoto = async (event, draft) => {
+    const store = demoRecordStore || (contextualRecords ? timelineRecordStore : null);
+    if (event.profileEvent && store) {
+      if (draft.record) await store.linkProfileEvent(event.profileEvent,draft.record.id);
+      else await store.save([toAttachmentRecord(draft,[person.id])],{mode:'profile',id:event.profileEvent});
+      refreshRecordTimeline();
+      return;
+    }
     const sourceId = facts.find(fact=>fact.id===event.id)?.person_id || person.id;
     const photo = await saveFamilyTimelinePhoto(dataClient, user.id, {...person,id:sourceId}, event, draft);
     updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
+  };
+  const unlinkProfileEventRecord = async (event, recordId) => {
+    await (demoRecordStore || timelineRecordStore).unlinkProfileEvent(event.profileEvent,recordId);
+    refreshRecordTimeline();
   };
   const editTimelineCaption = async (photo, caption) => {
     if (photo.record_asset_id) {
@@ -2158,21 +2192,28 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onAddRingPhoto={addRingPhoto} onAddRingRecordPhotos={contextualRecords ? addRingRecordPhotos : null}
       onAddRingVoice={publicDemo ? null : addRingVoice}
       onPolishRingStory={publicDemo ? null : polishRingStory}
-      onOpenTimelineRecord={recordsEnabled ? id => {
-        if (!canDiscardFactAttachments()) return;
-        setFactDraft(null); setTimelineSourceRecord(id); setActiveTab('memories');
-      } : null}
+      renderTimelineRecordEditor={(demoRecordStore || accountRecords) ? (id, onEditorDone) =>
+        <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
+          {demoRecordStore ? <FamilyRecordShelf key={id} person={person} people={people} relations={relations}
+            initialEditorId={id} onEditorDone={onEditorDone} groups={familyHomeDisplayGroups(homeGroups)}
+            timelineEvents={recordPickerEvents} eventEditingEnabled onTimelineChanged={reloadRecordEvents} store={demoRecordStore}/>
+            : <FamilyAccountRecords key={id} client={dataClient} userId={user.id} familyId={familyId}
+              person={person} people={people} relations={relations} initialEditorId={id} onEditorDone={onEditorDone}
+              groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords}
+              onTimelineChanged={reloadRecordEvents}/>}
+        </React.Suspense> : null}
       recordsContent={activeTab === 'memories' && (openEvent => renderRecords?.({
         person, people, relations, initialRecordId:timelineSourceRecord, timelineEvents:recordPickerEvents, onTimelineChanged:refreshRecordTimeline,
         groups:familyHomeDisplayGroups(homeGroups),
       }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
         {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord}
-          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} onTimelineChanged={refreshRecordTimeline} store={demoRecordStore}
+          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} onOpenEvent={openEvent}
+          onTimelineChanged={reloadRecordEvents} store={demoRecordStore}
           initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} onOpenEvent={contextualRecords ? openEvent : null}
-            onTimelineChanged={() => { refreshRecordTimeline(); void loadPerson(person.id); }} contextual={contextualRecords}
+            onTimelineChanged={reloadRecordEvents} contextual={contextualRecords}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
@@ -2191,7 +2232,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         : activeTab === 'memories' ? currentRecordTimeline?.records?.filter(record => record.factId) : undefined}
       timelineRecordsError={activeTab === 'timeline' && currentRecordTimeline?.error}
       loadTimelineRecord={timelineSource?.loadMedia}
-      timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={timelineRecordStore}
+      timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={demoRecordStore || timelineRecordStore}
+      attachmentSharingGroups={attachmentSharingGroups}
+      onUnlinkProfileRecord={(demoRecordStore || contextualRecords) ? unlinkProfileEventRecord : null}
       timelineAreaSharing={contextualRecords && <FamilyPersonAreaSharing key={person.id}
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
@@ -2211,41 +2254,62 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       timelinePeople={people}
       onAddFact={canManageFamily || contextualRecords ? () => openFact() : null}
       canEditFact={id=>facts.some(fact=>fact.id===id && (fact.collaborative ? fact.created_by===user.id : canManageFamily))}
-      onEditFact={id => openFact(facts.find(f=>f.id===id))}
-      factEditor={factDraft && <form className="fp-form fp-card fp-event-form" onSubmit={saveFact} ref={factForm}>
-        <fieldset className="fp-form fp-event-fields" disabled={busy}>
-        <legend>{factDraft.id ? '出来事を編集' : '出来事を登録'}</legend>
-        <label>種類<select value={factDraft.fact_type}
-          onChange={event => setFactDraft({...factDraft,fact_type:event.target.value})}>
-          <option value="education">学歴</option><option value="employment">職歴</option>
-          <option value="marriage">結婚</option><option value="residence">居住</option>{!publicDemo && <option value="other">その他</option>}
-          <option value="birth">誕生</option><option value="death">逝去</option>
-        </select></label>
-        <FamilyEventFields key={factDraft.id || factDraft.draft_id} value={factDraft}
-          requireYear={!factDraft.id || factDraft.show_in_timeline && !factDraft.yearWasMissing}
-          onChange={values => setFactDraft(current => ({...current,...values}))}
-          onShow={factDraft.audience ? show_in_timeline => setFactDraft(current => ({...current,show_in_timeline})) : null}/>
-        {factDraft.audience && <RelatedPeoplePicker
-          center={people.find(item=>item.id===factDraft.person_id) || person} people={people} relations={relations}
-          groups={familyHomeDisplayGroups(homeGroups)} selected={factDraft.relatedPeople} requiredId={factDraft.person_id}
-          compact onChange={relatedPeople=>setFactDraft(current=>({...current,relatedPeople}))}/>}
-        {factDraft.audience && <button className="fp-event-photo-action" type="button"
-          onClick={()=>setFactSharingOpen(value=>!value)}>出来事の共有範囲</button>}
-        {factDraft.audience && factSharingOpen && <FamilyRecordSharing label="出来事の共有範囲"
-          help="非公開を除き、家系図に参加している関連人物の本人も、この出来事を見られます。"
-          value={factDraft.audience} onChange={audience=>setFactDraft(current=>({...current,audience}))}
-          groups={homeGroups.map(group=>({...group,can_select:true}))} saving={busy}/>}
-        {(canManageFamily || factDraft.audience) && <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
-          recordStore={timelineRecordStore} personId={person.id} honorRecordSharing={Boolean(factDraft.audience)}
-          savedPhotos={draftTimelinePhotos} savedCount={draftTimelinePhotos.length}
-          onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>}
-
-        {factError && <p className="fp-error" role="alert">{factError}</p>}
-        <button className="fp-primary" disabled={busy || (factDraft.audience?.scope==='group' && !factDraft.audience.groupIds.length)}>{busy ? '保存中…' : '出来事を保存する'}</button>
-        {contextualRecords && factDraft.id && factDraft.collaborative && <button type="button"
-          className="fp-event-photo-action" onClick={removeFact}>出来事を削除する</button>}
-        </fieldset>
-      </form>}/>}
+      onEditFact={id => openFact(facts.find(f=>f.id===id), true)}
+      factEditorId={factDraft?.id}
+      onCloseFactEditor={() => {
+        if (busy || !canDiscardFactAttachments()) return false;
+        setFactDraft(null);
+        return true;
+      }}
+      factEditor={factDraft && (({ attachments, beforeSubmit, savedPhotos = draftTimelinePhotos }) => <div className="frs">
+        <FamilyRecordEditor onSubmit={saveFact} onSubmitCapture={beforeSubmit} formRef={factForm}>
+          {(canManageFamily || factDraft.audience) && <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
+            recordStore={timelineRecordStore} personId={person.id} sharingGroups={attachmentSharingGroups}
+            savedPhotos={savedPhotos} savedCount={savedPhotos.length}
+            onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>}
+          {attachments}
+          <RelatedPeoplePicker
+            center={people.find(item=>item.id===factDraft.person_id) || person} people={people} relations={relations}
+            groups={familyHomeDisplayGroups(homeGroups)} selected={factDraft.relatedPeople} requiredId={factDraft.person_id}
+            compact disabled={busy || !factDraft.audience} onChange={relatedPeople=>setFactDraft(current=>({...current,relatedPeople}))}/>
+          <FamilyRecordMetadata
+            value={{title:factDraft.label,year:factDraft.event_year,month:factDraft.event_month,day:factDraft.event_day,memo:factDraft.detail}}
+            titleLabel="出来事名" titleLimit={120} hasRequiredTitle disabled={busy}
+            requireYear={!factDraft.id || factDraft.show_in_timeline && !factDraft.yearWasMissing}
+            dateKey={factDraft.id || factDraft.draft_id}
+            onChange={({title,year,month,day,memo}) => setFactDraft(current => ({
+              ...current, label:title ?? current.label, event_year:year === undefined ? current.event_year : year,
+              event_month:month === undefined ? current.event_month : month,
+              event_day:day === undefined ? current.event_day : day, detail:memo ?? current.detail,
+            }))}
+            afterDate={factDraft.audience && <label className="frs-timeline-option">
+              <input type="checkbox" checked={factDraft.show_in_timeline}
+                onChange={event=>setFactDraft(current=>({...current,show_in_timeline:event.target.checked}))}/>年表に表示する
+            </label>}/>
+          <details className="frs-sharing-details">
+            <summary>出来事の種類</summary>
+            <fieldset className="frs-metadata" disabled={busy}>
+              <label>種類<select value={factDraft.fact_type} onChange={event=>setFactDraft({...factDraft,fact_type:event.target.value})}>
+                <option value="education">学歴</option><option value="employment">職歴</option>
+                <option value="marriage">結婚</option><option value="residence">居住</option><option value="other">その他</option>
+                <option value="birth">誕生</option><option value="death">逝去</option>
+              </select></label>
+            </fieldset>
+          </details>
+          {factDraft.audience && <button className="frs-secondary" type="button"
+            onClick={()=>setFactSharingOpen(value=>!value)}>出来事の共有範囲</button>}
+          {factDraft.audience && factSharingOpen && <FamilyRecordSharing label="出来事の共有範囲"
+            help="非公開を除き、家系図に参加している関連人物の本人も、この出来事を見られます。"
+            value={factDraft.audience} onChange={audience=>setFactDraft(current=>({...current,audience}))}
+            groups={homeGroups.map(group=>({...group,can_select:true}))} saving={busy}/>}
+          {factError && <p className="fp-error" role="alert">{factError}</p>}
+          <div className="frs-save-actions">
+            <button className="frs-primary" type="submit" disabled={busy || hasIncompleteAttachmentSharing(factDraft.attachments) || (factDraft.audience?.scope==='group' && !factDraft.audience.groupIds.length)}>{busy ? '保存しています…' : '出来事を保存する'}</button>
+            {contextualRecords && factDraft.id && factDraft.collaborative && <button type="button" disabled={busy}
+              className="frs-secondary" onClick={removeFact}>出来事を削除する</button>}
+          </div>
+        </FamilyRecordEditor>
+      </div>)}/>}
     {screen === 'book-preview' && <React.Suspense fallback={<p>BOOK紹介を読み込んでいます…</p>}><BookPurchaseJourney
       key={`${bookEntry}:${bookEntry === 'home' ? '' : person?.id || ''}`}
       person={bookEntry === 'home' ? null : person} people={people} client={dataClient}

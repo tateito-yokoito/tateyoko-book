@@ -1,3 +1,4 @@
+import { BOOK_CURRICULUM_VERSION, BOOK_MAIN_THEMES, curriculumQuestion } from './lib/bookCurriculum.js';
 import { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from './BookLoading.jsx';
 import {BookParticipantEntry} from './BookParticipantRoles.jsx';
@@ -287,17 +288,25 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setWorkspace(refreshed);setContinuation(null);
     const next=familyJourney(refreshed);
     if(next.stage==='inactive'){setScene('inactive');return;}
-    const following=nextInChapter(next.pool,recordingQuestion);
+    const isVersionedExtra = curriculumQuestion(recordingQuestion)?.kind === 'extra';
+    const following = isVersionedExtra ? (refreshed.extra_question_ids || [])
+      .map(id => next.pool.find(q => q.id === id && q.available && !q.answered && !q.skipped))
+      .find(Boolean) : nextInChapter(next.pool,recordingQuestion);
     if(!following){setScene('chapterEnd');return;}
     setQuestion(following.id);setTogether(false);setScene('record');
   };
-  const chapterLast=workspace?.questions.find(q=>q.id===question);
+  const versioned = workspace?.curriculum_version === BOOK_CURRICULUM_VERSION;
+  const transitionChapter = versioned && workspace.theme_navigation?.phase === 'complete'
+    ? workspace.questions.find(q => q.theme_code === workspace.theme_navigation.code && curriculumQuestion(q)?.kind === 'basic')
+    : null;
+  const chapterLast=transitionChapter || workspace?.questions.find(q=>q.id===question);
   if(scene==='chapterEnd' && session && workspace && chapterLast) {
     const destination=journey.pool.find(q=>q.available && !q.answered && !q.skipped && bookChapter(q).code!==bookChapter(chapterLast).code);
     const hasBoundary=Boolean(workspace.theme_navigation || ['starting','mainConsent','purchase'].includes(journey.stage));
     return withSupporterContext(<main className="app-container app-container--book-light"><BookChapterEnd client={client} current={chapterLast}
       projectId={workspace.project_id} questions={workspace.questions}
       canRequest={producer} error={message} onHome={returnToProductionHome}
+      onFree={producer ? ()=>{setContentsTab('questions');setScene('questions');} : undefined}
       onOpenExtra={producer ? async id=>{
         const fresh=await api.workspace(workspace.project_id);
         if(identity.current!==session.user.id || !fresh.questions.some(q=>q.id===id && q.available))throw Error('Question unavailable');
@@ -308,9 +317,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       onContinue={()=>run(async()=>{
         if(journey.stage==='purchase'){setScene('purchase');return;}
         if(workspace.theme_navigation?.phase==='complete'){
-          const final=workspace.theme_navigation.order>=9;
+          const final=workspace.theme_navigation.order>=(versioned ? BOOK_MAIN_THEMES.length : 9);
           await api.themeNavigate(workspace.project_id,workspace.theme_navigation,final?'finish':'next');
-          await open(workspace.project_id);setScene(final?'stories':'theme');return;
+          await open(workspace.project_id);setScene(final ? (versioned ? 'book' : 'stories') : 'theme');return;
         }
         if(destination){setQuestion(destination.id);setScene('record');return;}
         if(journey.stage==='starting' && producer){await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');return;}
@@ -538,7 +547,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
           {workspace.role==='supporter' ? <button disabled={busy} onClick={()=>run(async()=>{const {data,error}=await client.functions.invoke('create-checkout-session',{body:{orderType:'self',projectId:workspace.project_id,returnContext:'family',expectedPolicyVersion:'2.0',expectedAmount:49800}});if(error || data?.success===false)throw error||Error('checkout');if(data?.checkoutUrl){const url=new URL(data.checkoutUrl);if(url.protocol!=='https:' || url.hostname!=='checkout.stripe.com')throw Error('checkout');location.assign(url.href);}else{await open(workspace.project_id);setScene('home');}})}>TESTの購入画面へ</button> : <p>ご家族の画面から、この物語の続きを購入できます。</p>}
         </section>}
         {['startingConsent','mainConsent'].includes(scene) && <section>
-          <h2>{scene==='startingConsent'?'はじまりの章':'9つのテーマへ'}</h2>
+          <h2>{scene==='startingConsent'?'はじまりの章':versioned ? '6つのテーマへ' : '9つのテーマへ'}</h2>
           {!producer ? <button onClick={()=>{setIntent(false);setScene('delegation');}}>制作の進め方を確認する</button> : <>
             <p>{scene==='startingConsent'?'制作期間の1年間が、ここから始まります。':'語りたい問いから、あなたのペースで進められます。'}</p>
             <label className="check"><input type="checkbox" checked={intent} onChange={e=>setIntent(e.target.checked)}/>内容を確認し、私の意思で始めます</label>

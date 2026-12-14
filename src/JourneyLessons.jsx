@@ -54,7 +54,7 @@ export function WaitLesson({onHome}) {
 
 export function JourneyFinished({onStories,onHome}) {
   return <section className="journey-guide journey-guide-centered">
-    <h2>九つのテーマを、<br/>すべてたどりました。</h2>
+    <h2>テーマを、<br/>ひと巡りしました。</h2>
     <button type="button" onClick={onStories}>これまでの語りを見る</button>
     <button type="button" className="journey-guide-secondary" onClick={onHome}>ホームへ戻る</button>
   </section>;

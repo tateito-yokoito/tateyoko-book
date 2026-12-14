@@ -6,11 +6,10 @@ import os
 import re
 from pathlib import Path
 
-from interview_test_worker import THEMES, check_pause, stage, write
+from interview_test_worker import THEMES, check_pause, interview_themes, stage, write
 from interview_review_questions import normalize_check
 from interview_reference_terms import editor_text, paragraph_names, replace_names
 
-LABELS = {theme[1] for theme in THEMES}
 MAX_SOURCE_CHARS = 2500
 
 
@@ -149,13 +148,13 @@ def list_field(result, key):
     return value if isinstance(value, list) else []
 
 
-def plan_request(group, notes):
+def plan_request(group, notes, themes=THEMES):
     instruction = (
         "日本語のインタビューです。番号付きの本人の発言を、意味のまとまりに分けてください。"
         "短い思い出、曖昧な記憶、不満や苦労も拾ってください。発言にないことは補いません。"
         "返すのはJSONひとつです。個別番号を列挙せず、開始番号と終了番号だけを書きます。"
         "例: {\"episodes\":[{\"from\":1,\"to\":3,\"theme\":\"幼い頃\",\"title\":\"川沿いの通学路\"}]}"
-        "テーマ候補: " + "・".join(sorted(LABELS))
+        "テーマ候補: " + "・".join(sorted(theme[1] for theme in themes))
     )
     runs = []
     for row in group:
@@ -170,7 +169,7 @@ def plan_request(group, notes):
     confirmed = {i: reviewed_context(run) for i, run in enumerate(runs, 1) if reviewed_context(run)}
     request = (instruction, {"地域・訛りの背景メモ": notes, "確認済み・発言番号別": confirmed,
                              "本人": phrases, "聞き手の質問の例": context}, 300)
-    return request, lambda reply: parse_plan(reply, runs)
+    return request, lambda reply: parse_plan(reply, runs, themes)
 
 
 def plan_block(ask, group, notes):
@@ -178,7 +177,8 @@ def plan_block(ask, group, notes):
     return parse(ask(*request))
 
 
-def parse_plan(result, runs):
+def parse_plan(result, runs, themes=THEMES):
+    labels = {theme[1] for theme in themes}
     available = {str(i): run for i, run in enumerate(runs, 1)}
     taken, episodes = set(), []
     for item in list_field(result, "episodes"):
@@ -193,16 +193,16 @@ def parse_plan(result, runs):
         valid = [row["id"] for index in range(int(start), int(end) + 1)
                  for row in available[str(index)] if row["id"] not in taken]
         if valid:
-            episodes.append({"theme": theme if isinstance(theme, str) and theme in LABELS else "テーマ確認",
+            episodes.append({"theme": theme if isinstance(theme, str) and theme in labels else "テーマ確認",
                              "title": title.strip()[:120], "ids": valid})
             taken.update(valid)
     return {"episodes": episodes, "missing": [row["id"] for run in runs for row in run if row["id"] not in taken]}
 
 
-def preserve_unclassified(rows):
+def preserve_unclassified(rows, themes=THEMES):
     text = "".join(row["text"] for row in rows)
     ranked = sorted(((sum(text.count(word) for word in keywords.split()), theme)
-                     for _, theme, keywords in THEMES), reverse=True)
+                     for _, theme, keywords in themes), reverse=True)
     theme = ranked[0][1] if ranked[0][0] > 0 and ranked[0][0] > ranked[1][0] else "テーマ確認"
     title = re.split(r"[。！？\n]", text, maxsplit=1)[0][:32].strip() or "未分類の語り"
     return {"theme": theme, "title": title, "ids": [row["id"] for row in rows]}
@@ -308,13 +308,14 @@ def editorial_results(case, jobs, key, ask):
 
 
 def manuscript(case, rows, ask, notes, version):
-    key = version
+    themes = interview_themes(case)
+    key = version if themes is THEMES else hashlib.sha256(json.dumps([version, themes], ensure_ascii=False).encode()).hexdigest()
     by_id = {row["id"]: row for row in rows}
     episodes, reviews = [], {}
     groups = [group for group in blocks(rows) if any(row["speaker"] == "narrator" for row in group)]
     for start in range(0, len(groups), 3):
         stage(case, "extract", block=start + 1)
-        jobs = [(f"extract-{i+1}.json", lambda group=group: plan_request(group, notes))
+        jobs = [(f"extract-{i+1}.json", lambda group=group: plan_request(group, notes, themes))
                 for i, group in enumerate(groups[start:start + 3], start)]
         results = editorial_results(case, jobs, key, ask)
         for name, _ in jobs:
@@ -322,10 +323,10 @@ def manuscript(case, rows, ask, notes, version):
             episodes.extend(result["episodes"])
             missing = result["missing"]
             if missing:
-                episodes.append(preserve_unclassified([by_id[id_] for id_ in missing]))
+                episodes.append(preserve_unclassified([by_id[id_] for id_ in missing], themes))
                 reviews.update({id_: "自動分類の収録先を確認" for id_ in missing})
     stories, pointers = [], {}
-    for number, theme in enumerate([t[1] for t in THEMES] + ["テーマ確認"], 1):
+    for number, theme in enumerate([t[1] for t in themes] + ["テーマ確認"], 1):
         entries = [item for item in episodes if item["theme"] == theme]
         if not entries:
             continue

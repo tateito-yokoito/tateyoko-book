@@ -76,6 +76,8 @@ import { experienceRollout } from "./lib/experienceRollout.js";
 import { answerEntryScene } from "./lib/answerEntryScene.js";
 import { needsMainExperienceIntroduction, requiresMainExperienceStart } from "./lib/mainExperienceEntry.js";
 import { STORY_THEMES } from "./lib/storyThemes.js";
+import { BOOK_CURRICULUM_VERSION, curriculumQuestion, curriculumTheme, curriculumExtraGroups, storyThemesFor } from './lib/bookCurriculum.js';
+import BookCurriculumExtras from './BookCurriculumExtras.jsx';
 import { themeExtraOptions } from "./lib/themeExtras.js";
 import ThemeMorePicker from "./ThemeMorePicker.jsx";
 import FamilyStoryInviteFlow from "./FamilyStoryInviteFlow.jsx";
@@ -1138,15 +1140,15 @@ return {
 
 }
 
-async function getDefaultQuestionSet() {
-  const { data, error } = await supabaseClient
+async function getDefaultQuestionSet({ legacy = false } = {}) {
+  const query = supabaseClient
     .from("question_sets")
     .select("id, code, name, version")
     .eq("product_type", "koebook")
-    .eq("is_default", true)
-    .eq("is_active", true)
-    .limit(1)
-    .maybeSingle();
+    .eq("is_active", true);
+  const { data, error } = await (legacy
+    ? query.eq("code", "tateito_yokoito_standard_v2")
+    : query.eq("is_default", true)).limit(1).maybeSingle();
 
   if (error) {
     console.error("default question set load error", error);
@@ -1195,8 +1197,10 @@ function isFirstStoryQuestion(question) {
 }
 
 function getStoryThemeProgress(questionSet, currentIndex = 0) {
+  const themes = storyThemesFor(questionSet);
   const storyQuestions = (questionSet || []).filter(question =>
     question?.include_in_story_list !== false &&
+    (!curriculumQuestion(question) || question.question_role !== "theme_extra") &&
     Number.isFinite(Number(question?.theme_order))
   );
 
@@ -1212,18 +1216,18 @@ function getStoryThemeProgress(questionSet, currentIndex = 0) {
   const answeredInTheme = themeQuestions.filter(
     question => ["answered", "skipped"].includes(question?.status)
   ).length;
-  const currentTheme = STORY_THEMES.find(theme => theme.order === currentThemeOrder) || {
+  const currentTheme = themes.find(theme => theme.order === currentThemeOrder) || {
     label: currentQuestion?.theme_label || currentQuestion?.chapter_label || "物語",
     order: currentThemeOrder
   };
-  const nextTheme = STORY_THEMES.find(theme => theme.order === currentThemeOrder + 1) || null;
+  const nextTheme = themes.find(theme => theme.order === currentThemeOrder + 1) || null;
 
   return {
     currentTheme,
     nextTheme,
     answeredInTheme,
     questionCount: themeQuestions.length,
-    themeCount: STORY_THEMES.length
+    themeCount: themes.length
   };
 }
 
@@ -1606,7 +1610,7 @@ export async function ensureUserFoundation(userId, profile, preferredProjectId =
     let onboardingUpdate = {};
 
     if (!baseQuestionSetId) {
-      const defaultQuestionSet = await getDefaultQuestionSet();
+      const defaultQuestionSet = await getDefaultQuestionSet({ legacy: true });
       baseQuestionSetId = defaultQuestionSet.id;
     }
 
@@ -1911,7 +1915,7 @@ if (!questionSet) {
 
   if (
     projectId &&
-    questionSet.code === "tateito_yokoito_standard_v2"
+    ["tateito_yokoito_standard_v2", BOOK_CURRICULUM_VERSION].includes(questionSet.code)
   ) {
     const { data: onboardingQuestions, error: firstQuestionError } =
       await supabaseClient
@@ -3405,14 +3409,17 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [lifeOutlineReturnScene, setLifeOutlineReturnScene] = useState(null);
   const [notificationSetupReturnScene, setNotificationSetupReturnScene] = useState(null);
   const [completedThemeOrder, setCompletedThemeOrder] = useState(null);
+  const [curriculumRequestTheme, setCurriculumRequestTheme] = useState(null);
   const [selectedThemeExtraIds, setSelectedThemeExtraIds] = useState([]);
+  const activeStoryThemes = storyThemesFor(questionsDB);
+  const usesNewCurriculum = activeStoryThemes !== STORY_THEMES;
   const [themeExtrasBusy, setThemeExtrasBusy] = useState(false);
   const themeExtrasBusyRef = useRef(false);
   const themeExtraDraftKey = foundation?.project?.id && completedThemeOrder
     ? `theme-extra-selection:${foundation.project.id}:${completedThemeOrder}` : null;
   useEffect(() => {
     if (!themeExtraDraftKey) return;
-    const theme = STORY_THEMES.find(item => item.order === completedThemeOrder);
+    const theme = activeStoryThemes.find(item => item.order === completedThemeOrder);
     const available = new Set(themeExtraOptions(theme?.code, questionsDB).map(option => option.id));
     try {
       const stored = JSON.parse(localStorage.getItem(themeExtraDraftKey) || "[]");
@@ -4107,6 +4114,22 @@ const resetVoiceData = () => {
 
 const finishThemeExtraQuestion = async (currentQuestion, nextIndex) => {
   if (currentQuestion?.question_role !== "theme_extra") return false;
+  if (curriculumQuestion(currentQuestion)) {
+    const queue = foundation.project.theme_experience_state?.extra_question_ids || [];
+    const remaining = queue.slice(queue.indexOf(currentQuestion.user_question_id) + 1);
+    const next = remaining.map(id => questionsDB.findIndex(question =>
+      question.user_question_id === id && !isCompletedStoryQuestion(question))).find(index => index >= 0);
+    resetVoiceData();
+    if (next != null) {
+      setProgress(previous => ({...previous, currentIndex:next}));
+      await supabaseClient.from('profiles').update({current_sequence:questionsDB[next].sequence_order}).eq('id',user.id);
+      setScene(1);
+    } else {
+      await savePendingThemeTransition(completedThemeOrder || activeStoryThemes.length, 'complete');
+      setScene('theme_complete');
+    }
+    return true;
+  }
   const nextQuestion = questionsDB[nextIndex];
   const moreExtras = nextQuestion?.question_role === "theme_extra" &&
     Number(nextQuestion.theme_order) === Number(currentQuestion.theme_order);
@@ -4117,11 +4140,17 @@ const finishThemeExtraQuestion = async (currentQuestion, nextIndex) => {
   return true;
 };
 
-const startSelectedThemeExtras = async selected => {
+const startSelectedThemeExtras = async (selected, allThemes = false) => {
   if (!foundation?.project?.id || !completedThemeOrder || !selected?.length) return;
-  const theme = STORY_THEMES.find(item => item.order === completedThemeOrder);
+  const theme = activeStoryThemes.find(item => item.order === completedThemeOrder);
   if (!theme) return;
-  const { data: questionIds, error } = await supabaseClient.rpc("select_theme_extra_questions", {
+  const { data: questionIds, error } = usesNewCurriculum
+    ? await supabaseClient.rpc('select_versioned_book_extras', {
+      input_project_id: foundation.project.id,
+      input_question_ids: selected.map(option => option.id),
+      input_theme_code: allThemes ? null : theme.code,
+    })
+    : await supabaseClient.rpc("select_theme_extra_questions", {
     input_book_project_id: foundation.project.id,
     input_theme_code: theme.code,
     input_selected: selected.map(option => ({ id: option.id, text: option.text }))
@@ -6044,7 +6073,7 @@ const updateBookendState = async patch => {
 };
 
 const beginBookend = async (kind, returnScene) => {
-  const order = kind === "intro" ? 1 : STORY_THEMES.length;
+  const order = kind === "intro" ? 1 : activeStoryThemes.length;
   setBookendBusy(true);
   try {
     await updateBookendState({
@@ -6089,7 +6118,7 @@ const finishBookend = async () => {
 };
 
 const advanceAfterTheme = async order => {
-  const kind = order === 1 ? "intro" : order === STORY_THEMES.length ? "outro" : null;
+  const kind = order === 1 ? "intro" : !usesNewCurriculum && order === activeStoryThemes.length ? "outro" : null;
   if (kind && !foundation?.project?.theme_experience_state?.[`bookend_${kind}_shown`]) {
     await beginBookend(kind, kind === "intro" ? "theme_intro" : "story_pages");
     return;
@@ -6205,7 +6234,7 @@ const returnToCompletedTheme = async () => {
 
 const beginSelectedThemeExtras = async () => {
   if (themeExtrasBusyRef.current) return;
-  const theme = STORY_THEMES.find(item => item.order === completedThemeOrder);
+  const theme = activeStoryThemes.find(item => item.order === completedThemeOrder);
   const options = themeExtraOptions(theme?.code, questionsDB);
   const selected = options.filter(option => selectedThemeExtraIds.includes(option.id));
   if (!selected.length) return;
@@ -9006,12 +9035,13 @@ if (getProjectRoleInviteTokenFromUrl()) {
 
       {scene === "theme_guide" && (
         <Scene_ThemeGuide
+          themes={activeStoryThemes}
           onContinue={completeThemeGuide}
         />
       )}
 
       {scene === "hajimari_complete" && (
-        <Scene_HajimariComplete
+        <Scene_HajimariComplete themeCount={activeStoryThemes.length}
           onContinue={openFirstThemeIntroduction}
           hasTrialStories={TRIAL_CARRY_CHOICE_ENABLED && foundation?.project?.has_childhood_trial_stories === true}
         />
@@ -9019,7 +9049,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
 
       {scene === "theme_intro" && foundation?.project?.onboarding_status !== "completed" && (
         <Scene_ThemeIntro
-          theme={STORY_THEMES[0]}
+          theme={activeStoryThemes[0]}
           isFirstTheme
           carriedTrial={{ client: supabaseClient, userId: user?.id, projectId: foundation?.project?.id }}
           onReviewCarriedTrial={openCarriedAnswer}
@@ -10250,19 +10280,25 @@ onRetry={() => {
 )}
       {scene === "theme_complete" && (
         <Scene_ThemeComplete
-          completedTheme={STORY_THEMES.find(theme => theme.order === completedThemeOrder) || null}
-          hasNextTheme={Boolean(STORY_THEMES.find(theme => theme.order === completedThemeOrder + 1))}
-          hasExtraQuestions={themeExtraOptions(STORY_THEMES.find(theme => theme.order === completedThemeOrder)?.code, questionsDB).length > 0}
+          completedTheme={activeStoryThemes.find(theme => theme.order === completedThemeOrder) || null}
+          hasNextTheme={Boolean(activeStoryThemes.find(theme => theme.order === completedThemeOrder + 1))}
+          afterMain={usesNewCurriculum && completedThemeOrder === activeStoryThemes.length}
+          hasExtraQuestions={themeExtraOptions(activeStoryThemes.find(theme => theme.order === completedThemeOrder)?.code, questionsDB).length > 0}
           selectedExtraCount={selectedThemeExtraIds.length}
           extraStartBusy={themeExtrasBusy}
           onStartExtras={beginSelectedThemeExtras}
-          onMore={() => setScene("theme_more")}
+          onMore={() => setScene(usesNewCurriculum && completedThemeOrder === activeStoryThemes.length ? "all_curriculum_extras" : "theme_more")}
           onRequestFamilyMemory={() => {
             setThemeMemoryReturnScene("theme_complete");
-            setScene("story_request");
+            setScene(usesNewCurriculum && completedThemeOrder === activeStoryThemes.length ? "curriculum_request_themes" : "story_request");
           }}
           onContinue={openNextThemeIntroduction}
-          onFinish={() => advanceAfterTheme(STORY_THEMES.length)}
+          onFinish={async () => {
+            if (!usesNewCurriculum) { await advanceAfterTheme(activeStoryThemes.length); return; }
+            await savePendingThemeTransition(null);
+            setBookBuilderResumeStep(0);
+            setScene("book_builder");
+          }}
         />
       )}
       {(scene === "bookend_intro" || scene === "bookend_outro") && (
@@ -10277,10 +10313,22 @@ onRetry={() => {
           })}
         />
       )}
+      {scene === "all_curriculum_extras" && <BookCurriculumExtras
+        groups={curriculumExtraGroups(questionsDB)} busy={themeExtrasBusy}
+        onFree={() => { setBookContentsTab("questions"); setScene("question_library"); }}
+        onBack={() => setScene('theme_complete')}
+        onConfirm={async selected => {
+          if (themeExtrasBusyRef.current) return;
+          themeExtrasBusyRef.current = true;
+          setThemeExtrasBusy(true);
+          try { await startSelectedThemeExtras(selected, true); }
+          catch { alert('追加の問いを開けませんでした。選んだ内容は保持しています。'); }
+          finally { themeExtrasBusyRef.current = false; setThemeExtrasBusy(false); }
+        }}/>}
       {scene === "theme_more" && (
         <ThemeMorePicker
-          theme={STORY_THEMES.find(theme => theme.order === completedThemeOrder) || null}
-          options={themeExtraOptions(STORY_THEMES.find(theme => theme.order === completedThemeOrder)?.code, questionsDB)}
+          theme={activeStoryThemes.find(theme => theme.order === completedThemeOrder) || null}
+          options={themeExtraOptions(activeStoryThemes.find(theme => theme.order === completedThemeOrder)?.code, questionsDB)}
           selectedIds={selectedThemeExtraIds}
           onSelectionChange={changeSelectedThemeExtras}
           onBack={() => setScene("theme_complete")}
@@ -10295,11 +10343,33 @@ onRetry={() => {
           onSent={() => {}}
         />
       )}
+      {scene === "curriculum_request_themes" && (
+        <section className="theme-more tm-scroll" aria-label="リクエストするテーマ">
+          <h2 className="tm-picker-title">リクエストするテーマ</h2>
+          {activeStoryThemes.map(theme => (
+            <button key={theme.code} className="tm-option" type="button" onClick={() => {
+              setCurriculumRequestTheme(theme);
+              setScene("curriculum_story_request");
+            }}>{theme.label}</button>
+          ))}
+          <button type="button" onClick={() => setScene("theme_complete")}>戻る</button>
+        </section>
+      )}
+      {scene === "curriculum_story_request" && (
+        <StoryRequestComposer
+          client={supabaseClient}
+          bookProjectId={foundation?.project?.id}
+          theme={curriculumRequestTheme}
+          questions={questionsDB}
+          onBack={() => setScene("curriculum_request_themes")}
+          onHome={returnToHome}
+        />
+      )}
       {scene === "story_request" && (
         <StoryRequestComposer
           client={supabaseClient}
           bookProjectId={foundation?.project?.id}
-          theme={STORY_THEMES.find(theme => theme.order === completedThemeOrder) || null}
+          theme={activeStoryThemes.find(theme => theme.order === completedThemeOrder) || null}
           questions={questionsDB}
           onBack={() => setScene(themeMemoryReturnScene || "theme_complete")}
           onHome={returnToHome}
@@ -10323,7 +10393,7 @@ onRetry={() => {
       )}
       {scene === "theme_intro" && foundation?.project?.onboarding_status === "completed" && (
         <Scene_ThemeIntro
-          theme={STORY_THEMES.find(theme => theme.order === completedThemeOrder + 1) || null}
+          theme={activeStoryThemes.find(theme => theme.order === completedThemeOrder + 1) || null}
           carriedTrial={{ client: supabaseClient, userId: user?.id, projectId: foundation?.project?.id }}
           onReviewCarriedTrial={openCarriedAnswer}
           onBack={returnToCompletedTheme}
@@ -12812,7 +12882,7 @@ function ThemePreview({
   );
 }
 
-export function Scene_HajimariComplete({ onContinue, hasTrialStories = false }) {
+export function Scene_HajimariComplete({ onContinue, hasTrialStories = false, themeCount = STORY_THEMES.length }) {
   const [trialCarryDecision, setTrialCarryDecision] = useState(null);
   return (
     <div className="flow-scene-shell fade-enter answer-light-page">
@@ -12834,7 +12904,7 @@ export function Scene_HajimariComplete({ onContinue, hasTrialStories = false }) 
         </figure>
 
         <p className="mt-9 text-[0.98rem] leading-[2] text-white/58 text-narrative">
-          ここからは<br />9つのテーマごとに進めていきます。
+          ここからは<br />{themeCount}つのテーマごとに進めていきます。
         </p>
         {hasTrialStories && <fieldset className="mt-9 rounded-[1.5rem] border border-white/15 p-5 text-left">
           <legend className="px-2 text-[0.95rem] leading-loose text-white/85">無料の3問で語ったことを、本編に引き継ぎますか？</legend>
@@ -12854,15 +12924,27 @@ export function Scene_HajimariComplete({ onContinue, hasTrialStories = false }) 
   );
 }
 
-export function Scene_ThemeComplete({ onAdd, onBack, continueLabel, error, completedTheme, hasNextTheme, hasExtraQuestions, selectedExtraCount = 0, extraStartBusy = false, onStartExtras, onMore, onRequestFamilyMemory, onContinue, onFinish }) {
+export function Scene_ThemeComplete({ onAdd, onBack, continueLabel, error, completedTheme, hasNextTheme, hasExtraQuestions, selectedExtraCount = 0, extraStartBusy = false, onStartExtras, onMore, onRequestFamilyMemory, onContinue, onFinish, afterMain = false }) {
   if (!completedTheme) return null;
+  if (afterMain) return <main className="flow-scene-shell answer-light-page">
+    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-5 text-center">
+      <h1 className="text-[1.3rem] text-narrative">もう少し、語っておきたいこと</h1>
+      <p>人生を振り返る旅も、ひと巡りしました。</p>
+      <p>語っておきたいことや、もう少し深く語りたいことはありますか？</p>
+      <p>気になるテーマや質問を自由にお選びください。</p>
+      <button type="button" className="book-primary-action rounded-full py-4" onClick={onFinish}>BOOKの仕上げへ進む</button>
+      {onMore && <button type="button" className="question-mic-secondary" onClick={onMore}>もう少し語る</button>}
+      {onRequestFamilyMemory && <button type="button" className="question-mic-secondary" onClick={onRequestFamilyMemory}>他の人にも質問を送る</button>}
+    </div>
+  </main>;
+
   return (
     <div className="flow-scene-shell fade-enter answer-light-page">
       <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col justify-center text-center">
         {onBack && <button className="entry-back self-start" onClick={onBack}>← 戻る</button>}
         {error && <p role="alert">{error}</p>}
         <div>
-          {completedTheme.order > 0 && <p className="text-[0.68rem] tracking-[0.22em] text-amber-100/40">テーマ {completedTheme.order} / {STORY_THEMES.length}</p>}
+          {completedTheme.order > 0 && <p className="text-[0.68rem] tracking-[0.22em] text-amber-100/40">テーマ {completedTheme.order} / {completedTheme.themeCount || STORY_THEMES.length}</p>}
           <h1 className="mt-5 text-[1.25rem] leading-[1.9] text-white/90 text-narrative">「{completedTheme.label}」を<br />終えました</h1>
           <p className="mt-5 text-sm leading-[2] text-white/50">{completedTheme.completion}</p>
         </div>
@@ -12879,7 +12961,7 @@ export function Scene_ThemeComplete({ onAdd, onBack, continueLabel, error, compl
           </button>
         ) : (
           <div>
-            <p className="text-[1.35rem] leading-[1.9] text-white/92 text-narrative">九つのテーマを、<br />すべてたどりました</p>
+            <p className="text-[1.35rem] leading-[1.9] text-white/92 text-narrative">{completedTheme.themeCount ? `${completedTheme.themeCount}つ` : '九つ'}のテーマを、<br />すべてたどりました</p>
             <p className="mt-6 text-sm leading-[2] text-white/48">重ねてきた声が、あなたの物語の輪郭になりました。</p>
             <button type="button" onClick={onFinish} className="btn-quiet mt-10 w-full rounded-xl bg-[#f5f3ed] py-4 text-[#18243a]">物語を振り返る →</button>
           </div>
@@ -12970,7 +13052,7 @@ function Scene_ThemeResume({ theme, questionNumber, carriedTrial, onReviewCarrie
   );
 }
 
-export function Scene_ThemeGuide({ onContinue }) {
+export function Scene_ThemeGuide({ onContinue, themes = STORY_THEMES }) {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
@@ -12986,7 +13068,7 @@ export function Scene_ThemeGuide({ onContinue }) {
 
           <div className="mt-8 glass-card px-5 py-6">
             <div className="flex flex-wrap justify-center gap-2.5">
-              {STORY_THEMES.map(theme => (
+              {themes.map(theme => (
                 <span
                   key={theme.code}
                   className="rounded-full border border-white/10 bg-white/[0.025] px-4 py-2 text-sm text-white/55"
@@ -15233,7 +15315,7 @@ export function Scene_OwnStoryEntry({ onBack, onTryFree, onPurchase }) {
           <p className="text-white/40 text-xs tracking-[0.18em] mb-3">本編から始めたい</p>
           <p className="text-white/90 text-lg text-narrative">人生を辿りはじめる</p>
           <p className="mt-3 text-white/48 text-sm leading-loose">
-            9つのテーマを辿り、BOOKとWebブックへ。
+            テーマごとに人生をたどり、BOOKとWebブックへ。
           </p>
           <span className="mt-5 flex items-center justify-between text-white/82 text-sm">
             たて糸♾️よこ糸を始める <ChevronRight size={18} className="text-white/40" />
@@ -19513,7 +19595,9 @@ function Scene0_Door({ onNext, onHome }) {
 }
 
 function RecordingQuestionPrompt({ question, compactHint, replacement, audio }) {
+  const approved = Boolean(curriculumQuestion(question));
   const guidance = questionGuidance(question, { bookend: Boolean(bookendKindForQuestion(question)) });
+  const collapseGuidance = compactHint && !approved;
 
   return (
     <div className={`space-y-3 reading-question${replacement ? " reading-question--mic" : ""}`}>
@@ -19523,10 +19607,10 @@ function RecordingQuestionPrompt({ question, compactHint, replacement, audio }) 
         </p>
       </div>
 
-      {guidance.length>0 && compactHint && <details className="book-review-hint"><summary>語るヒント</summary>{guidance.map(text=><QuestionGuidanceLine key={text} text={text}/>)}</details>}
-      {guidance.length > 0 && !compactHint && (
-        <aside className="recording-question-hint" aria-label="ヒント">
-          <p className="recording-question-hint-label">💡 ヒント</p>
+      {guidance.length>0 && collapseGuidance && <details className="book-review-hint"><summary>語るヒント</summary>{guidance.map(text=><QuestionGuidanceLine key={text} text={text}/>)}</details>}
+      {guidance.length > 0 && !collapseGuidance && (
+        <aside className="recording-question-hint" aria-label="語りのヒント">
+          <p className={approved ? "recording-question-hint-label is-curriculum-hint" : "recording-question-hint-label"}>{approved ? '語りのヒント' : '💡 ヒント'}</p>
           {guidance.map((text) => <QuestionGuidanceLine key={text} text={text} />)}
         </aside>
       )}
@@ -19562,12 +19646,12 @@ function RecordingStartButton({ onClick, label = "録音を始める" }) {
 
 function recordingSectionLabel(question) {
   if (!isFormalOnboardingQuestion(question)) {
-    const theme = STORY_THEMES.find(item => item.code === question.theme_code || item.order === Number(question.theme_order));
+    const theme = curriculumTheme(question.theme_code) || STORY_THEMES.find(item => item.code === question.theme_code || item.order === Number(question.theme_order));
     return theme?.label || question.theme_label || question.chapter_label || "物語";
   }
   if (question.onboarding_group === "trial_experience") return "体験の一頁";
   if (question.onboarding_group === "starting_motivation") return "門出の声";
-  if (question.onboarding_group === "starting_conversation") return "はじめの会話";
+  if (question.onboarding_group === "starting_conversation") return curriculumTheme(question.theme_code)?.label || "はじめの会話";
   if (question.onboarding_group === "voice_intro") return "物語の入口";
   return "人生の輪郭";
 }

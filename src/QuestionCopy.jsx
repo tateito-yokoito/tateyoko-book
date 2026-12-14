@@ -1,5 +1,6 @@
 import React from 'react';
 import { questionLineParts } from './lib/questionLineParts.js';
+import { curriculumQuestion } from './lib/bookCurriculum.js';
 import './question-copy.css';
 
 export function QuestionCopy({ text }) {
@@ -15,6 +16,8 @@ export function QuestionGuidanceLine({ text }) {
 }
 
 export function questionGuidance(question, { bookend = false } = {}) {
+  const master = curriculumQuestion(question);
+  if (master) return master.hint;
   const dailyLife = /最近は[、,]?\s*どんなふうに.*一日を過ごす/.test(question?.content || '');
   const childhoodFood = question?.theme_extra_id === 'childhood-food'
     || question?.meta_json?.theme_extra_id === 'childhood-food';

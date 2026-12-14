@@ -1,3 +1,4 @@
+import { curriculumQuestion, curriculumStoryTitle, sortCurriculumStories } from './bookCurriculum.js';
 import { createBookEdition, selectedBookText } from "./bookEdition.js";
 import { bookPhotoDimensions, compareBookPhotoOrder, PHOTO_FIRST_PAPER_LAYOUT, photoBookLayout } from "./bookPhotoLayout.js";
 import { resolveBookTheme } from "./bookTheme.js";
@@ -9,21 +10,22 @@ export function editionFromBookWork({
 }) {
   return createBookEdition({
     title, subtitle, subjectName, footerText, webBookUrl, mode, includeWebBookQr, contributions, paperLayout: paper?.version,
-    stories: answers.map(answer => {
+    stories: sortCurriculumStories(answers.map(answer => {
       const media = mediaByAnswerId[answer.id] || [];
       const photos = media.filter(item => item.asset_type === "photo" && item.url);
       if (paper?.version === PHOTO_FIRST_PAPER_LAYOUT) photos.sort(compareBookPhotoOrder);
       const question = questionForAnswer(answer) || {};
       const theme = resolveBookTheme(question, answer);
       const heading = paper?.storyHeadings?.[answer.id];
+      const body = selectedBookText(answer);
       return {
         id: answer.id,
         sourceUserQuestionId: answer.user_question_id || question.user_question_id || "",
-        question: heading?.question ?? (question.content || answer.question_text || ""),
+        question: heading?.question ?? (curriculumQuestion(question) ? curriculumStoryTitle(answer,body) : question.content || answer.question_text || ""),
         themeCode: heading?.themeCode ?? theme.themeCode,
         themeLabel: heading?.themeLabel ?? theme.themeLabel,
         themeOrder: heading ? heading.themeOrder : theme.themeOrder,
-        body: selectedBookText(answer),
+        body,
         hasAudio: media.some(item => item.asset_type === "audio" && (item.storage_path || item.url)),
         photoLayout: paper?.choices?.[answer.id] || null,
         photos: photos.map((item, index) => ({
@@ -34,6 +36,6 @@ export function editionFromBookWork({
           bookLayout: photoBookLayout(item, index)
         })).filter(item => item.bookLayout.placement !== "excluded")
       };
-    }).filter(story => story.body || story.photos.some(photo => photo.bookLayout.placement !== "excluded"))
+    }).filter(story => story.body || story.photos.some(photo => photo.bookLayout.placement !== "excluded")))
   });
 }

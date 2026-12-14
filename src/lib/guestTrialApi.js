@@ -1,6 +1,7 @@
+import { BOOK_CURRICULUM_VERSION, BOOK_FREE_QUESTIONS } from './bookCurriculum.js';
 import { CHILDHOOD_TRIAL_QUESTIONS } from './childhoodTrial.js';
 
-const ids = new Set(CHILDHOOD_TRIAL_QUESTIONS.map(question => question.id));
+const ids = new Set([...CHILDHOOD_TRIAL_QUESTIONS,...BOOK_FREE_QUESTIONS].map(question => question.id));
 const personIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tenDays = 10 * 24 * 60 * 60 * 1000;
 
@@ -67,7 +68,7 @@ export function storeGuestTrialSession(storage, key, session) {
   const expiresAt = String(session.expiresAt || '');
   if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) > Date.now() + tenDays + 60000)
     throw new Error('体験の期限を確認できません');
-  const value = { token: session.sessionToken, expiresAt, sessionId: session.sessionId };
+  const value = { token: session.sessionToken, expiresAt, sessionId: session.sessionId, ...(session.questionVersion ? {questionVersion:session.questionVersion} : {}) };
   try { storage.setItem(key, JSON.stringify(value)); }
   catch { throw new Error('このブラウザでは体験を保存できません。プライベートモードを終了して、もう一度お試しください'); }
   return value;
@@ -102,13 +103,14 @@ export function takeGuestTrialResumeToken(location = window.location) {
 }
 
 export async function guestTrialRequest(supabaseUrl, action, { sessionToken, giftToken, questionId, audio,
-  text, style, discountCode, eventName, photo, photoId, locked } = {}) {
+  text, style, discountCode, eventName, photo, photoId, locked, questionVersion } = {}) {
   const endpoint = guestTrialEndpoint(supabaseUrl);
   const url = `${endpoint}?action=${encodeURIComponent(action)}`;
   let body;
   let headers;
   if (action === 'start') {
-    body = JSON.stringify({ giftToken: giftToken || null });
+    body = JSON.stringify({ giftToken: giftToken || null,
+      ...(!giftToken && questionVersion === BOOK_CURRICULUM_VERSION ? { questionVersion } : {}) });
     // A simple CORS request avoids the preflight that some mobile browsers
     // complete without sending the actual start POST. The Edge Function uses
     // request.json(), which parses this body independently of Content-Type.

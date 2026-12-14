@@ -1,3 +1,4 @@
+import { questionListTitle } from '../lib/bookCurriculum.js';
 import BookStoryDeletionConfirmation from '../BookStoryDeletionConfirmation.jsx';
 import { deleteEditableBookStory } from '../lib/deleteBookStory.js';
 import React,{useEffect,useState} from 'react';
@@ -162,9 +163,9 @@ export default function BookContents({initialTab = "questions",client,projectId,
         return <section className="bc-group" key={name}><button className="bc-theme" aria-expanded={active.has(name)} onClick={()=>toggle(name)}>
           {active.has(name)?<ChevronDown/>:<ChevronRight/>}<strong>{name}</strong><small>{tab==='questions'?entries.length:records.length}件</small></button>
           {active.has(name) && (tab==='questions'?entries.map(q=><button className="bc-row" key={keyOf(q)} onClick={()=>showQuestion(q)}>
-            {extra(q) && <small>追加の質問</small>}<span>{textOf(q)}</span>{rows.some(a=>a.questionId===keyOf(q)) && <Check size={16} aria-label="回答済み"/>}</button>)
+            {extra(q) && <small>追加の質問</small>}<span>{questionListTitle(q)}</span>{rows.some(a=>a.questionId===keyOf(q)) && <Check size={16} aria-label="回答済み"/>}</button>)
             :records.map(a=>{const q=entries.find(x=>keyOf(x)===a.questionId);return <button className="bc-story" key={a.id} onClick={()=>setDetail({q,a})}>
-              <strong>{textOf(q)}</strong><span className="bc-snippet">{bodyOf(a)}</span>
+              <strong>{questionListTitle(q)}</strong><span className="bc-snippet">{bodyOf(a)}</span>
               {a.photos.length>0 && <StoryPhotos client={client} photos={a.photos}/>}<span className="bc-meta">{badge(a)}{mediaTypes.filter(([kind])=>a.kinds.has(kind)).map(([kind,Icon,label])=><small key={kind}><Icon size={14}/>{label}</small>)}</span></button>;}))}
         </section>;
       })}

@@ -70,6 +70,10 @@ try {
   await guestTrialRequest('https://example.supabase.co', 'start');
   assert.equal(startRequest.headers['Content-Type'], 'text/plain;charset=UTF-8');
   assert.deepEqual(JSON.parse(startRequest.body), { giftToken: null });
+  await guestTrialRequest('https://example.supabase.co', 'start', { questionVersion: 'koebook_20261214' });
+  assert.deepEqual(JSON.parse(startRequest.body), { giftToken: null, questionVersion: 'koebook_20261214' });
+  await guestTrialRequest('https://example.supabase.co', 'start', { giftToken: 'gift', questionVersion: 'koebook_20261214' });
+  assert.deepEqual(JSON.parse(startRequest.body), { giftToken: 'gift' });
 } finally { globalThis.fetch = originalFetch; }
 globalThis.fetch = async () => ({ ok: false, status: 503,
   json: async () => ({ error: '声は保存されました。話した内容を入力して進めます。', retryable: false }),

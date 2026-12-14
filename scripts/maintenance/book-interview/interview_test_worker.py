@@ -22,6 +22,22 @@ THEMES = [
 ]
 
 
+def interview_themes(case):
+    metadata = case / "case.json"
+    if not metadata.exists() or json.loads(metadata.read_text()).get("curriculumVersion") != "koebook_20261214":
+        return THEMES
+    catalog_path = Path(__file__).resolve().parents[3] / "supabase/functions/_shared/book-curriculum-20261214.json"
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    keywords = {theme: words for theme, _, words in THEMES}
+    keyword_groups = {
+        "childhood": ("childhood",), "youth": ("student",), "work": ("work",),
+        "turning_points": ("turning", "people"), "family": ("family",), "now_future": ("future",),
+    }
+    themes = [("ty_20261214_" + theme["id"], theme["label"], " ".join(keywords[key] for key in keyword_groups[theme["id"]]))
+              for theme in catalog["themes"] if theme["order"] > 0]
+    return themes + [("ty_20261214_likes_appendix", catalog["themes"][0]["appendixLabel"], keywords["favorites"])]
+
+
 def write(path, data):
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
