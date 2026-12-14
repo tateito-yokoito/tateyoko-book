@@ -1,4 +1,5 @@
 import FamilyRecordPicker from './FamilyRecordPicker.jsx';
+import { RecordScopeIcon, recordScopeLabels } from './FamilyRecordSharing.jsx';
 import FamilyPortraitField from './FamilyPortraitField.jsx';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import PersonNameFields from './PersonNameFields.jsx';
@@ -24,6 +25,7 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
   const [busy,setBusy]=useState(false),[groups,setGroups]=useState([]),[error,setError]=useState('');
   const [leaving,setLeaving]=useState(false),[candidate,setCandidate]=useState(null),[receipt,setReceipt]=useState('');
   const [recordPicker,setRecordPicker]=useState(false);
+  const [sharingOpen,setSharingOpen]=useState(false);
   const latest=useRef({}), revision=useRef(null), base=useRef(null), queue=useRef(Promise.resolve());
   async function rpc(name,args){
     const r=await client.rpc(name,{input_person:person.id,...args});if(r.error)throw r.error;return r.data;
@@ -77,11 +79,14 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
   async function commit(back){
     const value=latest.current;
     if(base.current!==state.base){setError('元の情報が更新されています。下書きを破棄して最新の情報を確認してください。');return;}
-    if(value.audience && value.audience.scope!=='private' && !(state.audience.scope==='tree' && value.audience.scope==='group')){
-      const who=value.audience.scope==='tree'?'家系図の参加者全体':(groups.find(g=>g.id===value.audience.group)?.name||'選んだ家族グループ')+'の参加者';
-      if(!window.confirm('詳しいプロフィールを'+who+'に共有しますか？'))return;
-    }
-    if(value.portrait?.fromRecord && !window.confirm('切り抜いたプロフィール写真は、家系図の参加者全体に表示されます。この写真を設定しますか？'))return;
+    const sharing=value.audience??state.audience;
+    const who=sharing?.scope==='tree'?'家系図の参加者全員':
+      sharing?.scope==='group'?(groups.find(g=>g.id===sharing.group)?.name||'選んだ家族グループ')+'の参加者':'自分だけ';
+    if(value.audience && value.audience.scope!=='private' &&
+      !window.confirm('プロフィールの基本情報を'+who+'に共有しますか？'))return;
+    if(value.portrait?.fromRecord && !window.confirm(sharing?.unified ?
+      '切り抜いたプロフィール写真の共有範囲は「'+who+'」です。この写真を設定しますか？' :
+      '切り抜いたプロフィール写真は、家系図の参加者全体に表示されます。この写真を設定しますか？'))return;
     setBusy(true);setError('');
     try{
       await write(value);
@@ -104,17 +109,49 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
     }catch(e){setError(e.message);}finally{setBusy(false);}
   }
   const audience=patch.audience??state?.audience;
-  const changeAudience=(scope,group=null)=>{const next={...latest.current,audience:{scope,group}};if(scope===state.audience.scope && group===state.audience.group)delete next.audience;change(next);};
+  function changeAudience(scope,group=null){
+    const next={...latest.current,audience:{scope,group,unified:true}};
+    if(state.audience.unified && scope===state.audience.scope && group===state.audience.group)delete next.audience;
+    change(next);
+    setSharingOpen(false);
+  }
   return <main className="fp-form">
     <header className="fp-editor-bar"><button type="button" disabled={busy} onClick={()=>Object.keys(patch).length?setLeaving(true):onBack()}>‹ 戻る</button>
-      <strong>基本情報</strong><button className="fp-primary" disabled={busy||!state||!Object.keys(patch).length} onClick={()=>commit(false)}>保存する</button></header>
+      <div className="fp-profile-heading"><strong>基本情報</strong>
+        {state?.manage && audience && <button type="button" className="frs-scope-button"
+          aria-label={'基本情報の共有範囲 · '+(audience.unified ? recordScopeLabels[audience.scope] : '従来の共有設定')}
+          aria-expanded={sharingOpen} aria-controls={sharingOpen?'fp-basic-sharing':undefined}
+          disabled={busy||leaving} onClick={()=>setSharingOpen(open=>!open)}>
+          <RecordScopeIcon scope={audience.scope}/>
+        </button>}
+      </div>
+      <button className="fp-primary" disabled={busy||!state||!Object.keys(patch).length||state.person.profile_hidden} onClick={()=>commit(false)}>保存する</button>
+    {sharingOpen && state?.manage && audience && <section id="fp-basic-sharing" className="fp-card fp-form fp-profile-sharing-panel" aria-label="基本情報の共有範囲">
+      <strong>基本情報の共有範囲</strong>
+      {!audience.unified && <small>現在は従来の共有設定です。共有先を選ぶと、写真を含む基本情報全体に適用されます。</small>}
+      <label>共有する相手
+        <select aria-label="共有する相手" value={audience.unified ? (audience.scope==='group'?audience.group:audience.scope) : ''}
+          onChange={e=>['tree','private'].includes(e.target.value)?changeAudience(e.target.value):changeAudience('group',e.target.value)}>
+          {!audience.unified && <option value="" disabled>共有先を選ぶ</option>}
+          <option value="tree">家系図の参加者全員</option>
+          {audience.scope==='group' && audience.group && !groups.some(g=>g.id===audience.group) &&
+            <option value={audience.group} disabled>設定済みの家族グループ</option>}
+          {groups.map(g=><option value={g.id} key={g.id}>家族グループ：{g.name}</option>)}
+          <option value="private">自分だけ</option>
+        </select>
+      </label>
+    </section>}
+    </header>
     <div className="fp-section fp-form"><p role="status">{receipt||status}</p>{error&&<p role="alert">{error}</p>}
     {leaving&&<div role="dialog" aria-label="入力内容をどうしますか" className="fp-card fp-form">
       <strong>入力内容をどうしますか？</strong><button disabled={busy} onClick={()=>commit(true)}>保存して戻る</button>
       <button disabled={busy} onClick={()=>leave(true)}>下書きのまま戻る</button><button disabled={busy} onClick={()=>leave(false)}>下書きを破棄して戻る</button>
       <button disabled={busy} onClick={()=>setLeaving(false)}>編集を続ける</button></div>}
-    {state&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
-      <h2>家系図の基本情報</h2><small>名前・性別・生年・没年・人物写真は、家系図の参加者全体に共有されます。</small>
+    {state?.person.profile_hidden && <>
+      <p>このプロフィールの基本情報は非公開です。</p>
+      <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>
+    </>}
+    {state&&!state.person.profile_hidden&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
       {state.manage&&<><FamilyPortraitField url={patch.portrait?.crop || person.portrait_url} busy={busy}
         canAdjust={Boolean(patch.portrait || person.portrait_storage_path)}
         onChoose={file=>setCandidate({file,copyId:recordStore ? crypto.randomUUID() : null})}
@@ -138,14 +175,7 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
           setCandidate(null);
         }}/>}</>}
       {state.manage ? <FamilyProfileFields value={fields} onChange={edit} people={people}
-        details={<FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id} canEdit/>}>
-        <label>生年月日の月日・出生時刻・ふりがな・旧姓・人物紹介の公開範囲
-          <select value={audience.scope==='group'?audience.group:audience.scope}
-            onChange={e=>['tree','private'].includes(e.target.value)?changeAudience(e.target.value):changeAudience('group',e.target.value)}>
-            <option value="private">自分だけ</option>{groups.map(g=><option value={g.id} key={g.id}>家族グループ：{g.name}</option>)}<option value="tree">参加者全体</option>
-          </select>
-        </label>
-      </FamilyProfileFields> : <>
+        details={<FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id} canEdit/>}/> : <>
         <PersonNameFields parts="basic" value={fields} onChange={edit} people={people}/>
         <PartialDateFields parts="year" prefix="birth" label="生年" value={fields} onChange={edit}/>
         <PartialDateFields parts="year" prefix="death" label="没年" value={fields} onChange={edit}/>
