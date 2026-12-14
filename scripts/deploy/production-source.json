@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-15",
-  "vercelDeploymentId": "dpl_BJWrBXJduVzsNe6zSh8umUfLdNJd",
-  "previousVercelDeploymentId": "dpl_CMyrwpGa1L6meLgL5oqRtaZRUHUB",
-  "sourceBranch": "codex/guest-trial-purchase-recovery-20261215",
-  "sourceCommit": "2d1250c5e4daee8d1d6ff3287ac68697375205ad",
-  "mainJsAsset": "assets/app-BdCtW39y.js",
-  "mainJsSha256": "f36f7f663325dc0805d054b09660bb99137caf22b0ada14268fd93fe419f1e61",
-  "entryJsAsset": "assets/app-BdCtW39y.js",
-  "entryJsSha256": "f36f7f663325dc0805d054b09660bb99137caf22b0ada14268fd93fe419f1e61",
-  "familyJsAsset": "assets/FamilyPlaceApp-EKZHpaN2.js",
-  "familyJsSha256": "cb2713eedf51b5462949b3c13f6fe88e3b4de5965a4469aa6f4be6216af7b27b",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-BJowk87d.js",
-  "bookProductionJsSha256": "941d7568c364c7fd006450bd5c7b1b6bead4b6fbf93ceaa1cbb04c4a6cc0f0af",
+  "vercelDeploymentId": "dpl_3N8BJeNL7LqJyngvBbxALw9Ef2gT",
+  "previousVercelDeploymentId": "dpl_BJWrBXJduVzsNe6zSh8umUfLdNJd",
+  "sourceBranch": "codex/family-profile-sharing-release-20261215",
+  "sourceCommit": "4f416078e0e95ad64148573875e3400dbf883248",
+  "mainJsAsset": "assets/app-BrpNiIft.js",
+  "mainJsSha256": "c8af8f3c6cb11e789c30f311be31a6272143cf25bcf7dac3fa4dc314df15928c",
+  "entryJsAsset": "assets/app-BrpNiIft.js",
+  "entryJsSha256": "c8af8f3c6cb11e789c30f311be31a6272143cf25bcf7dac3fa4dc314df15928c",
+  "familyJsAsset": "assets/FamilyPlaceApp-dgx-mB2Y.js",
+  "familyJsSha256": "59cf615e6131056918bfb3bc59c5fd496d3890ea0ebb939068eeed9c7b93c066",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-CiHoBqvo.js",
+  "bookProductionJsSha256": "724fb66894ec98b632518e89c9bce880e4a96bf4b7619191a12f4c9a4c23c8f6",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "6ea7313194fbbed2965571aed23732b7568cb159197af9abb3f8d68ae750294a",
+  "htmlSha256": "d037c2a75fbd4788bd27858e070e80e4d2a4a285c839e925e75256bab1ddc105",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-Cxr8b1_O.js",
-  "adminJsSha256": "5447852bff5c2fff668996b6832da01b5df31c1622ea9ac3b0c116a450dfd046",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-Dlkki_5C.js",
-  "guestCheckoutJsSha256": "4b196f3e134d233170e40a62af60a04be2f74611986cdca49e7e3e7545faf882",
+  "adminJsAsset": "assets/AdminReview-YdyB8IHf.js",
+  "adminJsSha256": "b3ea021362fc96106e84fca42dedea7ce51e8ee61a6d08db428c59e6bbb8279b",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-Cd7OqDoP.js",
+  "guestCheckoutJsSha256": "8af5a354122560d5f739fa00366995256bb783fd5f8fc418a6f7f8486bbc772d",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -318,8 +318,8 @@
     ],
     "databaseEdgeOrStripeChanges": false
   },
-  "familyCssAsset": "assets/FamilyPlaceApp-tsfZyJRs.css",
-  "familyCssSha256": "f893423d61131c767e2e89932ae5d75be7db665ce445533f3c8a551e064e7ef8",
+  "familyCssAsset": "assets/FamilyPlaceApp-BOapOraA.css",
+  "familyCssSha256": "37456146181bdc0c0eb912106608566e26d0e0a44c311520174457e47613785b",
   "tsumugiDemoOneClickRefresh": {
     "testDeploymentId": "dpl_3ccDYEFGZxgpM2HeJixbDvTv4Ehc",
     "candidate": "https://tateyoko-book-pmq98bcjm-tateito-yokoito.vercel.app",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-NBrSpUgH.js",
-  "familyTreeJsSha256": "6c5faf678664466c8b3f7c287a3e8d37deef7c3da4aa27561899d0aa34f5890a",
+  "familyTreeJsAsset": "assets/FamilyTree-SvwhwpB0.js",
+  "familyTreeJsSha256": "8ab5a27b4c646ee6ba77dd77da1ae63b7b870f6cd462437502cfb18173fb42b9",
   "familyTreeCssAsset": "assets/FamilyTree-C42yYWf3.css",
   "familyTreeCssSha256": "9befb9946edea8522027e388b25ea78c3ceb0cb6543990191f9fd683a247b697",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-BBQ-wgEV.js",
-  "householdPickerJsSha256": "70d118f79fdede53cb8fd85e5fba6919d88fe25d0575e3e27a4eac45e01b8dee",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-CQBmEiQr.js",
+  "householdPickerJsSha256": "411bfc3a9fa072a0f94cc281040e248b961d5addb353acc00c642c4b1d8f77ab",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -914,5 +914,32 @@
     ],
     "productionCustomerWrites": false,
     "databaseEdgeStripeChanged": false
+  },
+  "familyBasicProfileSharingRelease": {
+    "testDeploymentId": "dpl_8sS54QS6vfnQDg4MjfeR8JvQJjR3",
+    "candidate": "https://tateyoko-book-wivxzl9u0-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/136",
+    "verified": [
+      "mobile sharing icon and save control at 320 px and 390 px",
+      "TEST transactional profile, membership, scope, raw data API, portrait crop and editable source checks",
+      "production schema, artifact hashes, HP, demo, family app, login, and purchase entries"
+    ],
+    "migration": "20261214221139",
+    "productionCustomerWrites": false,
+    "stripeOrEdgeChanged": false
+  },
+  "familyBasicProfileDefaultReset": {
+    "migration": "20261214224724",
+    "migrationCommit": "00e88590882e1cf8d7536afdd818b90e44fe5a91",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/137",
+    "deployedAt": "2026-12-15",
+    "testUiDeploymentId": "dpl_8sS54QS6vfnQDg4MjfeR8JvQJjR3",
+    "affectedProfiles": 136,
+    "verified": [
+      "earlier private and group scopes reset",
+      "tree-only access including display portraits",
+      "scope changes still save"
+    ],
+    "applicationDeploymentChanged": false
   }
 }

@@ -5,7 +5,7 @@ import { timelinePhotoAccept } from './lib/familyTimelinePhotos.js';
 import './family-home-growth.css';
 
 const indicators = [
-  ['people','登録人物','人'], ['participants','参加家族','人'], ['generations','つながり','世代'],
+  ['people','登録人物','人'], ['participants','参加者','人'], ['generations','つながり','世代'],
   ['stories','人生の語り','話'], ['memories','思い出','件'], ['books','完成BOOK','冊'],
 ];
 
@@ -57,10 +57,14 @@ function GrowthCard({ storageKey, stats, status, onTree, treeIllustration }) {
   const [open,toggle] = useExpanded(storageKey + ':growth');
   const id = useId();
   const metrics = stats || {};
+  const participantCount = metrics.participants?.total;
   const hasIncrease = indicators.some(([key]) => metrics[key]?.increase > 0);
   return <section className="fhg-growth" aria-label="家系図と家族のつながり">
     <button type="button" className="fhg-tree-link" onClick={onTree}>
-      <span><strong>家系図を開く</strong><small>みんなで育てる 家族の宝</small></span>
+      <span><strong>家系図を開く</strong>
+        {participantCount == null ? <small>みんなで育てる 家族の宝</small> :
+          <small className="fhg-tree-participants">家系図の参加者 <b>{formatNumber.format(participantCount)}人</b></small>}
+      </span>
       {treeIllustration}<ChevronRight aria-hidden="true"/>
     </button>
     <FoldButton expanded={open} controls={id} onClick={toggle}>家族のつながりと記録</FoldButton>

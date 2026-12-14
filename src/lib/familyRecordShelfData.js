@@ -1,3 +1,5 @@
+import { readFamilyAttachment } from './familyAttachmentData.js';
+import { openFamilyVideo } from './familyVideoPlayback.js';
 import { measureFamilyUsage } from './familyUsage.js';
 import { uploadFamilyMedia } from './familyStorage.js';
 
@@ -81,10 +83,13 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     async load() {
       const pageSize = 100;
       const result = [];
-      const links = new Map((await loadEventRecords()).map(row => [row.id,row.fact_id]));
+      const [firstPage, links] = contextual ? await Promise.all([
+        rpc('family_record_shelf_for_person',{input_person:personId,input_offset:0}),
+        loadEventRecords().then(rows => new Map(rows.map(row => [row.id,row.fact_id]))),
+      ]) : [];
       for (let offset = 0;; offset += pageSize) {
         if (contextual) {
-          const rows = await rpc('family_record_shelf_for_person',{input_person:personId,input_offset:offset});
+          const rows = offset === 0 ? firstPage : await rpc('family_record_shelf_for_person',{input_person:personId,input_offset:offset});
           result.push(...rows.map(row=>({
             id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
             year:row.event_year, month:row.event_month, day:row.event_day, createdAt:row.created_at,
@@ -132,17 +137,14 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       return download(originalPath(record.id));
     },
 
-    async loadMedia(record) {
-      if (contextual) {
-        const { data, error, response } = await client.functions.invoke('read-family-story-attachment', {
-          body:{kind:'person-record',personId,id:record.id},
-        });
-        if (error) throw error;
-        const mime = response?.headers.get('X-Media-Type');
-        return mime ? data.slice(0,data.size,mime) : data;
-      }
+    loadMedia(record) {
+      if (contextual) return readFamilyAttachment(client, 'person-record', record.id, personId);
       return download(record.adjustmentId ? adjustmentPath(record.id, record.adjustmentId) : originalPath(record.id));
     },
+
+    openVideo: contextual ? record => openFamilyVideo(client, {
+      kind:'person-record', personId, id:record.id,
+    }) : undefined,
 
     async linkProfileEvent(profileEvent, recordId) {
       await rpc('link_family_profile_event_record',{input_person:personId,input_event:profileEvent,input_asset:recordId});

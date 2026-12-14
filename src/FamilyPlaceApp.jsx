@@ -16,7 +16,7 @@ import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './Fa
 import FamilySharingGroups from './FamilySharingGroups.jsx';
 import { FamilyRecordEditor, FamilyRecordMetadata } from './FamilyRecordEditor.jsx';
 import { BirthDateFields } from './PersonDateFields.jsx';
-import { familyHomeGrowth } from './lib/familyHomeGrowth.js';
+import { useFamilyHomeGrowth } from './lib/useFamilyHomeGrowth.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, ChevronRight, Home, Image, Users } from 'lucide-react';
 import { Scene_Login, Scene_Recording, PhotoCorrectionFlow, ensureProfileExists, supabaseClient } from './App.jsx';
@@ -113,6 +113,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const accountRecords = !publicDemo && (contextualRecords || import.meta.env.VITE_FAMILY_RECORDS_ENABLED === 'true'
     || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && entryParams.get('family_records') === '1'));
   const recordsEnabled = publicDemo || Boolean(renderRecords) || accountRecords;
+  useEffect(() => {
+    if (accountRecords && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/pwa-sw.js').catch(() => {});
+    }
+  }, [accountRecords]);
   const shelfProjectId = !publicDemo && entryParams.get('book_shelf_project');
   const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
   const lineVerificationInvite = acceptingInvite && entryParams.get('invite_method') === 'line';
@@ -166,7 +171,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [homeGroups, setHomeGroups] = useState(() => isPublicDemoHome ? publicFamilyDemoHomeGroups : []);
   const [offerGroupSetup, setOfferGroupSetup] = useState(false);
   const [homeBooks, setHomeBooks] = useState(null);
-  const [homeSnapshot, setHomeSnapshot] = useState(null);
   const [homeActivityIntent, setHomeActivityIntent] = useState(null);
   const [homeActivityMessage, setHomeActivityMessage] = useState('');
   const [selfId, setSelfId] = useState(null);
@@ -239,6 +243,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [booksStatus, setBooksStatus] = useState('loading');
   const [loadedPersonScope, setLoadedPersonScope] = useState(null);
   const [failedPersonScope, setFailedPersonScope] = useState(null);
+  const booksLoadScope = useRef(null);
   const [personLoadAttempt, retryPersonLoad] = useState(0);
   const [checkoutProjectId, setCheckoutProjectId] = useState(null);
   const [consultationProjectId, setConsultationProjectId] = useState(null);
@@ -287,7 +292,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const facts = factData?.personId === selectedId ? factData.items : [];
   const linkedFactIds = useMemo(() => (factData?.personId === selectedId ? factData.items : [])
     .filter(fact => fact.person_id && fact.person_id !== selectedId).map(fact => fact.id),[factData,selectedId]);
-  const timelinePhotoScope = user && selectedId ? `${user.id}:${selectedId}` : null;
+  const timelinePhotoScope = user && selectedId ? JSON.stringify([user.id,familyId,selectedId]) : null;
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
   const [homeRecordDraft, setHomeRecordDraft] = useState(null);
@@ -299,7 +304,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     void loadPerson(selectedId);
   };
   useEffect(() => {
-    setRecordTimeline(null);
     if (!['timeline','memories'].includes(activeTab) || screen !== 'person' || !selectedId || !timelineSource) return;
     let active = true;
     const load = timelineSource.loadTimeline?.() || timelineSource.load().then(rows => rows.filter(record =>
@@ -509,33 +513,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return () => { active = false; };
   }, [dataClient, familyId, groupPreview, homePreview, people, publicDemo, screen, selfId, user?.id]);
 
-  useEffect(() => {
-    if (!familyId || !user?.id || publicDemo || renderRecords || screen !== 'home') return;
-    let active = true;
-    let request = 0;
-    const refresh = async () => {
-      const latest = ++request;
-      setHomeSnapshot({scope:personAccountScope,value:null,status:'loading'});
-      try {
-        const result = await dataClient.rpc('family_home_growth',{input_family:familyId});
-        if (result.error) throw result.error;
-        if (active && latest === request) setHomeSnapshot({scope:personAccountScope,value:result.data,status:'ready'});
-      } catch {
-        if (active && latest === request) setHomeSnapshot({scope:personAccountScope,value:null,status:'error'});
-      }
-    };
-    const refreshWhenVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
-    void refresh();
-    const timer = window.setInterval(refreshWhenVisible,60000);
-    window.addEventListener('pageshow',refreshWhenVisible);
-    document.addEventListener('visibilitychange',refreshWhenVisible);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      window.removeEventListener('pageshow',refreshWhenVisible);
-      document.removeEventListener('visibilitychange',refreshWhenVisible);
-    };
-  }, [dataClient, familyId, personAccountScope, publicDemo, renderRecords, screen, user?.id]);
+  const homeGrowth = useFamilyHomeGrowth(dataClient, familyId, user?.id,
+    !publicDemo && !renderRecords && screen === 'home');
 
   const loadPerson = useCallback(async personId => {
     const scope = JSON.stringify([personAccountScope, personId]);
@@ -543,11 +522,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const epoch = ++personLoadEpoch.current;
     const isCurrent = () => epoch === personLoadEpoch.current && currentPersonScope.current === scope;
     setLoadedPersonScope(previous => previous === scope ? previous : null);
-    setBooksStatus('loading');
-    setProjectsStatus('loading');
-    const [nextFacts, nextStories, bookResult, projectResult] = await Promise.all([
-      familyPlaceFacts(dataClient, personId, contextualRecords),
-      familyPlaceStories(dataClient, personId),
+    if (booksLoadScope.current !== scope) {
+      booksLoadScope.current = scope;
+      setPublishedBooks([]);
+      setDemoPublishedBook(null);
+      setVisibleBookProjects([]);
+      setBookStories([]);
+      setBooksStatus('loading');
+      setProjectsStatus('loading');
+    }
+    const booksAndProjects = Promise.all([
       publicDemo && !treePreview && personId === 'self'
         ? supabaseClient.functions.invoke('public-voice', {
           body: { publicId:SAMPLE_WEB_BOOK_ID },
@@ -566,9 +550,16 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       familyPlaceVisibleBookProjects(dataClient, personId)
         .then(data => ({ data })).catch(error => ({ error })),
     ]);
+    const [nextFacts, nextStories] = await Promise.all([
+      familyPlaceFacts(dataClient, personId, contextualRecords),
+      familyPlaceStories(dataClient, personId),
+    ]);
     if (!isCurrent()) return;
     setFacts({ personId, items: nextFacts });
     setStories(nextStories);
+    setLoadedPersonScope(scope);
+    const [bookResult, projectResult] = await booksAndProjects;
+    if (!isCurrent()) return;
     if (bookResult.error) { setPublishedBooks([]); setDemoPublishedBook(null); setBooksStatus('error'); }
     else { setPublishedBooks(bookResult.data); setDemoPublishedBook(bookResult.publication || null); setBooksStatus('ready'); }
     if (projectResult.error) { setVisibleBookProjects([]); setBookStories([]); setProjectsStatus('error'); }
@@ -2003,8 +1994,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {screen === 'home' && <FamilyHome people={people} relations={relations} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
       growth={!publicDemo && !renderRecords && familyId ? {
-        ...(homeSnapshot?.scope !== personAccountScope || homeSnapshot.status === 'loading'
-          ? {stats:null,news:[],status:'loading'} : familyHomeGrowth(homeSnapshot.value)),
+        ...homeGrowth,
         onActivity:openHomeActivity,message:homeActivityMessage,
       } : null}
       storageKey={isPublicDemoHome ? 'family-home-groups:public-demo' :
@@ -2198,7 +2188,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             initialEditorId={id} onEditorDone={onEditorDone} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} eventEditingEnabled onTimelineChanged={reloadRecordEvents} store={demoRecordStore}/>
             : <FamilyAccountRecords key={id} client={dataClient} userId={user.id} familyId={familyId}
-              person={person} people={people} relations={relations} initialEditorId={id} onEditorDone={onEditorDone}
+              existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialEditorId={id} onEditorDone={onEditorDone}
               groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords}
               onTimelineChanged={reloadRecordEvents}/>}
         </React.Suspense> : null}
@@ -2211,7 +2201,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           onTimelineChanged={reloadRecordEvents} store={demoRecordStore}
           initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
-            person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
+            existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} onOpenEvent={contextualRecords ? openEvent : null}
             onTimelineChanged={reloadRecordEvents} contextual={contextualRecords}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
@@ -2231,7 +2221,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       timelineRecords={activeTab === 'timeline' ? currentRecordTimeline?.records
         : activeTab === 'memories' ? currentRecordTimeline?.records?.filter(record => record.factId) : undefined}
       timelineRecordsError={activeTab === 'timeline' && currentRecordTimeline?.error}
-      loadTimelineRecord={timelineSource?.loadMedia}
+      loadTimelineRecord={timelineSource?.loadMedia} openTimelineRecordVideo={timelineSource?.openVideo}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={demoRecordStore || timelineRecordStore}
       attachmentSharingGroups={attachmentSharingGroups}
       onUnlinkProfileRecord={(demoRecordStore || contextualRecords) ? unlinkProfileEventRecord : null}

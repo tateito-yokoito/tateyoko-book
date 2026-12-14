@@ -95,7 +95,7 @@ function TimelineEventDetail({ event, people, client, returnLabel, onClose, onOp
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
-  initialTimelineEventId, initialStoryId, timelineRecords = [], timelineRecordsError = false, loadTimelineRecord, renderTimelineRecordEditor,
+  initialTimelineEventId, initialStoryId, timelineRecords = [], timelineRecordsError = false, loadTimelineRecord, openTimelineRecordVideo, renderTimelineRecordEditor,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, attachmentSharingGroups = null, onUnlinkProfileRecord, canManageTimelineAttachments, timelineAreaSharing,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
@@ -133,7 +133,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   }
   const timeline = addTimelineRecordMedia(
     facts.map(event => ({ ...event, photos:timelinePhotosForEvent(timelinePhotos, event) })),
-    timelineRecords, loadTimelineRecord,
+    timelineRecords, loadTimelineRecord, openTimelineRecordVideo,
   );
   const photoEvents = timeline.filter(event => (event.galleryPhotos || event.photos).length);
   const visibleTimeline = timeline.filter(event => event.showInTimeline !== false);
