@@ -215,6 +215,28 @@ function dataUrlToBlob(url) {
   return new Blob([bytes], { type });
 }
 
+async function demoMediaBlob(value) {
+  if (value.startsWith('data:')) return dataUrlToBlob(value);
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password ||
+      !/^[a-z0-9]+\.supabase\.co$/.test(url.hostname) ||
+      !url.pathname.startsWith('/storage/v1/object/sign/tsumugi-demo-media/')) {
+    throw new Error('公開デモのメディアURLを確認できませんでした');
+  }
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('公開デモのメディアを読み込めませんでした');
+  return response.blob();
+}
+
+async function demoMediaResult(value, missingMessage) {
+  try {
+    if (!value) throw new Error(missingMessage);
+    return { data:await demoMediaBlob(value), error:null };
+  } catch (error) {
+    return { data:null,error };
+  }
+}
+
 function createDemoRecordShelf(store, personId) {
   const { read,write } = store;
   const metadata = ({sourceUrl, adjustedUrl, ...record}) => ({...clone(record), existing:true});
@@ -237,7 +259,7 @@ function createDemoRecordShelf(store, personId) {
     const item = find(record);
     const url = adjusted && item?.adjustedUrl || item?.sourceUrl;
     if (!url) throw new Error('記録のファイルがありません');
-    return dataUrlToBlob(url);
+    return demoMediaBlob(url);
   };
   const withProfileLink = (item, profileEvent) => ({
     ...item,profileLinks:[...new Set([...(item.profileLinks || []),`${personId}:${profileEvent}`])],
@@ -380,8 +402,7 @@ function createDemoClient(store, portraits) {
           } catch { /* The shared avatar falls back to an illustration. */ }
         }
         const value = read().media[path];
-        return value ? { data:dataUrlToBlob(value), error:null }
-          : { data:null,error:new Error('写真がありません') }; },
+        return demoMediaResult(value, '写真がありません'); },
       async remove(paths) { paths.forEach(path => { delete read().media[path]; }); write(); return { error:null }; },
     }) },
     functions:{ async invoke(name, options) {
@@ -389,7 +410,7 @@ function createDemoClient(store, portraits) {
         const rows = options?.body?.kind === 'timeline' ? read().timelinePhotos : read().mediaRows;
         const row = rows.find(item => item.id === options?.body?.id);
         const value = row && read().media[row.storage_path];
-        return value ? { data:dataUrlToBlob(value), error:null } : { data:null,error:new Error('メディアがありません') };
+        return demoMediaResult(value, 'メディアがありません');
       }
       return { data:null,error:new Error('この機能は公開デモでは利用できません') };
     } },
