@@ -1,6 +1,7 @@
 import React from 'react';
 import CommerceV2Purchase from './CommerceV2Purchase.jsx';
 import { saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
+import { guestTrialClaimRequested, guestTrialPurchasePerson } from './lib/guestTrialClaim.js';
 import { createPurchaseHandoff } from './lib/commercePurchaseHandoff.js';
 import { isGuestBookSelection } from './lib/individualPurchaseEndpoint.js';
 
@@ -18,8 +19,7 @@ export default function PurchaseSelectionEntry({ client, projectId, projectAcces
       if (canStartGuestBookCheckout?.(selection)) return startGuestBookCheckout(selection);
       const url = new URL(window.location.href);
       const handoffToken = await createPurchaseHandoff(client, selection,
-        url.searchParams.get('guest_trial_claim') === '1', window.localStorage, url.searchParams.get('trial_person'));
-      url.searchParams.delete('trial_person');
+        guestTrialClaimRequested(url.search), window.localStorage, guestTrialPurchasePerson(url.search));
       if (startGuestBookCheckout) {
         url.searchParams.delete('hp_checkout');
         url.searchParams.delete('hp_checkout_test');

@@ -66,7 +66,7 @@ import TrialCompletionConnected from "./TrialCompletionConnected.jsx";
 import TrialGiftPurchaseReview from "./TrialGiftPurchaseReview.jsx";
 import ChildhoodTrialIntro from './ChildhoodTrialIntro.jsx';
 import { CHILDHOOD_TRIAL_QUESTIONS, isChildhoodTrial } from './lib/childhoodTrial.js';
-import { bindGuestTrialToPurchase, claimGuestTrialForProject, clearGuestTrialClaimRequest, guestTrialClaimRequested, pendingGuestTrialProject } from './lib/guestTrialClaim.js';
+import { bindGuestTrialToPurchase, claimGuestTrialForProject, clearGuestTrialClaimRequest, guestTrialClaimRequested, guestTrialReturnUrl, pendingGuestTrialProject, preserveGuestTrialPurchaseContext } from './lib/guestTrialClaim.js';
 import {loadPublishedQuestionCopy,withPublishedQuestionCopy} from './lib/questionCopy.js';
 import { isFreeTrialExpired, freeTrialRetentionDays, freeTrialExpiryLabel } from './lib/freeTrialRetention.js';
 import { ownProjectHasStarted, ownStoryEntryUrl } from './lib/ownStoryEntry.js';
@@ -547,7 +547,7 @@ function getAuthReturnUrlFromCurrentLocation() {
 
   const entryMode = params.get("entry");
   if (entryMode) url.searchParams.set("entry", entryMode);
-  if (guestTrialClaimRequested(params.toString())) url.searchParams.set('guest_trial_claim', '1');
+  preserveGuestTrialPurchaseContext(params, url.searchParams);
   if (commercePurchaseReviewRequested(params.toString())) url.searchParams.set('purchase_review', '1');
   const purchaseHandoff = purchaseHandoffToken(params.toString());
   if (purchaseHandoff) url.searchParams.set('purchase_handoff', purchaseHandoff);
@@ -8544,8 +8544,8 @@ if (getProjectRoleInviteTokenFromUrl()) {
             }} /> : <PurchaseSelectionEntry client={supabaseClient} projectId={foundation?.project?.id}
               onBack={() => {
                 const url = new URL(window.location.href);
-                if (url.searchParams.get('guest_trial_claim') === '1') {
-                  window.location.assign('/?guest_trial=1');
+                if (guestTrialClaimRequested(url.search)) {
+                  window.location.assign(guestTrialReturnUrl(url.search));
                   return;
                 }
                 url.searchParams.delete('entry');
@@ -8592,7 +8592,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
         <p role="alert" className="mt-7 leading-loose text-white/70">{guestClaimError}</p>
         <button type="button" className="mt-10 rounded-full bg-[#e8e4d8] px-6 py-4 text-[#152336]"
           onClick={() => window.location.reload()}>もう一度試す</button>
-        <a href="/?guest_trial=1" className="mt-6 text-sm text-white/65 underline">無料3問の語りに戻る</a>
+        <a href={guestTrialReturnUrl()} className="mt-6 text-sm text-white/65 underline">無料3問の語りに戻る</a>
       </section>}
 
       {scene === "trial_expired" && (

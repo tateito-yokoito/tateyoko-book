@@ -2,10 +2,31 @@ import { guestTrialSelfStorageKey, readGuestTrialSession } from './guestTrialApi
 import { clearPendingGuestHandoff, pendingGuestHandoff } from './commercePurchaseHandoff.js';
 
 export const GUEST_TRIAL_CLAIM_PARAM = 'guest_trial_claim';
+const trialPersonParam = 'trial_person';
+const personIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const pendingKey = 'tateyoko:guest-trial:purchase-pending:v1';
 
 export function guestTrialClaimRequested(search = window.location.search) {
   return new URLSearchParams(search).get(GUEST_TRIAL_CLAIM_PARAM) === '1';
+}
+
+export function guestTrialPurchasePerson(search = window.location.search) {
+  const personId = new URLSearchParams(search).get(trialPersonParam);
+  return personIdPattern.test(personId || '') ? personId : null;
+}
+
+export function guestTrialReturnUrl(search = window.location.search) {
+  const params = new URLSearchParams({ guest_trial: '1' });
+  const personId = guestTrialPurchasePerson(search);
+  if (personId) params.set('person', personId);
+  return `/?${params}`;
+}
+
+export function preserveGuestTrialPurchaseContext(source, target) {
+  if (!guestTrialClaimRequested(source)) return;
+  target.set(GUEST_TRIAL_CLAIM_PARAM, '1');
+  const personId = guestTrialPurchasePerson(source);
+  if (personId) target.set(trialPersonParam, personId);
 }
 
 export function guestTrialPurchaseUrl(location = window.location, personId = null) {
@@ -13,7 +34,7 @@ export function guestTrialPurchaseUrl(location = window.location, personId = nul
   url.searchParams.set('app', '1');
   url.searchParams.set('entry', 'purchase');
   url.searchParams.set(GUEST_TRIAL_CLAIM_PARAM, '1');
-  if (personId) url.searchParams.set('trial_person', personId);
+  if (personIdPattern.test(personId || '')) url.searchParams.set(trialPersonParam, personId);
   return url.toString();
 }
 

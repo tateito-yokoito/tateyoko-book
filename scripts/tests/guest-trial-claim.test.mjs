@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  bindGuestTrialToPurchase, claimGuestTrialForProject, guestTrialClaimRequested, guestTrialPurchaseUrl, pendingGuestTrialProject,
+  bindGuestTrialToPurchase, claimGuestTrialForProject, guestTrialClaimRequested, guestTrialPurchaseUrl, pendingGuestTrialProject, guestTrialReturnUrl, preserveGuestTrialPurchaseContext,
 } from '../../src/lib/guestTrialClaim.js';
 import { buildStorySections } from '../../src/lib/storyPages.js';
 
@@ -17,6 +17,24 @@ test('purchase return keeps the guest capability out of the URL', () => {
   assert.equal(new URL(url).searchParams.get('entry'), 'purchase');
   assert.equal(guestTrialClaimRequested(new URL(url).search), true);
   assert.equal(url.includes(token), false);
+});
+
+test('selecting a product and returning across authentication keeps the original person scope', () => {
+  const purchase = new URL(guestTrialPurchaseUrl({ origin: 'https://example.test' }, projectId));
+  purchase.searchParams.set('purchase_review', '1');
+  purchase.searchParams.set('purchase_handoff', token);
+  const authReturn = new URL('https://example.test/?app=1&entry=purchase');
+  preserveGuestTrialPurchaseContext(purchase.searchParams, authReturn.searchParams);
+  for (const url of [purchase, authReturn]) {
+    assert.equal(guestTrialClaimRequested(url.search), true);
+    assert.equal(guestTrialReturnUrl(url.search), `/?guest_trial=1&person=${projectId}`);
+    assert.ok(!guestTrialReturnUrl(url.search).includes(token));
+  }
+  assert.equal(guestTrialReturnUrl('?guest_trial_claim=1'), '/?guest_trial=1');
+  assert.equal(guestTrialReturnUrl('?trial_person=invalid'), '/?guest_trial=1');
+  const unrelated = new URLSearchParams();
+  preserveGuestTrialPurchaseContext(`?trial_person=${projectId}`, unrelated);
+  assert.equal(unrelated.size, 0);
 });
 
 test('the guest is bound before checkout and claimed only after purchase', async () => {
