@@ -56,7 +56,7 @@ function GrowthCard({ stats, status, onTree, treeIllustration }) {
     </button>
     <button type="button" className="fhg-fold fhg-growth-toggle" aria-expanded={open}
       aria-controls={id} onClick={() => setOpen(value => !value)}>
-      <span className="fhg-growth-caption">みんなで育てる家族の宝<ChevronDown aria-hidden="true"/></span>
+      <span className="fhg-growth-caption"><span>みんなで育てる家族の宝</span><ChevronDown aria-hidden="true"/></span>
       {!open && <span className="fhg-growth-summary">{summaryIndicators.map(([key,label,unit]) =>
         <span key={key}><span>{label}</span><b><MetricValue metric={metrics[key]} unit={unit}/></b></span>)}</span>}
     </button>
@@ -119,8 +119,10 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
 
   const statusText = status === 'error' ? '記録を読み込めませんでした。' :
     status === 'loading' ? '読み込み中…' : '更新なし';
-  const summaryText = summary?.length ?
-    summary.map(({label,count}) => label + formatNumber.format(count) + '件').join('・') : statusText;
+  const actors = summary?.actors || [];
+  const visibleActors = actors.slice(0,4);
+  const overflow = actors.length - visibleActors.length;
+  const summaryText = summary?.count ? formatNumber.format(summary.count) + '件' : statusText;
 
   return <section className="fhg-news">
     <header><h2><FoldButton expanded={open} controls={id} onClick={() => setOpen(value => !value)}>
@@ -133,7 +135,18 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
           if (files.length) onPickRecords(files);
         }}/></label>}
     </header>
-    {!open && <p className="fhg-news-summary"><span>直近30日</span><span>{summaryText}</span></p>}
+    {!open && <p className="fhg-news-summary">
+      <span><span className="fhg-sr-only">直近30日間の</span>更新<span aria-hidden="true">💡</span></span>
+      {visibleActors.length > 0 && <span className="fhg-news-actors">
+        {visibleActors.map(({id,name}) => <span key={id} className="fhg-avatar" role="img"
+          aria-label={name || '更新者'} title={name || undefined}>
+          <span aria-hidden="true"><FamilyAvatar person={byId.get(id)}/></span>
+        </span>)}
+        {overflow > 0 && <span className="fhg-news-actors-more"><span aria-hidden="true">＋{formatNumber.format(overflow)}</span>
+          <span className="fhg-sr-only">ほか{formatNumber.format(overflow)}人</span></span>}
+      </span>}
+      <span>{summaryText}</span>
+    </p>}
     <div id={id} hidden={!open} className="fhg-news-content">
       {news.length ? <ul className="fhg-news-list">{news.map(item => <li key={item.key}>{renderRecord(item)}</li>)}</ul> :
         <p className="fhg-empty" role="status">{statusText}</p>}
