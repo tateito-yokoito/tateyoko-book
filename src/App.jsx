@@ -12961,7 +12961,7 @@ export function Scene_ThemeComplete({ onAdd, onBack, continueLabel, error, compl
           </button>
         ) : (
           <div>
-            <p className="text-[1.35rem] leading-[1.9] text-white/92 text-narrative">九つのテーマを、<br />すべてたどりました</p>
+            <p className="text-[1.35rem] leading-[1.9] text-white/92 text-narrative">{completedTheme.themeCount ? `${completedTheme.themeCount}つ` : '九つ'}のテーマを、<br />すべてたどりました</p>
             <p className="mt-6 text-sm leading-[2] text-white/48">重ねてきた声が、あなたの物語の輪郭になりました。</p>
             <button type="button" onClick={onFinish} className="btn-quiet mt-10 w-full rounded-xl bg-[#f5f3ed] py-4 text-[#18243a]">物語を振り返る →</button>
           </div>

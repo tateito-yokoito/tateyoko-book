@@ -200,7 +200,8 @@ serve(async request => {
       const { data: claimedSessions, error: claimedLookupError } = await admin
         .from('guest_trial_sessions').select('id,claimed_project_id')
         .eq('status', 'claimed')
-        .lt('last_used_at', new Date(Date.now() - 86400000).toISOString())
+        .lt('last_used_at', new Date(cleanupAt.getTime() - 86400000).toISOString())
+        .or(`question_version.neq.${curriculum.version},expires_at.lte.${cleanupAt.toISOString()}`)
         .order('last_used_at').limit(25);
       if (claimedLookupError) throw claimedLookupError;
       for (const session of claimedSessions || []) {
