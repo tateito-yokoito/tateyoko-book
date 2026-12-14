@@ -18,9 +18,9 @@ function useTimelineMediaUrl(client, photo, file, enabled, loadRecord, streamVid
     revision:record?.adjustmentId || photo.storage_path,
     file, enabled, loaderScope:loadRecord || client,
     load:record && loadRecord ? () => loadRecord(record) : () => downloadFamilyTimelinePhoto(client, photo.id),
-    openStream:streamVideo && !file && (record
+    openStream:streamVideo && !file ? (record
       ? (photo.openRecordVideo ? () => photo.openRecordVideo(record) : null)
-      : () => openFamilyVideo(client, { kind:'timeline', id:photo.id })),
+      : () => openFamilyVideo(client, { kind:'timeline', id:photo.id })) : null,
   });
 }
 
