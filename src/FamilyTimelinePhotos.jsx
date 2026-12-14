@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, Image, Lock, Play } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
+import FamilyRecordSharing, { RecordScopeIcon, recordScopeLabels } from './FamilyRecordSharing.jsx';
 import {
   downloadFamilyTimelinePhoto, timelineAssetType, timelinePhotoAccept, validateTimelinePhotos,
   TIMELINE_ATTACHMENT_LIMIT, TIMELINE_ATTACHMENT_LIMIT_ERROR, timelineAttachmentLimitMessage,
@@ -46,12 +47,12 @@ function PendingTimelineMedia({ client, photo, file = photo.file || null, loadRe
   return <img src={url} alt={photo.caption || '出来事の写真'}/>;
 }
 
-function TimelineThumbnail({ client, photo }) {
+function TimelineThumbnail({ client, photo, showStatus = false }) {
   const tile = useRef(null);
   const [visible, setVisible] = useState(false);
   const [frameUnavailable, setFrameUnavailable] = useState(false);
   const isVideo = photo.asset_type === 'video';
-  const { url } = useTimelineMediaUrl(client, photo.id, photo.file, visible, photo.record, photo.loadRecord);
+  const { url, error } = useTimelineMediaUrl(client, photo.id, photo.file, visible, photo.record, photo.loadRecord);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
@@ -71,7 +72,10 @@ function TimelineThumbnail({ client, photo }) {
       <span className="fp-timeline-thumbnail-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span>
     </> : url && !frameUnavailable
       ? <img src={url} alt="" onError={() => setFrameUnavailable(true)}/>
-      : <Image size={17} aria-hidden="true"/>}
+      : showStatus && (error || frameUnavailable || visible)
+        ? <span className="fp-timeline-thumbnail-status" aria-hidden="true">
+          {error || frameUnavailable ? 'プレビューを表示できません' : '読み込み中…'}
+        </span> : <Image size={17} aria-hidden="true"/>}
   </span>;
 }
 
@@ -102,19 +106,19 @@ function TimelinePhotoCorrection({ file, onComplete, onClose }) {
   </dialog>;
 }
 
-function OpenTimelineMedia({ client, photo, index, onOpen }) {
+function OpenTimelineMedia({ client, photo, index, onOpen, showStatus }) {
   const kind = photo.asset_type === 'video' ? '動画' : '写真';
   return <button type="button" className="fp-timeline-media-button" aria-haspopup="dialog"
     aria-label={photo.caption ? `${photo.caption}の${kind}を開く` : `${index + 1}件目の${kind}を開く`}
     onClick={event => onOpen(photo.id,event.currentTarget)}>
-    <TimelineThumbnail client={client} photo={photo}/>
+    <TimelineThumbnail client={client} photo={photo} showStatus={showStatus}/>
   </button>;
 }
 
 export function FamilyTimelineGallery({ client, photos, onOpen }) {
   return <div className="fp-timeline-photo-grid">{photos.map((photo,index) =>
     <figure key={photo.id}>
-      <OpenTimelineMedia client={client} photo={photo} index={index} onOpen={onOpen}/>
+      <OpenTimelineMedia client={client} photo={photo} index={index} onOpen={onOpen} showStatus/>
       {photo.caption && <figcaption>{photo.caption}</figcaption>}
     </figure>
   )}</div>;
@@ -188,8 +192,12 @@ export function timelineMediaSummary(photos, videos) {
   return [photos ? `写真 ${photos}枚` : '', videos ? `動画 ${videos}本` : ''].filter(Boolean).join('・');
 }
 
+export const defaultAttachmentSharing = {scope:'tree',groupIds:[],individual:true};
+export const hasIncompleteAttachmentSharing = queue => queue.some(photo =>
+  photo.sharing?.scope === 'group' && !photo.sharing.groupIds.length);
+
 export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedCount = 0,
-  savedPhotos = [], recordStore = null, personId, honorRecordSharing = false }) {
+  savedPhotos = [], recordStore = null, personId, sharingGroups = null }) {
   const [error, setError] = useState('');
   const [recordPickerOpen, setRecordPickerOpen] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState([]);
@@ -197,6 +205,7 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
   const selectionOrder = useRef(new Map());
   const attachmentCount = savedCount + queue.length;
   const isFull = attachmentCount >= TIMELINE_ATTACHMENT_LIMIT;
+  const savesRecords = sharingGroups !== null;
   const select = event => {
     const files = Array.from(event.target.files || []);
     event.target.value = '';
@@ -211,7 +220,9 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
     } catch (cause) { setError(cause.message); }
   };
   return <div className="fp-timeline-attachment-picker">
-    <p className="fp-event-photo-privacy"><Lock aria-hidden="true"/>{honorRecordSharing ? '写真・動画には、記録の共有範囲が適用されます' : '登録した人だけが見られます'}</p>
+    <p className="fp-event-photo-privacy">{savesRecords
+      ? <><RecordScopeIcon scope="tree"/>新しく添付する写真・動画の初期共有範囲は家系図参加者です。</>
+      : <><Lock aria-hidden="true"/>新しく添付する写真・動画は登録した人だけが見られます。</>}</p>
     <p className="fp-event-photo-limit">写真・動画 合計 {attachmentCount} / {TIMELINE_ATTACHMENT_LIMIT}件{isFull && '（上限）'}</p>
     <label className="fp-event-photo-picker" aria-disabled={busy || isFull}><Camera aria-hidden="true"/>写真・動画を選ぶ
       <input type="file" accept={timelinePhotoAccept} multiple onChange={select} disabled={busy || isFull}/>
@@ -220,7 +231,7 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
       onClick={() => setRecordPickerOpen(true)}>記録から選ぶ</button>}
     {recordPickerOpen && <React.Suspense fallback={<p className="fp-note" role="status">記録を開いています…</p>}>
       <FamilyRecordPicker store={recordStore} personId={personId}
-        excludedIds={new Set([...queue.map(photo => photo.record?.id), ...savedPhotos.map(photo => photo.record_asset_id)])}
+        excludedIds={new Set([...queue.map(photo => photo.record?.id), ...savedPhotos.map(photo => photo.record_asset_id || photo.record?.id)])}
         max={TIMELINE_ATTACHMENT_LIMIT - attachmentCount} onClose={() => setRecordPickerOpen(false)}
         onAdd={records => {
           onChange([...queue, ...records.map(record => ({
@@ -251,6 +262,16 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
             <input type="text" value={photo.caption} maxLength={240} disabled={busy} onChange={event =>
               onChange(queue.map(item => item.id === photo.id ? { ...item, caption:event.target.value } : item))}/>
           </label>
+          {savesRecords && (photo.record
+            ? <p className="frs-help">選んだ記録の共有範囲が適用されます。</p>
+            : <details className="frs-sharing-details">
+              <summary><RecordScopeIcon scope={(photo.sharing || defaultAttachmentSharing).scope}/>
+                写真・動画の共有範囲 · {recordScopeLabels[(photo.sharing || defaultAttachmentSharing).scope]}
+              </summary>
+              <FamilyRecordSharing label={`${index + 1}件目の共有範囲`} value={photo.sharing || defaultAttachmentSharing}
+                groups={sharingGroups} saving={busy} onChange={sharing =>
+                  onChange(queue.map(item => item.id === photo.id ? {...item,sharing} : item))}/>
+            </details>)}
           {photo.asset_type === 'photo' && !photo.record && <button type="button" disabled={busy}
             onClick={() => setPendingPhotos([photo])}>写真を調整する</button>}
           <button type="button" disabled={busy} onClick={() => { setError(''); onChange(queue.filter(item => item.id !== photo.id)); }}>選択を外す</button>
@@ -260,24 +281,17 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
   </div>;
 }
 
-export function FamilyEventPhotoEditor({ client, event, onSavePhoto, onEditCaption, onRemovePhoto, onClose, onOpen, recordStore, personId }) {
-  const dialog = useRef(null);
+export function FamilyEventPhotoManager({ client, event, onSavePhoto, onEditCaption, onRemovePhoto, closeGuard, onOpen, recordStore, personId, allowAdd, sharingGroups }) {
   const [queue, setQueue] = useState([]);
   const [captions, setCaptions] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    const element = dialog.current;
-    element.showModal();
-    return () => element.close();
-  }, []);
+    closeGuard.current = () => !busy && ((!queue.length && !Object.keys(captions).length) ||
+      window.confirm('保存していない添付やキャプションがあります。閉じますか？'));
+    return () => { closeGuard.current = null; };
+  }, [busy, queue, captions, closeGuard]);
 
-  const close = () => {
-    if (busy) return;
-    if ((queue.length || Object.keys(captions).length) &&
-      !window.confirm('保存していない添付やキャプションがあります。閉じますか？')) return;
-    onClose();
-  };
   const save = async () => {
     setBusy(true);
     setError('');
@@ -316,16 +330,11 @@ export function FamilyEventPhotoEditor({ client, event, onSavePhoto, onEditCapti
     catch { setError('添付を削除できませんでした。もう一度お試しください。'); }
     finally { setBusy(false); }
   };
-  return <dialog className="fp-event-photo-dialog" ref={dialog} aria-labelledby="fp-event-photo-title"
-    onCancel={e => { e.preventDefault(); close(); }}>
-    <header>
-      <button type="button" onClick={close} disabled={busy}>← 戻る</button>
-      <h2 id="fp-event-photo-title">{event.label}の写真・動画</h2>
-    </header>
-    <TimelineAttachmentPicker client={client} queue={queue} onChange={setQueue} busy={busy} savedCount={event.photos.length}
-      savedPhotos={event.photos} recordStore={recordStore} personId={personId}/>
+  return <>
+    {allowAdd && <TimelineAttachmentPicker client={client} queue={queue} onChange={setQueue} busy={busy} savedCount={(event.galleryPhotos || event.photos).length}
+      savedPhotos={event.galleryPhotos || event.photos} recordStore={recordStore} personId={personId} sharingGroups={sharingGroups}/>}
     {error && <p className="fp-error" role="alert">{error}</p>}
-    {queue.length > 0 && <button className="fp-primary" type="button" onClick={save} disabled={busy}>{busy ? '保存中…' : `${queue.length}件の添付を保存する`}</button>}
+    {queue.length > 0 && <button className="fp-primary" type="button" onClick={save} disabled={busy || hasIncompleteAttachmentSharing(queue)}>{busy ? '保存中…' : `${queue.length}件の添付を保存する`}</button>}
     {event.photos.length > 0 && <section className="fp-event-photo-edit-list" aria-label="保存した添付">
       <h3>保存した添付</h3>
       {event.photos.map((photo, index) => <div className="fp-event-photo-edit-row" key={photo.id}>
@@ -340,7 +349,7 @@ export function FamilyEventPhotoEditor({ client, event, onSavePhoto, onEditCapti
         </div>
       </div>)}
     </section>}
-  </dialog>;
+  </>;
 }
 
 export function formatTimelinePhotoUsage(bytes) {

@@ -109,7 +109,9 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     },
 
     async loadTimeline() {
-      const result = (await loadEventRecords()).map(row => ({
+      const [events, profileEvents] = await Promise.all([loadEventRecords(), contextual
+        ? rpc('list_family_profile_event_records',{input_person:personId}) : []]);
+      const result = [...events, ...profileEvents.map(row => ({...row,fact_id:row.profile_event}))].map(row => ({
         id:row.id, factId:row.fact_id, kind:row.asset_type, title:row.title, memo:row.caption,
       }));
       for (let offset = 0;; offset += 100) {
@@ -142,6 +144,14 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       return download(record.adjustmentId ? adjustmentPath(record.id, record.adjustmentId) : originalPath(record.id));
     },
 
+    async linkProfileEvent(profileEvent, recordId) {
+      await rpc('link_family_profile_event_record',{input_person:personId,input_event:profileEvent,input_asset:recordId});
+    },
+
+    async unlinkProfileEvent(profileEvent, recordId) {
+      await rpc('unlink_family_profile_event_record',{input_person:personId,input_event:profileEvent,input_asset:recordId});
+    },
+
     async save(records, event = null) {
       const updates = [];
       for (const record of records) {
@@ -159,13 +169,17 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         });
       }
       const args = {input_records:updates, input_people:records[0].personIds, ...(personId ? {input_person:personId} : {})};
-      if (event) await rpc('save_family_records_with_event',{...args,input_event:event});
+      if (event?.mode === 'profile') {
+        await rpc('link_family_profile_event_record',{
+          input_person:personId,input_event:event.id,input_asset:updates[0].id,input_records:updates,
+        });
+      } else if (event) await rpc('save_family_records_with_event',{...args,input_event:event});
       else await rpc(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',args);
       for (const record of records) {
         if (!record.existing) measureFamilyUsage(client, familyId, 'record_saved', 'record', record.id);
       }
       return records.map((record,index) => ({
-        ...record, ...(event && {eventId:event.id}), file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
+        ...record, ...(event && event.mode !== 'profile' && {eventId:event.id}), file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
       }));
     },
   };

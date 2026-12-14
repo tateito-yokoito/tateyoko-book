@@ -40,6 +40,9 @@
 .frs-metadata :is(input,select,textarea),.frs-people input[type=search]{width:100%;border:1px solid #dbe3d7;border-radius:8px;padding:8px 10px;background:#fffefa;color:#273c31;font:inherit;font-weight:400;min-height:42px}
 .frs-people-controls,.frs-save-actions{display:flex;gap:8px;flex-wrap:wrap}
 .frs-save-actions > *{flex:1 1 130px}
+.frs-save-actions-quick{align-items:flex-start}
+.frs-save-primary{display:grid;gap:5px}
+.frs-save-primary small{color:#53675a;font-size:12px;text-align:center}
 .frs-secondary,.frs-people-controls button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;border:1px solid #c6d4c7;border-radius:8px;background:#fffefa;color:#315b45;font-size:14px;cursor:pointer}
 .frs-secondary:disabled{opacity:.5;cursor:default}
 .frs-skip{justify-self:center;border-color:transparent;background:transparent}
