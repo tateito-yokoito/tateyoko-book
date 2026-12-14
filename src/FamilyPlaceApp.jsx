@@ -515,7 +515,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     let request = 0;
     const refresh = async () => {
       const latest = ++request;
-      setHomeSnapshot({scope:personAccountScope,value:null,status:'loading'});
+      setHomeSnapshot(previous => previous?.scope === personAccountScope && previous.status === 'ready'
+        ? previous : {scope:personAccountScope,value:null,status:'loading'});
       try {
         const result = await dataClient.rpc('family_home_growth',{input_family:familyId});
         if (result.error) throw result.error;

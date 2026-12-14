@@ -38,6 +38,7 @@
 .fhg-tree-link .mobile-tree-visual{display:block}
 .fhg-tree-link>svg{width:17px;height:17px;flex:none;color:#36573b}
 .fhg-tree-link strong{display:block;color:#2c4f32;font-size:1.125rem;line-height:1.4}
+.fhg-tree-participants b{color:#26412f;font-weight:700;white-space:nowrap}
 .fhg-growth>.fhg-fold{width:100%;justify-content:space-between;padding-inline:12px;font-size:.9375rem}
 .fhg-growth-content{padding:0 12px 9px}
 .fhg-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin:0}
