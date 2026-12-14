@@ -89,7 +89,9 @@ for(const route of config.headers||[])for(const header of route.headers||[]){
 }
 fs.writeFileSync(path.join(outDir,'vercel.json'),JSON.stringify(config,null,2));
 fs.cpSync('public/pwa',path.join(outDir,'pwa'),{recursive:true});
-fs.copyFileSync('public/pwa-sw.js',path.join(outDir,'pwa-sw.js'));
+const workerSource = fs.readFileSync(path.join(root,'public/pwa-sw.js'),'utf8');
+fs.writeFileSync(path.join(outDir,'pwa-sw.js'), workerSource
+  .replace('wquxjeqkumossjxehdop|zpswxefgfabzvxdbtyvq',ref));
 // Keep the phone-size desktop frame and direct phone entry for owner review.
 fs.copyFileSync('family-place-mobile.html',path.join(outDir,'family-place-mobile.html'));
 fs.copyFileSync('public/family-place-mobile-redirect.js',path.join(outDir,'family-place-mobile-redirect.js'));

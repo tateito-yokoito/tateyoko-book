@@ -91,7 +91,9 @@ for (const relative of [...fs.readFileSync('index.html','utf8').matchAll(/(?:src
 }
 fs.cpSync(path.join(root,'public/assets'),path.join(outDir,'assets'),{recursive:true,force:false});
 fs.cpSync(path.join(root,'public/pwa'),path.join(outDir,'pwa'),{recursive:true});
-fs.copyFileSync(path.join(root,'public/pwa-sw.js'),path.join(outDir,'pwa-sw.js'));
+const workerSource = fs.readFileSync(path.join(root,'public/pwa-sw.js'),'utf8');
+fs.writeFileSync(path.join(outDir,'pwa-sw.js'), workerSource
+  .replace('wquxjeqkumossjxehdop|zpswxefgfabzvxdbtyvq',ref));
 // Compile the shared post-CTA component for this production environment rather
 // than copying a previously built TEST artifact.
 await build({configFile:'vite.postcta-overlay.config.js',envDir:false,
