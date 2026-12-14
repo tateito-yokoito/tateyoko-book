@@ -927,5 +927,19 @@
     "migration": "20261214221139",
     "productionCustomerWrites": false,
     "stripeOrEdgeChanged": false
+  },
+  "familyBasicProfileDefaultReset": {
+    "migration": "20261214224724",
+    "migrationCommit": "00e88590882e1cf8d7536afdd818b90e44fe5a91",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/137",
+    "deployedAt": "2026-12-15",
+    "testUiDeploymentId": "dpl_8sS54QS6vfnQDg4MjfeR8JvQJjR3",
+    "affectedProfiles": 136,
+    "verified": [
+      "earlier private and group scopes reset",
+      "tree-only access including display portraits",
+      "scope changes still save"
+    ],
+    "applicationDeploymentChanged": false
   }
 }
