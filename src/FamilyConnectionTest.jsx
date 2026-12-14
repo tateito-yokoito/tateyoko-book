@@ -173,6 +173,24 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const journey=workspace? familyJourney(workspace):null;
   const approvedHomeData=workspace?familyApprovedHomeData(workspace,journey):null;
   const producer=canProduce(workspace);
+  const reviewMode=Boolean(producer && workspace?.access?.paid && renderBook
+    && journey?.stage!=='inactive' && (workspace.confirmation?.started_at || journey?.mainComplete));
+  const confirmationProjectId=reviewMode && journey?.mainComplete && workspace.confirmation?.can_start
+    && !workspace.confirmation?.started_at ? workspace.project_id : null;
+  useEffect(()=>{
+    if(!confirmationProjectId)return;
+    let live=true;
+    api.startConfirmation(confirmationProjectId).then(confirmation=>{
+      if(live)setWorkspace(current=>current?.project_id===confirmationProjectId ? {...current,confirmation} : current);
+    }).catch(()=>{});
+    return ()=>{live=false;};
+  },[api,confirmationProjectId]);
+  const startConfirmation=()=>run(async()=>{
+    const projectId=workspace.project_id;
+    const confirmation=await api.startConfirmation(projectId);
+    setWorkspace(current=>current?.project_id===projectId ? {...current,confirmation} : current);
+    setScene('book');
+  });
   const productionDelivery=allowProduction && familyAppEntry && deliveryAllowed;
   const canOpenDelivery=Boolean(renderDelivery && (productionDelivery || (!allowProduction && workspace?.role==='subject')));
   const deliveryUserId=session?.user?.id, deliveryProjectId=workspace?.project_id;
@@ -207,7 +225,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   };
   const openVideo=()=>run(async()=>{await loadVideoStories();setScene('video');});
   const guidePending=workspace?.role==='subject' && firstStoryGuideState(session?.user?.id,workspace.person_id)==='pending';
-  const guideWelcome=Boolean(session && !inviteToken && workspace && !install && scene==='home' && guidePending && !guideActive && firstStoryDestination(workspace).scene!=='home');
+  const guideWelcome=Boolean(session && !inviteToken && workspace && !install && scene==='home' && !reviewMode && guidePending && !guideActive && firstStoryDestination(workspace).scene!=='home');
   const startGuidedQuestion=next=>{
     const destination=firstStoryDestination(next);
     if(destination.questionId)setQuestion(destination.questionId);
@@ -217,6 +235,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setIntent(false);
     if(workspace.role==='supporter' && workspace.access?.paid && (!producer || workspace.production_mode!=='supporter')){setScene('delegation');return;}
     if(['purchase','startingConsent','mainConsent','inactive'].includes(journey.stage)){setScene(journey.stage);return;}
+    if(reviewMode){setScene('book');return;}
     if(producer && workspace.theme_navigation?.phase==='complete'){
       const completed=journey.pool.filter(q=>q.available && bookChapter(q).order===Number(workspace.theme_navigation.order)).at(-1);
       if(completed){setQuestion(completed.id);setScene('chapterEnd');return;}
@@ -319,7 +338,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         if(workspace.theme_navigation?.phase==='complete'){
           const final=workspace.theme_navigation.order>=(versioned ? BOOK_MAIN_THEMES.length : 9);
           await api.themeNavigate(workspace.project_id,workspace.theme_navigation,final?'finish':'next');
-          await open(workspace.project_id);setScene(final ? (versioned ? 'book' : 'stories') : 'theme');return;
+          const fresh=await open(workspace.project_id);
+          if(!fresh)return;
+          setScene(final ? (familyJourney(fresh).mainComplete && renderBook ? 'book' : 'home') : 'theme');return;
         }
         if(destination){setQuestion(destination.id);setScene('record');return;}
         if(journey.stage==='starting' && producer){await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');return;}
@@ -372,11 +393,20 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     onNavigate:async(fresh,destination)=>{
       if(identity.current!==session.user.id)return;
       setWorkspace(fresh);setContinuation(null);
-      const next=familyJourney(fresh).next;
-      if(destination==='question' && next){
-        setTogether(false);setQuestion(next.id);setScene('record');
+      if(destination==='question' || destination==='stories'){
+        const nextJourney=familyJourney(fresh);
+        if((nextJourney.mainComplete || fresh.confirmation?.started_at) && renderBook){setScene('book');return;}
+        if(destination==='question'){
+          if(nextJourney.next){
+            setTogether(false);setQuestion(nextJourney.next.id);setScene('record');
+          } else {
+            setScene('home');
+            setMessage('今開ける問いを確認できませんでした。質問と収録内容から確認できます。');
+          }
+          return;
+        }
       }
-      else setScene(destination==='question'?'stories':destination);
+      setScene(destination);
     },
   }));
   if(session && workspace && !inviteToken && !install && canOpenDelivery && scene==='delivery') return renderDelivery({
@@ -458,6 +488,10 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       <button onClick={()=>setScene('home')}>ホームへ</button>
     </section>}
     {home && <ApprovedHome {...approvedHomeData}
+      productionConfirmation={reviewMode}
+      onStartConfirmation={!reviewMode && producer && workspace.confirmation?.can_start && renderBook ? startConfirmation : undefined}
+      onReviewContents={()=>{setContentsTab('stories');setScene('questions');}}
+      onAddFromQuestions={()=>{setContentsTab('questions');setScene('questions');}}
       invitationCards={workspace.role === 'supporter' && workspace.can_invite && <section className="ah-group">
         <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'self' })}>本人を招待</a>
         <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'collaborator' })}>共同制作に招待</a>

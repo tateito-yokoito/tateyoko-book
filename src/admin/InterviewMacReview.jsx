@@ -1,3 +1,4 @@
+import BookCustomerConfirmation from "./BookCustomerConfirmation.jsx";
 import { useEffect, useState } from "react";
 
 const test = import.meta.env.VITE_PUBLIC_TEST_MODE === "true";
@@ -57,6 +58,7 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
         <button type="button" className={control} onClick={()=>openProgress(selected.caseId)}>BOOK進捗管理で開く</button>
         {selected.completedOrderId && <button type="button" className={control} onClick={()=>openCompleted(selected.completedOrderId)}>完成作品で開く</button>}
       </div>
+      {selected.bookId && selected.stage === "制作中" && <BookCustomerConfirmation key={selected.bookId} client={client} bookId={selected.bookId}/>}
       {selected.interviewCanOpen ? <><p className="my-4 text-sm text-slate-600">音源と原稿は運営用Macで扱います。反映先はMac内の作業用BOOKです。</p>
       {ticket ? <a className={control} href={`http://127.0.0.1:${macPort}/#${ticket.ticket}`}
         target="_blank" rel="noopener noreferrer"
