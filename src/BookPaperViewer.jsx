@@ -106,7 +106,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   }, [open, desktop, total, zoom, onClose]);
 
   if (!open) return null;
-  return createPortal(<div className="fixed inset-0 z-[9998] flex flex-col book-user-light" role="dialog" aria-modal="true" aria-label="本の紙面を見る">
+  return createPortal(<div className="fixed inset-0 z-[10001] flex flex-col book-user-light pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" role="dialog" aria-modal="true" aria-label="本の紙面を見る">
     <header className="flex flex-wrap items-center gap-3 border-b border-[var(--book-line)] px-4 py-3">
       <button type="button" onClick={onClose} className="rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">閉じる</button>
       <span className="flex-1 text-center text-sm" aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>
