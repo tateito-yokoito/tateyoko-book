@@ -21,7 +21,7 @@ export default function BookChapterEnd({client,projectId,current,questions,onOpe
   const theme = curriculumTheme(current.theme_code) || STORY_THEMES.find(t => t.code === chapter.code);
   const opening = chapter.code === 'starting_conversation';
   const afterMain = versioned && [BOOK_MAIN_THEMES.at(-1).code, BOOK_APPENDIX.code].includes(theme?.code);
-  const requestOptions = [BOOK_APPENDIX,...BOOK_MAIN_THEMES];
+  const requestOptions = BOOK_MAIN_THEMES;
   const options = opening
     ? versioned ? [] : [{id:'opening-free',kind:'free',text:'「はじめの会話」について気ままに語る'}]
     : themeExtraOptions(theme?.code,questions);

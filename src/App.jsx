@@ -76,7 +76,7 @@ import { experienceRollout } from "./lib/experienceRollout.js";
 import { answerEntryScene } from "./lib/answerEntryScene.js";
 import { needsMainExperienceIntroduction, requiresMainExperienceStart } from "./lib/mainExperienceEntry.js";
 import { STORY_THEMES } from "./lib/storyThemes.js";
-import { BOOK_APPENDIX, BOOK_CURRICULUM_VERSION, curriculumQuestion, curriculumTheme, curriculumExtraGroups, storyThemesFor } from './lib/bookCurriculum.js';
+import { BOOK_CURRICULUM_VERSION, curriculumQuestion, curriculumTheme, curriculumExtraGroups, storyThemesFor } from './lib/bookCurriculum.js';
 import BookCurriculumExtras from './BookCurriculumExtras.jsx';
 import { themeExtraOptions } from "./lib/themeExtras.js";
 import ThemeMorePicker from "./ThemeMorePicker.jsx";
@@ -10346,7 +10346,7 @@ onRetry={() => {
       {scene === "curriculum_request_themes" && (
         <section className="theme-more tm-scroll" aria-label="リクエストするテーマ">
           <h2 className="tm-picker-title">リクエストするテーマ</h2>
-          {[BOOK_APPENDIX, ...activeStoryThemes].map(theme => (
+          {activeStoryThemes.map(theme => (
             <button key={theme.code} className="tm-option" type="button" onClick={() => {
               setCurriculumRequestTheme(theme);
               setScene("curriculum_story_request");

@@ -6,7 +6,7 @@ import { storyRequestHomeUrl, storyRequestArrivalText } from "../_shared/storyRe
 import curriculum from "../_shared/book-curriculum-20261214.json" with {type:"json"};
 
 const currentThemes = new Set(curriculum.themes.filter(theme => theme.order > 0)
-  .map(theme => "ty_20261214_" + theme.id).concat("ty_20261214_likes_appendix"));
+  .map(theme => "ty_20261214_" + theme.id));
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const themes = new Set(["ty_theme_childhood","ty_theme_youth","ty_theme_likes","ty_theme_living","ty_theme_work","ty_theme_connections","ty_theme_family","ty_theme_turning_points","ty_theme_now_future"]);
@@ -180,7 +180,7 @@ serve(async request => {
         ? await db.from("persons").select("display_name,preferred_name").eq("id", project.subject_person_id).maybeSingle() : { data: null };
       const requesterName = String(person?.preferred_name || person?.display_name || "").trim();
       const subjectName = requesterName.replace(/さん$/, "") + "さん";
-      const curriculumThemeId = themeCode === "ty_20261214_likes_appendix" ? "opening" : themeCode.slice("ty_20261214_".length);
+      const curriculumThemeId = themeCode.slice("ty_20261214_".length);
       const draftPrompt = (prompt: string) => requesterName ? prompt
         .replaceAll("私たちの", subjectName + "の")
         .replace(/私(?=[はがとのをにへ])/g, subjectName) : prompt;
@@ -197,8 +197,7 @@ serve(async request => {
         if (extraId) {
           const itemFromCatalogue = currentTheme
             ? [...curriculum.questions, ...curriculum.requestPerspectives].find(question =>
-              question.id === extraId && question.themeId === curriculumThemeId &&
-              (curriculumThemeId !== "opening" || !("kind" in question) || question.kind === "extra"))
+              question.id === extraId && question.themeId === curriculumThemeId)
             : null;
           const editedText = String(item.editedText || "").trim().slice(0, 500);
           const prompt = currentTheme ? itemFromCatalogue && (editedText || draftPrompt(itemFromCatalogue.question))

@@ -755,6 +755,12 @@
       "question": "名前の由来や、私が生まれた頃や幼い頃のこと、覚えていることがあれば教えてください。"
     },
     {
+      "id": "REQUEST_20261214_FAMILY_MEETING",
+      "themeId": "childhood",
+      "title": "出会った頃のこと",
+      "question": "出会った頃のこと、最初の印象などを教えてください。"
+    },
+    {
       "id": "REQUEST_20261214_YOUTH_STUDENT",
       "themeId": "youth",
       "title": "あの頃の私",
@@ -807,12 +813,6 @@
       "themeId": "turning_points",
       "title": "あの時の私",
       "question": "私の人生の転機や、大きな変化があった頃のことを、あなたはどのように覚えていますか？"
-    },
-    {
-      "id": "REQUEST_20261214_FAMILY_MEETING",
-      "themeId": "family",
-      "title": "出会った頃のこと",
-      "question": "出会った頃のこと、最初の印象などを教えてください。"
     },
     {
       "id": "REQUEST_20261214_FAMILY_HISTORY",

@@ -52,13 +52,13 @@ export function curriculumExtraGroups(questions) {
 }
 
 export function curriculumRequestOptions(code, questions = []) {
-  const theme = curriculumTheme(code);
+  const theme = BOOK_MAIN_THEMES.find(item => item.code === code);
   if (!theme) return null;
-  const id = code === BOOK_APPENDIX.code ? 'opening' : code.slice('ty_20261214_'.length);
+  const id = code.slice('ty_20261214_'.length);
   const answered = new Set(questions.filter(question => question.status === 'answered' || question.answered)
     .map(question => question.question_id || question.id));
   return [...catalog.questions.filter(question => question.themeId === id &&
-      (id !== 'opening' || question.kind === 'extra') && (question.kind === 'basic' || !answered.has(question.id))),
+      (question.kind === 'basic' || !answered.has(question.id))),
     ...catalog.requestPerspectives.filter(question => question.themeId === id)]
     .map(question => ({id: question.id, title: question.title, text: question.question, kind: 'extra'}));
 }

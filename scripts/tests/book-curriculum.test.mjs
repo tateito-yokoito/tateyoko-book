@@ -12,7 +12,7 @@ import { webBookSections } from '../../src/lib/webBook.js';
 test('versioned question master is complete and seeding is deterministic', () => {
   assert.equal(new Set(catalog.questions.map(q => q.id)).size, 48);
   assert.equal(BOOK_MAIN_THEMES.length, 6);
-  assert.equal(catalog.requestPerspectives.length,18);
+  assert.deepEqual(catalog.themes.map(t => catalog.requestPerspectives.filter(q => q.themeId === t.id).length),[0,3,3,3,3,3,3]);
   assert.deepEqual(catalog.themes.map(t => catalog.questions.filter(q => q.kind==='basic' && q.themeId===t.id).length),Array(7).fill(3));
   assert.deepEqual(catalog.themes.map(t => catalog.questions.filter(q => q.kind==='extra' && q.themeId===t.id).length),[3,3,3,3,3,9,3]);
   assert.ok(catalog.questions.every(q => q.title && q.question && q.hint.length && q.version===catalog.version));
@@ -28,7 +28,9 @@ test('only the full-book picker offers the appendix and excludes answered choice
   const groups=curriculumExtraGroups([{question_id:'BOOK_20261214_OPENING_BEST_THREE',status:'answered'}]);
   assert.equal(groups[0].theme.code,BOOK_APPENDIX.code);
   assert.equal(groups[0].options.length,2);
-  assert.equal(curriculumRequestOptions(BOOK_MAIN_THEMES[4].code).length,16);
+  assert.equal(curriculumRequestOptions(BOOK_MAIN_THEMES[4].code).length,15);
+  assert.equal(curriculumRequestOptions(BOOK_OPENING.code),null);
+  assert.equal(curriculumRequestOptions(BOOK_APPENDIX.code),null);
   assert.equal(storyThemesFor([{id:'TY_Q01'}]).length,9);
   assert.equal(storyThemesFor([BOOK_FREE_QUESTIONS[0]]).length,6);
 });
