@@ -37,7 +37,7 @@ function StoryPhotos({client,photos}) {
 
 export const bookContentsReturnLabels = {questions: "質問一覧に戻る", stories: "収録内容に戻る"};
 
-export default function BookContents({initialTab = "questions",client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,onRefresh,onAnswer,onStory,onBack,onPhoto,onVideo,onMemories}) {
+export default function BookContents({initialTab = "questions",client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,onRefresh,onAnswer,onStory,onBack,onPhoto,onVideo,onMemories,onFinishStoryFlow}) {
   const [tab,setTab]=useState(initialTab),[detail,setDetail]=useState(null);
   const [openQuestions,setOpenQuestions]=useState(() => new Set());
   const [openStories,setOpenStories]=useState(() => new Set());
@@ -170,6 +170,11 @@ export default function BookContents({initialTab = "questions",client,projectId,
         </section>;
       })}
       {tab==='stories' && ready && !rows.length && <p>まだ語りがありません。</p>}
+      {tab==='stories' && ready && rows.length>0 && onFinishStoryFlow &&
+        <div className="bc-other">
+          <button type="button" onClick={onFinishStoryFlow}>順番に語る流れを終える</button>
+          <p>今ある語りの確認・追記へ切り替えます。未回答の質問はあとから選べます。</p>
+        </div>}
       {mayPrepare && groups.size>0 && <button className="bc-add" onClick={()=>{setChapter([...active][0] || groups.keys().next().value);setDraft('');setDetail({add:true});}}>＋ 質問を追加</button>}
       {tab==='stories' && <div className="bc-other">{onAnswer && <button onClick={()=>setTab('questions')}>質問を選んで語りを追加</button>}{onPhoto && <button onClick={onPhoto}>写真から語る</button>}{onVideo && <button onClick={onVideo}>動画で語る</button>}{onMemories && <button onClick={onMemories}>大切な人からの語り</button>}</div>}
     </>}
