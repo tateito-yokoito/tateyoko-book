@@ -22,8 +22,10 @@ export function createFamilyStoryAccess(client, api, projectId) {
         .select('id,book_project_id,user_question_id,transcript_raw,transcript_clean,transcript_readable,transcript_essay,transcript_edited,selected_style,snippet,created_at,meta_json')
         .eq('book_project_id',projectId).order('created_at');
       if (error) throw Error('語りを読み込めませんでした。');
-      if ((data || []).some(a=>a.book_project_id!==projectId || !indices.has(a.user_question_id))) throw Error('語りと問いの対応を確認できませんでした。');
-      const answers=(data || []).map(a=>({...a,sequence_order:indices.get(a.user_question_id)}));
+      if ((data || []).some(a=>a.book_project_id!==projectId)) throw Error('語りの保存先を確認できませんでした。');
+      // Archived assignments are retained in the BOOK but are not part of this active question list.
+      const answers=(data || []).filter(a=>indices.has(a.user_question_id))
+        .map(a=>({...a,sequence_order:indices.get(a.user_question_id)}));
       const mediaByAnswerId={};
       if(answers.length){
         const {data:media,error:mediaError}=await client.from('media_assets')

@@ -216,6 +216,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setIntent(false);
     if(workspace.role==='supporter' && workspace.access?.paid && (!producer || workspace.production_mode!=='supporter')){setScene('delegation');return;}
     if(['purchase','startingConsent','mainConsent','inactive'].includes(journey.stage)){setScene(journey.stage);return;}
+    if(producer && journey.mainComplete && renderBook){setScene('book');return;}
     if(producer && workspace.theme_navigation?.phase==='complete'){
       const completed=journey.pool.filter(q=>q.available && bookChapter(q).order===Number(workspace.theme_navigation.order)).at(-1);
       if(completed){setQuestion(completed.id);setScene('chapterEnd');return;}
@@ -310,7 +311,9 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
         if(workspace.theme_navigation?.phase==='complete'){
           const final=workspace.theme_navigation.order>=9;
           await api.themeNavigate(workspace.project_id,workspace.theme_navigation,final?'finish':'next');
-          await open(workspace.project_id);setScene(final?'stories':'theme');return;
+          const fresh=await open(workspace.project_id);
+          if(!fresh)return;
+          setScene(final ? (familyJourney(fresh).mainComplete && renderBook ? 'book' : 'stories') : 'theme');return;
         }
         if(destination){setQuestion(destination.id);setScene('record');return;}
         if(journey.stage==='starting' && producer){await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');return;}
@@ -363,11 +366,20 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     onNavigate:async(fresh,destination)=>{
       if(identity.current!==session.user.id)return;
       setWorkspace(fresh);setContinuation(null);
-      const next=familyJourney(fresh).next;
-      if(destination==='question' && next){
-        setTogether(false);setQuestion(next.id);setScene('record');
+      if(destination==='question' || destination==='stories'){
+        const nextJourney=familyJourney(fresh);
+        if(nextJourney.mainComplete && renderBook){setScene('book');return;}
+        if(destination==='question'){
+          if(nextJourney.next){
+            setTogether(false);setQuestion(nextJourney.next.id);setScene('record');
+          } else {
+            setScene('home');
+            setMessage('今開ける問いを確認できませんでした。質問と収録内容から確認できます。');
+          }
+          return;
+        }
       }
-      else setScene(destination==='question'?'stories':destination);
+      setScene(destination);
     },
   }));
   if(session && workspace && !inviteToken && !install && canOpenDelivery && scene==='delivery') return renderDelivery({

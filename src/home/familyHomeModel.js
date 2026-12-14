@@ -16,10 +16,12 @@ export function familyJourney(workspace) {
     stage = ['chapter_complete','theme_intro','completed'].includes(workspace.ritual_step) ? 'mainConsent' : 'starting';
   } else if (trial.length && trial.every(q => q.answered === true)) stage = 'purchase';
   const next = pool.find(q => q.available && !q.answered && !q.skipped) || (stage === 'main' ? null : pool.find(q => q.available && !q.skipped)) || null;
+  const mainComplete = stage === 'main' && pool.length > 0
+    && pool.every(q => q.answered === true || q.skipped === true);
   const theme = STORY_THEMES.find(t => t.code === next?.theme_code) || STORY_THEMES[0];
   const sameTheme = stage === 'main' ? main.filter(q => q.theme_code === theme.code) : pool;
   const isStarting = ['starting','startingConsent','mainConsent'].includes(stage);
-  return {stage, next, pool, main, starting, model: {
+  return {stage, next, pool, main, starting, mainComplete, model: {
     phase: 'beginning', storyCount: workspace.answers?.length || 0,
     theme: {label: isStarting ? 'はじまりの章' : theme.label, order: isStarting ? null : theme.order,
       total: sameTheme.length, answered: sameTheme.filter(q => q.answered).length},
