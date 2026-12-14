@@ -5,7 +5,7 @@ self.addEventListener('fetch',event=>{
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   const stream = url.pathname.match(/^\/_family-video\/([0-9a-f-]{36})$/);
-  event.respondWith(stream ? readFamilyVideo(event, stream[1]) : fetch(event.request));
+  if (stream) event.respondWith(readFamilyVideo(event, stream[1]));
 });
 
 

@@ -113,6 +113,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const accountRecords = !publicDemo && (contextualRecords || import.meta.env.VITE_FAMILY_RECORDS_ENABLED === 'true'
     || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && entryParams.get('family_records') === '1'));
   const recordsEnabled = publicDemo || Boolean(renderRecords) || accountRecords;
+  useEffect(() => {
+    if (accountRecords && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/pwa-sw.js').catch(() => {});
+    }
+  }, [accountRecords]);
   const shelfProjectId = !publicDemo && entryParams.get('book_shelf_project');
   const acceptingInvite = !publicDemo && entryParams.get('family_invite') === '1';
   const lineVerificationInvite = acceptingInvite && entryParams.get('invite_method') === 'line';
