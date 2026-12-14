@@ -28,7 +28,7 @@ export function familyJourney(workspace) {
   const sameTheme = stage === 'main' ? main.filter(q => q.theme_code === theme.code &&
     (!versioned || curriculumQuestion(q)?.kind === 'basic')) : pool;
   const isStarting = ['starting','startingConsent','mainConsent'].includes(stage);
-  return {stage, next, pool, main, starting, mainComplete, model: {
+  return {stage, next, pool, main, basic, starting, mainComplete, model: {
     phase: 'beginning', storyCount: workspace.answers?.length || 0,
     theme: {label: isStarting ? BOOK_OPENING.label : theme.label, order: isStarting ? null : theme.order,
       total: sameTheme.length, answered: sameTheme.filter(q => q.answered).length},

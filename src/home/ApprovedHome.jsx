@@ -31,7 +31,7 @@ function ApprovedHomeContent({ themeProgress, questionSet = [], currentIndex = 0
   onDevLogout,
   onOpenLineDelivery, supportedActions = null, settingsActions = [], bookPhase = 'editing',
   bookProjectId, supabaseClient, onOpenSeasonal, returnToFamilyHref,
-  productionConfirmation, onReviewContents, onAddFromQuestions }) {
+  productionConfirmation, onReviewContents, onAddFromQuestions, onOpenJourneyEnd }) {
   const liveSky = useDailySky('home', Boolean(skyOverride)), sky = skyOverride || liveSky, [failedSrc, setFailedSrc] = useState(null);
   const heading = homeQuestionHeading(questionSet, currentIndex, themeProgress);
   const canCreate = bookPhase === 'editing';
@@ -54,8 +54,9 @@ function ApprovedHomeContent({ themeProgress, questionSet = [], currentIndex = 0
           <span><strong>収録内容を確認する</strong><small>これまでの語りや添付した写真を見返せます。</small></span><ArrowRight size={19} aria-hidden="true"/>
         </button>
         <div className="ah-rows">
-          <Row icon={List} onClick={onAddFromQuestions}>質問を選んで語りを追加する<small>答えていない質問を選び、ここから語りを足せます。</small></Row>
+          <Row icon={List} onClick={onAddFromQuestions}>質問と収録内容<small>答えていない質問を選び、ここから語りを足せます。</small></Row>
         </div>
+        {onOpenJourneyEnd && <button type="button" className="mt-3 min-h-11 text-sm underline underline-offset-4" onClick={onOpenJourneyEnd}>語りの旅は終えました</button>}
       </section>}
       {(canCreate || canReview) && <div className="ah-rows">
         {canCreate && !productionConfirmation && (!supportedActions || supportedActions.questionList || supportedActions.stories) && <Row icon={List} onClick={onOpenQuestionLibrary}>質問と収録内容<small>質問の確認・調整や、これまでの語りの編集をする。</small></Row>}
