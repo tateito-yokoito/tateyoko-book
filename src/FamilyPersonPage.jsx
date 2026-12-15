@@ -293,11 +293,17 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     {activeTab === 'ring' && <section className="fp-person-content" role="tabpanel">
       {!ringDetailOpen && ringAreaSharing}
       {trialSavedNotice && <p className="fp-person-trial-saved" role="status">あなたの３つの物語が年輪に追加されました。</p>}
-      {!publicDemo && accountBookStarted === false && !purchasedProject && ringCanEdit && saved.length < 3 && onTryFreeTrial &&
-        <button type="button" className="fp-person-add-story" onClick={() => onTryFreeTrial(person.id)}>
-          {window.localStorage.getItem(trialPersonStorageKey(person.id))
-            ? '無料３問の続きを試す' : '無料３問を試す'}
-        </button>}
+      {!ringDetailOpen && !publicDemo && accountBookStarted === false && booksStatus === 'ready' &&
+        projectsStatus === 'ready' && !books.length && !purchasedProject && !producingProject &&
+        !confirmedProject && !person.book_in_production && ringCanEdit && saved.length < 3 && onTryFreeTrial &&
+        <aside className="fp-person-trial-card" aria-label="無料３問のご案内">
+          <p>質問に、つぶやくだけ。<br/>人生の歩みや想いを残せます。</p>
+          <button type="button" onClick={() => onTryFreeTrial(person.id)}>
+            {window.localStorage.getItem(trialPersonStorageKey(person.id))
+              ? '無料３問の続きを試す' : '無料３問を試す'}
+            <ChevronRight aria-hidden="true"/>
+          </button>
+        </aside>}
       {ringPreviewContent || (publicDemo && demoPeople.length > 0 && publishedPublication && <FamilyDemoRing
         publication={publishedPublication} person={person} people={demoPeople} client={supabaseClient}
         onDetailChange={setRingDetailOpen} localStories={ringStories || []}
