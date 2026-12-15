@@ -50,15 +50,18 @@ function GrowthCard({ stats, status, onTree, treeIllustration }) {
   const metrics = stats || {};
   const hasIncrease = indicators.some(([key]) => metrics[key]?.increase > 0);
   return <section className="fhg-growth" aria-label="家系図と家族のつながり">
-    <button type="button" className="fhg-tree-link" onClick={onTree}>
-      <strong>家系図を開く</strong>
+    <button type="button" className="fhg-tree-link" onClick={onTree} aria-label="家系図を開く">
+      <span className="fhg-tree-copy">
+        <strong>家系図を開く</strong>
+        <small className="fhg-tree-tagline">みんなで育てる家族の宝</small>
+      </span>
       {treeIllustration}<ChevronRight aria-hidden="true"/>
     </button>
     <button type="button" className="fhg-fold fhg-growth-toggle" aria-expanded={open}
       aria-controls={id} onClick={() => setOpen(value => !value)}>
-      <span className="fhg-growth-caption"><span>みんなで育てる家族の宝</span><ChevronDown aria-hidden="true"/></span>
-      {!open && <span className="fhg-growth-summary">{summaryIndicators.map(([key,label,unit]) =>
+      {open ? <span>参加状況</span> : <span className="fhg-growth-summary">{summaryIndicators.map(([key,label,unit]) =>
         <span key={key}><span>{label}</span><b><MetricValue metric={metrics[key]} unit={unit}/></b></span>)}</span>}
+      <ChevronDown aria-hidden="true"/>
     </button>
     <div id={id} className="fhg-growth-content" hidden={!open}>
       {status === 'error' ? <p className="fhg-empty" role="status">家族の情報を読み込めませんでした。</p> :
