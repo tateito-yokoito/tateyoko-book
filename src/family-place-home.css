@@ -85,7 +85,7 @@
 .fp-home-group h3 { margin: 0; }
 .fp-home-group h3 button { display: flex; align-items: center; width: 100%; min-height: 45px; border: 0; padding: 5px 10px; gap: 8px; background: transparent; font: inherit; text-align: left; color: #33482c; cursor: pointer; }
 .fp-home-group h3 svg { width: 16px; flex: none; }
-.fp-home-group h3 button[aria-expanded=true] svg { transform: rotate(180deg); }
+.fp-home-group h3 button[aria-expanded=true] svg { transform: rotate(90deg); }
 .fp-home-group h3 span { margin-left: auto; color: #53674b; font-size: 13px; white-space: nowrap; }
 .fp-home-people-list { gap: 0; margin: 0 8px; }
 .fp-home-person { min-height: 48px; padding: 5px 4px; border: 0; border-top: 1px solid #efecdf; border-radius: 0; box-shadow: none; background: transparent; }
