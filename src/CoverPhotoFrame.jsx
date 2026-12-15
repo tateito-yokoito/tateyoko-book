@@ -35,8 +35,8 @@ export default function CoverPhotoFrame({ photo, showGrid = false, backgroundCol
     const node = frameRef.current;
     if (!node) return undefined;
     const update = () => {
-      const rect = node.getBoundingClientRect();
-      setFrameSize({ width: rect.width, height: rect.height });
+      // The bookshelf scales the whole cover. Measure the frame before that transform.
+      setFrameSize({ width: node.clientWidth, height: node.clientHeight });
     };
     update();
     const observer = new ResizeObserver(update);
