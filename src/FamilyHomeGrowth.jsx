@@ -128,9 +128,7 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
   const summaryText = summary?.count ? formatNumber.format(summary.count) + '件' : statusText;
 
   return <section className="fhg-news">
-    <header><h2><FoldButton expanded={open} controls={id} onClick={() => setOpen(value => !value)}>
-      家族の記録
-    </FoldButton></h2>
+    <header><h2>家族の記録</h2>
       {onPickRecords && <label className="fhg-upload"><ImagePlus aria-hidden="true"/>写真・動画を残す
         <input type="file" accept={timelinePhotoAccept} multiple aria-label="写真・動画を残す" onChange={event => {
           const files = Array.from(event.currentTarget.files || []);
@@ -138,7 +136,8 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
           if (files.length) onPickRecords(files);
         }}/></label>}
     </header>
-    {!open && <p className="fhg-news-summary">
+    <button type="button" className="fhg-fold fhg-news-summary" aria-expanded={open}
+      aria-controls={id} onClick={() => setOpen(value => !value)}>
       <span><span className="fhg-sr-only">直近30日間の</span>更新<span aria-hidden="true">💡</span></span>
       {visibleActors.length > 0 && <span className="fhg-news-actors">
         {visibleActors.map(({id,name}) => <span key={id} className="fhg-avatar" role="img"
@@ -148,8 +147,8 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
         {overflow > 0 && <span className="fhg-news-actors-more"><span aria-hidden="true">＋{formatNumber.format(overflow)}</span>
           <span className="fhg-sr-only">ほか{formatNumber.format(overflow)}人</span></span>}
       </span>}
-      <span>{summaryText}</span>
-    </p>}
+      <span>{summaryText}</span><ChevronDown aria-hidden="true"/>
+    </button>
     <div id={id} hidden={!open} className="fhg-news-content">
       {news.length ? <ul className="fhg-news-list">{news.map(item => <li key={item.key}>{renderRecord(item)}</li>)}</ul> :
         <p className="fhg-empty" role="status">{statusText}</p>}

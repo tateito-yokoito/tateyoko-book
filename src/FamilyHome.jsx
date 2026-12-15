@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, ExternalLink, Home, Image, ImagePlus, Network, Plus, Settings, Users } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, ExternalLink, Home, Image, ImagePlus, Network, Plus, Settings, Users } from 'lucide-react';
 import FamilyHomeGrowth from './FamilyHomeGrowth.jsx';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import { timelinePhotoAccept } from './lib/familyTimelinePhotos.js';
@@ -126,7 +126,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
       const expanded = open[group.id] ?? group.is_initial;
       return <section key={group.id} className="fp-home-group">
         <h3><button type="button" aria-expanded={expanded} onClick={() => toggle(group.id, !expanded)}>
-          <ChevronRight aria-hidden="true"/><strong>{group.name}</strong><span>{group.people.length}人</span>
+          <strong>{group.name}</strong><span>{group.people.length}人</span><ChevronDown aria-hidden="true"/>
         </button></h3>
         {expanded && (group.people.length ? cards(group.people) : <p className="fp-home-people-empty">表示する人物がいません。</p>)}
       </section>;

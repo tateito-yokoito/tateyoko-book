@@ -1,6 +1,6 @@
 .fp-home-shell .fp-home-growth-layout{display:block;max-width:730px;margin-inline:auto;padding-inline:13px}
 .fp-home-growth-v5 .fp-home-hero{margin-bottom:12px}
-.fhg-books,.fhg-growth,.fhg-news{
+.fhg-books,.fhg-growth,.fhg-news,.fp-home-growth-v5 #fp-home-people{
   margin:0 0 12px;
   border:1px solid #cdd8c7;
   border-radius:14px;
@@ -37,8 +37,9 @@
 .fhg-tree-copy{flex:1;min-width:0}
 .fhg-tree-link .mobile-tree-visual{display:block}
 .fhg-tree-link>svg{width:17px;height:17px;flex:none;color:#36573b}
-.fhg-tree-link strong,.fhg-news h2 .fhg-fold{font-size:1.0625rem;font-weight:650;line-height:1.35}
+.fhg-tree-link strong,.fhg-news h2{font-size:1.0625rem;font-weight:650;line-height:1.35}
 .fhg-tree-link strong{display:block;color:#2c4f32}
+.fhg-news h2{color:#36573b}
 .fhg-tree-tagline{
   display:block;margin-top:5px;font-size:.875rem;line-height:1.4;
   font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-weight:400;color:#48604b;
@@ -70,13 +71,14 @@
 .fhg-metrics-note{text-align:right;margin-top:4px}
 .fhg-empty{padding:8px 12px}
 .fhg-news>header{justify-content:space-between;flex-wrap:wrap;padding:6px 12px;border-bottom:1px solid #d3decd}
-.fhg-news-summary,.fhg-news-content{padding-inline:12px}
-.fhg-news-summary{
-  display:flex;align-items:center;gap:8px;min-width:0;min-height:40px;margin:0;padding-block:6px;
-  color:#48604b;font-size:.875rem;line-height:1.4;white-space:nowrap;
+.fhg-news-content{padding-inline:12px;border-top:1px solid #e3e8df}
+.fhg-news>.fhg-news-summary{
+  display:flex;justify-content:flex-start;gap:8px;width:100%;min-width:0;padding:6px 12px;
+  color:#48604b;font-weight:450;line-height:1.4;text-align:left;
 }
 .fhg-news-summary>span:first-child{flex:none}
-.fhg-news-summary>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fhg-news-summary>span:last-of-type{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fhg-news-summary>svg{margin-inline-start:auto;color:#36573b}
 .fhg-news-actors{display:flex;flex:none;align-items:center;gap:3px}
 .fhg-news-actors .fhg-avatar{width:23px;height:23px}
 .fhg-news-actors .fhg-avatar>span{display:block;width:100%;height:100%}
@@ -108,3 +110,63 @@
 .fhg-batch button span{margin-inline-end:auto;overflow-wrap:anywhere}
 .fhg-batch svg{width:16px;height:16px;flex:none}
 @media (min-width:800px){.fp-home-growth-v5 .fp-home-hero{max-width:704px;margin-inline:auto}}
+
+.fp-home-growth-v5 #fp-home-people{min-width:0;padding:0;overflow:hidden;box-shadow:none}
+.fp-home-growth-v5 #fp-home-people .fp-home-people-heading {
+  margin:0;
+  padding:6px 12px;
+  border-bottom:1px solid #d3decd;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-people-heading h2 {
+  margin:0;
+  font-size:1.0625rem;
+  line-height:1.35;
+  font-weight:650;
+  color:#36573b;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-people-heading button {
+  padding:4px 10px;
+  background:#eaf0e4;
+  border:1px solid #cdd8c7;
+  border-radius:999px;
+  color:#2c4f32;
+  font-size:.9375rem;
+  font-weight:650;
+  white-space:nowrap;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-people-tools {
+  padding-inline:12px;
+  border-bottom:1px solid #e3e8df;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-people-tools button {
+  padding-inline:0;
+  font-size:.875rem;
+  color:#48604b;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-group {
+  margin:0;
+  border:0;
+  border-radius:0;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-group + .fp-home-group {
+  border-top:1px solid #e3e8df;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-group h3 button {
+  padding-inline:12px;
+  min-height:44px;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-group h3 button[aria-expanded="true"] {
+  background:#f1f5eb;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-people-list {
+  margin-inline:12px;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-person {
+  min-height:46px;
+  padding:5px 1px;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-person-copy strong {
+  font-size:1rem;
+}
+.fp-home-growth-v5 #fp-home-people .fp-home-group h3 svg{width:17px;height:17px}
+.fp-home-growth-v5 #fp-home-people .fp-home-search{padding:8px 12px 0}
