@@ -50,15 +50,18 @@ function GrowthCard({ stats, status, onTree, treeIllustration }) {
   const metrics = stats || {};
   const hasIncrease = indicators.some(([key]) => metrics[key]?.increase > 0);
   return <section className="fhg-growth" aria-label="家系図と家族のつながり">
-    <button type="button" className="fhg-tree-link" onClick={onTree}>
-      <strong>家系図を開く</strong>
+    <button type="button" className="fhg-tree-link" onClick={onTree} aria-label="家系図を開く">
+      <span className="fhg-tree-copy">
+        <strong>家系図を開く</strong>
+        <small className="fhg-tree-tagline">みんなで育てる家族の宝</small>
+      </span>
       {treeIllustration}<ChevronRight aria-hidden="true"/>
     </button>
     <button type="button" className="fhg-fold fhg-growth-toggle" aria-expanded={open}
       aria-controls={id} onClick={() => setOpen(value => !value)}>
-      <span className="fhg-growth-caption"><span>みんなで育てる家族の宝</span><ChevronDown aria-hidden="true"/></span>
-      {!open && <span className="fhg-growth-summary">{summaryIndicators.map(([key,label,unit]) =>
+      {open ? <span>参加状況</span> : <span className="fhg-growth-summary">{summaryIndicators.map(([key,label,unit]) =>
         <span key={key}><span>{label}</span><b><MetricValue metric={metrics[key]} unit={unit}/></b></span>)}</span>}
+      <ChevronDown aria-hidden="true"/>
     </button>
     <div id={id} className="fhg-growth-content" hidden={!open}>
       {status === 'error' ? <p className="fhg-empty" role="status">家族の情報を読み込めませんでした。</p> :
@@ -125,9 +128,7 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
   const summaryText = summary?.count ? formatNumber.format(summary.count) + '件' : statusText;
 
   return <section className="fhg-news">
-    <header><h2><FoldButton expanded={open} controls={id} onClick={() => setOpen(value => !value)}>
-      家族の記録
-    </FoldButton></h2>
+    <header><h2>家族の記録</h2>
       {onPickRecords && <label className="fhg-upload"><ImagePlus aria-hidden="true"/>写真・動画を残す
         <input type="file" accept={timelinePhotoAccept} multiple aria-label="写真・動画を残す" onChange={event => {
           const files = Array.from(event.currentTarget.files || []);
@@ -135,7 +136,8 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
           if (files.length) onPickRecords(files);
         }}/></label>}
     </header>
-    {!open && <p className="fhg-news-summary">
+    <button type="button" className="fhg-fold fhg-news-summary" aria-expanded={open}
+      aria-controls={id} onClick={() => setOpen(value => !value)}>
       <span><span className="fhg-sr-only">直近30日間の</span>更新<span aria-hidden="true">💡</span></span>
       {visibleActors.length > 0 && <span className="fhg-news-actors">
         {visibleActors.map(({id,name}) => <span key={id} className="fhg-avatar" role="img"
@@ -145,8 +147,8 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
         {overflow > 0 && <span className="fhg-news-actors-more"><span aria-hidden="true">＋{formatNumber.format(overflow)}</span>
           <span className="fhg-sr-only">ほか{formatNumber.format(overflow)}人</span></span>}
       </span>}
-      <span>{summaryText}</span>
-    </p>}
+      <span>{summaryText}</span><ChevronDown aria-hidden="true"/>
+    </button>
     <div id={id} hidden={!open} className="fhg-news-content">
       {news.length ? <ul className="fhg-news-list">{news.map(item => <li key={item.key}>{renderRecord(item)}</li>)}</ul> :
         <p className="fhg-empty" role="status">{statusText}</p>}
