@@ -1,8 +1,9 @@
 import React from 'react';
 import CoverPhotoFrame from './CoverPhotoFrame.jsx';
+import { SAMPLE_WEB_BOOK_ID } from './lib/sampleWebBookRing.js';
 import './web-book.css';
 
-export const SAMPLE_WEB_BOOK_ID = '0ae7500b3ee6507721663b40c02ea7dc3c5de4f7be949288';
+export { SAMPLE_WEB_BOOK_ID } from './lib/sampleWebBookRing.js';
 export const SAMPLE_WEB_BOOK_PHOTO = '/site/tsumugi-demo-family.jpg';
 
 export function applySampleWebBookCover(publicId, publication) {

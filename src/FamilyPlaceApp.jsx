@@ -32,7 +32,8 @@ import { TimelineAttachmentPicker, defaultAttachmentSharing, hasIncompleteAttach
 import { familyStorageFullMessage, familyStorageQuota, formatFamilyStorage } from './lib/familyStorage.js';
 import { familyBookProjectShelfHref, familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook, loadBookProductionProject, loadSupportedBookProductionProject } from './lib/bookProductionEntry.js';
 import FamilyBookReprint from './FamilyBookReprint.jsx';
-import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
+import { SAMPLE_WEB_BOOK_ID, loadSampleWebBookAssets, sampleWebBookRingStories } from './lib/sampleWebBookRing.js';
+import tsumugiFixture from '../supabase/functions/tsumugi-demo/people.json';
 import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
 import FamilyTree from './FamilyTree.jsx';
 import FamilyInvitation, { FamilyInvitationAcceptance } from './FamilyInvitation.jsx';
@@ -133,6 +134,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const showingInviteSetup = !publicDemo && entryParams.has('invite_setup');
   const canManageFamily = publicDemo || households.length === 0
     || households.some(row => row.id === familyId && row.can_manage);
+  const canPublishTsumugi = !publicDemo && canManageFamily && familyId === tsumugiFixture.familyId
+    && user?.email?.toLowerCase() === 'sugawara@saltlight.co.jp';
   const [onboarding, setOnboarding] = useState(emptyPersonDraft);
   const [firstStoryScopePending,setFirstStoryScopePending]=useState(false);
   const [firstStoryScopeOpen,setFirstStoryScopeOpen]=useState(false);
@@ -531,24 +534,20 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       setBooksStatus('loading');
       setProjectsStatus('loading');
     }
+    const readDemoBook = !treePreview && ((publicDemo && personId === 'self')
+      || (canPublishTsumugi && tsumugiFixture.people[personId] === 'self'));
     const booksAndProjects = Promise.all([
-      publicDemo && !treePreview && personId === 'self'
-        ? supabaseClient.functions.invoke('public-voice', {
-          body: { publicId:SAMPLE_WEB_BOOK_ID },
-        }).then(({ data, error }) => {
-          if (error || !data?.success || data.publication?.subjectName !== '紡木 誠')
-            throw error || new Error('完成BOOKのサンプルを読み込めませんでした');
-          return { data:[{
-            publication_id:SAMPLE_WEB_BOOK_ID, public_id:SAMPLE_WEB_BOOK_ID,
-            title:data.publication.title, subtitle:data.publication.subtitle,
-            subject_name:data.publication.subjectName,
-            published_at:data.publication.publishedAt,
-          }], publication:data.publication };
-        }).catch(error => ({ error }))
-        : familyPlacePublishedBooks(dataClient, personId, contextualRecords)
-          .then(data => ({ data })).catch(error => ({ error })),
+      publicDemo && readDemoBook ? { data:[] } : familyPlacePublishedBooks(dataClient, personId, contextualRecords)
+        .then(data => ({ data })).catch(error => ({ error })),
       familyPlaceVisibleBookProjects(dataClient, personId)
         .then(data => ({ data })).catch(error => ({ error })),
+      readDemoBook ? supabaseClient.functions.invoke('public-voice', {
+        body: { publicId:SAMPLE_WEB_BOOK_ID },
+      }).then(({ data, error }) => {
+        if (error || !data?.success || data.publication?.subjectName !== '紡木 誠')
+          throw error || new Error('完成BOOKのサンプルを読み込めませんでした');
+        return { publication:data.publication };
+      }).catch(error => ({ error })) : {},
     ]);
     const [nextFacts, nextStories] = await Promise.all([
       familyPlaceFacts(dataClient, personId, contextualRecords),
@@ -558,10 +557,18 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setFacts({ personId, items: nextFacts });
     setStories(nextStories);
     setLoadedPersonScope(scope);
-    const [bookResult, projectResult] = await booksAndProjects;
+    const [bookResult, projectResult, sample] = await booksAndProjects;
     if (!isCurrent()) return;
-    if (bookResult.error) { setPublishedBooks([]); setDemoPublishedBook(null); setBooksStatus('error'); }
-    else { setPublishedBooks(bookResult.data); setDemoPublishedBook(bookResult.publication || null); setBooksStatus('ready'); }
+    const publication = sample.publication || null;
+    setDemoPublishedBook(publication);
+    const books = bookResult.data || [];
+    const sampleBook = publication && !books.some(book => book.public_id === SAMPLE_WEB_BOOK_ID) ? [{
+      publication_id:SAMPLE_WEB_BOOK_ID, public_id:SAMPLE_WEB_BOOK_ID,
+      title:publication.title, subtitle:publication.subtitle,
+      subject_name:publication.subjectName, published_at:publication.publishedAt,
+    }] : [];
+    setPublishedBooks([...books, ...sampleBook]);
+    setBooksStatus((bookResult.error && !publication) || (publicDemo && sample.error) ? 'error' : 'ready');
     if (projectResult.error) { setVisibleBookProjects([]); setBookStories([]); setProjectsStatus('error'); }
     else {
       const directIds = new Set(projectResult.data.map(project => project.id));
@@ -599,7 +606,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       setProjectsStatus('ready');
     }
     setLoadedPersonScope(scope);
-  }, [publicDemo,dataClient,demo,treePreview,personAccountScope,user?.id,contextualRecords]);
+  }, [publicDemo,dataClient,demo,treePreview,personAccountScope,user?.id,contextualRecords,canPublishTsumugi]);
   useEffect(() => {
     if (publicDemo) return undefined;
     let live = true;
@@ -1503,12 +1510,19 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     await loadPerson(person.id);
     return updated;
   };
-  const loadRingMedia = async story => story.source === 'book'
+  const loadRingMedia = async story => story.source === 'published'
+    ? (await Promise.all([
+      loadSampleWebBookAssets(supabaseClient, story, 'photo', story.item.photos || []),
+      loadSampleWebBookAssets(supabaseClient, story, 'audio', story.item.audio || []),
+    ])).flat()
+    : story.source === 'book'
     ? familyPlaceBookMedia(dataClient, story.id,{ delegated:story.canEdit && person.id !== selfId, recordReuse:contextualRecords })
     : (await familyPlaceMedia(dataClient, story.id,{recordReuse:contextualRecords})).map(item => ({
       ...item, kind:item.asset_type,
     }));
-  const loadRingListPhotos = async story => story.source === 'book'
+  const loadRingListPhotos = async story => story.source === 'published'
+    ? loadSampleWebBookAssets(supabaseClient, story, 'photo', (story.item.photos || []).slice(0, 3))
+    : story.source === 'book'
     ? familyPlaceBookMedia(dataClient, story.id, { kind:'photo', limit:3,
       delegated:story.canEdit && person.id !== selfId, recordReuse:contextualRecords })
     : familyPlaceMedia(dataClient, story.id, { kind:'photo', limit:3, recordReuse:contextualRecords });
@@ -1839,10 +1853,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     })}
     <button type="button" onClick={openAccountSwitch}>別のアカウントで開く</button>
   </main>;
-  const canPublishTsumugi = !publicDemo && canManageFamily
-    && familyId === 'f8072a5f-1459-467e-8bc6-ab877736d746'
-    && user.email?.toLowerCase() === 'sugawara@saltlight.co.jp';
-  const editorialFamilyUrl = '/app?family_group=f8072a5f-1459-467e-8bc6-ab877736d746';
+  const editorialFamilyUrl = `/app?family_group=${tsumugiFixture.familyId}`;
   if (canPublishTsumugi && entryParams.get('demo_publish') === '1') {
     return <div className="fp-app"><main className="fp-section">
       <a href={editorialFamilyUrl}>紡木家へ戻る</a>
@@ -2153,6 +2164,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       initialTimelineEventId={homeActivityIntent?.personId === person.id ? homeActivityIntent.eventId : null}
       initialStoryId={homeActivityIntent?.personId === person.id ? homeActivityIntent.storyId : null}
       ringStories={[
+        ...(!publicDemo && canPublishTsumugi && tsumugiFixture.people[person.id] === 'self' && demoPublishedBook
+          ? sampleWebBookRingStories(demoPublishedBook) : []),
         ...stories.filter(row => Boolean(row.body || row.transcript_raw || row.media_count)).map(row => ({
           source:'free', id:row.id, theme:CHILDHOOD_TRIAL_QUESTIONS.some(q => q.id === row.question_key) ? '幼い頃' : '無料3問', question:row.question_text,
           body:row.body || row.transcript_readable || row.transcript_raw || '',
@@ -2174,7 +2187,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory} onDeleteRingStory={publicDemo ? null : deleteRingStory}
       onLockRingStory={lockRingStory} onLoadRingMedia={loadRingMedia}
-      onRingUsage={(action, story) => measureUsage(action, story.source, story.id)}
+      onRingUsage={(action, story) => story.source !== 'published' && measureUsage(action, story.source, story.id)}
       renderRingStorySharing={contextualRecords && person.id===selfId ? selectedStory =>
         selectedStory.source==='free' ? <FamilyStorySharing key={selectedStory.id} client={dataClient}
           story={selectedStory} onSaved={()=>loadPerson(person.id)}/> : null : null}
