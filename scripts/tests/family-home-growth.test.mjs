@@ -34,3 +34,16 @@ test('nearby additions by one actor group after visibility filtering and keep in
   ]);
   assert.deepEqual(news[0].entries,[one,two]);
 });
+
+test('home counts all visible updates and lists distinct contributors in recency order', () => {
+  const updates = ['memory','story','event','memory','book','story','participant'].map((kind,index) => ({
+    key:String(index),kind,at:'2026-12-12T00:0' + (9-index) + ':00Z',
+    actor_person_id:['a','b','a',null,'c','c','d'][index],
+    actor_name:['A','B','A',null,'C','C','D'][index],
+  }));
+  const {summary,news} = build([],[],updates);
+  assert.deepEqual(summary,{
+    count:7,actors:[{id:'a',name:'A'},{id:'b',name:'B'},{id:'c',name:'C'},{id:'d',name:'D'}],
+  });
+  assert.deepEqual(news.flatMap(item => item.entries.map(entry => entry.key)),['0','1','2','3','4']);
+});

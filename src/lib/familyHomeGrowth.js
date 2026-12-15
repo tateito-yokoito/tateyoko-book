@@ -55,5 +55,10 @@ export function familyHomeGrowth(snapshot) {
   const older = generationDepth(graph,asOf - THIRTY_DAYS_MS);
   const stats = Object.fromEntries(metrics.map(key => [key,snapshot.stats[key] || {total:0,increase:0}]));
   stats.generations = {total,increase:total !== null && older !== null ? Math.max(0,total - older) : 0};
-  return {stats,news:groupActivity(snapshot.news),status:'ready'};
+  const actors = new Map();
+  for (const {actor_person_id,actor_name} of snapshot.news) {
+    if (actor_person_id && !actors.has(actor_person_id)) actors.set(actor_person_id,actor_name);
+  }
+  const summary = { count:snapshot.news.length, actors:[...actors].map(([id,name]) => ({id,name})) };
+  return {stats,summary,news:groupActivity(snapshot.news.slice(0,5)),status:'ready'};
 }
