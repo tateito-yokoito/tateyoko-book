@@ -3,8 +3,7 @@ import { BookOpen, ChevronLeft, Mail } from 'lucide-react';
 import { AnswerBodyEditor } from './AnswerInputUI.jsx';
 import FamilyRingContent from './FamilyRingContent.jsx';
 import ThemeMorePicker from './ThemeMorePicker.jsx';
-import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
-import { groupSampleWebBook } from './lib/sampleWebBookThemes.js';
+import { SAMPLE_WEB_BOOK_ID, loadSampleWebBookAssets, sampleWebBookRingStories } from './lib/sampleWebBookRing.js';
 import { STORY_THEMES } from './lib/storyThemes.js';
 import { themeExtraOptions } from './lib/themeExtras.js';
 
@@ -33,21 +32,8 @@ export default function FamilyDemoRing({ publication, people, person, client, on
       listScroll.current = null;
     }
   }, [step]);
-  const stories = groupSampleWebBook(publication).items.map(item => ({
-    source:'published', readOnly:true, id:item.order, theme:item.chapterTitle, question:item.question,
-    body:item.transcript, hasAudio:Boolean(item.audio?.length), photoCount:item.photos?.length || 0, item,
-  })).concat(localStories, additions);
-
-  const loadAssets = async (story, kind, assets) => {
-    return Promise.all(assets.map(async (asset, index) => {
-      const assetIndex = asset.assetIndex ?? index;
-      const { data, error } = await client.functions.invoke('public-voice', { body:{
-        action:'asset', publicId:SAMPLE_WEB_BOOK_ID, itemOrder:story.id, assetIndex, kind,
-      } });
-      if (error || !data?.asset?.url) throw new Error('素材を読み込めませんでした。');
-      return { id:`${kind}-${assetIndex}`, kind, url:data.asset.url };
-    }));
-  };
+  const stories = sampleWebBookRingStories(publication).concat(localStories, additions);
+  const loadAssets = (story, kind, assets) => loadSampleWebBookAssets(client, story, kind, assets);
 
   const begin = (theme, intent) => {
     listScroll.current = window.scrollY;

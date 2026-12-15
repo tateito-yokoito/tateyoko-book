@@ -365,7 +365,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         : books.length ? <div className="fp-person-books">{books.map(book =>
           <article className="fp-person-book" key={book.publication_id}>
             <PublishedBookThumbnail book={book} supabaseClient={supabaseClient}
-              preloadedPublication={publicDemo && book.public_id === books[0]?.public_id ? publishedPublication : null}/>
+              preloadedPublication={book.public_id === SAMPLE_WEB_BOOK_ID ? publishedPublication : null}/>
             <div className="fp-person-book-copy"><strong>{book.title || '人生の物語'}</strong>
               {book.subtitle && <small>{book.subtitle}</small>}
               {book.published_at && <time>{bookDate(book.published_at)} 公開</time>}
