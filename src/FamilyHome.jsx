@@ -51,7 +51,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
         onChange={event => setQuery(event.target.value)} placeholder="名前を入力"/></label>
       {visible.length ? cards(visible) : <p className="fp-home-people-empty">該当する人物がいません。</p>}
     </> : people.length ? sections.filter(group => group.id !== 'ungrouped' || group.people.length).map(group => {
-      const expanded = open[group.id] ?? group.is_initial;
+      const expanded = open[group.id] ?? false;
       return <section key={group.id} className="fp-home-group">
         <h3><button type="button" aria-expanded={expanded} onClick={() => toggle(group.id, !expanded)}>
           <ChevronRight aria-hidden="true"/><strong>{group.name}</strong><span>{group.people.length}人</span>

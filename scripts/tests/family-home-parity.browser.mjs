@@ -59,12 +59,12 @@ try {
         assert.match(await tree.innerText(), /みんなで育てる家族の宝/);
         const group = people.locator('.fp-home-group button[aria-expanded]').first();
         if (mode==='app') await page.getByRole('button',{name:/直近30日間の.*更新/}).waitFor();
-        const wasOpen = await group.getAttribute('aria-expanded');
-        const opposite = wasOpen==='true' ? 'false' : 'true';
+        assert.equal(await group.getAttribute('aria-expanded'), 'false', `${size} ${mode}: the first family group starts closed`);
+        assert.equal(await people.locator('.fp-home-group button[aria-expanded="true"]').count(), 0);
         await group.click();
-        await group.locator(`xpath=self::*[@aria-expanded="${opposite}"]`).waitFor();
+        await group.locator('xpath=self::*[@aria-expanded="true"]').waitFor();
         await group.click();
-        await group.locator(`xpath=self::*[@aria-expanded="${wasOpen}"]`).waitFor();
+        await group.locator('xpath=self::*[@aria-expanded="false"]').waitFor();
 
         const metrics = page.locator('.fhg-growth-toggle');
         assert.deepEqual(await metrics.locator('.fhg-growth-summary > span > span').allTextContents(),
