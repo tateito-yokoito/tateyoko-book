@@ -66,16 +66,18 @@ try {
         await group.click();
         await group.locator(`xpath=self::*[@aria-expanded="${wasOpen}"]`).waitFor();
 
-        if (mode==='demo') {
-          assert.equal(await page.locator('.fhg-growth-visible-count').count(),1);
-          assert.equal(await page.locator('.fhg-growth-toggle,.fhg-news-summary').count(),0);
-        } else {
-          const metrics = page.locator('.fhg-growth-toggle');
-          await metrics.click();
-          await page.getByText('参加状況',{exact:true}).waitFor();
-          await metrics.click();
-          await page.getByRole('button',{name:/直近30日間の.*更新/}).waitFor();
-        }
+        const metrics = page.locator('.fhg-growth-toggle');
+        assert.deepEqual(await metrics.locator('.fhg-growth-summary > span > span').allTextContents(),
+          ['家系図','参加','記録','語り']);
+        if (mode==='demo') assert.match(await metrics.innerText(),/参加\s*—/);
+        await metrics.click();
+        await page.getByText('参加状況',{exact:true}).waitFor();
+        await metrics.click();
+        const news = page.getByRole('button',{name:/直近30日間の.*更新/});
+        await news.click();
+        await news.locator('xpath=self::*[@aria-expanded="true"]').waitFor();
+        await news.click();
+        await news.locator('xpath=self::*[@aria-expanded="false"]').waitFor();
         if (screenshots) {
           await page.evaluate(async () => {
             await document.fonts.ready;

@@ -949,6 +949,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       setHomeActivityMessage(failure ? '記録を確認できませんでした。もう一度お試しください。' : 'この記録は現在表示できません。');
       return;
     }
+    openHomeActivityEntry(entry);
+  };
+  const openHomeActivityEntry = entry => {
     if (entry.kind === 'book' && entry.target) {
       window.location.assign('/?voice=' + encodeURIComponent(entry.target));
       return;
@@ -2004,10 +2007,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     })()}
     {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
-      growth={!publicDemo && !renderRecords && familyId ? {
-        ...homeGrowth,
-        onActivity:openHomeActivity,message:homeActivityMessage,
-      } : null}
+      growth={isPublicDemoHome ? { ...demo.homeGrowth(people), onActivity:openHomeActivityEntry }
+        : !publicDemo && !renderRecords && familyId ? {
+          ...homeGrowth,
+          onActivity:openHomeActivity,message:homeActivityMessage,
+        } : null}
       storageKey={isPublicDemoHome ? 'family-home-groups:public-demo' :
         `family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
       onAddPerson={canManageFamily ? () => selfId ? startAddPerson() : setScreen('onboarding') : null}

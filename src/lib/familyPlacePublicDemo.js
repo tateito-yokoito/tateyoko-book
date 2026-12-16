@@ -1,4 +1,4 @@
-import { applyTsumugiPublication } from './applyTsumugiPublication.js';
+import { applyTsumugiPublication, tsumugiHomeGrowth } from './applyTsumugiPublication.js';
 import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from './familyTreeDemoData.js';
 import { needsParentageConfirmation } from './familyTreeModel.js';
 import { UNNAMED_PERSON } from './familyPlaceData.js';
@@ -422,6 +422,7 @@ export function createPublicFamilyDemo(tree = publicFamilyDemoTree, storageKey =
   const { read,write } = store;
   return {
     client:createDemoClient(store,portraits),
+    homeGrowth:people => tsumugiHomeGrowth(publication, people),
     reset:store.reset,
     sessionId() {
       const key = storageKey === KEY ? 'tateyoko.public-family-demo.ai-browser.v1' : storageKey+'.ai-browser';
