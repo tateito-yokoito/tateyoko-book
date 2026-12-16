@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>家族ホームのレスポンシブレビュー</title>
+  <style>
+    body { margin: 0; background: #f5f4ee; color: #26352f; font: 16px/1.5 system-ui, sans-serif; }
+    header { display: grid; gap: 10px; padding: 16px clamp(12px, 3vw, 36px); border-bottom: 1px solid #cdd8c7; background: #fffefa; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    fieldset, nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; border: 0; padding: 0; margin: 0; }
+    legend { padding: 0 0 2px; font-size: .875rem; }
+    label, nav a { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; }
+    a { color: #36573b; text-underline-offset: .18em; }
+    p { margin: 0; font-size: .875rem; }
+    .viewport { overflow: auto; padding-block: 12px; }
+    iframe { display: block; margin-inline: auto; width: var(--preview-width, 100%); height: max(700px, calc(100dvh - 205px)); border: 0; background: #fffefa; }
+    body:has(#width-390:checked) { --preview-width: 390px; }
+    body:has(#width-768:checked) { --preview-width: 768px; }
+    body:has(#width-1024:checked) { --preview-width: 1024px; }
+    body:has(#width-1440:checked) { --preview-width: 1440px; }
+    body:has(#width-1920:checked) { --preview-width: 1920px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>家族ホームのレスポンシブレビュー</h1>
+    <fieldset>
+      <legend>表示幅</legend>
+      <label><input type="radio" name="width" checked>画面に合わせる</label>
+      <label><input type="radio" name="width" id="width-390">390 px</label>
+      <label><input type="radio" name="width" id="width-768">768 px</label>
+      <label><input type="radio" name="width" id="width-1024">1024 px</label>
+      <label><input type="radio" name="width" id="width-1440">1440 px</label>
+      <label><input type="radio" name="width" id="width-1920">1920 px</label>
+    </fieldset>
+    <nav aria-label="レビューするデータ">
+      <a href="/demo" target="family-preview">公開デモ</a>
+      <a href="/?family_group_preview=solo" target="family-preview">少人数・制作中BOOKなし</a>
+      <a href="/app" target="family-preview">通常アプリ（TESTログイン）</a>
+    </nav>
+    <p>ブラウザーより広い幅を選ぶと、横にスクロールできます。</p>
+  </header>
+  <div class="viewport">
+    <iframe src="/demo" name="family-preview" title="操作できる家族アプリのTEST画面"></iframe>
+  </div>
+</body>
+</html>

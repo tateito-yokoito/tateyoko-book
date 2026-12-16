@@ -171,8 +171,10 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
 
 export default function FamilyHomeGrowth({ books, onResumeBook, producingPeople, onOpenPerson, stats, status, summary, news, people, onTree, treeIllustration, onActivity, onPickRecords }) {
   return <>
-    <BooksInProduction books={books} onResume={onResumeBook} producingPeople={producingPeople} onOpenPerson={onOpenPerson}/>
-    <GrowthCard stats={stats} status={status} onTree={onTree} treeIllustration={treeIllustration}/>
+    <div className="fhg-overview">
+      <BooksInProduction books={books} onResume={onResumeBook} producingPeople={producingPeople} onOpenPerson={onOpenPerson}/>
+      <GrowthCard stats={stats} status={status} onTree={onTree} treeIllustration={treeIllustration}/>
+    </div>
     {(news || onPickRecords) && <News summary={summary} status={status} news={news} people={people} onActivity={onActivity} onPickRecords={onPickRecords}/>}
   </>;
 }

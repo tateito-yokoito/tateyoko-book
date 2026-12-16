@@ -63,7 +63,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
 }
 
 export default function FamilyHome({ people = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
-  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null }) {
+  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null, navigation = null, accountName = null }) {
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = growth ? [] : people.filter(person =>
     person.book_in_production && !resumablePeople.has(person.id));
@@ -82,7 +82,14 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
         </section>;
   return <div className="fp-home-shell fp-home-growth-v5">
     <header className="fp-home-header">
-      <span className="fp-home-brand"><img src="/brand-logo-symbol.svg" alt=""/>たて糸♾️よこ糸</span>
+      <button className="fp-home-brand" type="button" aria-label="たて糸♾️よこ糸 公式サイト" onClick={() => {
+        if (window.confirm('たて糸♾️よこ糸の公式サイトへ移動しますか？')) {
+          window.location.assign('https://www.tateito-yokoito.jp/');
+        }
+      }}><img src="/brand-logo-symbol.svg" alt=""/>たて糸♾️よこ糸</button>
+      {accountName && <span className="fp-home-account" title={accountName}>
+        <span className="fhg-sr-only">ログイン中：</span>{accountName}
+      </span>}
       {onSettings && <span className="fp-home-header-icons">
         <button type="button" aria-label="設定" onClick={onSettings}><Settings aria-hidden="true"/></button>
       </span>}
@@ -108,6 +115,7 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
         {onSwitchAccount && <button type="button" className="fp-home-switch-account" onClick={onSwitchAccount}>別のアカウントで開く</button>}
       </section>
     </main>
+    {navigation}
   </div>;
 }
 

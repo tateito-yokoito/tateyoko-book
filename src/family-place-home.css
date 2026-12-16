@@ -37,6 +37,23 @@
 
 .fp-home-header { height: 53px; }
 .fp-home-brand { font-size: 19px; }
+button.fp-home-brand { padding: 0; border: 0; background: transparent; cursor: pointer; }
+button.fp-home-brand:focus-visible { outline: 2px solid #466749; outline-offset: 4px; border-radius: 4px; }
+.fp-home-header:has(> .fp-home-account) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  gap: 8px;
+}
+.fp-home-account {
+  overflow: hidden;
+  color: #48604b;
+  font-size: .8125rem;
+  line-height: 1.4;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fp-home-header:has(> .fp-home-account) .fp-home-header-icons { grid-column: 3; justify-self: end; }
 .fp-home-brand img { width: 26px; height: 26px; }
 .fp-home-header-icons button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .fp-home-hero { height: clamp(74px, 22vw, 102px); display: grid; align-items: center; border-radius: 12px; background-position: center 52%; }

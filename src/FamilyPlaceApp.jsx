@@ -96,6 +96,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     : publicDemo ? 'tateyoko.publicDemo.familyTreeReturn.v1'
     : 'tateyoko.familyTreeReturn.v1';
   const [user, setUser] = useState(() => publicDemo ? publicDemoUser : undefined);
+  const [accountIdentity, setAccountIdentity] = useState(null);
   const [demoLoginOpen, setDemoLoginOpen] = useState(false);
   const [switchingAccountFrom, setSwitchingAccountFrom] = useState(null);
   const accountSwitchBackButton = useRef(null);
@@ -398,7 +399,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     // initialization here without creating a legacy BOOK project.
     const params = new URLSearchParams(window.location.search);
     if (!publicDemo) {
-      await ensureProfileExists(currentUser);
+      const profile = await ensureProfileExists(currentUser);
+      const metadata = currentUser.user_metadata;
+      const accountName = [profile.display_name, profile.name, metadata?.display_name, metadata?.full_name]
+        .map(name => typeof name === 'string' ? name.trim() : '')
+        .find(name => name && name !== 'あなた');
+      setAccountIdentity({ userId: currentUser.id, name: accountName });
       const returnBook = window.location.pathname === '/login' ? params.get('return_book') : null;
       if (/^[a-f0-9]{48}$/i.test(returnBook || '')) {
         window.location.replace('/?book_family=' + encodeURIComponent(returnBook));
@@ -2006,6 +2012,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         }}/>;
     })()}
     {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
+      navigation={<FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/>}
+      accountName={!publicDemo && accountIdentity?.userId === user.id
+        ? accountIdentity.name || people.find(item => item.id === selfId)?.display_name
+        : null}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
       growth={isPublicDemoHome ? { ...demo.homeGrowth(people), onActivity:openHomeActivityEntry }
         : !publicDemo && !renderRecords && familyId ? {
@@ -2379,7 +2389,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <PhotoCorrectionFlow open={photoOpen} awaitCompletion title="写真を添える"
         onClose={() => setPhotoOpen(false)} onComplete={addPhoto}/>
     </main>}
-    {screen === 'home' ? <FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/> : screen === 'person' || screen === 'tree' || screen === 'book-preview' || (screen==='profile' && !publicDemo) ? null : <nav className="fp-bottom">
+    {screen === 'home' || screen === 'person' || screen === 'tree' || screen === 'book-preview' || (screen==='profile' && !publicDemo) ? null : <nav className="fp-bottom">
       <button onClick={() => editingProfile ? leaveProfile(goHome) : goHome()}><Home/>ホーム</button>
       <button onClick={() => {
         const showStories = () => { setScreen('home'); setSelectedId(null); };
