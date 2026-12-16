@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import WebBook from './WebBook.jsx';
 import { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import { groupSampleWebBook } from './lib/sampleWebBookThemes.js';
+import { webBookShelfParams, webBookShelfReturnHref } from './lib/webBookEntry.js';
 
 const accessKey = publicId => `tateyoko.voice.${publicId}.access.v1`;
 
@@ -12,7 +13,27 @@ function readAccess(publicId) {
 
 // The printed QR identifies a publication. Its reader deliberately shares the
 // exact presentation component used by the administrator's draft preview.
-export default function PublishedWebBook({ supabaseClient, publicId, returnHref = null, demo = false }) {
+export default function PublishedWebBook({ supabaseClient, publicId, demo = false }) {
+  const [shelfHref] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('from_shelf')) return webBookShelfReturnHref(params);
+    const saved = window.history.state?.webBookShelf;
+    return saved?.publicId === publicId ? webBookShelfReturnHref(new URLSearchParams(saved.params)) : null;
+  });
+  useLayoutEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('from_shelf')) return;
+    const shelfParams = new URLSearchParams();
+    for (const key of webBookShelfParams) {
+      if (url.searchParams.has(key)) shelfParams.set(key, url.searchParams.get(key));
+      url.searchParams.delete(key);
+    }
+    // Keep the return path with this visit. The URL can be copied as a standalone reader link.
+    window.history.replaceState({
+      ...window.history.state,
+      webBookShelf: shelfHref ? { publicId, params:shelfParams.toString() } : null,
+    }, '', url);
+  }, [publicId, shelfHref]);
   const [state, setState] = useState({ status: 'loading', publication: null, invalidCode: false });
   const [code, setCode] = useState('');
   const assetCache = useRef(new Map());
@@ -63,7 +84,7 @@ export default function PublishedWebBook({ supabaseClient, publicId, returnHref 
   if (state.status === 'ready') {
     const publication = demo && publicId === SAMPLE_WEB_BOOK_ID ? groupSampleWebBook(state.publication) : state.publication;
     return <WebBook publication={applySampleWebBookCover(publicId,publication)}
-      resolveAsset={resolveAsset} returnHref={returnHref} />;
+      resolveAsset={resolveAsset} shelfHref={shelfHref} />;
   }
   return <main className="wb wb-message">
     {state.status === 'loading' && <p role="status">Webブックを読み込んでいます…</p>}

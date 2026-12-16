@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Play, Pause, Volume2, ChevronDown, ArrowLeft } from 'lucide-react';
 import { webBookSections, webBookStorySequence, webBookAudioSequence } from './lib/webBook.js';
 import './web-book.css';
@@ -19,9 +19,9 @@ const creationDate = value => {
 
 // Same presentation for an authorized draft preview and an immutable published work.
 // This component has no DB client and cannot publish, edit, or change sharing.
-export default function WebBook({ publication, resolveAsset, previewLabel, onClose, returnHref }) {
-  const [leaveConfirm, setLeaveConfirm] = useState(null);
-  const leaveHref = leaveConfirm === 'site' ? 'https://www.tateito-yokoito.jp/' : returnHref;
+export default function WebBook({ publication, resolveAsset, previewLabel, onClose, shelfHref }) {
+  const siteConfirmation = useRef(null);
+  const siteConfirmationTitle = useId();
   const sections = webBookSections(publication);
   const createdOn = creationDate(publication.publishedAt);
   const sequence = useMemo(()=>webBookStorySequence(publication),[publication]);
@@ -100,17 +100,22 @@ export default function WebBook({ publication, resolveAsset, previewLabel, onClo
   const row = item => <div className="wb-question" key={item.order}>{item.audio?.length ? button(item,0,null,`${item.question}を聴く`):null}<button className="wb-title-button" onClick={() => openStory(item)}>{item.question || item.chapterTitle}</button><small>{time(audioTotal(item.audio))}</small></div>;
   return <div className={`wb wb-cover-compact ${showFixed?'wb-has-player':''}`}>
     {previewLabel&&<aside className="wb-preview">{previewLabel}{onClose&&<button onClick={onClose}>確認を終える</button>}</aside>}
-    <header className="wb-header"><div className="wb-header-inner"><button type="button" className="wb-brand-link" onClick={() => setLeaveConfirm('site')}>たて糸♾️よこ糸サイト</button>
-      {returnHref && <button type="button" className="wb-shelf-link" onClick={() => setLeaveConfirm('family')}>家族アプリ ↗</button>}</div>
-    </header>
-    {leaveConfirm && <div className="wb-leave-backdrop" onClick={() => setLeaveConfirm(null)}>
-      <section className="wb-leave-dialog" role="dialog" aria-modal="true" aria-labelledby="wb-leave-title" onClick={event => event.stopPropagation()}>
-        <h2 id="wb-leave-title">{leaveConfirm === 'site' ? <>たて糸♾️よこ糸<br/>ご紹介サイトを開きますか？</> : '家族アプリを開きますか？'}</h2>
-        <p>このWebブックを開いたまま、<br/>新しいタブで開きます。</p>
-        <div className="wb-leave-actions"><a href={leaveHref} target="_blank" rel="noopener noreferrer" onClick={() => setLeaveConfirm(null)}>開く ↗</a><button type="button" onClick={() => setLeaveConfirm(null)}>キャンセル</button></div>
-        <a className="wb-leave-fallback" href={leaveHref}>別タブで開けない場合は、このタブで開く</a>
-      </section>
-    </div>}
+    <header className="wb-header"><div className="wb-header-inner">
+      {shelfHref
+        ? <a className="wb-shelf-link" href={shelfHref} aria-label="本棚へ戻る"><ArrowLeft size={17} aria-hidden="true"/>戻る</a>
+        : <span className="wb-public-label">Web BOOK</span>}
+      <button type="button" className="wb-brand-link" onClick={() => siteConfirmation.current.showModal()}>
+        たて糸♾️よこ糸サイト <span aria-hidden="true">↗</span>
+      </button>
+    </div></header>
+    <dialog ref={siteConfirmation} className="wb-leave-dialog" aria-labelledby={siteConfirmationTitle}>
+      <h2 id={siteConfirmationTitle}>たて糸♾️よこ糸サイトを<br/>新しいタブで開きますか？</h2>
+      <div className="wb-leave-actions">
+        <a href="https://www.tateito-yokoito.jp/" target="_blank" rel="noopener noreferrer"
+          onClick={() => siteConfirmation.current.close()}>開く ↗</a>
+        <button type="button" autoFocus onClick={() => siteConfirmation.current.close()}>キャンセル</button>
+      </div>
+    </dialog>
     <main>
       {story ? <article className="wb-story"><button className="wb-back" onClick={() => {setStory(null);window.scrollTo?.({top:0});}}><ArrowLeft size={17}/>目次へ戻る</button>
         <p className="wb-eyebrow">{story.contributionId ? `${story.contributorName || '大切な人'}の語り` : story.chapterTitle}</p><h1>{story.question}</h1>

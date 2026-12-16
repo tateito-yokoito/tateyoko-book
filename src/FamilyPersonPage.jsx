@@ -14,6 +14,7 @@ import { addTimelineRecordMedia, timelinePhotosForEvent } from './lib/familyTime
 import { trialPersonStorageKey } from './lib/guestTrialRing.js';
 import WebBookCover, { applySampleWebBookCover, SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import { personLifeCaption, personDateCaption } from './lib/personAge.js';
+import { webBookFromShelfHref } from './lib/webBookEntry.js';
 import './family-person-page.css';
 
 const hasAnswer = row => Boolean(row.body || row.transcript_raw || row.media_count);
@@ -369,9 +370,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
             <div className="fp-person-book-copy"><strong>{book.title || '人生の物語'}</strong>
               {book.subtitle && <small>{book.subtitle}</small>}
               {book.published_at && <time>{bookDate(book.published_at)} 公開</time>}
-              <a href={publicDemo
-                ? `/?voice=${encodeURIComponent(book.public_id)}&demo_return=books`
-                : `/?voice=${encodeURIComponent(book.public_id)}${book.relationship==='family_group' ? '&shelf_person='+encodeURIComponent(person.id) : ''}`}>
+              <a href={webBookFromShelfHref(book.public_id, person, publicDemo)}>
                 Webブックを読む<ChevronRight aria-hidden="true"/></a>
               {book.can_set_family_scope && <FamilyBookShelfSharing client={supabaseClient}
                 publicationId={book.publication_id}/>}
