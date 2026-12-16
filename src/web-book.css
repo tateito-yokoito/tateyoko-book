@@ -50,15 +50,15 @@
 .wb-brand-link{color:#365b3c;text-decoration:none;font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif}
 .wb-shelf-link{font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif}
 .wb-brand-link:focus-visible,.wb-shelf-link:focus-visible,.wb-leave-dialog a:focus-visible{outline:2px solid #416955;outline-offset:3px}
-.wb-leave-backdrop{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;background:#1a2d2599;font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif}
-.wb-leave-dialog{width:min(100%,420px);padding:28px 24px;border-radius:20px;background:#fffef9;box-shadow:0 18px 50px #10251b38;text-align:center}
-.wb-leave-dialog h2{font-size:21px;font-weight:700;letter-spacing:0;margin:0 0 14px}.wb-leave-dialog p{font-size:15px;line-height:1.8}
+.wb-leave-dialog{width:min(calc(100% - 48px),420px);margin:auto;padding:28px 24px;border:0;border-radius:20px;background:#fffef9;color:var(--wb-ink);box-shadow:0 18px 50px #10251b38;text-align:center;font-family:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif}
+.wb-leave-dialog::backdrop{background:#1a2d2599}
+.wb-leave-dialog h2{font-size:21px;font-weight:700;letter-spacing:0;margin:0}
 .wb-leave-actions{display:grid;gap:10px;margin-top:24px}.wb-leave-actions a,.wb-leave-actions button{display:grid;place-items:center;min-height:48px;border:1px solid #527b32;border-radius:999px;text-decoration:none;font-size:16px;font-weight:700}
 .wb-leave-actions a{background:#527b32;color:white}.wb-leave-actions button{background:transparent;color:#365b3c}
-.wb-leave-fallback{display:block;margin-top:17px;color:#365b3c;font-size:13px;text-underline-offset:3px}
 .wb-header{max-width:none;padding:0;background:#f3f2ee;border-bottom:1px solid #e2e0d9}
 .wb-header-inner{width:min(100%,640px);height:60px;margin:auto;padding:0 26px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .wb-header-inner>.wb-brand-link,.wb-header-inner>.wb-shelf-link{display:inline-flex;align-items:center;min-width:0;min-height:44px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#305b40;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;text-align:left;cursor:pointer}
+.wb-header-inner>.wb-brand-link{gap:5px}.wb-header-inner>.wb-public-label{color:#305b40;font-weight:600;white-space:nowrap}
 .wb-header-inner>.wb-brand-link:hover,.wb-header-inner>.wb-shelf-link:hover{text-decoration:underline;text-underline-offset:4px}
 .wb-cover-compact{--wb-cover-scale:.7}
 @media(max-width:600px){
