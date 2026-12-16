@@ -306,7 +306,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         </aside>}
       {ringPreviewContent || (publicDemo && demoPeople.length > 0 && publishedPublication && <FamilyDemoRing
         publication={publishedPublication} person={person} people={demoPeople} client={supabaseClient}
-        onDetailChange={setRingDetailOpen} localStories={ringStories || []}
+        onDetailChange={setRingDetailOpen} initialStoryId={initialStoryId} localStories={ringStories || []}
         canEdit={ringCanEdit} onSave={onSaveRingStory} onLock={onLockRingStory} onDelete={onDeleteRingStory}
         onLoadLocalMedia={onLoadRingMedia} onLoadLocalPhotos={onLoadRingListPhotos}
         onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories} initialStoryId={initialStoryId}

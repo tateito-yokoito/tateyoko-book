@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.QA_PLAYWRIGHT_PATH || 'playwright');
+const [testUrl] = process.argv.slice(2);
+const origin = new URL(testUrl).origin;
+assert.match(origin, /^https:\/\/tateyoko-book-test(?:-[a-z0-9-]+)?\.vercel\.app$/);
+
+const storageState = process.env.QA_FAMILY_HOME_STORAGE_STATE;
+assert.ok(storageState, 'Provide a signed-in TEST browser state');
+const appPath = process.env.QA_FAMILY_HOME_APP_PATH || '/app';
+const appUrl = new URL(appPath, origin);
+assert.equal(appUrl.origin, origin);
+assert.equal(appUrl.pathname, '/app');
+const screenshots = process.env.QA_FAMILY_HOME_SCREENSHOTS;
+if (screenshots) await mkdir(screenshots, { recursive:true });
+
+const browser = await chromium.launch({ headless:true, executablePath:process.env.QA_CHROME_PATH });
+try {
+  for (const [size, viewport] of Object.entries({
+    mobile:{ width:390, height:844 },
+    desktop:{ width:1440, height:1000 },
+  })) {
+    const layouts = [];
+    for (const mode of ['app','demo']) {
+      const context = await browser.newContext({
+        viewport, isMobile:size==='mobile', hasTouch:size==='mobile', serviceWorkers:'block',
+        ...(mode==='app' ? {storageState} : {}),
+      });
+      try {
+        const page = await context.newPage();
+        page.setDefaultTimeout(20000);
+        await page.goto(mode==='app' ? appUrl.href : origin+'/demo', { waitUntil:'domcontentloaded' });
+        const tree = page.getByRole('button', { name:'家系図を開く', exact:true });
+        const people = page.locator('#fp-home-people');
+        await people.getByRole('heading', { name:'家族の人たち' }).waitFor();
+        await tree.waitFor();
+        layouts.push(await page.evaluate(() => {
+          const home = document.querySelector('.fp-home-growth-layout');
+          const tree = home?.querySelector('.fhg-growth');
+          const people = home?.querySelector('#fp-home-people');
+          const heading = people?.querySelector('h2');
+          if (!tree || !people || !heading) throw new Error('The shared family home is missing');
+          const treeBox = tree.getBoundingClientRect();
+          const peopleBox = people.getBoundingClientRect();
+          const titleBox = heading.getBoundingClientRect();
+          return {
+            treeWidth:Math.round(treeBox.width), peopleWidth:Math.round(peopleBox.width),
+            treeBorder:getComputedStyle(tree).borderTopWidth,
+            peopleBorder:getComputedStyle(people).borderTopWidth,
+            titleInside:titleBox.top > peopleBox.top && titleBox.bottom < peopleBox.bottom,
+            treeFirst:treeBox.bottom < peopleBox.top,
+            noHorizontalOverflow:document.documentElement.scrollWidth <= window.innerWidth + 1,
+          };
+        }));
+        assert.match(await tree.innerText(), /みんなで育てる家族の宝/);
+        const group = people.locator('.fp-home-group button[aria-expanded]').first();
+        if (mode==='app') await page.getByRole('button',{name:/直近30日間の.*更新/}).waitFor();
+        const wasOpen = await group.getAttribute('aria-expanded');
+        const opposite = wasOpen==='true' ? 'false' : 'true';
+        await group.click();
+        await group.locator(`xpath=self::*[@aria-expanded="${opposite}"]`).waitFor();
+        await group.click();
+        await group.locator(`xpath=self::*[@aria-expanded="${wasOpen}"]`).waitFor();
+
+        const metrics = page.locator('.fhg-growth-toggle');
+        assert.deepEqual(await metrics.locator('.fhg-growth-summary > span > span').allTextContents(),
+          ['家系図','参加','記録','語り']);
+        if (mode==='demo') assert.match(await metrics.innerText(),/参加\s*—/);
+        await metrics.click();
+        await page.getByText('参加状況',{exact:true}).waitFor();
+        await metrics.click();
+        const news = page.getByRole('button',{name:/直近30日間の.*更新/});
+        await news.click();
+        await news.locator('xpath=self::*[@aria-expanded="true"]').waitFor();
+        await news.click();
+        await news.locator('xpath=self::*[@aria-expanded="false"]').waitFor();
+        if (screenshots) {
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            const hero = document.querySelector('.fp-home-hero');
+            const background = new Image();
+            background.src = getComputedStyle(hero).backgroundImage.match(/url\(["']?([^"'\)]+)["']?\)/)[1];
+            await Promise.all([background, ...document.querySelectorAll('.fhg-growth img')].map(img => img.decode()));
+          });
+          // Record only the first viewport, without publishing or editing any content.
+          await page.evaluate(() => window.scrollTo(0,0));
+          await page.screenshot({ path:join(screenshots,`family-home-${mode}-${size}.png`) });
+        }
+        await tree.click();
+        await page.locator('.ft-page').waitFor({state:'attached'});
+      } finally {
+        await context.close();
+      }
+    }
+    const [app,demo] = layouts;
+    assert.deepEqual(app,demo,`${size}: the app and demo must use the same layout`);
+    assert.ok(app.titleInside && app.treeFirst && app.noHorizontalOverflow, size);
+    assert.notEqual(app.treeBorder,'0px');
+    assert.notEqual(app.peopleBorder,'0px');
+    console.log(`PASS ${size}: app and demo share the tree and people cards`);
+  }
+} finally {
+  await browser.close();
+}

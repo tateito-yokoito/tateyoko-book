@@ -31,3 +31,27 @@ export function applyTsumugiPublication(state, publication) {
   }
   return {...state, records, stories, mediaRows, media};
 }
+
+export function tsumugiHomeGrowth(publication = {}, people, now = Date.now()) {
+  const visible = new Set(people.map(person => person.id));
+  const records = (publication.records || []).filter(record => record.personIds.some(id => visible.has(id)));
+  const stories = (publication.stories || []).filter(story => visible.has(story.personId));
+  const entry = (kind, row, personId, at, title) => ({
+    id:prefix + row.id, key:kind + ':' + row.id, kind, person_id:personId, at, title, count:1,
+  });
+  const cutoff = now - 30 * 24 * 60 * 60 * 1000;
+  const updates = [
+    ...records.map(row => entry('memory',row,row.personIds.find(id => visible.has(id)),row.createdAt,row.title)),
+    ...stories.map(row => entry('story',row,row.personId,row.updatedAt,row.question)),
+  ].filter(({at}) => {
+    const timestamp = Date.parse(at);
+    return timestamp > cutoff && timestamp <= now;
+  }).sort((a,b) => Date.parse(b.at) - Date.parse(a.at));
+
+  return {
+    status:'ready',
+    stats:{ people:{total:people.length}, memories:{total:records.length} },
+    summary:{ count:updates.length },
+    news:updates.slice(0,5),
+  };
+}
