@@ -28,6 +28,19 @@
 
 異常時は、変更を加える前に確認したVercel配備を公開ドメインに戻す。PDF生成先などを変更した場合は、それぞれ記録した直前の設定・リビジョンへ戻す。マイグレーションの再実行やDB全体の復元を一律の復旧手段とせず、必要なときは互換性とデータの保護を確認して個別に判断する。
 
+## 家族ホームの変更を公開する前に
+
+通常の家族アプリと公開デモは、同じ `FamilyHome` と `FamilyHomeGrowth` を使う。表示対象のデータや操作権限は、画面を切り替える条件ではなく、共通コンポーネントへの入力で扱う。「公開デモを更新する」は公開対象のコンテンツを反映する操作とし、UIはアプリの配備から届ける。
+
+家族ホームを変更した候補は、ログイン済みのTESTのブラウザー状態を使って、同じ配備の `/app` と `/demo` をスマホ幅390pxとPC幅1440pxで確認する。既存のデモ更新ボタンは検証で押さない。確認結果を対象PRに残してから本番反映に進む。
+
+```sh
+QA_FAMILY_HOME_STORAGE_STATE=/path/to/test-storage-state.json \
+  node scripts/tests/family-home-parity.browser.mjs https://tateyoko-book-test-xxxxxxxx-tateito-yokoito.vercel.app
+```
+
+特定のTEST家系図を開く場合は `QA_FAMILY_HOME_APP_PATH` に `/app?family_group=...` を指定する。ブラウザーは既存のPlaywrightテストと同様に用意し、必要に応じて `QA_PLAYWRIGHT_PATH` と `QA_CHROME_PATH` を指定する。`QA_FAMILY_HOME_SCREENSHOTS` を指定すると四つの画面を保存する。認証状態のファイルはリポジトリ外に置く。
+
 ## 今回の復旧候補
 
 2026-12-08 配備 `dpl_7a5Pe9xDswKFsc2UnuaEKPESzPan` を現行本番の比較対象とした。配備済みアセットのハッシュを確認し、Vercelの配備ファイル、保存された開発履歴、公開済みの処理を基に、GitHub上の最後の再現可能な基点から候補を再構築した。現行配備を生成したソースコミットとして、この候補のSHAを記録しない。
