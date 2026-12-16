@@ -41,6 +41,17 @@ try {
         const people = page.locator('#fp-home-people');
         await people.getByRole('heading', { name:'家族の人たち' }).waitFor();
         await tree.waitFor();
+        const brand = page.getByRole('link', { name:'たて糸♾️よこ糸 公式サイト', exact:true });
+        assert.equal(await brand.getAttribute('href'), 'https://www.tateito-yokoito.jp/');
+        if (size === 'mobile' || size === 'desktop') {
+          await Promise.all([
+            page.waitForURL('https://www.tateito-yokoito.jp/', { waitUntil:'domcontentloaded' }),
+            brand.click(),
+          ]);
+          await page.goBack({ waitUntil:'domcontentloaded' });
+          await people.getByRole('heading', { name:'家族の人たち' }).waitFor();
+          await tree.waitFor();
+        }
         layouts.push(await page.evaluate(() => {
           const home = document.querySelector('.fp-home-growth-layout');
           const tree = home?.querySelector('.fhg-growth');

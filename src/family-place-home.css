@@ -37,6 +37,8 @@
 
 .fp-home-header { height: 53px; }
 .fp-home-brand { font-size: 19px; }
+a.fp-home-brand { text-decoration: none; }
+a.fp-home-brand:focus-visible { outline: 2px solid #466749; outline-offset: 4px; border-radius: 4px; }
 .fp-home-brand img { width: 26px; height: 26px; }
 .fp-home-header-icons button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; cursor: pointer; }
 .fp-home-hero { height: clamp(74px, 22vw, 102px); display: grid; align-items: center; border-radius: 12px; background-position: center 52%; }

@@ -82,7 +82,7 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
         </section>;
   return <div className="fp-home-shell fp-home-growth-v5">
     <header className="fp-home-header">
-      <span className="fp-home-brand"><img src="/brand-logo-symbol.svg" alt=""/>たて糸♾️よこ糸</span>
+      <a className="fp-home-brand" href="https://www.tateito-yokoito.jp/" aria-label="たて糸♾️よこ糸 公式サイト"><img src="/brand-logo-symbol.svg" alt=""/>たて糸♾️よこ糸</a>
       {onSettings && <span className="fp-home-header-icons">
         <button type="button" aria-label="設定" onClick={onSettings}><Settings aria-hidden="true"/></button>
       </span>}
