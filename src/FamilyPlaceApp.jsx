@@ -2002,7 +2002,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           if (!refreshed.error) setHomeGroups((refreshed.data || []).map(g => g.id === created.data ? {...g,is_initial:true} : g));
         }}/>;
     })()}
-    {screen === 'home' && <FamilyHome people={people} relations={relations} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
+    {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
       growth={!publicDemo && !renderRecords && familyId ? {
         ...homeGrowth,

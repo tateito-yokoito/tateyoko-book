@@ -23,20 +23,25 @@ function FoldButton({ expanded, controls, label, onClick, children }) {
   </button>;
 }
 
-function BooksInProduction({ books, onResume }) {
+function BooksInProduction({ books, onResume, producingPeople, onOpenPerson }) {
   const [expanded,setExpanded] = useState(false);
   const id = useId();
-  if (!books.length) return null;
+  if (!books.length && !producingPeople.length) return null;
   const row = book => <button key={book.id} type="button" className="fhg-resume" onClick={() => onResume(book)}>
     <BookOpen aria-hidden="true"/><span><strong>{book.name}さんのBOOK</strong><small>制作を再開する</small></span><ChevronRight aria-hidden="true"/>
   </button>;
   return <section className="fhg-books" aria-label="制作中のBOOK">
     <h2>制作中のBOOK</h2>
-    <div className="fhg-book-first">{row(books[0])}
+    {books.length > 0 && <div className="fhg-book-first">{row(books[0])}
       {books.length>1 && <FoldButton expanded={expanded} controls={id} onClick={() => setExpanded(!expanded)}
         label={expanded ? 'ほかの制作中BOOKを折りたたむ' : 'ほかの制作中BOOKを表示'}>他{books.length-1}冊</FoldButton>}
-    </div>
+    </div>}
     {books.length>1 && <div id={id} className="fhg-other-books" hidden={!expanded}>{books.slice(1).map(row)}</div>}
+    {producingPeople.map(person => <button key={person.id} type="button" className="fhg-resume"
+      onClick={() => onOpenPerson(person.id)} aria-label={`${person.display_name}さんの人物ページを開く（BOOK制作中）`}>
+      <BookOpen aria-hidden="true"/><span><strong>{person.display_name}さんのBOOK</strong><small>人物ページを開く</small></span>
+      <ChevronRight aria-hidden="true"/>
+    </button>)}
   </section>;
 }
 
@@ -48,6 +53,7 @@ function GrowthCard({ stats, status, onTree, treeIllustration }) {
   const [open,setOpen] = useState(false);
   const id = useId();
   const metrics = stats || {};
+  const peopleOnly = status === undefined;
   const hasIncrease = indicators.some(([key]) => metrics[key]?.increase > 0);
   return <section className="fhg-growth" aria-label="家系図と家族のつながり">
     <button type="button" className="fhg-tree-link" onClick={onTree} aria-label="家系図を開く">
@@ -57,6 +63,9 @@ function GrowthCard({ stats, status, onTree, treeIllustration }) {
       </span>
       {treeIllustration}<ChevronRight aria-hidden="true"/>
     </button>
+    {peopleOnly ? <p className="fhg-growth-visible-count">
+      <span>家系図</span><strong><MetricValue metric={metrics.people} unit="人"/></strong>
+    </p> : <>
     <button type="button" className="fhg-fold fhg-growth-toggle" aria-expanded={open}
       aria-controls={id} onClick={() => setOpen(value => !value)}>
       {open ? <span>参加状況</span> : <span className="fhg-growth-summary">{summaryIndicators.map(([key,label,unit]) =>
@@ -71,6 +80,7 @@ function GrowthCard({ stats, status, onTree, treeIllustration }) {
             <dd><MetricValue metric={metrics[key]} unit={unit}/></dd></div>)}</dl>
           {hasIncrease && <p className="fhg-metrics-note">＋は直近30日間の増加</p>}</>}
     </div>
+    </>}
   </section>;
 }
 
@@ -127,7 +137,8 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
   const overflow = actors.length - visibleActors.length;
   const summaryText = summary?.count ? formatNumber.format(summary.count) + '件' : statusText;
 
-  return <section className="fhg-news">
+  const showHistory = Array.isArray(news);
+  return <section className={`fhg-news${showHistory ? ' has-history' : ''}`}>
     <header><h2>家族の記録</h2>
       {onPickRecords && <label className="fhg-upload"><ImagePlus aria-hidden="true"/>写真・動画を残す
         <input type="file" accept={timelinePhotoAccept} multiple aria-label="写真・動画を残す" onChange={event => {
@@ -136,6 +147,7 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
           if (files.length) onPickRecords(files);
         }}/></label>}
     </header>
+    {showHistory && <>
     <button type="button" className="fhg-fold fhg-news-summary" aria-expanded={open}
       aria-controls={id} onClick={() => setOpen(value => !value)}>
       <span><span className="fhg-sr-only">直近30日間の</span>更新<span aria-hidden="true">💡</span></span>
@@ -153,13 +165,14 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
       {news.length ? <ul className="fhg-news-list">{news.map(item => <li key={item.key}>{renderRecord(item)}</li>)}</ul> :
         <p className="fhg-empty" role="status">{statusText}</p>}
     </div>
+    </>}
   </section>;
 }
 
-export default function FamilyHomeGrowth({ books, onResumeBook, stats, status, summary, news, people, onTree, treeIllustration, onActivity, onPickRecords }) {
+export default function FamilyHomeGrowth({ books, onResumeBook, producingPeople, onOpenPerson, stats, status, summary, news, people, onTree, treeIllustration, onActivity, onPickRecords }) {
   return <>
-    <BooksInProduction books={books} onResume={onResumeBook}/>
+    <BooksInProduction books={books} onResume={onResumeBook} producingPeople={producingPeople} onOpenPerson={onOpenPerson}/>
     <GrowthCard stats={stats} status={status} onTree={onTree} treeIllustration={treeIllustration}/>
-    <News summary={summary} status={status} news={news} people={people} onActivity={onActivity} onPickRecords={onPickRecords}/>
+    {(news || onPickRecords) && <News summary={summary} status={status} news={news} people={people} onActivity={onActivity} onPickRecords={onPickRecords}/>}
   </>;
 }
