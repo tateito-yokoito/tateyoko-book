@@ -28,7 +28,8 @@
     --family-home-width: 1360px;
     --family-home-gutter: clamp(24px, 3vw, 48px);
     --family-home-gap: clamp(16px, 1.6vw, 24px);
-    --family-home-header-height: 72px;
+    --family-home-header-height: 58px;
+    --family-home-nav-height: 48px;
     position: relative;
   }
   .fp-home-growth-v5 .fp-home-header {
@@ -40,6 +41,11 @@
     max-width: calc(var(--family-home-width) + 2 * var(--family-home-gutter));
     padding: 0 var(--family-home-gutter) 28px;
   }
+  .fp-home-growth-v5 .fp-home-header:has(> .fp-home-account) {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr) minmax(44px, 1fr);
+  }
+  .fp-home-growth-v5 .fp-home-header:has(> .fp-home-account) > .fp-home-brand { justify-self: start; }
+  .fp-home-growth-v5:has(> .fp-home-nav) .fp-home-main { padding-block-start: var(--family-home-nav-height); }
   .fp-home-growth-v5 .fp-home-hero {
     max-width: none;
     height: clamp(150px, 14vw, 210px);
@@ -93,9 +99,9 @@
 
   .fp-home-growth-v5 .fp-home-nav {
     position: absolute;
-    inset: 0 auto auto 50%;
+    inset: var(--family-home-header-height) auto auto 50%;
     width: max-content;
-    min-height: var(--family-home-header-height);
+    min-height: var(--family-home-nav-height);
     gap: 4px;
     align-items: center;
     border: 0;

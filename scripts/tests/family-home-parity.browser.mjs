@@ -41,12 +41,31 @@ try {
         const people = page.locator('#fp-home-people');
         await people.getByRole('heading', { name:'家族の人たち' }).waitFor();
         await tree.waitFor();
-        const brand = page.getByRole('link', { name:'たて糸♾️よこ糸 公式サイト', exact:true });
-        assert.equal(await brand.getAttribute('href'), 'https://www.tateito-yokoito.jp/');
+        const brand = page.getByRole('button', { name:'たて糸♾️よこ糸 公式サイト', exact:true });
+        const account = page.locator('.fp-home-account');
+        await brand.waitFor();
+        if (mode === 'app') {
+          await account.waitFor();
+          assert.ok((await account.getAttribute('title'))?.trim());
+        } else {
+          assert.equal(await account.count(), 0);
+        }
         if (size === 'mobile' || size === 'desktop') {
+          const homeBefore = page.url();
+          const confirmBrand = accept => Promise.all([
+            page.waitForEvent('dialog').then(async dialog => {
+              assert.equal(dialog.type(), 'confirm');
+              assert.match(dialog.message(), /公式サイトへ移動しますか/);
+              if (accept) await dialog.accept();
+              else await dialog.dismiss();
+            }),
+            brand.click(),
+          ]);
+          await confirmBrand(false);
+          assert.equal(page.url(), homeBefore);
           await Promise.all([
             page.waitForURL('https://www.tateito-yokoito.jp/', { waitUntil:'domcontentloaded' }),
-            brand.click(),
+            confirmBrand(true),
           ]);
           await page.goBack({ waitUntil:'domcontentloaded' });
           await people.getByRole('heading', { name:'家族の人たち' }).waitFor();
@@ -83,23 +102,28 @@ try {
           return {
             sideBySide: records.left > tree.right,
             peopleFullWidth: Math.abs(people.width - banner.width) < 2,
-            navAtTop: Math.abs(nav.top - header.top) < 2,
+            navAtTop: Math.abs(nav.top - header.bottom) < 2 && nav.bottom <= banner.top + 1,
             navAtBottom: Math.abs(nav.bottom - innerHeight) < 2,
-            navClearsBrand: nav.left > box('.fp-home-brand').right,
+            accountCentered: !document.querySelector('.fp-home-account') ||
+              Math.abs((box('.fp-home-account').left + box('.fp-home-account').right) / 2 - innerWidth / 2) < 2,
+            brandClearsAccount: !document.querySelector('.fp-home-account') ||
+              box('.fp-home-brand').right <= box('.fp-home-account').left,
             bannerAligned: Math.abs(banner.left - tree.left) < 2,
           };
         });
         assert.equal(responsive.sideBySide, wide, `${size} ${mode}: card columns`);
         assert.equal(responsive.navAtTop, wide, `${size} ${mode}: navigation position`);
         if (wide) {
-          assert.ok(responsive.peopleFullWidth && responsive.navClearsBrand && responsive.bannerAligned, `${size} ${mode}`);
+          assert.ok(responsive.peopleFullWidth && responsive.accountCentered && responsive.bannerAligned, `${size} ${mode}`);
         } else {
-          assert.ok(responsive.navAtBottom, `${size} ${mode}: navigation remains at bottom`);
+          assert.ok(responsive.navAtBottom && responsive.brandClearsAccount, `${size} ${mode}: bottom navigation and compact account`);
         }
         const group = people.locator('.fp-home-group button[aria-expanded]').first();
         if (mode==='app') await page.getByRole('button',{name:/直近30日間の.*更新/}).waitFor();
         assert.equal(await group.getAttribute('aria-expanded'), 'false', `${size} ${mode}: the first family group starts closed`);
         assert.equal(await people.locator('.fp-home-group button[aria-expanded="true"]').count(), 0);
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await group.scrollIntoViewIfNeeded();
         await group.click();
         await group.locator('xpath=self::*[@aria-expanded="true"]').waitFor();
         const peopleColumns = await people.locator('.fp-home-group').first().locator('.fp-home-people-list').evaluate(list =>
