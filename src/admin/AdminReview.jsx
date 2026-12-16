@@ -43,6 +43,7 @@ import CustomerPreview from './CustomerPreview.jsx';
 import FamilyAccountPreview from './FamilyAccountPreview.jsx';
 import QuestionWorkbench from './QuestionWorkbench.jsx';
 import OpsErrorHistory from './OpsErrorHistory.jsx';
+import SiteIncidentHistory from './SiteIncidentHistory.jsx';
 import TodaySkyAdmin from './TodaySkyAdmin.jsx';
 import VersionedBookRefundReview from './VersionedBookRefundReview.jsx';
 import ConsultationReview from './ConsultationReview.jsx';
@@ -1666,8 +1667,15 @@ export default function AdminReview({ supabaseClient }) {
   const [dashboard, setDashboard] = useState(null);
   const [workLink, setWorkLink] = useState(null);
   function openWork(tabId, id) { setWorkLink({ tabId, id }); setTab(tabId); }
-  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).has("book_ops_order")
-    ? "book-ops" : "attention");
+  const [siteIncidentId] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get("site_incident");
+    return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || "") ? id : null;
+  });
+  const [tab, setTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (siteIncidentId || params.has("site_monitor")) return "errors";
+    return params.has("book_ops_order") ? "book-ops" : "attention";
+  });
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [deliveryStatus, setDeliveryStatus] = useState("");
@@ -2888,7 +2896,12 @@ export default function AdminReview({ supabaseClient }) {
             {(tab === "attention" || tab === "projects") && (activeRows.length ? <ProjectTable rows={activeRows} onOpen={openDetail} label={tab === "attention" ? "要対応" : "物語"} /> : <EmptyState>{tab === "attention" ? <span className="inline-flex items-center gap-2"><CheckCircle2 size={17} className="text-emerald-600" />現在、要対応の物語はありません。</span> : "該当する物語はありません。"}</EmptyState>)}
             {tab === "accounts" && <AccountTable rows={dashboard?.accounts || []} onOpen={openAccountDetail} />}
             {tab === "deliveries" && <DeliveryTable rows={deliveryHistory} onOpenProject={openDetail} onOpenAccount={openAccountDetail} />}
-            {tab === "errors" && <OpsErrorHistory client={supabaseClient} onOpenAccount={openAccountDetail} onOpenProject={openDetail} />}
+            {tab === "errors" && ["owner", "operator"].includes(adminRole) &&
+              <SiteIncidentHistory client={supabaseClient} incidentId={siteIncidentId} />}
+            {tab === "errors" && siteIncidentId && !["owner", "operator"].includes(adminRole) &&
+              <p role="alert">公開サイトの疎通アラートを閲覧する権限がありません。</p>}
+            {tab === "errors" && !siteIncidentId &&
+              <OpsErrorHistory client={supabaseClient} onOpenAccount={openAccountDetail} onOpenProject={openDetail} />}
             {tab === "family-usage" && adminRole === "owner" && <FamilyUsageMonitor client={supabaseClient}
               onAccount={openAccountDetail} onBook={id=>openWork("book-ops",id)} />}
             {tab === "analysis" && <div className="space-y-5"><Ga4Summary client={supabaseClient} /><CoreDailyKpis client={supabaseClient} /></div>}
