@@ -1,3 +1,4 @@
+import { checkPublicSite } from "../_shared/ops-site-monitor.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireResendReceipt, resendFailureCode } from "../_shared/resend-receipt.ts";
 
@@ -145,23 +146,6 @@ async function sendTestEmail(alertEmail: string) {
   return await requireResendReceipt(response);
 }
 
-async function isSiteReachable() {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const response = await fetch(appUrl, {
-        method: "GET",
-        redirect: "follow",
-        signal: AbortSignal.timeout(5_000),
-      });
-      await response.body?.cancel();
-      if (response.ok) return true;
-    } catch {
-      // One transient network error is not enough to notify the operator.
-    }
-  }
-  return false;
-}
-
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!supabaseUrl || !serviceRoleKey || !resendKey) {
@@ -223,18 +207,13 @@ Deno.serve(async (request) => {
     return json({ error: "Monitor database schedule is stale" }, 503);
   }
 
-  if (!await isSiteReachable()) {
-    const hour = new Date().toISOString().slice(0, 13).replaceAll("-", "").replace("T", "");
-    const { error: siteError } = await supabase.from("ops_monitor_findings").insert({
-      fingerprint: `site_unavailable:${hour}`,
-      kind: "site_unavailable",
-      severity: "critical",
-      affected_count: 1,
-    });
-    if (siteError && siteError.code !== "23505") {
-      console.error("ops monitor site result save failed", siteError.code);
-      return json({ error: "Site result save failed" }, 503);
-    }
+  let siteSentCount = 0;
+  let siteMonitoringFailed = false;
+  try {
+    siteSentCount = await checkPublicSite(supabase, { appUrl, alertEmail, alertFrom, resendKey });
+  } catch (error) {
+    siteMonitoringFailed = true;
+    console.error("ops site monitoring failed", resendFailureCode(error));
   }
 
   const { data: findings, error: findingsError } = await supabase
@@ -321,5 +300,6 @@ Deno.serve(async (request) => {
     }
   }
 
-  return json({ ok: true, pendingCount: findings?.length || 0, sentCount, incidentSentCount });
+  return json({ ok: !siteMonitoringFailed, pendingCount: findings?.length || 0, sentCount, incidentSentCount, siteSentCount },
+    siteMonitoringFailed ? 502 : 200);
 });

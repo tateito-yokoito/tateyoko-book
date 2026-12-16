@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-16",
-  "vercelDeploymentId": "dpl_Bxij7uAcHVuj3cQo3gqo4r2MMhi7",
-  "previousVercelDeploymentId": "dpl_FrYcn6reAQNcLwnxJ6JLdt1yYRHw",
-  "sourceBranch": "codex/family-home-responsive-production-20261216",
-  "sourceCommit": "5f41c18fc2918ce22045e5eb14d78dc11e580682",
-  "mainJsAsset": "assets/app-CcLcuCCo.js",
-  "mainJsSha256": "b03ce8f729979ab6c10345c9f841bd6be29feb4824cfa37aac6ed1bdd747b267",
-  "entryJsAsset": "assets/app-CcLcuCCo.js",
-  "entryJsSha256": "b03ce8f729979ab6c10345c9f841bd6be29feb4824cfa37aac6ed1bdd747b267",
-  "familyJsAsset": "assets/FamilyPlaceApp-hU5HuLkM.js",
-  "familyJsSha256": "8fc8c0ff8331ba2f83f0569e34c035b194b4da881ec26624d8b01abb56520348",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-BOxMnKmX.js",
-  "bookProductionJsSha256": "88d2e073fb0cbcb03d4b97908474ef73406cddc22e1ebd2d67bafcfd4c86a404",
+  "deployedAt": "2026-12-17",
+  "vercelDeploymentId": "dpl_9ZtfszokQc2WnCeewmM5VZUWqTrA",
+  "previousVercelDeploymentId": "dpl_Bxij7uAcHVuj3cQo3gqo4r2MMhi7",
+  "sourceBranch": "codex/web-book-shelf-production-20261217",
+  "sourceCommit": "6928304aa7d324b45d14fd645ff79539df5b63a9",
+  "mainJsAsset": "assets/app-Bp6r4r7O.js",
+  "mainJsSha256": "a21a95ce776c66cb8a07a748ff57836b7a2733a50a98bebdaabe6ac6feab3b00",
+  "entryJsAsset": "assets/app-Bp6r4r7O.js",
+  "entryJsSha256": "a21a95ce776c66cb8a07a748ff57836b7a2733a50a98bebdaabe6ac6feab3b00",
+  "familyJsAsset": "assets/FamilyPlaceApp-BWgIE2aC.js",
+  "familyJsSha256": "047f6433739d982d9e4f4330bb0ea032b12b76adcf9d37f0b7c929b5f0d67766",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-v3klZSMd.js",
+  "bookProductionJsSha256": "2c0a7b717bcaadb2830c9ea66f1649a9c794ffc622c73ed0fed09b66e87303c6",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "dcd518fd652be4e6033de3bd794f4f1ffc88e06bc1c9571feab5e0d622445b5c",
+  "htmlSha256": "094839e41d9394d7447d140b498e4efee96a691dfc6ee13820f82157494562f6",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-Bg0ZAy0Y.js",
-  "adminJsSha256": "b94872cef33ab6dee7c1514f45eb20629cd0e85ecbb0184f642fb91166b3a5bd",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-BzDFfYCl.js",
-  "guestCheckoutJsSha256": "33b2cd770d3c5081f55ac59b71624f00a0b5ec70ec93f3a2c0834fc48b758115",
+  "adminJsAsset": "assets/AdminReview-BG2X10zb.js",
+  "adminJsSha256": "b2182581534e9df064f8d38222136a8d70d825b7378cd798978df2b196aa730e",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-DFdx6XlL.js",
+  "guestCheckoutJsSha256": "b59b9c65fd816792c7a780ba40620fdc28be8e6f3135fdf25a7603fa0e06aae4",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-Co1NKm9V.js",
-  "familyTreeJsSha256": "0a608ba0801a3f00554344e453626d840d1e385acd7a73de245a7fc2e5478359",
+  "familyTreeJsAsset": "assets/FamilyTree-DNaEsAx3.js",
+  "familyTreeJsSha256": "77127447288a44436aaa8eba6b11820f735273f5de7b99a408916dd0b2e23588",
   "familyTreeCssAsset": "assets/FamilyTree-DZ02iUy4.css",
   "familyTreeCssSha256": "b3d6aeb850e8522f3636b87ba27ec3fd03be0c7c0bb9afa6872c32ff0d7b2f13",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-CXXIW8SN.js",
-  "householdPickerJsSha256": "1e111016fd16d61a854b527380d2fb33ff091a780be7665da34c3b44c4aa7de4",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-B6WqoLv1.js",
+  "householdPickerJsSha256": "5e721dc40f66ee189af52530199ba5f10b80176a1a4fe5f994f85a3d97e1283b",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -576,8 +576,8 @@
       "production database function and migration record matched TEST"
     ]
   },
-  "openingThemeGuideCssAsset": "assets/app-RDZzP-0_.css",
-  "openingThemeGuideCssSha256": "aa72efcc22ad04fe8d3fe9db2b5516b4dcfd2ba221530a91b2cdc922e3e2781a",
+  "openingThemeGuideCssAsset": "assets/app-BRY9Z2dD.css",
+  "openingThemeGuideCssSha256": "c07a3006ff417d2723312c797166f099bb7bcdf1d5d1b131a744760b82f2055b",
   "familyTreeConnectionRefinements": {
     "testDeploymentId": "dpl_ESdA913HRW68gd1ff2o447ZLkSqS",
     "candidate": "https://tateyoko-book-pwdeh8akk-tateito-yokoito.vercel.app",
@@ -1075,6 +1075,18 @@
     "verified": [
       "TEST: app and demo at 390, 768, 1024, 1440 and 1920px, signed-in account visibility and official homepage confirmation at 390 and 1440px",
       "production: authenticated app and public demo at phone and PC widths; signed-in account label, logo confirmation and existing interactions",
+      "production: published ring, bookshelf cover and Web BOOK cover"
+    ],
+    "databaseEdgeOrStripeChanges": false
+  },
+  "webBookShelfNavigationRelease": {
+    "testDeploymentId": "dpl_2Xu64VLxKuZGDR3XMojgfyS5oMdi",
+    "candidate": "https://tateyoko-book-j53del4g7-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/148",
+    "verified": [
+      "TEST: app and demo shelf return, copied URL, printed QR URL and confirmed separate site tab at 390 and 1440px",
+      "production: public demo original shelf, direct and shared book links and site confirmation at 390 and 1440px",
+      "available production signed-in family had no completed BOOK; same-SHA authenticated shelf navigation verified in TEST",
       "production: published ring, bookshelf cover and Web BOOK cover"
     ],
     "databaseEdgeOrStripeChanges": false

@@ -13,9 +13,13 @@ export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true,
 
   function adminRedirectUrl(extraParams = {}) {
     const url = new URL(window.location.href);
+    const siteIncident = url.searchParams.get("site_incident");
     url.search = "";
     url.hash = "";
     url.searchParams.set("admin", "1");
+    if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(siteIncident || "")) {
+      url.searchParams.set("site_incident", siteIncident);
+    }
     Object.entries(extraParams).forEach(([key, value]) => url.searchParams.set(key, value));
     return url.toString();
   }
