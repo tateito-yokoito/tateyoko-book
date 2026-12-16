@@ -58,10 +58,13 @@ try {
         }));
         assert.match(await tree.innerText(), /みんなで育てる家族の宝/);
         const group = people.locator('.fp-home-group button[aria-expanded]').first();
+        if (mode==='app') await page.getByRole('button',{name:/直近30日間の.*更新/}).waitFor();
         const wasOpen = await group.getAttribute('aria-expanded');
+        const opposite = wasOpen==='true' ? 'false' : 'true';
         await group.click();
-        assert.equal(await group.getAttribute('aria-expanded'), wasOpen==='true' ? 'false' : 'true');
+        await group.locator(`xpath=self::*[@aria-expanded="${opposite}"]`).waitFor();
         await group.click();
+        await group.locator(`xpath=self::*[@aria-expanded="${wasOpen}"]`).waitFor();
 
         if (mode==='demo') {
           assert.equal(await page.locator('.fhg-growth-visible-count').count(),1);
@@ -74,7 +77,13 @@ try {
           await page.getByRole('button',{name:/直近30日間の.*更新/}).waitFor();
         }
         if (screenshots) {
-          await page.evaluate(() => document.fonts.ready);
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            const hero = document.querySelector('.fp-home-hero');
+            const background = new Image();
+            background.src = getComputedStyle(hero).backgroundImage.match(/url\(["']?([^"'\)]+)["']?\)/)[1];
+            await Promise.all([background, ...document.querySelectorAll('.fhg-growth img')].map(img => img.decode()));
+          });
           // Record only the first viewport, without publishing or editing any content.
           await page.evaluate(() => window.scrollTo(0,0));
           await page.screenshot({ path:join(screenshots,`family-home-${mode}-${size}.png`) });
