@@ -1667,7 +1667,7 @@ export default function AdminReview({ supabaseClient }) {
   const [dashboard, setDashboard] = useState(null);
   const [workLink, setWorkLink] = useState(null);
   function openWork(tabId, id) { setWorkLink({ tabId, id }); setTab(tabId); }
-  const [siteIncidentId] = useState(() => {
+  const [siteIncidentId, setSiteIncidentId] = useState(() => {
     const id = new URLSearchParams(window.location.search).get("site_incident");
     return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || "") ? id : null;
   });
@@ -1676,6 +1676,15 @@ export default function AdminReview({ supabaseClient }) {
     if (siteIncidentId || params.has("site_monitor")) return "errors";
     return params.has("book_ops_order") ? "book-ops" : "attention";
   });
+  function openNavigationTab(id) {
+    setWorkLink(null);
+    setTab(id);
+    if (!siteIncidentId) return;
+    setSiteIncidentId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("site_incident");
+    window.history.replaceState({}, "", url);
+  }
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [deliveryStatus, setDeliveryStatus] = useState("");
@@ -2867,7 +2876,7 @@ export default function AdminReview({ supabaseClient }) {
         <section className="admin-metrics">{metricCards.map(([label, value, hint, alert]) => <MetricCard key={label} label={label} value={value} hint={hint} alert={alert} />)}</section>
 
         <div className="admin-review-layout">
-          <nav className="admin-review-nav">{navigationItems.map((item) => { const Icon = item.icon; return <button key={item.id} aria-current={tab===item.id?'page':undefined} onClick={() => {setWorkLink(null); setTab(item.id);}} className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm transition ${tab === item.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:bg-white/60"}`}><span className="flex items-center gap-3"><Icon size={17} />{item.id==='payments'?'注文・決済':item.label}</span>{item.id === "attention" && metrics.attention_count > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{metrics.attention_count}</span>}{item.id === "general-inquiries" && inquiryCount > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{inquiryCount}</span>}{item.id === "hidden" && trashEntries.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">{trashEntries.length}</span>}</button>; })}</nav>
+          <nav className="admin-review-nav">{navigationItems.map((item) => { const Icon = item.icon; return <button key={item.id} aria-current={tab===item.id?'page':undefined} onClick={() => openNavigationTab(item.id)} className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm transition ${tab === item.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:bg-white/60"}`}><span className="flex items-center gap-3"><Icon size={17} />{item.id==='payments'?'注文・決済':item.label}</span>{item.id === "attention" && metrics.attention_count > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{metrics.attention_count}</span>}{item.id === "general-inquiries" && inquiryCount > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{inquiryCount}</span>}{item.id === "hidden" && trashEntries.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">{trashEntries.length}</span>}</button>; })}</nav>
 
           <section className="min-w-0">
             <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
