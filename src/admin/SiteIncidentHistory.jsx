@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const when = (value) => value ? new Date(value).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }) : "—";
 const fields = { cause: "原因", user_impact: "利用者影響", action_taken: "対応" };
@@ -10,28 +10,49 @@ const status = (row) => row.recovered_at ? "監視で復旧を確認"
   : Date.now() - Date.parse(row.last_checked_at) > 150_000 ? "監視結果を確認できていない"
   : row.healthy_since ? "正常応答・復旧確認中" : "疎通異常";
 
-export default function SiteIncidentHistory({ client, incidentId }) {
+const orderLabels = {
+  newest: "検知日時が新しい順", oldest: "検知日時が古い順",
+  priority: "重要度が高い順", unread: "未確認を優先",
+};
+const urgency = (row) => row.recovered_at ? "通常" : "至急";
+const pageSize = 25;
+
+export default function SiteIncidentHistory({ client, incidentId, onViewed }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(empty);
   const [saving, setSaving] = useState(false);
+  const [order, setOrder] = useState("newest");
+  const [page, setPage] = useState(0);
+  const requestNumber = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++requestNumber.current;
     const query = client.from("ops_site_incidents").select(
-      "id,detected_at,last_failure_at,last_checked_at,failure_count,healthy_since,recovered_at"
+      "id,detected_at,last_failure_at,last_checked_at,failure_count,healthy_since,recovered_at,first_viewed_at"
     );
+    if (order === "priority") query.order("recovered_at", { ascending: false, nullsFirst: true });
+    if (order === "unread") query.order("first_viewed_at", { ascending: false, nullsFirst: true });
+    query.order("detected_at", { ascending: order === "oldest" }).order("id");
     const [incidents, events] = await Promise.all([
-      incidentId ? query.eq("id", incidentId).limit(1) : query.order("detected_at", { ascending: false }).limit(25),
+      incidentId ? query.eq("id", incidentId).limit(1) : query.range(page * pageSize, (page + 1) * pageSize),
       incidentId ? client.from("ops_site_incident_events").select("id,occurred_at,kind,cause,user_impact,action_taken")
         .eq("incident_id", incidentId).order("occurred_at", { ascending: false }).order("id", { ascending: false }).limit(50)
         : Promise.resolve({ data: [] }),
     ]);
+    if (request !== requestNumber.current) return;
     if (incidents.error || events.error) {
       setError("公開サイトの監視記録を読み込めませんでした。");
       return;
     }
     setData({ incidents: incidents.data, events: events.data });
-  }, [client, incidentId]);
+    const incident = incidentId && incidents.data[0];
+    if (incident && !incident.first_viewed_at) {
+      const { error: markError } = await client.rpc("mark_ops_site_incident_seen", { input_incident_id: incident.id });
+      if (markError) setError("アラートを確認済みにできませんでした。再読み込みしてください。");
+      else onViewed?.();
+    }
+  }, [client, incidentId, onViewed, order, page]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -55,7 +76,14 @@ export default function SiteIncidentHistory({ client, incidentId }) {
   }
 
   const row = incidentId && data?.incidents[0];
-  return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm">
+  const rows = data?.incidents.slice(0, pageSize) || [];
+  const nextPage = (data?.incidents.length || 0) > pageSize;
+  function showPage(value) {
+    setError("");
+    setData(null);
+    setPage(value);
+  }
+  return <section className="mb-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-lg font-semibold">{incidentId ? "公開サイトの疎通アラート" : "公開サイトの監視履歴"}</h2>
       <div className="flex gap-2">
@@ -64,13 +92,47 @@ export default function SiteIncidentHistory({ client, incidentId }) {
       </div>
     </div>
     {error && <p role="alert" className="text-rose-800">{error}</p>}
-    {!data && !error && <p>読み込み中…</p>}
-    {data && !incidentId && (data.incidents.length ? <ul className="space-y-2">
-      {data.incidents.map((item) => <li key={item.id}>
-        <a className="text-sky-800 underline" href={incidentLink(item.id)}>{when(item.detected_at)} のアラート</a>
-        {" ・ "}{status(item)}
-      </li>)}
-    </ul> : <p>公開サイトの疎通アラートはありません。</p>)}
+    {!incidentId && (!data || rows.length > 0) &&
+      <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600">
+        <span>{data && `${page * pageSize + 1}〜${page * pageSize + rows.length}件目`}</span>
+        <div className="flex items-center gap-2">
+          <label htmlFor="site-incident-order">並べ替え</label>
+          <select id="site-incident-order" className={style} value={order} onChange={(event) => { setOrder(event.target.value); showPage(0); }}>
+            {Object.entries(orderLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select>
+        </div>
+      </div>}
+    {!data && !error && <p role="status">読み込み中…</p>}
+    {data && !incidentId && (rows.length ? <>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
+            <tr>{["検知日時（JST）", "重要度", "状態", "復旧確認（JST）", "確認状況"].map((label) =>
+              <th key={label} scope="col" className="px-3 py-2.5 font-medium">{label}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((item) => <tr key={item.id} className={item.first_viewed_at ? "" : "bg-rose-50/50"}>
+              <th scope="row" className="whitespace-nowrap px-3 py-3 font-medium">
+                <a className="text-sky-800 underline underline-offset-2" href={incidentLink(item.id)}>
+                  <time dateTime={item.detected_at}>{when(item.detected_at)}</time>
+                </a>
+              </th>
+              <td className="whitespace-nowrap px-3 py-3">
+                <span className={item.recovered_at ? "text-slate-600" : "font-semibold text-rose-700"}>{urgency(item)}</span>
+              </td>
+              <td className="px-3 py-3">{status(item)}</td>
+              <td className="whitespace-nowrap px-3 py-3">{when(item.recovered_at)}</td>
+              <td className="whitespace-nowrap px-3 py-3">{item.first_viewed_at ? <span className="text-slate-500">確認済み</span> :
+                <span className="rounded-full bg-rose-100 px-2 py-1 text-xs font-semibold text-rose-800">未確認</span>}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
+      {(page > 0 || nextPage) && <div className="flex justify-end gap-2">
+        <button type="button" className={style} disabled={page === 0} onClick={() => showPage(page - 1)}>前へ</button>
+        <button type="button" className={style} disabled={!nextPage} onClick={() => showPage(page + 1)}>次へ</button>
+      </div>}
+    </> : <p>公開サイトの疎通アラートはありません。</p>)}
     {data && incidentId && !row && <p>指定されたアラートは見つかりませんでした。</p>}
     {row && <>
       <p className="font-medium">{status(row)}</p>

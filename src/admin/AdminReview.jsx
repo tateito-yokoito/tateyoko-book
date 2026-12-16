@@ -1662,6 +1662,21 @@ export default function AdminReview({ supabaseClient }) {
   const [authorized, setAuthorized] = useState(false);
   const [adminRole, setAdminRole] = useState(null);
   const [inquiryCount, setInquiryCount] = useState(0);
+  const [unreadSiteAlerts, setUnreadSiteAlerts] = useState(0);
+  const canReviewSiteAlerts = authorized && ["owner", "operator"].includes(adminRole);
+  const refreshSiteAlerts = useCallback(async () => {
+    if (!canReviewSiteAlerts) return;
+    const { count, error } = await supabaseClient.from("ops_site_incidents")
+      .select("id", { count: "exact", head: true }).is("first_viewed_at", null);
+    if (!error) setUnreadSiteAlerts(count || 0);
+  }, [supabaseClient, canReviewSiteAlerts]);
+  useEffect(() => {
+    if (!canReviewSiteAlerts) return;
+    void refreshSiteAlerts();
+    const timer = window.setInterval(refreshSiteAlerts, 60_000);
+    return () => window.clearInterval(timer);
+  }, [canReviewSiteAlerts, refreshSiteAlerts]);
+
   const [authorizationReady, setAuthorizationReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dashboard, setDashboard] = useState(null);
@@ -2876,7 +2891,9 @@ export default function AdminReview({ supabaseClient }) {
         <section className="admin-metrics">{metricCards.map(([label, value, hint, alert]) => <MetricCard key={label} label={label} value={value} hint={hint} alert={alert} />)}</section>
 
         <div className="admin-review-layout">
-          <nav className="admin-review-nav">{navigationItems.map((item) => { const Icon = item.icon; return <button key={item.id} aria-current={tab===item.id?'page':undefined} onClick={() => openNavigationTab(item.id)} className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm transition ${tab === item.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:bg-white/60"}`}><span className="flex items-center gap-3"><Icon size={17} />{item.id==='payments'?'注文・決済':item.label}</span>{item.id === "attention" && metrics.attention_count > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{metrics.attention_count}</span>}{item.id === "general-inquiries" && inquiryCount > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{inquiryCount}</span>}{item.id === "hidden" && trashEntries.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">{trashEntries.length}</span>}</button>; })}</nav>
+          <nav className="admin-review-nav">{navigationItems.map((item) => { const Icon = item.icon; return <button key={item.id} aria-current={tab===item.id?'page':undefined} onClick={() => openNavigationTab(item.id)} className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 text-sm transition ${tab === item.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:bg-white/60"}`}><span className="flex items-center gap-3"><Icon size={17} />{item.id==='payments'?'注文・決済':item.label}</span>{item.id === "attention" && metrics.attention_count > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{metrics.attention_count}</span>}{item.id === "errors" && canReviewSiteAlerts && unreadSiteAlerts > 0 &&
+              <span aria-label={`公開サイトの未確認アラート ${unreadSiteAlerts}件`}
+                className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-semibold text-white">{unreadSiteAlerts}</span>}{item.id === "general-inquiries" && inquiryCount > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-700">{inquiryCount}</span>}{item.id === "hidden" && trashEntries.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700">{trashEntries.length}</span>}</button>; })}</nav>
 
           <section className="min-w-0">
             <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -2901,12 +2918,12 @@ export default function AdminReview({ supabaseClient }) {
             {notice && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</div>}
             {error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
             {tab === "test-reset" && organizationModeActive && adminRole === "owner" && <FixedLineTestReset client={supabaseClient} />}
-            {loading && !dashboard ? <div className="flex h-64 items-center justify-center"><LoaderCircle className="animate-spin text-slate-400" /></div> : null}
+            {loading && !dashboard && !siteIncidentId ? <div className="flex h-64 items-center justify-center"><LoaderCircle className="animate-spin text-slate-400" /></div> : null}
             {(tab === "attention" || tab === "projects") && (activeRows.length ? <ProjectTable rows={activeRows} onOpen={openDetail} label={tab === "attention" ? "要対応" : "物語"} /> : <EmptyState>{tab === "attention" ? <span className="inline-flex items-center gap-2"><CheckCircle2 size={17} className="text-emerald-600" />現在、要対応の物語はありません。</span> : "該当する物語はありません。"}</EmptyState>)}
             {tab === "accounts" && <AccountTable rows={dashboard?.accounts || []} onOpen={openAccountDetail} />}
             {tab === "deliveries" && <DeliveryTable rows={deliveryHistory} onOpenProject={openDetail} onOpenAccount={openAccountDetail} />}
             {tab === "errors" && ["owner", "operator"].includes(adminRole) &&
-              <SiteIncidentHistory client={supabaseClient} incidentId={siteIncidentId} />}
+              <SiteIncidentHistory client={supabaseClient} incidentId={siteIncidentId} onViewed={refreshSiteAlerts} />}
             {tab === "errors" && siteIncidentId && !["owner", "operator"].includes(adminRole) &&
               <p role="alert">公開サイトの疎通アラートを閲覧する権限がありません。</p>}
             {tab === "errors" && !siteIncidentId &&
