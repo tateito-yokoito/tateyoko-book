@@ -62,6 +62,7 @@ for(const relative of assets){
 if(process.env.QA_FAMILY_HOME_REVIEW==='true'){
  const relative='docs/product/design-references/family-power-v1.0-approved-10-screens.png';
  const dest=path.join(outDir,relative);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(path.join(root,relative),dest);
+ fs.copyFileSync(path.join(root,'scripts/previews/family-home-responsive/index.html'),path.join(outDir,'family-home-responsive.html'));
 }
 // The test build disables Vite's full publicDir copy. Keep only scripts and
 // styles explicitly used by index.html so the app and landing page still work.

@@ -22,7 +22,10 @@ const browser = await chromium.launch({ headless:true, executablePath:process.en
 try {
   for (const [size, viewport] of Object.entries({
     mobile:{ width:390, height:844 },
+    tablet:{ width:768, height:1024 },
+    compact:{ width:1024, height:900 },
     desktop:{ width:1440, height:1000 },
+    wide:{ width:1920, height:1080 },
   })) {
     const layouts = [];
     for (const mode of ['app','demo']) {
@@ -57,12 +60,40 @@ try {
           };
         }));
         assert.match(await tree.innerText(), /みんなで育てる家族の宝/);
+        const wide = viewport.width >= 960;
+        const responsive = await page.evaluate(() => {
+          const box = selector => document.querySelector(selector).getBoundingClientRect();
+          const tree = box('.fhg-growth');
+          const records = box('.fhg-news');
+          const people = box('#fp-home-people');
+          const banner = box('.fp-home-hero');
+          const nav = box('.fp-home-nav');
+          const header = box('.fp-home-header');
+          return {
+            sideBySide: records.left > tree.right,
+            peopleFullWidth: Math.abs(people.width - banner.width) < 2,
+            navAtTop: Math.abs(nav.top - header.top) < 2,
+            navAtBottom: Math.abs(nav.bottom - innerHeight) < 2,
+            navClearsBrand: nav.left > box('.fp-home-brand').right,
+            bannerAligned: Math.abs(banner.left - tree.left) < 2,
+          };
+        });
+        assert.equal(responsive.sideBySide, wide, `${size} ${mode}: card columns`);
+        assert.equal(responsive.navAtTop, wide, `${size} ${mode}: navigation position`);
+        if (wide) {
+          assert.ok(responsive.peopleFullWidth && responsive.navClearsBrand && responsive.bannerAligned, `${size} ${mode}`);
+        } else {
+          assert.ok(responsive.navAtBottom, `${size} ${mode}: navigation remains at bottom`);
+        }
         const group = people.locator('.fp-home-group button[aria-expanded]').first();
         if (mode==='app') await page.getByRole('button',{name:/直近30日間の.*更新/}).waitFor();
         assert.equal(await group.getAttribute('aria-expanded'), 'false', `${size} ${mode}: the first family group starts closed`);
         assert.equal(await people.locator('.fp-home-group button[aria-expanded="true"]').count(), 0);
         await group.click();
         await group.locator('xpath=self::*[@aria-expanded="true"]').waitFor();
+        const peopleColumns = await people.locator('.fp-home-group').first().locator('.fp-home-people-list').evaluate(list =>
+          getComputedStyle(list).gridTemplateColumns.split(' ').length);
+        assert.equal(peopleColumns, viewport.width >= 1440 ? 3 : wide ? 2 : 1, `${size} ${mode}: open group columns`);
         await group.click();
         await group.locator('xpath=self::*[@aria-expanded="false"]').waitFor();
 
@@ -101,7 +132,7 @@ try {
     assert.ok(app.titleInside && app.treeFirst && app.noHorizontalOverflow, size);
     assert.notEqual(app.treeBorder,'0px');
     assert.notEqual(app.peopleBorder,'0px');
-    console.log(`PASS ${size}: app and demo share the tree and people cards`);
+    console.log(`PASS ${size} (${viewport.width}px): shared cards, navigation, people columns and open/close`);
   }
 } finally {
   await browser.close();

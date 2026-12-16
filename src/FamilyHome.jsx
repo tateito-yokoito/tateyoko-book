@@ -63,7 +63,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
 }
 
 export default function FamilyHome({ people = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
-  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null }) {
+  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null, navigation = null }) {
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = growth ? [] : people.filter(person =>
     person.book_in_production && !resumablePeople.has(person.id));
@@ -108,6 +108,7 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
         {onSwitchAccount && <button type="button" className="fp-home-switch-account" onClick={onSwitchAccount}>別のアカウントで開く</button>}
       </section>
     </main>
+    {navigation}
   </div>;
 }
 

@@ -17,3 +17,110 @@
   .fp-home-nav{left:50%;right:auto;bottom:0;transform:translateX(-50%);width:min(100%,1160px);min-height:62px;box-shadow:0 -5px 20px #493c2412}
   .fp-home-nav button{width:25%;max-width:none;flex-direction:row;gap:8px;font-size:15px}
 }
+
+/* Wide layout for the same cards and navigation used on smaller screens. */
+.fhg-overview { display: contents; }
+.fp-home-shell > .fp-home-nav { font-family: system-ui, sans-serif; }
+
+@media (min-width: 960px) {
+  .fp-app:has(> .fp-home-growth-v5) { padding-bottom: 0; }
+  .fp-home-growth-v5 {
+    --family-home-width: 1360px;
+    --family-home-gutter: clamp(24px, 3vw, 48px);
+    --family-home-gap: clamp(16px, 1.6vw, 24px);
+    --family-home-header-height: 72px;
+    position: relative;
+  }
+  .fp-home-growth-v5 .fp-home-header {
+    max-width: calc(var(--family-home-width) + 2 * var(--family-home-gutter));
+    height: var(--family-home-header-height);
+    padding-inline: var(--family-home-gutter);
+  }
+  .fp-home-growth-v5 .fp-home-main {
+    max-width: calc(var(--family-home-width) + 2 * var(--family-home-gutter));
+    padding: 0 var(--family-home-gutter) 28px;
+  }
+  .fp-home-growth-v5 .fp-home-hero {
+    max-width: none;
+    height: clamp(150px, 14vw, 210px);
+    margin: 0 0 var(--family-home-gap);
+    border-radius: 16px;
+    background-position: center 58%;
+  }
+  .fp-home-growth-v5 .fp-home-hero h1 {
+    margin-inline-start: clamp(30px, 4vw, 66px);
+    font-size: clamp(29px, 2.65vw, 40px);
+    white-space: normal;
+    transform: none;
+  }
+  .fp-home-growth-v5 .fp-home-hero h1 br { display: initial; }
+
+  .fp-home-shell.fp-home-growth-v5 .fp-home-growth-layout {
+    display: grid;
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+    align-items: start;
+    gap: var(--family-home-gap);
+    max-width: none;
+    padding: 0;
+  }
+  .fp-home-growth-v5 .fp-home-growth-layout > * { grid-column: 1 / -1; }
+  .fp-home-growth-v5 .fp-home-growth-layout:has(> .fhg-news) > .fhg-overview { grid-column: 1; }
+  .fp-home-growth-v5 .fp-home-growth-layout > .fhg-news { grid-column: 2; }
+  .fp-home-growth-v5 .fhg-overview {
+    display: grid;
+    gap: var(--family-home-gap);
+    min-width: 0;
+  }
+  .fp-home-growth-v5 :is(.fhg-books, .fhg-growth, .fhg-news, #fp-home-people) { margin: 0; }
+  .fp-home-growth-v5 .fhg-books { padding: 13px 18px; }
+  .fp-home-growth-v5 :is(.fhg-tree-link, .fhg-news > header) { min-height: 76px; }
+  .fp-home-growth-v5 :is(.fhg-tree-link, .fhg-growth > .fhg-growth-toggle, .fhg-news > header,
+    .fhg-news > .fhg-news-summary, .fhg-news-content) { padding-inline: 18px; }
+  .fp-home-growth-v5 :is(.fhg-growth > .fhg-growth-toggle, .fhg-news > .fhg-news-summary) { min-height: 49px; }
+  .fp-home-growth-v5 :is(.fhg-books h2, .fhg-tree-link strong, .fhg-news h2, #fp-home-people .fp-home-people-heading h2) {
+    font-size: 1.1875rem;
+  }
+  .fp-home-growth-v5 .fhg-news-row { padding-block: 10px; }
+  .fp-home-growth-v5 #fp-home-people { container-type: inline-size; }
+  .fp-home-growth-v5 #fp-home-people :is(.fp-home-people-heading, .fp-home-people-tools, .fp-home-group h3 button) { padding-inline: 18px; }
+  .fp-home-growth-v5 #fp-home-people .fp-home-people-tools { min-height: 46px; }
+  .fp-home-growth-v5 #fp-home-people .fp-home-people-list {
+    margin-inline: 18px;
+    column-gap: 22px;
+  }
+  .fp-home-growth-v5 #fp-home-people .fp-home-person { min-height: 54px; }
+  .fp-home-growth-v5 .fhg-utilities { margin: 0; }
+
+  .fp-home-growth-v5 .fp-home-nav {
+    position: absolute;
+    inset: 0 auto auto 50%;
+    width: max-content;
+    min-height: var(--family-home-header-height);
+    gap: 4px;
+    align-items: center;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .fp-home-growth-v5 .fp-home-nav button {
+    width: auto;
+    min-height: 44px;
+    padding: 0 13px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .fp-home-growth-v5 .fp-home-nav button.is-active { background: #eaf0e4; color: #36573b; }
+  .fp-home-growth-v5 .fp-home-nav button:not(:disabled):hover { background: #f1f5eb; }
+  .fp-home-growth-v5 .fp-home-nav button:focus-visible { outline: 2px solid #466749; outline-offset: 2px; }
+
+  @container (min-width: 720px) {
+    .fp-home-growth-v5 #fp-home-people .fp-home-people-list:has(> :nth-child(2)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 1040px) {
+    .fp-home-growth-v5 #fp-home-people .fp-home-people-list:has(> :nth-child(3)) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

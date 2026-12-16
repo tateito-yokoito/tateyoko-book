@@ -2006,6 +2006,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         }}/>;
     })()}
     {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
+      navigation={<FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/>}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
       growth={isPublicDemoHome ? { ...demo.homeGrowth(people), onActivity:openHomeActivityEntry }
         : !publicDemo && !renderRecords && familyId ? {
@@ -2379,7 +2380,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <PhotoCorrectionFlow open={photoOpen} awaitCompletion title="写真を添える"
         onClose={() => setPhotoOpen(false)} onComplete={addPhoto}/>
     </main>}
-    {screen === 'home' ? <FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/> : screen === 'person' || screen === 'tree' || screen === 'book-preview' || (screen==='profile' && !publicDemo) ? null : <nav className="fp-bottom">
+    {screen === 'home' || screen === 'person' || screen === 'tree' || screen === 'book-preview' || (screen==='profile' && !publicDemo) ? null : <nav className="fp-bottom">
       <button onClick={() => editingProfile ? leaveProfile(goHome) : goHome()}><Home/>ホーム</button>
       <button onClick={() => {
         const showStories = () => { setScreen('home'); setSelectedId(null); };
