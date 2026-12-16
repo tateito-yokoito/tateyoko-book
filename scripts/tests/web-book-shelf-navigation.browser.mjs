@@ -10,7 +10,7 @@ assert.equal(app.origin, origin);
 assert.equal(app.pathname, '/app');
 assert.ok(process.env.QA_FAMILY_HOME_STORAGE_STATE, 'Provide a signed-in TEST browser state');
 
-const browser = await chromium.launch({ headless:true, executablePath:process.env.QA_CHROME_PATH });
+const browser = await chromium.launch({ headless:true, timeout:20000, args:['--disable-gpu'], executablePath:process.env.QA_CHROME_PATH });
 const backName = '本棚へ戻る';
 
 async function assertOfficialSite(page) {
@@ -27,7 +27,7 @@ async function assertOfficialSite(page) {
   await logo.click();
   await dialog.waitFor();
   const [popup] = await Promise.all([
-    page.waitForEvent('popup'),
+    page.context().waitForEvent('page'),
     dialog.getByRole('link', { name:'開く ↗', exact:true }).click(),
   ]);
   try {
@@ -39,8 +39,9 @@ async function assertOfficialSite(page) {
   }
 }
 
-async function checkStandalone(context, href) {
-  const page = await context.newPage();
+async function checkStandalone(device, href) {
+  const page = await browser.newPage({ ...device, serviceWorkers:'block' });
+  page.setDefaultTimeout(20000);
   try {
     await page.goto(href, { waitUntil:'domcontentloaded' });
     await page.locator('.wb-header').getByText('Web BOOK',{exact:true}).waitFor();
@@ -53,10 +54,13 @@ async function checkStandalone(context, href) {
 
 try {
   for (const width of [390, 1440]) {
+    const device = {
+      viewport:{width,height:width===390 ? 844 : 1000},
+      isMobile:width===390, hasTouch:width===390,
+    };
     for (const mode of ['app','demo']) {
       const context = await browser.newContext({
-        viewport:{width,height:width===390 ? 844 : 1000},
-        isMobile:width===390, hasTouch:width===390, serviceWorkers:'block',
+        ...device, serviceWorkers:'block',
         ...(mode==='app' ? {storageState:process.env.QA_FAMILY_HOME_STORAGE_STATE} : {}),
       });
       try {
@@ -95,11 +99,11 @@ try {
         assert.equal(await shelf.getAttribute('aria-selected'),'true');
 
         // A fresh tab opened from the copied reader address has no return state.
-        await checkStandalone(context,readerUrl.href);
+        await checkStandalone(device,readerUrl.href);
         if (mode==='demo') {
           const qr = new URL('/',origin);
           qr.searchParams.set('voice',readerUrl.searchParams.get('voice'));
-          await checkStandalone(context,qr.href);
+          await checkStandalone(device,qr.href);
         }
         console.log(`PASS ${width}px ${mode}: original bookshelf, copied address and confirmed separate tab${mode==='demo' ? ', printed QR URL' : ''}`);
       } finally {
