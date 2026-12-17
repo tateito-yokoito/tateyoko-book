@@ -164,6 +164,7 @@
 
 .fp-settings-account h2,.fp-sharing-settings h2 { margin:0; font:600 1.12rem/1.5 system-ui,sans-serif; }
 .fp-settings-account-identity { display:flex; align-items:center; gap:.7rem; }
+.fp-settings-account-identity > .family-avatar { flex:0 0 44px; width:44px; height:44px; }
 .fp-settings-account-identity > div { min-width:0; display:grid; gap:.2rem; }
 .fp-settings-account-identity strong { font-size:1.08rem; }
 .fp-settings-account-identity > div > span { color:#52634e; overflow-wrap:anywhere; }
