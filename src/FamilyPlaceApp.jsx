@@ -2369,7 +2369,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       livePurchase={import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true'
         || import.meta.env.VITE_FAMILY_PURCHASE_TEST_MODE === 'true'} checkoutProjectId={checkoutProjectId}
       initialProjectId={consultationProjectId}
-      onSubjectNameConfirmed={(id, patch) => setPeople(previous => previous.map(item => item.id === id ? {...item,...patch} : item))}
+      purchaserName={accountName}
       onOpenProduction={openProduction}
       onBack={leaveBookIntroduction}
       onTryFree={accountBookStarted === false ? openFreeTrial : null}/></React.Suspense>}
