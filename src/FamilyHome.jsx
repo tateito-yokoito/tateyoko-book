@@ -63,7 +63,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
 }
 
 export default function FamilyHome({ people = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
-  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null, navigation = null, accountName = null, initialOpenGroup = null }) {
+  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null, navigation = null, accountName = null, initialOpenGroup = null, loading = false }) {
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = growth ? [] : people.filter(person =>
     person.book_in_production && !resumablePeople.has(person.id));
@@ -98,7 +98,10 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
       <section className="fp-home-hero" aria-label="家族のチカラは、人生を照らす。">
         <h1>家族のチカラは、<br/>人生を照らす。</h1>
       </section>
-      <section className="fp-home-growth-layout" aria-label="家族のホーム">
+      {loading ? <section className="fp-home-loading" role="status">
+        <span className="fhg-sr-only">家族のホームを読み込んでいます</span>
+        <div/><div/><div/>
+      </section> : <section className="fp-home-growth-layout" aria-label="家族のホーム">
         {growth?.message && <p role="status" className="fhg-empty">{growth.message}</p>}
         <FamilyHomeGrowth key={storageKey} books={books} onResumeBook={onResumeBook}
           producingPeople={producingPeople} onOpenPerson={onOpenPerson}
@@ -113,7 +116,7 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
           <a href="https://www.tateito-yokoito.jp/" target="_blank" rel="noopener noreferrer">たて糸♾️よこ糸のサービスを見る</a>
         </div>
         {onSwitchAccount && <button type="button" className="fp-home-switch-account" onClick={onSwitchAccount}>別のアカウントで開く</button>}
-      </section>
+      </section>}
     </main>
     {navigation}
   </div>;

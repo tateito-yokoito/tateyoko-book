@@ -56,7 +56,7 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
           const label = record.title || record.memo || (record.kind === 'video' ? '動画' : '写真') + ' ' + (index + 1);
           return <li key={record.id}>
             <label className="frs-tile frs-picker-tile">
-              <span className="frs-media"><RecordMedia record={record} loadMedia={store.loadMedia}/></span>
+              <span className="frs-media"><RecordMedia record={record} loadMedia={store.loadMedia} openVideo={store.openVideo} mediaCache={store.mediaCache} mediaScope={store.personId}/></span>
               <span className="frs-caption"><strong>{label}</strong>{attached && <small>添付済み</small>}</span>
               <input type="checkbox" aria-label={label} checked={checked || attached}
                 disabled={attached || (!checked && selected.length >= max)}
