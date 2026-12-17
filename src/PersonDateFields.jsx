@@ -22,7 +22,7 @@ const lastDay = (year, month) => {
 
 export function PartialDateFields({
   label, prefix, value, onChange, parts = "all", minYear = 1800,
-  maxYear = new Date().getFullYear(), sequential = false,
+  maxYear = new Date().getFullYear(), sequential = false, requireYearAndMonth = false,
 }) {
   const yearKey = `${prefix}_year`;
   const monthKey = `${prefix}_month`;
@@ -102,10 +102,10 @@ export function PartialDateFields({
   };
   const yearError = useEra
     ? eraEdited && eraDigits && !convertedYear ? '元号と年を確認してください。' : ''
-    : (westernDraft?.length === 4 || (sequential && westernDraft)) && !validWesternYear(westernDraft)
+    : (westernDraft?.length === 4 || ((sequential || requireYearAndMonth) && westernDraft)) && !validWesternYear(westernDraft)
       ? `${minYear}年から${latestYear}年まで入力できます。` : '';
   const yearHint = useEra ? '元年は 1 を入力'
-    : westernDraft && minYear >= 1000 ? '西暦4桁を入力' : '分かる項目だけ入力できます。';
+    : westernDraft && minYear >= 1000 ? '西暦4桁を入力' : requireYearAndMonth ? '' : '分かる項目だけ入力できます。';
   const equivalent = westernDraft !== null ? '' : selectedEra && shownYear
     ? `${shownYear}年/${selectedEra}${Number(eraDigits) === 1 ? '元' : Number(eraDigits)}年`
     : yearWithEra(shownYear,shownMonth,shownDay);
@@ -114,7 +114,7 @@ export function PartialDateFields({
     <legend>{label}</legend>
     <div className="fp-date">
       {parts !== "details" && (useEra ? <div className="fp-era-year">
-        <label>元号<select value={eraName} onChange={event => {
+        <label>元号<select required={requireYearAndMonth} value={eraName} onChange={event => {
           setEraName(event.target.value);
           setEraDigits('');
           setEraEdited(false);
@@ -123,22 +123,22 @@ export function PartialDateFields({
           {Object.keys(japaneseInputEras).map(name => <option key={name} value={name}>{name}</option>)}
         </select></label>
         <label>和暦の年<input type="text" inputMode="numeric" autoComplete="off" placeholder="例 29"
-          disabled={!eraName} value={eraDigits} aria-describedby={feedbackId} aria-invalid={Boolean(yearError)}
-          ref={element => { if (sequential) element?.setCustomValidity(yearError); }}
+          disabled={!eraName} required={requireYearAndMonth} value={eraDigits} aria-describedby={feedbackId} aria-invalid={Boolean(yearError)}
+          ref={element => { if (sequential || requireYearAndMonth) element?.setCustomValidity(yearError); }}
           onChange={event => {
             setEraDigits(digits(event.target.value,2));
             setEraEdited(true);
           }} onBlur={finishYear} onKeyDown={onYearKey}/></label>
       </div> : <label>西暦の年<input type="text" inputMode="numeric" autoComplete="off" placeholder="例 1954"
-        value={westernDraft ?? (year || '')} aria-describedby={feedbackId} aria-invalid={Boolean(yearError)}
-        ref={element => { if (sequential) element?.setCustomValidity(yearError); }}
+        required={requireYearAndMonth} value={westernDraft ?? (year || '')} aria-describedby={feedbackId} aria-invalid={Boolean(yearError)}
+        ref={element => { if (sequential || requireYearAndMonth) element?.setCustomValidity(yearError); }}
         onChange={event => editWesternYear(event.target.value)} onBlur={finishYear} onKeyDown={onYearKey}/></label>)}
-      {parts !== "year" && <><label>月<select disabled={sequential && !shownYear} value={shownMonth || ''} onChange={event => changeMonth(event.target.value)}>
-        <option value="">未登録</option>{months.map(part => <option value={part} key={part}>{part}月</option>)}
+      {parts !== "year" && <><label>月<select required={requireYearAndMonth} disabled={sequential && !shownYear} value={shownMonth || ''} onChange={event => changeMonth(event.target.value)}>
+        <option value="">{requireYearAndMonth ? '月' : '未登録'}</option>{months.map(part => <option value={part} key={part}>{part}月</option>)}
       </select></label>
       <label>日<select disabled={sequential && !shownMonth} value={shownDay || ''} onChange={event => onChange({
         ...value,[dayKey]:event.target.value,
-      })}><option value="">未登録</option>{days.map(part => <option value={part} key={part}>{part}日</option>)}</select></label></>}
+      })}><option value="">{requireYearAndMonth ? '日' : '未登録'}</option>{days.map(part => <option value={part} key={part}>{part}日</option>)}</select></label></>}
     </div>
     {parts !== "details" && <div className="fp-date fp-date-year-controls">
       <button type="button" className="fp-date-calendar-toggle" onClick={switchCalendar}>

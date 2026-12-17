@@ -74,10 +74,10 @@ export default function PersonNameFields({ value, onChange, people = [], firstRe
   const readingNote = <small className="fp-reading-note">※ふりがな候補は修正可能。</small>;
   return <>
     {parts !== "details" && <div className="fp-name-fields">
-      {field(firstRegistration ? '姓（任意）' : '姓', 'family_name', 'family-name')}
-      {field(firstRegistration ? '名（任意）' : '名', 'given_name', 'given-name')}
+      {field(firstRegistration ? (requireName ? '姓（必須）' : '姓（任意）') : '姓', 'family_name', 'family-name')}
+      {field(firstRegistration ? (requireName ? '名（必須）' : '名（任意）') : '名', 'given_name', 'given-name')}
     </div>}
-    {firstRegistration && <p className="fp-note fp-onboarding-name-note">名前はあとから入力できます。ニックネームも使えます。</p>}
+    {firstRegistration && !requireName && <p className="fp-note fp-onboarding-name-note">名前はあとから入力できます。ニックネームも使えます。</p>}
     {parts !== "basic" && <div className="fp-name-group">
       <div className="fp-name-fields">
         {field('姓のふりがな', 'family_name_kana')}

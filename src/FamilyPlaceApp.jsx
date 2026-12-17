@@ -41,7 +41,7 @@ import FamilyRelationshipEditor, { SpouseRelationshipField } from './FamilyRelat
 import { authoredFamilyRelationSuggestions, familyRelationSuggestions, parentageSuggestions, treeNeighbors } from './lib/familyTreeModel.js';
 import PortraitCropEditor from './PortraitCropEditor.jsx';
 import {
-  ensureFamilyPlace, familyPlacePeople, familyPlacePublishedBooks, familyPlaceVisibleBookProjects, addFamilyPlacePerson, updateFamilyPlacePerson,
+  ensureFamilyPlace, familyPlacePeople, familyPlacePublishedBooks, familyPlaceVisibleBookProjects, addFamilyPlacePerson, registerFamilyPlaceSelf, updateFamilyPlacePerson,
   familyPlaceRelations, familyRelationDecisions, readOwnFamilyRelationInputs, saveFamilyRelationDecision,
   saveFamilyPlaceRelation, confirmFamilyPlaceParentage, updateFamilyPlaceSpouseEndReason, saveFamilyPlaceSharedParents, removeFamilyPlaceRelation,
   personNameParts, uploadFamilyPlacePortrait, downloadFamilyPlacePortrait, familyPlacePortraitUrl,
@@ -982,6 +982,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
 
   const openTree = () => openTreeAt(null);
   const startAddPerson = (anchorId = null, relation = '') => {
+    if (!selfId && (relation === 'self' || !anchorId)) {
+      setError('');
+      setScreen('onboarding');
+      return;
+    }
     if (anchorId && screen === 'tree') rememberTreeView();
     const kind = relation === 'self' ? '' : relation;
     const isSelf = relation === 'self' || (!selfId && !anchorId);
@@ -1058,11 +1063,20 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const finishOnboarding = async event => {
     event.preventDefault();
     if (!familyId || busy) return;
+    if (!onboarding.family_name.trim() || !onboarding.given_name.trim() ||
+        !onboarding.birth_year || !onboarding.birth_month || !onboarding.gender) {
+      setError('姓・名、生年月日の年と月、性別を確認してください。');
+      return;
+    }
     setBusy(true); setError('');
     try {
       // The existing self-person RPC locks by account and returns the existing
       // linked person on retries. Never infer identity from a matching name.
-      const id = await addFamilyPlacePerson(dataClient, familyId, onboarding, true);
+      const id = publicDemo
+        ? await addFamilyPlacePerson(dataClient, familyId, {
+          ...onboarding, gender: onboarding.gender === 'undisclosed' ? '' : onboarding.gender,
+        }, true)
+        : await registerFamilyPlaceSelf(dataClient, familyId, onboarding);
       if (birthPlace.trim()) {
         const { data: existing, error: lookupError } = await dataClient
           .from('family_person_profile_facts').select('id')
@@ -1877,9 +1891,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     <p>家系図の最初の一人は、あなたです。</p>
     {error && <p className="fp-error" role="alert">{error}</p>}
     <form className="fp-form" onSubmit={finishOnboarding}>
-      <PersonNameFields value={onboarding} onChange={setOnboarding} people={people} firstRegistration/>
-        <PersonGenderField value={onboarding?.gender} onChange={gender => setOnboarding({...onboarding,gender})}/>
-      <BirthDateFields value={onboarding} onChange={setOnboarding}/>
+      <PersonNameFields value={onboarding} onChange={setOnboarding} people={people} firstRegistration requireName/>
+      <BirthDateFields value={onboarding} onChange={setOnboarding} requireYearAndMonth/>
+      <PersonGenderField value={onboarding.gender} onChange={gender => setOnboarding({...onboarding,gender})} required/>
       <p className="fp-note">生まれた年を入力すると、あなたの年表が始まります。</p>
       <label>生まれた場所（任意）<input maxLength={120} value={birthPlace}
         placeholder="例：岩手県奥州市" onChange={event => setBirthPlace(event.target.value)}/></label>
@@ -2024,7 +2038,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         } : null}
       storageKey={isPublicDemoHome ? 'family-home-groups:public-demo' :
         `family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
-      onAddPerson={canManageFamily ? () => selfId ? startAddPerson() : setScreen('onboarding') : null}
+      onAddPerson={canManageFamily ? () => startAddPerson() : null}
       onOpenPerson={(id,tab) => { openPerson(id); if (tab) setActiveTab(tab); }} onTree={openTree}
       onManageGroups={!publicDemo || homePreview ? () => {
         setScreen('settings'); requestAnimationFrame(() => document.getElementById('fp-sharing-groups')?.scrollIntoView());

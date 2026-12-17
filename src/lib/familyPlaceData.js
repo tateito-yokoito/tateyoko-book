@@ -52,20 +52,32 @@ export function personNameParts(person) {
     : { family_name: parts[0] || '', given_name: '' };
 }
 
-export async function addFamilyPlacePerson(client, familyId, fields, isSelf, anchorId = null, relation = null, spouseEndReason = null) {
-  const input = {
+function familyPlacePersonInput(familyId, fields) {
+  return {
     input_family_id: familyId,
     input_family_name: fields.family_name.trim(),
     input_given_name: fields.given_name.trim(),
-    input_is_self: Boolean(isSelf),
     input_birth_year: fields.birth_year ? Number(fields.birth_year) : null,
     input_birth_month: fields.birth_month ? Number(fields.birth_month) : null,
     input_birth_day: fields.birth_day ? Number(fields.birth_day) : null,
     input_gender: fields.gender || null,
-    input_anchor_id: anchorId,
-    input_relation: relation,
     input_family_name_kana: fields.family_name_kana?.trim() || null,
     input_given_name_kana: fields.given_name_kana?.trim() || null,
+  };
+}
+
+export async function registerFamilyPlaceSelf(client, familyId, fields) {
+  const { data, error } = await client.rpc('register_family_place_self', familyPlacePersonInput(familyId, fields));
+  if (error || !data) throw error || new Error('人物を登録できませんでした');
+  return data;
+}
+
+export async function addFamilyPlacePerson(client, familyId, fields, isSelf, anchorId = null, relation = null, spouseEndReason = null) {
+  const input = {
+    ...familyPlacePersonInput(familyId, fields),
+    input_is_self: Boolean(isSelf),
+    input_anchor_id: anchorId,
+    input_relation: relation,
     input_maiden_name: fields.maiden_name?.trim() || null,
     input_maiden_name_kana: fields.maiden_name_kana?.trim() || null,
   };
