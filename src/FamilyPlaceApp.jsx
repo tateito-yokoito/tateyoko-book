@@ -299,7 +299,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     .filter(fact => fact.person_id && fact.person_id !== selectedId).map(fact => fact.id),[factData,selectedId]);
   const timelinePhotoScope = user && selectedId ? JSON.stringify([user.id,familyId,selectedId]) : null;
   const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
-  const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
+  const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos, {people, relations}) : [];
   const [homeRecordDraft, setHomeRecordDraft] = useState(null);
   const [recordTimeline, setRecordTimeline] = useState(null);
   const [recordTimelineVersion, setRecordTimelineVersion] = useState(0);
@@ -323,7 +323,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const currentRecordTimeline = recordTimeline?.source === timelineSource ? recordTimeline : null;
   const recordPickerEvents = (activeTab === 'memories' && currentRecordTimeline?.records?.length
     ? addTimelineRecordMedia(timelineEvents.map(event => ({ ...event, photos:[] })), currentRecordTimeline.records)
-    : timelineEvents).map(event => ({...event,
+    : timelineEvents).filter(event => !event.sourcePersonId).map(event => ({...event,
       factId:facts.some(fact => fact.id === event.id) ? event.id : event.mergedFactIds?.[0] || null,
     }));
   const draftTimelineEvent = factDraft?.id && (timelineEvents.find(item =>
@@ -2297,6 +2297,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
       timelinePeople={people}
+      onOpenBirthRecord={id => {
+        if (canDiscardFactAttachments()) openHomeActivityEntry({ kind:'event', person_id:id, target:'birth-year' });
+      }}
       onAddFact={canManageFamily || contextualRecords ? () => openFact() : null}
       canEditFact={id=>facts.some(fact=>fact.id===id && (fact.collaborative ? fact.created_by===user.id : canManageFamily))}
       onEditFact={id => openFact(facts.find(f=>f.id===id), true)}

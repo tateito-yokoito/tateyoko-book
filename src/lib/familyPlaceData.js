@@ -1,3 +1,4 @@
+import { treeNeighbors } from './familyTreeModel.js';
 import { familyMediaMime, uploadFamilyMedia } from './familyStorage.js';
 // Free family-place records are person-centred. They never create or update a
 // BOOK project, answer, purchase, or question-progress row.
@@ -277,13 +278,16 @@ export async function saveFamilyPlaceFact(client, userId, person, fact) {
   return data.id;
 }
 
-export function familyPlaceTimeline(person, facts, photos = []) {
+export function familyPlaceTimeline(person, facts, photos = [], { people = [], relations = [] } = {}) {
   const events = [];
   const entries = facts || [];
   const isOwn = fact => !fact.person_id || fact.person_id === person.id;
   const ownEntries = entries.filter(fact => isOwn(fact) && fact.show_in_timeline !== false);
   const birthPlace = ownEntries.find(fact =>
     fact.fact_type === 'birth' && fact.label === '生まれた場所')?.detail || '';
+  const family = treeNeighbors(person?.id, people, relations);
+  const confirmedParentage = ({relation}) => !relation.archived_at && relation.parentage_kind !== 'unconfirmed';
+  const parentIds = family.parents.filter(confirmedParentage).map(({person:parent}) => parent.id);
   const hasProfileBirth = Boolean(person?.birth_year || person?.birth_time
     || photos.some(photo => photo.profile_event === 'birth-year'));
   const hasProfileDeath = Boolean(person?.death_year || photos.some(photo => photo.profile_event === 'death-year'));
@@ -294,7 +298,8 @@ export function familyPlaceTimeline(person, facts, photos = []) {
     const notes = [...new Set(saved.filter(fact => !(type === 'birth' && birthPlace
       && fact.label === '生まれた場所' && fact.detail === birthPlace))
       .map(fact => fact.detail).filter(Boolean))];
-    const relatedPersonIds = [...new Set(saved.flatMap(fact => fact.related_person_ids || []))]
+    const relatedPersonIds = [...new Set([...saved.flatMap(fact => fact.related_person_ids || []),
+      ...(type === 'birth' ? parentIds : [])])]
       .filter(id => id && id !== person.id);
     return { mergedFactIds:saved.map(fact => fact.id), detail:notes.join('\n\n'),
       ...(relatedPersonIds.length > 0 && { relatedPersonIds }) };
@@ -324,6 +329,24 @@ export function familyPlaceTimeline(person, facts, photos = []) {
       ...((fact.related_person_ids?.length || !isOwn(fact)) && {
         relatedPersonIds: [fact.person_id, ...(fact.related_person_ids || [])].filter(id => id && id !== person.id),
       }) });
+  }
+  // Derive this entry from the visible profile and the current relation. A
+  // linked birth fact already appears on this timeline with its own audience.
+  const shownBirths = new Set(entries.filter(fact => fact.fact_type === 'birth' && fact.show_in_timeline !== false)
+    .map(fact => fact.person_id));
+  for (const link of family.children.filter(confirmedParentage)) {
+    const {person:child, relation} = link;
+    if (!child.birth_year || !child.display_name || shownBirths.has(child.id)) continue;
+    shownBirths.add(child.id);
+    const role = relation.parentage_kind === 'adoptive'
+      ? (child.gender === 'female' ? '養女' : child.gender === 'male' ? '養子' : '子ども')
+      : (child.gender === 'female' ? '娘' : child.gender === 'male' ? '息子' : '子ども');
+    events.push({
+      id:'child-birth:' + child.id, year:child.birth_year,
+      month:child.birth_month, day:child.birth_day,
+      label:`${role}・${child.display_name}の誕生`, detail:'',
+      relatedPersonIds:[child.id], sourcePersonId:child.id,
+    });
   }
   return events.sort((a, b) =>
     (a.year ?? 9999) - (b.year ?? 9999)

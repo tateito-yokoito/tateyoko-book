@@ -69,7 +69,7 @@ function timelineLinkedRecords(photos) {
   }))];
 }
 
-function TimelineEventDetail({ event, people, client, returnLabel, onClose, onOpenMedia, onEdit }) {
+function TimelineEventDetail({ event, people, client, returnLabel, onClose, onOpenMedia, onEdit, onOpenBirthRecord }) {
   const title = useId();
   const heading = useRef(null);
   const relatedNames = timelineEventPeople(event,people);
@@ -85,6 +85,8 @@ function TimelineEventDetail({ event, people, client, returnLabel, onClose, onOp
       <time>{timelineEventDate(event) || '時期未登録'}{event.time && ` ${event.time}`}</time>
       <h1 id={title} ref={heading} tabIndex={-1}>{event.label}</h1>
       {relatedNames.length > 0 && <p className="fp-note">関連する人物 {relatedNames.join('、')}</p>}
+      {event.sourcePersonId && onOpenBirthRecord && <button type="button" className="fp-outline"
+        onClick={() => onOpenBirthRecord(event.sourcePersonId)}>本人の誕生の記録を見る</button>}
       {event.detail && <p className="fp-timeline-detail-note">{event.detail}</p>}
       {photos.length > 0 && <section aria-label="添付の写真・動画">
         <h2>添付の写真・動画</h2>
@@ -105,7 +107,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   accountBookStarted = null,
   trialSavedNotice = false,
   facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile, onOpenTree,
-  timelinePeople = [], onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, factEditorId, onCloseFactEditor, onRetryBooks, supabaseClient, busy = false,
+  timelinePeople = [], onOpenBirthRecord, onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, factEditorId, onCloseFactEditor, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
   ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing, ringAreaSharing,
   onSaveRingStory = null, onDeleteRingStory = null, onLockRingStory = null, onLoadRingMedia = null, onRingUsage = null,
@@ -175,7 +177,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     (!canManageTimelineAttachments || canManageTimelineAttachments(item));
   const closeEvent = () => setEventDetail(null);
   const linkedRecords = item => renderTimelineRecordEditor && item ? timelineLinkedRecords(item.galleryPhotos || item.photos) : [];
-  const hasEditor = item => canEditEvent(item) || canManagePhotos(item) || linkedRecords(item).length > 0;
+  const hasEditor = item => !item.sourcePersonId && (canEditEvent(item) || canManagePhotos(item) || linkedRecords(item).length > 0);
   const openEditor = async (item, trigger) => {
     if (busy || (factEditor && !onCloseFactEditor())) return;
     editorReturn.current = {trigger, scroll:window.scrollY};
@@ -452,6 +454,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </div>
   </main>
   <div hidden={Boolean(editingEvent)}>{detailEvent && <TimelineEventDetail event={detailEvent} people={timelinePeople} client={timelinePhotoClient}
+    onOpenBirthRecord={onOpenBirthRecord}
     returnLabel={activeTab === 'memories' ? '記録へ戻る' : '年表へ戻る'} onClose={closeEvent}
     onOpenMedia={(photoId,trigger) => setTimelineViewer({eventId:detailEvent.id,photoId,trigger,source:'detail'})}
     onEdit={hasEditor(detailEvent) ? event => void openEditor(detailEvent,event.currentTarget) : null}/>}</div>
@@ -477,7 +480,14 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
             }) : <p role="status">出来事を読み込んでいます…</p>) : <div className="frs">
               <FamilyRecordEditor onSubmit={event => event.preventDefault()}>
                 {attachments}
-                <RelatedPeoplePicker center={person} people={timelinePeople} relations={[]} groups={[]} selected={[person.id]} disabled compact/>
+                {photoEvent.profileEvent === 'birth-year' ? <div className="frs-people">
+                  <p>関連する人物</p>
+                  <div className="frs-picked">
+                    {[person.display_name,...timelineEventPeople(photoEvent,timelinePeople)].map((name,index) =>
+                      <span key={index}>{name}</span>)}
+                  </div>
+                  <p className="frs-help">家系図で確認済みの親子関係から、親の年表にも表示されます。</p>
+                </div> : <RelatedPeoplePicker center={person} people={timelinePeople} relations={[]} groups={[]} selected={[person.id]} disabled compact/>}
                 <FamilyRecordMetadata value={{title:photoEvent.label,year:photoEvent.year,month:photoEvent.month,day:photoEvent.day}}
                   titleLabel="出来事名" readOnly captionLabel={null}/>
                 {photoEvent.profileEvent && <p className="frs-help">日付は人物の基本情報から変更できます。</p>}

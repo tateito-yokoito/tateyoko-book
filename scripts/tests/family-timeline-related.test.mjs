@@ -20,3 +20,38 @@ test('legacy profile dates still merge with their own facts', () => {
   assert.deepEqual(events[0].mergedFactIds,['place']);
   assert.equal(events[0].label,'東京で生まれる');
 });
+
+test('a visible child’s birth is derived on both parents’ timelines and points to the original', () => {
+  const father = {id:'father',birth_year:1980};
+  const mother = {id:'mother',birth_year:1982};
+  const daughter = {id:'daughter',display_name:'花',gender:'female',birth_year:2019,birth_month:4};
+  const people = [father,mother,daughter];
+  const relations = [father,mother].map(parent => ({
+    relation_type:'parent_child',person_a_id:parent.id,person_b_id:daughter.id,
+  }));
+  for (const parent of [father,mother]) {
+    const [own, child] = familyPlaceTimeline(parent,[],[],{people,relations});
+    assert.equal(own.label,'誕生');
+    assert.deepEqual(child,{
+      id:'child-birth:daughter',year:2019,month:4,day:undefined,label:'娘・花の誕生',detail:'',
+      relatedPersonIds:['daughter'],sourcePersonId:'daughter',
+    });
+  }
+  const [birth] = familyPlaceTimeline(daughter,[],[],{people,relations});
+  assert.equal(birth.label,'誕生');
+  assert.deepEqual(birth.relatedPersonIds,['father','mother']);
+});
+
+test('automatic births omit hidden dates, archived or unconfirmed relations and existing links', () => {
+  const parent = {id:'parent'};
+  const child = {id:'child',display_name:'花',birth_year:2019};
+  const relation = {relation_type:'parent_child',person_a_id:parent.id,person_b_id:child.id};
+  const timeline = (people,relation,facts=[]) => familyPlaceTimeline(parent,facts,[],{people,relations:[relation]});
+  assert.deepEqual(timeline([parent],relation),[]);
+  assert.deepEqual(timeline([parent,{...child,birth_year:null}],relation),[]);
+  assert.deepEqual(timeline([parent,child],{...relation,archived_at:'2026-12-17'}),[]);
+  assert.deepEqual(timeline([parent,child],{...relation,parentage_kind:'unconfirmed'}),[]);
+  const fact = {id:'record',person_id:child.id,fact_type:'birth',event_year:2019,label:'家族が増えた日'};
+  assert.deepEqual(timeline([parent,child],relation,[fact]).map(event=>event.label),['家族が増えた日']);
+  assert.equal(timeline([parent,child],relation)[0].label,'子ども・花の誕生');
+});
