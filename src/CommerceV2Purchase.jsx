@@ -6,7 +6,6 @@ import SupportConsultationInline from './SupportConsultationInline.jsx';
 import OmakasePlan, { omakaseConsultationLabel, omakasePlanTitle } from './OmakasePlan.jsx';
 import PersonNameFields from './PersonNameFields.jsx';
 import { giftRecipientNameFromDisplay, normalizeGiftRecipientName } from './lib/giftRecipientName.js';
-import { dictionaryNameReading, kanaFieldForName, knownFamilyReading, normalizeKanaReading } from './lib/nameReading.js';
 
 const yen = amount => Number.isInteger(amount) ? `${amount.toLocaleString('ja-JP')}円` : '価格を確認中';
 const stepHeadingClass = 'text-[clamp(1rem,5vw,1.25rem)] font-semibold leading-relaxed';
@@ -23,7 +22,7 @@ function newRequestKey() {
 export default function CommerceV2Purchase({ client, projectId, initialOrderType = 'self', familyInvitation = null, onTryFree,
   phase, initialSelection = null, onProceed, onCompleted, projectAccessStatus = null,
   previewSubjectName = null, onPreviewCheckout, onPreviewBack, onSelectionBack,
-  familySubject = null, familyPeople = [], onFamilyCheckoutCompleted = null, onSubjectNameConfirmed = null,
+  familySubject = null, purchaserName = null, onFamilyCheckoutCompleted = null,
   canProceedWithoutLogin }) {
   const isPreview = Boolean(previewSubjectName);
   const isSelection = phase === 'selection';
@@ -51,19 +50,9 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const [consultationLoading, setConsultationLoading] = useState(Boolean(linkedConsultationId));
   const [intakeMode, setIntakeMode] = useState(null);
   const intakePanel = useRef(null);
-  const [subjectName, setSubjectName] = useState({});
-  const [suggestedReadings, setSuggestedReadings] = useState([]);
-  const [subjectPersonId, setSubjectPersonId] = useState(null);
-  const [subjectNameStatus, setSubjectNameStatus] = useState('loading');
-  const [subjectNameError, setSubjectNameError] = useState('');
-  const [confirmedSubjectName, setConfirmedSubjectName] = useState('');
-  const subjectNameRevision = useRef(0);
-  const familyPeopleRef = useRef(familyPeople);
-  familyPeopleRef.current = familyPeople;
+  const [reviewNames, setReviewNames] = useState(null);
   const requestKey = useRef(newRequestKey());
   const orderType = approvedConsultation?.orderType || purchaseFor;
-  const requiresSubjectName = isReview && !isPreview && orderType === 'self'
-    && (!familySubject || familySubject.isSelf === true);
   const needsOmakaseApplication = method === 'interview_staff' && !approvedConsultation && !isPreview;
   const requiresGiftRecipient = isReview && !isPreview && orderType === 'gift';
   const recipient = normalizeGiftRecipientName(giftRecipientName);
@@ -75,74 +64,42 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const selection = { edition, productionMethod: method, standardExtraCount, premiumExtraCount, discountCode,
     purchaseFor: orderType, giftMode, recipientName: gift.recipient_name };
 
+  const lookupPurchaser = isReview && !isPreview && !purchaserName;
+  const lookupSubject = isReview && !isPreview && orderType === 'self' && !familySubject && Boolean(projectId);
+  const nameScope = JSON.stringify([projectId, lookupPurchaser, lookupSubject]);
   useEffect(() => {
-    if (!requiresSubjectName) return;
+    if (!lookupPurchaser && !lookupSubject) return;
     let active = true;
-    setSubjectNameStatus('loading');
-    setSubjectNameError('');
-    (async () => {
-      const { data: userResult, error: userError } = await client.auth.getUser();
-      if (userError || !userResult?.user) throw userError || new Error('ログインを確認できませんでした');
-      const { data: project, error: projectError } = await client.from('book_projects')
-        .select('subject_person_id,owner_user_id').eq('id',projectId).maybeSingle();
-      if (projectError || !project || project.owner_user_id !== userResult.user.id
-        || (familySubject?.id && familySubject.id !== project.subject_person_id))
-        throw projectError || new Error('BOOKとご本人の対応を確認できません');
-      const [{ data: person, error: personError }, { data: profile, error: profileError }] = await Promise.all([
-        client.from('persons').select('id,family_name,given_name,family_name_kana,given_name_kana')
-          .eq('id',project.subject_person_id).maybeSingle(),
-        client.from('profiles').select('family_name,given_name').eq('id',userResult.user.id).maybeSingle(),
-      ]);
-      if (personError || profileError || !person || !profile)
-        throw personError || profileError || new Error('ご本人のプロフィールを確認できません');
-      const name = { family_name: person.family_name || profile.family_name || '',
-        given_name: person.given_name || profile.given_name || '' };
-      const candidates = await Promise.all(Object.keys(name).map(async key => {
-        const kanaKey = kanaFieldForName(key);
-        const existing = person[kanaKey]?.trim();
-        const reading = existing || normalizeKanaReading(name[key])
-          || knownFamilyReading(familyPeopleRef.current,key,name[key])
-          || await dictionaryNameReading(key,name[key]).catch(() => '');
-        return {kanaKey, reading, suggested: !existing && Boolean(reading)};
-      }));
-      if (!active) return;
-      setSubjectPersonId(person.id);
-      setSubjectName({...name, ...Object.fromEntries(candidates.map(({kanaKey, reading}) => [kanaKey,reading]))});
-      setSuggestedReadings(candidates.filter(candidate => candidate.suggested).map(candidate => candidate.kanaKey));
-      setSubjectNameStatus('editing');
-    })().catch(cause => {
-      if (active) { setSubjectNameError(cause.message || 'お名前を確認できません'); setSubjectNameStatus('error'); }
+    async function getPurchaser() {
+      const { data } = await client.auth.getUser();
+      if (!data?.user) return null;
+      const { data: profile } = await client.from('profiles')
+        .select('display_name,name').eq('id', data.user.id).maybeSingle();
+      return [profile?.display_name, profile?.name].find(name => name?.trim() && name.trim() !== 'あなた') || null;
+    }
+    async function getSubject() {
+      const { data: project } = await client.from('book_projects')
+        .select('subject_person_id').eq('id', projectId).maybeSingle();
+      if (!project?.subject_person_id) return null;
+      const { data: person } = await client.from('persons')
+        .select('display_name').eq('id', project.subject_person_id).maybeSingle();
+      return person?.display_name || null;
+    }
+    void Promise.all([
+      lookupPurchaser ? getPurchaser().catch(() => null) : null,
+      lookupSubject ? getSubject().catch(() => null) : null,
+    ]).then(([purchaser, subject]) => {
+      if (active) setReviewNames({scope:nameScope, purchaser, subject});
     });
     return () => { active = false; };
-  }, [client, projectId, requiresSubjectName, familySubject?.id]);
-
-  const confirmSubjectName = async () => {
-    if (!subjectName.family_name?.trim() || !subjectName.given_name?.trim() || !subjectPersonId || subjectNameStatus === 'saving') return;
-    const revision = subjectNameRevision.current;
-    const savedName = {
-      family_name:subjectName.family_name.trim(), given_name:subjectName.given_name.trim(),
-      family_name_kana:subjectName.family_name_kana?.trim() || null,
-      given_name_kana:subjectName.given_name_kana?.trim() || null,
-    };
-    setSubjectNameStatus('saving'); setSubjectNameError('');
-    try {
-      const { data, error: saveError } = await client.rpc('confirm_book_subject_name_readings', {
-        input_project_id:projectId,
-        input_family_name:savedName.family_name,
-        input_given_name:savedName.given_name,
-        input_family_name_kana:savedName.family_name_kana,
-        input_given_name_kana:savedName.given_name_kana,
-      });
-      if (saveError || data?.person_id !== subjectPersonId)
-        throw saveError || new Error('BOOKとご本人の対応を確認できません');
-      setConfirmedSubjectName(data.display_name);
-      setSubjectNameStatus(revision === subjectNameRevision.current ? 'confirmed' : 'editing');
-      onSubjectNameConfirmed?.(data.display_name, savedName);
-    } catch (cause) {
-      setSubjectNameError(cause.message || 'お名前とふりがなを保存できませんでした');
-      setSubjectNameStatus('editing');
-    }
-  };
+  }, [client, lookupPurchaser, lookupSubject, projectId, nameScope]);
+  const names = reviewNames?.scope === nameScope ? reviewNames : null;
+  const displayedPurchaser = purchaserName || names?.purchaser
+    || (isPreview ? '—' : names ? 'ログイン中のアカウント' : '確認中…');
+  const displayedSubject = orderType === 'gift'
+    ? linkedRecipient || recipientDisplayName || '未入力'
+    : familySubject?.name || previewSubjectName || names?.subject
+      || (lookupSubject && !names ? '確認中…' : 'ご本人');
 
   // Derive the displayed product prices from the same server quote used for
   // checkout. A change in the catalog can no longer leave stale card prices.
@@ -266,10 +223,6 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const checkout = async () => {
     if (!quote || busy || (!isPreview && !termsAccepted)) return;
     if (isPreview) { onPreviewCheckout?.({ ...selection, quotedAmountTotal: quote.amount_total }); return; }
-    if (requiresSubjectName && subjectNameStatus !== 'confirmed') {
-      setSubjectNameError('BOOKの主人公のお名前を確認してください。');
-      return;
-    }
     if (requiresGiftRecipient && !canConfirmGiftRecipient) {
       setError('贈る相手の姓名とふりがなを確認してください');
       return;
@@ -481,25 +434,6 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
       <p className="commerce-v2-review-kicker"><strong>たて糸♾️よこ糸BOOK</strong> お申し込み</p>
       <h1 className="text-2xl">注文内容の最終確認</h1>
       <p className="mt-3 text-sm leading-7 text-white/75">お支払いの前に、選んだ内容と認証後の金額をご確認ください。</p>
-      {requiresSubjectName && <section className="commerce-v2-subject-name" aria-label="BOOKの主人公のお名前">
-        <h2>BOOKの主人公のお名前</h2>
-        <p>お名前はBOOKと家族アプリで共通です。ふりがなは家族アプリの本人プロフィールに保存します。</p>
-        {subjectNameStatus === 'loading' ? <p role="status">お名前を確認しています…</p> : <>
-          <fieldset className="commerce-v2-subject-name-fields" disabled={subjectNameStatus === 'saving'}>
-            <PersonNameFields value={subjectName} people={familyPeople} showMaidenName={false}
-              initialAutoFields={suggestedReadings} nameMaxLength={80} onChange={value => {
-                subjectNameRevision.current += 1;
-                setSubjectName(value);
-                setSubjectNameStatus(current => current === 'saving' ? current : 'editing');
-              }}/>
-          </fieldset>
-          <button type="button" disabled={subjectNameStatus === 'saving' || !subjectPersonId
-            || !subjectName.family_name?.trim() || !subjectName.given_name?.trim()}
-            onClick={confirmSubjectName}>{subjectNameStatus === 'saving' ? '保存しています…' : subjectNameStatus === 'confirmed' ? '確認済み・変更する' : 'この名前で保存する'}</button>
-          {subjectNameStatus === 'confirmed' && <p role="status">{confirmedSubjectName}さんのお名前で、家族アプリとBOOKを揃えました。</p>}
-        </>}
-        {subjectNameError && <p role="alert">{subjectNameError}</p>}
-      </section>}
       {requiresGiftRecipient && <section className="commerce-v2-subject-name" aria-label="贈る相手のお名前">
         <h2>贈る相手のお名前</h2>
         <p>姓・名と、それぞれのふりがなを入力してください。</p>
@@ -516,7 +450,8 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
       <div className="mt-8 rounded-2xl border border-white/20 bg-white/[0.05] p-5">
         <dl className="space-y-4">
           <div className="flex justify-between gap-4"><dt className="text-white/70">商品</dt><dd className="text-right">{edition === 'premium' ? 'プレミアム' : 'スタンダード'}</dd></div>
-          <div className="flex justify-between gap-4"><dt className="text-white/70">購入対象</dt><dd className="text-right">{confirmedSubjectName ? `${confirmedSubjectName}さんのBOOK` : isPreview || familySubject ? `${previewSubjectName || familySubject?.name}さんのBOOK` : orderType === 'gift' ? `贈り物・${giftMode === 'family_managed' ? 'あなたのスマホで制作' : '贈り先の方のスマホで制作'}` : '自分の人生史'}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="text-white/70">購入者</dt><dd className="min-w-0 break-words text-right">{displayedPurchaser}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="text-white/70">BOOKの主人公</dt><dd className="min-w-0 break-words text-right">{displayedSubject}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-white/70">制作方法</dt><dd className="text-right">{method === 'interview_staff' ? 'おまかせプラン' : '自分・家族で制作する'}</dd></div>
           {standardExtraCount > 0 && <div className="flex justify-between gap-4"><dt className="text-white/70">追加スタンダード冊子</dt><dd>{standardExtraCount}冊</dd></div>}
           {premiumExtraCount > 0 && <div className="flex justify-between gap-4"><dt className="text-white/70">追加プレミアム冊子</dt><dd>{premiumExtraCount}冊</dd></div>}
@@ -558,7 +493,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           {purchaseConditions.agreement || '購入条件に同意する'}
         </label>
       </fieldset>}
-      <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || !quote || (!isPreview && !termsAccepted) || (requiresSubjectName && subjectNameStatus !== 'confirmed') || (requiresGiftRecipient && !canConfirmGiftRecipient)} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>
+      <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || !quote || (!isPreview && !termsAccepted) || (requiresGiftRecipient && !canConfirmGiftRecipient)} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>
       <button type="button" className="mt-5 w-full text-sm text-white/70 underline" onClick={() => {
         if (isPreview || familySubject) { onPreviewBack?.(); return; }
         const url = new URL(window.location.href);
