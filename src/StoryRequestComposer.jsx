@@ -84,6 +84,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
   const recipientReady = Boolean(name && resolvedRelationship);
   const selectedQuestion = available.find(item => item.key === selected[0]);
   const subject = directory?.subjectName?.replace(/さん$/, '');
+  const relationshipLabel = `${subject ? subject + 'さん' : 'BOOKの主人公'}から見た関係`;
   const defaultPrompt = selectedQuestion && subject && curriculumRequestOptions(theme?.code)
     ? selectedQuestion.text.replaceAll('私たちの', `${subject}さんの`).replace(/私(?=[はがとのをにへ])/g, `${subject}さん`)
     : selectedQuestion?.text;
@@ -210,12 +211,12 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     {step === 'recipient' && <div className="mt-9 space-y-5">
       <h2 className="text-[1.05rem]">誰に語りをお願いしますか？</h2>
       <label className="block">送り先
-        <select className={inputClass} value={recipientPersonId} onChange={event => {
+        <select aria-label="送り先" className={inputClass} value={recipientPersonId} onChange={event => {
           setRecipientPersonId(event.target.value);
           saveEditing({ recipientPersonId: event.target.value });
         }}>
           <option className="text-slate-900" value="">それ以外</option>
-          {recipientPersonId && !selectedPerson && <option value={recipientPersonId} disabled>選択した人物を確認中</option>}
+          {recipientPersonId && !selectedPerson && <option value={recipientPersonId} disabled>{directory ? '選択した人物を確認できません' : '選択した人物を確認中'}</option>}
           {directory?.recipients.length > 0 && <optgroup className="text-slate-900" label="家系図に登録されている人">
             {directory.recipients.map(person => <option key={person.id} value={person.id}>
               {person.name}{person.relationship ? `（${person.relationship}）` : ''}
@@ -226,11 +227,11 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
       {directoryError && <p role="status" className="text-sm text-white/75">家系図の人物を読み込めませんでした。 <button type="button" className="underline" onClick={() => setDirectoryAttempt(n => n + 1)}>もう一度試す</button></p>}
       {selectedPerson && <div className="rounded-xl border border-white/20 px-4 py-3">
         <strong>{selectedPerson.name}</strong>
-        {selectedPerson.relationship && <p className="mt-1 text-sm text-white/70">{directory.subjectName || 'BOOKの主人公'}から見た関係　{selectedPerson.relationship}</p>}
+        {selectedPerson.relationship && <p className="mt-1 text-sm text-white/70">{relationshipLabel}　{selectedPerson.relationship}</p>}
       </div>}
       {(!recipientPersonId || selectedPerson && !selectedPerson.relationship) && <>
-        <label className="block">{directory?.subjectName ? `${directory.subjectName}さんから見た関係` : 'BOOKの主人公から見た関係'}（必須）
-          <select className={inputClass} required value={relationship} onChange={event => {
+        <label className="block">{relationshipLabel}（必須）
+          <select aria-label={relationshipLabel} className={inputClass} required value={relationship} onChange={event => {
             setRelationship(event.target.value);
             saveEditing({ relationshipCategory: event.target.value });
           }}>
@@ -264,7 +265,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
         <span>{item.title || item.text}</span>
       </button>)}</div>
       {selectedQuestion ? <label className="block">聞きたい問い
-        <textarea className={inputClass} value={edits[selectedQuestion.key] ?? defaultPrompt} maxLength={500} rows={3}
+        <textarea aria-label="聞きたい問い" className={inputClass} value={edits[selectedQuestion.key] ?? defaultPrompt} maxLength={500} rows={3}
           onChange={event => {
             const next = { ...edits, [selectedQuestion.key]: event.target.value };
             setEdits(next); saveEditing({ edits: next });
@@ -274,7 +275,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
           maxLength={500} rows={3} placeholder="相手に聞いてみたいことを書く"/>
       </label>}
       <label className="block">例えば、こんなこと
-        <textarea className={inputClass} value={hints} onChange={event => { setHints(event.target.value); saveEditing({ hints: event.target.value }); }}
+        <textarea aria-label="例えば、こんなこと" className={inputClass} value={hints} onChange={event => { setHints(event.target.value); saveEditing({ hints: event.target.value }); }}
           maxLength={250} rows={2} placeholder="人柄や当時の思い出など"/>
       </label>
       <p className="text-sm text-white/75">目安：3分程度（一言でも大歓迎です）</p>
