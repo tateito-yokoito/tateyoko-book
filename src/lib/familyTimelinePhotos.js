@@ -105,7 +105,7 @@ export function addTimelineRecordMedia(events, records, loadRecord, openRecordVi
   const timeline = events.map(event => ({ ...event, galleryPhotos:[...event.photos] }));
   const eventKey = ({ year, month, day }, label) => JSON.stringify([label, +year || 0, +month || 0, +day || 0]);
   const byId = new Map(timeline.flatMap(event => [event.id,...(event.mergedFactIds || [])].map(id => [id,event])));
-  const byDateAndLabel = new Map(timeline.map(event => [eventKey(event,event.label),event]));
+  const byDateAndLabel = new Map(timeline.filter(event => !event.sourcePersonId).map(event => [eventKey(event,event.label),event]));
   for (const record of records) {
     const { title, year, month, day } = record;
     const key = eventKey(record,title);
