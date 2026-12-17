@@ -138,10 +138,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const canPublishTsumugi = !publicDemo && canManageFamily && familyId === tsumugiFixture.familyId
     && user?.email?.toLowerCase() === 'sugawara@saltlight.co.jp';
   const [onboarding, setOnboarding] = useState(emptyPersonDraft);
+  const [initialRegistrationRequired, setInitialRegistrationRequired] = useState(false);
+  const [recentlyRegisteredSelf, setRecentlyRegisteredSelf] = useState(null);
   const [firstStoryScopePending,setFirstStoryScopePending]=useState(false);
   const [firstStoryScopeOpen,setFirstStoryScopeOpen]=useState(false);
   const [factSharingOpen,setFactSharingOpen]=useState(false);
-  const [birthPlace, setBirthPlace] = useState('');
   const [people, setPeople] = useState([]);
   const [relations, setRelations] = useState([]);
   const [relationDecisions, setRelationDecisions] = useState([]);
@@ -393,7 +394,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   }, [profileSaveStatus]);
   useEffect(() => () => { portraitUrlsRef.current.forEach(url => URL.revokeObjectURL(url)); }, []);
 
-  const loadHome = useCallback(async currentUser => {
+  const loadHome = useCallback(async (currentUser, registeredPersonId = null) => {
     // Scene_Login handles both email OTP and LINE. On an OAuth return the
     // session can exist before Scene_Login mounts, so finish the same profile
     // initialization here without creating a legacy BOOK project.
@@ -446,6 +447,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       ]).catch(() => [[],[]]) : [[],[]],
     ]);
     if (links.error) throw links.error;
+    if (registeredPersonId && !publicDemo) {
+      const { data: groups, error: groupError } = await dataClient.rpc('list_family_home_groups', { input_family:id });
+      if (groupError) throw groupError;
+      const initialGroup = groups?.find(group => group.is_initial && group.person_ids.includes(registeredPersonId));
+      if (!initialGroup) throw new Error('最初の家族グループを準備できませんでした。もう一度お試しください。');
+      setHomeGroups(groups);
+      setRecentlyRegisteredSelf({ familyId:id, groupId:initialGroup.id });
+    }
     const portraits = await Promise.all(persons.map(async item => {
       const path = item.portrait_storage_path;
       if (!path) return null;
@@ -455,6 +464,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       return url;
     }));
     if (!publicDemo && (requested || !selected)) rememberFamilyPlaceHome(currentUser.id, id);
+    setInitialRegistrationRequired(!publicDemo && (!selected || selected.can_manage) && !links.data?.length);
     setFamilyId(id);
     setPeople(persons.map((item, index) => ({ ...item, portrait_url: portraits[index] })));
     setRelations(nextRelations);
@@ -523,7 +533,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   }, [dataClient, familyId, groupPreview, homePreview, people, publicDemo, screen, selfId, user?.id]);
 
   const homeGrowth = useFamilyHomeGrowth(dataClient, familyId, user?.id,
-    !publicDemo && !renderRecords && screen === 'home');
+    !publicDemo && !renderRecords && !initialRegistrationRequired && screen === 'home');
 
   const loadPerson = useCallback(async personId => {
     const scope = JSON.stringify([personAccountScope, personId]);
@@ -1077,16 +1087,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           ...onboarding, gender: onboarding.gender === 'undisclosed' ? '' : onboarding.gender,
         }, true)
         : await registerFamilyPlaceSelf(dataClient, familyId, onboarding);
-      if (birthPlace.trim()) {
-        const { data: existing, error: lookupError } = await dataClient
-          .from('family_person_profile_facts').select('id')
-          .eq('person_id', id).eq('fact_type', 'birth').limit(1);
-        if (lookupError) throw lookupError;
-        if (!existing?.length) await saveFamilyPlaceFact(dataClient, user.id,
-          { id, family_id:familyId }, { fact_type:'birth', label:'生まれた場所',
-            event_year:onboarding.birth_year, event_month:onboarding.birth_month,
-            event_day:onboarding.birth_day, detail:birthPlace });
-      }
       // BOOK and family app share this Auth user and profile. Fill only an
       // untouched placeholder so an existing purchaser's name is preserved.
       const { data: accountProfile, error: profileError } = publicDemo ? {} : await dataClient
@@ -1106,7 +1106,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         }).eq('id',user.id);
         if (updateError) throw updateError;
       }
-      await loadHome(user);
+      await loadHome(user, id);
       setTreeCenterId(id);
       if (new URLSearchParams(window.location.search).get('return_trial') === '1') {
         window.location.replace(guestTrialRingReturnUrl(window.location.search));
@@ -1885,9 +1885,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     </main></div>;
   }
   if (!familyId) return <main className="fp-app"><p>家族の場所を準備しています…</p>{error && <p role="alert">{error}</p>}</main>;
-  if (!selfId && screen === 'onboarding') return <main className="fp-app fp-onboarding"><section className="fp-section">
+  if (initialRegistrationRequired || (!selfId && screen === 'onboarding')) return <main className="fp-app fp-onboarding"><section className="fp-section">
     <h1>あなたのことを教えてください</h1>
-    <button type="button" className="fp-outline" onClick={() => setScreen('home')}>ホームへ戻る</button>
+    {!initialRegistrationRequired && <button type="button" className="fp-outline" onClick={() => setScreen('home')}>ホームへ戻る</button>}
     <p>家系図の最初の一人は、あなたです。</p>
     {error && <p className="fp-error" role="alert">{error}</p>}
     <form className="fp-form" onSubmit={finishOnboarding}>
@@ -1895,9 +1895,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <BirthDateFields value={onboarding} onChange={setOnboarding} requireYearAndMonth/>
       <PersonGenderField value={onboarding.gender} onChange={gender => setOnboarding({...onboarding,gender})} required/>
       <p className="fp-note">生まれた年を入力すると、あなたの年表が始まります。</p>
-      <label>生まれた場所（任意）<input maxLength={120} value={birthPlace}
-        placeholder="例：岩手県奥州市" onChange={event => setBirthPlace(event.target.value)}/></label>
-
       <p className="fp-note">あとからいつでも追加・変更できます。</p>
       <button className="fp-primary" disabled={busy}>
         {busy ? '登録しています…' : '家族の物語をはじめる →'}</button>
@@ -2026,6 +2023,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         }}/>;
     })()}
     {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
+      initialOpenGroup={recentlyRegisteredSelf?.familyId === familyId ? recentlyRegisteredSelf.groupId : null}
       navigation={<FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/>}
       accountName={!publicDemo && accountIdentity?.userId === user.id
         ? accountIdentity.name || people.find(item => item.id === selfId)?.display_name

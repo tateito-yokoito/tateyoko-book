@@ -11,7 +11,7 @@ export function familyHomeDisplayGroups(groups) {
     : groups;
 }
 
-function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups }) {
+function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups, initialOpenGroup }) {
   const [open, setOpen] = useState(() => {
     try { return JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { return {}; }
   });
@@ -51,7 +51,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
         onChange={event => setQuery(event.target.value)} placeholder="名前を入力"/></label>
       {visible.length ? cards(visible) : <p className="fp-home-people-empty">該当する人物がいません。</p>}
     </> : people.length ? sections.filter(group => group.id !== 'ungrouped' || group.people.length).map(group => {
-      const expanded = open[group.id] ?? false;
+      const expanded = open[group.id] ?? (group.id === initialOpenGroup);
       return <section key={group.id} className="fp-home-group">
         <h3><button type="button" aria-expanded={expanded} onClick={() => toggle(group.id, !expanded)}>
           <ChevronRight aria-hidden="true"/><strong>{group.name}</strong><span>{group.people.length}人</span>
@@ -63,7 +63,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
 }
 
 export default function FamilyHome({ people = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
-  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null, navigation = null, accountName = null }) {
+  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null, navigation = null, accountName = null, initialOpenGroup = null }) {
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = growth ? [] : people.filter(person =>
     person.book_in_production && !resumablePeople.has(person.id));
@@ -77,7 +77,7 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
           <div className="fp-home-people-heading"><h2>家族の人たち</h2>
             {selfId && onAddPerson && <button type="button" onClick={onAddPerson}><Plus aria-hidden="true"/>家族を追加</button>}
           </div>
-          <FamilyPeople key={storageKey} people={people} groups={groups} storageKey={storageKey}
+          <FamilyPeople key={storageKey} people={people} groups={groups} storageKey={storageKey} initialOpenGroup={initialOpenGroup}
             onOpenPerson={onOpenPerson} onManageGroups={onManageGroups}/>
         </section>;
   return <div className="fp-home-shell fp-home-growth-v5">
