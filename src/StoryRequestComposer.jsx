@@ -19,7 +19,7 @@ export async function invokeStoryRequest(client, body) {
 }
 
 export const STORY_REQUEST_MESSAGE = `今、「たて糸♾️よこ糸 tateito yokoito」というサービスで、自分の人生を振り返り、思い出や言葉を一冊の本に残そうとしています。
-よかったら、一つだけ聞かせてもらえたら嬉しいです。
+よかったら、聞かせてもらえたら嬉しいです。
 声でも文章でも大丈夫です。目安は3分程度ですが、一言でも大歓迎です。`;
 
 function PaperHeartIcon() {
@@ -40,13 +40,20 @@ const relationships = [
 ];
 const inputClass = 'mt-2 w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 py-3 text-[1rem] outline-none';
 
-export default function StoryRequestComposer({ client, bookProjectId, theme, questions = [], onBack, onHome }) {
-  const progressKey = storyRequestProgressKey(bookProjectId, theme?.code);
+const unthemed = { code: 'unthemed', label: 'テーマを選ばない' };
+const maxQuestions = 3;
+
+export default function StoryRequestComposer({
+  client, bookProjectId, initialTheme, themes, questions = [], onBack, onHome, backLabel
+}) {
+  const progressKey = storyRequestProgressKey(bookProjectId, initialTheme?.code || 'home');
   const [initialProgress] = useState(() => readStoryRequestProgress(progressKey));
   const [step, setStep] = useState(() => ['creating', 'created'].includes(initialProgress?.status) ? 'restoring' : initialProgress?.step || 'recipient');
-  const [selected, setSelected] = useState((initialProgress?.selected || []).slice(0, 1));
+  const [themeCode, setThemeCode] = useState(initialProgress?.themeCode || initialTheme?.code || unthemed.code);
+  const theme = themes.find(item => item.code === themeCode) || unthemed;
+  const [selected, setSelected] = useState(initialProgress?.selected || []);
   const [edits, setEdits] = useState(initialProgress?.edits || {});
-  const [custom, setCustom] = useState(initialProgress?.selected.length ? '' : initialProgress?.custom || '');
+  const [customQuestions, setCustomQuestions] = useState(initialProgress?.customQuestions || (initialProgress?.custom ? [initialProgress.custom] : []));
   const [recipientName, setRecipientName] = useState(initialProgress?.recipientName || '');
   const [recipientPersonId, setRecipientPersonId] = useState(initialProgress?.recipientPersonId || '');
   const [relationship, setRelationship] = useState(initialProgress?.relationshipCategory
@@ -64,6 +71,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
   const available = useMemo(() => {
+    if (theme.code === unthemed.code) return [];
     const versioned = curriculumRequestOptions(theme?.code, questions);
     if (versioned) return versioned.map(option => ({
       ...option, key: 'extra:' + option.id, answered: false,
@@ -82,22 +90,32 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
   const resolvedRelationship = selectedPerson?.relationship
     || (relationship === 'その他' ? relationshipDetail.trim() || 'その他' : relationship);
   const recipientReady = Boolean(name && resolvedRelationship);
-  const selectedQuestion = available.find(item => item.key === selected[0]);
+  const selectedQuestions = selected.map(key => available.find(item => item.key === key)).filter(Boolean);
   const subject = directory?.subjectName?.replace(/さん$/, '');
   const relationshipLabel = `${subject ? subject + 'さん' : 'BOOKの主人公'}から見た関係`;
-  const defaultPrompt = selectedQuestion && subject && curriculumRequestOptions(theme?.code)
-    ? selectedQuestion.text.replaceAll('私たちの', `${subject}さんの`).replace(/私(?=[はがとのをにへ])/g, `${subject}さん`)
-    : selectedQuestion?.text;
-  const count = Number(Boolean(selectedQuestion || custom.trim()));
+  const defaultPrompt = item => subject && curriculumRequestOptions(theme.code)
+    ? item.text.replaceAll('私たちの', `${subject}さんの`).replace(/私(?=[はがとのをにへ])/g, `${subject}さん`)
+    : item.text;
+  const count = selectedQuestions.length + customQuestions.filter(text => text.trim()).length;
+  const slots = selectedQuestions.length + customQuestions.length;
   const saveEditing = patch => writeStoryRequestProgress(progressKey, {
-    status: 'editing', step, selected, custom, edits, recipientName, recipientPersonId,
+    status: 'editing', step, themeCode, selected, customQuestions, edits, recipientName, recipientPersonId,
     relationshipCategory: relationship, relationshipDetail, hints, ...patch
   });
+  const changeTheme = next => {
+    if ((selected.length || customQuestions.some(text => text.trim()))
+      && !window.confirm('テーマを変えると、選んだり入力したりした質問が消えます。変更しますか？')) return;
+    setThemeCode(next); setSelected([]); setCustomQuestions([]); setEdits({});
+    saveEditing({ themeCode: next, selected: [], customQuestions: [], edits: {} });
+  };
   const toggle = key => {
-    const next = selected.includes(key) ? [] : [key];
+    const next = selected.includes(key) ? selected.filter(item => item !== key) : [...selected, key];
     setSelected(next);
-    setCustom('');
-    saveEditing({ selected: next, custom: '' });
+    saveEditing({ selected: next });
+  };
+  const updateCustom = next => {
+    setCustomQuestions(next);
+    saveEditing({ customQuestions: next });
   };
   useEffect(() => {
     if (step === 'questions' || step === 'recipient') saveEditing();
@@ -135,7 +153,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
         setRecipientName(result.request.recipient_name || '');
         setRecipientPersonId(result.request.recipient_person_id || '');
         setCreated({ requestId, url: result.url });
-        writeStoryRequestProgress(progressKey, { status: 'created', requestId });
+        writeStoryRequestProgress(progressKey, { status: 'created', requestId, themeCode });
         setStep('share');
       } catch (caught) {
         if (!cancelled) setError(caught.message || '依頼を確認できませんでした。');
@@ -143,7 +161,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     };
     void restore();
     return () => { cancelled = true; };
-  }, [step, restoreAttempt, progressKey, bookProjectId, theme?.code]);
+  }, [step, restoreAttempt, progressKey, bookProjectId, themeCode]);
   useEffect(() => {
     if (!created?.requestId) return;
     const key = `story-request-message:${created.requestId}`;
@@ -154,23 +172,23 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     try { if (created?.requestId) localStorage.setItem(`story-request-message:${created.requestId}`, text); } catch {}
   };
   const create = async () => {
-    if (busy || !recipientReady || count !== 1) return;
+    if (busy || !recipientReady || count < 1 || count > maxQuestions) return;
     setBusy(true); setError('');
-    const creatingProgress = { status: 'creating', step: 'questions', selected, custom, edits, hints, recipientPersonId,
+    const creatingProgress = { status: 'creating', step: 'questions', themeCode, selected, customQuestions, edits, hints, recipientPersonId,
       recipientName: name, relationship: resolvedRelationship, relationshipCategory: relationship, relationshipDetail, createStartedAt: new Date().toISOString() };
     writeStoryRequestProgress(progressKey, creatingProgress);
     try {
-      const payload = buildStoryRequestQuestionPayload(selected, custom, available, edits);
+      const payload = buildStoryRequestQuestionPayload(selected, customQuestions, available, edits);
       const result = await invokeStoryRequest(client, { action: 'create', bookProjectId,
         themeCode: theme.code, recipientName: name, relationship: resolvedRelationship,
         recipientPersonId: recipientPersonId || null, hints: hints.trim(), questions: payload });
       setRecipientName(name);
-      writeStoryRequestProgress(progressKey, { status: 'created', requestId: result.requestId });
+      writeStoryRequestProgress(progressKey, { status: 'created', requestId: result.requestId, themeCode });
       setCreated(result); setStep('share');
     } catch (caught) { setError(caught.message); setStep('restoring'); setRestoreAttempt(value => value + 1); }
     finally { setBusy(false); }
   };
-  const returnToTheme = () => {
+  const returnFromComposer = () => {
     if (step === 'share') clearStoryRequestProgress(progressKey);
     onBack();
   };
@@ -195,9 +213,9 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
   return <div className="flow-scene-shell fade-enter"><main className="mx-auto w-full max-w-[520px] pb-10 text-white">
-    <QuestionFlowTopBar theme={theme?.label || ''} onHome={onHome} onBack={() => {
+    <QuestionFlowTopBar theme={theme.code === unthemed.code ? '' : theme.label} onHome={onHome} onBack={() => {
       if (step === 'questions') { setStep('recipient'); saveEditing({ step: 'recipient' }); }
-      else returnToTheme();
+      else returnFromComposer();
     }} />
     <h1 className="mt-7 text-center text-narrative text-[1.5rem] leading-[1.7]">誰かの記憶も、<br/>この物語に</h1>
     {step === 'restoring' && <div className="mt-10 space-y-5">
@@ -258,29 +276,42 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     {step === 'questions' && <div className="mt-9 space-y-5">
       <h2 className="text-[1.05rem]">どんなことを聞きますか？</h2>
       {name && <p className="text-sm text-white/75">{name}さん · {resolvedRelationship}</p>}
-      <p className="text-sm leading-relaxed text-white/70">聞きたい問いを一つ選んでください。</p>
-      <div className="space-y-2">{available.map(item => <button type="button" key={item.key} aria-pressed={selected.includes(item.key)} onClick={() => toggle(item.key)}
-        className={`${quiet} flex items-start gap-3 ${selected.includes(item.key) ? 'border-[#d6bb86] bg-[#d6bb86]/10' : ''}`}>
+      <label className="block">テーマ
+        <select aria-label="テーマ" className={inputClass} value={theme.code} onChange={event => changeTheme(event.target.value)}>
+          {[unthemed, ...themes].map(item => <option key={item.code} value={item.code} className="text-slate-900">{item.label}</option>)}
+        </select>
+      </label>
+      <p className="text-sm leading-relaxed text-white/70">質問は1つで十分です。必要に応じて3つまで追加できます。</p>
+      {available.length > 0 && <div className="space-y-2">{available.map(item => <button type="button" key={item.key} aria-pressed={selected.includes(item.key)}
+        disabled={slots >= maxQuestions && !selected.includes(item.key)} onClick={() => toggle(item.key)}
+        className={`${quiet} flex items-start gap-3 disabled:opacity-45 ${selected.includes(item.key) ? 'border-[#d6bb86] bg-[#d6bb86]/10' : ''}`}>
         <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-white/50">{selected.includes(item.key) && <Check size={14}/>}</span>
         <span>{item.title || item.text}</span>
-      </button>)}</div>
-      {selectedQuestion ? <label className="block">聞きたい問い
-        <textarea aria-label="聞きたい問い" className={inputClass} value={edits[selectedQuestion.key] ?? defaultPrompt} maxLength={500} rows={3}
+      </button>)}</div>}
+      {selectedQuestions.map((item, index) => <label key={item.key} className="block">{selectedQuestions.length === 1 ? '聞きたい問い' : `聞きたい問い ${index + 1}`}
+        <textarea className={inputClass} value={edits[item.key] ?? defaultPrompt(item)} maxLength={500} rows={3}
           onChange={event => {
-            const next = { ...edits, [selectedQuestion.key]: event.target.value };
+            const next = { ...edits, [item.key]: event.target.value };
             setEdits(next); saveEditing({ edits: next });
           }}/>
-      </label> : <label className="block">自分で質問をつくる
-        <textarea className={inputClass} value={custom} onChange={event => { setCustom(event.target.value); saveEditing({ custom: event.target.value }); }}
-          maxLength={500} rows={3} placeholder="相手に聞いてみたいことを書く"/>
-      </label>}
+      </label>)}
+      {customQuestions.map((text, index) => <div key={index}>
+        <label className="block">{customQuestions.length === 1 ? '自由に書く質問' : `自由に書く質問 ${index + 1}`}
+          <textarea className={inputClass} value={text} onChange={event => updateCustom(customQuestions.map((value, i) => i === index ? event.target.value : value))}
+            maxLength={500} rows={3} placeholder="相手に聞いてみたいことを書く"/>
+        </label>
+        <button type="button" className="min-h-11 text-sm underline" onClick={() => updateCustom(customQuestions.filter((_, i) => i !== index))}>
+          {customQuestions.length === 1 ? '自由に書く質問を外す' : `自由に書く質問 ${index + 1} を外す`}
+        </button>
+      </div>)}
+      {slots < maxQuestions && <button type="button" className={quiet} onClick={() => updateCustom([...customQuestions, ''])}>自分で質問をつくる</button>}
       <label className="block">例えば、こんなこと
         <textarea aria-label="例えば、こんなこと" className={inputClass} value={hints} onChange={event => { setHints(event.target.value); saveEditing({ hints: event.target.value }); }}
           maxLength={250} rows={2} placeholder="人柄や当時の思い出など"/>
       </label>
       <p className="text-sm text-white/75">目安：3分程度（一言でも大歓迎です）</p>
       {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
-      <button type="button" disabled={busy || !recipientReady || !count || edits[selectedQuestion?.key]?.trim() === ''}
+      <button type="button" disabled={busy || !recipientReady || !count || count > maxQuestions || selectedQuestions.some(item => edits[item.key]?.trim() === '') || customQuestions.some(text => !text.trim())}
         className={primary} onClick={create}>{busy ? 'リンクを作っています…' : '依頼内容を確認してリンクを作る'}</button>
     </div>}
     {step === 'share' && created && <div className="mt-9 space-y-5">
@@ -294,9 +325,9 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
       {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
       <p className="text-sm leading-[1.8] text-white/55">リンクを開いた人が回答できます。送り先を確認してから共有してください。共有をやめても、あとから同じ依頼リンクを送れます。</p>
       <p className="text-sm leading-[1.8] text-white/55">リンクは、宛先の方以外に共有しないでください。</p>
-      {curriculumRequestOptions(theme?.code) && count > 0 && <button type="button" className={quiet}
+      {count > 0 && <button type="button" className={quiet}
         onClick={startAnotherRecipient}>同じ質問を別の方に送る</button>}
-      <button type="button" className="min-h-11 w-full text-center text-sm text-white/70 underline underline-offset-4" onClick={returnToTheme}>テーマ終了画面に戻る</button>
+      <button type="button" className="min-h-11 w-full text-center text-sm text-white/70 underline underline-offset-4" onClick={returnFromComposer}>{backLabel}</button>
     </div>}
   </main></div>;
 }

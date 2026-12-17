@@ -196,7 +196,7 @@ serve(async request => {
           .eq("id", project.base_question_set_id).maybeSingle();
         if (setError || set?.code !== curriculum.version) return fail("テーマを確認してください");
       }
-      if ((!currentTheme && !themes.has(themeCode)) || !recipientName || !relationship || rawQuestions.length < 1 || rawQuestions.length > (usesRecipientPicker ? 1 : 3)) return fail("テーマ・送り先・質問を確認してください");
+      if ((!currentTheme && !themes.has(themeCode) && themeCode !== "unthemed") || !recipientName || !relationship || rawQuestions.length < 1 || rawQuestions.length > 3) return fail("テーマ・送り先・質問を確認してください");
       const { data: rows, error: rowsError } = await db.from("user_questions")
         .select("id,question_id,question_text_snapshot,custom_question_text,meta_json")
         .eq("book_project_id", projectId).eq("is_active", true);

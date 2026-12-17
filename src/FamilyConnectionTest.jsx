@@ -1,3 +1,6 @@
+import StoryRequestComposer from './StoryRequestComposer.jsx';
+import { STORY_THEMES } from './lib/storyThemes.js';
+import { storyRequestWorkspaceQuestions } from './lib/storyRequestComposerProgress.js';
 import { BOOK_CURRICULUM_VERSION, BOOK_MAIN_THEMES, curriculumQuestion } from './lib/bookCurriculum.js';
 import { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from './BookLoading.jsx';
@@ -337,6 +340,15 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setQuestion(following.id);setTogether(false);setScene('record');
   };
   const versioned = workspace?.curriculum_version === BOOK_CURRICULUM_VERSION;
+  const canRequestFromHome = Boolean(producer && workspace?.access?.paid && journey?.stage !== 'inactive');
+  if (session && !inviteToken && !install && scene === 'storyRequest' && canRequestFromHome) {
+    return withSupporterContext(<main className="app-container app-container--book-light">
+      <StoryRequestComposer client={client} bookProjectId={workspace.project_id}
+        themes={versioned ? BOOK_MAIN_THEMES : STORY_THEMES}
+        questions={storyRequestWorkspaceQuestions(workspace.questions)}
+        onBack={returnToProductionHome} backLabel="BOOK制作ホームに戻る"/>
+    </main>);
+  }
   const transitionChapter = versioned && workspace.theme_navigation?.phase === 'complete'
     ? workspace.questions.find(q => q.theme_code === workspace.theme_navigation.code && curriculumQuestion(q)?.kind === 'basic')
     : null;
@@ -521,6 +533,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
       canReviewWhileContinuing={Boolean(producer && renderBook && workspace.confirmation?.started_at && !reviewMode)}
       onReviewContents={()=>{setContentsTab('stories');setScene('questions');}}
       onAddFromQuestions={openQuestions}
+      onOpenStoryRequest={canRequestFromHome ? () => setScene('storyRequest') : undefined}
       onOpenJourneyEnd={reviewMode && journey.mainComplete ? goQuestion : undefined}
       invitationCards={workspace.role === 'supporter' && workspace.can_invite && <section className="ah-group">
         <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'self' })}>本人を招待</a>

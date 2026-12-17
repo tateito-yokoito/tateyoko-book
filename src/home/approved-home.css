@@ -39,3 +39,6 @@
   .approved-home .ah-sky{width:calc(100% - 40px)}
   .app-container>.approved-home .ah-content{width:calc(100% - 64px)}
 }
+
+.approved-home .ah-question-actions > .ah-row:first-child{border-end-start-radius:0;border-end-end-radius:0}
+.approved-home .ah-question-actions > .ah-row:last-child{border-start-start-radius:0;border-start-end-radius:0;border-top-width:0;min-height:48px}

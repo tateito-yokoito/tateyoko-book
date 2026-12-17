@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import JourneyGuideGate from '../JourneyGuideGate.jsx';
-import { ArrowRight, ChevronRight, List, BookOpen, Users, Mail, Settings } from 'lucide-react';
+import { ArrowRight, ChevronRight, List, BookOpen, Users, Mail, Send, Settings } from 'lucide-react';
 import { useDailySky } from './useDailySky.js';
 import './approved-home.css';
 import { homeQuestionHeading } from './homeQuestionHeading.js';
@@ -31,12 +31,19 @@ function ApprovedHomeContent({ themeProgress, questionSet = [], currentIndex = 0
   onDevLogout,
   onOpenLineDelivery, supportedActions = null, settingsActions = [], bookPhase = 'editing',
   bookProjectId, supabaseClient, onOpenSeasonal, returnToFamilyHref,
-  productionConfirmation, canReviewWhileContinuing, onReviewContents, onAddFromQuestions, onOpenJourneyEnd }) {
+  productionConfirmation, canReviewWhileContinuing, onReviewContents, onAddFromQuestions, onOpenJourneyEnd, onOpenStoryRequest }) {
   const liveSky = useDailySky('home', Boolean(skyOverride)), sky = skyOverride || liveSky, [failedSrc, setFailedSrc] = useState(null);
   const heading = homeQuestionHeading(questionSet, currentIndex, themeProgress);
   const canCreate = bookPhase === 'editing';
   const canReview = bookPhase === 'review';
   const publishedBook = bookPhase === 'published';
+  const renderQuestions = (onOpen, description) => {
+    const questions = <Row icon={List} onClick={onOpen}>質問と収録内容<small>{description}</small></Row>;
+    return onOpenStoryRequest ? <div className="ah-question-actions">
+      {questions}
+      <Row icon={Send} onClick={onOpenStoryRequest}>他の人にも質問を送る</Row>
+    </div> : questions;
+  };
   return <div className="approved-home">
     <div className="ah-sky" data-sky={sky?.id || 'fallback'}>
       {sky && sky.src !== failedSrc && <img src={sky.src} style={{objectPosition:sky.homeObjectPosition, '--sky-phone-position':sky.homeObjectPosition, '--sky-pc-position':sky.pcHomeObjectPosition || sky.homeObjectPosition}} alt="" width="960" height="640" fetchPriority="high" onError={() => setFailedSrc(sky.src)} />}
@@ -54,12 +61,12 @@ function ApprovedHomeContent({ themeProgress, questionSet = [], currentIndex = 0
           <span><strong>収録内容を確認する</strong><small>これまでの語りや添付した写真を見返せます。</small></span><ArrowRight size={19} aria-hidden="true"/>
         </button>
         <div className="ah-rows">
-          <Row icon={List} onClick={onAddFromQuestions}>質問と収録内容<small>答えていない質問を選び、ここから語りを足せます。</small></Row>
+          {renderQuestions(onAddFromQuestions, '答えていない質問を選び、ここから語りを足せます。')}
         </div>
         {onOpenJourneyEnd && <button type="button" className="mt-3 min-h-11 text-sm underline underline-offset-4" onClick={onOpenJourneyEnd}>語りの旅は終えました</button>}
       </section>}
       {(canCreate || canReview) && <div className="ah-rows">
-        {canCreate && !productionConfirmation && (!supportedActions || supportedActions.questionList || supportedActions.stories) && <Row icon={List} onClick={onOpenQuestionLibrary}>質問と収録内容<small>質問の確認・調整や、これまでの語りの編集をする。</small></Row>}
+        {canCreate && !productionConfirmation && (!supportedActions || supportedActions.questionList || supportedActions.stories) && renderQuestions(onOpenQuestionLibrary, '質問の確認・調整や、これまでの語りの編集をする。')}
         {canReviewWhileContinuing && <Row icon={List} onClick={onReviewContents}>収録内容を確認する</Row>}
         {(!supportedActions || supportedActions.book) && <Row icon={BookOpen} onClick={onOpenBookBuilder}>
           BOOKを仕上げる<small>表紙・タイトル・装丁を編集し、仕上がりを確認できます。</small>

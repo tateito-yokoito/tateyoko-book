@@ -14,6 +14,11 @@ export function readStoryRequestProgress(key, storage = globalThis.localStorage)
       step: value.step === 'questions' && value.recipientPersonId !== undefined ? 'questions' : 'recipient',
       selected: Array.isArray(value.selected) ? value.selected.filter(item => typeof item === 'string').slice(0, 3) : [],
       ...(value.edits && typeof value.edits === 'object' ? {edits:value.edits} : {}),
+      ...(typeof value.themeCode === 'string' ? { themeCode: value.themeCode } : {}),
+      ...(Array.isArray(value.customQuestions) ? {
+        customQuestions: value.customQuestions.filter(item => typeof item === 'string').slice(0, 3)
+          .map(item => item.slice(0, 500)),
+      } : {}),
       custom: typeof value.custom === 'string' ? value.custom.slice(0, 500) : '',
       recipientName: typeof value.recipientName === 'string' ? value.recipientName.slice(0, 80) : '',
       relationship: typeof value.relationship === 'string' ? value.relationship.slice(0, 80) : '',
@@ -48,7 +53,8 @@ export function requestMatchesCreatingDraft(request, draft) {
     if (request.recipient_person_id !== draft.recipientPersonId) return false;
   } else if (request.recipient_person_id || request.recipient_name !== draft.recipientName.trim()
     || request.relationship_label !== draft.relationship.trim()) return false;
-  const expected = [...draft.selected, ...(draft.custom.trim() ? [`custom:${draft.custom.trim()}`] : [])];
+  const custom = draft.customQuestions ?? [draft.custom];
+  const expected = [...draft.selected, ...custom.map(text => text?.trim()).filter(Boolean).map(text => `custom:${text}`)];
   const actual = (request.selected_questions || []).map(question => question.sourceQuestionId
     ? `source:${question.sourceQuestionId}`
     : question.sourceQuestionKey?.startsWith('extra:')
@@ -65,6 +71,17 @@ export function buildStoryRequestQuestionPayload(selected, custom, available, ed
     return typeof edits[key] === 'string' && edits[key].trim()
       ? {...source, editedText:edits[key].trim()} : source;
   });
-  if (custom.trim()) questions.push({ customText: custom.trim() });
+  const customTexts = Array.isArray(custom) ? custom : [custom];
+  for (const text of customTexts.map(text => text.trim()).filter(Boolean)) questions.push({ customText: text });
+  if (questions.length > 3) throw new Error('質問は3つまで選べます');
   return questions;
+}
+
+export function storyRequestWorkspaceQuestions(questions) {
+  return questions.map(question => ({
+    ...question,
+    user_question_id: question.user_question_id || question.id,
+    content: question.content || question.text,
+    status: question.answered ? 'answered' : question.status,
+  }));
 }
