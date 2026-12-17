@@ -485,6 +485,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     }
   }, [publicDemo,dataClient,renderRecords,householdPicker]);
   useEffect(() => {
+    if (publicDemo || !familyId || !user?.id || !initialRegistrationRequired) return;
+    void dataClient.rpc('record_family_self_registration_opened', { input_family:familyId }).then(({error}) => {
+      if (error) console.warn('Family registration measurement failed', error.code);
+    });
+  }, [publicDemo, familyId, user?.id, initialRegistrationRequired, dataClient]);
+  useEffect(() => {
     if (!familyId || screen !== 'home') return;
     let active = true;
     if (publicDemo && !homePreview) return;

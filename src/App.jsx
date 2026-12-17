@@ -10891,7 +10891,9 @@ const checkExistingProfileByEmail = async (targetEmail) => {
 
     setLoading(true);
 
-if (isNewMode) {
+// A family-app Auth user can exist before the required profile is complete.
+    // Verify the contact first and let the authenticated family app resume the form.
+if (isNewMode && !familyPlaceLogin) {
   const exists = await checkExistingProfileByEmail(normalizedEmail);
 
   if (exists === null) {

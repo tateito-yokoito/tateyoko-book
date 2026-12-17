@@ -23,6 +23,32 @@ const bookStatus = row => {
   return row.paid ? '購入済み' : '未購入';
 };
 
+function RegistrationSummary({ client, revision }) {
+  const [summary, setSummary] = useState(null);
+  useEffect(() => {
+    let active = true;
+    void client.rpc('family_self_registration_summary').then(({data,error}) => {
+      if (active) setSummary(error ? { failed:true } : data);
+    });
+    return () => { active = false; };
+  }, [client, revision]);
+  return <section className={panel}>
+    <h3 className="font-semibold text-slate-900">認証後の本人登録</h3>
+    <p className="mt-2 text-sm text-slate-600">計測開始以降に初回入力フォームを開いたアカウントの累計です。24時間以上の未完了は、最後にフォームを開いた時刻から数えます。</p>
+    {!summary ? <p className="mt-3 text-sm" role="status">本人登録を集計中…</p> :
+      summary.failed ? <p className="mt-3 text-sm" role="alert">本人登録の状況を読み込めませんでした。</p> :
+      <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        {[
+          ['フォームを開いた',summary.opened], ['登録完了',summary.completed],
+          ['入力未完了',summary.pending], ['うち24時間以上',summary.pending_over_24h],
+        ].map(([label,count]) => <div key={label}>
+          <dt className="text-slate-600">{label}</dt>
+          <dd className="mt-1 font-semibold tabular-nums">{format(count)}件</dd>
+        </div>)}
+      </dl>}
+  </section>;
+}
+
 function Dashboard({ data, from, through, covered, grain, setGrain }) {
   const m = data.metrics;
   const today = data.through;
@@ -299,6 +325,7 @@ export default function FamilyUsageMonitor({ client,onAccount,onBook }) {
         {!selected && !covered && ' 選択期間には未計測の日が含まれます。'}
       </p>}
     </div>
+    {!selected && tab===0 && <RegistrationSummary client={client} revision={revision}/>}
     {invalidWindow ? <p role="alert">開始日と終了日を確認してください。</p> :
       state.key===queryKey && state.error ? <p role="alert" className="text-red-700">{state.error}</p> :
       !data ? <p role="status">利用状況を集計中…</p> :
