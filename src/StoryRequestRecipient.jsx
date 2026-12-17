@@ -301,6 +301,11 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     {screen === 'question' && question && <>
       <div className="mb-6 flex items-center justify-end text-sm text-white/65">{index + 1} / {request.questions.length}</div>
       <ReadableQuestion theme={theme} prompt={question.prompt}/>
+      {question.hints && <div className="mb-5 rounded-xl border border-white/20 px-4 py-3 text-white/85">
+        <p className="font-medium">例えば、こんなこと</p>
+        <p className="mt-1 whitespace-pre-wrap leading-relaxed">{question.hints}</p>
+      </div>}
+      {question.showTimeEstimate && <p className="mb-5 text-sm leading-relaxed text-white/75">目安：3分程度（一言でも大歓迎です）</p>}
       {conflicts[question.id] ? <div className="space-y-4"><h3 className="text-lg">下書きが2つあります</h3>
         <div className="rounded-xl bg-[#f5f3ed] p-4 text-[#18243a]"><p>この端末</p><p className="whitespace-pre-wrap">{answer?.text}</p></div>
         <div className="rounded-xl bg-[#f5f3ed] p-4 text-[#18243a]"><p>別の端末</p><p className="whitespace-pre-wrap">{conflicts[question.id].draft_text}</p></div>

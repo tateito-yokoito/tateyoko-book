@@ -19,8 +19,8 @@ export async function invokeStoryRequest(client, body) {
 }
 
 export const STORY_REQUEST_MESSAGE = `今、「たて糸♾️よこ糸 tateito yokoito」というサービスで、自分の人生を振り返り、思い出や言葉を一冊の本に残そうとしています。
-よかったら、いくつか質問に答えてもらえたら嬉しいです。
-声でも文章でも答えられるので、2週間くらいを目安に、時間のあるときにぜひお願いします😊`;
+よかったら、一つだけ聞かせてもらえたら嬉しいです。
+声でも文章でも大丈夫です。目安は3分程度ですが、一言でも大歓迎です。`;
 
 function PaperHeartIcon() {
   return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -34,15 +34,29 @@ export { PaperHeartIcon };
 const quiet = 'min-h-12 w-full rounded-xl border border-white/25 px-4 py-3 text-left text-[1rem] text-white/80';
 const primary = 'min-h-14 w-full rounded-xl bg-[#f5f3ed] px-4 py-3 text-[1rem] font-medium text-[#18243a] disabled:opacity-40';
 
+const relationships = [
+  ['親', '親（父・母）'], ['配偶者・パートナー', '妻・夫・パートナー'],
+  ['子ども', '子ども'], ['祖父母', '祖父母'], ['その他', 'その他'],
+];
+const inputClass = 'mt-2 w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 py-3 text-[1rem] outline-none';
+
 export default function StoryRequestComposer({ client, bookProjectId, theme, questions = [], onBack, onHome }) {
   const progressKey = storyRequestProgressKey(bookProjectId, theme?.code);
   const [initialProgress] = useState(() => readStoryRequestProgress(progressKey));
-  const [step, setStep] = useState(() => ['creating', 'created'].includes(initialProgress?.status) ? 'restoring' : initialProgress?.step || 'questions');
-  const [selected, setSelected] = useState(initialProgress?.selected || []);
+  const [step, setStep] = useState(() => ['creating', 'created'].includes(initialProgress?.status) ? 'restoring' : initialProgress?.step || 'recipient');
+  const [selected, setSelected] = useState((initialProgress?.selected || []).slice(0, 1));
   const [edits, setEdits] = useState(initialProgress?.edits || {});
-  const [custom, setCustom] = useState(initialProgress?.custom || '');
+  const [custom, setCustom] = useState(initialProgress?.selected.length ? '' : initialProgress?.custom || '');
   const [recipientName, setRecipientName] = useState(initialProgress?.recipientName || '');
-  const [relationship, setRelationship] = useState(initialProgress?.relationship || '');
+  const [recipientPersonId, setRecipientPersonId] = useState(initialProgress?.recipientPersonId || '');
+  const [relationship, setRelationship] = useState(initialProgress?.relationshipCategory
+    || (initialProgress?.relationship ? 'その他' : ''));
+  const [relationshipDetail, setRelationshipDetail] = useState(initialProgress?.relationshipDetail
+    ?? initialProgress?.relationship ?? '');
+  const [hints, setHints] = useState(initialProgress?.hints || '');
+  const [directory, setDirectory] = useState(null);
+  const [directoryError, setDirectoryError] = useState(false);
+  const [directoryAttempt, setDirectoryAttempt] = useState(0);
   const [created, setCreated] = useState(null);
   const [message, setMessage] = useState(STORY_REQUEST_MESSAGE);
   const [busy, setBusy] = useState(false);
@@ -63,19 +77,39 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
       .map(([id, text]) => ({ key: `extra:${id}`, text, answered: false, kind: 'extra', id }));
     return [...base, ...extra];
   }, [questions, theme?.code]);
-  const count = selected.length + (custom.trim() ? 1 : 0);
+  const selectedPerson = directory?.recipients.find(person => person.id === recipientPersonId);
+  const name = selectedPerson?.name || (!recipientPersonId ? recipientName.trim() : '');
+  const resolvedRelationship = selectedPerson?.relationship
+    || (relationship === 'その他' ? relationshipDetail.trim() || 'その他' : relationship);
+  const recipientReady = Boolean(name && resolvedRelationship);
+  const selectedQuestion = available.find(item => item.key === selected[0]);
+  const subject = directory?.subjectName?.replace(/さん$/, '');
+  const defaultPrompt = selectedQuestion && subject && curriculumRequestOptions(theme?.code)
+    ? selectedQuestion.text.replaceAll('私たちの', `${subject}さんの`).replace(/私(?=[はがとのをにへ])/g, `${subject}さん`)
+    : selectedQuestion?.text;
+  const count = Number(Boolean(selectedQuestion || custom.trim()));
   const saveEditing = patch => writeStoryRequestProgress(progressKey, {
-    status: 'editing', step, selected, custom, edits, recipientName, relationship, ...patch
+    status: 'editing', step, selected, custom, edits, recipientName, recipientPersonId,
+    relationshipCategory: relationship, relationshipDetail, hints, ...patch
   });
   const toggle = key => {
-    const next = selected.includes(key) ? selected.filter(id => id !== key)
-      : selected.length + (custom.trim() ? 1 : 0) >= 3 ? selected : [...selected, key];
+    const next = selected.includes(key) ? [] : [key];
     setSelected(next);
-    saveEditing({ selected: next });
+    setCustom('');
+    saveEditing({ selected: next, custom: '' });
   };
   useEffect(() => {
     if (step === 'questions' || step === 'recipient') saveEditing();
   }, [progressKey, step]);
+  useEffect(() => {
+    if (!bookProjectId) return;
+    let active = true;
+    setDirectoryError(false);
+    invokeStoryRequest(client, { action: 'recipients', bookProjectId }).then(result => {
+      if (active) setDirectory({ subjectName: result.subjectName, recipients: result.recipients || [] });
+    }).catch(() => { if (active) setDirectoryError(true); });
+    return () => { active = false; };
+  }, [client, bookProjectId, directoryAttempt]);
   useEffect(() => {
     if (step !== 'restoring' || !bookProjectId) return;
     const progress = readStoryRequestProgress(progressKey);
@@ -98,7 +132,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
           throw new Error('この依頼は再表示できません。');
         }
         setRecipientName(result.request.recipient_name || '');
-        setRelationship(result.request.relationship_label || '');
+        setRecipientPersonId(result.request.recipient_person_id || '');
         setCreated({ requestId, url: result.url });
         writeStoryRequestProgress(progressKey, { status: 'created', requestId });
         setStep('share');
@@ -119,14 +153,17 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     try { if (created?.requestId) localStorage.setItem(`story-request-message:${created.requestId}`, text); } catch {}
   };
   const create = async () => {
+    if (busy || !recipientReady || count !== 1) return;
     setBusy(true); setError('');
-    const creatingProgress = { status: 'creating', step: 'recipient', selected, custom, edits,
-      recipientName, relationship, createStartedAt: new Date().toISOString() };
+    const creatingProgress = { status: 'creating', step: 'questions', selected, custom, edits, hints, recipientPersonId,
+      recipientName: name, relationship: resolvedRelationship, relationshipCategory: relationship, relationshipDetail, createStartedAt: new Date().toISOString() };
     writeStoryRequestProgress(progressKey, creatingProgress);
     try {
       const payload = buildStoryRequestQuestionPayload(selected, custom, available, edits);
       const result = await invokeStoryRequest(client, { action: 'create', bookProjectId,
-        themeCode: theme.code, recipientName: recipientName.trim(), relationship: relationship.trim(), questions: payload });
+        themeCode: theme.code, recipientName: name, relationship: resolvedRelationship,
+        recipientPersonId: recipientPersonId || null, hints: hints.trim(), questions: payload });
+      setRecipientName(name);
       writeStoryRequestProgress(progressKey, { status: 'created', requestId: result.requestId });
       setCreated(result); setStep('share');
     } catch (caught) { setError(caught.message); setStep('restoring'); setRestoreAttempt(value => value + 1); }
@@ -142,9 +179,11 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
     setError('');
     setMessage(STORY_REQUEST_MESSAGE);
     setRecipientName('');
+    setRecipientPersonId('');
     setRelationship('');
+    setRelationshipDetail('');
     setStep('recipient');
-    saveEditing({ step: 'recipient', recipientName: '', relationship: '' });
+    saveEditing({ step: 'recipient', recipientName: '', recipientPersonId: '', relationshipCategory: '', relationshipDetail: '' });
   };
   const copyLink = async () => {
     try { await navigator.clipboard.writeText(`${message.trim()}\n\n【質問を見てみる】\n${created.url}`); setCopied(true); }
@@ -156,7 +195,7 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
   };
   return <div className="flow-scene-shell fade-enter"><main className="mx-auto w-full max-w-[520px] pb-10 text-white">
     <QuestionFlowTopBar theme={theme?.label || ''} onHome={onHome} onBack={() => {
-      if (step === 'recipient') { setStep('questions'); saveEditing({ step: 'questions' }); }
+      if (step === 'questions') { setStep('recipient'); saveEditing({ step: 'recipient' }); }
       else returnToTheme();
     }} />
     <h1 className="mt-7 text-center text-narrative text-[1.5rem] leading-[1.7]">誰かの記憶も、<br/>この物語に</h1>
@@ -168,35 +207,80 @@ export default function StoryRequestComposer({ client, bookProjectId, theme, que
         setStep(readStoryRequestProgress(progressKey)?.step || 'recipient');
       }}>入力内容からやり直す</button>}
     </div>}
+    {step === 'recipient' && <div className="mt-9 space-y-5">
+      <h2 className="text-[1.05rem]">誰に語りをお願いしますか？</h2>
+      <label className="block">送り先
+        <select className={inputClass} value={recipientPersonId} onChange={event => {
+          setRecipientPersonId(event.target.value);
+          saveEditing({ recipientPersonId: event.target.value });
+        }}>
+          <option className="text-slate-900" value="">それ以外</option>
+          {recipientPersonId && !selectedPerson && <option value={recipientPersonId} disabled>選択した人物を確認中</option>}
+          {directory?.recipients.length > 0 && <optgroup className="text-slate-900" label="家系図に登録されている人">
+            {directory.recipients.map(person => <option key={person.id} value={person.id}>
+              {person.name}{person.relationship ? `（${person.relationship}）` : ''}
+            </option>)}
+          </optgroup>}
+        </select>
+      </label>
+      {directoryError && <p role="status" className="text-sm text-white/75">家系図の人物を読み込めませんでした。 <button type="button" className="underline" onClick={() => setDirectoryAttempt(n => n + 1)}>もう一度試す</button></p>}
+      {selectedPerson && <div className="rounded-xl border border-white/20 px-4 py-3">
+        <strong>{selectedPerson.name}</strong>
+        {selectedPerson.relationship && <p className="mt-1 text-sm text-white/70">{directory.subjectName || 'BOOKの主人公'}から見た関係　{selectedPerson.relationship}</p>}
+      </div>}
+      {(!recipientPersonId || selectedPerson && !selectedPerson.relationship) && <>
+        <label className="block">{directory?.subjectName ? `${directory.subjectName}さんから見た関係` : 'BOOKの主人公から見た関係'}（必須）
+          <select className={inputClass} required value={relationship} onChange={event => {
+            setRelationship(event.target.value);
+            saveEditing({ relationshipCategory: event.target.value });
+          }}>
+            <option className="text-slate-900" value="">選択してください</option>
+            {relationships.map(([value, label]) => <option className="text-slate-900" key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {relationship === 'その他' && <label className="block">関係の補足
+          <input className={inputClass} value={relationshipDetail} maxLength={80} placeholder="例　友人、恩師、仕事仲間" onChange={event => {
+            setRelationshipDetail(event.target.value);
+            saveEditing({ relationshipDetail: event.target.value });
+          }}/>
+        </label>}
+      </>}
+      {!recipientPersonId && <label className="block">相手のお名前（必須）
+        <input className={inputClass} required value={recipientName} maxLength={80} placeholder="例　山田 花子" onChange={event => {
+          setRecipientName(event.target.value);
+          saveEditing({ recipientName: event.target.value });
+        }}/>
+      </label>}
+      <button type="button" disabled={!recipientReady} className={primary}
+        onClick={() => { setStep('questions'); saveEditing({ step: 'questions' }); }}>質問を選ぶ <ArrowRight className="inline" size={18}/></button>
+    </div>}
     {step === 'questions' && <div className="mt-9 space-y-5">
-      <div className="flex items-center justify-between"><h2 className="text-[1.05rem]">聞きたい問い</h2><span className="text-sm text-white/55">{count} / 3問</span></div>
-      <p className="text-sm leading-relaxed text-white/60">このテーマの質問から選ぶか、ご自身でつくれます。両方を組み合わせても大丈夫です。</p>
-      <div className="space-y-2">{available.map(item => <button type="button" key={item.key} onClick={() => toggle(item.key)}
+      <h2 className="text-[1.05rem]">どんなことを聞きますか？</h2>
+      {name && <p className="text-sm text-white/75">{name}さん · {resolvedRelationship}</p>}
+      <p className="text-sm leading-relaxed text-white/70">聞きたい問いを一つ選んでください。</p>
+      <div className="space-y-2">{available.map(item => <button type="button" key={item.key} aria-pressed={selected.includes(item.key)} onClick={() => toggle(item.key)}
         className={`${quiet} flex items-start gap-3 ${selected.includes(item.key) ? 'border-[#d6bb86] bg-[#d6bb86]/10' : ''}`}>
         <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-white/50">{selected.includes(item.key) && <Check size={14}/>}</span>
-        <span><span className="block leading-[1.7]">{item.title || item.text}</span><small className="mt-1 block text-[#d6bb86]">{item.answered ? '本人が語った' : 'まだ語っていない'}</small></span>
+        <span>{item.title || item.text}</span>
       </button>)}</div>
-      <label className="block text-[1rem]">自分で質問をつくる
-        <textarea value={custom} onChange={event => { setCustom(event.target.value); saveEditing({ custom: event.target.value }); }} maxLength={500} rows={3} placeholder="相手に聞いてみたいことを書く" className="mt-2 w-full rounded-xl border border-white/25 bg-white/[0.06] p-4 text-[1rem] leading-[1.7] outline-none placeholder:text-white/35"/>
+      {selectedQuestion ? <label className="block">聞きたい問い
+        <textarea className={inputClass} value={edits[selectedQuestion.key] ?? defaultPrompt} maxLength={500} rows={3}
+          onChange={event => {
+            const next = { ...edits, [selectedQuestion.key]: event.target.value };
+            setEdits(next); saveEditing({ edits: next });
+          }}/>
+      </label> : <label className="block">自分で質問をつくる
+        <textarea className={inputClass} value={custom} onChange={event => { setCustom(event.target.value); saveEditing({ custom: event.target.value }); }}
+          maxLength={500} rows={3} placeholder="相手に聞いてみたいことを書く"/>
+      </label>}
+      <label className="block">例えば、こんなこと
+        <textarea className={inputClass} value={hints} onChange={event => { setHints(event.target.value); saveEditing({ hints: event.target.value }); }}
+          maxLength={250} rows={2} placeholder="人柄や当時の思い出など"/>
       </label>
+      <p className="text-sm text-white/75">目安：3分程度（一言でも大歓迎です）</p>
       {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
-      <button type="button" disabled={count < 1 || count > 3} className={primary} onClick={() => { setStep('recipient'); saveEditing({ step: 'recipient' }); }}>送り先を入力する <ArrowRight className="inline" size={18}/></button>
-    </div>}
-    {step === 'recipient' && <div className="mt-10 space-y-6">
-      <p className="text-sm text-white/60">選んだ{count}問を送ります。</p>
-      {curriculumRequestOptions(theme?.code) && available.filter(item => selected.includes(item.key)).map(item =>
-        <label key={item.key} className="block">{item.title}
-          <textarea value={edits[item.key] ?? item.text} maxLength={500} rows={3}
-            className="mt-2 w-full rounded-xl border border-white/25 bg-white/[0.06] p-3"
-            onChange={event => {
-              const next = {...edits,[item.key]:event.target.value};
-              setEdits(next); saveEditing({edits:next});
-            }}/>
-        </label>)}
-      <label className="block">相手のお名前<input value={recipientName} onChange={event => { setRecipientName(event.target.value); saveEditing({ recipientName: event.target.value }); }} maxLength={80} placeholder="例：誠" className="mt-2 min-h-14 w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 text-[1.1rem] outline-none"/></label>
-      <label className="block">あなたとの関係<input value={relationship} onChange={event => { setRelationship(event.target.value); saveEditing({ relationship: event.target.value }); }} maxLength={80} placeholder="例：夫、姉、友人" className="mt-2 min-h-14 w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 text-[1.1rem] outline-none"/></label>
-      {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
-      <button type="button" disabled={busy || !recipientName.trim() || !relationship.trim()} className={primary} onClick={create}>{busy ? 'リンクを作っています…' : '依頼内容を確認してリンクを作る'}</button>
+      <button type="button" disabled={busy || !recipientReady || !count || edits[selectedQuestion?.key]?.trim() === ''}
+        className={primary} onClick={create}>{busy ? 'リンクを作っています…' : '依頼内容を確認してリンクを作る'}</button>
     </div>}
     {step === 'share' && created && <div className="mt-9 space-y-5">
       <h2 className="text-[1.15rem]">{recipientName}さんへのメッセージ</h2>

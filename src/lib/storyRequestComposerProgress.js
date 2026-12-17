@@ -11,12 +11,18 @@ export function readStoryRequestProgress(key, storage = globalThis.localStorage)
     if (!value || value.version !== 1) return null;
     return {
       status: ['editing', 'creating', 'created'].includes(value.status) ? value.status : 'editing',
-      step: value.step === 'recipient' ? 'recipient' : 'questions',
+      step: value.step === 'questions' && value.recipientPersonId !== undefined ? 'questions' : 'recipient',
       selected: Array.isArray(value.selected) ? value.selected.filter(item => typeof item === 'string').slice(0, 3) : [],
       ...(value.edits && typeof value.edits === 'object' ? {edits:value.edits} : {}),
       custom: typeof value.custom === 'string' ? value.custom.slice(0, 500) : '',
       recipientName: typeof value.recipientName === 'string' ? value.recipientName.slice(0, 80) : '',
       relationship: typeof value.relationship === 'string' ? value.relationship.slice(0, 80) : '',
+      ...(Object.hasOwn(value, 'recipientPersonId') && {
+        recipientPersonId: typeof value.recipientPersonId === 'string' ? value.recipientPersonId : '',
+        relationshipCategory: typeof value.relationshipCategory === 'string' ? value.relationshipCategory.slice(0, 80) : '',
+        relationshipDetail: typeof value.relationshipDetail === 'string' ? value.relationshipDetail.slice(0, 80) : '',
+        hints: typeof value.hints === 'string' ? value.hints.slice(0, 250) : '',
+      }),
       requestId: typeof value.requestId === 'string' ? value.requestId : null,
       createStartedAt: typeof value.createStartedAt === 'string' ? value.createStartedAt : null
     };
@@ -38,7 +44,10 @@ export function requestMatchesCreatingDraft(request, draft) {
   const started = Date.parse(draft.createStartedAt);
   const created = Date.parse(request.created_at);
   if (!Number.isFinite(started) || !Number.isFinite(created) || created < started - 10000) return false;
-  if (request.recipient_name !== draft.recipientName.trim() || request.relationship_label !== draft.relationship.trim()) return false;
+  if (draft.recipientPersonId) {
+    if (request.recipient_person_id !== draft.recipientPersonId) return false;
+  } else if (request.recipient_person_id || request.recipient_name !== draft.recipientName.trim()
+    || request.relationship_label !== draft.relationship.trim()) return false;
   const expected = [...draft.selected, ...(draft.custom.trim() ? [`custom:${draft.custom.trim()}`] : [])];
   const actual = (request.selected_questions || []).map(question => question.sourceQuestionId
     ? `source:${question.sourceQuestionId}`
