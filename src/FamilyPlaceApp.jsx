@@ -26,7 +26,7 @@ import { guestTrialRingReturnUrl } from './lib/guestTrialApi.js';
 import { readFamilyPlaceHome, rememberFamilyPlaceHome, selectFamilyPlaceHome } from './lib/familyPlaceHome.js';
 import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
 import FamilyHome, { FamilyHomeNav, familyHomeDisplayGroups } from './FamilyHome.jsx';
-import { FamilyAvatarProvider } from './FamilyAvatar.jsx';
+import FamilyAvatar, { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
 import { TimelineAttachmentPicker, defaultAttachmentSharing, hasIncompleteAttachmentSharing } from './FamilyTimelinePhotos.jsx';
 import { familyStorageFullMessage, familyStorageQuota, formatFamilyStorage } from './lib/familyStorage.js';
@@ -1935,6 +1935,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         await onRecorded('', 0, '', blob);
       }}>音声保存を再試行する</button>}</div>}
   </div>;
+  const selfPerson = people.find(item => item.id === selfId);
+  const accountName = !publicDemo && accountIdentity?.userId === user.id
+    ? (selfPerson?.display_name === '名前未登録' ? null : selfPerson?.display_name) || accountIdentity.name
+    : null;
   const relationAnchorId = newPersonAnchorId || selfId;
   const relationAnchor = people.find(item => item.id === relationAnchorId);
   const addingSibling = addingFamily && newPersonRelation === 'sibling';
@@ -1966,13 +1970,22 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {error && <p className="fp-error" role="alert">{error}</p>}
     {screen === 'settings' && <section className="fp-section fp-form">
       <h1>設定</h1>
+      {!publicDemo && <section className="fp-card fp-form fp-settings-account" aria-labelledby="fp-settings-account">
+        <h2 id="fp-settings-account">ログイン中のアカウント</h2>
+        <div className="fp-settings-account-identity">
+          <FamilyAvatar person={selfPerson}/>
+          <div><strong>{accountName || '名前未登録'}</strong>
+            <span>{user.email || 'メールアドレス未登録'}</span></div>
+        </div>
+        <button className="fp-outline" type="button" onClick={openAccountSwitch}>別のアカウントで開く</button>
+      </section>}
       {!publicDemo && <details className="fp-card fp-form"><summary>家系図の管理</summary>
         <label>対象の人物<select value={managementPerson} onChange={e=>setManagementPerson(e.target.value)}>
           <option value="">人物を選ぶ</option>{people.map(p=><option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
         {people.some(p=>p.id===managementPerson) && <FamilyPersonDisposition key={managementPerson} client={dataClient} person={people.find(p=>p.id===managementPerson)}/>}
       </details>}
       {!publicDemo && <FamilyChangeInbox client={dataClient}/>}
-      {(!publicDemo || homePreview) && <div id="fp-sharing-groups"><FamilySharingGroups key={familyId} client={dataClient} familyId={familyId} userId={user.id} people={people}/></div>}
+      {(!publicDemo || homePreview) && <div id="fp-sharing-groups"><FamilySharingGroups key={familyId} client={dataClient} familyId={familyId} userId={user.id} accountName={accountName} people={people}/></div>}
       {!publicDemo && <section className="fp-card fp-timeline-usage" aria-labelledby="fp-timeline-usage-title">
         <h2 id="fp-timeline-usage-title">家族の保存容量</h2>
         <p className="fp-note">この容量は、同じ家系図に参加している家族で共有しています。</p>
@@ -1998,7 +2011,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           {households.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
         </select>
       </label>}
-      {!publicDemo && <button className="fp-secondary" type="button" onClick={openAccountSwitch}>別のアカウントで開く</button>}
     </section>}
     {screen === 'family-invitation' && <FamilyInvitation client={dataClient} familyId={familyId}
       preview={Boolean(groupPreview)} groupOnly={!canManageFamily} branchInvites={contextualRecords}
@@ -2031,9 +2043,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
       initialOpenGroup={recentlyRegisteredSelf?.familyId === familyId ? recentlyRegisteredSelf.groupId : null}
       navigation={<FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/>}
-      accountName={!publicDemo && accountIdentity?.userId === user.id
-        ? accountIdentity.name || people.find(item => item.id === selfId)?.display_name
-        : null}
+      accountName={accountName}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
       growth={isPublicDemoHome ? { ...demo.homeGrowth(people), onActivity:openHomeActivityEntry }
         : !publicDemo && !renderRecords && familyId ? {
@@ -2359,7 +2369,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       livePurchase={import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true'
         || import.meta.env.VITE_FAMILY_PURCHASE_TEST_MODE === 'true'} checkoutProjectId={checkoutProjectId}
       initialProjectId={consultationProjectId}
-      onSubjectNameConfirmed={(id, patch) => setPeople(previous => previous.map(item => item.id === id ? {...item,...patch} : item))}
+      purchaserName={accountName}
       onOpenProduction={openProduction}
       onBack={leaveBookIntroduction}
       onTryFree={accountBookStarted === false ? openFreeTrial : null}/></React.Suspense>}
