@@ -14,7 +14,7 @@ import BookContents, {bookContentsReturnLabels} from './home/BookContents.jsx';
 import ApprovedHome from './home/ApprovedHome.jsx';
 import HomeInstall, {installWasShown} from './home/HomeInstall.jsx';
 import {FirstStoryGuide} from './home/BookIntroPage.jsx';
-import {familyJourney} from './home/familyHomeModel.js';
+import {familyBookReviewMode, familyJourney} from './home/familyHomeModel.js';
 import {familyApprovedHomeData} from './home/familyApprovedHomeData.js';
 import {configureSkyClient,subscribeDailySky,refreshDailySky} from './home/liveSkies.js';
 import {firstStoryGuideState, finishFirstStoryGuide, firstStoryDestination} from './home/firstStoryGuide.js';
@@ -174,8 +174,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const journey=workspace? familyJourney(workspace):null;
   const approvedHomeData=workspace?familyApprovedHomeData(workspace,journey):null;
   const producer=canProduce(workspace);
-  const reviewMode=Boolean(producer && workspace?.access?.paid && renderBook
-    && journey?.stage!=='inactive' && (workspace.confirmation?.started_at || journey?.mainComplete));
+  const reviewMode=Boolean(producer && renderBook && familyBookReviewMode(workspace, journey));
   const confirmationProjectId=reviewMode && journey?.mainComplete && workspace.confirmation?.can_start
     && !workspace.confirmation?.started_at ? workspace.project_id : null;
   useEffect(()=>{
@@ -425,7 +424,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
           if(destination==='question' && openPendingChapterEnd(fresh))return;
           setScene('journeyEnd');return;
         }
-        if(fresh.confirmation?.started_at && renderBook){setScene('book');return;}
+        if(renderBook && familyBookReviewMode(fresh,nextJourney)){setScene('book');return;}
         if(destination==='question'){
           if(nextJourney.next){
             setTogether(false);setQuestion(nextJourney.next.id);setScene('record');
@@ -519,6 +518,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     </section>}
     {home && <ApprovedHome {...approvedHomeData}
       productionConfirmation={reviewMode}
+      canReviewWhileContinuing={Boolean(producer && renderBook && workspace.confirmation?.started_at && !reviewMode)}
       onReviewContents={()=>{setContentsTab('stories');setScene('questions');}}
       onAddFromQuestions={openQuestions}
       onOpenJourneyEnd={reviewMode && journey.mainComplete ? goQuestion : undefined}

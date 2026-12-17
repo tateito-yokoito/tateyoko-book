@@ -36,3 +36,9 @@ export function familyJourney(workspace) {
       action: stage === 'purchase' ? '続きを残す' : stage === 'startingConsent' ? 'はじまりの章へ' : stage === 'mainConsent' ? '本編へ進む' : '次の問いへ'},
   }};
 }
+
+export function familyBookReviewMode(workspace, journey) {
+  if (!workspace.access?.paid || journey.stage === 'inactive') return false;
+  const hasPendingBasic = journey.stage === 'main' && journey.basic.some(question => !question.answered && !question.skipped);
+  return journey.mainComplete || Boolean(workspace.confirmation?.started_at && !hasPendingBasic);
+}

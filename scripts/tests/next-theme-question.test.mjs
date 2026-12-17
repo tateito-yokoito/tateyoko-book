@@ -96,6 +96,21 @@ test('all saved or skipped main questions make the BOOK ready for finishing', as
   assert.equal(familyJourney({...workspace,questions:[]}).mainComplete,false);
 });
 
+test('starting confirmation does not hide unfinished basic questions', async () => {
+  const {familyBookReviewMode,familyJourney}=await import('../../src/home/familyHomeModel.js');
+  const workspace={
+    access:{paid:true,can_create:true,main_started_at:'2026-12-14'},
+    confirmation:{started_at:'2026-12-14'},
+    questions:[
+      {id:'saved',sequence_order:5,theme_code:'ty_theme_childhood',available:true,answered:true},
+      {id:'pending',sequence_order:6,theme_code:'ty_theme_school',available:false},
+    ],
+  };
+  assert.equal(familyBookReviewMode(workspace,familyJourney(workspace)),false);
+  const finished={...workspace,questions:workspace.questions.map(q=>q.id==='pending'?{...q,skipped:true}:q)};
+  assert.equal(familyBookReviewMode(finished,familyJourney(finished)),true);
+});
+
 test('an archived question cannot stop the active BOOK stories from loading', async () => {
   const {createFamilyStoryAccess}=await import('../../src/lib/familyStories.js');
   const active={id:'saved',book_project_id:'book',user_question_id:'active'};
