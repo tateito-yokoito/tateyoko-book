@@ -110,3 +110,15 @@ button.fp-home-brand:focus-visible { outline: 2px solid #466749; outline-offset:
 .fp-home-avatar,.fp-home-avatar .family-avatar { width: 35px; height: 35px; min-width: 35px; min-height: 35px; }
 .fp-home-search { display: grid; gap: 4px; font-size: 13px; margin-bottom: 8px; }
 .fp-home-search input { min-height: 44px; border: 1px solid #cdd5c0; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 16px; background: #fffefa; color: inherit; }
+
+.fp-home-loading {
+  display: grid;
+  gap: 12px;
+  padding: 0 6px;
+}
+.fp-home-loading > div {
+  height: 92px;
+  border-radius: 15px;
+  background: #efefe7;
+}
+.fp-home-loading > div:nth-of-type(2) { height: 114px; }

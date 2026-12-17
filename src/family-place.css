@@ -182,3 +182,11 @@
 .fp-sharing-actions button { min-height:44px; padding:.4rem .65rem; border:1px solid #c7d1bc; border-radius:9px; color:#365424; }
 .fp-sharing-actions .fp-sharing-danger { border-color:#ded2ca; color:#823b2e; }
 .fp-sharing-actions button:disabled { opacity:.5; }
+
+.fp-portrait-collaboration h2,.fp-portrait-collaboration h3,.fp-portrait-collaboration p { margin:0; }
+.fp-portrait-collaboration .fp-primary,.fp-portrait-collaboration .fp-outline { margin:0; }
+.fp-portrait-proposal { display:grid; gap:.65rem; border-top:1px solid #e7e5d8; padding-top:.75rem; }
+.fp-portrait-proposal-photo { width:76px; height:76px; object-fit:cover; border-radius:50%; }
+.fp-portrait-proposal small,.fp-portrait-history time { display:block; color:#52634e; }
+.fp-portrait-proposal-actions { display:grid; grid-template-columns:1.4fr 1fr; gap:.55rem; }
+.fp-portrait-history { display:grid; gap:.55rem; list-style:none; padding:.6rem 0 0; margin:0; }

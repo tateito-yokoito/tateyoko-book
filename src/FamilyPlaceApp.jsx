@@ -67,6 +67,7 @@ import {
 } from './lib/familyTimelinePhotos.js';
 import { loadPreviewRecords } from './lib/familyRecordsPreviewStore.js';
 import { createFamilyRecordShelfStore } from './lib/familyRecordShelfData.js';
+import { familyMediaCache } from './lib/familyMediaCache.js';
 import { publicFamilyDemo, publicDemoUser } from './lib/familyPlacePublicDemo.js';
 import { publicFamilyDemoHomeGroups } from './lib/familyTreeDemoData.js';
 
@@ -174,6 +175,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [siblingParentIds, setSiblingParentIds] = useState([]);
   const [existingPersonId, setExistingPersonId] = useState('');
   const [homeGroups, setHomeGroups] = useState(() => isPublicDemoHome ? publicFamilyDemoHomeGroups : []);
+  const [homeGroupsScope, setHomeGroupsScope] = useState(null);
   const [offerGroupSetup, setOfferGroupSetup] = useState(false);
   const [homeBooks, setHomeBooks] = useState(null);
   const [homeActivityIntent, setHomeActivityIntent] = useState(null);
@@ -289,6 +291,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   })());
   const person = people.find(item => item.id === selectedId) || null;
   const personAccountScope = JSON.stringify([user?.id, familyId]);
+  const mediaCache = useMemo(() => user?.id && familyId
+    ? familyMediaCache(dataClient,user.id,familyId) : null, [dataClient,user?.id,familyId]);
+  useEffect(() => () => mediaCache?.clear(), [mediaCache]);
   const currentHomeAccountScope = useRef(personAccountScope);
   currentHomeAccountScope.current = personAccountScope;
   const personScope = selectedId ? JSON.stringify([personAccountScope, selectedId]) : null;
@@ -298,18 +303,24 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const linkedFactIds = useMemo(() => (factData?.personId === selectedId ? factData.items : [])
     .filter(fact => fact.person_id && fact.person_id !== selectedId).map(fact => fact.id),[factData,selectedId]);
   const timelinePhotoScope = user && selectedId ? JSON.stringify([user.id,familyId,selectedId]) : null;
-  const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos : [];
-  const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos) : [];
+  const timelinePhotosKey = JSON.stringify(['timeline-photos',selectedId,linkedFactIds]);
+  const currentTimelinePhotos = timelinePhotos?.scope === timelinePhotoScope ? timelinePhotos.photos
+    : mediaCache?.get(timelinePhotosKey) || [];
+  const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos, {people, relations}) : [];
   const [homeRecordDraft, setHomeRecordDraft] = useState(null);
   const [recordTimeline, setRecordTimeline] = useState(null);
   const [recordTimelineVersion, setRecordTimelineVersion] = useState(0);
-  const refreshRecordTimeline = () => setRecordTimelineVersion(version => version + 1);
+  const refreshRecordTimeline = () => {
+    mediaCache?.clear();
+    setRecordTimelineVersion(version => version + 1);
+  };
   const reloadRecordEvents = () => {
     refreshRecordTimeline();
     void loadPerson(selectedId);
   };
+  const viewingPersonMedia = screen === 'person' && ['timeline','memories'].includes(activeTab);
   useEffect(() => {
-    if (!['timeline','memories'].includes(activeTab) || screen !== 'person' || !selectedId || !timelineSource) return;
+    if (!viewingPersonMedia || !selectedId || !timelineSource) return;
     let active = true;
     const load = timelineSource.loadTimeline?.() || timelineSource.load().then(rows => rows.filter(record =>
       record.timelinePersonId === selectedId && record.personIds.includes(selectedId) && record.title && record.year));
@@ -319,11 +330,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       if (active) setRecordTimeline({ source:timelineSource, error:true });
     });
     return () => { active = false; };
-  }, [activeTab, screen, selectedId, timelineSource, recordTimelineVersion]);
-  const currentRecordTimeline = recordTimeline?.source === timelineSource ? recordTimeline : null;
+  }, [viewingPersonMedia, selectedId, timelineSource, recordTimelineVersion]);
+  const currentRecordTimeline = recordTimeline?.source === timelineSource ? recordTimeline
+    : {records:timelineSource?.peekTimeline?.()};
   const recordPickerEvents = (activeTab === 'memories' && currentRecordTimeline?.records?.length
     ? addTimelineRecordMedia(timelineEvents.map(event => ({ ...event, photos:[] })), currentRecordTimeline.records)
-    : timelineEvents).map(event => ({...event,
+    : timelineEvents).filter(event => !event.sourcePersonId).map(event => ({...event,
       factId:facts.some(fact => fact.id === event.id) ? event.id : event.mergedFactIds?.[0] || null,
     }));
   const draftTimelineEvent = factDraft?.id && (timelineEvents.find(item =>
@@ -372,12 +384,15 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (!timelinePhotoScope || screen !== 'person') return;
     let active = true;
     familyTimelinePhotos(dataClient, selectedId, accountRecords, linkedFactIds).then(photos => {
-      if (active) setTimelinePhotos({ scope: timelinePhotoScope, photos });
+      if (active) {
+        mediaCache?.set(timelinePhotosKey, photos);
+        setTimelinePhotos({ scope: timelinePhotoScope, photos });
+      }
     }).catch(() => {
       if (active) setTimelinePhotos({ scope: timelinePhotoScope, photos: [], error: true });
     });
     return () => { active = false; };
-  }, [dataClient, selectedId, screen, timelinePhotoScope, accountRecords, linkedFactIds]);
+  }, [dataClient, selectedId, screen, timelinePhotoScope, accountRecords, linkedFactIds, mediaCache, timelinePhotosKey]);
   useEffect(() => {
     if (screen !== 'settings' || !familyId || publicDemo) return;
     let active = true;
@@ -494,16 +509,17 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (!familyId || screen !== 'home') return;
     let active = true;
     if (publicDemo && !homePreview) return;
+    const bookScope = JSON.stringify([user?.id,familyId]);
     const joinedWithoutGroup = (groupPreview === 'solo' && sessionStorage.getItem('family-group-preview-solo-dismissed') !== '1') || new URLSearchParams(location.search).get('group_setup') === '1';
     void dataClient.rpc('list_family_home_groups', { input_family: familyId }).then(({data,error}) => {
       if (!active) return;
-      if (error) setHomeGroups([]);
+      if (error) setHomeGroups(previous => homeGroupsScope === bookScope ? previous : []);
       else {
         setHomeGroups(data || []);
         setOfferGroupSetup(joinedWithoutGroup && selfId && !data?.length);
       }
-    });
-    const bookScope = JSON.stringify([user?.id,familyId]);
+      setHomeGroupsScope(bookScope);
+    }).catch(() => { if (active) setHomeGroupsScope(bookScope); });
     if (!publicDemo) void (async () => {
       const ids = new Set(people.map(item => item.id));
       const [direct, supported] = await Promise.all([
@@ -511,21 +527,23 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           .eq('project_type','koebook').eq('family_id',familyId).eq('status','active').order('created_at',{ascending:false}),
         dataClient.rpc('list_supported_story_projects'),
       ]);
+      if (direct.error || supported.error) throw direct.error || supported.error;
       const candidates = new Map((direct.data || []).filter(book => ids.has(book.subject_person_id) && isActivePurchasedBook(book))
         .map(book => [book.id,book]));
       const extra = await Promise.all((supported.data || []).filter(role => ids.has(role.subject_person_id) &&
         !candidates.has(role.book_project_id)).map(role => loadSupportedBookProductionProject(dataClient,role)));
       for (const book of extra) if (isActivePurchasedBook(book)) candidates.set(book.id,book);
       const producing = await Promise.all([...candidates.values()].map(async book => {
-        const [phase, journey] = await Promise.all([
-          getBookProductionPhase(dataClient,book.id).catch(() => null),dataClient.rpc('family_journey',{p:book.id}),
+        const [phase, journey, {data:latest}] = await Promise.all([
+          getBookProductionPhase(dataClient,book.id).catch(() => null),
+          dataClient.rpc('family_journey',{p:book.id}),
+          dataClient.from('answers').select('created_at,user_questions!inner(answered_at)')
+            .eq('book_project_id',book.id).not('user_questions.answered_at','is',null)
+            .order('created_at',{ascending:false}).limit(1).maybeSingle(),
         ]);
         const allowed = journey.data?.project_id === book.id && (journey.data.can_produce || journey.data.role === 'subject');
         const own = book.owner_user_id === user.id && book.subject_person_id === selfId;
         if (phase !== 'producing' || (!allowed && !own)) return null;
-        const {data:latest} = await dataClient.from('answers').select('created_at,user_questions!inner(answered_at)')
-          .eq('book_project_id',book.id).not('user_questions.answered_at','is',null)
-          .order('created_at',{ascending:false}).limit(1).maybeSingle();
         return {
           id:book.id, personId:book.subject_person_id, name:people.find(item => item.id === book.subject_person_id)?.display_name,
           createdAt:book.created_at || '',
@@ -534,7 +552,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }));
       if (active) setHomeBooks({scope:bookScope,books:producing.filter(Boolean).sort((a,b) =>
         b.producedAt - a.producedAt || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : a.id.localeCompare(b.id)))});
-    })().catch(() => { if (active) setHomeBooks({scope:bookScope,books:[]}); });
+    })().catch(() => { if (active) setHomeBooks(previous => previous?.scope === bookScope ? previous : {scope:bookScope,books:[]}); });
     return () => { active = false; };
   }, [dataClient, familyId, groupPreview, homePreview, people, publicDemo, screen, selfId, user?.id]);
 
@@ -1935,6 +1953,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         await onRecorded('', 0, '', blob);
       }}>音声保存を再試行する</button>}</div>}
   </div>;
+  const personContentAvailable = activeTab === 'memories'
+    || (loadedPersonScope === personScope && failedPersonScope !== personScope);
   const selfPerson = people.find(item => item.id === selfId);
   const accountName = !publicDemo && accountIdentity?.userId === user.id
     ? (selfPerson?.display_name === '名前未登録' ? null : selfPerson?.display_name) || accountIdentity.name
@@ -2044,6 +2064,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       initialOpenGroup={recentlyRegisteredSelf?.familyId === familyId ? recentlyRegisteredSelf.groupId : null}
       navigation={<FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/>}
       accountName={accountName}
+      loading={!publicDemo && !renderRecords && (homeGroupsScope !== personAccountScope
+        || homeBooks?.scope !== personAccountScope || homeGrowth.status === 'loading')}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
       growth={isPublicDemoHome ? { ...demo.homeGrowth(people), onActivity:openHomeActivityEntry }
         : !publicDemo && !renderRecords && familyId ? {
@@ -2198,11 +2220,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
 
       </>}
     </main>}
-    {screen === 'person' && person && (loadedPersonScope !== personScope || failedPersonScope === personScope) &&
+    {screen === 'person' && person && !personContentAvailable &&
       <BookLoading message={failedPersonScope === personScope ? '人物ページを読み込めませんでした。' : '人物ページを読み込んでいます…'}
         onRetry={failedPersonScope === personScope ? () => retryPersonLoad(attempt => attempt + 1) : undefined}
         onBack={personEntry === 'tree' ? returnToTree : goHome}/>}
-    {screen === 'person' && person && loadedPersonScope === personScope && failedPersonScope !== personScope && <FamilyPersonPage key={person.id} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={stories} bookStories={bookStories}
+    {screen === 'person' && person && personContentAvailable && <FamilyPersonPage key={person.id} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={loadedPersonScope === personScope ? stories : []} bookStories={bookStories}
       initialTimelineEventId={homeActivityIntent?.personId === person.id ? homeActivityIntent.eventId : null}
       initialStoryId={homeActivityIntent?.personId === person.id ? homeActivityIntent.storyId : null}
       ringStories={[
@@ -2272,7 +2294,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onReprintBook={publicDemo ? null : book => { setReprintBook(book); setScreen('book-reprint'); }}
       accountBookStarted={accountBookStarted}
       trialSavedNotice={trialSavedNotice}
-      facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
+      mediaCache={mediaCache} facts={timelineEvents} questions={personTrialQuestions} activeTab={activeTab}
       timelineRecords={activeTab === 'timeline' ? currentRecordTimeline?.records
         : activeTab === 'memories' ? currentRecordTimeline?.records?.filter(record => record.factId) : undefined}
       timelineRecordsError={activeTab === 'timeline' && currentRecordTimeline?.error}
@@ -2297,6 +2319,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
       timelinePeople={people}
+      onOpenBirthRecord={id => {
+        if (canDiscardFactAttachments()) openHomeActivityEntry({ kind:'event', person_id:id, target:'birth-year' });
+      }}
       onAddFact={canManageFamily || contextualRecords ? () => openFact() : null}
       canEditFact={id=>facts.some(fact=>fact.id===id && (fact.collaborative ? fact.created_by===user.id : canManageFamily))}
       onEditFact={id => openFact(facts.find(f=>f.id===id), true)}

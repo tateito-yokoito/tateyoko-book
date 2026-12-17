@@ -1,3 +1,4 @@
+import { familyVideoPoster } from './familyVideoPoster.js';
 import { useEffect, useRef, useState } from 'react';
 
 function canRetry(error) {
@@ -6,7 +7,7 @@ function canRetry(error) {
     || status === 408 || status === 429 || (status >= 500 && status < 600);
 }
 
-export function useFamilyMedia({ id, revision, file, source, load, openStream, enabled, loaderScope }) {
+export function useFamilyMedia({ id, revision, file, source, load, openStream, enabled, loaderScope, cache, cacheKey }) {
   const [media, setMedia] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [preferFile, setPreferFile] = useState(false);
@@ -14,7 +15,7 @@ export function useFamilyMedia({ id, revision, file, source, load, openStream, e
   actions.current = { load, openStream };
   useEffect(() => {
     if (!enabled || source) return;
-    const identity = { id, revision, file, loaderScope };
+    const identity = { id, revision, file, loaderScope, cacheKey };
     let active = true;
     let release;
     let timer;
@@ -36,7 +37,15 @@ export function useFamilyMedia({ id, revision, file, source, load, openStream, e
         if (stream) {
           release = stream.release;
           show(stream.url, true);
-        } else if (actions.current.load) await Promise.resolve(actions.current.load()).then(showFile);
+        } else if (actions.current.load) {
+          const fetchFile = actions.current.load;
+          if (cache && cacheKey && !attempt) {
+            const cached = cache.get(cacheKey);
+            if (cached) return showFile(cached);
+            return await cache.load(cacheKey, fetchFile).then(showFile);
+          }
+          await Promise.resolve(fetchFile()).then(showFile);
+        }
       } catch (error) {
         if (!active) return;
         if (!retried && canRetry(error)) {
@@ -51,14 +60,14 @@ export function useFamilyMedia({ id, revision, file, source, load, openStream, e
       clearTimeout(timer);
       release?.();
     };
-  }, [id, revision, file, enabled, source, attempt, preferFile, loaderScope]);
+  }, [id, revision, file, enabled, source, attempt, preferFile, loaderScope, cache, cacheKey]);
   const current = media && media.id === id && media.revision === revision && media.file === file
-    && media.loaderScope === loaderScope ? media : null;
+    && media.loaderScope === loaderScope && media.cacheKey === cacheKey ? media : null;
   function handlePlaybackError() {
     if (current?.streaming) {
       setMedia(null);
       setPreferFile(true);
-    } else if (!current?.error) setMedia({ id, revision, file, loaderScope, error:true });
+    } else if (!current?.error) setMedia({ id, revision, file, loaderScope, cacheKey, error:true });
   }
   return {
     url: source || current?.url || '',
@@ -83,4 +92,16 @@ export function useVisibleFamilyMedia(target, eager = false) {
     return () => observer.disconnect();
   }, [eager, target, visible]);
   return eager || visible;
+}
+
+export function useFamilyVideoPoster({ enabled, file, source, openStream, cache, cacheKey }) {
+  const request = useRef(null);
+  request.current = openStream;
+  return useFamilyMedia({
+    enabled, id:cacheKey, revision:file || source, loaderScope:cache,
+    cache:!file && !source ? cache : undefined, cacheKey,
+    load:openStream || file || source
+      ? () => familyVideoPoster(request.current, file, source)
+      : null,
+  });
 }
