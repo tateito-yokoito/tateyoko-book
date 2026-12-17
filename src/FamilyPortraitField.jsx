@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function FamilyPortraitField({url, busy, canAdjust, onAdjust, onError, onChoose, onChooseRecord}) {
+export default function FamilyPortraitField({url, busy, canAdjust, onAdjust, onError, onChoose, onChooseRecord, chooseLabel = '写真を選ぶ'}) {
   return (<div className="fp-profile-photo"><span>人物写真（任意）</span>
           <div className="fp-profile-photo-controls">
             <span className="fp-profile-photo-picker">
@@ -13,7 +13,7 @@ export default function FamilyPortraitField({url, busy, canAdjust, onAdjust, onE
                 onClick={onAdjust}>位置などを調整</button>
               {onChooseRecord && <button type="button" className="fp-portrait-action"
                 disabled={busy} onClick={onChooseRecord}>記録から選ぶ</button>}
-              <label className="fp-portrait-action fp-portrait-choose">写真を選ぶ
+              <label className="fp-portrait-action fp-portrait-choose">{chooseLabel}
                 <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
                   onChange={event => {
                     const file = event.target.files?.[0] || null;
