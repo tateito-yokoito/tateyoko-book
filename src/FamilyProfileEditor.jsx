@@ -1,6 +1,7 @@
 import FamilyRecordPicker from './FamilyRecordPicker.jsx';
 import { RecordScopeIcon, recordScopeLabels } from './FamilyRecordSharing.jsx';
 import FamilyPortraitField from './FamilyPortraitField.jsx';
+import FamilyPortraitCollaboration from './FamilyPortraitCollaboration.jsx';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import PersonNameFields from './PersonNameFields.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
@@ -147,13 +148,16 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
       <strong>入力内容をどうしますか？</strong><button disabled={busy} onClick={()=>commit(true)}>保存して戻る</button>
       <button disabled={busy} onClick={()=>leave(true)}>下書きのまま戻る</button><button disabled={busy} onClick={()=>leave(false)}>下書きを破棄して戻る</button>
       <button disabled={busy} onClick={()=>setLeaving(false)}>編集を続ける</button></div>}
+    {state && <FamilyPortraitCollaboration client={client} person={person} userId={userId}
+      existingEditor={state.manage} disabled={busy || leaving || Boolean(Object.keys(patch).length)}
+      onSaved={async () => { install(await rpc('family_profile_editor',{})); await onSaved(); }}/>}
     {state?.person.profile_hidden && <>
       <p>このプロフィールの基本情報は非公開です。</p>
       <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>
     </>}
     {state&&!state.person.profile_hidden&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
       {state.manage&&<><FamilyPortraitField url={patch.portrait?.crop || person.portrait_url} busy={busy}
-        canAdjust={Boolean(patch.portrait || person.portrait_storage_path)}
+        canAdjust={Boolean(patch.portrait || person.portrait_storage_path)} chooseLabel="写真を変更"
         onChoose={file=>setCandidate({file,copyId:recordStore ? crypto.randomUUID() : null})}
         onChooseRecord={recordStore ? ()=>setRecordPicker(true) : null} onError={setError}
         onAdjust={async()=>{try{
