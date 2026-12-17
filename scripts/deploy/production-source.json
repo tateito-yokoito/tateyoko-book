@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-17",
-  "vercelDeploymentId": "dpl_W2PGTFiKQZ9hMKPdp7d3aXJR4xgh",
-  "previousVercelDeploymentId": "dpl_3BXADjjQpnsAny4mTWbz3dgspzeN",
-  "sourceBranch": "codex/family-self-registration-production-20261217",
-  "sourceCommit": "3f4a40003f32eecccabd74b5d0f88585d22df910",
-  "mainJsAsset": "assets/app-t3MZFKtz.js",
-  "mainJsSha256": "8dc32dbdb41f6309506c0d6a46831b446bca825812736aeaa9700b1c8989743c",
-  "entryJsAsset": "assets/app-t3MZFKtz.js",
-  "entryJsSha256": "8dc32dbdb41f6309506c0d6a46831b446bca825812736aeaa9700b1c8989743c",
-  "familyJsAsset": "assets/FamilyPlaceApp-9h3-vN9f.js",
-  "familyJsSha256": "7af44b3682666e8895eba9791e2d02221545d770848e7447595e673b0098906f",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-Vh78pkID.js",
-  "bookProductionJsSha256": "6a28427be141426269eab052260dd110e404152a1c6ce7b2d0f4054009007e24",
+  "vercelDeploymentId": "dpl_8wP8CrTn61q5ztLsaznWepWveok6",
+  "previousVercelDeploymentId": "dpl_W2PGTFiKQZ9hMKPdp7d3aXJR4xgh",
+  "sourceBranch": "codex/family-checkout-identity-production-20261217",
+  "sourceCommit": "06cb575a470a1dd12779610c3e40a942cbdbd2fe",
+  "mainJsAsset": "assets/app-BXmmmleS.js",
+  "mainJsSha256": "3d0492fec87423ea4cee28010442b15ce99112a47537bb279aa3a383bf510ee8",
+  "entryJsAsset": "assets/app-BXmmmleS.js",
+  "entryJsSha256": "3d0492fec87423ea4cee28010442b15ce99112a47537bb279aa3a383bf510ee8",
+  "familyJsAsset": "assets/FamilyPlaceApp-D1T9tCBZ.js",
+  "familyJsSha256": "cf5d0e59d234cd2f33c0fa6e2ade0789e308bd5c72267dfa72a71ba9cdeef270",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-DT_upjS4.js",
+  "bookProductionJsSha256": "551f7ef1ffd71a4bf6b59313b1e92cd3afbb92c6f771e4b3472a251915d8e217",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "fb825af301d9992bc2cfcd2b356531ee7842f7eb480ae1aa0ec3cec0df5f5931",
+  "htmlSha256": "1eccdf26d6e9679b0a42ae06c44b7c89dd4471ab04235ab4a9860196a22b911b",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-DlsFOBKR.js",
-  "adminJsSha256": "66fe67f756fbabd650f892e39d274fd7f5d93767cc9978411ecc8136e94c1b42",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-nc5UFFza.js",
-  "guestCheckoutJsSha256": "facb16cac50ecac12efa70af58bfe87db3a5dda460390524aa808e1918e0828c",
+  "adminJsAsset": "assets/AdminReview-zzpiw-JX.js",
+  "adminJsSha256": "3ebb39cbcfa0be1b26201b5c72326031c008fde221f7a535c8fac1b212e31fa6",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-qEkMz8su.js",
+  "guestCheckoutJsSha256": "5ff97fc5a7fbe5002e1e45babac5eb2d07dcd668745989a7fc642753858cf93e",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -318,8 +318,8 @@
     ],
     "databaseEdgeOrStripeChanges": false
   },
-  "familyCssAsset": "assets/FamilyPlaceApp-CnYBETub.css",
-  "familyCssSha256": "1a6c060c797b4f5eb44de4982628e2183a610a313b29b5c55b46d742f55a59f8",
+  "familyCssAsset": "assets/FamilyPlaceApp-QdjiGA2X.css",
+  "familyCssSha256": "e6d03cc4c425e8d18f60b065e9651f4e8200db2d08ded1182430ff39b3ec0b94",
   "tsumugiDemoOneClickRefresh": {
     "testDeploymentId": "dpl_3ccDYEFGZxgpM2HeJixbDvTv4Ehc",
     "candidate": "https://tateyoko-book-pmq98bcjm-tateito-yokoito.vercel.app",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-CPfmTC51.js",
-  "familyTreeJsSha256": "ed48cd95efa7cbc9014c467691edd8e30409a7d6826286542b8644eda059212f",
+  "familyTreeJsAsset": "assets/FamilyTree-Db09sEBp.js",
+  "familyTreeJsSha256": "6b6c7fb73416341c83ba94ccb43fe35e9a0f944c627d43ff61d8392ad7208aad",
   "familyTreeCssAsset": "assets/FamilyTree-DZ02iUy4.css",
   "familyTreeCssSha256": "b3d6aeb850e8522f3636b87ba27ec3fd03be0c7c0bb9afa6872c32ff0d7b2f13",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-C1lVggvD.js",
-  "householdPickerJsSha256": "36bfab59d327bb68b671b9bc5b3974b970e60cf6e348317ef214628e1c207452",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-BmQEJvAQ.js",
+  "householdPickerJsSha256": "5bd61356bd1dc9541d6073c3eb76abc9dd7694a59b0252ec968df53c2352317f",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -1124,6 +1124,20 @@
       "TEST: first family group and registration update, legacy account bypass, protected registration aggregate",
       "TEST: authenticated app and public demo shared home regressions",
       "production: staged and public deployed artifacts, anonymous entry, demo and Web BOOK, database permissions"
+    ]
+  },
+  "familyCheckoutIdentityRelease": {
+    "testDeploymentId": "dpl_9HthSZJPNDu9FMQxJUvcrLfsKziE",
+    "candidate": "https://tateyoko-book-ecg18zagw-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/151",
+    "migrations": [
+      "20261217065518"
+    ],
+    "verified": [
+      "TEST: zero-yen family checkout, purchaser and subject, and duplicate rejection preserve all names; old rename API denied",
+      "TEST: signed-in home and settings, public demo parity, incomplete BOOK basic questions remain accessible",
+      "production: public deployed checkout UI replay with TEST responses at phone and desktop widths; no customer writes",
+      "production: actual paid BOOK purchase guards and identities verified in a read-only transaction; old rename API grants removed"
     ]
   }
 }
