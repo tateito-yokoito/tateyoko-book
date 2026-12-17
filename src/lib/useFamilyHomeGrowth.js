@@ -29,7 +29,8 @@ export function useFamilyHomeGrowth(client, familyId, accountId, enabled) {
         setSnapshot(previous => isTemporaryFailure(status) && previous?.scope === scope
           && previous.value.status === 'ready' ? previous : { scope, value: unavailable });
       } catch {
-        if (active && latest === request) setSnapshot({ scope, value: unavailable });
+        if (active && latest === request) setSnapshot(previous =>
+          previous?.scope === scope && previous.value.status === 'ready' ? previous : { scope, value: unavailable });
       }
     }
 

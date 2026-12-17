@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { openFamilyVideo } from './lib/familyVideoPlayback.js';
-import { useFamilyMedia, useVisibleFamilyMedia } from './lib/useFamilyMedia.js';
+import { useFamilyMedia, useFamilyVideoPoster, useVisibleFamilyMedia } from './lib/useFamilyMedia.js';
 import { Camera, ChevronLeft, ChevronRight, Image, Lock, Play } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
 import FamilyRecordSharing, { RecordScopeIcon, recordScopeLabels } from './FamilyRecordSharing.jsx';
@@ -11,16 +11,26 @@ import {
 
 const FamilyRecordPicker = React.lazy(() => import('./FamilyRecordPicker.jsx'));
 
-function useTimelineMediaUrl(client, photo, file, enabled, loadRecord, streamVideo) {
+function timelineMediaKey(photo, mediaScope) {
+  return photo.record ? JSON.stringify(['record',mediaScope,photo.record.id,photo.record.adjustmentId])
+    : JSON.stringify(['timeline',photo.id,photo.storage_path]);
+}
+
+function openTimelineStream(client, photo) {
+  if (photo.record) return photo.openRecordVideo?.(photo.record);
+  return openFamilyVideo(client, {kind:'timeline',id:photo.id});
+}
+
+function useTimelineMediaUrl(client, photo, file, enabled, loadRecord, streamVideo, mediaCache, mediaScope) {
   const record = photo.record;
   return useFamilyMedia({
     id:photo.id,
     revision:record?.adjustmentId || photo.storage_path,
     file, enabled, loaderScope:loadRecord || client,
     load:record && loadRecord ? () => loadRecord(record) : () => downloadFamilyTimelinePhoto(client, photo.id),
-    openStream:streamVideo && !file ? (record
-      ? (photo.openRecordVideo ? () => photo.openRecordVideo(record) : null)
-      : () => openFamilyVideo(client, { kind:'timeline', id:photo.id })) : null,
+    cache:photo.asset_type === 'video' ? undefined : mediaCache,
+    cacheKey:timelineMediaKey(photo, mediaScope),
+    openStream:streamVideo && !file ? () => openTimelineStream(client, photo) : null,
   });
 }
 
@@ -39,17 +49,21 @@ function PendingTimelineMedia({ client, photo, file = photo.file || null, loadRe
   return <img src={url} alt={photo.caption || '出来事の写真'} onError={handlePlaybackError}/>;
 }
 
-function TimelineThumbnail({ client, photo, showStatus = false }) {
+function TimelineThumbnail({ client, photo, mediaCache, mediaScope, showStatus = false }) {
   const tile = useRef(null);
   const visible = useVisibleFamilyMedia(tile);
   const isVideo = photo.asset_type === 'video';
   const { url, error, handlePlaybackError } = useTimelineMediaUrl(client, photo, photo.file,
-    visible && (!isVideo || Boolean(photo.file)), photo.loadRecord, false);
+    visible && !isVideo, photo.loadRecord, false, mediaCache, mediaScope);
+  const poster = useFamilyVideoPoster({
+    enabled:visible && isVideo, file:photo.file, source:photo.record?.url, cache:mediaCache,
+    cacheKey:timelineMediaKey(photo, mediaScope) + ':poster',
+    openStream:() => openTimelineStream(client, photo),
+  });
 
   return <span ref={tile} className="fp-timeline-thumbnail">
     {isVideo ? <>
-      {url && !error && <video src={url + '#t=0.001'} muted playsInline preload="metadata"
-        aria-hidden="true" onError={handlePlaybackError}/>}
+      {poster.url && !poster.error && <img src={poster.url} alt="" onError={poster.handlePlaybackError}/>}
       <span className="fp-timeline-thumbnail-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span>
     </> : url && !error
       ? <img src={url} alt="" onError={handlePlaybackError}/>
@@ -59,7 +73,7 @@ function TimelineThumbnail({ client, photo, showStatus = false }) {
   </span>;
 }
 
-export function FamilyTimelineThumbnails({ client, photos, onOpen, showAll = false }) {
+export function FamilyTimelineThumbnails({ client, photos, onOpen, mediaCache, mediaScope, showAll = false }) {
   const summary = timelineMediaSummary(photos.filter(photo => photo.asset_type !== 'video').length,
     photos.filter(photo => photo.asset_type === 'video').length);
   const shown = showAll ? photos : photos.slice(0,2);
@@ -67,7 +81,7 @@ export function FamilyTimelineThumbnails({ client, photos, onOpen, showAll = fal
     {shown.map((photo,index) => <button key={photo.id} type="button" className="fp-timeline-preview"
       aria-haspopup="dialog" aria-label={`${index+1}件目の${photo.asset_type === 'video' ? '動画' : '写真'}を開く`}
       onClick={event => onOpen(photo.id,event.currentTarget)}>
-      <TimelineThumbnail client={client} photo={photo}/>
+      <TimelineThumbnail client={client} photo={photo} mediaCache={mediaCache} mediaScope={mediaScope}/>
       {!showAll && index === 1 && photos.length > 2 && <span className="fp-timeline-preview-count" aria-hidden="true">+{photos.length - 2}</span>}
     </button>)}
   </div>;
@@ -86,28 +100,28 @@ function TimelinePhotoCorrection({ file, onComplete, onClose }) {
   </dialog>;
 }
 
-function OpenTimelineMedia({ client, photo, index, onOpen, showStatus }) {
+function OpenTimelineMedia({ client, photo, index, onOpen, mediaCache, mediaScope, showStatus }) {
   const kind = photo.asset_type === 'video' ? '動画' : '写真';
   return <button type="button" className="fp-timeline-media-button" aria-haspopup="dialog"
     aria-label={photo.caption ? `${photo.caption}の${kind}を開く` : `${index + 1}件目の${kind}を開く`}
     onClick={event => onOpen(photo.id,event.currentTarget)}>
-    <TimelineThumbnail client={client} photo={photo} showStatus={showStatus}/>
+    <TimelineThumbnail client={client} photo={photo} mediaCache={mediaCache} mediaScope={mediaScope} showStatus={showStatus}/>
   </button>;
 }
 
-export function FamilyTimelineGallery({ client, photos, onOpen }) {
+export function FamilyTimelineGallery({ client, photos, onOpen, mediaCache, mediaScope }) {
   return <div className="fp-timeline-photo-grid">{photos.map((photo,index) =>
     <figure key={photo.id}>
-      <OpenTimelineMedia client={client} photo={photo} index={index} onOpen={onOpen} showStatus/>
+      <OpenTimelineMedia client={client} photo={photo} index={index} onOpen={onOpen} mediaCache={mediaCache} mediaScope={mediaScope} showStatus/>
       {photo.caption && <figcaption>{photo.caption}</figcaption>}
     </figure>
   )}</div>;
 }
 
-function TimelineViewerMedia({ client, photo }) {
+function TimelineViewerMedia({ client, photo, mediaCache, mediaScope }) {
   const isVideo = photo.asset_type === 'video';
   const { url, error, retry, handlePlaybackError } = useTimelineMediaUrl(client, photo, photo.file,
-    true, photo.loadRecord, isVideo);
+    true, photo.loadRecord, isVideo, mediaCache, mediaScope);
   const canDownload = isVideo && url && !error && !photo.file;
   const description = photo.caption || (isVideo ? '出来事の動画' : '出来事の写真');
   return <>
@@ -125,7 +139,7 @@ function TimelineViewerMedia({ client, photo }) {
   </>;
 }
 
-export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, returnFocus, returnLabel = '年表へ戻る', onClose }) {
+export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, mediaCache, mediaScope, returnFocus, returnLabel = '年表へ戻る', onClose }) {
   const dialog = useRef(null);
   const title = useId();
   const [index, setIndex] = useState(() => Math.max(0, photos.findIndex(photo => photo.id === initialPhotoId)));
@@ -159,7 +173,7 @@ export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, re
       {photos.length > 1 && <span className="fp-timeline-viewer-position">{shown + 1} / {photos.length}</span>}
     </header>
     <div className="fp-timeline-viewer-stage">
-      {current && <TimelineViewerMedia key={current.id} client={client} photo={current}/>}
+      {current && <TimelineViewerMedia key={current.id} client={client} photo={current} mediaCache={mediaCache} mediaScope={mediaScope}/>}
       {photos.length > 1 && <>
         <button type="button" className="fp-timeline-viewer-prev" aria-label="前の写真・動画" disabled={shown <= 0} onClick={() => move(-1)}><ChevronLeft aria-hidden="true"/></button>
         <button type="button" className="fp-timeline-viewer-next" aria-label="次の写真・動画" disabled={shown >= photos.length - 1} onClick={() => move(1)}><ChevronRight aria-hidden="true"/></button>

@@ -25,7 +25,7 @@ function dateLabel({ year, month, day }) {
 }
 
 export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], onOpenEvent, eventEditingEnabled = Boolean(onOpenEvent), onTimelineChanged, initialRecordId, initialEditorId, onEditorDone, initialUpload, samples = [], store = previewStore }) {
-  const [stored, setStored] = useState(null);
+  const [stored, setStored] = useState(() => store.peek?.() ?? null);
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
@@ -309,7 +309,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     {reading ? <section className="frs-editor">
       {!initialEditorId && <button type="button" className="frs-back" onClick={() => setReading(null)}><ChevronLeft size={18} aria-hidden="true"/>記録へ戻る</button>}
       <h2>{reading.title || (reading.kind==='video' ? '記録の動画' : '記録の写真')}</h2>
-      <div className="frs-media frs-full"><RecordMedia record={reading} loadMedia={store.loadMedia} openVideo={store.openVideo} full onViewed={store.measureOpen}/></div>
+      <div className="frs-media frs-full"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} record={reading} loadMedia={store.loadMedia} openVideo={store.openVideo} full onViewed={store.measureOpen}/></div>
       {reading.memo && <p>{reading.memo}</p>}
       {reading.canEdit !== false && <button type="button" className="frs-secondary" onClick={() => {
         setReading(null);
@@ -327,9 +327,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       <h2 ref={editorHeading} tabIndex={-1}>{draft.mode === 'add' ? `${draft.records.length}件を追加`
         : draft.mode === 'individual' ? `${draft.index + 1} / ${draft.records.length}件目` : '記録を編集'}</h2>
       {draft.mode === 'add' ? <ul className="frs-draft-media" aria-label="選んだ写真・動画">
-        {draft.records.slice(0,6).map(record => <li key={record.id} className="frs-media"><RecordMedia record={record}/></li>)}
+        {draft.records.slice(0,6).map(record => <li key={record.id} className="frs-media"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} record={record}/></li>)}
         {draft.records.length > 6 && <li className="frs-more-media">ほか{draft.records.length - 6}件</li>}
-      </ul> : <div className="frs-media frs-full"><RecordMedia key={draft.record.id} record={draft.record} loadMedia={store.loadMedia} openVideo={store.openVideo} full onViewed={draft.mode === 'edit' ? store.measureOpen : undefined}/></div>}
+      </ul> : <div className="frs-media frs-full"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} key={draft.record.id} record={draft.record} loadMedia={store.loadMedia} openVideo={store.openVideo} full onViewed={draft.mode === 'edit' ? store.measureOpen : undefined}/></div>}
       {draft.record?.kind === 'photo' && (draft.record.file || store.loadOriginal) && <button className="frs-secondary" type="button"
         disabled={saving || openingCorrection} onClick={openCorrection}><Crop size={17} aria-hidden="true"/>トリミング・補正</button>}
       <RelatedPeoplePicker key={draft.record?.id || 'batch'} center={person} people={people}
@@ -462,7 +462,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           <button type="button" className="frs-tile" onClick={() => record.eventId && onOpenEvent
             ? onOpenEvent(record.eventId) : edit(record)} disabled={!stored || saving}
             aria-label={`${label || `未整理の${record.kind === 'video' ? '動画' : '写真'} ${index + 1}`}を${record.eventId && onOpenEvent || record.canEdit===false ? '見る' : '編集'}${record.individualScope ? '（個別設定・'+recordScopeLabels[record.individualScope]+'）' : ''}`}>
-            <span className="frs-media"><RecordMedia record={record} loadMedia={store.loadMedia}/></span>
+            <span className="frs-media"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} record={record} loadMedia={store.loadMedia} openVideo={store.openVideo}/></span>
             <span className="frs-caption">
               {record.individualScope && <span className="frs-item-scope" role="img"
                 aria-label={`個別設定 · ${recordScopeLabels[record.individualScope]}`}><RecordScopeIcon scope={record.individualScope} size={15}/></span>}

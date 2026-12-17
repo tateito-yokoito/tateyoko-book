@@ -1,3 +1,4 @@
+import { familyMediaCache } from './familyMediaCache.js';
 import { readFamilyAttachment } from './familyAttachmentData.js';
 import { openFamilyVideo } from './familyVideoPlayback.js';
 import { measureFamilyUsage } from './familyUsage.js';
@@ -10,6 +11,9 @@ const originalPath = id => id + '/original';
 const adjustmentPath = (id, adjustmentId) => id + '/adjusted-' + adjustmentId;
 
 export function createFamilyRecordShelfStore(client, userId, familyId, personId, contextual = false) {
+  const mediaCache = familyMediaCache(client,userId,familyId);
+  const listKey = JSON.stringify(['shelf',personId,contextual]);
+  const timelineKey = JSON.stringify(['record-timeline',personId]);
   const storage = client.storage.from(bucket);
   const path = name => userId + '/' + name;
 
@@ -41,11 +45,14 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
   }
 
   return {
-    contextual,
+    contextual, personId, mediaCache,
+    peek:() => mediaCache.get(listKey),
+    peekTimeline:() => mediaCache.get(timelineKey),
     loadEventRecords,
     prepareOriginal,
     remove:contextual ? async assetId => {
       await rpc('remove_authored_family_record',{input_asset:assetId});
+      mediaCache.clear();
       // Referenced files stay available for their existing destinations.
       await client.functions.invoke('family-storage-maintenance',{
         body:{ action:'discard-record', assetId },
@@ -65,6 +72,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       await rpc('set_family_person_record_scope',{
         input_person:personId, input_scope:sharing.scope, input_groups:sharing.groupIds,
       });
+      mediaCache.clear();
     },
 
     async forEdit(record) {
@@ -93,9 +101,9 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
           result.push(...rows.map(row=>({
             id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
             year:row.event_year, month:row.event_month, day:row.event_day, createdAt:row.created_at,
-            canEdit:row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:[personId],
+            adjustmentId:row.adjustment_id, canEdit:row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:[personId],
           })));
-          if (rows.length < pageSize) return result;
+          if (rows.length < pageSize) break;
           continue;
         }
         const fields = personId ? shelfFields + ',selected_person:family_record_people!inner(person_id)' : shelfFields;
@@ -109,8 +117,10 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
           title:row.title, memo:row.caption, year:row.event_year, month:row.event_month, day:row.event_day,
           createdAt:row.created_at, personIds:row.family_record_people.map(person => person.person_id),
         })));
-        if (data.length < pageSize) return result;
+        if (data.length < pageSize) break;
       }
+      mediaCache.set(listKey, result);
+      return result;
     },
 
     async loadTimeline() {
@@ -125,8 +135,10 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
           id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
           year:row.event_year, month:row.event_month, day:row.event_day,
         })));
-        if (rows.length < 100) return result;
+        if (rows.length < 100) break;
       }
+      mediaCache.set(timelineKey, result);
+      return result;
     },
 
     measureOpen(record) {
@@ -148,10 +160,12 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
 
     async linkProfileEvent(profileEvent, recordId) {
       await rpc('link_family_profile_event_record',{input_person:personId,input_event:profileEvent,input_asset:recordId});
+      mediaCache.clear();
     },
 
     async unlinkProfileEvent(profileEvent, recordId) {
       await rpc('unlink_family_profile_event_record',{input_person:personId,input_event:profileEvent,input_asset:recordId});
+      mediaCache.clear();
     },
 
     async save(records, event = null) {
@@ -177,6 +191,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         });
       } else if (event) await rpc('save_family_records_with_event',{...args,input_event:event});
       else await rpc(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',args);
+      mediaCache.clear();
       for (const record of records) {
         if (!record.existing) measureFamilyUsage(client, familyId, 'record_saved', 'record', record.id);
       }
