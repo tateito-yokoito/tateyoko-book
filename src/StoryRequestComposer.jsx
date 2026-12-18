@@ -310,19 +310,26 @@ export default function StoryRequestComposer({
         </select>
       </label>
       <p className="text-sm leading-relaxed text-white/70">質問は1つで十分です。必要に応じて3つまで追加できます。</p>
-      {available.length > 0 && <div className="space-y-2">{available.map(item => <button type="button" key={item.key} aria-pressed={selected.includes(item.key)}
-        disabled={slots >= maxQuestions && !selected.includes(item.key)} onClick={() => toggle(item.key)}
-        className={`${quiet} flex items-start gap-3 disabled:opacity-45 ${selected.includes(item.key) ? 'border-[#d6bb86] bg-[#d6bb86]/10' : ''}`}>
-        <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-white/50">{selected.includes(item.key) && <Check size={14}/>}</span>
-        <span>{item.title || item.text}</span>
-      </button>)}</div>}
-      {selectedQuestions.map((item, index) => <label key={item.key} className="block">{selectedQuestions.length === 1 ? '聞きたい問い' : `聞きたい問い ${index + 1}`}
-        <textarea className={inputClass} value={edits[item.key] ?? defaultPrompt(item)} maxLength={500} rows={3}
-          onChange={event => {
-            const next = { ...edits, [item.key]: event.target.value };
-            setEdits(next); saveEditing({ edits: next });
-          }}/>
-      </label>)}
+      {available.length > 0 && <div className="space-y-2">{available.map(item => {
+        const checked = selected.includes(item.key);
+        const title = item.title || item.text;
+        return <div key={item.key}>
+          <button type="button" aria-pressed={checked}
+            disabled={slots >= maxQuestions && !checked} onClick={() => toggle(item.key)}
+            className={`${quiet} flex items-start gap-3 disabled:opacity-45 ${checked ? 'border-[#d6bb86] bg-[#d6bb86]/10' : ''}`}>
+            <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-white/50">{checked && <Check size={14}/>}</span>
+            <span>{title}</span>
+          </button>
+          {checked && <label className="block px-3 pb-2 pt-3 text-sm">質問文
+            <textarea aria-label={`「${title}」の質問文`} className={inputClass}
+              value={edits[item.key] ?? defaultPrompt(item)} maxLength={500} rows={3}
+              onChange={event => {
+                const next = { ...edits, [item.key]: event.target.value };
+                setEdits(next); saveEditing({ edits: next });
+              }}/>
+          </label>}
+        </div>;
+      })}</div>}
       {customQuestions.map((text, index) => <div key={index}>
         <label className="block">{customQuestions.length === 1 ? '自由に書く質問' : `自由に書く質問 ${index + 1}`}
           <textarea className={inputClass} value={text} onChange={event => updateCustom(customQuestions.map((value, i) => i === index ? event.target.value : value))}
