@@ -187,7 +187,7 @@ serve(async request => {
         const recipient = (await getRecipients()).find((person: {id:string}) => person.id === recipientPersonId);
         if (!recipient) return fail("この人物を送り先に指定できません", 403);
         recipientName = recipient.name.slice(0, 80);
-        relationship = recipient.relationship || relationship;
+        relationship = recipient.relationship || "続柄未登録";
       }
       const rawQuestions = Array.isArray(body.questions) ? body.questions : [];
       const currentTheme = currentThemes.has(themeCode);
@@ -325,6 +325,19 @@ serve(async request => {
         if (error) throw error;
       }
       return respond({ success: true, revision: next.revision, discardedAt: next.discarded_at });
+    }
+    if (action === "draft_photos") {
+      const questionKey = String(body.questionKey || "");
+      if (!questionKeys.has(questionKey)) return fail("下書きを確認してください");
+      const { data: draft, error } = await db.from("theme_memory_answer_drafts").select("photo_paths")
+        .eq("request_id", requestId).eq("question_key", questionKey).is("discarded_at", null).maybeSingle();
+      if (error) throw error;
+      const photos = await Promise.all((draft?.photo_paths || []).filter((path: string) => path.startsWith(`${requestId}/`))
+        .map(async (path: string) => {
+          const { data } = await db.storage.from("memory-contributions").createSignedUrl(path, 3600);
+          return data?.signedUrl ? { id: path, url: data.signedUrl } : null;
+        }));
+      return respond({ success: true, photos: photos.filter(Boolean) });
     }
     if (action === "sign_upload") {
       const kind = String(body.kind || ""), mime = normalizedMime(String(body.mimeType || ""));

@@ -342,7 +342,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const canRequestFromHome = Boolean(producer && workspace?.access?.paid && journey?.stage !== 'inactive');
   if (session && !inviteToken && !install && scene === 'storyRequest' && canRequestFromHome) {
     return withSupporterContext(<main className="app-container app-container--book-light">
-      <StoryRequestComposer client={client} bookProjectId={workspace.project_id}
+      <StoryRequestComposer client={client} bookProjectId={workspace.project_id} delegated={workspace.role === 'supporter'}
         questions={storyRequestWorkspaceQuestions(workspace.questions)}
         onBack={returnToProductionHome} backLabel="BOOK制作ホームに戻る"/>
     </main>);
@@ -356,7 +356,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     const hasBoundary=Boolean(workspace.theme_navigation || ['starting','mainConsent','purchase'].includes(journey.stage));
     return withSupporterContext(<main className="app-container app-container--book-light"><BookChapterEnd client={client} current={chapterLast}
       projectId={workspace.project_id} questions={workspace.questions}
-      canRequest={producer} error={message} onHome={returnToProductionHome}
+      canRequest={producer} delegated={workspace.role === 'supporter'} error={message} onHome={returnToProductionHome}
       onFree={producer ? ()=>{setContentsTab('questions');setScene('questions');} : undefined}
       onOpenExtra={producer ? async id=>{
         const fresh=await api.workspace(workspace.project_id);

@@ -2,6 +2,7 @@ import { curriculumTheme } from './lib/bookCurriculum.js';
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, Clipboard, Users } from 'lucide-react';
 import { invokeStoryRequest, STORY_REQUEST_MESSAGE } from './StoryRequestComposer.jsx';
+import { AnswerPhotoStrip } from './AnswerInputUI.jsx';
 import { STORY_THEMES } from './lib/storyThemes.js';
 
 const themeLabel = code => (curriculumTheme(code) || STORY_THEMES.find(theme => theme.code === code))?.label || '語り';
@@ -64,6 +65,9 @@ export default function StoryRequestManager({ client, bookProjectId, onBack, onL
       {(detail.answers || []).map(answer => <section key={answer.id} className="rounded-xl border border-white/20 p-5">
         <p className="text-narrative text-[1rem] leading-[1.7]">{answer.prompt_snapshot}</p>
         <p className="mt-5 whitespace-pre-wrap rounded-lg bg-[#f5f3ed] p-4 text-[1.1rem] leading-[1.75] text-[#18243a]">{answer.current_text}</p>
+        <AnswerPhotoStrip photos={(answer.photo_paths || []).filter(path => detail.mediaUrls?.[path])
+          .map(path => ({id: path, url: detail.mediaUrls[path]}))}
+          onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')}/>
         {(answer.audio_records || []).map((record, index) => detail.mediaUrls?.[record.path] && <audio controls key={`${record.path}:${index}`} src={detail.mediaUrls[record.path]} className="mt-4 w-full"/>)}
         <p className="mt-4 text-sm text-white/55">{answer.publication_status === 'included' ? '作品に掲載' : answer.publication_status === 'excluded' ? '掲載しない' : '掲載を未選択'}</p>
         <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" disabled={busy} onClick={() => review(answer.id, 'included')} className="min-h-12 rounded-lg bg-[#f5f3ed] text-[#18243a]">掲載する</button><button type="button" disabled={busy} onClick={() => review(answer.id, 'excluded')} className="min-h-12 rounded-lg border border-white/25">掲載しない</button></div>

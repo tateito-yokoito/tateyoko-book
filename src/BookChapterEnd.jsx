@@ -9,7 +9,7 @@ import BookCurriculumExtras from './BookCurriculumExtras.jsx';
 import {STORY_THEMES} from './lib/storyThemes.js';
 import {themeExtraOptions} from './lib/themeExtras.js';
 
-export default function BookChapterEnd({client,projectId,current,questions,onOpenExtra,canRequest,onBack,onContinue,continueLabel,onHome,onFree,error}) {
+export default function BookChapterEnd({client,projectId,current,questions,onOpenExtra,canRequest,delegated,onBack,onContinue,continueLabel,onHome,onFree,error}) {
   const [view,setView] = useState('menu');
   const [selected,setSelected] = useState([]);
   const [busy,setBusy] = useState(false);
@@ -55,7 +55,7 @@ export default function BookChapterEnd({client,projectId,current,questions,onOpe
   if (view==='more') return <ThemeMorePicker theme={theme || chapter} options={options} selectedIds={selected}
     onSelectionChange={setSelected} onBack={()=>setView('menu')}/>;
   if (view==='request') return <StoryRequestComposer client={client} bookProjectId={projectId}
-    initialTheme={theme}
+    initialTheme={theme} delegated={delegated}
     questions={storyRequestWorkspaceQuestions(questions)}
     onBack={()=>setView('menu')} onHome={onHome} backLabel="テーマ終了画面に戻る"/>;
   return <Scene_ThemeComplete completedTheme={theme || chapter} hasNextTheme={!afterMain} afterMain={afterMain} onFinish={onContinue} onContinue={onContinue}

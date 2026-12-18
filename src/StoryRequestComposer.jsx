@@ -2,7 +2,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, Clipboard } from 'lucide-react';
 import { BOOK_MAIN_THEMES, curriculumRequestOptions } from './lib/bookCurriculum.js';
 import { buildStoryRequestQuestionPayload, clearStoryRequestProgress, readStoryRequestProgress, requestMatchesCreatingDraft, storyRequestProgressKey, writeStoryRequestProgress } from './lib/storyRequestComposerProgress.js';
+import StoryRequestPreview from './StoryRequestPreview.jsx';
 import QuestionFlowTopBar from './QuestionFlowTopBar.jsx';
+
+function currentTestRequestUrl(value) {
+  const testHost = /^tateyoko-book-test(?:-[a-z0-9-]+)?[.]vercel[.]app$/;
+  if (!value || import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true' || !testHost.test(window.location.hostname)) return value;
+  const link = new URL(value);
+  if (!testHost.test(link.hostname)) return value;
+  return new URL(link.pathname + link.search + link.hash, window.location.origin).toString();
+}
 
 export async function invokeStoryRequest(client, body) {
   const { data, error } = await client.functions.invoke('story-request', { body });
@@ -14,12 +23,31 @@ export async function invokeStoryRequest(client, body) {
     failure.serverDraft = detail?.serverDraft;
     throw failure;
   }
+  if (data.url) data.url = currentTestRequestUrl(data.url);
+  if (Array.isArray(data.requests)) {
+    data.requests = data.requests.map(item => ({ ...item, url: currentTestRequestUrl(item.url) }));
+  }
   return data;
 }
 
-export const STORY_REQUEST_MESSAGE = `今、「たて糸♾️よこ糸 tateito yokoito」というサービスで、自分の人生を振り返り、思い出や言葉を一冊の本に残そうとしています。
-よかったら、聞かせてもらえたら嬉しいです。
-声でも文章でも大丈夫です。目安は3分程度ですが、一言でも大歓迎です。`;
+const messageBody = `リンクを開いて、思い出したことを声でつぶやいたり、書き込んだりするだけです。もし写真があれば、添えることもできます。
+
+よかったら、ひと言でも聞かせてもらえたらうれしいです。`;
+
+export const STORY_REQUEST_MESSAGE = `今、「たて糸♾️よこ糸」で、これまでの人生を振り返りながら、思い出を言葉にしています。
+
+振り返っているうちに、あなたにも聞いてみたいことが浮かびました。
+
+${messageBody}`;
+
+function delegatedRequestMessage(subject) {
+  const person = subject ? `${subject}さん` : 'ご本人';
+  return `今、「たて糸♾️よこ糸」で、${person}がこれまでの人生を振り返り、思い出を言葉にするお手伝いをしています。
+
+${person}のことを、あなたにも聞いてみたいと思いました。
+
+${messageBody}`;
+}
 
 function PaperHeartIcon() {
   return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -35,7 +63,7 @@ const primary = 'min-h-14 w-full rounded-xl bg-[#f5f3ed] px-4 py-3 text-[1rem] f
 
 const relationships = [
   ['親', '親（父・母）'], ['配偶者・パートナー', '妻・夫・パートナー'],
-  ['子ども', '子ども'], ['祖父母', '祖父母'], ['その他', 'その他'],
+  ['子ども', '子ども'], ['祖父母', '祖父母'], ['きょうだい', 'きょうだい'], ['友人・知人', '友人・知人'], ['その他', 'その他'],
 ];
 const inputClass = 'mt-2 w-full rounded-xl border border-white/25 bg-white/[0.06] px-4 py-3 text-[1rem] outline-none';
 
@@ -48,7 +76,7 @@ const requestThemeCode = code => {
 };
 
 export default function StoryRequestComposer({
-  client, bookProjectId, initialTheme, questions = [], onBack, onHome, backLabel
+  client, bookProjectId, initialTheme, questions = [], onBack, onHome, backLabel, delegated = false
 }) {
   const initialThemeCode = requestThemeCode(initialTheme?.code);
   const draftScope = initialTheme?.code ? initialTheme.code.startsWith('ty_theme_')
@@ -78,7 +106,7 @@ export default function StoryRequestComposer({
   const [directoryError, setDirectoryError] = useState(false);
   const [directoryAttempt, setDirectoryAttempt] = useState(0);
   const [created, setCreated] = useState(null);
-  const [message, setMessage] = useState(STORY_REQUEST_MESSAGE);
+  const [messageOverride, setMessageOverride] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [restoreAttempt, setRestoreAttempt] = useState(0);
@@ -88,11 +116,13 @@ export default function StoryRequestComposer({
   })), [questions, theme.code]);
   const selectedPerson = directory?.recipients.find(person => person.id === recipientPersonId);
   const name = selectedPerson?.name || (!recipientPersonId ? recipientName.trim() : '');
-  const resolvedRelationship = selectedPerson?.relationship
-    || (relationship === 'その他' ? relationshipDetail.trim() || 'その他' : relationship);
-  const recipientReady = Boolean(name && resolvedRelationship);
+  const resolvedRelationship = recipientPersonId ? selectedPerson?.relationship || ''
+    : relationship === 'その他' ? relationshipDetail.trim() || 'その他' : relationship;
+  const recipientReady = recipientPersonId ? Boolean(selectedPerson) : Boolean(name && resolvedRelationship);
   const selectedQuestions = selected.map(key => available.find(item => item.key === key)).filter(Boolean);
   const subject = directory?.subjectName?.replace(/さん$/, '');
+  const messageDefault = delegated ? delegatedRequestMessage(subject) : STORY_REQUEST_MESSAGE;
+  const message = messageOverride ?? messageDefault;
   const relationshipLabel = `${subject ? subject + 'さん' : 'BOOKの主人公'}から見た関係`;
   const defaultPrompt = item => subject && curriculumRequestOptions(theme.code)
     ? item.text.replaceAll('私たちの', `${subject}さんの`).replace(/私(?=[はがとのをにへ])/g, `${subject}さん`)
@@ -166,10 +196,10 @@ export default function StoryRequestComposer({
   useEffect(() => {
     if (!created?.requestId) return;
     const key = `story-request-message:${created.requestId}`;
-    try { setMessage(localStorage.getItem(key) || STORY_REQUEST_MESSAGE); } catch {}
+    try { setMessageOverride(localStorage.getItem(key)); } catch {}
   }, [created?.requestId]);
   const editMessage = text => {
-    setMessage(text);
+    setMessageOverride(text);
     try { if (created?.requestId) localStorage.setItem(`story-request-message:${created.requestId}`, text); } catch {}
   };
   const create = async () => {
@@ -197,7 +227,7 @@ export default function StoryRequestComposer({
     setCreated(null);
     setCopied(false);
     setError('');
-    setMessage(STORY_REQUEST_MESSAGE);
+    setMessageOverride(null);
     setRecipientName('');
     setRecipientPersonId('');
     setRelationship('');
@@ -230,12 +260,12 @@ export default function StoryRequestComposer({
     </div>}
     {step === 'recipient' && <div className="mt-9 space-y-5">
       <h2 className="text-[1.05rem]">誰に語りをお願いしますか？</h2>
-      <label className="block">送り先
-        <select aria-label="送り先" className={inputClass} value={recipientPersonId} onChange={event => {
+      {(directory?.recipients.length > 0 || recipientPersonId) && <label className="block">送り先を選ぶ
+        <select aria-label="送り先を選ぶ" className={inputClass} value={recipientPersonId} onChange={event => {
           setRecipientPersonId(event.target.value);
           saveEditing({ recipientPersonId: event.target.value });
         }}>
-          <option className="text-slate-900" value="">それ以外</option>
+          <option className="text-slate-900" value="">名前を入力して依頼する</option>
           {recipientPersonId && !selectedPerson && <option value={recipientPersonId} disabled>{directory ? '選択した人物を確認できません' : '選択した人物を確認中'}</option>}
           {directory?.recipients.length > 0 && <optgroup className="text-slate-900" label="家系図に登録されている人">
             {directory.recipients.map(person => <option key={person.id} value={person.id}>
@@ -243,13 +273,9 @@ export default function StoryRequestComposer({
             </option>)}
           </optgroup>}
         </select>
-      </label>
+      </label>}
       {directoryError && <p role="status" className="text-sm text-white/75">家系図の人物を読み込めませんでした。 <button type="button" className="underline" onClick={() => setDirectoryAttempt(n => n + 1)}>もう一度試す</button></p>}
-      {selectedPerson && <div className="rounded-xl border border-white/20 px-4 py-3">
-        <strong>{selectedPerson.name}</strong>
-        {selectedPerson.relationship && <p className="mt-1 text-sm text-white/70">{relationshipLabel}　{selectedPerson.relationship}</p>}
-      </div>}
-      {(!recipientPersonId || selectedPerson && !selectedPerson.relationship) && <>
+      {!recipientPersonId && <>
         <label className="block">{relationshipLabel}（必須）
           <select aria-label={relationshipLabel} className={inputClass} required value={relationship} onChange={event => {
             setRelationship(event.target.value);
@@ -277,7 +303,7 @@ export default function StoryRequestComposer({
     </div>}
     {step === 'questions' && <div className="mt-9 space-y-5">
       <h2 className="text-[1.05rem]">どんなことを聞きますか？</h2>
-      {name && <p className="text-sm text-white/75">{name}さん · {resolvedRelationship}</p>}
+      {name && <p className="text-sm text-white/75">{name}さん{resolvedRelationship && ` · ${resolvedRelationship}`}</p>}
       <label className="block">テーマ
         <select aria-label="テーマ" className={inputClass} value={theme.code} onChange={event => changeTheme(event.target.value)}>
           {[unthemed, ...BOOK_MAIN_THEMES].map(item => <option key={item.code} value={item.code} className="text-slate-900">{item.label}</option>)}
@@ -318,8 +344,9 @@ export default function StoryRequestComposer({
     </div>}
     {step === 'share' && created && <div className="mt-9 space-y-5">
       <h2 className="text-[1.15rem]">{recipientName}さんへのメッセージ</h2>
-      <textarea value={message} onChange={event => editMessage(event.target.value)} rows={9} className="w-full rounded-xl border border-[#d6bb86]/30 bg-[#f5f3ed] px-4 py-4 text-[1rem] leading-[1.7] text-[#18243a] outline-none"/>
-      <button type="button" className="text-sm text-white/65 underline" onClick={() => editMessage(STORY_REQUEST_MESSAGE)}>雛形に戻す</button>
+      <textarea aria-label="送信用のメッセージ" value={message} onChange={event => editMessage(event.target.value)} rows={9} className="w-full rounded-xl border border-[#d6bb86]/30 bg-[#f5f3ed] px-4 py-4 text-[1rem] leading-[1.7] text-[#18243a] outline-none"/>
+      <button type="button" className="text-sm text-white/65 underline" onClick={() => { setMessageOverride(null); try { localStorage.removeItem(`story-request-message:${created.requestId}`); } catch {} }}>雛形に戻す</button>
+      <StoryRequestPreview/>
       <div className="rounded-xl border border-white/20 px-4 py-4 text-sm leading-[1.7] text-white/75">【質問を見てみる】<br/><span className="break-all">{created.url}</span></div>
       <p className="text-sm text-white/70">メッセージと質問へのリンクを、LINEで送れます。</p>
       <button type="button" className={primary} onClick={sendLine}><PaperHeartIcon/> LINEで送る</button>
