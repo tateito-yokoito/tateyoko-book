@@ -55,7 +55,7 @@ export default function BookChapterEnd({client,projectId,current,questions,onOpe
   if (view==='more') return <ThemeMorePicker theme={theme || chapter} options={options} selectedIds={selected}
     onSelectionChange={setSelected} onBack={()=>setView('menu')}/>;
   if (view==='request') return <StoryRequestComposer client={client} bookProjectId={projectId}
-    initialTheme={theme} themes={versioned ? BOOK_MAIN_THEMES : STORY_THEMES}
+    initialTheme={theme}
     questions={storyRequestWorkspaceQuestions(questions)}
     onBack={()=>setView('menu')} onHome={onHome} backLabel="テーマ終了画面に戻る"/>;
   return <Scene_ThemeComplete completedTheme={theme || chapter} hasNextTheme={!afterMain} afterMain={afterMain} onFinish={onContinue} onContinue={onContinue}

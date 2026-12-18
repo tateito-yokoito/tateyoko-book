@@ -1,5 +1,4 @@
 import StoryRequestComposer from './StoryRequestComposer.jsx';
-import { STORY_THEMES } from './lib/storyThemes.js';
 import { storyRequestWorkspaceQuestions } from './lib/storyRequestComposerProgress.js';
 import { BOOK_CURRICULUM_VERSION, BOOK_MAIN_THEMES, curriculumQuestion } from './lib/bookCurriculum.js';
 import { interviewAddonHref } from './BookInterviewAddon.jsx';
@@ -344,7 +343,6 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   if (session && !inviteToken && !install && scene === 'storyRequest' && canRequestFromHome) {
     return withSupporterContext(<main className="app-container app-container--book-light">
       <StoryRequestComposer client={client} bookProjectId={workspace.project_id}
-        themes={versioned ? BOOK_MAIN_THEMES : STORY_THEMES}
         questions={storyRequestWorkspaceQuestions(workspace.questions)}
         onBack={returnToProductionHome} backLabel="BOOK制作ホームに戻る"/>
     </main>);

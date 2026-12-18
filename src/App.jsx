@@ -10352,7 +10352,6 @@ onRetry={() => {
           client={supabaseClient}
           bookProjectId={foundation?.project?.id}
           initialTheme={storyRequestFromHome ? undefined : activeStoryThemes.find(theme => theme.order === completedThemeOrder)}
-          themes={activeStoryThemes}
           questions={questionsDB}
           onBack={() => setScene(storyRequestFromHome ? "home" : "theme_complete")}
           backLabel={storyRequestFromHome ? "BOOK制作ホームに戻る" : "テーマ終了画面に戻る"}

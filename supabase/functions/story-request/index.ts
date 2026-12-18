@@ -117,7 +117,7 @@ serve(async request => {
     if (["create","recipients","list_owner","list_included"].includes(action)) {
       const projectId = String(body.bookProjectId || "");
       if (!uuid(projectId)) return fail("物語を確認できません");
-      const { data: project } = await db.from("book_projects").select("id,family_id,owner_user_id,subject_person_id,status,base_question_set_id").eq("id", projectId).maybeSingle();
+      const { data: project } = await db.from("book_projects").select("id,family_id,owner_user_id,subject_person_id,status").eq("id", projectId).maybeSingle();
       const familySubject = await requireFamilyProjectAccess(db, projectId, userId);
       if (!project || (!familySubject && project.owner_user_id !== userId)) return fail("この物語にはアクセスできません", 403);
       const getRecipients = () => storyRequestRecipients(
@@ -191,11 +191,6 @@ serve(async request => {
       }
       const rawQuestions = Array.isArray(body.questions) ? body.questions : [];
       const currentTheme = currentThemes.has(themeCode);
-      if (currentTheme) {
-        const {data: set, error: setError} = await db.from("question_sets").select("code")
-          .eq("id", project.base_question_set_id).maybeSingle();
-        if (setError || set?.code !== curriculum.version) return fail("テーマを確認してください");
-      }
       if ((!currentTheme && !themes.has(themeCode) && themeCode !== "unthemed") || !recipientName || !relationship || rawQuestions.length < 1 || rawQuestions.length > 3) return fail("テーマ・送り先・質問を確認してください");
       const { data: rows, error: rowsError } = await db.from("user_questions")
         .select("id,question_id,question_text_snapshot,custom_question_text,meta_json")
