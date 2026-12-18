@@ -112,13 +112,13 @@ export function SavedAnswerPrivacyControl({client, projectId, answerId, onChange
 }
 
 export function AnswerReview({ body = '', photos = [], audio = [], onOpenPhoto, onRemovePhoto,
-  onVoice, onWrite, onPhoto, photoDisabled, saveState = 'idle', onRetry,
+  onVoice, onWrite, onPhoto, voiceLabel, photoDisabled, saveState = 'idle', onRetry,
   onFinish, finishLabel = 'この問いを終える', canFinish = false, showChoices = true, beforeFinish, children }) {
   return <div className="answer-review">
     {children}
     <AnswerPhotoStrip photos={photos} onOpen={onOpenPhoto} onRemove={onRemovePhoto} />
     <AnswerSummary body={body} audio={audio} />
-    {showChoices && <AnswerEntryChoices onVoice={onVoice} onWrite={onWrite} hasBody={Boolean(body.trim())} onPhoto={onPhoto} photoDisabled={photoDisabled} />}
+    {showChoices && <AnswerEntryChoices onVoice={onVoice} voiceLabel={voiceLabel} onWrite={onWrite} hasBody={Boolean(body.trim())} onPhoto={onPhoto} photoDisabled={photoDisabled} />}
     <AnswerSaveStatus state={saveState} onRetry={onRetry} hasContent={Boolean(body.trim() || photos.length || audio.length)} />
     {beforeFinish}
     <button type="button" className="answer-review__finish" disabled={!canFinish} onClick={onFinish} aria-label={finishLabel}>

@@ -1,0 +1,34 @@
+.story-request-recipient{min-height:100dvh;padding-block:16px 32px}
+.story-request-recipient>.answer-flow-column{display:flex;flex-direction:column;max-width:34rem}
+.story-request-recipient :is(button,a):focus-visible,.story-request-preview :is(button,summary):focus-visible{outline:2px solid var(--answer-green);outline-offset:3px}
+.story-request-button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--answer-line);border-radius:11px;background:var(--answer-surface);color:var(--answer-green);font-weight:600}
+.story-request-button.story-request-button--primary{background:var(--answer-green);color:#fff;border-color:var(--answer-green)}
+.story-request-button:disabled{opacity:.45;cursor:default}
+.story-request-muted{color:var(--answer-muted)}
+.story-request-error{color:#8a392c}
+.story-request-invitation{font-family:'Noto Serif JP','Hiragino Mincho ProN',serif;font-size:clamp(19px,5vw,23px);line-height:1.7;text-align:center;line-break:strict;word-break:auto-phrase;margin-block:18px 0}
+.story-request-invitation span,.story-request-preview-phone h4 span{display:block}
+.story-request-question{margin-bottom:14px;padding:14px clamp(15px,5vw,25px);border-radius:12px;background:var(--answer-surface);text-align:center}
+.story-request-question p{font-size:.875rem;color:var(--answer-muted);margin-bottom:5px}
+.story-request-question h2{font:500 clamp(19px,4.8vw,23px)/1.7 'Noto Serif JP','Hiragino Mincho ProN',serif;line-break:strict;word-break:auto-phrase;text-wrap:balance}
+.story-request-hint{margin-bottom:15px;padding:10px 12px;border-radius:9px;background:var(--answer-surface);color:var(--answer-muted);font-size:.9rem}
+.story-request-media,.story-request-confirm-answer{display:grid;gap:8px;margin-top:14px}
+.story-request-confirm-answer h2{font-weight:600}
+.story-request-media-item{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding-inline:8px;border-bottom:1px solid var(--answer-line)}
+.story-request-media-item button{min-width:44px;min-height:44px;display:grid;place-items:center}
+.story-request-recipient .answer-body-editor{min-height:9rem}
+.story-request-preview{border:1px solid var(--answer-line);border-radius:12px;overflow:hidden}
+.story-request-preview summary{min-height:44px;padding:11px 14px;cursor:pointer;font-weight:600}
+.story-request-preview-nav{display:flex;align-items:center;gap:6px;padding:1px 10px 7px;font-size:.875rem}
+.story-request-preview-nav p{flex:1}
+.story-request-preview-nav button{display:grid;place-items:center;min-width:44px;min-height:44px;border:1px solid var(--answer-line);border-radius:9px;background:var(--answer-surface)}
+.story-request-preview-track{display:grid;grid-auto-flow:column;grid-auto-columns:min(86%,225px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;padding:2px 10px 12px}
+.story-request-preview-track section{display:grid;grid-template-rows:auto 1fr;gap:6px;scroll-snap-align:start;scroll-margin-inline:10px}
+.story-request-preview-track h3{font-size:.875rem;font-weight:600}
+.story-request-preview-phone{display:grid;align-content:start;gap:9px;min-height:280px;padding:12px;border:3px solid var(--answer-green);border-radius:18px;background:var(--answer-surface);font-size:.825rem;line-height:1.65;overflow-wrap:anywhere}
+.story-request-preview-phone h4{font:500 15px/1.65 'Noto Serif JP','Hiragino Mincho ProN',serif;line-break:strict;word-break:auto-phrase;text-align:center;margin:0}
+.story-request-preview-phone .answer-entry-choices button{font-size:.8rem;min-height:44px;gap:3px;padding:4px 2px}
+.story-request-preview-phone .answer-entry-choices button svg{width:15px;height:15px}
+.story-request-preview-phone .story-request-hint{background:var(--answer-paper);font-size:inherit;margin:0;padding:6px 8px}
+.story-request-preview-phone .answer-body-editor{min-height:95px;font-size:.825rem;padding:8px}
+.story-request-preview-record{display:flex;align-items:center;gap:5px}

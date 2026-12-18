@@ -1,19 +1,25 @@
 import { curriculumTheme } from './lib/bookCurriculum.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, ImagePlus, Mic, Pencil, Square, X } from 'lucide-react';
+import { Check, ChevronLeft, Mic, Square, X } from 'lucide-react';
+import { AnswerBodyEditor, AnswerPhotoStrip, AnswerReview, AnswerSummary } from './AnswerInputUI.jsx';
+import { QuestionCopy } from './QuestionCopy.jsx';
+import './story-request.css';
 import { invokeStoryRequest } from './StoryRequestComposer.jsx';
 import { STORY_THEMES } from './lib/storyThemes.js';
 import { audioDraftKey, saveAudioDraft, loadAudioDraft, removeAudioDraft } from './lib/storyRequestAudioDraft.js';
 
 const siteUrl = 'https://www.tateito-yokoito.jp/';
-const primary = 'min-h-14 w-full rounded-xl bg-[#f5f3ed] px-4 py-3 text-[1rem] font-medium text-[#18243a] disabled:opacity-40';
-const secondary = 'min-h-13 w-full rounded-xl border border-white/30 px-4 py-3 text-[1rem] text-white/85';
+const primary = 'story-request-button story-request-button--primary';
+const secondary = 'story-request-button';
 const localKey = id => `tateyoko:story-request:${id}:v1`;
 const niceName = value => { const text = String(value || '').trim(); return text.endsWith('さん') ? text : `${text}さん`; };
 const requestBody = (requestId, requestToken, extra) => ({ requestId, requestToken, ...extra });
 
 function ReadableQuestion({ theme, prompt }) {
-  return <div className="mb-6 text-center"><p className="text-sm text-[#d6bb86]">{theme}</p><h2 className="mt-4 text-narrative text-[1.45rem] leading-[1.7] text-white">{prompt}</h2></div>;
+  return <div className="story-request-question">
+    {theme && <p>{theme}</p>}
+    <h2 lang="ja"><QuestionCopy text={prompt}/></h2>
+  </div>;
 }
 
 function AudioCapture({ onRecorded, disabled }) {
@@ -41,7 +47,7 @@ function AudioCapture({ onRecorded, disabled }) {
   const stop = () => { if (recorder.current?.state === 'recording') recorder.current.stop(); setRecording(false); };
   return <div><button type="button" disabled={disabled} className={`${primary} flex items-center justify-center gap-2`} onClick={recording ? stop : start}>
     {recording ? <><Square size={18}/>録音を終える</> : <><Mic size={20}/>録音を始める</>}
-  </button>{recording && <p className="mt-3 text-center text-sm text-[#f5a665]">● 録音中</p>}{error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}</div>;
+  </button>{recording && <p className="mt-3 text-center text-sm text-[#f5a665]">● 録音中</p>}{error && <p role="alert" className="mt-3 text-sm story-request-error">{error}</p>}</div>;
 }
 
 export default function StoryRequestRecipient({ client, requestId, requestToken }) {
@@ -53,6 +59,8 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
   const [conflicts, setConflicts] = useState({});
   const [candidate, setCandidate] = useState(null);
   const [pendingAudio, setPendingAudio] = useState(false);
+  const [photos, setPhotos] = useState([]);
+  const fileInput = useRef(null);
   const local = useRef({ answers: {}, revisions: {}, pendingDiscards: {} });
   const syncTimer = useRef(null);
   const syncQueue = useRef({});
@@ -113,6 +121,19 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     return () => { active = false; };
   }, [requestId, question?.id, screen]);
 
+  const photoPathKey = JSON.stringify(answer?.photoPaths || []);
+  useEffect(() => {
+    if (!question || screen !== 'question' || photoPathKey === '[]') return;
+    let active = true;
+    invoke({ action: 'draft_photos', questionKey: question.id }).then(result => {
+      if (active) setPhotos(result.photos || []);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [question?.id, screen, photoPathKey]);
+
+  const openPhotoPicker = () => fileInput.current?.click();
+  const visiblePhotos = photos.filter(photo => answer?.photoPaths?.includes(photo.id));
+  const photoDisabled = busy || (answer?.photoPaths?.length || 0) >= 3;
   const setAnswer = (key, patch) => {
     const previous = local.current.answers[key];
     local.current.answers[key] = { ...(previous || { text: '', audioRecords: [] }), ...patch };
@@ -241,6 +262,8 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
       const paths = [...(local.current.answers[question.id]?.photoPaths || []), signed.path];
       if (!setAnswer(question.id, { photoPaths: paths, dirty: true })) throw new Error('端末に写真を記録できませんでした。');
       await syncText(question.id);
+      const result = await invoke({ action: 'draft_photos', questionKey: question.id }).catch(() => null);
+      if (result) setPhotos(result.photos || []);
     } catch (cause) { setError(`${cause.message} 写真をもう一度選んでください。`); }
     finally { setBusy(false); }
   };
@@ -284,57 +307,76 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     finally { setBusy(false); }
   };
 
-  if (loading) return <main className="min-h-screen bg-[#0f172a] p-8 text-center text-white">読み込んでいます…</main>;
-  if (!request) return <main className="min-h-screen bg-[#0f172a] p-8 text-center text-white">{error || 'この依頼を開けませんでした。'}</main>;
-  const theme = (curriculumTheme(request.themeCode) || STORY_THEMES.find(item => item.code === request.themeCode))?.label || '';
-  return <div className="min-h-screen bg-[#0f172a] px-5 py-5 text-white"><main className="mx-auto flex w-full max-w-[520px] flex-col">
-    {screen !== 'done' && <button type="button" className="mb-7 flex min-h-11 items-center gap-1 self-start text-[1rem] text-white/75" onClick={() => screen === 'question' ? setScreen('intro') : screen === 'confirm' ? setScreen('question') : history.back()}><ChevronLeft size={18}/>戻る</button>}
+  if (loading) return <main className="answer-light min-h-screen p-8 text-center">読み込んでいます…</main>;
+  if (!request) return <main className="answer-light min-h-screen p-8 text-center">{error || 'この依頼を開けませんでした。'}</main>;
+  const themeCode = question?.themeCode ?? request.themeCode;
+  const theme = (curriculumTheme(themeCode) || STORY_THEMES.find(item => item.code === themeCode))?.label || '';
+  return <div className="answer-light story-request-recipient"><main className="answer-flow-column">
+    {screen !== 'done' && <button type="button" className="mb-7 flex min-h-11 items-center gap-1 self-start text-[1rem] story-request-muted" onClick={() => screen === 'question' ? setScreen('intro') : screen === 'confirm' ? setScreen('question') : history.back()}><ChevronLeft size={18}/>戻る</button>}
     {screen === 'intro' && <>
-      <div className="pt-3"><p className="text-center text-sm text-[#d6bb86]">{niceName(request.recipientName)}へ</p>
-        <h1 className="mx-auto mt-6 max-w-[22em] text-center text-narrative text-[clamp(1.35rem,5vw,1.75rem)] leading-[1.75] text-balance">あなたに、聞いてみたいことがあります。</h1></div>
-      <p className="mt-12 text-[1.1rem] leading-[1.8]">声でも、文章でも。<br/>あなたの言葉で、気軽にお答えください。</p>
+      <div className="pt-3"><p className="text-center text-sm story-request-muted">{niceName(request.recipientName)}へ</p>
+        <h1 className="story-request-invitation"><span>あなたに、聞いてみたい</span><span>ことがあります。</span></h1></div>
+      <p className="mt-6 leading-[1.8]">声でも、文章でも。<br/>思い出したことを、あなたの言葉でお聞かせください。</p>
       <button type="button" className={`${primary} mt-7`} onClick={() => setScreen('question')}>質問を見る →</button>
-      <p className="mt-6 text-[0.95rem] leading-[1.8] text-white/70">回答は{request.requesterName ? niceName(request.requesterName) : '依頼した方'}の「たて糸♾️よこ糸ブック」に収録されることがあります。</p>
-      <details className="mt-3 text-[0.95rem] leading-[1.8] text-white/75"><summary className="cursor-pointer underline underline-offset-4">掲載について詳しく見る ＋</summary><p className="mt-3">送信した文章や、声で答えた場合の音声・写真は、依頼した方が確認し、掲載を選んだ場合にBOOKやWebブックに収録されます。掲載の確認は送信直前に行います。</p></details>
-      <a href={siteUrl} target="_blank" rel="noopener noreferrer" className="mt-10 self-start text-[0.95rem] text-white/70 underline underline-offset-4">たて糸♾️よこ糸について知る ↗</a>
+      <p className="mt-6 text-[0.95rem] leading-[1.8] story-request-muted">回答は{request.requesterName ? niceName(request.requesterName) : '依頼した方'}の「たて糸♾️よこ糸ブック」に収録されることがあります。</p>
+      <details className="mt-3 text-[0.95rem] leading-[1.8] story-request-muted"><summary className="cursor-pointer underline underline-offset-4">掲載について詳しく見る ＋</summary><p className="mt-3">送信した文章や、声で答えた場合の音声・写真は、依頼した方が確認し、掲載を選んだ場合にBOOKやWebブックに収録されます。掲載の確認は送信直前に行います。</p></details>
+      <a href={siteUrl} target="_blank" rel="noopener noreferrer" className="mt-10 self-start text-[0.95rem] story-request-muted underline underline-offset-4">たて糸♾️よこ糸について知る ↗</a>
     </>}
     {screen === 'question' && question && <>
-      <div className="mb-6 flex items-center justify-end text-sm text-white/65">{index + 1} / {request.questions.length}</div>
+      <div className="mb-6 flex items-center justify-end text-sm story-request-muted">{index + 1} / {request.questions.length}</div>
       <ReadableQuestion theme={theme} prompt={question.prompt}/>
+      {question.hints && <div className="story-request-hint">
+        <p className="font-medium">語りのヒント</p>
+        <p className="mt-1 whitespace-pre-wrap leading-relaxed">{question.hints}</p>
+      </div>}
+      {question.showTimeEstimate && <p className="mb-5 text-sm leading-relaxed story-request-muted">目安：3分程度（一言でも大歓迎です）</p>}
       {conflicts[question.id] ? <div className="space-y-4"><h3 className="text-lg">下書きが2つあります</h3>
         <div className="rounded-xl bg-[#f5f3ed] p-4 text-[#18243a]"><p>この端末</p><p className="whitespace-pre-wrap">{answer?.text}</p></div>
         <div className="rounded-xl bg-[#f5f3ed] p-4 text-[#18243a]"><p>別の端末</p><p className="whitespace-pre-wrap">{conflicts[question.id].draft_text}</p></div>
         <button type="button" className={primary} onClick={() => resolveConflict('local')}>この端末の文章で続ける</button>
         <button type="button" className={secondary} onClick={() => resolveConflict('remote')}>別の端末の文章で続ける</button>
       </div> : <>
-        {mode === 'choose' && <div className="space-y-3"><button type="button" className={`${primary} flex items-center justify-center gap-2`} onClick={() => setMode('voice')}><Mic size={20}/>話して答える</button><button type="button" className={`${primary} flex items-center justify-center gap-2`} onClick={() => setMode('write')}><Pencil size={20}/>書いて答える</button>{answer?.text && <p className="mt-5 whitespace-pre-wrap rounded-xl bg-[#f5f3ed] p-5 text-[1.1rem] leading-[1.75] text-[#18243a]">{answer.text}</p>}</div>}
-        {mode === 'voice' && <div className="space-y-5"><AudioCapture onRecorded={uploadAndTranscribe} disabled={busy}/>{busy && <p role="status" className="text-sm text-white/60">録音を保存し、文字にしています…</p>}{pendingAudio && <button type="button" disabled={busy} className={secondary} onClick={() => void uploadAndTranscribe(null)}>端末に残った録音を送る</button>}{answer?.audioRecords?.at(-1)?.path && !answer?.text && <button type="button" className={secondary} onClick={retryTranscript}>文字起こしを再試行</button>}</div>}
-        {(mode === 'write' || mode === 'review') && <div className="flex min-h-[54dvh] flex-col"><div className="mb-3 flex gap-2 text-sm text-white/75">{mode === 'review' && [['clean','そのまま'],['narrative','語り調'],['essay','作品調']].map(([value,label]) => <button type="button" key={value} disabled={busy} className={`rounded-full border px-3 py-2 ${styles[question.id] === value ? 'border-[#d6bb86]' : 'border-white/25'}`} onClick={() => void chooseStyle(value)}>{label}</button>)}</div>
-          {candidate ? <div className="rounded-xl bg-[#f5f3ed] p-5 text-[18px] leading-[1.75] text-[#18243a]"><p className="mb-3 text-sm">整えた候補</p><div className="whitespace-pre-wrap">{candidate.text}</div><details className="mt-5 border-t border-[#18243a]/20 pt-3 text-[16px]"><summary>元の文章を見る</summary><p className="mt-3 whitespace-pre-wrap">{candidate.original}</p></details></div> : <textarea aria-label="回答の文章" value={answer?.text || ''} onChange={event => editText(event.target.value)} placeholder="思い出をここに書く" className="min-h-[40dvh] w-full flex-1 resize-y rounded-xl border border-white/20 bg-[#f5f3ed] p-5 text-[18px] leading-[1.75] text-[#18243a] outline-none"/>}
+        <input type="file" aria-label="添える写真" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden ref={fileInput}
+          onChange={event => { void uploadPhoto(event.target.files?.[0]); event.target.value = ''; }}/>
+        {mode === 'choose' && <AnswerReview
+          body={answer?.text || ''} photos={visiblePhotos} onRemovePhoto={photo => removePhoto(photo.id)}
+          onOpenPhoto={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')}
+          onVoice={busy ? undefined : () => setMode('voice')} voiceLabel="声で答える" onWrite={busy ? undefined : () => setMode('write')}
+          onPhoto={openPhotoPicker} photoDisabled={photoDisabled} finishLabel="回答を確認する"
+          onFinish={advance} canFinish={!busy && Boolean(answer?.text?.trim())}
+        />}
+        {mode === 'voice' && <div className="space-y-5"><AudioCapture onRecorded={uploadAndTranscribe} disabled={busy}/>{busy && <p role="status" className="text-sm story-request-muted">録音を保存し、文字にしています…</p>}{pendingAudio && <button type="button" disabled={busy} className={secondary} onClick={() => void uploadAndTranscribe(null)}>端末に残った録音を送る</button>}{answer?.audioRecords?.at(-1)?.path && !answer?.text && <button type="button" className={secondary} onClick={retryTranscript}>文字起こしを再試行</button>}<button type="button" className={secondary} disabled={busy} onClick={() => setMode('write')}>書き込む</button></div>}
+        {(mode === 'write' || mode === 'review') && <div className="flex min-h-[54dvh] flex-col"><div className="mb-3 flex gap-2 text-sm story-request-muted">{mode === 'review' && [['clean','そのまま'],['narrative','語り調'],['essay','作品調']].map(([value,label]) => <button type="button" key={value} disabled={busy} className={`rounded-full border px-3 py-2 ${styles[question.id] === value ? 'border-[#d6bb86]' : 'border-white/25'}`} onClick={() => void chooseStyle(value)}>{label}</button>)}</div>
+          {candidate ? <div className="rounded-xl bg-[#f5f3ed] p-5 text-[18px] leading-[1.75] text-[#18243a]"><p className="mb-3 text-sm">整えた候補</p><div className="whitespace-pre-wrap">{candidate.text}</div><details className="mt-5 border-t border-[#18243a]/20 pt-3 text-[16px]"><summary>元の文章を見る</summary><p className="mt-3 whitespace-pre-wrap">{candidate.original}</p></details></div> : <AnswerBodyEditor value={answer?.text || ''} onChange={editText} disabled={busy} placeholder="思い出をここに書く"/>}
           {candidate ? <div className="mt-3 flex gap-2"><button type="button" className={secondary} onClick={() => setCandidate(null)}>元の文章で続ける</button><button type="button" className={primary} onClick={() => { if (setAnswer(question.id, { text: candidate.text, dirty: true })) { setCandidate(null); void syncText(question.id).catch(() => {}); } }}>この文章を使う</button></div> : <div className="mt-3 flex gap-2"><button type="button" disabled={busy} className={secondary} onClick={() => void chooseStyle('narrative')}>✦ 整える</button><button type="button" disabled={busy || !answer?.text?.trim()} className={primary} onClick={advance}>保存する</button></div>}
-          {mode === 'review' && <button type="button" className="mt-3 min-h-11 text-sm text-white/70" onClick={() => { setCandidate(null); setMode('voice'); }}>もう一度話す</button>}
-          <button type="button" className="mt-3 min-h-11 text-sm text-white/60" onClick={discard}>保存せず終了</button>
+          {mode === 'review' && <button type="button" className="mt-3 min-h-11 text-sm story-request-muted" onClick={() => { setCandidate(null); setMode('voice'); }}>もう一度話す</button>}
+          <button type="button" className="mt-3 min-h-11 text-sm story-request-muted" onClick={discard}>保存せず終了</button>
         </div>}
-        {answer?.text && <div className="mt-6 border-t border-white/15 pt-5">
-          <label className={`${secondary} flex cursor-pointer items-center justify-center gap-2 ${busy ? 'opacity-50' : ''}`}><ImagePlus size={19}/>写真を添える
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="sr-only" disabled={busy || (answer.photoPaths || []).length >= 3}
-              onChange={event => { void uploadPhoto(event.target.files?.[0]); event.target.value = ''; }}/>
-          </label>
-          {(answer.photoPaths || []).map((path, photoIndex) => <div key={path} className="mt-2 flex items-center justify-between rounded-lg border border-white/20 px-3 py-2 text-sm text-white/75">
-            <span>写真 {photoIndex + 1} を保存しました</span><button type="button" aria-label={`写真 ${photoIndex + 1} を外す`} onClick={() => removePhoto(path)}><X size={18}/></button>
+        {mode !== 'choose' && <div className="story-request-media">
+          <button type="button" className={secondary} disabled={photoDisabled} onClick={openPhotoPicker}>写真を添える</button>
+          <AnswerPhotoStrip photos={visiblePhotos} onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')} onRemove={busy ? undefined : photo => removePhoto(photo.id)}/>
+        </div>}
+        {answer?.photoPaths?.filter(path => !visiblePhotos.some(photo => photo.id === path)).map((path) =>
+          <div key={path} className="story-request-media-item"><span>添えた写真</span>
+            <button type="button" disabled={busy} aria-label="写真を外す" onClick={() => removePhoto(path)}><X size={18}/></button>
           </div>)}
-        </div>}
-        {mode === 'choose' && answer?.text && <button type="button" className={`${primary} mt-6`} onClick={advance}>次へ →</button>}
       </>}
-      {error && <p role="alert" className="mt-4 text-sm text-rose-200">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-sm story-request-error">{error}</p>}
     </>}
     {screen === 'confirm' && <div className="space-y-6"><h1 className="text-narrative text-[1.5rem]">回答を送る前に</h1>
+      {request.questions.map((item, itemIndex) => <section key={item.id} className="story-request-confirm-answer">
+        {request.questions.length > 1 && <h2 lang="ja"><QuestionCopy text={item.prompt}/></h2>}
+        <AnswerSummary body={local.current.answers[item.id]?.text || ''} previewLength={20000}/>
+        {local.current.answers[item.id]?.audioRecords?.length > 0 && <p>録音 {local.current.answers[item.id].audioRecords.length}件</p>}
+        {local.current.answers[item.id]?.photoPaths?.length > 0 && <p>写真 {local.current.answers[item.id].photoPaths.length}枚</p>}
+        <button type="button" className={secondary} onClick={() => { setIndex(itemIndex); setMode('write'); setScreen('question'); }}>回答を編集する</button>
+      </section>)}
       <label className="block text-[1rem]">作品に載せるお名前<input value={responderName} onChange={event => setResponderName(event.target.value)} className="mt-2 min-h-14 w-full rounded-xl border border-white/30 bg-white/[0.06] px-4 text-[1.1rem]"/></label>
-      <p className="text-[1rem] leading-[1.8] text-white/80">お答えいただいた文章・音声・写真は、依頼した方が確認し、選んだ場合にBOOKやWebブックに掲載されます。</p>
+      <p className="text-[1rem] leading-[1.8] story-request-muted">お答えいただいた文章・音声・写真は、依頼した方が確認し、選んだ場合にBOOKやWebブックに掲載されます。</p>
       <label className="flex items-start gap-3 text-[1rem] leading-[1.7]"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-2 h-5 w-5"/><span>本やWebブックへの掲載について確認しました</span></label>
-      {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
+      {error && <p role="alert" className="text-sm story-request-error">{error}</p>}
       <button type="button" disabled={busy || !consent || !responderName.trim() || !answered} className={primary} onClick={submit}>{busy ? '送信中…' : '回答を送る'}</button>
     </div>}
-    {screen === 'done' && <div className="pt-[22dvh] text-center"><Check className="mx-auto text-[#d6bb86]" size={32}/><h1 className="mt-7 text-narrative text-[1.55rem]">ありがとうございました</h1><p className="mt-5 text-[1rem] leading-[1.8] text-white/70">お答えいただいた言葉を、大切に預かりました。</p><a href={siteUrl} target="_blank" rel="noopener noreferrer" className="mt-10 inline-block rounded-xl border border-white/35 px-6 py-4 text-[1rem]">たて糸♾️よこ糸について知る ↗</a></div>}
+    {screen === 'done' && <div className="pt-[22dvh] text-center"><Check className="mx-auto story-request-muted" size={32}/><h1 className="mt-7 text-narrative text-[1.55rem]">ありがとうございました</h1><p className="mt-5 text-[1rem] leading-[1.8] story-request-muted">お答えいただいた言葉を、大切に預かりました。</p><a href={siteUrl} target="_blank" rel="noopener noreferrer" className="mt-10 inline-block rounded-xl border border-white/35 px-6 py-4 text-[1rem]">たて糸♾️よこ糸について知る ↗</a></div>}
   </main></div>;
 }

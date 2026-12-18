@@ -3409,7 +3409,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [lifeOutlineReturnScene, setLifeOutlineReturnScene] = useState(null);
   const [notificationSetupReturnScene, setNotificationSetupReturnScene] = useState(null);
   const [completedThemeOrder, setCompletedThemeOrder] = useState(null);
-  const [curriculumRequestTheme, setCurriculumRequestTheme] = useState(null);
+  const [storyRequestFromHome, setStoryRequestFromHome] = useState(false);
   const [selectedThemeExtraIds, setSelectedThemeExtraIds] = useState([]);
   const activeStoryThemes = storyThemesFor(questionsDB);
   const usesNewCurriculum = activeStoryThemes !== STORY_THEMES;
@@ -9440,6 +9440,10 @@ if (getProjectRoleInviteTokenFromUrl()) {
          onStartPhotoStory={openPhotoStory}
          onOpenBookBuilder={() => { setBookBuilderResumeStep(0); setScene("book_builder"); }}
          onOpenQuestionLibrary={() => {setBookContentsTab("questions");setScene("question_library");}}
+         onOpenStoryRequest={hasFullProjectAccess(foundation?.project) ? () => {
+           setStoryRequestFromHome(true);
+           setScene("story_request");
+         } : undefined}
          onOpenSettings={() => setScene("settings")}
          onOpenLineDelivery={import.meta.env.VITE_LINE_AUTH_ENABLED === 'true' && user?.email && foundation?.project?.onboarding_status === 'completed' && notificationPref && !notificationPref.line_enabled ? () => {
            setNotificationSetupReturnScene('home');
@@ -10289,8 +10293,8 @@ onRetry={() => {
           onStartExtras={beginSelectedThemeExtras}
           onMore={() => setScene(usesNewCurriculum && completedThemeOrder === activeStoryThemes.length ? "all_curriculum_extras" : "theme_more")}
           onRequestFamilyMemory={() => {
-            setThemeMemoryReturnScene("theme_complete");
-            setScene(usesNewCurriculum && completedThemeOrder === activeStoryThemes.length ? "curriculum_request_themes" : "story_request");
+            setStoryRequestFromHome(false);
+            setScene("story_request");
           }}
           onContinue={openNextThemeIntroduction}
           onFinish={async () => {
@@ -10343,36 +10347,14 @@ onRetry={() => {
           onSent={() => {}}
         />
       )}
-      {scene === "curriculum_request_themes" && (
-        <section className="theme-more tm-scroll" aria-label="リクエストするテーマ">
-          <h2 className="tm-picker-title">リクエストするテーマ</h2>
-          {activeStoryThemes.map(theme => (
-            <button key={theme.code} className="tm-option" type="button" onClick={() => {
-              setCurriculumRequestTheme(theme);
-              setScene("curriculum_story_request");
-            }}>{theme.label}</button>
-          ))}
-          <button type="button" onClick={() => setScene("theme_complete")}>戻る</button>
-        </section>
-      )}
-      {scene === "curriculum_story_request" && (
-        <StoryRequestComposer
-          client={supabaseClient}
-          bookProjectId={foundation?.project?.id}
-          theme={curriculumRequestTheme}
-          questions={questionsDB}
-          onBack={() => setScene("curriculum_request_themes")}
-          onHome={returnToHome}
-        />
-      )}
       {scene === "story_request" && (
         <StoryRequestComposer
           client={supabaseClient}
           bookProjectId={foundation?.project?.id}
-          theme={activeStoryThemes.find(theme => theme.order === completedThemeOrder) || null}
+          initialTheme={storyRequestFromHome ? undefined : activeStoryThemes.find(theme => theme.order === completedThemeOrder)}
           questions={questionsDB}
-          onBack={() => setScene(themeMemoryReturnScene || "theme_complete")}
-          onHome={returnToHome}
+          onBack={() => setScene(storyRequestFromHome ? "home" : "theme_complete")}
+          backLabel={storyRequestFromHome ? "BOOK制作ホームに戻る" : "テーマ終了画面に戻る"}
         />
       )}
       {scene === "theme_memory_manager" && (

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { storyRequestRecipients } from "./recipients.ts";
 import { requireFamilyProjectAccess } from "../_shared/family-access.ts";
 import { storyRequestHomeUrl, storyRequestArrivalText } from "../_shared/storyRequestArrival.js";
 
@@ -103,21 +104,37 @@ serve(async request => {
   try {
     const body = await request.json().catch(() => ({}));
     const action = String(body.action || "");
-    const ownerActions = new Set(["create","list_owner","list_included","owner_preview","review","revoke"]);
+    const ownerActions = new Set(["create","recipients","list_owner","list_included","owner_preview","review","revoke"]);
     let userId = "";
+    let bearer = "";
     if (ownerActions.has(action)) {
-      const bearer = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+      bearer = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
       const { data, error } = await db.auth.getUser(bearer);
       if (!bearer || error || !data?.user) return fail("ログインし直してください", 401);
       userId = data.user.id;
     }
 
-    if (action === "create" || action === "list_owner" || action === "list_included") {
+    if (["create","recipients","list_owner","list_included"].includes(action)) {
       const projectId = String(body.bookProjectId || "");
       if (!uuid(projectId)) return fail("物語を確認できません");
-      const { data: project } = await db.from("book_projects").select("id,owner_user_id,subject_person_id,status,base_question_set_id").eq("id", projectId).maybeSingle();
+      const { data: project } = await db.from("book_projects").select("id,family_id,owner_user_id,subject_person_id,status").eq("id", projectId).maybeSingle();
       const familySubject = await requireFamilyProjectAccess(db, projectId, userId);
       if (!project || (!familySubject && project.owner_user_id !== userId)) return fail("この物語にはアクセスできません", 403);
+      const getRecipients = () => storyRequestRecipients(
+        createClient(url, Deno.env.get("SUPABASE_ANON_KEY") || "", {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${bearer}` } },
+        }), project);
+      const loadSubject = async () => {
+        if (!project.subject_person_id) return "";
+        const { data } = await db.from("persons").select("display_name,preferred_name")
+          .eq("id", project.subject_person_id).maybeSingle();
+        return String(data?.preferred_name || data?.display_name || "").trim();
+      };
+      if (action === "recipients") {
+        const [subjectName, recipients] = await Promise.all([loadSubject(), getRecipients()]);
+        return respond({ success: true, subjectName, recipients });
+      }
       if (action === "list_included") {
         const { data: requests, error: requestError } = await db.from("theme_memory_requests")
           .select("id,created_at,relationship_label")
@@ -152,7 +169,7 @@ serve(async request => {
       }
       if (action === "list_owner") {
         const { data, error } = await db.from("theme_memory_requests")
-          .select("id,theme_code,recipient_name,relationship_label,selected_questions,status,created_at,submitted_at,revoked_at,owner_viewed_at,theme_memory_answer_records(id,question_key,publication_status,responder_name)")
+          .select("id,theme_code,recipient_name,recipient_person_id,relationship_label,selected_questions,status,created_at,submitted_at,revoked_at,owner_viewed_at,theme_memory_answer_records(id,question_key,publication_status,responder_name)")
           .eq("book_project_id", projectId).not("link_token_hash", "is", null).order("created_at", { ascending: false });
         if (error) throw error;
         return respond({ success: true, requests: await Promise.all((data || []).map(async (item: any) => ({
@@ -161,62 +178,71 @@ serve(async request => {
       }
       if (project.status !== "active") return fail("現在この物語からは依頼できません", 409);
       const themeCode = String(body.themeCode || "");
-      const recipientName = String(body.recipientName || "").trim().slice(0, 80);
-      const relationship = String(body.relationship || "").trim().slice(0, 80);
-      const rawQuestions = Array.isArray(body.questions) ? body.questions : [];
-      const currentTheme = currentThemes.has(themeCode);
-      if (currentTheme) {
-        const {data: set, error: setError} = await db.from("question_sets").select("code")
-          .eq("id", project.base_question_set_id).maybeSingle();
-        if (setError || set?.code !== curriculum.version) return fail("テーマを確認してください");
+      const usesRecipientPicker = Object.hasOwn(body, "recipientPersonId");
+      const recipientPersonId = usesRecipientPicker ? body.recipientPersonId : null;
+      let recipientName = String(body.recipientName || "").trim().slice(0, 80);
+      let relationship = String(body.relationship || "").trim().slice(0, 80);
+      if (recipientPersonId !== null) {
+        if (!uuid(recipientPersonId)) return fail("送り先を確認してください");
+        const recipient = (await getRecipients()).find((person: {id:string}) => person.id === recipientPersonId);
+        if (!recipient) return fail("この人物を送り先に指定できません", 403);
+        recipientName = recipient.name.slice(0, 80);
+        relationship = recipient.relationship || "続柄未登録";
       }
-      if ((!currentTheme && !themes.has(themeCode)) || !recipientName || !relationship || rawQuestions.length < 1 || rawQuestions.length > 3) return fail("テーマ・送り先・質問を確認してください");
+      const rawQuestions = Array.isArray(body.questions) ? body.questions : [];
+      const isThemeCode = (code: string) => currentThemes.has(code) || themes.has(code) || code === "unthemed";
+      if ((!isThemeCode(themeCode)) || !recipientName || !relationship || rawQuestions.length < 1 || rawQuestions.length > 3) return fail("テーマ・送り先・質問を確認してください");
       const { data: rows, error: rowsError } = await db.from("user_questions")
         .select("id,question_id,question_text_snapshot,custom_question_text,meta_json")
         .eq("book_project_id", projectId).eq("is_active", true);
       if (rowsError) throw rowsError;
-      const byId = new Map((rows || []).filter((row: any) => row.meta_json?.theme_code === themeCode).map((row: any) => [row.id, row]));
-      const { data: person } = project.subject_person_id
-        ? await db.from("persons").select("display_name,preferred_name").eq("id", project.subject_person_id).maybeSingle() : { data: null };
-      const requesterName = String(person?.preferred_name || person?.display_name || "").trim();
+      const byId = new Map((rows || []).map((row: any) => [row.id, row]));
+      const requesterName = await loadSubject();
       const subjectName = requesterName.replace(/さん$/, "") + "さん";
-      const curriculumThemeId = themeCode.slice("ty_20261214_".length);
       const draftPrompt = (prompt: string) => requesterName ? prompt
         .replaceAll("私たちの", subjectName + "の")
         .replace(/私(?=[はがとのをにへ])/g, subjectName) : prompt;
       const questions = rawQuestions.map((item: any) => {
+        const questionTheme = item?.themeCode ?? themeCode;
+        if (!item || !isThemeCode(questionTheme)) return null;
+        const currentTheme = currentThemes.has(questionTheme);
         const sourceId = String(item.sourceQuestionId || "");
         const extraId = String(item.extraId || "");
         const customText = String(item.customText || "").trim().slice(0, 500);
         if (sourceId) {
           const row: any = byId.get(sourceId);
-          if (!row) throw new Error("Unknown source question");
-          return { id: sourceId, sourceQuestionId: sourceId, sourceQuestionKey: row.question_id || null,
-            prompt: row.custom_question_text || row.question_text_snapshot || "" };
+          if (row?.meta_json?.theme_code !== questionTheme) return null;
+          return { id: sourceId, sourceQuestionId: sourceId, sourceQuestionKey: row.question_id || null, themeCode: questionTheme,
+            prompt: String(item.editedText || "").trim().slice(0, 500) || row.custom_question_text || row.question_text_snapshot || "" };
         }
         if (extraId) {
           const itemFromCatalogue = currentTheme
             ? [...curriculum.questions, ...curriculum.requestPerspectives].find(question =>
-              question.id === extraId && question.themeId === curriculumThemeId)
+              question.id === extraId && questionTheme === "ty_20261214_" + question.themeId)
             : null;
           const editedText = String(item.editedText || "").trim().slice(0, 500);
           const prompt = currentTheme ? itemFromCatalogue && (editedText || draftPrompt(itemFromCatalogue.question))
-            : extras[themeCode]?.[extraId];
-          if (!prompt) throw new Error("Unknown extra question");
-          return { id: `extra:${extraId}`, sourceQuestionId: null, sourceQuestionKey: `extra:${extraId}`, prompt };
+            : extras[questionTheme]?.[extraId] && (editedText || extras[questionTheme][extraId]);
+          if (!prompt) return null;
+          return { id: `extra:${extraId}`, sourceQuestionId: null, sourceQuestionKey: `extra:${extraId}`, themeCode: questionTheme, prompt };
         }
-        if (customText) return { id: `custom:${crypto.randomUUID()}`, sourceQuestionId: null, sourceQuestionKey: null, prompt: customText };
-        throw new Error("質問を確認してください");
+        if (customText) return { id: `custom:${crypto.randomUUID()}`, sourceQuestionId: null, sourceQuestionKey: null, themeCode: questionTheme, prompt: customText };
+        return null;
       });
-      if (new Set(questions.map((item: any) => item.id)).size !== questions.length || questions.some((item: any) => !item.prompt)) return fail("質問が重複しています");
+      if (questions.some((item: any) => !item?.prompt)) return fail("質問とテーマを確認してください");
+      if (new Set(questions.map((item: any) => item.id)).size !== questions.length) return fail("質問が重複しています");
+      const selectedThemes = new Set(questions.map((item: any) => item.themeCode));
+      const requestTheme = selectedThemes.size === 1 ? questions[0].themeCode : "unthemed";
       const id = crypto.randomUUID();
       const rawToken = await tokenForRequest(id, key);
       const { data: created, error } = await db.from("theme_memory_requests").insert({
         id,
-        book_project_id: projectId, requester_user_id: userId, theme_code: themeCode,
+        book_project_id: projectId, requester_user_id: userId, theme_code: requestTheme,
         subject_name: requesterName || "依頼した方", requester_name_snapshot: requesterName || null,
-        recipient_name: recipientName, recipient_email: null, relationship_label: relationship,
-        selected_questions: questions, link_token_hash: await tokenHash(rawToken),
+        recipient_name: recipientName, recipient_person_id: recipientPersonId, recipient_email: null, relationship_label: relationship,
+        selected_questions: usesRecipientPicker ? questions.map((question: any) => ({
+          ...question, hints: String(body.hints || "").trim().slice(0, 250), showTimeEstimate: true,
+        })) : questions, link_token_hash: await tokenHash(rawToken),
         expires_at: new Date(Date.now() + 90 * 86400_000).toISOString(), email_delivery_status: "not_sent"
       }).select("id").single();
       if (error || !created) throw error || new Error("Request creation failed");
@@ -304,6 +330,19 @@ serve(async request => {
         if (error) throw error;
       }
       return respond({ success: true, revision: next.revision, discardedAt: next.discarded_at });
+    }
+    if (action === "draft_photos") {
+      const questionKey = String(body.questionKey || "");
+      if (!questionKeys.has(questionKey)) return fail("下書きを確認してください");
+      const { data: draft, error } = await db.from("theme_memory_answer_drafts").select("photo_paths")
+        .eq("request_id", requestId).eq("question_key", questionKey).is("discarded_at", null).maybeSingle();
+      if (error) throw error;
+      const photos = await Promise.all((draft?.photo_paths || []).filter((path: string) => path.startsWith(`${requestId}/`))
+        .map(async (path: string) => {
+          const { data } = await db.storage.from("memory-contributions").createSignedUrl(path, 3600);
+          return data?.signedUrl ? { id: path, url: data.signedUrl } : null;
+        }));
+      return respond({ success: true, photos: photos.filter(Boolean) });
     }
     if (action === "sign_upload") {
       const kind = String(body.kind || ""), mime = normalizedMime(String(body.mimeType || ""));
