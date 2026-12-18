@@ -309,7 +309,8 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
 
   if (loading) return <main className="answer-light min-h-screen p-8 text-center">読み込んでいます…</main>;
   if (!request) return <main className="answer-light min-h-screen p-8 text-center">{error || 'この依頼を開けませんでした。'}</main>;
-  const theme = (curriculumTheme(request.themeCode) || STORY_THEMES.find(item => item.code === request.themeCode))?.label || '';
+  const themeCode = question?.themeCode ?? request.themeCode;
+  const theme = (curriculumTheme(themeCode) || STORY_THEMES.find(item => item.code === themeCode))?.label || '';
   return <div className="answer-light story-request-recipient"><main className="answer-flow-column">
     {screen !== 'done' && <button type="button" className="mb-7 flex min-h-11 items-center gap-1 self-start text-[1rem] story-request-muted" onClick={() => screen === 'question' ? setScreen('intro') : screen === 'confirm' ? setScreen('question') : history.back()}><ChevronLeft size={18}/>戻る</button>}
     {screen === 'intro' && <>

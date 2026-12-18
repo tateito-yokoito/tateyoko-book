@@ -190,49 +190,54 @@ serve(async request => {
         relationship = recipient.relationship || "続柄未登録";
       }
       const rawQuestions = Array.isArray(body.questions) ? body.questions : [];
-      const currentTheme = currentThemes.has(themeCode);
-      if ((!currentTheme && !themes.has(themeCode) && themeCode !== "unthemed") || !recipientName || !relationship || rawQuestions.length < 1 || rawQuestions.length > 3) return fail("テーマ・送り先・質問を確認してください");
+      const isThemeCode = (code: string) => currentThemes.has(code) || themes.has(code) || code === "unthemed";
+      if ((!isThemeCode(themeCode)) || !recipientName || !relationship || rawQuestions.length < 1 || rawQuestions.length > 3) return fail("テーマ・送り先・質問を確認してください");
       const { data: rows, error: rowsError } = await db.from("user_questions")
         .select("id,question_id,question_text_snapshot,custom_question_text,meta_json")
         .eq("book_project_id", projectId).eq("is_active", true);
       if (rowsError) throw rowsError;
-      const byId = new Map((rows || []).filter((row: any) => row.meta_json?.theme_code === themeCode).map((row: any) => [row.id, row]));
+      const byId = new Map((rows || []).map((row: any) => [row.id, row]));
       const requesterName = await loadSubject();
       const subjectName = requesterName.replace(/さん$/, "") + "さん";
-      const curriculumThemeId = themeCode.slice("ty_20261214_".length);
       const draftPrompt = (prompt: string) => requesterName ? prompt
         .replaceAll("私たちの", subjectName + "の")
         .replace(/私(?=[はがとのをにへ])/g, subjectName) : prompt;
       const questions = rawQuestions.map((item: any) => {
+        const questionTheme = item?.themeCode ?? themeCode;
+        if (!item || !isThemeCode(questionTheme)) return null;
+        const currentTheme = currentThemes.has(questionTheme);
         const sourceId = String(item.sourceQuestionId || "");
         const extraId = String(item.extraId || "");
         const customText = String(item.customText || "").trim().slice(0, 500);
         if (sourceId) {
           const row: any = byId.get(sourceId);
-          if (!row) throw new Error("Unknown source question");
-          return { id: sourceId, sourceQuestionId: sourceId, sourceQuestionKey: row.question_id || null,
+          if (row?.meta_json?.theme_code !== questionTheme) return null;
+          return { id: sourceId, sourceQuestionId: sourceId, sourceQuestionKey: row.question_id || null, themeCode: questionTheme,
             prompt: String(item.editedText || "").trim().slice(0, 500) || row.custom_question_text || row.question_text_snapshot || "" };
         }
         if (extraId) {
           const itemFromCatalogue = currentTheme
             ? [...curriculum.questions, ...curriculum.requestPerspectives].find(question =>
-              question.id === extraId && question.themeId === curriculumThemeId)
+              question.id === extraId && questionTheme === "ty_20261214_" + question.themeId)
             : null;
           const editedText = String(item.editedText || "").trim().slice(0, 500);
           const prompt = currentTheme ? itemFromCatalogue && (editedText || draftPrompt(itemFromCatalogue.question))
-            : extras[themeCode]?.[extraId] && (editedText || extras[themeCode][extraId]);
-          if (!prompt) throw new Error("Unknown extra question");
-          return { id: `extra:${extraId}`, sourceQuestionId: null, sourceQuestionKey: `extra:${extraId}`, prompt };
+            : extras[questionTheme]?.[extraId] && (editedText || extras[questionTheme][extraId]);
+          if (!prompt) return null;
+          return { id: `extra:${extraId}`, sourceQuestionId: null, sourceQuestionKey: `extra:${extraId}`, themeCode: questionTheme, prompt };
         }
-        if (customText) return { id: `custom:${crypto.randomUUID()}`, sourceQuestionId: null, sourceQuestionKey: null, prompt: customText };
-        throw new Error("質問を確認してください");
+        if (customText) return { id: `custom:${crypto.randomUUID()}`, sourceQuestionId: null, sourceQuestionKey: null, themeCode: questionTheme, prompt: customText };
+        return null;
       });
-      if (new Set(questions.map((item: any) => item.id)).size !== questions.length || questions.some((item: any) => !item.prompt)) return fail("質問が重複しています");
+      if (questions.some((item: any) => !item?.prompt)) return fail("質問とテーマを確認してください");
+      if (new Set(questions.map((item: any) => item.id)).size !== questions.length) return fail("質問が重複しています");
+      const selectedThemes = new Set(questions.map((item: any) => item.themeCode));
+      const requestTheme = selectedThemes.size === 1 ? questions[0].themeCode : "unthemed";
       const id = crypto.randomUUID();
       const rawToken = await tokenForRequest(id, key);
       const { data: created, error } = await db.from("theme_memory_requests").insert({
         id,
-        book_project_id: projectId, requester_user_id: userId, theme_code: themeCode,
+        book_project_id: projectId, requester_user_id: userId, theme_code: requestTheme,
         subject_name: requesterName || "依頼した方", requester_name_snapshot: requesterName || null,
         recipient_name: recipientName, recipient_person_id: recipientPersonId, recipient_email: null, relationship_label: relationship,
         selected_questions: usesRecipientPicker ? questions.map((question: any) => ({

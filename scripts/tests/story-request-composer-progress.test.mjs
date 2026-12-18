@@ -61,3 +61,19 @@ test('family request sends unchanged source questions alongside extras and a cus
   ]);
   assert.throws(() => buildStoryRequestQuestionPayload(['source:unknown'], '', available));
 });
+
+test('one request retains the order, themes and edits of questions chosen across themes', () => {
+  const available = [
+    { key: 'extra:childhood', kind: 'extra', id: 'childhood', themeCode: 'ty_20261214_childhood' },
+    { key: 'extra:family', kind: 'extra', id: 'family', themeCode: 'ty_20261214_family' },
+    { key: 'extra:work', kind: 'extra', id: 'work', themeCode: 'ty_20261214_work' },
+  ];
+  const selected = ['extra:work', 'extra:family'];
+  const edited = { 'extra:work': 'お仕事の思い出を教えてください。' };
+  assert.deepEqual(buildStoryRequestQuestionPayload(selected, ['自由な質問'], available, edited, 'unthemed'), [
+    { extraId: 'work', themeCode: 'ty_20261214_work', editedText: edited['extra:work'] },
+    { extraId: 'family', themeCode: 'ty_20261214_family' },
+    { customText: '自由な質問', themeCode: 'unthemed' },
+  ]);
+  assert.throws(() => buildStoryRequestQuestionPayload([...selected, 'extra:childhood'], ['4問目'], available, edited, 'unthemed'));
+});

@@ -15,6 +15,7 @@ export function readStoryRequestProgress(key, storage = globalThis.localStorage)
       selected: Array.isArray(value.selected) ? value.selected.filter(item => typeof item === 'string').slice(0, 3) : [],
       ...(value.edits && typeof value.edits === 'object' ? {edits:value.edits} : {}),
       ...(typeof value.themeCode === 'string' ? { themeCode: value.themeCode } : {}),
+      ...(typeof value.sentThemeCode === 'string' ? { sentThemeCode: value.sentThemeCode } : {}),
       ...(Array.isArray(value.customQuestions) ? {
         customQuestions: value.customQuestions.filter(item => typeof item === 'string').slice(0, 3)
           .map(item => item.slice(0, 500)),
@@ -63,16 +64,19 @@ export function requestMatchesCreatingDraft(request, draft) {
   return JSON.stringify(expected) === JSON.stringify(actual);
 }
 
-export function buildStoryRequestQuestionPayload(selected, custom, available, edits = {}) {
+export function buildStoryRequestQuestionPayload(selected, custom, available, edits = {}, customThemeCode) {
   const questions = selected.map(key => {
     const item = available.find(question => question.key === key);
     if (!item) throw new Error('選択した質問を確認できませんでした');
     const source = item.kind === 'source' ? { sourceQuestionId: item.id } : { extraId: item.id };
+    if (item.themeCode) source.themeCode = item.themeCode;
     return typeof edits[key] === 'string' && edits[key].trim()
       ? {...source, editedText:edits[key].trim()} : source;
   });
   const customTexts = Array.isArray(custom) ? custom : [custom];
-  for (const text of customTexts.map(text => text.trim()).filter(Boolean)) questions.push({ customText: text });
+  for (const text of customTexts.map(text => text.trim()).filter(Boolean)) {
+    questions.push(customThemeCode ? { customText: text, themeCode: customThemeCode } : { customText: text });
+  }
   if (questions.length > 3) throw new Error('質問は3つまで選べます');
   return questions;
 }

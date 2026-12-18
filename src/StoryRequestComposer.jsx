@@ -111,20 +111,22 @@ export default function StoryRequestComposer({
   const [error, setError] = useState('');
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
-  const available = useMemo(() => (curriculumRequestOptions(theme.code, questions) || []).map(option => ({
-    ...option, key: 'extra:' + option.id,
-  })), [questions, theme.code]);
+  const catalogue = useMemo(() => BOOK_MAIN_THEMES.flatMap(item =>
+    curriculumRequestOptions(item.code, questions).map(option => ({
+      ...option, key: 'extra:' + option.id, themeCode: item.code, themeLabel: item.label,
+    }))), [questions]);
+  const available = catalogue.filter(option => option.themeCode === theme.code);
   const selectedPerson = directory?.recipients.find(person => person.id === recipientPersonId);
   const name = selectedPerson?.name || (!recipientPersonId ? recipientName.trim() : '');
   const resolvedRelationship = recipientPersonId ? selectedPerson?.relationship || ''
     : relationship === 'その他' ? relationshipDetail.trim() || 'その他' : relationship;
   const recipientReady = recipientPersonId ? Boolean(selectedPerson) : Boolean(name && resolvedRelationship);
-  const selectedQuestions = selected.map(key => available.find(item => item.key === key)).filter(Boolean);
+  const selectedQuestions = selected.map(key => catalogue.find(item => item.key === key)).filter(Boolean);
   const subject = directory?.subjectName?.replace(/さん$/, '');
   const messageDefault = delegated ? delegatedRequestMessage(subject) : STORY_REQUEST_MESSAGE;
   const message = messageOverride ?? messageDefault;
   const relationshipLabel = `${subject ? subject + 'さん' : 'BOOKの主人公'}から見た関係`;
-  const defaultPrompt = item => subject && curriculumRequestOptions(theme.code)
+  const defaultPrompt = item => subject
     ? item.text.replaceAll('私たちの', `${subject}さんの`).replace(/私(?=[はがとのをにへ])/g, `${subject}さん`)
     : item.text;
   const count = selectedQuestions.length + customQuestions.filter(text => text.trim()).length;
@@ -134,10 +136,8 @@ export default function StoryRequestComposer({
     relationshipCategory: relationship, relationshipDetail, hints, ...patch
   });
   const changeTheme = next => {
-    if ((selected.length || customQuestions.some(text => text.trim()))
-      && !window.confirm('テーマを変えると、選んだり入力したりした質問が消えます。変更しますか？')) return;
-    setThemeCode(next); setSelected([]); setCustomQuestions([]); setEdits({});
-    saveEditing({ themeCode: next, selected: [], customQuestions: [], edits: {} });
+    setThemeCode(next);
+    saveEditing({ themeCode: next });
   };
   const toggle = key => {
     const next = selected.includes(key) ? selected.filter(item => item !== key) : [...selected, key];
@@ -164,6 +164,7 @@ export default function StoryRequestComposer({
     if (step !== 'restoring' || !bookProjectId) return;
     const progress = readStoryRequestProgress(progressKey);
     if (!progress) { setError('保存した依頼を確認できませんでした。'); return; }
+    const sentThemeCode = progress.sentThemeCode || progress.themeCode || themeCode;
     let cancelled = false;
     const restore = async () => {
       setBusy(true); setError('');
@@ -171,20 +172,20 @@ export default function StoryRequestComposer({
         let requestId = progress.requestId;
         if (progress.status === 'creating') {
           const list = await invokeStoryRequest(client, { action: 'list_owner', bookProjectId });
-          const match = (list.requests || []).find(item => item.theme_code === themeCode
+          const match = (list.requests || []).find(item => item.theme_code === sentThemeCode
             && !item.revoked_at && requestMatchesCreatingDraft(item, progress));
           if (!match) throw new Error('作成途中の依頼をまだ確認できません。少し待って再確認してください。');
           requestId = match.id;
         }
         const result = await invokeStoryRequest(client, { action: 'owner_preview', requestId });
         if (cancelled) return;
-        if (result.request?.book_project_id !== bookProjectId || result.request?.theme_code !== themeCode || result.request?.revoked_at) {
+        if (result.request?.book_project_id !== bookProjectId || result.request?.theme_code !== sentThemeCode || result.request?.revoked_at) {
           throw new Error('この依頼は再表示できません。');
         }
         setRecipientName(result.request.recipient_name || '');
         setRecipientPersonId(result.request.recipient_person_id || '');
         setCreated({ requestId, url: result.url });
-        writeStoryRequestProgress(progressKey, { status: 'created', requestId, themeCode });
+        writeStoryRequestProgress(progressKey, { status: 'created', requestId, themeCode, sentThemeCode });
         setStep('share');
       } catch (caught) {
         if (!cancelled) setError(caught.message || '依頼を確認できませんでした。');
@@ -205,16 +206,20 @@ export default function StoryRequestComposer({
   const create = async () => {
     if (busy || !recipientReady || count < 1 || count > maxQuestions) return;
     setBusy(true); setError('');
-    const creatingProgress = { status: 'creating', step: 'questions', themeCode, selected, customQuestions, edits, hints, recipientPersonId,
-      recipientName: name, relationship: resolvedRelationship, relationshipCategory: relationship, relationshipDetail, createStartedAt: new Date().toISOString() };
-    writeStoryRequestProgress(progressKey, creatingProgress);
     try {
-      const payload = buildStoryRequestQuestionPayload(selected, customQuestions, available, edits);
+      const payload = buildStoryRequestQuestionPayload(selected, customQuestions, catalogue, edits, unthemed.code);
+      const questionThemes = new Set(payload.map(question => question.themeCode));
+      const sentThemeCode = questionThemes.size === 1 ? payload[0].themeCode : unthemed.code;
+      writeStoryRequestProgress(progressKey, {
+        status: 'creating', step: 'questions', themeCode, sentThemeCode, selected, customQuestions, edits, hints,
+        recipientPersonId, recipientName: name, relationship: resolvedRelationship, relationshipCategory: relationship,
+        relationshipDetail, createStartedAt: new Date().toISOString(),
+      });
       const result = await invokeStoryRequest(client, { action: 'create', bookProjectId,
-        themeCode: theme.code, recipientName: name, relationship: resolvedRelationship,
+        themeCode: sentThemeCode, recipientName: name, relationship: resolvedRelationship,
         recipientPersonId: recipientPersonId || null, hints: hints.trim(), questions: payload });
       setRecipientName(name);
-      writeStoryRequestProgress(progressKey, { status: 'created', requestId: result.requestId, themeCode });
+      writeStoryRequestProgress(progressKey, { status: 'created', requestId: result.requestId, themeCode, sentThemeCode });
       setCreated(result); setStep('share');
     } catch (caught) { setError(caught.message); setStep('restoring'); setRestoreAttempt(value => value + 1); }
     finally { setBusy(false); }
@@ -309,7 +314,14 @@ export default function StoryRequestComposer({
           {[unthemed, ...BOOK_MAIN_THEMES].map(item => <option key={item.code} value={item.code} className="text-slate-900">{item.label}</option>)}
         </select>
       </label>
-      <p className="text-sm leading-relaxed text-white/70">質問は1つで十分です。必要に応じて3つまで追加できます。</p>
+      <p className="text-sm leading-relaxed text-white/70">テーマをまたいで、合計3問まで選べます。</p>
+      <p role="status" className="text-sm text-white/75">選択中 {count} / {maxQuestions}問</p>
+      {selectedQuestions.some(item => item.themeCode !== theme.code) && <ul className="space-y-1">
+        {selectedQuestions.filter(item => item.themeCode !== theme.code).map(item => (
+          <li key={item.key}><button type="button" className="min-h-11 text-left text-sm underline underline-offset-4"
+            onClick={() => changeTheme(item.themeCode)}>{item.title}（{item.themeLabel}）</button></li>
+        ))}
+      </ul>}
       {available.length > 0 && <div className="space-y-2">{available.map(item => {
         const checked = selected.includes(item.key);
         const title = item.title || item.text;
