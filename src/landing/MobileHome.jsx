@@ -78,11 +78,15 @@ export default function MobileHome({ Voices, GiftTerms, invitation }) {
     let active = true;
     // Hold the opening frame until the remaining layers can play without gaps.
     const images = [...film.current.querySelectorAll("img")];
+    const voicePlayer = audio.current;
+    const comparisonPlayer = video.current;
     Promise.allSettled(images.map((i) => i.decode())).then(() => {
       if (active) setReady(true);
     });
     return () => {
       active = false;
+      voicePlayer.pause();
+      comparisonPlayer.pause();
     };
   }, []);
   useEffect(() => {
@@ -713,7 +717,11 @@ export default function MobileHome({ Voices, GiftTerms, invitation }) {
                   自分のために
                 </label>
               </div>
-              <p id="info"></p>
+              <p id="info">
+                {gift
+                  ? "お父さん、お母さんに、ご自身の人生を語ってもらう時間を贈ります。"
+                  : "これまでの人生を振り返り、子どもたちに手渡したい思い出を自分のことばで綴ります。"}
+              </p>
             </fieldset>
             <fieldset>
               <legend>本の仕立て</legend>
