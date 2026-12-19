@@ -5,7 +5,7 @@ const target = 'output/lp-dec';
 fs.mkdirSync(target, { recursive: true });
 const { outputFiles } = buildSync({
   stdin: {
-    contents: "import React from 'react';import {createRoot} from 'react-dom/client';React.offlineTag=(...args)=>renderTag(React,...args);import LP from './src/landing/HomeJourneyReview.jsx'; createRoot(document.getElementById('root')).render(<LP showExamples/>)",
+    contents: "import React from 'react';import {createRoot} from 'react-dom/client';React.offlineTag=(...args)=>renderTag(React,...args);import LP from './src/landing/HomeJourneyReview.jsx'; createRoot(document.getElementById('root')).render(<LP/>)",
     resolveDir: process.cwd(),
     loader: 'jsx',
   },
@@ -19,7 +19,7 @@ const output = ext => outputFiles.find(file => file.path.endsWith(ext)).text;
 const html = '<!doctype html><html lang="ja"><meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>たて糸∞よこ糸｜家族の人生を、家族のチカラに。</title><style>body{margin:0}button{font:inherit;cursor:pointer}</style>';
 const data = {};
 const assets = ['output/lp-dec/photos/roots.jpg',
-  ...['yard','gather','interview','pages'].map(x=>'output/lp-dec/photos/'+x+'.jpg'),'site/lifestyle.jpg','site/hp-renewal/review/voice-models.jpg','site/hp-renewal/tateito-yokoito-wordmark.png','site/hp-renewal/review/book-softcover.jpg','site/hp-renewal/hero-woman-remembering.png',
+  ...['yard','gather','interview','pages'].map(x=>'output/lp-dec/photos/'+x+'.jpg'),'site/lifestyle.jpg','site/hp-renewal/tateito-yokoito-wordmark.png','site/hp-renewal/review/book-softcover.jpg','site/hp-renewal/hero-woman-remembering.png',
   ...['timeline.png','ancestors.png','all.png','person.png','shelf.png','write.png','answer.png','question.png','near.png','rings.png'].map(x=>'site/hp-renewal/review/'+x),...['web-book-user.png','family-history-blank.jpg','present-mother-daughter.png','founder-and-son.jpg'].map(x=>'site/hp-story-preview/'+x),...['page-57-no-qr.jpg','page-58.jpg','week3-4-100s.mp3'].map(x=>'assets/book-sample-'+x)];
 for (const file of assets) {
   const path = file.startsWith('output/') ? file : 'public/' + file;

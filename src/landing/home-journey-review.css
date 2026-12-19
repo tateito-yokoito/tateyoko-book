@@ -64,7 +64,7 @@
 }
 .hjr-share > div a, .hjr-share > div button { display: inline-block; margin: 8px 9px 0 0; text-decoration: underline; padding: 4px 0; }
 .hjr-share button { border: 0; background: none; cursor: pointer; }
-.hjr-share .hjr-share-url { overflow-wrap: anywhere; margin-top: 3px; }
+.hjr-share .hjr-invitation { white-space: pre-line; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .hjr .hjr-help { color: #516259; font-size: .9rem; margin-top: 7px; }
 .hjr {line-height:1.95; overflow-wrap:anywhere}
 .hjr img:not(.hp-family-power-wordmark img){display:block;width:100%;height:auto;border-radius:4px}

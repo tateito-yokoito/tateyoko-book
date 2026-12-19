@@ -12,29 +12,35 @@ function TrialLink() {
   return <a className="hjr-primary" href={trial}>無料の3問を試す <span aria-hidden="true">→</span></a>;
 }
 
-function SendToFamily({ label = '無料の3問を家族に送る' }) {
-  const [message, setMessage] = useState('');
-  const lineShare = 'https://line.me/R/msg/text/?' + encodeURIComponent(
-    '昔のこと、よかったら聞かせて。最初の3問を、今度一緒に試してみない？\n' + trial,
-  );
+const invitation = '子どもの頃の話、今度聞かせてほしいな。声でも文字でも答えられる無料の質問が3つあるよ。今度一緒にやってみない？';
+const shareText = invitation + '\n' + trial;
+const lineShare = 'https://line.me/R/msg/text/?' + encodeURIComponent(shareText);
 
-  async function copyLink() {
+function SendToFamily({ label = '無料の3問を家族に送る' }) {
+  const [copyState, setCopyState] = useState('idle');
+
+  async function copyInvitation() {
     try {
-      await navigator.clipboard.writeText(trial);
-      setMessage('体験リンクをコピーしました。');
+      await navigator.clipboard.writeText(shareText);
+      setCopyState('copied');
     } catch {
-      setMessage('下のURLを選択してコピーしてください。');
+      setCopyState('manual');
     }
   }
 
-  return <details className="hjr-share">
+  return <details className="hjr-share" onToggle={event => {
+    if (!event.currentTarget.open) setCopyState('idle');
+  }}>
     <summary>{label}</summary>
     <div>
-      <p>LINEでは、次の文面を添えて送れます。<br/>「昔のこと、よかったら聞かせて。最初の3問を、今度一緒に試してみない？」</p>
+      <p>LINEでは、次の文面を添えて送れます。</p>
+      <p className="hjr-invitation">{copyState === 'manual' ? shareText : invitation}</p>
       <a href={lineShare} target="_blank" rel="noreferrer">LINEを開く</a>
-      <button type="button" onClick={copyLink}>リンクをコピー</button>
-      <a className="hjr-share-url" href={trial}>{trial}</a>
-      <p role="status">{message}</p>
+      <button type="button" onClick={copyInvitation}>文面とURLをコピー</button>
+      <p role="status">
+        {copyState === 'copied' && '文面とURLをコピーしました。'}
+        {copyState === 'manual' && '上の文面とURLを選択してコピーしてください。'}
+      </p>
     </div>
   </details>;
 }
@@ -411,7 +417,9 @@ export default function HomeJourneyReview({ showExamples = false }) {
           <div className="pair">
             <article id="parent-gift"><img src={story+'present-mother-daughter.png'} loading="lazy" alt="母と娘のひととき"/>
               <h3>親に贈りたい。<br/>でも、やってくれるかな。</h3>
-              <p>ギフト用の購入画面で、どちらのスマホを使うか選びます。親御さんのスマホでご本人に語ってもらうことも、あなたのスマホで一緒に進めることもできます。</p>
+              <p><strong>贈るのは、親の人生を一冊にする機会です。</strong></p>
+              <p>親御さんのスマホで始めるなら、購入完了画面の「受取リンク」をコピーして、LINEなどで送ります。</p>
+              <p>あなたのスマホで一緒に進めるなら、親御さんの登録は不要です。</p>
               <dl className="concerns">
                 <dt>興味を持ってくれるかな？</dt><dd>まずは無料の3問を送って、親子で一緒に試せます。</dd>
                 <dt>スマホの操作が心配です。</dt><dd>ご家族が聞き手になることも、<a href="#omakase">おまかせプラン</a>でスタッフに頼むこともできます。</dd>
