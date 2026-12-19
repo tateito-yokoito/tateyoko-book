@@ -52,8 +52,22 @@
     <link rel="stylesheet" href="/omakase-plan.css" />
     <link rel="stylesheet" href="/assets/homepage-typography-20261024.css" />
     <script defer src="/assets/hp-copy-20261011.js"></script>
+<style>
+#release-note {
+  margin: 0;
+  padding: 10px 12px;
+  background: #d8e8cc;
+  color: #234435;
+  text-align: center;
+  font: 500 clamp(13px, 1.1vw, 15px)/1.6 "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  letter-spacing: .06em;
+  text-wrap-style: balance;
+}
+body:not(:has(.hp-family-power-header)) #release-note { display: none }
+</style>
   </head>
   <body>
+<p id="release-note" role="note">正式リリースまで、今しばらくお待ちください。</p>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
     <script src="/family-invite-bootstrap.js"></script>
