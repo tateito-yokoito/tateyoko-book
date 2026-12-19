@@ -80,9 +80,9 @@
   .fp-home-growth-v5 :is(.fhg-books, .fhg-growth, .fhg-news, #fp-home-people) { margin: 0; }
   .fp-home-growth-v5 .fhg-books { padding: 13px 18px; }
   .fp-home-growth-v5 :is(.fhg-tree-link, .fhg-news > header) { min-height: 76px; }
-  .fp-home-growth-v5 :is(.fhg-tree-link, .fhg-growth > .fhg-growth-toggle, .fhg-news > header,
+  .fp-home-growth-v5 :is(.fhg-tree-link, .fhg-growth-controls > .fhg-growth-toggle, .fhg-news > header,
     .fhg-news > .fhg-news-summary, .fhg-news-content) { padding-inline: 18px; }
-  .fp-home-growth-v5 :is(.fhg-growth > .fhg-growth-toggle, .fhg-news > .fhg-news-summary) { min-height: 49px; }
+  .fp-home-growth-v5 :is(.fhg-growth-controls > .fhg-growth-toggle, .fhg-news > .fhg-news-summary) { min-height: 49px; }
   .fp-home-growth-v5 :is(.fhg-books h2, .fhg-tree-link strong, .fhg-news h2, #fp-home-people .fp-home-people-heading h2) {
     font-size: 1.1875rem;
   }

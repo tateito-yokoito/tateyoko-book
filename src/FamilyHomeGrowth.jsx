@@ -49,7 +49,7 @@ function MetricValue({ metric, unit }) {
   return metric?.total == null ? '—' : <>{formatNumber.format(metric.total)}<small>{unit}</small></>;
 }
 
-function GrowthCard({ stats, status, onTree, treeIllustration }) {
+function GrowthCard({ stats, status, onTree, treeIllustration, onParticipants }) {
   const [open,setOpen] = useState(false);
   const id = useId();
   const metrics = stats || {};
@@ -66,18 +66,32 @@ function GrowthCard({ stats, status, onTree, treeIllustration }) {
     {peopleOnly ? <p className="fhg-growth-visible-count">
       <span>家系図</span><strong><MetricValue metric={metrics.people} unit="人"/></strong>
     </p> : <>
+    <div className="fhg-growth-controls">
     <button type="button" className="fhg-fold fhg-growth-toggle" aria-expanded={open}
       aria-controls={id} onClick={() => setOpen(value => !value)}>
       {open ? <span>参加状況</span> : <span className="fhg-growth-summary">{summaryIndicators.map(([key,label,unit]) =>
-        <span key={key}><span>{label}</span><b><MetricValue metric={metrics[key]} unit={unit}/></b></span>)}</span>}
+        <span key={key} className={key === 'participants' && onParticipants ? 'fhg-participant-slot' : undefined}
+          aria-hidden={key === 'participants' && onParticipants ? true : undefined}><span>{label}</span><b><MetricValue metric={metrics[key]} unit={unit}/></b></span>)}</span>}
       <ChevronDown aria-hidden="true"/>
     </button>
+    {!open && onParticipants && <div className="fhg-participant-target">
+      <div className="fhg-growth-summary">
+        <button type="button" onClick={onParticipants} aria-label={metrics.participants?.total == null ?
+          'この家系図の参加者を開く' : `参加 ${formatNumber.format(metrics.participants.total)}人・この家系図の参加者を開く`}>
+          <span>参加</span><b><MetricValue metric={metrics.participants} unit="人"/></b>
+        </button>
+      </div>
+    </div>}
+    </div>
     <div id={id} className="fhg-growth-content" hidden={!open}>
       {status === 'error' ? <p className="fhg-empty" role="status">家族の情報を読み込めませんでした。</p> :
         status === 'loading' ? <p className="fhg-empty" role="status">家族の情報を読み込んでいます。</p> :
         <><dl className="fhg-metrics">{indicators.map(([key,label,unit]) =>
           <div key={key}><dt>{label}{metrics[key]?.increase>0 && <span className="fhg-gain">＋{metrics[key].increase}{unit}</span>}</dt>
-            <dd><MetricValue metric={metrics[key]} unit={unit}/></dd></div>)}</dl>
+            <dd>{key === 'participants' && onParticipants ?
+              <button type="button" className="fhg-participant-detail-link" onClick={onParticipants}
+                aria-label="この家系図の参加者を開く"><MetricValue metric={metrics[key]} unit={unit}/></button>
+              : <MetricValue metric={metrics[key]} unit={unit}/>}</dd></div>)}</dl>
           {hasIncrease && <p className="fhg-metrics-note">＋は直近30日間の増加</p>}</>}
     </div>
     </>}
@@ -169,11 +183,11 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
   </section>;
 }
 
-export default function FamilyHomeGrowth({ books, onResumeBook, producingPeople, onOpenPerson, stats, status, summary, news, people, onTree, treeIllustration, onActivity, onPickRecords }) {
+export default function FamilyHomeGrowth({ books, onResumeBook, producingPeople, onOpenPerson, stats, status, summary, news, people, onTree, treeIllustration, onActivity, onPickRecords, onParticipants }) {
   return <>
     <div className="fhg-overview">
       <BooksInProduction books={books} onResume={onResumeBook} producingPeople={producingPeople} onOpenPerson={onOpenPerson}/>
-      <GrowthCard stats={stats} status={status} onTree={onTree} treeIllustration={treeIllustration}/>
+      <GrowthCard stats={stats} status={status} onTree={onTree} treeIllustration={treeIllustration} onParticipants={onParticipants}/>
     </div>
     {(news || onPickRecords) && <News summary={summary} status={status} news={news} people={people} onActivity={onActivity} onPickRecords={onPickRecords}/>}
   </>;

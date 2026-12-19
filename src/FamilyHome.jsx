@@ -63,7 +63,7 @@ function FamilyPeople({ people, groups, storageKey, onOpenPerson, onManageGroups
 }
 
 export default function FamilyHome({ people = [], groups = [], books = [], selfId, storageKey, onAddPerson, onOpenPerson,
-  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, sampleBookHref = null, desktopSampleBookHref = null, growth = null, navigation = null, accountName = null, initialOpenGroup = null, loading = false }) {
+  onTree, onOpenBook, onResumeBook, onSwitchAccount, onSettings, onManageGroups, onPickRecords, onParticipants, sampleBookHref = null, desktopSampleBookHref = null, growth = null, navigation = null, accountName = null, initialOpenGroup = null, loading = false }) {
   const resumablePeople = new Set(books.map(book => book.personId));
   const producingPeople = growth ? [] : people.filter(person =>
     person.book_in_production && !resumablePeople.has(person.id));
@@ -107,7 +107,7 @@ export default function FamilyHome({ people = [], groups = [], books = [], selfI
           producingPeople={producingPeople} onOpenPerson={onOpenPerson}
           stats={growth ? growth.stats : {people:{total:people.length}}} status={growth?.status}
           summary={growth?.summary} news={growth?.news} onActivity={growth?.onActivity}
-          people={people} onTree={onTree} treeIllustration={treeIllustration} onPickRecords={onPickRecords}/>
+          people={people} onTree={onTree} treeIllustration={treeIllustration} onPickRecords={onPickRecords} onParticipants={onParticipants}/>
         {!selfId && onAddPerson && <button type="button" className="fp-home-primary" onClick={onAddPerson}><Plus aria-hidden="true"/>自分を登録する</button>}
         {peopleSection}
         <div className="fhg-utilities">

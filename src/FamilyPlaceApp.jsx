@@ -27,6 +27,7 @@ import { readFamilyPlaceHome, rememberFamilyPlaceHome, selectFamilyPlaceHome } f
 import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
 import FamilyHome, { FamilyHomeNav, familyHomeDisplayGroups } from './FamilyHome.jsx';
 import FamilyAvatar, { FamilyAvatarProvider } from './FamilyAvatar.jsx';
+import FamilyTreeParticipants from './FamilyTreeParticipants.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
 import { TimelineAttachmentPicker, defaultAttachmentSharing, hasIncompleteAttachmentSharing } from './FamilyTimelinePhotos.jsx';
 import { familyStorageFullMessage, familyStorageQuota, formatFamilyStorage } from './lib/familyStorage.js';
@@ -210,6 +211,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       : createFamilyRecordShelfStore(dataClient,user.id,familyId,selectedId,true);
   }, [renderRecords, demoRecordStore, accountRecords, user?.id, familyId, selectedId, contextualRecords, timelineRecordStore, dataClient]);
   const [personEntry, setPersonEntry] = useState('home');
+  const [participantsEntry, setParticipantsEntry] = useState('home');
   const [bookEntry, setBookEntry] = useState('home');
   const [screen, setScreen] = useState(renderRecords ? 'person' : treePreview || (!homePreview && publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && entryParams.get('view') === 'tree') ? 'tree' : ['spouse','cousin'].includes(groupPreview) ? 'family-invitation' : 'home');
@@ -361,7 +363,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (screen === 'tree' && restoreTreeScrollRef.current) {
       window.scrollTo(0, Number(treeViewRef.current.scrollY) || 0);
       restoreTreeScrollRef.current = false;
-    } else if (editingProfile || screen === 'person' || screen === 'tree') window.scrollTo(0, 0);
+    } else if (editingProfile || screen === 'person' || screen === 'tree' || screen === 'participants') window.scrollTo(0, 0);
     if (publicDemo && screen === 'profile' && profileSection === 'relations')
       relationSectionRef.current?.scrollIntoView({ block:'start' });
     if (screen === 'profile' && profileSection === 'facts') factForm.current?.scrollIntoView({ block:'start' });
@@ -1959,6 +1961,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         await onRecorded('', 0, '', blob);
       }}>音声保存を再試行する</button>}</div>}
   </div>;
+  const backFromPerson = personEntry === 'tree' ? returnToTree
+    : personEntry === 'participants' ? () => setScreen('participants') : goHome;
   const personContentAvailable = activeTab === 'memories'
     || (loadedPersonScope === personScope && failedPersonScope !== personScope);
   const selfPerson = people.find(item => item.id === selfId);
@@ -1987,13 +1991,17 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           : screen === 'profile' ? leaveProfile(profileReturnToTree ? returnToTree : () => setScreen('person'))
           : addingFamily ? leaveProfile(newPersonAnchorId ? returnToTree : goHome)
           : screen === 'family-invitation' ? setScreen(selectedId ? 'person' : 'settings')
+          : screen === 'participants' ? setScreen(participantsEntry)
           : screen === 'person' ? goHome() : setScreen('home')}><ChevronLeft/>{(screen === 'profile' && profileReturnToTree) || (addingFamily && newPersonAnchorId) ? '家系図に戻る' : '戻る'}</button>
       {screen === 'profile' && profileReturnToTree
         ? <button className="fp-header-person-link" onClick={() => leaveProfile(() => openPerson(person.id, 'tree'))}>
           この人の個人ページを開く<ChevronRight/></button>
-        : <span>{person?.display_name || '家族の場所'}</span>}
+        : <span>{screen === 'participants' ? '家族の場所' : person?.display_name || '家族の場所'}</span>}
     </header>}
     {error && <p className="fp-error" role="alert">{error}</p>}
+    {screen === 'participants' && !publicDemo && familyId &&
+      <FamilyTreeParticipants key={`${user.id}:${familyId}`} client={dataClient} familyId={familyId} people={people}
+        onOpenPerson={id => openPerson(id, 'participants')}/>}
     {screen === 'settings' && <section className="fp-section fp-form">
       <h1>設定</h1>
       {!publicDemo && <section className="fp-card fp-form fp-settings-account" aria-labelledby="fp-settings-account">
@@ -2006,6 +2014,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         <button className="fp-outline" type="button" onClick={openAccountSwitch}>別のアカウントで開く</button>
       </section>}
       {!publicDemo && <details className="fp-card fp-form"><summary>家系図の管理</summary>
+        {familyId && <button type="button" className="fp-outline" onClick={() => {
+          setParticipantsEntry('settings');
+          setScreen('participants');
+        }}>この家系図の参加者を見る</button>}
         <label>対象の人物<select value={managementPerson} onChange={e=>setManagementPerson(e.target.value)}>
           <option value="">人物を選ぶ</option>{people.map(p=><option key={p.id} value={p.id}>{p.display_name}</option>)}</select></label>
         {people.some(p=>p.id===managementPerson) && <FamilyPersonDisposition key={managementPerson} client={dataClient} person={people.find(p=>p.id===managementPerson)}/>}
@@ -2082,6 +2094,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         `family-home-groups:${user.id}:${familyId}:${location.search.includes('family_home_preview=large')?'large':''}`}
       onAddPerson={canManageFamily ? () => startAddPerson() : null}
       onOpenPerson={(id,tab) => { openPerson(id); if (tab) setActiveTab(tab); }} onTree={openTree}
+      onParticipants={!publicDemo && familyId ? () => {
+        setParticipantsEntry('home');
+        setScreen('participants');
+      } : null}
       onManageGroups={!publicDemo || homePreview ? () => {
         setScreen('settings'); requestAnimationFrame(() => document.getElementById('fp-sharing-groups')?.scrollIntoView());
       } : null}
@@ -2229,7 +2245,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     {screen === 'person' && person && !personContentAvailable &&
       <BookLoading message={failedPersonScope === personScope ? '人物ページを読み込めませんでした。' : '人物ページを読み込んでいます…'}
         onRetry={failedPersonScope === personScope ? () => retryPersonLoad(attempt => attempt + 1) : undefined}
-        onBack={personEntry === 'tree' ? returnToTree : goHome}/>}
+        onBack={backFromPerson}/>}
     {screen === 'person' && person && personContentAvailable && <FamilyPersonPage key={person.id} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={loadedPersonScope === personScope ? stories : []} bookStories={bookStories}
       initialTimelineEventId={homeActivityIntent?.personId === person.id ? homeActivityIntent.eventId : null}
       initialStoryId={homeActivityIntent?.personId === person.id ? homeActivityIntent.storyId : null}
@@ -2315,8 +2331,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)
         ? facts.some(fact=>fact.id===item.id && fact.created_by===user.id) : canManageFamily}
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
-      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setHomeRecordDraft(null); setFactDraft(null); setTrialSavedNotice(false); setTimelineSourceRecord(null); setHomeActivityIntent(null); setActiveTab(tab); }} onBack={personEntry === 'tree' ? returnToTree : goHome}
-      backLabel={personEntry === 'tree' ? '家系図' : 'ホーム'} entryOrigin={personEntry}
+      onTabChange={tab => { if (!canDiscardFactAttachments()) return; setHomeRecordDraft(null); setFactDraft(null); setTrialSavedNotice(false); setTimelineSourceRecord(null); setHomeActivityIntent(null); setActiveTab(tab); }} onBack={backFromPerson}
+      backLabel={personEntry === 'tree' ? '家系図' : personEntry === 'participants' ? '参加者' : 'ホーム'} entryOrigin={personEntry}
       onOpenTree={() => openTreeAt(person.id)}
       onProfile={!person.profile_read_only && (canManageFamily || !publicDemo) ? () => startProfile() : null}
       onInvitePerson={(publicDemo && !groupPreview) || (!canManageFamily && !branchInviteIds.has(person.id)) || person.id === selfId ? null : () => setScreen('family-invitation')}
