@@ -517,6 +517,18 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     return json({ receipt: receipt(row), receivedOn: receivedDate(row),
       customerMailId: row.customer_mail_id, operatorMailId: row.operator_mail_id, interview });
   }
+  if (body.action === "book_setup_link") {
+    const items = row.snapshot?.offer?.items;
+    const interview = Array.isArray(items) && items.some(item =>
+      ["聞き取り・制作サポート", "聞き取り・制作サポート（交通費込み）"].includes(item?.label));
+    if (!interview || !row.paid_at || row.payment_method !== "card" ||
+      (!live && !/@example\.(invalid|test)$/i.test(row.applicant?.email || ""))) {
+      return json({ error: "入金済みのインタビュー制作のお申込みをご確認ください。" }, 409);
+    }
+    const testOrigin = Deno.env.get("INTERVIEW_HANDOFF_TEST_ORIGIN");
+    const linkOrigin = !live && testOrigin && request.headers.get("Origin") === testOrigin ? testOrigin : origin;
+    return json({ receiptUrl: customerUrl("receipt", await signedReceiptToken(row.id, secret), linkOrigin) });
+  }
   if (body.action === "send_book_setup") {
     if (!row.paid_at || row.payment_method !== "card" || typeof body.requestKey !== "string" || !uuidPattern.test(body.requestKey)) {
       return json({ error: "入金済みの案件をご確認ください。" }, 409);
@@ -629,11 +641,11 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
     if (!body || typeof body !== "object") return json({ error: "申込み情報をご確認ください。" }, 400);
     const { action, token, receiptToken } = body;
     const candidate = checkoutReturnOrigin !== app;
-    if (candidate && !["checkout", "submit", "list", "issue", "status", "confirm_bank", "resend_customer_mail", "send_book_setup", "receipt_book", "payment_notice"].includes(action))
+    if (candidate && !["checkout", "submit", "list", "issue", "status", "confirm_bank", "resend_customer_mail", "send_book_setup", "book_setup_link", "receipt_book", "payment_notice"].includes(action))
       return json({ error: "このTEST経路は利用できません。" }, 404);
 
     if (action === "receipt_book") return await receiptBookAction(admin, request, body, key);
-    if (["list", "issue", "confirm_bank", "status", "retry_mail", "resend_customer_mail", "send_book_setup", "payment_notice"].includes(action)) {
+    if (["list", "issue", "confirm_bank", "status", "retry_mail", "resend_customer_mail", "send_book_setup", "book_setup_link", "payment_notice"].includes(action)) {
       return await ownerAction(admin, request, body, key, checkoutReturnOrigin);
     }
     const receiptAction = action === "receipt" || action === "checkout";
@@ -719,4 +731,14 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
   }
 }
 
-if (import.meta.main) Deno.serve(request => handleIndividualApplication(request));
+if (import.meta.main) Deno.serve(async request => {
+  const response = await handleIndividualApplication(request);
+  const testOrigin = Deno.env.get("INTERVIEW_HANDOFF_TEST_ORIGIN");
+  if (projectUrl === testProject && testOrigin && request.headers.get("Origin") === testOrigin) {
+    const cors = new Headers(response.headers);
+    cors.set("Access-Control-Allow-Origin", testOrigin);
+    cors.append("Vary", "Origin");
+    return new Response(response.body, { status: response.status, headers: cors });
+  }
+  return response;
+});

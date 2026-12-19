@@ -1,3 +1,4 @@
+import InterviewCustomerHandoff from "./InterviewCustomerHandoff.jsx";
 import BookCustomerConfirmation from "./BookCustomerConfirmation.jsx";
 import { useEffect, useState } from "react";
 
@@ -13,11 +14,12 @@ async function invoke(client, body) {
   return data;
 }
 
-export default function InterviewMacReview({ client, initialId, openProgress, openCompleted }) {
+export default function InterviewMacReview({ client, initialId, openProgress, openCompleted, openCustomer }) {
   const [stage, setStage] = useState("制作中");
   const [reload, setReload] = useState(0);
   const [catalog, setCatalog] = useState(null);
-  const [selected, setSelected] = useState(null);
+  const [selectedId, setSelectedId] = useState(initialId);
+  const selected = catalog?.find(row => row.caseId === selectedId);
   const [ticket, setTicket] = useState(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -28,11 +30,10 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
       if (!active) return;
       const cases = value.cases.filter(row => row.interview).map(row => ({ ...row, stage: interviewStage(row) }));
       setCatalog(cases);
-      const target = cases.find(row => row.caseId === initialId);
-      if (target) { setSelected(target); setStage(target.stage); }
+
     }).catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, [client, initialId, reload]);
+  }, [client, reload]);
 
   async function prepare() {
     setWorking(true);
@@ -46,9 +47,12 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
   }
 
   const control = "rounded-lg border border-[#a7bcb0] bg-white px-3 py-2 text-sm text-[#244a3b] disabled:opacity-50";
-  function goStage(next) { setStage(next); setSelected(null); setTicket(null); setError(""); }
+  function goStage(next) { setStage(next); setSelectedId(null); setTicket(null); setError(""); }
   if (selected) return <div className="space-y-4">
-    <button type="button" className={control} disabled={working} onClick={() => { setSelected(null); setTicket(null); setError(""); }}>案件一覧へ戻る</button>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={control} disabled={working} onClick={() => goStage(selected.stage)}>案件一覧へ戻る</button>
+      <button type="button" className={control} disabled={working} onClick={() => { setTicket(null); setError(""); setReload(n => n + 1); }}>接続状況を更新</button>
+    </div>
     <div className="rounded-xl border border-[#c5d1c8] bg-white p-4">
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
         <dt>対象者</dt><dd className="font-semibold">{selected.subject}</dd>
@@ -56,8 +60,12 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className={control} onClick={()=>openProgress(selected.caseId)}>BOOK進捗管理で開く</button>
+        {selected.connected && selected.bookId && <button type="button" className={control}
+          onClick={() => openCustomer(selected.bookId, selected.subject)}>顧客画面を見る</button>}
         {selected.completedOrderId && <button type="button" className={control} onClick={()=>openCompleted(selected.completedOrderId)}>完成作品で開く</button>}
       </div>
+      {needsCustomerHandoff(selected) && <InterviewCustomerHandoff key={selected.caseId}
+        client={client} caseId={selected.caseId} applicant={selected.applicant || selected.subject} control={control} />}
       {selected.bookId && selected.stage === "制作中" && <BookCustomerConfirmation key={selected.bookId} client={client} bookId={selected.bookId}/>}
       {selected.interviewCanOpen ? <><p className="my-4 text-sm text-slate-600">音源と原稿は運営用Macで扱います。反映先はMac内の作業用BOOKです。</p>
       {ticket ? <a className={control} href={`http://127.0.0.1:${macPort}/#${ticket.ticket}`}
@@ -86,7 +94,7 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
       visible.length ? <ul className="divide-y overflow-hidden rounded-xl border border-[#c5d1c8] bg-white">
         {visible.map(row => <li key={row.caseId}>
           <button type="button" className="flex w-full flex-wrap justify-between gap-2 px-4 py-3 text-left hover:bg-[#f5f7f4]"
-            onClick={() => { setSelected(row); setError(""); }}>
+            onClick={() => { setSelectedId(row.caseId); setError(""); }}>
             <span className="font-semibold">{row.subject}</span><span className="text-sm text-slate-600">{interviewStatus(row)}</span>
           </button>
         </li>)}
@@ -100,12 +108,17 @@ function interviewStage(row) {
   return row.interviewStarted ? "制作中" : "開始待ち";
 }
 
+function needsCustomerHandoff(row) {
+  return row.isApplication && row.origin === "個別WEB" && row.method === "card"
+    && row.paid && !row.connected && !row.isClosed;
+}
+
 function interviewStatus(row) {
   if (row.isClosed) return "申込み終了・返金状況はBOOK進捗管理で確認";
   if (row.bookCompleted) return "BOOK完成済み";
   if (!row.paid) return "入金待ち";
   if (!row.connected) {
-    if (row.isApplication && row.origin === "個別WEB" && row.method === "card")
+    if (needsCustomerHandoff(row))
       return "入金済み・家族アプリで接続待ち";
     return "BOOK未接続";
   }
