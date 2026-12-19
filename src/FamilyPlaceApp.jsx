@@ -350,8 +350,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const existingSuggestions = publicDemo ? relationCandidates
     : canManageFamily && ownRelationInputs?.userId === user?.id && ownRelationInputs?.familyId === familyId
       ? authoredFamilyRelationSuggestions(relationCandidates,ownRelationInputs.ids) : [];
+  const adoptionChecks = relationCandidates.filter(item => item.parentage_kind === 'adoptive');
   const relationshipSuggestions = publicDemo || canManageFamily
-    ? [...parentageSuggestions(people,relations), ...existingSuggestions] : [];
+    ? [...parentageSuggestions(people,relations), ...existingSuggestions,
+      ...adoptionChecks.filter(item => !existingSuggestions.some(existing => existing.key === item.key))] : [];
+  const promptedRelationshipSuggestions = relationshipSuggestions.filter(item =>
+    item.parentage_kind !== 'adoptive' || existingSuggestions.some(existing => existing.key === item.key));
 
   useLayoutEffect(() => {
     if (screen === 'tree' && restoreTreeScrollRef.current) {
@@ -1082,7 +1086,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         const other = suggestion.kind === 'shared_child_spouse'
           ? suggestion.person_b_id : suggestion.person_a_id;
         await saveFamilyPlaceRelation(dataClient,familyId,anchor,other,
-          suggestion.kind === 'shared_child_spouse' ? 'spouse' : 'parent');
+          suggestion.kind === 'shared_child_spouse' ? 'spouse' : 'parent', null, null,
+          suggestion.parentage_kind === 'adoptive' ? 'adoptive' : null);
       } else {
         await saveFamilyRelationDecision(dataClient,familyId,suggestion,
           answer === 'no' ? 'declined' : 'later');
@@ -1164,6 +1169,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     beginProfile({ ...personNameParts(target), family_name_kana: target.family_name_kana || '',
       given_name_kana: target.given_name_kana || '', birth_year: target.birth_year || '',
       birth_month: target.birth_month || '', birth_day: target.birth_day || '',
+      birth_historical_date: target.birth_historical_date || null, death_historical_date: target.death_historical_date || null,
       birth_time: target.birth_time?.slice(0, 5) || '',
       is_deceased: isPersonDeceased(target),
       death_year: target.death_year || '', death_month: target.death_month || '',
@@ -1216,7 +1222,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         profilePersonId.current = id;
         link.savedSpouseEndReason = endReason;
         newProfileNeedsReload.current = true;
-        savedProfile.current = { ...fields, birth_time: '', is_deceased: false, death_year: '', death_month: '', death_day: '', notes: '' };
+        savedProfile.current = { ...fields, birth_historical_date: null, death_historical_date: null, birth_time: '', is_deceased: false, death_year: '', death_month: '', death_day: '', notes: '' };
       }
       const personId = profilePersonId.current;
       if (newProfileNeedsReload.current) {
@@ -2108,7 +2114,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         treeViewRef.current.scrollTop = scrollTop;
         treeViewRef.current.centerId = treeCenterId || selfId || people[0]?.id; }}
       comparison={{ variant:'improved',...treeDisplay }} onDisplaySettingChange={changeTreeDisplay}
-      suggestions={treePreview ? [] : relationshipSuggestions} promptPersonId={promptAfterChange}
+      suggestions={treePreview ? [] : promptedRelationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
     {screen==='profile' && !publicDemo && person && <FamilyProfileEditor key={person.id}
       client={dataClient} person={person} userId={user.id} people={people}

@@ -102,10 +102,12 @@ function familyPlaceProfileFields(fields) {
     birth_month: fields.birth_month ? Number(fields.birth_month) : null,
     birth_day: fields.birth_day ? Number(fields.birth_day) : null,
     birth_time: fields.birth_time || null,
+    birth_historical_date: fields.birth_historical_date || null,
     is_deceased: fields.is_deceased === true,
     death_year: fields.death_year ? Number(fields.death_year) : null,
     death_month: fields.death_month ? Number(fields.death_month) : null,
     death_day: fields.death_day ? Number(fields.death_day) : null,
+    death_historical_date: fields.death_historical_date || null,
     maiden_name: fields.maiden_name?.trim() || null,
     maiden_name_kana: fields.maiden_name_kana?.trim() || null,
     notes: fields.notes?.trim() || null,
@@ -123,8 +125,8 @@ export async function updateFamilyPlacePerson(client, personId, fields,
     // Names and parts of a date must stay consistent in one update.
     for (const group of [
       ['family_name', 'given_name', 'display_name'],
-      ['birth_year', 'birth_month', 'birth_day'],
-      ['is_deceased', 'death_year', 'death_month', 'death_day'],
+      ['birth_year', 'birth_month', 'birth_day', 'birth_historical_date'],
+      ['is_deceased', 'death_year', 'death_month', 'death_day', 'death_historical_date'],
     ]) {
       if (group.some(key => changed.has(key))) group.forEach(key => changed.add(key));
     }
@@ -306,14 +308,14 @@ export function familyPlaceTimeline(person, facts, photos = [], { people = [], r
   };
   if (hasProfileBirth) events.push({
     id: 'birth-year', year: person.birth_year,
-    month: person.birth_month, day: person.birth_day,
+    month: person.birth_month, day: person.birth_day, historicalDate:person.birth_historical_date,
     time: person.birth_time?.slice(0,5), profileEvent: 'birth-year',
     ...(!person.birth_year && birthFact ? { year: birthFact.event_year, month: birthFact.event_month, day: birthFact.event_day } : {}),
     ...mergedFields('birth'),
     label: birthPlace ? `${birthPlace}で生まれる` : '誕生',
   });
   if (hasProfileDeath) events.push({
-    id: 'death-year', year: person.death_year, month: person.death_month, day: person.death_day,
+    id: 'death-year', year: person.death_year, month: person.death_month, day: person.death_day, historicalDate:person.death_historical_date,
     profileEvent: 'death-year',
     ...(!person.death_year && deathFact ? { year: deathFact.event_year, month: deathFact.event_month, day: deathFact.event_day } : {}),
     ...mergedFields('death'),
@@ -343,7 +345,7 @@ export function familyPlaceTimeline(person, facts, photos = [], { people = [], r
       : (child.gender === 'female' ? '娘' : child.gender === 'male' ? '息子' : '子ども');
     events.push({
       id:'child-birth:' + child.id, year:child.birth_year,
-      month:child.birth_month, day:child.birth_day,
+      month:child.birth_month, day:child.birth_day, historicalDate:child.birth_historical_date,
       label:`${role}・${child.display_name}の誕生`, detail:'',
       relatedPersonIds:[child.id], sourcePersonId:child.id,
     });

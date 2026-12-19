@@ -5,6 +5,7 @@ import FamilyPortraitCollaboration from './FamilyPortraitCollaboration.jsx';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import PersonNameFields from './PersonNameFields.jsx';
 import FamilyProfileFields, { FamilyGroupProfileDetails } from './FamilyProfileFields.jsx';
+import {historicalDateLabel} from './lib/historicalDates.js';
 import {PartialDateFields} from './PersonDateFields.jsx';
 import PortraitCropEditor from './PortraitCropEditor.jsx';
 import {portraitDraftBlob,preparePortraitSource} from './lib/portraitSource.js';
@@ -13,6 +14,7 @@ import {downloadFamilyPlacePortrait,uploadFamilyPlacePortrait} from './lib/famil
 const labels={family_name:'姓',given_name:'名',birth_year:'生年',death_year:'没年',notes:'人物紹介',gender:'性別',
   is_deceased:'他界している',birth_month:'生月',birth_day:'誕生日',death_month:'没月',death_day:'没日',birth_time:'出生時刻',
   family_name_kana:'姓のふりがな',given_name_kana:'名のふりがな',maiden_name:'旧姓',maiden_name_kana:'旧姓のふりがな',
+  birth_historical_date:'旧暦の生年月日',death_historical_date:'旧暦の没年月日',
   portrait_storage_path:'人物写真',portrait_source_storage_path:'人物写真の原本',audience:'公開範囲'};
 function normalized(k,v){
   if (v==='' || v===undefined || v===null)return null;
@@ -181,8 +183,10 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
       {state.manage ? <FamilyProfileFields value={fields} onChange={edit} people={people}
         details={<FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id} canEdit/>}/> : <>
         <PersonNameFields parts="basic" value={fields} onChange={edit} people={people}/>
-        <PartialDateFields parts="year" prefix="birth" label="生年" value={fields} onChange={edit}/>
-        <PartialDateFields parts="year" prefix="death" label="没年" value={fields} onChange={edit}/>
+        {fields.birth_historical_date ? <p>生年月日 {historicalDateLabel(fields.birth_historical_date)}</p>
+          : <PartialDateFields parts="year" prefix="birth" label="生年" value={fields} onChange={edit}/>}
+        {fields.death_historical_date ? <p>没年月日 {historicalDateLabel(fields.death_historical_date)}</p>
+          : <PartialDateFields parts="year" prefix="death" label="没年" value={fields} onChange={edit}/>}
         <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>
       </>}
     </fieldset>}{children}</div></main>;

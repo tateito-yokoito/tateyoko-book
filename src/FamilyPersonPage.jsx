@@ -1,3 +1,4 @@
+import { historicalDateLabel } from './lib/historicalDates.js';
 import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import {FamilyMemberRelative} from './FamilyChangeReview.jsx';
 import FamilyPrivateNote from './FamilyPrivateNote.jsx';
@@ -18,8 +19,8 @@ import { webBookFromShelfHref } from './lib/webBookEntry.js';
 import './family-person-page.css';
 
 const hasAnswer = row => Boolean(row.body || row.transcript_raw || row.media_count);
-const timelineEventDate = ({ year, month, day }) => year
-  ? `${year}年${month ? `${month}月${day ? `${day}日` : ''}` : ''}` : '';
+const timelineEventDate = ({ year, month, day, historicalDate }) => historicalDateLabel(historicalDate) || (year
+  ? `${year}年${month ? `${month}月${day ? `${day}日` : ''}` : ''}` : '');
 
 const bookDate = value => value ? new Intl.DateTimeFormat('ja-JP', {
   year: 'numeric', month: 'long', timeZone: 'Asia/Tokyo',

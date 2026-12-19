@@ -160,12 +160,12 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
     if (firstTime !== secondTime) return firstTime > secondTime ? first.id : second.id;
     return String(first.id) > String(second.id) ? first.id : second.id;
   };
-  const add = (kind,a,b,childId,sourceRelationId,anchorParentId = null) => {
+  const add = (kind,a,b,childId,sourceRelationId,anchorParentId = null,parentage = null) => {
     if (!byId.has(a) || !byId.has(b) || a === b) return;
     const key = `${kind}:${a}:${b}`;
     if (suggestions.has(key)) return;
     suggestions.set(key, { key,kind,person_a_id:a,person_b_id:b,child_id:childId,
-      anchor_parent_id:anchorParentId,source_relation_id:sourceRelationId,
+      anchor_parent_id:anchorParentId,source_relation_id:sourceRelationId,parentage_kind:parentage,
       status:decisionByKey.get(key) || null,personA:byId.get(a),personB:byId.get(b) });
   };
   parentsByChild.forEach((parents,childId) => {
@@ -181,9 +181,11 @@ export function familyRelationSuggestions(people, relations, decisions = []) {
   spouses.forEach(row => {
     for (const [parent,other] of [[row.person_a_id,row.person_b_id],[row.person_b_id,row.person_a_id]]) {
       parentsByChild.forEach((parents,childId) => {
-        if (parents.size >= 2 || !parents.has(parent) || parents.has(other) || childId === other
-          || parentageKind(parents.get(parent)) !== 'biological') return;
-        add('spouse_child_parent',other,childId,childId,triggeringInput(row,parents.get(parent)),parent);
+        if (!parents.has(parent) || parents.has(other) || childId === other) return;
+        const parentage = parentageKind(parents.get(parent));
+        const eligible = parentage === 'adoptive' || (parentage === 'biological' && parents.size === 1);
+        if (!eligible) return;
+        add('spouse_child_parent',other,childId,childId,triggeringInput(row,parents.get(parent)),parent,parentage);
       });
     }
   });
