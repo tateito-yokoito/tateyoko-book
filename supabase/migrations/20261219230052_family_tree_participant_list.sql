@@ -1,6 +1,6 @@
 begin;
 
-create function family_private.read_tree_participants(input_family uuid)
+create or replace function family_private.read_tree_participants(input_family uuid)
 returns table (
   entry_id uuid,
   person_id uuid,
@@ -49,9 +49,8 @@ language sql stable security definer set search_path='' as $$
 $$;
 
 revoke all on function family_private.read_tree_participants(uuid) from public, anon, authenticated;
-grant execute on function family_private.read_tree_participants(uuid) to authenticated;
 
-create function public.read_family_tree_participants(input_family uuid)
+create or replace function public.read_family_tree_participants(input_family uuid)
 returns table (
   entry_id uuid,
   person_id uuid,
@@ -61,7 +60,7 @@ returns table (
   is_self boolean,
   group_names text[]
 )
-language sql stable security invoker set search_path='' as $$
+language sql stable security definer set search_path='' as $$
   select * from family_private.read_tree_participants(input_family);
 $$;
 
