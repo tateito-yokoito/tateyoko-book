@@ -1,3 +1,4 @@
+import { interviews } from './published-interviews.js';
 import React, { useState } from 'react';
 import HpWordmark from '../HpWordmark.jsx';
 import './home-journey-review.css';
@@ -124,11 +125,11 @@ function Gallery({ label, children, voices = false }) {
           move(index+(e.key==='ArrowRight'?1:-1));
         }
       }}>{children}</div>
-    <div className="hjr-controls">
+    {count > 1 && <div className="hjr-controls">
       <button disabled={!index} aria-label={label+'の前へ'} onClick={()=>move(index-1)}>←</button>
       <span aria-live="polite">{index+1} / {count}</span>
       <button disabled={index===count-1} aria-label={label+'の次へ'} onClick={()=>move(index+1)}>→</button>
-    </div>
+    </div>}
   </div>;
 }
 
@@ -154,41 +155,17 @@ function Screens({ family=false }) {
   </Gallery>;
 }
 
-// Preview only. Replace each example with an approved interview and portrait before publishing.
-const interviews = [
-  {
-    theme: 'スタンダード', name: '森川 由紀', age: '50代', portrait: 'left',
-    title: '父の夢は、歌手でした。',
-    text: '父のアルバムに、ギターを抱えた写真があったんです。聞いてみたら、「歌手になりたくて、毎晩駅前で歌ってたんだ」って。今度の帰省では、娘と一緒に一曲お願いするつもりです。',
-  },
-  {
-    theme: 'プレミアム', name: 'M.K.', age: '40代',
-    title: '母の笑い声で、台所の景色まで浮かびました。',
-    text: '卵焼きの作り方を話す途中で、母が「お砂糖、あんたのだけ多めやったね」と笑うんです。姉にその話をしたら「私のもやで」って。ふたりで何度も聴きました。',
-  },
-  {
-    theme: 'スタンダード／おまかせプラン', name: '高瀬 修一', age: '70代', role: '元小学校教諭', portrait: 'right',
-    title: '「じいじも緊張したの？」',
-    text: '電話で「初めて教壇に立った日は？」と聞かれて、黒板に書いた自分の名前が震えていたのを思い出しました。その話を本にまとめてもらったら、孫がそこを読んでくれたんです。',
-  },
-  {
-    theme: 'プレミアム／おまかせプラン', name: 'S.T.', age: '50代', role: '会社経営',
-    title: '父が何度も、表紙の名前をなぞっていました。',
-    text: '父の米寿に贈りました。インタビューで父が話した開店の日のこと。その隣に、私が探し出した店の写真を入れてもらいました。布の表紙に自分の名前を見つけたときの父の顔、忘れられません。',
-  },
-];
-
 function Voices() {
+  if (!interviews.length) return null;
   return <section className="hjr-wrap space hjr-interviews" id="voices">
     <h2>利用者の声</h2>
-    <p>掲載見本です。感想・プロフィールは架空で、顔写真は生成画像です。</p>
     <Gallery label="利用者の声" voices>
-      {interviews.map(({theme,name,age,role,portrait,title,text})=><article key={theme}>
-        <small>{theme}</small>
+      {interviews.map(({id,theme,name,age,role,portrait,title,text})=><article key={id}>
+        {theme && <small>{theme}</small>}
         <h3>{title}</h3>
         <p>{text}</p>
         <footer>
-          {portrait ? <img loading="lazy" src={'/site/hp-renewal/review/voice-models.jpg'} style={{objectPosition:portrait}} alt=""/> :
+          {portrait ? <img loading="lazy" src={portrait} alt=""/> :
             <svg viewBox="0 0 64 64" aria-hidden="true">
               <circle cx="32" cy="32" r="32" fill="#e5e9de"/>
               <path fill="#97a58e" d="M8 54Q10 44 22 41Q27 39 26 35C16 26 20 12 32 12S48 26 38 35Q37 39 42 41Q54 44 56 54V64H8Z"/>
@@ -290,7 +267,7 @@ const faq = [
   ['追加の冊子はいくらですか？','1冊あたりスタンダードは5,000円、プレミアムは35,000円です（いずれも税込）。追加冊子はあとからでも注文できます。']
 ];
 
-export default function HomeJourneyReview({ showExamples = false }) {
+export default function HomeJourneyReview() {
   return <div className="hjr" id="top">
     <header className="hjr-wrap hjr-header">
       <a href="#top"><HpWordmark/></a>
@@ -435,7 +412,7 @@ export default function HomeJourneyReview({ showExamples = false }) {
         </div>
       </section>
       <Pricing/>
-      {showExamples && <Voices/>}
+      <Voices/>
       <section className="making" id="free"><div className="pair hjr-wrap space">
         <img src="/site/book-lp/gather.jpg" alt="こたつを囲んで、家族３人で昔のアルバムをのぞき込む様子" loading="lazy"/>
         <div><h2>一枚の写真から、<br/>家族の会話が始まる。</h2>
