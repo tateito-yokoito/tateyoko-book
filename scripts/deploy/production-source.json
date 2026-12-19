@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-18",
-  "vercelDeploymentId": "dpl_2R79zTR3Gw64KYJhv21yo3ji1yKj",
-  "previousVercelDeploymentId": "dpl_GrCBavuG5PQrQeyiZ17EdaEUTbd2",
-  "sourceBranch": "codex/story-requests-production-20261218",
-  "sourceCommit": "4713c7eef404a8e8c55c29669c351fba53c365e6",
+  "deployedAt": "2026-12-19",
+  "vercelDeploymentId": "dpl_6N4kBPACKrZYo5YRSd7qk8RtvYq5",
+  "previousVercelDeploymentId": "dpl_2R79zTR3Gw64KYJhv21yo3ji1yKj",
+  "sourceBranch": "codex/hp-release-notice-20261219",
+  "sourceCommit": "ff85b789ef582b88ba01eefcbce666068d0bf5fd",
   "mainJsAsset": "assets/app-drRzl8ym.js",
   "mainJsSha256": "1749dc775339e2a1043ab3defe2f4c9b2b0a97e5b3bdc720b79be2c4aafd09cb",
   "entryJsAsset": "assets/app-drRzl8ym.js",
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "48d85bef38191dfbe1630dc88afdbb4e74bc0f3ead76da5629eb2837a61b656f",
+  "htmlSha256": "cbc92a3a621aa33adc07c02784520cf4647be9241b59f28a1b51c09990c97db2",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -1178,5 +1178,11 @@
       "Production: artifact hashes and public demo, login, family app and HP purchase entries"
     ],
     "verificationData": "Synthetic test-flagged zero-amount orders and accounts only. No Stripe call, external delivery or submitted responses."
+  },
+  "hpReleaseNotice": {
+    "candidate": "ff85b789ef582b88ba01eefcbce666068d0bf5fd",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/154",
+    "testDeploymentId": "dpl_BULGjzb8xtudbDYJAg7XCw1ZEujR",
+    "verified": "HP notice at 390px and 1363px, all existing anchors and buttons, three checkout links and checkout entry. All artifacts except index.html identical. No DB, Edge, Stripe, renderer or configuration changes."
   }
 }
