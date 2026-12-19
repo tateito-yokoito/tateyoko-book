@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-19",
-  "vercelDeploymentId": "dpl_6N4kBPACKrZYo5YRSd7qk8RtvYq5",
-  "previousVercelDeploymentId": "dpl_2R79zTR3Gw64KYJhv21yo3ji1yKj",
-  "sourceBranch": "codex/hp-release-notice-20261219",
-  "sourceCommit": "ff85b789ef582b88ba01eefcbce666068d0bf5fd",
-  "mainJsAsset": "assets/app-drRzl8ym.js",
-  "mainJsSha256": "1749dc775339e2a1043ab3defe2f4c9b2b0a97e5b3bdc720b79be2c4aafd09cb",
-  "entryJsAsset": "assets/app-drRzl8ym.js",
-  "entryJsSha256": "1749dc775339e2a1043ab3defe2f4c9b2b0a97e5b3bdc720b79be2c4aafd09cb",
-  "familyJsAsset": "assets/FamilyPlaceApp-VWuNKzrT.js",
-  "familyJsSha256": "02842bafeb04d17bac69d68ef27f46fb99ccf8b748015b4d52830e08a229e363",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-CpLFPp1v.js",
-  "bookProductionJsSha256": "7e61852bb39da8b50d1342e61bcb5866423af22b3c98b35dd15fd52128ad7f92",
+  "vercelDeploymentId": "dpl_BtuvcBqTfLjWB9yVXM715KhjiZyW",
+  "previousVercelDeploymentId": "dpl_6N4kBPACKrZYo5YRSd7qk8RtvYq5",
+  "sourceBranch": "codex/interview-line-handoff-production-20261219",
+  "sourceCommit": "bd7a4be7a540db43a95a584a27be31d34551dd32",
+  "mainJsAsset": "assets/app-DrOKV6of.js",
+  "mainJsSha256": "a1f4eda610b10e261da3f0365f221479bfaaed9b7788b5b10ae2f8644cdd50db",
+  "entryJsAsset": "assets/app-DrOKV6of.js",
+  "entryJsSha256": "a1f4eda610b10e261da3f0365f221479bfaaed9b7788b5b10ae2f8644cdd50db",
+  "familyJsAsset": "assets/FamilyPlaceApp-Dku_R-3g.js",
+  "familyJsSha256": "d6e6c59cf5b0fa022442b3eb73bcf6f30bf0d8fa01b05dc39c5e23b8f834f36c",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-BCpZD8oE.js",
+  "bookProductionJsSha256": "788fc30f5cfaaa697079ef8a8649ac7b986400db9e3c73134facd056289f8a30",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "cbc92a3a621aa33adc07c02784520cf4647be9241b59f28a1b51c09990c97db2",
+  "htmlSha256": "00df933447d329f14009041c2ef5656f9a3988d68027de65ba1e5ecfad2e1861",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-CSgbQZLK.js",
-  "adminJsSha256": "350cd4f4066d09bc3264bb7f5c00e348d030fcfd614c0502cc03bcf9b6708491",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CkeUL6II.js",
-  "guestCheckoutJsSha256": "d5d65a58d38983000a620d6cc29097f9ff8353807479ef090ff2159ac15fc654",
+  "adminJsAsset": "assets/AdminReview-Bi9RErA_.js",
+  "adminJsSha256": "8ef1ccf18070866eaae89682898ec0a07493c66cbee833ab5ded6c0262b7416b",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-Rk-LbRhF.js",
+  "guestCheckoutJsSha256": "e3daebadc79fd87514d074bd71a653ce05e246fc8ec4b48319739bed629311f4",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-CEN6HumG.js",
-  "familyTreeJsSha256": "910867d696009e9ba169804e7229e64e352b8d16faed61697f9b165ce84e37a3",
+  "familyTreeJsAsset": "assets/FamilyTree-DS_a_xn_.js",
+  "familyTreeJsSha256": "7a61d9f5de8b6a96be38b5c177be5fc40670939209e7c81d37c0ef07b8e59f3e",
   "familyTreeCssAsset": "assets/FamilyTree-CFQowiUW.css",
   "familyTreeCssSha256": "5dafe641b58353bed33a539116f5b27954126e1a27853eefcbd47d85dc66a1cc",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-9G5Ozdx7.js",
-  "householdPickerJsSha256": "8d31159396c6e0a96f0fcc413e8d8948d54c2f955dad9b2760bd1f65e290cdf7",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-CDUTppWv.js",
+  "householdPickerJsSha256": "69ef0498b8eb8a1fb7b08e7da687e2f9c9f8468cd596536a826de517927deee9",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -610,8 +610,8 @@
     ],
     "databaseEdgeOrStripeChanges": false
   },
-  "bookPreferencesSpacingCssAsset": "assets/index-VHcY4t_e.css",
-  "bookPreferencesSpacingCssSha256": "4b7e1f301d3aef087e726f7707646a16116eb8166541a8408722bf67eb071cad",
+  "bookPreferencesSpacingCssAsset": "assets/index-BfCpMXeC.css",
+  "bookPreferencesSpacingCssSha256": "6c55ac94bdaf409c276e8ab2c42cdec1ed30d4e4fe7c2b5845cc745f1011010d",
   "bookPreferencesThemeStepRelease": {
     "testDeploymentId": "dpl_72fweo1deEFn66sNnEiWAifXVmcj",
     "candidate": "https://tateyoko-book-9y2maxcaq-tateito-yokoito.vercel.app",
@@ -1184,5 +1184,32 @@
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/154",
     "testDeploymentId": "dpl_BULGjzb8xtudbDYJAg7XCw1ZEujR",
     "verified": "HP notice at 390px and 1363px, all existing anchors and buttons, three checkout links and checkout entry. All artifacts except index.html identical. No DB, Edge, Stripe, renderer or configuration changes."
+  },
+  "interviewLineCustomerHandoffRelease": {
+    "testDeploymentId": "dpl_9VqaVT7zfudxtk3Atg9CJ2FmCHKT",
+    "candidate": "https://tateyoko-book-7ccdva2vc-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/156",
+    "edgeFunction": {
+      "slug": "individual-application",
+      "version": 24,
+      "previousVersion": 23,
+      "verifyJwt": false
+    },
+    "verified": [
+      "TEST: synthetic customer authenticated with a real TEST code and claimed the paid BOOK, staff opened the read-only customer preview and a local Mac case.",
+      "Integrated TEST: edited message and the receipt link copied together, associated receipt loaded, customer preview appeared, and Mac authorization issued.",
+      "Production: staff opened the specified paid, unconnected case from the waiting list and confirmed that the customer-specific receipt link and LINE message copied together.",
+      "Production: verified public entry routes and deployment asset hashes."
+    ],
+    "edgeBundleBaseline": {
+      "previousEdgeVersion": 23,
+      "preservedDependency": {
+        "path": "supabase/functions/_shared/commerce-v2.ts",
+        "gitBlob": "0e0588e7c07d31e71d4e7b1879f766591547756b",
+        "sha256": "647411943bfe283f0544c93143a5d515228f47404062221eda1ca18afac9a4db"
+      }
+    },
+    "productionCustomerWrites": "none",
+    "externalDelivery": "none"
   }
 }
