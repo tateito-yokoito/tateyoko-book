@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
 import { SupporterSmsEntry } from './SupporterSms.jsx';
+import HomeJourneyReview from "./landing/HomeJourneyReview.jsx";
 import LandingPage from "./LandingPage.jsx";
 import BookInterviewAddon, { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from "./BookLoading.jsx";
@@ -281,7 +282,9 @@ function RootScreen() {
     return <React.Suspense fallback={null}><AdminReview supabaseClient={adminSupabaseClient} /></React.Suspense>;
   }
 
-  return shouldOpenApplication() ? <App /> : <LandingPage />;
+  if (shouldOpenApplication()) return <App />;
+  if (new URLSearchParams(window.location.search).has('info')) return <LandingPage />;
+  return <HomeJourneyReview />;
 }
 
 function CanonicalRedirect({url, label}) {

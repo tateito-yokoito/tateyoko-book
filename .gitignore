@@ -150,3 +150,6 @@ output/production-stage/
 output/production-cutover-20260916/
 output/family-test-stage/
 output/family-test-build-report.json
+
+# Private BOOK-LP input photos and self-contained review copies
+/output/lp-dec/
