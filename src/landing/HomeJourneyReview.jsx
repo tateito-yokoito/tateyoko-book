@@ -1,3 +1,5 @@
+import MobileHome from './MobileHome.jsx';
+import { bookPrices, yen } from './bookPrices.js';
 import { interviews } from './published-interviews.js';
 import React, { useState } from 'react';
 import HpWordmark from '../HpWordmark.jsx';
@@ -211,20 +213,20 @@ function Pricing() {
             {['#e7dfd0','#c99299','#818e72','#273c5f'].map(color=><i key={color} style={{backgroundColor:color}} />)}
           </span>
         </span>
-        <span><strong>35,000</strong>円<span className="tax">税込</span></span>
+        <span><strong>{yen(bookPrices.standard)}</strong>円<span className="tax">税込</span></span>
       </div>
       <div>
         <b>プレミアム</b>
         <p>想いをのせる、特別な装い。</p>
         <span className="binding">布貼り上製本</span>
         <span className="finish">箔押し</span>
-        <span><strong>65,000</strong>円<span className="tax">税込</span></span>
+        <span><strong>{yen(bookPrices.premium)}</strong>円<span className="tax">税込</span></span>
       </div>
     </div>
     <h3>02　進め方を選ぶ</h3>
     <div className="method"><b>ご自身やご家族で制作</b><b>追加料金なし</b></div>
     <section id="omakase" aria-labelledby="omakase-title">
-      <div className="method"><b id="omakase-title">おまかせプラン</b><b>＋30,000円（税込）</b></div>
+      <div className="method"><b id="omakase-title">おまかせプラン</b><b>＋{yen(bookPrices.support)}円（税込）</b></div>
       <p>人生インタビューから、写真の挿入、BOOKの仕上げまでスタッフにお任せいただけます。スマホの操作は最小限で済みます。</p>
       <p>まずはご自身で始めて、制作の途中からでも追加できます。</p>
       <details>
@@ -244,8 +246,8 @@ function Pricing() {
     </section>
     <table className="totals"><caption>冊子と制作方法を合わせた料金（税込）</caption>
       <thead><tr><th scope="col">制作方法</th><th scope="col">スタンダード</th><th scope="col">プレミアム</th></tr></thead>
-      <tbody><tr><th scope="row">ご自身・ご家族</th><td>35,000円</td><td>65,000円</td></tr>
-        <tr><th scope="row">おまかせ</th><td>65,000円</td><td>95,000円</td></tr></tbody>
+      <tbody><tr><th scope="row">ご自身・ご家族</th><td>{yen(bookPrices.standard)}円</td><td>{yen(bookPrices.premium)}円</td></tr>
+        <tr><th scope="row">おまかせ</th><td>{yen(bookPrices.standard + bookPrices.support)}円</td><td>{yen(bookPrices.premium + bookPrices.support)}円</td></tr></tbody>
     </table>
     <div className="gift-terms"><b>ギフトを贈る方へ｜返金保証</b><p><GiftTerms/></p></div>
     <div className="hjr-actions"><a className="hjr-primary" href={gift}>ギフト用の購入へ →</a><a className="outline" href={buy}>本人用の購入へ →</a></div>
@@ -267,7 +269,16 @@ const faq = [
   ['追加の冊子はいくらですか？','1冊あたりスタンダードは5,000円、プレミアムは35,000円です（いずれも税込）。追加冊子はあとからでも注文できます。']
 ];
 
+const mobileLayout = window.matchMedia('(max-width: 600px)');
+function subscribeLayout(update) {
+  mobileLayout.addEventListener('change', update);
+  return () => mobileLayout.removeEventListener('change', update);
+}
+
 export default function HomeJourneyReview() {
+  const mobile = React.useSyncExternalStore(subscribeLayout, () => mobileLayout.matches);
+  if (mobile) return <MobileHome Voices={Voices} GiftTerms={GiftTerms} invitation={invitation} />;
+
   return <div className="hjr" id="top">
     <header className="hjr-wrap hjr-header">
       <a href="#top"><HpWordmark/></a>
@@ -288,7 +299,7 @@ export default function HomeJourneyReview() {
               <p className="hjr-help">登録不要・自動課金なし</p>
             </div>
             <div className="hjr-cost"><a href="#book" className="line">BOOKの商品・料金を見る →</a>
-              <p>35,000円（税込）〜</p>
+              <p>{yen(bookPrices.standard)}円（税込）〜</p>
             </div>
           </div>
         </div>
