@@ -78,7 +78,7 @@ Deno.serve(async request => {
   const origin = request.headers.get("Origin") || "";
   const configuredTestOrigin = Deno.env.get("INTERVIEW_MAC_TEST_ORIGIN");
   const allowedOrigins = mode === "live" ? ["https://www.tateito-yokoito.jp", "https://tateito-yokoito.jp"]
-    : ["https://tateyoko-book-test.vercel.app", configuredTestOrigin];
+    : ["https://tateyoko-book-test.vercel.app", configuredTestOrigin, Deno.env.get("INTERVIEW_HANDOFF_TEST_ORIGIN")];
   const cors: Record<string, string> = !origin || !allowedOrigins.includes(origin) ? {} : {
     "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "apikey,authorization,content-type,x-client-info",
     "Access-Control-Allow-Methods": "POST,OPTIONS", Vary: "Origin",
