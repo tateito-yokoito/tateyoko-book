@@ -2677,8 +2677,8 @@ export default function AdminReview({ supabaseClient }) {
     }
   }
 
-  async function openPreview(mode) {
-    if (!detailId) return;
+  async function openPreview(mode, projectId = detailId, displayName = projectDisplayName(detail?.project)) {
+    if (!projectId) return;
 
     const requestId = previewRequestRef.current + 1;
     previewRequestRef.current = requestId;
@@ -2689,13 +2689,13 @@ export default function AdminReview({ supabaseClient }) {
 
     try {
       const { data, error: previewLoadError } = await supabaseClient.rpc("admin_customer_preview", {
-        input_project_id: detailId
+        input_project_id: projectId
       });
       if (previewLoadError) throw previewLoadError;
 
       const previewWithMedia = await attachAdminMediaUrls(supabaseClient, data);
       if (previewRequestRef.current !== requestId) return;
-      setPreviewData(normalizeAdminPreview(previewWithMedia, projectDisplayName(detail?.project)));
+      setPreviewData(normalizeAdminPreview(previewWithMedia, displayName));
     } catch (loadError) {
       if (previewRequestRef.current !== requestId) return;
       console.error("admin preview load error", loadError);
@@ -2939,7 +2939,8 @@ export default function AdminReview({ supabaseClient }) {
               openInterview={id=>openWork("interview-mac",id)} openIndividual={id=>openWork("individual-applications",id)}
               openCompleted={id=>openWork("book-ops",id)} />}
             {tab === "interview-mac" && interviewMacEnabled && adminRole === "owner" && <InterviewMacReview key={workLink?.id || "interview"} client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null}
-              openProgress={id=>openWork("application-progress",id)} openCompleted={id=>openWork("book-ops",id)} />}
+              openProgress={id=>openWork("application-progress",id)} openCompleted={id=>openWork("book-ops",id)}
+              openCustomer={(id, name)=>openPreview("stories", id, name)} />}
             {tab === "individual-applications" && adminRole === "owner" && <IndividualApplicationReview key={workLink?.id || "applications"} client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null} />}
             {tab === "book-ops" && <BookOpsReview key={workLink?.id || "book-ops"} client={supabaseClient} role={adminRole} initialOrderId={workLink?.tabId===tab ? workLink.id : null} />}
             {tab === "consultations" && adminRole === "owner" && <ConsultationReview client={supabaseClient} />}
