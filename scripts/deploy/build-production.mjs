@@ -76,8 +76,9 @@ await build({envDir:false,build:{outDir,emptyOutDir:true,sourcemap:false},public
 const {verifyAnswerExperienceRelease}=await import('../tests/answer-experience-release.mjs');
 verifyAnswerExperienceRelease(root,outDir);
 const assets=new Set([...text.matchAll(/["'`]\/(?:site\/)?[A-Za-z0-9_.\/-]+\.(?:png|jpe?g|svg|webp|wav|mp3|mp4)["'`]/g)].map(m=>m[0].slice(2,-1)));
+const {resolveMedia} = await import('./book-lp-media.mjs');
 for(const relative of assets){
- const source=path.join(root,'public',relative);assert.ok(fs.existsSync(source),`Missing asset ${relative}`);
+ const source=await resolveMedia(root,relative);assert.ok(fs.existsSync(source),`Missing asset ${relative}`);
  const dest=path.join(outDir,relative);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(source,dest);
 }
 // Vite's publicDir is disabled to keep private and unused candidate assets out

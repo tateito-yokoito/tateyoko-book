@@ -55,8 +55,9 @@ await build({envDir:false,build:{outDir,emptyOutDir:true,sourcemap:false},public
 // Copy only public assets referenced by application source, not unused candidate
 // images, development previews, reports, source files or private QA sessions.
 const assets=new Set([...sourceText.matchAll(/["'`]\/(?:site\/)?[A-Za-z0-9_.\/-]+\.(?:png|jpe?g|svg|webp|wav|mp3|mp4)["'`]/g)].map(m=>m[0].slice(2,-1)));
+const {resolveMedia} = await import('./book-lp-media.mjs');
 for(const relative of assets){
- const source=path.join(root,'public',relative);assert.ok(fs.existsSync(source),`Missing public asset: ${relative}`);
+ const source=await resolveMedia(root,relative);assert.ok(fs.existsSync(source),`Missing public asset: ${relative}`);
  const dest=path.join(outDir,relative);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(source,dest);
 }
 if(process.env.QA_FAMILY_HOME_REVIEW==='true'){
