@@ -121,13 +121,21 @@
 .hjr .hjr-share{border:0;margin:12px 0 0;padding:0}
 .hjr-share>div{position:static;width:100%}
 .hjr #book,.hjr #faq{max-width:825px}
-.hjr .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 5%;margin:25px 0 44px}
+.hjr .plans{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px clamp(24px,8vw,72px);margin:25px 0 44px}
+.hjr .plans::before{content:"";position:absolute;inset:0 auto 0 50%;width:1px;background:#a5b5a7}
+.hjr .plans>div>p{word-break:keep-all;overflow-wrap:anywhere}
+@media(max-width:349px){
+  .hjr .plans>div>p{word-break:normal;text-wrap:balance}
+  .hjr .plans .finish{gap:4px;font-size:13px}
+  .hjr .plans .swatches i{width:10px;height:10px}
+}
+.hjr .plans>div>span:last-child{margin-top:8px;padding-top:8px;border-top:1px solid var(--hjr-rule);white-space:nowrap}
 .hjr .plans>div{display:grid;grid-row:span 5;grid-template-rows:subgrid;line-height:1.65}
 .hjr .plans .binding{font-weight:600;margin-top:4px}
 .hjr .plans .finish{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .hjr .swatches{display:inline-flex;gap:3px}
 .hjr .swatches i{width:12px;height:12px;border-radius:2px;border:1px solid #172f2933}
-.hjr .plans b{font-size:19px}
+.hjr .plans b{font-size:19px;color:var(--hjr-green)}
 .hjr .plans strong{font:600 30px/1.6 Georgia,serif}
 .hjr .method{display:flex;flex-wrap:wrap;justify-content:space-between;border-top:1px solid #d3d6ce;padding:15px 0;gap:6px}
 .hjr #book .hjr-actions{margin:30px 0}
