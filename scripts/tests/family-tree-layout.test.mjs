@@ -401,3 +401,33 @@ test('a third adoptive parent keeps the biological couple connected and has a se
   assert.equal(childPaths.length,2);
   assert.notEqual(childPaths[0].d.split(' ')[1],childPaths[1].d.split(' ')[1]);
 });
+
+test('overlapping child branches keep separate lanes with a partner shown or folded', () => {
+  const people=[
+   ['parent','田中 太郎','male',1884],['partner','田中 花子','female',1894],['other','田中 文子','female',1889],
+   ['first','田中 光雄','male',1928],['second','田中 正男','male',1930],
+   ['third','田中 英一','male',1931],['fourth','田中 次郎','male',1932],['center','田中 健一','male',1954],['firstPartner','田中 光子','female',1928],
+  ].map(([id,display_name,gender,birth_year])=>({id,display_name,gender,birth_year}));
+  const relation=(a,b,relation_type='parent_child')=>({id:`${a}-${b}`,person_a_id:a,person_b_id:b,relation_type});
+  const relations=[
+   relation('parent','partner','spouse'),{...relation('parent','other','spouse'),spouse_end_reason:'widowed'},
+   ...['first','second'].flatMap(child=>[relation('parent',child),relation('partner',child)]),
+   ...['third','fourth'].flatMap(child=>[relation('parent',child),relation('other',child)]),
+   relation('firstPartner','first','spouse'), relation('firstPartner','center'), relation('first','center'),
+  ];
+  const options={centerId:'center',branchOrder:ancestorBranchOrder(people,relations,'center'),layoutMode:'lineage',style:'classic'};
+  const whole=layoutWholeFamily(people,relations,{...options,layoutMode:'whole'});
+  const generations=new Map(whole.nodes.map(node=>[node.person.id,node.generation]));
+  const model=createFamilyTreeBranches(people,relations);
+  for(const showOther of [true,false]){
+   const visible=new Set(people.map(row=>row.id).filter(id=>showOther||id!=='other'));
+   const {people:group,relations:edges}=model.scope(visible);
+   for(const spacing of [85,90,100]){
+    const plan=layoutWholeFamily(group,edges,{...options,spacing,generations,allRelations:relations});
+    const branches=plan.childJunctions.filter(branch=>branch.parentIds.includes('parent'));
+    assert.equal(branches.length,2);
+    assert.deepEqual(branches.map(branch=>[...branch.childIds]),[['first','second'],['third','fourth']]);
+    assert.ok(Math.abs(branches[0].y-branches[1].y)>=16);
+   }
+  }
+});

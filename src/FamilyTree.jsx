@@ -252,8 +252,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     if (visible.size === people.length && (!improved || viewMode === 'whole')) return whole;
     const scope = branchModel.scope(visible);
     return layoutWholeFamily(scope.people,scope.relations,{ generations, centerId:improved ? centerId : undefined,
-      branchOrder, layoutMode:improved ? viewMode : undefined, style, spacing, era:geometryEra });
-  },[visible,people.length,whole,branchModel,generations,improved,viewMode,branchOrder,centerId,style,spacing,geometryEra]);
+      branchOrder, layoutMode:improved ? viewMode : undefined, style, spacing, era:geometryEra, allRelations:relations });
+  },[visible,people.length,whole,branchModel,generations,improved,viewMode,branchOrder,centerId,style,spacing,geometryEra,relations]);
   const branchControls = useMemo(() => branchModel.controls(viewMode,centerId,branchChanges,visible,base),
     [branchModel,viewMode,centerId,branchChanges,visible,base]);
   const branches = useMemo(() => familyTreeBranchMarks(plan,branchControls,centerId,zoom),

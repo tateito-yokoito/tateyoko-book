@@ -99,3 +99,14 @@ test('a historic birth date does not display an implausible current age or imply
   assert.deepEqual(personTreeLifeCaption(person,{ now }),{ birth:'1884.1.1',death:'',age:'' });
   assert.equal(personTreeLifeCaption({ ...person,is_deceased:true,death_year:1975 },{ now }).age,'享年91歳');
 });
+
+test('old calendar records retain leap months and do not supply a guessed age', async () => {
+  const {historicalDateLabel,historicalYear} = await import('../../src/lib/historicalDates.js');
+  const date = {era:'安永',year:1,month:4,day:9,leap:true};
+  assert.equal(historicalYear('安永',1),1772);
+  assert.equal(historicalYear('明治',6),null);
+  assert.equal(historicalDateLabel(date),'安永元年閏4月9日（旧暦）');
+  const person = {birth_year:1772,birth_historical_date:date,death_year:1840,death_month:1,death_day:1};
+  assert.equal(personLifeCaption(person).birth,'安永元年閏4月9日（旧暦）');
+  assert.equal(personLifeCaption(person).age,'');
+});

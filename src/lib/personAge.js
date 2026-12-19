@@ -1,3 +1,5 @@
+import { historicalDateLabel } from './historicalDates.js';
+
 const tokyoDate = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric',
 });
@@ -31,6 +33,8 @@ function isCalendarDate({ year, month, day }) {
 }
 
 export function personDateCaption(person, prefix, style = 'compact') {
+  const historical = historicalDateLabel(person?.[`${prefix}_historical_date`]);
+  if (historical) return historical;
   const parts = dateParts(person,prefix);
   const year = Number.isInteger(parts.year) && parts.year >= 1 && parts.year <= 9999 ? parts.year : null;
   const month = Number.isInteger(parts.month) && parts.month >= 1 && parts.month <= 12 ? parts.month : null;
@@ -84,6 +88,7 @@ export function currentPersonAge(person, now = new Date()) {
 }
 
 function ageAtDeath(person) {
+  if (person.birth_historical_date || person.death_historical_date) return null;
   const birth = dateParts(person, 'birth');
   const death = dateParts(person, 'death');
   // An incomplete death date can establish the age only if both bounds agree.
@@ -109,6 +114,8 @@ export function personLifeCaption(person, now = new Date()) {
 }
 
 function treeDate(person, prefix, caption, era, yearOnly = false) {
+  const historical = historicalDateLabel(person[`${prefix}_historical_date`]);
+  if (historical) return historical;
   const year = Number(person[prefix+'_year']);
   if (!caption || !Number.isInteger(year) || year < 1 || year > 9999) return yearOnly ? '' : caption;
   if (era !== 'japanese') return yearOnly ? `${year}年` : caption;

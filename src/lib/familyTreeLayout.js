@@ -582,7 +582,9 @@ export function layoutWholeFamily(people, relations, options = {}) {
   return crossings(preferred) <= crossings(alternative) ? preferred : alternative;
 }
 
-function buildTree(people, relations, { centerId, generations, branchOrder, layoutMode, style, spacing, era }, preferCurrent) {
+function buildTree(people, relations, options, preferCurrent, rowPadding = new Map()) {
+  const { centerId, generations, layoutMode, style, spacing, era, allRelations } = options;
+  let { branchOrder } = options;
   const metrics = familyTreeMetrics(style,spacing);
   const { classic, rowHeight, height:nodeHeight, middle, radius, stem, personGap, familyGap, columnGap } = metrics;
   if (!people.length) return { width:0, height:0, nodes:[], paths:[], childJunctions:[], adoptiveRoutes:[], metrics };
@@ -731,6 +733,7 @@ function buildTree(people, relations, { centerId, generations, branchOrder, layo
   for (const [generation,ids] of [...rows].sort(([a],[b]) => a-b)) {
     if (previousGeneration !== null) rowY += Math.max(0,generation-previousGeneration-1)*rowHeight;
     previousGeneration = generation;
+    rowY += rowPadding.get(generation) || 0;
     const blocks = ids.map(id => {
       const block = familyBlocks.get(id);
       const { members, offsets } = block;
@@ -835,13 +838,34 @@ function buildTree(people, relations, { centerId, generations, branchOrder, layo
       d:roundedTreePath([start,{x:start.x,y:a.y-12},{x:edge,y:a.y-12},
         {x:edge,y:b.y-12},{x:end.x,y:b.y-12},end]) });
   }
+  const foldedPairsByChild = new Map();
+  if (allRelations) {
+    const hiddenMarriages = allRelations.filter(link => link.relation_type === 'spouse'
+      && known.has(link.person_a_id) !== known.has(link.person_b_id));
+    const fullParentsByChild = new Map();
+    for (const link of allRelations) {
+      if (link.relation_type !== 'parent_child' || !known.has(link.person_b_id)) continue;
+      if (!fullParentsByChild.has(link.person_b_id)) fullParentsByChild.set(link.person_b_id, []);
+      fullParentsByChild.get(link.person_b_id).push(link);
+    }
+    for (const [child,links] of fullParentsByChild) {
+      const pairs = new Map();
+      for (const {ids} of spouseParentPairs(links,hiddenMarriages)) {
+        const [visible,hidden] = known.has(ids[0]) ? ids : [...ids].reverse();
+        pairs.set(visible,hidden);
+      }
+      foldedPairsByChild.set(child,pairs);
+    }
+  }
   const branches = new Map();
   const childJunctions = [];
   const incomingBranches = new Map();
   parents.forEach(link => {
     const pair = groupedParentLinks.get(link.person_b_id).get(link.person_a_id);
     const kind = parentageKind(link);
-    const base = pair ? `couple:${pair.join(':')}` : `parent:${link.person_a_id}`;
+    const hidden = foldedPairsByChild.get(link.person_b_id)?.get(link.person_a_id);
+    const base = pair ? `couple:${pair.join(':')}` : hidden
+      ? `parent:${link.person_a_id}:with:${hidden}` : `parent:${link.person_a_id}`;
     const key = `${base}${kind === 'biological' ? '' : ':'+kind}|${byId.get(link.person_b_id)?.generation}`;
     if (!branches.has(key)) branches.set(key, { parentIds:pair || [link.person_a_id], childIds:new Set(), kind });
     branches.get(key).childIds.add(link.person_b_id);
@@ -862,19 +886,30 @@ function buildTree(people, relations, { centerId, generations, branchOrder, layo
     if (!byGeneration.has(gen)) byGeneration.set(gen,[]);
     byGeneration.get(gen).push(key);
   }
+  const soloBranches = new Map();
+  branches.forEach(({parentIds},key) => {
+    if (parentIds.length !== 1) return;
+    const id = parentIds[0];
+    if (!soloBranches.has(id)) soloBranches.set(id, []);
+    soloBranches.get(id).push(key);
+  });
   const forks = [];
   branches.forEach(({ parentIds, childIds, kind }, key) => {
     const upper = parentIds.map(id => byId.get(id)).filter(Boolean);
     const lower = [...childIds].map(id => byId.get(id)).filter(Boolean);
     if (!upper.length || !lower.length) return;
     const route = parentIds.length === 2 && routes.get(parentIds.join(':'));
-    const originX = route ? route.x : mid(upper[0]);
+    const siblings = soloBranches.get(parentIds[0]);
+    const distinctStems = !route && parentIds.length === 1 && siblings.length > 1;
+    const offset = distinctStems ? (siblings.indexOf(key)-(siblings.length-1)/2) * Math.min(18,64/(siblings.length-1)) : 0;
+    const originX = route ? route.x : mid(upper[0])+offset;
     // The short segment below a person's caption starts at its rendered
     // height (including wrapped names and labels) and meets this SVG trunk.
-    if (!route && upper[0].directParentStem !== 'standard') {
+    if (!route && !distinctStems && upper[0].directParentStem !== 'standard') {
       upper[0].directParentStem = kind === 'adoptive' ? 'adoptive' : 'standard';
     }
-    const originY = route ? route.y : upper[0].y + (upper[0].stem ?? stem);
+    const originY = route ? route.y : distinctStems ? avatarBottom(upper[0])
+      : upper[0].y + (upper[0].stem ?? stem);
     const laneKeys = byGeneration.get(key.split('|').at(-1));
     const rowTop = lower[0].y - topClearance.get(lower[0].generation);
     const standardJunction = Math.min(...lower.map(nameTop)) - topClearance.get(lower[0].generation)
@@ -908,6 +943,22 @@ function buildTree(people, relations, { centerId, generations, branchOrder, layo
   if (layoutMode) alignParentLanes(forks);
   else separateParentLanes(forks);
   for (const fork of forks) for (const child of fork.children) child.entry = parentChildEntry(fork,child,forks,classic);
+  if (!rowPadding.size) {
+    const occupied = [];
+    for (const fork of forks) {
+      const xs = fork.children.map(child => child.entry);
+      const left = Math.min(fork.x,...xs), right = Math.max(fork.x,...xs);
+      if (left === right) continue;
+      if (occupied.some(other => other.generation === fork.generation && left < other.right+4
+        && right > other.left-4 && Math.abs(other.y-fork.y) < PARENT_LANE_GAP-.001)) {
+        const count = forks.filter(other => other.generation === fork.generation).length;
+        rowPadding.set(fork.generation, PARENT_LANE_GAP * count);
+      }
+      occupied.push({ left,right,y:fork.y,generation:fork.generation });
+    }
+    // Reserve extra space only where the distinct branches cannot fit.
+    if (rowPadding.size) return buildTree(people,relations,options,preferCurrent,rowPadding);
+  }
   const parentLines = collectParentPaths();
   const adoptionRoutes = [];
   const spouseStarts = new Map();

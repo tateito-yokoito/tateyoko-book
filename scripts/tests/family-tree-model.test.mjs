@@ -287,3 +287,18 @@ test('a deferred suggestion is kept for authored review without opening a modal'
   assert.equal(owned[0].status,'later');
   assert.equal(familyRelationPrompt(owned,'child'),null);
 });
+
+test('an adoptive parent’s spouse remains a candidate alongside two recorded biological parents', () => {
+  const people = ['child','first','second','adopter','spouse'].map(id => ({id}));
+  const parents = ['first','second','adopter'].map(id => ({
+    id, relation_type:'parent_child', person_a_id:id, person_b_id:'child',
+    parentage_kind:id === 'adopter' ? 'adoptive' : 'biological',
+  }));
+  const spouse = {id:'couple',relation_type:'spouse',person_a_id:'adopter',person_b_id:'spouse'};
+  const [candidate] = familyRelationSuggestions(people,[...parents,spouse]);
+  assert.equal(candidate.person_a_id,'spouse');
+  assert.equal(candidate.person_b_id,'child');
+  assert.equal(candidate.parentage_kind,'adoptive');
+  assert.equal(familyRelationSuggestions(people,[...parents,spouse],
+    [{kind:candidate.kind,person_a_id:'spouse',person_b_id:'child',status:'declined'}]).length,0);
+});

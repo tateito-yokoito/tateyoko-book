@@ -21,6 +21,8 @@ export function suggestionQuestion(item) {
   if (item.kind === 'parentage') return `${item.personA.display_name}さんと${item.personB.display_name}さんの親子関係を確認してください。`;
   if (item.kind === 'shared_child_spouse')
     return `${item.personA.display_name}さんと${item.personB.display_name}さんは、ご夫婦ですか？`;
+  if (item.parentage_kind === 'adoptive')
+    return `${item.personA.display_name}さんは、${item.personB.display_name}さんの養親でもありますか？`;
   const role = item.personA.gender === 'female' ? 'お母さん'
     : item.personA.gender === 'male' ? 'お父さん' : '親御さん';
   return `${item.personA.display_name}さんは、${item.personB.display_name}さんの${role}ですか？`;
