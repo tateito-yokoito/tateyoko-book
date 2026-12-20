@@ -338,7 +338,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       }
       onEditorDone?.();
       setNotice(publicationStatus==='published' ? '年表に掲載しました。' :
-        publicationStatus==='pending' ? '記録を保存し、年表の掲載リクエストを送りました。' :
+        publicationStatus==='pending' ? '年表の掲載リクエストを送りました。' :
         draft.mode === 'edit' ? '記録を更新しました。' : `${draft.records.length}件を保存しました。`);
       setDraft(null);
     } catch (cause) {

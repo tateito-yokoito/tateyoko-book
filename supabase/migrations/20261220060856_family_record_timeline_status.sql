@@ -3,7 +3,11 @@ begin;
 create function public.family_record_timeline_status(input_person uuid, input_asset uuid)
 returns text language sql stable security definer set search_path='' as $$
   select case
-    when a.timeline_person_id=input_person or exists (
+    when (a.timeline_person_id=input_person and a.event_year is not null and nullif(btrim(a.title),'') is not null)
+    or exists (
+      select from family_private.list_family_profile_event_records(input_person) event_record
+      where event_record.id=a.id
+    ) or exists (
       select from family_private.record_events link
       join public.family_person_profile_facts fact on fact.id=link.fact_id
       where link.record_id=a.id and fact.removed_at is null and fact.show_in_timeline
