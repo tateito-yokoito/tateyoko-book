@@ -210,7 +210,7 @@ begin
     or not family_private.timeline_uses_publication(p) then raise insufficient_privilege; end if;
   if input_id is null or length(btrim(coalesce(input_event->>'label',''))) not between 1 and 120
     or coalesce(input_event->>'kind','other') not in ('birth','death','education','employment','marriage','residence','other')
-    or length(coalesce(input_event->>'detail',''))>5000 or cardinality(coalesce(input_asset_ids,'{}'))>16 then raise invalid_parameter_value; end if;
+    or length(coalesce(input_event->>'detail',''))>5000 or cardinality(coalesce(input_asset_ids,'{}'))>10 then raise invalid_parameter_value; end if;
   year:=nullif(input_event->>'year','')::int; month:=nullif(input_event->>'month','')::int; day:=nullif(input_event->>'day','')::int;
   if year is null or year not between 1000 and 9999 or month not between 1 and 12
     or (day is not null and (month is null or day<1 or day>extract(day from (make_date(year,month,1)+interval '1 month - 1 day'))))

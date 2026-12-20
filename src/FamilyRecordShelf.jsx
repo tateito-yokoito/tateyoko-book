@@ -6,7 +6,7 @@ import {TimelinePublicationForm} from './FamilyTimelinePublication.jsx';
 import FamilyEventFields from './FamilyEventFields.jsx';
 import { FamilyRecordEditor, FamilyRecordMetadata } from './FamilyRecordEditor.jsx';
 import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
-import { timelineAssetType, timelinePhotoAccept, validateFamilyMediaFiles } from './lib/familyTimelinePhotos.js';
+import { timelineAssetType, timelinePhotoAccept, validateFamilyMediaFiles, TIMELINE_ATTACHMENT_LIMIT, timelineAttachmentLimitMessage } from './lib/familyTimelinePhotos.js';
 import { loadPreviewRecords, savePreviewRecords } from './lib/familyRecordsPreviewStore.js';
 import RecordMedia from './FamilyRecordMedia.jsx';
 import FamilyRecordSharing, { RecordScopeIcon, recordScopeLabels } from './FamilyRecordSharing.jsx';
@@ -259,6 +259,10 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const save = async event => {
     event.preventDefault();
     if (!draft.personIds.length || saving || (store.timelinePublicationOptions && !publicationOptions)) return;
+    if (draft.publication && draft.records.length > TIMELINE_ATTACHMENT_LIMIT) {
+      setError(timelineAttachmentLimitMessage);
+      return;
+    }
     if (draft.publication && (!draft.publication.label?.trim() || !draft.publication.year || !draft.personIds.includes(person.id))) {
       setError('年表に掲載する人物との関連づけ、出来事名、年を確認してください。');
       return;
