@@ -1,0 +1,4 @@
+body { margin: 0; font-family: system-ui, sans-serif; }
+.review-toolbar { padding: 10px 16px; background: #eef2e8; color: #284433; }
+.review-toolbar p { margin: 3px 0 0; font-size: 13px; }
+#root .ft-page { min-height: 0; height: calc(100dvh - 61px); }
