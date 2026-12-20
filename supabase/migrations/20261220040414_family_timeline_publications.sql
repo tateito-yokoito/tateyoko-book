@@ -373,6 +373,19 @@ $$;
 create trigger prevent_opted_out_record_association before insert on public.family_record_people
 for each row execute function family_private.prevent_opted_out_record_association();
 
+-- Linking a media record to a confirmed event must use the independent copy.
+create function family_private.guard_confirmed_timeline_media() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if exists(select from family_private.timeline_publications t where t.fact_id=new.fact_id)
+    and not exists(select from family_private.timeline_retained_media m where m.fact_id=new.fact_id and m.asset_id=new.record_id)
+    then raise insufficient_privilege; end if;
+  return new;
+end;
+$$;
+create trigger guard_confirmed_timeline_media before insert or update of fact_id,record_id on family_private.record_events
+for each row execute function family_private.guard_confirmed_timeline_media();
+
 -- Reuse existing media endpoints, inspection, and reference locks. Stored
 -- originals continue to use the same physical object and quota entry.
 do $update$
@@ -416,6 +429,8 @@ begin
     'to_jsonb(f)||jsonb_build_object(''confirmed_publication'',exists(
       select from family_private.timeline_publications t where t.fact_id=f.id),');
   select pg_get_functiondef('public.family_profile_edit_permissions(uuid)'::regprocedure) into definition;
+  definition:=replace(definition,'select ep.editor_id,','select distinct ep.editor_id,');
+  definition:=replace(definition,'ep.capability=''profile'' and ep.enabled','ep.enabled');
   execute replace(definition,'''enabled'',coalesce(permission.enabled,false),''available'',candidate.available',
     '''enabled'',coalesce(permission.enabled,false),''available'',candidate.available,''timeline'',coalesce((
       select jsonb_object_agg(t.capability,t.enabled) from family_private.person_edit_permissions t
@@ -435,7 +450,7 @@ revoke all on function family_private.timeline_uses_publication(public.persons),
   family_private.timeline_publication_allowed(public.persons,text),family_private.timeline_media_path(uuid,uuid,uuid),
   family_private.record_media_revision(public.family_record_assets,uuid),family_private.finalize_timeline_publication(uuid,boolean),
   family_private.guard_new_timeline_publication(),family_private.guard_record_timeline_shortcut(),
-  family_private.cancel_publications_when_source_removed(),family_private.prevent_opted_out_record_association(),
+  family_private.cancel_publications_when_source_removed(),family_private.prevent_opted_out_record_association(),family_private.guard_confirmed_timeline_media(),
   public.family_timeline_publication_options(uuid),public.set_family_timeline_edit_permission(uuid,uuid,text,boolean),
   public.submit_family_timeline_publication(uuid,uuid,jsonb,uuid[]),public.review_family_timeline_publication(uuid,boolean),
   public.family_timeline_publication_inbox(uuid),public.edit_confirmed_family_timeline_event(uuid,jsonb,boolean),

@@ -130,6 +130,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
 
   const beginUpload = useCallback((files, initialPeople) => {
     if (!files.length) return;
+    pendingSubmission.current = null;
     setError('');
     setNotice('');
     try {
@@ -157,6 +158,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   };
 
   const edit = async record => {
+    pendingSubmission.current = null;
     setError('');
     setNotice('');
     if (record.canEdit === false) { setReading(record); return; }
@@ -346,6 +348,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     </section> : draft ? <FamilyRecordEditor onSubmit={save}>
       {!initialEditorId && <button className="frs-back" type="button" disabled={saving || openingCorrection} onClick={() => {
         if (draft.mode === 'individual' && !window.confirm('保存していない残りのファイルを取りやめて、記録へ戻りますか？')) return;
+        pendingSubmission.current = null;
         setDraft(null);
         setError('');
       }}>
@@ -509,7 +512,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         }}/>}
       {records.length > 0 ? <ul className="frs-grid">
         {records.map((record, index) => {
-          const label = record.title || eventsById.get(record.eventId)?.label;
+          const event = eventsById.get(record.eventId);
+          const confirmed = event?.confirmed_publication;
+          const label = record.title || event?.label;
           return <li key={record.id}>
           <button type="button" className="frs-tile" onClick={() => record.eventId && onOpenEvent
             ? onOpenEvent(record.eventId) : edit(record)} disabled={!stored || saving}
@@ -522,7 +527,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
               {record.year ? <small>{dateLabel(record)}</small> : !label && !record.memo && <small>未整理</small>}
             </span>
           </button>
-          {publicationActive && !record.eventId && <button type="button" className="frs-secondary"
+          {confirmed && record.canEdit && <button type="button" className="frs-secondary"
+            onClick={()=>edit(record)}>写真・動画を編集する</button>}
+          {publicationActive && !confirmed && <button type="button" className="frs-secondary"
             onClick={()=>setPublicationRecord(record)}>{publicationOptions.can_publish ? '年表にも残す' : '年表への掲載をお願いする'}</button>}
           {publicationOptions?.is_self && record.canEdit===false && <button type="button" className="frs-secondary"
             onClick={async()=>{
