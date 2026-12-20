@@ -7,7 +7,7 @@ const areas = {
   bookshelf: {label:'本棚',help:'本棚から作品を読む範囲です。作品ごとの共有範囲も適用されます。発行済みのリンク・QR・合言葉には影響しません。'},
 };
 
-export default function FamilyPersonAreaSharing({client,personId,onSaved,kind='timeline'}) {
+export default function FamilyPersonAreaSharing({client,personId,onSaved,kind='timeline',heading}) {
   const {label:area,help}=areas[kind];
   const recommendGroup = kind === 'ring' || kind === 'bookshelf';
   const readRpc='family_person_'+kind+'_area';
@@ -42,12 +42,14 @@ export default function FamilyPersonAreaSharing({client,personId,onSaved,kind='t
       setError(area+'の基本共有範囲を更新できませんでした。');
     } finally {setSaving(false);}
   }
+  const button = settings && <button type="button" className="frs-scope-button"
+    aria-label={`${area}の基本共有範囲 · ${recordScopeLabels[settings.scope]}`}
+    aria-expanded={Boolean(draft)}
+    onClick={()=>setDraft(draft ? null : {scope:settings.scope,groupIds:settings.group_ids})}>
+    <RecordScopeIcon scope={settings.scope}/>
+  </button>;
   return <div className="frs">
-    {settings && <button type="button" className="frs-scope-button"
-      aria-label={`${area}の基本共有範囲 · ${recordScopeLabels[settings.scope]}`}
-      onClick={()=>setDraft(draft ? null : {scope:settings.scope,groupIds:settings.group_ids})}>
-      <RecordScopeIcon scope={settings.scope}/>
-    </button>}
+    {heading ? <div className="frs-toolbar frs-toolbar-start"><h2>{heading}</h2>{button}</div> : button}
     {draft && <FamilyRecordSharing value={draft} groups={settings.groups} onChange={setDraft}
       canEdit={settings.can_edit} recommendGroup={recommendGroup} label={area+"の基本共有範囲"} saving={saving}
       help={kind === 'ring' && settings.book_stories_enabled ? '年輪の共有範囲です。BOOKから反映された語りにも適用されます。語りごとの鍵は優先されます。' : help}

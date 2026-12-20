@@ -100,7 +100,7 @@ function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, re
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
   initialTimelineEventId, initialStoryId, timelineRecords = [], mediaCache, timelineRecordsError = false, loadTimelineRecord, openTimelineRecordVideo, renderTimelineRecordEditor,
-  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, attachmentSharingGroups = null, onUnlinkProfileRecord, canManageTimelineAttachments, timelineAreaSharing,
+  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, attachmentSharingGroups = null, onUnlinkProfileRecord, canManageTimelineAttachments, timelineAreaSharing, timelinePublicationStatus,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
   visibleBookProjects = [], projectsStatus = 'ready',
@@ -416,7 +416,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         <Plus aria-hidden="true"/>写真と思い出を残す</button>}
     </section>}
     {activeTab === 'timeline' && <section className="fp-person-content" role="tabpanel">
-      <h2>人生の年表</h2>{timelineAreaSharing}
+      {timelineAreaSharing || <h2>人生の年表</h2>}
+      {timelinePublicationStatus}
       {(timelinePhotosError || timelineRecordsError) && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {visibleTimeline.length ? <div className="fp-person-timeline">{visibleTimeline.map(item => {
         const galleryPhotos = item.galleryPhotos || item.photos;

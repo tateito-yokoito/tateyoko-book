@@ -2357,11 +2357,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={demoRecordStore || timelineRecordStore}
       attachmentSharingGroups={attachmentSharingGroups}
       onUnlinkProfileRecord={(demoRecordStore || contextualRecords) ? unlinkProfileEventRecord : null}
-      timelineAreaSharing={contextualRecords && <>{publicationNotice && <p role="status">{publicationNotice}</p>}
+      timelineAreaSharing={contextualRecords && <FamilyPersonAreaSharing key={person.id} heading="人生の年表"
+        client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
+      timelinePublicationStatus={contextualRecords && <>
+        {publicationNotice && <p role="status">{publicationNotice}</p>}
         {publicationOptions?.can_approve && timelineRecordStore && <TimelinePublicationInbox key={person.id + ':' + publicationCount}
           client={dataClient} person={person} store={timelineRecordStore} onChanged={reloadRecordEvents}/>}
-        <FamilyPersonAreaSharing key={person.id}
-        client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/></>}
+      </>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
       onSaveTimelinePhoto={(canManageFamily || contextualRecords) && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
       canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)
