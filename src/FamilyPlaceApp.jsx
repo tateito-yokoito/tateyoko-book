@@ -1368,7 +1368,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     let remaining = factDraft.attachments.length;
     try {
       if (factDraft.publication || factDraft.confirmed_publication) {
-        const details={label:factDraft.label,detail:factDraft.detail,year:Number(factDraft.event_year)||null,
+        const details={label:factDraft.label,detail:factDraft.detail,kind:factDraft.fact_type,year:Number(factDraft.event_year)||null,
           month:Number(factDraft.event_month)||null,day:Number(factDraft.event_day)||null,
           ...(factDraft.audience && {audience:factDraft.audience})};
         if (factDraft.confirmed_publication) {

@@ -185,7 +185,7 @@ begin
   end if;
   insert into public.family_person_profile_facts(id,family_id,person_id,created_by,fact_type,label,event_year,event_month,event_day,
     detail,collaborative,show_in_timeline)
-    values(input_id,p.family_id,p.id,who,'other',request.event->>'label',year,month,day,coalesce(request.event->>'detail',''),true,true);
+    values(input_id,p.family_id,p.id,who,coalesce(request.event->>'kind','other'),request.event->>'label',year,month,day,coalesce(request.event->>'detail',''),true,true);
   insert into family_private.record_audiences(family_id,scope,fact_id,changed_by)
     values(p.family_id,current_scope,input_id,auth.uid())
     on conflict(fact_id) do update set scope=excluded.scope,changed_by=excluded.changed_by,changed_at=now()
@@ -208,7 +208,8 @@ begin
   select * into strict p from public.persons where id=input_person;
   if not public.family_place_access_allowed() or not family_private.record_shelf_person(p.family_id,p.id)
     or not family_private.timeline_uses_publication(p) then raise insufficient_privilege; end if;
-  if input_id is null or length(btrim(coalesce(input_event->>'label',''))) not between 1 and 100
+  if input_id is null or length(btrim(coalesce(input_event->>'label',''))) not between 1 and 120
+    or coalesce(input_event->>'kind','other') not in ('birth','death','education','employment','marriage','residence','other')
     or length(coalesce(input_event->>'detail',''))>5000 or cardinality(coalesce(input_asset_ids,'{}'))>16 then raise invalid_parameter_value; end if;
   year:=(input_event->>'year')::int; month:=(input_event->>'month')::int; day:=(input_event->>'day')::int;
   if year is null or year not between 1000 and 9999 or month not between 1 and 12
@@ -306,10 +307,12 @@ begin
     update public.family_person_profile_facts set removed_at=now() where id=fact.id;
     return;
   end if;
-  if length(btrim(coalesce(input_event->>'label',''))) not between 1 and 100
+  if length(btrim(coalesce(input_event->>'label',''))) not between 1 and 120
+    or coalesce(input_event->>'kind','other') not in ('birth','death','education','employment','marriage','residence','other')
     or length(coalesce(input_event->>'detail',''))>5000 then raise invalid_parameter_value; end if;
   update public.family_person_profile_facts
     set label=btrim(input_event->>'label'),detail=coalesce(input_event->>'detail',''),
+      fact_type=coalesce(input_event->>'kind',fact.fact_type),
       event_year=(input_event->>'year')::smallint,event_month=(input_event->>'month')::smallint,event_day=(input_event->>'day')::smallint
     where id=fact.id;
   if public.family_ring_is_self(p.id) and jsonb_typeof(input_event->'audience')='object' then
