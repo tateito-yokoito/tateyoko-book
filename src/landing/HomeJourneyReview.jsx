@@ -1,3 +1,4 @@
+import { previousLandingPurchase } from '../lib/landingPurchase.js';
 import MobileHome from './MobileHome.jsx';
 import { bookPrices, yen } from './bookPrices.js';
 import { interviews } from './published-interviews.js';
@@ -278,11 +279,12 @@ function subscribeLayout(update) {
 export default function HomeJourneyReview() {
   const mobile = React.useSyncExternalStore(subscribeLayout, () => mobileLayout.matches);
   // Keep the quote mounted across the 600px breakpoint, but not across visits.
-  const [gift, setGift] = useState(true);
-  const [cover, setCover] = useState(bookPrices.standard);
-  const [help, setHelp] = useState(0);
+  const [previous] = useState(previousLandingPurchase);
+  const [gift, setGift] = useState(previous?.purchaseFor !== 'self');
+  const [edition, setEdition] = useState(previous?.edition ?? 'standard');
+  const [method, setMethod] = useState(previous?.productionMethod ?? 'self_or_family');
   if (mobile) return <MobileHome Voices={Voices} GiftTerms={GiftTerms} invitation={invitation}
-    selection={{ gift, setGift, cover, setCover, help, setHelp }} />;
+    selection={{ gift, setGift, edition, setEdition, method, setMethod }} />;
 
   return <div className="hjr" id="top">
     <header className="hjr-wrap hjr-header">

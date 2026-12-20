@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { bookPrices, yen } from "./bookPrices.js";
+import { landingPurchaseUrl, rememberLandingPurchase } from "../lib/landingPurchase.js";
 import "./mobile35.css";
 
 function Gallery({ children, open }) {
@@ -50,7 +51,7 @@ function Gallery({ children, open }) {
 }
 
 export default function MobileHome({ Voices, GiftTerms, invitation, selection }) {
-  const { gift, setGift, cover, setCover, help, setHelp } = selection;
+  const { gift, setGift, edition, setEdition, method, setMethod } = selection;
   const [menu, setMenu] = useState(false);
   const [status, setStatus] = useState(""),
     [topic, setTopic] = useState(0);
@@ -93,7 +94,8 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
     stop = useRef(null),
     repeat = useRef(null);
   const share = invitation + "\n" + window.location.origin + "/?guest_trial=1";
-  const buy = "/?app=1&entry=purchase" + (gift ? "&purchase_for=gift" : "");
+  const order = { purchaseFor: gift ? "gift" : "self", edition, productionMethod: method };
+  const total = bookPrices[edition] + (method === "interview_staff" ? bookPrices.support : 0);
   useEffect(() => {
     let active = true;
     // Hold the opening frame until the remaining layers can play without gaps.
@@ -768,8 +770,8 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
                   name="cover"
                   type="radio"
                   value={bookPrices.standard}
-                  checked={cover === bookPrices.standard}
-                  onChange={() => setCover(bookPrices.standard)}
+                  checked={edition === "standard"}
+                  onChange={() => setEdition("standard")}
                 />
                 <span>
                   スタンダード
@@ -793,8 +795,8 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
                   name="cover"
                   type="radio"
                   value={bookPrices.premium}
-                  checked={cover === bookPrices.premium}
-                  onChange={() => setCover(bookPrices.premium)}
+                  checked={edition === "premium"}
+                  onChange={() => setEdition("premium")}
                 />
                 <span>
                   プレミアム<small>布貼り上製本・箔押し</small>
@@ -810,8 +812,8 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
                   type="radio"
                   name="help"
                   value={0}
-                  checked={help === 0}
-                  onChange={() => setHelp(0)}
+                  checked={method === "self_or_family"}
+                  onChange={() => setMethod("self_or_family")}
                 />
                 <span>ご自身やご家族で制作</span>追加なし
               </label>
@@ -820,8 +822,8 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
                   type="radio"
                   name="help"
                   value={bookPrices.support}
-                  checked={help === bookPrices.support}
-                  onChange={() => setHelp(bookPrices.support)}
+                  checked={method === "interview_staff"}
+                  onChange={() => setMethod("interview_staff")}
                 />
                 <span>
                   おまかせプラン
@@ -840,15 +842,13 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
             <div className="price">
               合計（税込）
               <span>
-                <output aria-live="polite">{yen(cover + help)}</output> 円
+                <output aria-live="polite">{yen(total)}</output> 円
               </span>
             </div>
-            <a className="btn" id="buy" href={buy}>
+            <a className="btn" id="buy" href={landingPurchaseUrl(order)}
+              onClick={() => rememberLandingPurchase(order)}>
               {gift ? "ギフト用の購入画面へ" : "自分用の購入画面へ"}
             </a>
-            <small className="note">
-              仕立てと制作方法は購入画面で再度お選びください。
-            </small>
             <div className="center" hidden={!gift}>
               <a
                 className="link"

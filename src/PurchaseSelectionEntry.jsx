@@ -1,4 +1,5 @@
 import React from 'react';
+import { clearLandingPurchase } from './lib/landingPurchase.js';
 import CommerceV2Purchase from './CommerceV2Purchase.jsx';
 import { saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { guestTrialClaimRequested, guestTrialPurchasePerson } from './lib/guestTrialClaim.js';
@@ -7,10 +8,10 @@ import { isGuestBookSelection } from './lib/individualPurchaseEndpoint.js';
 
 // Reuse the product selection for both the HP and family purchase entries.
 export default function PurchaseSelectionEntry({ client, projectId, projectAccessStatus = null, initialOrderType = 'self',
-  initialSelection = null, familyInvitation = null, onTryFree, onBack, startGuestBookCheckout }) {
+  initialSelection = null, fromLanding = false, familyInvitation = null, onTryFree, onBack, startGuestBookCheckout }) {
   const canStartGuestBookCheckout = startGuestBookCheckout ? isGuestBookSelection : undefined;
   return <CommerceV2Purchase phase="selection" client={client} projectId={projectId}
-    onSelectionBack={onBack}
+    restoreSavedSelection={!fromLanding} onSelectionBack={onBack}
     projectAccessStatus={projectAccessStatus}
     initialOrderType={initialOrderType} initialSelection={initialSelection}
     familyInvitation={familyInvitation} onTryFree={onTryFree}
@@ -18,6 +19,7 @@ export default function PurchaseSelectionEntry({ client, projectId, projectAcces
     onProceed={async selection => {
       if (canStartGuestBookCheckout?.(selection)) return startGuestBookCheckout(selection);
       const url = new URL(window.location.href);
+      if (fromLanding) clearLandingPurchase(url.searchParams);
       const handoffToken = await createPurchaseHandoff(client, selection,
         guestTrialClaimRequested(url.search), window.localStorage, guestTrialPurchasePerson(url.search));
       if (startGuestBookCheckout) {
