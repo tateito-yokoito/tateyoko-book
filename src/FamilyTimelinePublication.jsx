@@ -12,7 +12,7 @@ export function useFamilyTimelinePublication(client, personId, enabled) {
       .catch(() => { if (active) setCurrent({personId,options:null}); });
     return () => { active=false; };
   },[client,personId,enabled]);
-  return enabled && current?.personId===personId ? current.options : null;
+  return enabled && current && current.personId===personId ? current.options : null;
 }
 
 export function TimelinePublicationForm({person, isSelf, canPublish, record, onClose, onSubmit}) {
