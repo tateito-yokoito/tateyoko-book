@@ -1711,6 +1711,10 @@ export async function ensureUserFoundation(userId, profile, preferredProjectId =
     };
   }
 
+  if (project.production_method_v2 === "interview_staff" && project.access_status === "paid") {
+    const result = await supabaseClient.rpc('studio_status',{pid:project.id});
+    project = {...project, interviewReleased: !result.error && result.data === 'released'};
+  }
   return {
     family,
     person,
@@ -1720,6 +1724,7 @@ export async function ensureUserFoundation(userId, profile, preferredProjectId =
 }
 
 export async function ensureUserQuestions(userId, foundationData = null) {
+  if (foundationData?.project?.production_method_v2 === 'interview_staff' && foundationData.project.access_status === 'paid') return;
   const projectId = foundationData?.project?.id || null;
   const participantId = foundationData?.speakerParticipant?.id || null;
 
@@ -2088,7 +2093,7 @@ async function loadUserQuestionSet(userId, foundationData = null) {
   // A paid BOOK can adopt a matching Person story without copying it into an
   // independently editable answer. The server links only an empty question and
   // maintains its BOOK projection in the same transaction as future edits.
-  if (projectId && hasFullProjectAccess(foundationData?.project)) {
+  if (projectId && hasFullProjectAccess(foundationData?.project) && foundationData?.project?.production_method_v2 !== "interview_staff") {
     const { data: access, error: accessError } = await supabaseClient.rpc('get_experience_access', {
       input_project_id: projectId,
     });
@@ -2164,7 +2169,7 @@ function getInitialSceneForProject({
   sharingPreference
 }) {
   if (project?.access_status === "paid" && project?.production_method_v2 === "interview_staff") {
-    return "staff_contact_waiting";
+    return project.interviewReleased ? "home" : "staff_contact_waiting";
   }
   const activeRitualScene = getActiveOnboardingRitualScene(project);
   if (activeRitualScene) return activeRitualScene;
@@ -3451,7 +3456,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   useLayoutEffect(() => {
     if (isInitializing || supportContext || receivedContext) return;
     if (foundation?.project?.access_status === "paid"
-      && foundation.project.production_method_v2 === "interview_staff") {
+      && foundation.project.production_method_v2 === "interview_staff" && !foundation.project.interviewReleased) {
       if (scene !== "staff_contact_waiting") setScene("staff_contact_waiting");
       return;
     }
@@ -6705,7 +6710,7 @@ useEffect(() => {
       setBookBuilderOrderCompletedAt(Date.now());
     }
     replaceCommercialEntryUrl("purchased");
-    setScene(project?.production_method_v2 === "interview_staff"
+    setScene(project?.production_method_v2 === "interview_staff" && !project.interviewReleased
       ? "staff_contact_waiting"
       : checkoutReturn.context === "book_builder" ? "book_builder" : "purchase_success");
   };
@@ -17632,6 +17637,7 @@ function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,on
 }
 
 export function Scene_BookBuilder({
+  operatorDraft = null,
   productionContext = false,
   user,
   bookProjectId = null,
@@ -17669,10 +17675,10 @@ export function Scene_BookBuilder({
     0,
     Math.min(Number(initialStepIndex || 0), 4)
   ));
-  const [coverPhoto, setCoverPhoto] = useState(null);
+  const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
   const [premiumCoverPhoto, setPremiumCoverPhoto] = useState(null);
   const [clothCoverColor, setClothCoverColor] = useState(CLOTH_COVER_COLORS[0].value);
-  const [printCoverColor, setPrintCoverColor] = useState(PRINT_COVER_COLORS[0].value);
+  const [printCoverColor, setPrintCoverColor] = useState(operatorDraft?.color ?? PRINT_COVER_COLORS[0].value);
   const [coverStyle, setCoverStyle] = useState("print");
   const [premiumCoverStyle, setPremiumCoverStyle] = useState("print");
   const [premiumClothCoverColor, setPremiumClothCoverColor] = useState(CLOTH_COVER_COLORS[0].value);
@@ -17694,9 +17700,9 @@ export function Scene_BookBuilder({
   const [orderDiscountDraft, setOrderDiscountDraft] = useState("");
   const [orderDiscountCode, setOrderDiscountCode] = useState("");
   const [orderDiscountExpanded, setOrderDiscountExpanded] = useState(false);
-  const [bookTitle, setBookTitle] = useState("わたしの物語");
-  const [bookSubtitle, setBookSubtitle] = useState("");
-  const [bookFooterText, setBookFooterText] = useState("");
+  const [bookTitle, setBookTitle] = useState(operatorDraft?.title ?? "わたしの物語");
+  const [bookSubtitle, setBookSubtitle] = useState(operatorDraft?.subtitle ?? "");
+  const [bookFooterText, setBookFooterText] = useState(operatorDraft?.footerText ?? "");
   const [includeWebBookQr, setIncludeWebBookQr] = useState(
     import.meta.env.VITE_BOOK_PRODUCTION_V2_ENABLED !== "true"
   );
@@ -18255,7 +18261,7 @@ export function Scene_BookBuilder({
     setPaperPhotoSizes({});
     const load=async()=>{
       if(!bookProjectId && initialBookStories) {
-        setBookStories(initialBookStories);setIncludedStoryIds(initialBookStories.map(row=>row.id));
+        setBookStories(initialBookStories);setIncludedStoryIds(operatorDraft?.ids || initialBookStories.map(row=>row.id));
         setBookMediaByAnswerId(initialBookMediaByAnswerId||{});return;
       }
       if(!user?.id||!bookProjectId)return;
@@ -18673,6 +18679,8 @@ export function Scene_BookBuilder({
           <p className="text-white/90 text-[1.02rem] text-narrative">
             本に仕上げる
           </p>
+          {operatorDraft?.save && <button type="button" className="absolute right-0 rounded-lg bg-white px-3 py-2 text-green-950"
+            onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:{}})}>下書き保存</button>}
           {viewerOnly && (
             <p className="absolute right-0 text-[0.65rem] tracking-wider text-white/35">
               閲覧専用
