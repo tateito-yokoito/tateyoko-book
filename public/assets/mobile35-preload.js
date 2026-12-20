@@ -11,6 +11,6 @@ if (location.pathname === '/' && !location.search && !location.hash &&
   };
   preload('/site/mobile-v35/opening-d5827282f9.webp', 'high');
   if (!matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)').matches) {
-    preload('/site/mobile-v35/curtain-67586c24e6.webp', 'auto');
+    preload('/site/mobile-v35/curtain-67586c24e6.webp', 'low');
   }
 }

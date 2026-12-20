@@ -60,6 +60,28 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
     [page, setPage] = useState(0),
     [zoom, setZoom] = useState(false);
   const [ended, setEnded] = useState(false);
+  // Native lazy loading can fetch the whole sample while the film is buffering.
+  // Release it immediately for scrolling, anchor navigation or a tall viewport.
+  const [showSample, setShowSample] = useState(false);
+  const sampleStart = useRef(null);
+  const loadSample = ready || showSample;
+  useEffect(() => {
+    if (loadSample) return;
+    const reveal = () => setShowSample(true);
+    if (window.scrollY || window.location.hash ||
+        sampleStart.current.getBoundingClientRect().top <= window.innerHeight) {
+      reveal();
+      return;
+    }
+    window.addEventListener("scroll", reveal, { once: true, passive: true });
+    window.addEventListener("resize", reveal, { once: true });
+    const fallback = window.setTimeout(reveal, 8000);
+    return () => {
+      window.removeEventListener("scroll", reveal);
+      window.removeEventListener("resize", reveal);
+      window.clearTimeout(fallback);
+    };
+  }, [loadSample]);
   const dialog = useRef(null),
     audio = useRef(null),
     video = useRef(null),
@@ -312,12 +334,13 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
           <div className="tag">BOOK & WEB BOOK</div>
           <h2>声が、本になる。</h2>
           <img
+            ref={sampleStart}
             width="1536"
             height="1024"
-            loading="lazy" fetchpriority="low"
+            loading="lazy"
             decoding="async"
             className="wide"
-            src="/site/mobile-v35/book-55e8e7c99b.jpg"
+            src={loadSample ? "/site/mobile-v35/book-55e8e7c99b.jpg" : undefined}
             alt="写真を表紙にしたBOOKとスマホのWebブック"
           />
           <div className="excerpt">
@@ -359,9 +382,9 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="1438"
                 height="1969"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
-                src="/site/mobile-v35/question-3e83b7f375.jpg"
+                src={loadSample ? "/site/mobile-v35/question-3e83b7f375.jpg" : undefined}
                 alt="家族への問いと、4歳の誕生日の写真"
               />
             </button>
@@ -369,9 +392,9 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="1438"
                 height="1969"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
-                src="/site/mobile-v35/answer-f31f7747cb.jpg"
+                src={loadSample ? "/site/mobile-v35/answer-f31f7747cb.jpg" : undefined}
                 alt="母のことを綴った本文"
               />
             </button>
@@ -384,9 +407,9 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
         <img
           width="1400"
           height="933"
-          loading="lazy" fetchpriority="low"
+          loading="lazy"
           decoding="async"
-          src="/site/mobile-v35/reading-df3d373853.jpg"
+          src={loadSample ? "/site/mobile-v35/reading-df3d373853.jpg" : undefined}
           alt="親子でページをめくる様子"
         />
         <section id="who">
@@ -459,7 +482,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="780"
                 height="1560"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
                 src="/site/mobile-v35/start-30aa308b59.png"
                 alt="無料の3問を始める"
@@ -467,7 +490,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="780"
                 height="1560"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
                 hidden
                 src="/site/mobile-v35/speak-eee61326bb.png"
@@ -476,7 +499,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="780"
                 height="1560"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
                 hidden
                 src="/site/mobile-v35/write-24bb92a094.png"
@@ -495,7 +518,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
             <img
               width="1600"
               height="900"
-              loading="lazy" fetchpriority="low"
+              loading="lazy"
               decoding="async"
               src="/site/mobile-v35/support-5a5028dab0.jpg"
               alt="アルバムを開いて話す男性"
@@ -528,7 +551,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
             <img
               width="1024"
               height="1536"
-              loading="lazy" fetchpriority="low"
+              loading="lazy"
               decoding="async"
               src="/site/mobile-v35/kitchen-0dc34cf38b.png"
               alt="台所に並び、笑顔で話す母と娘"
@@ -562,7 +585,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
                   <img
                     width="780"
                     height="1576"
-                    loading="lazy" fetchpriority="low"
+                    loading="lazy"
                     decoding="async"
                     src="/site/mobile-v35/story-aebfbedb9e.png"
                     alt="年輪に語りを追加する画面"
@@ -571,7 +594,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
                   <img
                     width="780"
                     height="1576"
-                    loading="lazy" fetchpriority="low"
+                    loading="lazy"
                     decoding="async"
                     src="/site/mobile-v35/pictures-2b772b851a.png"
                     alt="記録に写真を残す画面"
@@ -580,7 +603,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
                   <img
                     width="780"
                     height="1576"
-                    loading="lazy" fetchpriority="low"
+                    loading="lazy"
                     decoding="async"
                     src="/site/mobile-v35/invite-1e382c182b.png"
                     alt="家系図から家族を招待する画面"
@@ -628,7 +651,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="780"
                 height="1576"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
                 src="/site/mobile-v35/shelf-d6b0ba33f8.png"
                 alt="本棚からWebブックを開く"
@@ -636,7 +659,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="780"
                 height="1576"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
                 hidden
                 src="/site/mobile-v35/timeline-a280eb7320.png"
@@ -645,7 +668,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="780"
                 height="1576"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
                 hidden
                 src="/site/mobile-v35/detail-781b93ed4a.png"
@@ -654,7 +677,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
               <img
                 width="780"
                 height="1576"
-                loading="lazy" fetchpriority="low"
+                loading="lazy"
                 decoding="async"
                 hidden
                 src="/site/mobile-v35/screen-9dffca7d32.png"
@@ -897,7 +920,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
           <img
             width="1052"
             height="746"
-            loading="lazy" fetchpriority="low"
+            loading="lazy"
             decoding="async"
             src="/site/mobile-v35/founder-1d2c5aed1d.jpg"
             alt="祖父の残した家紋と白紙の見開き"
@@ -918,7 +941,7 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
             <img
               width="894"
               height="1122"
-              loading="lazy" fetchpriority="low"
+              loading="lazy"
               decoding="async"
               src="/site/mobile-v35/closing-edb50762a9.jpg"
               alt="菅原英俊と息子"
