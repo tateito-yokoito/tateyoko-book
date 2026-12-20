@@ -1,6 +1,9 @@
 import InterviewCustomerHandoff from "./InterviewCustomerHandoff.jsx";
 import BookCustomerConfirmation from "./BookCustomerConfirmation.jsx";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+
+import { loadInterviewProgress } from "./interviewProgress.mjs";
+const InterviewDesk = lazy(() => import("./InterviewDesk.jsx"));
 
 const test = import.meta.env.VITE_PUBLIC_TEST_MODE === "true";
 const macPort = test ? 5192 : 5191;
@@ -14,7 +17,7 @@ async function invoke(client, body) {
   return data;
 }
 
-export default function InterviewMacReview({ client, initialId, openProgress, openCompleted, openCustomer }) {
+export default function InterviewMacReview({ client, projects, initialId, openProgress, openCompleted, openCustomer }) {
   const [stage, setStage] = useState("制作中");
   const [reload, setReload] = useState(0);
   const [catalog, setCatalog] = useState(null);
@@ -26,14 +29,15 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
 
   useEffect(() => {
     let active = true;
-    invoke(client, { action: "progress" }).then(value => {
+    invoke(client, { action: "progress" }).then(async value => {
       if (!active) return;
-      const cases = value.cases.filter(row => row.interview).map(row => ({ ...row, stage: interviewStage(row) }));
+      const cases = await loadInterviewProgress(client, value.cases, projects);
+      if (!active) return;
       setCatalog(cases);
 
     }).catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, [client, reload]);
+  }, [client, reload, projects]);
 
   async function prepare() {
     setWorking(true);
@@ -50,7 +54,7 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
   function goStage(next) { setStage(next); setSelectedId(null); setTicket(null); setError(""); }
   if (selected) return <div className="space-y-4">
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={control} disabled={working} onClick={() => goStage(selected.stage)}>案件一覧へ戻る</button>
+      <button type="button" className={control} disabled={working} onClick={() => { goStage(selected.stage); setReload(n => n + 1); }}>案件一覧へ戻る</button>
       <button type="button" className={control} disabled={working} onClick={() => { setTicket(null); setError(""); setReload(n => n + 1); }}>接続状況を更新</button>
     </div>
     <div className="rounded-xl border border-[#c5d1c8] bg-white p-4">
@@ -60,14 +64,20 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className={control} onClick={()=>openProgress(selected.caseId)}>BOOK進捗管理で開く</button>
-        {selected.connected && selected.bookId && <button type="button" className={control}
+        {!selected.studio && selected.connected && selected.bookId && <button type="button" className={control}
           onClick={() => openCustomer(selected.bookId, selected.subject)}>顧客画面を見る</button>}
         {selected.completedOrderId && <button type="button" className={control} onClick={()=>openCompleted(selected.completedOrderId)}>完成作品で開く</button>}
       </div>
       {needsCustomerHandoff(selected) && <InterviewCustomerHandoff key={selected.caseId}
         client={client} caseId={selected.caseId} applicant={selected.applicant || selected.subject} control={control} />}
-      {selected.bookId && selected.stage === "制作中" && <BookCustomerConfirmation key={selected.bookId} client={client} bookId={selected.bookId}/>}
-      {selected.interviewCanOpen ? <><p className="my-4 text-sm text-slate-600">音源と原稿は運営用Macで扱います。反映先はMac内の作業用BOOKです。</p>
+      {selected.studio && <p className="mt-3 font-semibold">{selected.studio.label}</p>}
+      {selected.studio?.private && selected.interviewCanOpen && <Suspense fallback="読み込み中…">
+        <InterviewDesk key={selected.bookId} client={client} accountId={selected.studio.accountId}
+          projectId={selected.bookId} onRelease={() => setReload(n => n + 1)} />
+      </Suspense>}
+      {selected.studio?.private && !selected.interviewCanOpen && <p>契約・制作権を確認してください</p>}
+      {!selected.studio?.private && !selected.studio?.unavailable && selected.bookId && selected.stage === "制作中" && <BookCustomerConfirmation key={selected.bookId} client={client} bookId={selected.bookId}/>}
+      {selected.studio ? null : selected.interviewCanOpen ? <><p className="my-4 text-sm text-slate-600">音源と原稿は運営用Macで扱います。反映先はMac内の作業用BOOKです。</p>
       {ticket ? <a className={control} href={`http://127.0.0.1:${macPort}/#${ticket.ticket}`}
         target="_blank" rel="noopener noreferrer"
         onClick={event => {
@@ -102,12 +112,6 @@ export default function InterviewMacReview({ client, initialId, openProgress, op
   </div>;
 }
 
-function interviewStage(row) {
-  if (row.isClosed) return "終了";
-  if (row.bookCompleted) return "BOOK完成済み";
-  return row.interviewStarted ? "制作中" : "開始待ち";
-}
-
 function needsCustomerHandoff(row) {
   return row.isApplication && row.origin === "個別WEB" && row.method === "card"
     && row.paid && !row.connected && !row.isClosed;
@@ -122,6 +126,7 @@ function interviewStatus(row) {
       return "入金済み・家族アプリで接続待ち";
     return "BOOK未接続";
   }
+  if (row.studio) return row.studio.label;
   if (!row.interviewCanOpen) return "運営｜契約・制作権を確認";
   return row.interviewStarted ? "制作中" : "初回インタビュー待ち";
 }
