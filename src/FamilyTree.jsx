@@ -256,8 +256,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   },[visible,people.length,whole,branchModel,generations,improved,viewMode,branchOrder,centerId,style,spacing,geometryEra,relations]);
   const branchControls = useMemo(() => branchModel.controls(viewMode,centerId,branchChanges,visible,base),
     [branchModel,viewMode,centerId,branchChanges,visible,base]);
-  const branches = useMemo(() => familyTreeBranchMarks(plan,branchControls,centerId,zoom),
-    [plan,branchControls,centerId,zoom]);
+  const branches = useMemo(() => familyTreeBranchMarks(plan,branchControls,centerId),
+    [plan,branchControls,centerId]);
   const printPlan = printScope === 'current' ? plan : whole;
   const printArea = useRef(null);
   useLayoutEffect(() => {
@@ -591,7 +591,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               {branches.map(branch => <button type="button" key={branch.group.key} className="ft-branch-toggle"
                 data-branch-direction={branch.group.direction} data-branch-anchor={branch.anchor}
                 aria-label={branch.label} aria-expanded={branch.expanded} title={branch.label}
-                style={{left:branch.x,top:branch.y}}
+                style={{left:branch.x,top:branch.y,
+                  '--ft-branch-clearance':branch.hitClearance === undefined ? undefined : branch.hitClearance+'px'}}
                 onClick={() => changeBranch(branch.anchor,branchModel.toggle(branchChanges,branch),branch.expanded)}>
                 <span className={`ft-branch-glyph${branch.stub ? ' has-stub' : ''}`} aria-hidden="true">{branch.expanded ? '−' : '＋'}</span>
               </button>)}

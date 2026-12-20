@@ -431,3 +431,37 @@ test('overlapping child branches keep separate lanes with a partner shown or fol
    }
   }
 });
+
+test('dense branch controls keep expanded children on their junctions and limit overlapping hit targets', () => {
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const center = 'self', layoutMode = 'lineage';
+  const model = createFamilyTreeBranches(people,relations);
+  const branchOrder = ancestorBranchOrder(people,relations,center);
+  const options = { centerId:center,layoutMode,branchOrder };
+  const full = layoutWholeFamily(people,relations,options);
+  const generations = new Map(full.nodes.map(node => [node.person.id,node.generation]));
+  const initial = model.resolve(layoutMode,center,{});
+  const changes = model.controls(layoutMode,center,{},initial).slice(0,7)
+    .filter(control => !control.expanded).reduce((state,control) => model.toggle(state,control),{});
+  const visible = model.resolve(layoutMode,center,changes);
+  const scope = model.scope(visible);
+  const plan = layoutWholeFamily(scope.people,scope.relations,{ ...options,generations,allRelations:relations });
+  const controls = model.controls(layoutMode,center,changes,visible);
+  const marks = familyTreeBranchMarks(plan,controls,center,.76);
+  assert.deepEqual(marks,familyTreeBranchMarks(plan,controls,center,.43));
+  const junctionMarks = marks.filter(mark => mark.expanded && mark.group.direction==='down' && !mark.stub);
+  assert.ok(junctionMarks.length > 0);
+  for (const mark of junctionMarks) {
+    assert.equal(mark.guide,undefined);
+    assert.ok(plan.childJunctions.some(junction => junction.x===mark.x && junction.y===mark.y
+      && junction.parentIds.every(id => mark.group.anchors.includes(id))
+      && mark.group.family.children.some(id => junction.childIds.has(id))));
+  }
+  assert.ok(marks.some(mark => mark.hitClearance * .43 < 44));
+  for (const [index,mark] of marks.entries()) {
+    assert.ok(mark.hitClearance > 0);
+    for (const other of marks.slice(index+1)) {
+      assert.ok((mark.hitClearance+other.hitClearance)/2 <= Math.hypot(mark.x-other.x,mark.y-other.y));
+    }
+  }
+});
