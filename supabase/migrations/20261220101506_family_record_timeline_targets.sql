@@ -14,19 +14,25 @@ create or replace function family_private.list_family_event_records(input_person
 returns table(id uuid,fact_id uuid,asset_type text,title text,caption text)
 language sql stable security definer set search_path='' as $$
   with readable as materialized (
-    select * from family_private.read_family_record_context(input_person) where removed_at is null
+    select id,asset_type,title,caption from family_private.read_family_record_context(input_person)
+    where removed_at is null and public.family_place_access_allowed()
   ), candidates as materialized (
     select a.id,e.fact_id,a.asset_type,a.title,a.caption
     from readable a join family_private.record_events e on e.record_id=a.id
     union
     select a.id,e.fact_id,a.asset_type,a.title,a.caption
     from readable a join family_private.record_timeline_attachments e on e.record_id=a.id
-  ), events as materialized (
-    select distinct c.fact_id from candidates c where family_private.event_visible_on_person(input_person,c.fact_id)
+  ), visible_collaborative as materialized (
+    select (event->>'id')::uuid as id
+    from public.list_family_timeline_with_people(input_person) event
+    where exists(select from candidates)
   )
   select c.id,c.fact_id,c.asset_type,c.title,c.caption
-  from candidates c join events e using(fact_id)
-  join public.family_person_profile_facts f on f.id=e.fact_id
+  from candidates c
+  join public.family_person_profile_facts f on f.id=c.fact_id
+  where f.removed_at is null and case when f.collaborative
+    then exists(select from visible_collaborative e where e.id=f.id)
+    else family_private.event_visible_on_person(input_person,f.id) end
   order by c.id,f.created_at,c.fact_id;
 $$;
 
