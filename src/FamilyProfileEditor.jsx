@@ -1,6 +1,7 @@
 import FamilyRecordPicker from './FamilyRecordPicker.jsx';
 import { RecordScopeIcon, recordScopeLabels } from './FamilyRecordSharing.jsx';
 import FamilyPortraitField from './FamilyPortraitField.jsx';
+import FamilyProfileEditPermissions from './FamilyProfileEditPermissions.jsx';
 import FamilyPortraitCollaboration from './FamilyPortraitCollaboration.jsx';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import PersonNameFields from './PersonNameFields.jsx';
@@ -121,7 +122,7 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
   return <main className="fp-form">
     <header className="fp-editor-bar"><button type="button" disabled={busy} onClick={()=>Object.keys(patch).length?setLeaving(true):onBack()}>‹ 戻る</button>
       <div className="fp-profile-heading"><strong>基本情報</strong>
-        {state?.manage && audience && <button type="button" className="frs-scope-button"
+        {state?.manage_audience && audience && <button type="button" className="frs-scope-button"
           aria-label={'基本情報の共有範囲 · '+(audience.unified ? recordScopeLabels[audience.scope] : '従来の共有設定')}
           aria-expanded={sharingOpen} aria-controls={sharingOpen?'fp-basic-sharing':undefined}
           disabled={busy||leaving} onClick={()=>setSharingOpen(open=>!open)}>
@@ -129,7 +130,7 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
         </button>}
       </div>
       <button className="fp-primary" disabled={busy||!state||!Object.keys(patch).length||state.person.profile_hidden} onClick={()=>commit(false)}>保存する</button>
-    {sharingOpen && state?.manage && audience && <section id="fp-basic-sharing" className="fp-card fp-form fp-profile-sharing-panel" aria-label="基本情報の共有範囲">
+    {sharingOpen && state?.manage_audience && audience && <section id="fp-basic-sharing" className="fp-card fp-form fp-profile-sharing-panel" aria-label="基本情報の共有範囲">
       <strong>基本情報の共有範囲</strong>
       {!audience.unified && <small>現在は従来の共有設定です。共有先を選ぶと、写真を含む基本情報全体に適用されます。</small>}
       <label>共有する相手
@@ -181,7 +182,8 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
     </>}
     {state&&!state.person.profile_hidden&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
         {state.manage ? <FamilyProfileFields value={fields} onChange={edit} people={people}
-        details={<FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id} canEdit/>}/> : <>
+        canChangeDeathStatus={state.manage_details}
+        details={<FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id} canEdit={state.manage_details}/>}/> : <>
         <PersonNameFields parts="basic" value={fields} onChange={edit} people={people}/>
         {fields.birth_historical_date ? <p>生年月日 {historicalDateLabel(fields.birth_historical_date)}</p>
           : <PartialDateFields parts="year" prefix="birth" label="生年" value={fields} onChange={edit}/>}
@@ -189,5 +191,8 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
           : <PartialDateFields parts="year" prefix="death" label="没年" value={fields} onChange={edit}/>}
         <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>
       </>}
-    </fieldset>}{children}</div></main>;
+    </fieldset>}
+    {state?.can_share_editing && !state.person.profile_hidden &&
+      <FamilyProfileEditPermissions client={client} personId={person.id}/>}
+    {children}</div></main>;
 }

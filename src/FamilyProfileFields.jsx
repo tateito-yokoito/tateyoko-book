@@ -95,11 +95,11 @@ export function FamilyGroupProfileDetails({ client, familyId, personId, canEdit,
   </details>;
 }
 
-export default function FamilyProfileFields({ value, onChange, people, details, children }) {
+export default function FamilyProfileFields({ value, onChange, people, details, children, canChangeDeathStatus }) {
   return <>
     <PersonNameFields value={value} onChange={onChange} people={people}/>
     <PersonGenderField value={value.gender} onChange={gender => onChange({ ...value, gender })}/>
-    <LifeDateFields value={value} onChange={onChange}/>
+    <LifeDateFields value={value} onChange={onChange} canChangeDeathStatus={canChangeDeathStatus}/>
     {children}
     <label>人物紹介（任意）<textarea value={value.notes || ''}
       onChange={event => onChange({ ...value, notes: event.target.value })}/></label>
