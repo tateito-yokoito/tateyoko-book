@@ -2324,17 +2324,17 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
               groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords}
               onTimelineChanged={reloadRecordEvents}/>}
         </React.Suspense> : null}
-      recordsContent={activeTab === 'memories' && (openEvent => renderRecords?.({
+      recordsContent={activeTab === 'memories' && (renderRecords?.({
         person, people, relations, initialRecordId:timelineSourceRecord, timelineEvents:recordPickerEvents, onTimelineChanged:refreshRecordTimeline,
         groups:familyHomeDisplayGroups(homeGroups),
       }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
         {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord}
-          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} onOpenEvent={openEvent}
+          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} eventEditingEnabled
           onTimelineChanged={reloadRecordEvents} store={demoRecordStore}
           initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
-            timelineEvents={recordPickerEvents} onOpenEvent={contextualRecords ? openEvent : null}
+            timelineEvents={recordPickerEvents} eventEditingEnabled={contextualRecords}
             onTimelineChanged={reloadRecordEvents} contextual={contextualRecords}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}

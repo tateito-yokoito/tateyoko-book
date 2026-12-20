@@ -1,5 +1,4 @@
 import React, {useEffect, useState} from 'react';
-import {FamilyRecordEditor, FamilyRecordMetadata} from './FamilyRecordEditor.jsx';
 import RecordMedia from './FamilyRecordMedia.jsx';
 
 export function useFamilyTimelinePublication(client, personId, enabled) {
@@ -13,40 +12,6 @@ export function useFamilyTimelinePublication(client, personId, enabled) {
     return () => { active=false; };
   },[client,personId,enabled]);
   return enabled && current && current.personId===personId ? current.options : null;
-}
-
-export function TimelinePublicationForm({person, isSelf, canPublish, record, onClose, onSubmit}) {
-  const [id] = useState(() => crypto.randomUUID());
-  const [value,setValue] = useState({title:record?.title || '',memo:record?.memo || '',
-    year:record?.year || '',month:record?.month || '',day:record?.day || ''});
-  const [busy,setBusy] = useState(false);
-  const [error,setError] = useState('');
-  const target=isSelf ? '自分' : `${person.display_name}さん`;
-  async function submit(event) {
-    event.preventDefault();
-    if (busy || !value.title.trim() || !value.year) return;
-    setBusy(true);
-    setError('');
-    try {
-      await onSubmit(id,{label:value.title,detail:value.memo,year:Number(value.year),
-        month:Number(value.month)||null,day:Number(value.day)||null},record ? [record.id] : []);
-      onClose();
-    } catch (cause) {setError(cause.message || '保存できませんでした。');}
-    finally {setBusy(false);}
-  }
-  return <section className="frs fp-card" aria-label={`${target}の年表`}>
-    <FamilyRecordEditor onSubmit={submit}>
-      <h3>{canPublish ? `${target}の年表に残す` : `${target}の年表への掲載をお願いする`}</h3>
-      {record && <p>掲載が決まると、写真・動画と出来事は{target}自身の記録として保存されます。</p>}
-      <FamilyRecordMetadata value={value} onChange={patch=>setValue(current=>({...current,...patch}))}
-        titleLabel="出来事名" titleLimit={100} hasRequiredTitle requireYear disabled={busy}/>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" className="fp-primary" disabled={busy || !value.title.trim() || !value.year}>
-        {canPublish ? '年表に掲載する' : '掲載リクエストを送る'}
-      </button>
-      <button type="button" className="fp-outline" disabled={busy} onClick={onClose}>閉じる</button>
-    </FamilyRecordEditor>
-  </section>;
 }
 
 export function TimelinePublicationInbox({client, person, store, onChanged}) {
