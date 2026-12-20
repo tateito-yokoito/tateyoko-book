@@ -139,7 +139,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     facts.map(event => ({ ...event, photos:timelinePhotosForEvent(timelinePhotos, event) })),
     timelineRecords, loadTimelineRecord, openTimelineRecordVideo,
   );
-  const photoEvents = timeline.filter(event => (event.galleryPhotos || event.photos).length);
+  const photoEvents = timeline.filter(event => (!recordsPreview || !event.confirmed_publication) && (event.galleryPhotos || event.photos).length);
   const visibleTimeline = timeline.filter(event => event.showInTimeline !== false);
   const photoEvent = timeline.find(event => event.id === editingEvent?.id);
   const detailEvent = eventDetail?.tab === activeTab && timeline.find(event => event.id === eventDetail.id);

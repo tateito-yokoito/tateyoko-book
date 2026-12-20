@@ -391,9 +391,9 @@ export function FamilyInvitationAcceptance({ client, token, lineVerification, on
           これからは、ご自身でも編集できるようになります。</p>
         <label><input type="checkbox" checked={profileEdit} disabled={busy}
           onChange={event=>setProfileEdit(event.target.checked)}/>
-          今後も{invite.profile_editor.name}さんにプロフィールの編集を手伝ってもらう
+          今後も{invite.profile_editor.name}さんにプロフィールや年表の編集を手伝ってもらう
         </label>
-        <small>基本情報とプロフィール写真を編集できます。設定は参加後に変更できます。</small>
+        <small>基本情報・プロフィール写真と年表を編集できます。設定は参加後に項目ごとに変更できます。</small>
       </div>}
       <button className="fp-primary" type="button" onClick={accept} disabled={busy}>
         {busy ? '確認しています…' : invite.accepted ? '参加先を開く'

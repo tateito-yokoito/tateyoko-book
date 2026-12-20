@@ -146,7 +146,10 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     },
 
     loadOriginal(record) {
-      return download(originalPath(record.id));
+      return download(originalPath(record.id)).catch(error=>{
+        if (!contextual) throw error;
+        return readFamilyAttachment(client,'person-record',record.id,personId);
+      });
     },
 
     loadMedia(record) {
@@ -160,6 +163,19 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
 
     async linkProfileEvent(profileEvent, recordId) {
       await rpc('link_family_profile_event_record',{input_person:personId,input_event:profileEvent,input_asset:recordId});
+      mediaCache.clear();
+    },
+
+    timelinePublicationOptions:contextual ? () => rpc('family_timeline_publication_options',{input_person:personId}) : null,
+    async submitTimeline(id,event,assets) {
+      const result=await rpc('submit_family_timeline_publication',{
+        input_person:personId,input_id:id,input_event:event,input_asset_ids:assets,
+      });
+      mediaCache.clear();
+      return result;
+    },
+    async unlinkSelf(recordId) {
+      await rpc('remove_my_family_record_association',{input_person:personId,input_asset:recordId});
       mediaCache.clear();
     },
 
