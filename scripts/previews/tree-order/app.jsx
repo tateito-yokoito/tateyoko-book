@@ -22,6 +22,7 @@ const initialBranches = Object.fromEntries(['focus','lineage'].map(mode => {
 
 function Review() {
   const [display,setDisplay] = useState({style:'photo',spacing:100});
+  const changeDisplay = (key,value) => setDisplay(current => ({...current,[key]:value}));
   return <>
     <div className="review-toolbar">
       <strong>TEST｜家系図の出生順</strong>
@@ -29,7 +30,7 @@ function Review() {
     </div>
     <FamilyTree people={people} relations={relations} selfId="self" centerId="self"
       initialView="whole" initialBranches={initialBranches}
-      comparison={{variant:'improved',...display}} onDisplaySettingChange={setDisplay}
+      comparison={{variant:'improved',...display}} onDisplaySettingChange={changeDisplay}
       canEditRelations={false} onHome={()=>location.assign('/demo')} onOpenPerson={()=>{}} />
   </>;
 }
