@@ -7,6 +7,10 @@ tateyoko BOOK: a voice-to-book app for preserving life stories.
 
 仕様変更を伴うコード変更では該当する正本も同じブランチで更新し、差分と検証結果をレビューに示します。main統合と本番反映は別途承認に従います。
 
+## 権限を変更する開発
+
+着手前に[家族アプリ・BOOKの権限仕様](docs/product/family-book-permissions.md)と[権限マトリクス](docs/product/family-book-permissions-matrix.csv)を確認する。仕様、影響する既存操作、実装・検証状況を変更する場合は、同じPRで両資料を更新する。
+
 ## 現在の開発方針（固定仕様ではない）
 
 1. 第1優先：HPからの本人購入・ギフトA・ギフトBのE2E。

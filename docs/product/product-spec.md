@@ -2,6 +2,8 @@
 
 本書は合意済みの商品・権限・状態の仕様を記す。画面遷移は [user-flows.md](./user-flows.md)、表現は [design-system.md](./design-system.md)、検証は [acceptance-tests.md](./acceptance-tests.md)。現行コードと違う場合、コードに合わせて仕様を変更しない。未決定事項は「要確認」とする。
 
+人物ページからBOOKまでの権限は、[家族アプリ・BOOKの権限仕様](./family-book-permissions.md) と[横断マトリクス](./family-book-permissions-matrix.csv)で管理する。既存実装と目標仕様、実装前のレビュー事項を区別して記録する。
+
 ## 基本概念と共通化
 
 ### 家族アプリの人物ページ・年輪（2026-11-22確定）
