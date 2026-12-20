@@ -305,14 +305,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     } else resetView(mode);
   };
   const menuOnCenter = menuPerson?.id === centerId;
-  const branchChoices = menuPerson && menuOnCenter && viewMode === 'whole' ? branchModel.byPerson.get(menuPerson.id).flatMap(group => {
-    if (branchChanges[group.key] || group.targets.some(id => !visible.has(id))) return [];
-    const next = { ...branchChanges,[group.key]:'closed' };
-    const folded = branchModel.resolve(viewMode,centerId,next,base);
-    const removed = visible.size - folded.size;
-    return removed > 0 && folded.has(menuPerson.id)
-      ? [{ group,next,text:`${group.label}の枝を折り畳む（${removed}人）` }] : [];
-  }) : [];
   const portraitOf = id => graphRef.current?.querySelector(`[data-person-id="${CSS.escape(id)}"] ${classic ? '.ft-person-name' : '.ft-avatar-ring'}`);
   const cancelPersonMenu = () => {
     setPersonMenuId(null);
@@ -682,11 +674,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
           {menuOnCenter ? '人物ページを開く' : 'この人の人物ページを開く'}<ChevronRight aria-hidden="true"/></button>
         {!menuOnCenter && <button type="button" onClick={() => selectPerson(menuPerson.id)}>
           この人を中心人物にする<ChevronRight aria-hidden="true"/></button>}
-        {branchChoices.length > 0 && <section className="ft-branch-choices" aria-label="親族の枝">
-          <h3>親族の枝</h3>
-          {branchChoices.map(choice => <button type="button" key={choice.group.key} onClick={() => changeBranch(menuPerson.id,choice.next,true)}>
-            {choice.text}</button>)}
-        </section>}
         <button type="button" className="ft-edit-choice-close" onClick={cancelPersonMenu}>{menuOnCenter ? '閉じる' : 'キャンセル'}</button>
       </div>
     </div>}
