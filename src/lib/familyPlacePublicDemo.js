@@ -239,15 +239,19 @@ async function demoMediaResult(value, missingMessage) {
 
 function createDemoRecordShelf(store, personId) {
   const { read,write } = store;
-  const metadata = ({sourceUrl, adjustedUrl, ...record}) => ({...clone(record), existing:true});
+  const metadata = ({sourceUrl, adjustedUrl, ...record}) => ({...clone(record),
+    eventId:record.timelineEventIds?.[personId] || record.eventId, existing:true});
   const find = record => read().records.find(item => item.id === record.id);
   const load = () => read().records.filter(record => record.personIds.includes(personId)).map(metadata);
-  const saveRecords = (records, fact) => {
+  const saveRecords = (records, facts = []) => {
     const state = read();
     const previousRecords = state.records;
     const previousFacts = state.facts;
     state.records = records;
-    if (fact) state.facts = [...state.facts.filter(item => item.id !== fact.id),fact];
+    if (facts.length) {
+      const ids = new Set(facts.map(fact => fact.id));
+      state.facts = [...state.facts.filter(item => !ids.has(item.id)),...facts];
+    }
     try { write(); }
     catch (error) {
       state.records = previousRecords;
@@ -275,6 +279,23 @@ function createDemoRecordShelf(store, personId) {
         ...(record.profileLinks || []).filter(link => link.startsWith(personId+':'))
           .map(link => ({...record,factId:link.slice(personId.length+1)})),
       ]);
+    },
+    async submitTimelineTargets(targets,event,assets) {
+      const state=read();
+      const records=state.records.filter(item=>assets.includes(item.id));
+      if (records.length!==assets.length || targets.some(({person_id})=>records.some(record=>!record.personIds.includes(person_id)))) {
+        throw new Error('関連する人物を確認してください');
+      }
+      const timelineEventIds=Object.fromEntries(targets.map(target=>[target.person_id,target.id]));
+      const facts=targets.map(target=>({
+        id:target.id,person_id:target.person_id,family_id:FAMILY_ID,created_by:USER_ID,
+        fact_type:'other',label:event.label.trim(),detail:event.detail || '',
+        event_year:event.year,event_month:event.month,event_day:event.day,show_in_timeline:true,
+      }));
+      saveRecords(state.records.map(item=>assets.includes(item.id) ? {...item,
+        timelineEventIds:{...item.timelineEventIds,...timelineEventIds},
+      } : item),facts);
+      return Object.fromEntries(targets.map(target=>[target.person_id,'published']));
     },
     async linkProfileEvent(profileEvent, recordId) {
       if (!load().some(item=>item.id===recordId)) throw new Error('記録を確認してください');
@@ -322,7 +343,7 @@ function createDemoRecordShelf(store, personId) {
         updated.set(record.id,next);
         return metadata(next);
       });
-      saveRecords([...updated.values()],fact);
+      saveRecords([...updated.values()],fact ? [fact] : []);
       return saved;
     },
   };
