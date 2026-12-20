@@ -431,3 +431,73 @@ test('overlapping child branches keep separate lanes with a partner shown or fol
    }
   }
 });
+
+test('dense branch controls keep expanded children on their junctions and limit overlapping hit targets', () => {
+  const { people,relations } = extendedPublicFamilyDemoTree();
+  const center = 'self', layoutMode = 'lineage';
+  const model = createFamilyTreeBranches(people,relations);
+  const branchOrder = ancestorBranchOrder(people,relations,center);
+  const options = { centerId:center,layoutMode,branchOrder };
+  const full = layoutWholeFamily(people,relations,options);
+  const generations = new Map(full.nodes.map(node => [node.person.id,node.generation]));
+  const initial = model.resolve(layoutMode,center,{});
+  const changes = model.controls(layoutMode,center,{},initial).slice(0,7)
+    .filter(control => !control.expanded).reduce((state,control) => model.toggle(state,control),{});
+  const visible = model.resolve(layoutMode,center,changes);
+  const scope = model.scope(visible);
+  const plan = layoutWholeFamily(scope.people,scope.relations,{ ...options,generations,allRelations:relations });
+  const controls = model.controls(layoutMode,center,changes,visible);
+  const marks = familyTreeBranchMarks(plan,controls,center,.76);
+  assert.deepEqual(marks,familyTreeBranchMarks(plan,controls,center,.43));
+  const junctionMarks = marks.filter(mark => mark.expanded && mark.group.direction==='down' && !mark.stub);
+  assert.ok(junctionMarks.length > 0);
+  for (const mark of junctionMarks) {
+    assert.equal(mark.guide,undefined);
+    assert.ok(plan.childJunctions.some(junction => junction.x===mark.x && junction.y===mark.y
+      && junction.parentIds.every(id => mark.group.anchors.includes(id))
+      && mark.group.family.children.some(id => junction.childIds.has(id))));
+  }
+  assert.ok(marks.some(mark => mark.hitClearance * .43 < 44));
+  for (const [index,mark] of marks.entries()) {
+    assert.ok(mark.hitClearance > 0);
+    for (const other of marks.slice(index+1)) {
+      assert.ok((mark.hitClearance+other.hitClearance)/2 <= Math.hypot(mark.x-other.x,mark.y-other.y));
+    }
+  }
+});
+
+test('folded child controls in the photo tree use the height of the visible caption', () => {
+  const plain = { id:'parent',display_name:'山田 花子' };
+  const dated = { ...plain,display_name:'とても長い名前の人物',birth_year:1960,birth_month:2,birth_day:12,is_deceased:false };
+  const control = { expanded:false,group:{ direction:'down',anchors:['parent'],family:{ children:['child'] },label:'子ども' } };
+  const markFor = person => {
+    const plan = layoutWholeFamily([person],[],{ centerId:'parent',layoutMode:'lineage',style:'photo' });
+    const [mark] = familyTreeBranchMarks(plan,[control],'parent');
+    assert.equal(mark.y-plan.nodes[0].y-plan.nodes[0].photoCaptionHeight,26);
+    assert.equal(mark.hitClearance,52);
+    assert.equal(mark.stub,true);
+    return mark;
+  };
+  assert.ok(markFor(plain).y < markFor(dated).y);
+});
+
+test('a married sibling moves with their partner when the two families nest on the same row', () => {
+  const members = ['partner','self','am','af','bm','bf','older','younger','brother','married','old','child','aa','bb','cc']
+    .map(id => ({ id,gender:['partner','am','bm','old'].includes(id) ? 'female'
+      : ['self','af','bf','married'].includes(id) ? 'male' : undefined }));
+  const edges = [
+    ['partner','self'],['am','af'],['bm','bf'],['old','married'],
+  ].map(([a,b])=>link(a+b,'spouse',a,b));
+  for (const [a,b] of [
+    ...['partner','older','younger'].flatMap(child=>['am','af'].map(parent=>[parent,child])),
+    ...['self','married','brother'].flatMap(child=>['bm','bf'].map(parent=>[parent,child])),
+    ['self','child'],['partner','child'],['cc','bf'],['cc','af'],['aa','af'],
+  ]) edges.push(link(a+b,'parent_child',a,b));
+  const centerId = 'older';
+  const plan = layoutWholeFamily(members,edges,{ centerId,layoutMode:'lineage',
+    branchOrder:ancestorBranchOrder(members,edges,centerId) });
+  const x = id => plan.nodes.find(node=>node.person.id===id).x;
+  assert.ok(x('younger') < x('partner'));
+  assert.ok(x('partner') < x('self') && x('self') < x('old') && x('old') < x('married'));
+  assert.equal(plan.paths.find(path=>path.id==='oldmarried').detour,false);
+});
