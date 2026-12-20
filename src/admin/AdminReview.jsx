@@ -2941,7 +2941,7 @@ export default function AdminReview({ supabaseClient }) {
               client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null}
               openInterview={id=>openWork("interview-mac",id)} openIndividual={id=>openWork("individual-applications",id)}
               openCompleted={id=>openWork("book-ops",id)} />}
-            {tab === "interview-mac" && interviewMacEnabled && adminRole === "owner" && <InterviewMacReview key={workLink?.id || "interview"} client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null}
+            {tab === "interview-mac" && interviewMacEnabled && adminRole === "owner" && <InterviewMacReview projects={dashboard?.projects} key={workLink?.id || "interview"} client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null}
               openProgress={id=>openWork("application-progress",id)} openCompleted={id=>openWork("book-ops",id)}
               openCustomer={(id, name)=>openPreview("stories", id, name)} />}
             {tab === "individual-applications" && adminRole === "owner" && <IndividualApplicationReview key={workLink?.id || "applications"} client={supabaseClient} initialId={workLink?.tabId===tab ? workLink.id : null} />}

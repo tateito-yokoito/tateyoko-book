@@ -18,7 +18,7 @@ async function jpeg(file){
  if(!blob)throw Error('写真を変換できません');
  return {blob,width:c.width,height:c.height};
 }
-export default function InterviewDesk({client,accountId}){
+export default function InterviewDesk({client,accountId,projectId,onRelease}){
  const [family,setFamily]=useState(null);
  const [list,setList]=useState([]),[work,setWork]=useState(),[busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[urls,setUrls]=useState({});
  const [selected,setSelected]=useState(0),[placing,setPlacing]=useState(false),[dirty,setDirty]=useState(false);
@@ -84,7 +84,7 @@ export default function InterviewDesk({client,accountId}){
  if(!list.length&&!error&&!work)return null;
  return <section className="rounded-2xl bg-white border p-4 text-sm">
  <b>おまかせプラン　運営専用</b>
- {list.map(row=><div key={row.id} className="mt-3">{row.name}　{row.title}　{labels[row.stage]}
+ {list.filter(row=>!projectId||row.id===projectId).map(row=><div key={row.id} className="mt-3">{row.name}　{row.title}　{labels[row.stage]}
  <button className={btn} disabled={!!busy||row.stage==='released'} onClick={()=>run(()=>open(row))}>制作を代行する</button>
  <button className={btn} disabled={!!busy||row.stage==='new'||row.stage==='released'} onClick={()=>setFamily(row.id)}>家族アプリを代行する</button></div>)}
  {family&&createPortal(<InterviewFamily client={client} pid={family} recipient={accountId} onClose={()=>{setFamily(null);run(refresh)}}/>,document.body)}
@@ -121,7 +121,7 @@ export default function InterviewDesk({client,accountId}){
     if(prompt('本人に公開されます。解禁するには対象者名を入力してください')!==work.name)return;
     const {error}=await client.rpc('studio_release',{pid:work.id,recipient:accountId,rev:work.revision});
     if(error)throw Error(error.message);
-    setWork(null);setUrls({});await refresh();
+    setWork(null);setUrls({});onRelease?.();await refresh();
  })}>BOOKと家族アプリを一緒に解禁</button>}
  <p className="mt-6 text-sm">解禁するまで本人には見えません。通知・決済は行いません。</p>
  </main>:<Scene_BookBuilder operatorDraft={{...doc,cover:doc.coverPath?{url:urls[doc.coverPath],path:doc.coverPath,transform:doc.transform}:null,save:editing?v=>run(()=>finish(v)):null}}
