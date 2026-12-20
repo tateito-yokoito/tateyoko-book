@@ -104,9 +104,16 @@ export default function MobileHome({ Voices, GiftTerms, invitation, selection })
       film.current.querySelector(".cloth"),
     ).backgroundImage;
     if (background.startsWith('url("')) {
-      const curtain = new Image();
-      curtain.src = background.slice(5, -2);
-      images.push(curtain);
+      const src = background.slice(5, -2);
+      // A finished preload is already consumed by the CSS. On a no-store
+      // preview another Image would request that same sprite a second time.
+      const loaded = [...document.querySelectorAll('link[rel="preload"][data-loaded]')]
+        .some((link) => link.href === src);
+      if (!loaded) {
+        const curtain = new Image();
+        curtain.src = src;
+        images.push(curtain);
+      }
     }
     const voicePlayer = audio.current;
     const comparisonPlayer = video.current;

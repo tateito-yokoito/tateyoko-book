@@ -7,6 +7,7 @@ if (location.pathname === '/' && !location.search && !location.hash &&
     link.as = 'image';
     link.fetchPriority = priority;
     link.href = file;
+    link.addEventListener('load', () => { link.dataset.loaded = 'true'; }, { once: true });
     document.head.append(link);
   };
   preload('/site/mobile-v35/opening-d5827282f9.webp', 'high');

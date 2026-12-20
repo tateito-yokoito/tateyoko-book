@@ -48,7 +48,7 @@ function SendToFamily({ label = '無料の3問を家族に送る' }) {
 }
 
 const buy = home + '/?app=1&entry=purchase';
-const gift = buy + '&purchase_for=gift';
+const giftUrl = buy + '&purchase_for=gift';
 const login = home + '/login';
 const refund = home + '/legal/refunds/';
 
@@ -250,7 +250,7 @@ function Pricing() {
         <tr><th scope="row">おまかせ</th><td>{yen(bookPrices.standard + bookPrices.support)}円</td><td>{yen(bookPrices.premium + bookPrices.support)}円</td></tr></tbody>
     </table>
     <div className="gift-terms"><b>ギフトを贈る方へ｜返金保証</b><p><GiftTerms/></p></div>
-    <div className="hjr-actions"><a className="hjr-primary" href={gift}>ギフト用の購入へ →</a><a className="outline" href={buy}>本人用の購入へ →</a></div>
+    <div className="hjr-actions"><a className="hjr-primary" href={giftUrl}>ギフト用の購入へ →</a><a className="outline" href={buy}>本人用の購入へ →</a></div>
     <details id="guarantee"><summary>対象ギフトの返金保証について</summary>
       <p>贈呈のない代理制作では、ご本人の了承を得て制作を始めた日が贈呈日に相当します。</p>
       <p>同じ主人公につき1回、購入時の追加冊子を含む実際にお支払いのBOOK代金が対象です。本人用は対象外です。おまかせプラン料は、日程未確定の場合、または初回インタビュー予定日の前日中（日本時間）までのお申し出が返金対象です。すでに発生した実費を差し引く場合があります。</p>
@@ -417,7 +417,7 @@ export default function HomeJourneyReview() {
                 <dt>贈っても使ってもらえなかったら？</dt><dd><GiftTerms/></dd>
               </dl>
               <a href="#guarantee" className="line" onClick={()=>{document.getElementById('guarantee').open=true}}>対象ギフトの返金保証を見る</a>
-              <a href={gift} className="hjr-primary">親にBOOKを贈る →</a>
+              <a href={giftUrl} className="hjr-primary">親にBOOKを贈る →</a>
               <SendToFamily/>
             </article>
             <article><img src="/site/hp-renewal/hero-woman-remembering.png" loading="lazy" alt="自分の歩みを振り返るひととき"/>
@@ -453,7 +453,7 @@ export default function HomeJourneyReview() {
       </section>
       <section className="hjr-end space" id="start">
         <h2>聞ける今、聞いておく。<br/>語れる今、残しておく。</h2>
-        <div className="hjr-actions"><a href={gift} className="hjr-primary">家族にBOOKを贈る →</a><a href={buy} className="outline">自分のBOOKをつくる →</a></div>
+        <div className="hjr-actions"><a href={giftUrl} className="hjr-primary">家族にBOOKを贈る →</a><a href={buy} className="outline">自分のBOOKをつくる →</a></div>
         <a href={trial} className="line">無料の3問を試す →</a><br/><a href="#free">無料の家族アプリから始める</a>
       </section>
     </main>
