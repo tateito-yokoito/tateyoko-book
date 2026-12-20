@@ -185,3 +185,35 @@ test('biological and adoptive trunks both start at the bottom rail of the same s
     assert.equal(start(adoptive.d),start(biological.spouseD));
   }
 });
+
+test('biological and adoptive lines have separate entry points when an adoptive spouse is visible or folded', () => {
+  const people = [
+    { id:'self' }, { id:'mother',gender:'female' }, { id:'father',gender:'male' },
+    { id:'adoptive-father',gender:'male' }, { id:'adoptive-mother',gender:'female' },
+  ];
+  const relations = [
+    { id:'parents',relation_type:'spouse',person_a_id:'mother',person_b_id:'father' },
+    { id:'adoptive-parents',relation_type:'spouse',person_a_id:'adoptive-mother',person_b_id:'adoptive-father' },
+    ...people.slice(1).map(person => ({
+      id:person.id,relation_type:'parent_child',person_a_id:person.id,person_b_id:'self',
+      parentage_kind:person.id.startsWith('adoptive-') ? 'adoptive' : 'biological',
+    })),
+  ];
+  const branchOrder = ancestorBranchOrder(people,relations,centerId);
+  for (const style of ['photo','classic']) {
+    const full = layoutWholeFamily(people,relations,{ centerId,branchOrder,style,layoutMode:'whole' });
+    const generations = new Map(full.nodes.map(node => [node.person.id,node.generation]));
+    assert.deepEqual(full.childJunctions.find(branch => branch.kind==='adoptive').parentIds,
+      ['adoptive-father','adoptive-mother']);
+    const visible = people.filter(person => person.id!=='adoptive-mother');
+    const shown = relations.filter(edge => edge.person_a_id!=='adoptive-mother' && edge.person_b_id!=='adoptive-mother');
+    const folded = layoutWholeFamily(visible,shown,{ centerId,branchOrder,generations,style,layoutMode:'whole',allRelations:relations });
+    assert.deepEqual(folded.childJunctions.find(branch => branch.kind==='adoptive').parentIds,['adoptive-father']);
+    for (const plan of [full,folded]) {
+      const byKind = new Map(plan.paths.filter(path => path.id.startsWith('child:') && path.id.endsWith(':self'))
+        .map(path => [path.parentage,Number(path.d.split(' ')[1])]));
+      assert.ok(Math.abs(byKind.get('biological')-byKind.get('adoptive'))>=22);
+      assert.equal(plan.adoptiveRoutes.length,1);
+    }
+  }
+});
