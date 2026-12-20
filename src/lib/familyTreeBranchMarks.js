@@ -3,6 +3,7 @@ import { TREE_NODE_HEIGHT, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './familyTreeL
 const minimumTouchGap = 48;
 const branchReferenceZoom = .42;
 const classicBranchGap = 22;
+const photoBranchGap = 26;
 
 function clearanceAt({ x,y },others,gap) {
   return others.reduce((minimum,other) => Math.min(minimum,Math.hypot(other.x-x,other.y-y)),gap);
@@ -85,10 +86,11 @@ function spaceMarks(marks,plan,sideMarks) {
   const step = 12;
   const inkRadius = 10/Math.sqrt(branchReferenceZoom);
   const height = plan.metrics?.height ?? TREE_NODE_HEIGHT;
-  const junctionMarks = marks.filter(mark => mark.onJunction);
-  const occupied = [...sideMarks,...junctionMarks,...anchorSiblingMarks(marks,plan.nodes,height,classic)];
+  const fixedMarks = marks.filter(mark => mark.onJunction || mark.captionClearance !== undefined);
+  const occupied = [...sideMarks,...fixedMarks,...anchorSiblingMarks(marks,plan.nodes,height,classic)];
   const order = mark => mark.group.direction === 'up' ? 0 : mark.stub ? 2 : 1;
-  const movable = marks.filter(mark => !mark.onJunction && !mark.siblingStem && mark.group.direction !== 'side').sort((a,b) => order(a)-order(b));
+  const movable = marks.filter(mark => !mark.onJunction && mark.captionClearance === undefined
+    && !mark.siblingStem && mark.group.direction !== 'side').sort((a,b) => order(a)-order(b));
   for (const mark of movable) {
     const initial = { x:mark.x,y:mark.y };
     let clearance = clearanceAt(initial,occupied,gap);
@@ -118,7 +120,7 @@ function spaceMarks(marks,plan,sideMarks) {
     // The visible position belongs to the branch. Shrink a dense button
     // around that position instead of moving it away from its line.
     const nearest = marks.reduce((distance,other) => mark === other ? distance
-      : Math.min(distance,Math.hypot(mark.x-other.x,mark.y-other.y)),Infinity);
+      : Math.min(distance,Math.hypot(mark.x-other.x,mark.y-other.y)),mark.captionClearance ?? Infinity);
     return Number.isFinite(nearest) ? { ...mark,hitClearance:nearest } : mark;
   });
 }
@@ -160,11 +162,14 @@ export function familyTreeBranchMarks(plan,controls,centerId) {
       continue;
     }
     const x = positionX(anchor);
-    const offsetY = classic ? anchor.visibleCaptionHeight+classicBranchGap : (plan.metrics?.stem ?? TREE_STEM_JOIN)+4;
-    const y = Math.min(anchor.y+offsetY,plan.height-14);
+    const photoCaption = anchor.photoCaptionHeight;
+    const offsetY = classic ? anchor.visibleCaptionHeight+classicBranchGap
+      : photoCaption === undefined ? (plan.metrics?.stem ?? TREE_STEM_JOIN)+4 : photoCaption+photoBranchGap;
+    const y = photoCaption === undefined ? Math.min(anchor.y+offsetY,plan.height-14) : anchor.y+offsetY;
+    const captionClearance = photoCaption === undefined ? undefined : 2*photoBranchGap;
     const stagger = marks.filter(mark => mark.stub && mark.anchor === anchor.person.id).length;
     const offset = Math.ceil(stagger/2) * (stagger%2 ? 30 : -30);
-    addMark(control,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true,nearParent:classic });
+    addMark(control,anchor,{ x:Math.max(12,Math.min(plan.width-12,x+offset)),y,stub:true,nearParent:classic,captionClearance });
   }
   for (const control of controls.filter(({ group }) => group.direction !== 'down')) {
     const { group } = control;

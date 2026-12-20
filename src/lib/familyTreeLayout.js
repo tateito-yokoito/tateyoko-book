@@ -100,6 +100,16 @@ function classicCaptionHeight(person, era, compactName) {
   return nameLines*24 + (dateLines(birth)+dateLines(death ? '没 '+death : ''))*14 + (age ? 16 : 0);
 }
 
+// Match the photo card's portrait row, two-line name, and optional life dates.
+function photoCaptionHeight(person, era) {
+  const { birth,death,age } = personTreeLifeCaption(person,{ era });
+  const textWidth = text => Array.from(text).reduce((width,char) =>
+    width + (/^[\u0020-\u007e]$/.test(char) ? .65 : 1),0);
+  const nameHeight = textWidth(person.display_name || '') > 6 ? 40 : 24;
+  const dateHeight = text => Math.ceil(textWidth(text)/11)*14;
+  return 106 + nameHeight + dateHeight(birth) + dateHeight(death ? '没 '+death : '') + (age ? 16 : 0);
+}
+
 function separateParentLanes(forks) {
   // Only branches whose horizontal spans overlap need separate lanes.
   const used = [];
@@ -806,6 +816,8 @@ function buildTree(people, relations, options, preferCurrent, rowPadding = new M
           node.visibleCaptionHeight = classicCaptionHeight(person,era,node.compactName);
           node.captionHeight = Math.max(nodeHeight,node.visibleCaptionHeight);
           node.stem = node.captionHeight+5;
+        } else if (layoutMode) {
+          node.photoCaptionHeight = photoCaptionHeight(person,era);
         }
         rowNodes.push(node); nodes.push(node); placed.set(person.id,node);
       });

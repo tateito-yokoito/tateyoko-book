@@ -258,6 +258,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     [branchModel,viewMode,centerId,branchChanges,visible,base]);
   const branches = useMemo(() => familyTreeBranchMarks(plan,branchControls,centerId),
     [plan,branchControls,centerId]);
+  const boardHeight = branches.reduce((height,branch) => branch.captionClearance === undefined ? height
+    : Math.max(height,branch.y+branch.captionClearance/2),plan.height);
   const printPlan = printScope === 'current' ? plan : whole;
   const printArea = useRef(null);
   useLayoutEffect(() => {
@@ -562,7 +564,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         </button>}
       </div>
       {!improved && plan.paths.some(path=>path.parentage==='adoptive') && <p className="ft-adoption-key">二重線は養子縁組</p>}
-      <section ref={graphRef} tabIndex={0} style={{'--ft-fit-height':(plan.height*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
+      <section ref={graphRef} tabIndex={0} style={{'--ft-fit-height':(boardHeight*1.18+8)+'px'}} className={`ft-graph ft-graph-${viewMode}`} aria-label={`${center.display_name}さんの家系図`}
         onScroll={event => onScrollLeft?.(event.currentTarget.scrollLeft, event.currentTarget.scrollTop)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
@@ -570,8 +572,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         onPointerLeave={event => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) onPointerUp(event); }}
         onClickCapture={event => { if (event.detail && dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; } }}>
         <div style={gutters ? { boxSizing:'border-box',width:plan.width*zoom+2*gutters.x,
-          height:plan.height*zoom+2*gutters.y,padding:`${gutters.y}px ${gutters.x}px` } : undefined}>
-          <div ref={boardRef} className="ft-board-scale" style={{width:plan.width*zoom,height:plan.height*zoom}}>
+          height:boardHeight*zoom+2*gutters.y,padding:`${gutters.y}px ${gutters.x}px` } : undefined}>
+          <div ref={boardRef} className="ft-board-scale" style={{width:plan.width*zoom,height:boardHeight*zoom}}>
             <div className="ft-full-board" data-tree-style={style} style={{'--ft-stem-join':(plan.metrics?.stem ?? TREE_STEM_JOIN)+'px',
               '--ft-branch-hit':classic ? Math.min(1/zoom,1.6/Math.sqrt(zoom)) : 1/zoom,
               '--ft-branch-ink':Math.min(1,Math.sqrt(zoom)),

@@ -465,3 +465,18 @@ test('dense branch controls keep expanded children on their junctions and limit 
     }
   }
 });
+
+test('folded child controls in the photo tree use the height of the visible caption', () => {
+  const plain = { id:'parent',display_name:'山田 花子' };
+  const dated = { ...plain,display_name:'とても長い名前の人物',birth_year:1960,birth_month:2,birth_day:12,is_deceased:false };
+  const control = { expanded:false,group:{ direction:'down',anchors:['parent'],family:{ children:['child'] },label:'子ども' } };
+  const markFor = person => {
+    const plan = layoutWholeFamily([person],[],{ centerId:'parent',layoutMode:'lineage',style:'photo' });
+    const [mark] = familyTreeBranchMarks(plan,[control],'parent');
+    assert.equal(mark.y-plan.nodes[0].y-plan.nodes[0].photoCaptionHeight,26);
+    assert.equal(mark.hitClearance,52);
+    assert.equal(mark.stub,true);
+    return mark;
+  };
+  assert.ok(markFor(plain).y < markFor(dated).y);
+});
