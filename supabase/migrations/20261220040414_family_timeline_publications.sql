@@ -129,9 +129,9 @@ begin
     or (input_direct and request.requested_by<>auth.uid()) then raise insufficient_privilege; end if;
   select l.user_id into strict who from public.user_person_links l where l.person_id=p.id and l.role='self';
   if not family_private.profile_family_account(p.family_id,who) then raise insufficient_privilege; end if;
-  year:=(request.event->>'year')::smallint;
-  month:=(request.event->>'month')::smallint;
-  day:=(request.event->>'day')::smallint;
+  year:=nullif(request.event->>'year','')::smallint;
+  month:=nullif(request.event->>'month','')::smallint;
+  day:=nullif(request.event->>'day','')::smallint;
 
   insert into family_private.timeline_publications(fact_id,person_id,confirmed_by) values(input_id,p.id,auth.uid());
   for item in select * from family_private.timeline_publication_sources x where x.request_id=input_id order by x.asset_id loop
@@ -211,7 +211,7 @@ begin
   if input_id is null or length(btrim(coalesce(input_event->>'label',''))) not between 1 and 120
     or coalesce(input_event->>'kind','other') not in ('birth','death','education','employment','marriage','residence','other')
     or length(coalesce(input_event->>'detail',''))>5000 or cardinality(coalesce(input_asset_ids,'{}'))>16 then raise invalid_parameter_value; end if;
-  year:=(input_event->>'year')::int; month:=(input_event->>'month')::int; day:=(input_event->>'day')::int;
+  year:=nullif(input_event->>'year','')::int; month:=nullif(input_event->>'month','')::int; day:=nullif(input_event->>'day','')::int;
   if year is null or year not between 1000 and 9999 or month not between 1 and 12
     or (day is not null and (month is null or day<1 or day>extract(day from (make_date(year,month,1)+interval '1 month - 1 day'))))
     then raise invalid_parameter_value; end if;
@@ -313,7 +313,7 @@ begin
   update public.family_person_profile_facts
     set label=btrim(input_event->>'label'),detail=coalesce(input_event->>'detail',''),
       fact_type=coalesce(input_event->>'kind',fact.fact_type),
-      event_year=(input_event->>'year')::smallint,event_month=(input_event->>'month')::smallint,event_day=(input_event->>'day')::smallint
+      event_year=nullif(input_event->>'year','')::smallint,event_month=nullif(input_event->>'month','')::smallint,event_day=nullif(input_event->>'day','')::smallint
     where id=fact.id;
   if public.family_ring_is_self(p.id) and jsonb_typeof(input_event->'audience')='object' then
     target_scope:=input_event#>>'{audience,scope}';
