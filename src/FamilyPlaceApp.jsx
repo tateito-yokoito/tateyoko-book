@@ -1,3 +1,4 @@
+import {TimelinePublicationInbox,useFamilyTimelinePublication} from './FamilyTimelinePublication.jsx';
 import { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
 import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
 import { measureFamilyUsage } from './lib/familyUsage.js';
@@ -292,6 +293,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return params.get('tab') === 'books' ? params.get('publication') : null;
   })());
   const person = people.find(item => item.id === selectedId) || null;
+  const publicationOptions=useFamilyTimelinePublication(dataClient,person?.id,contextualRecords && !publicDemo);
+  const [publicationNotice,setPublicationNotice]=useState('');
+  const [publicationCount,setPublicationCount]=useState(0);
   const personAccountScope = JSON.stringify([user?.id, familyId]);
   const mediaCache = useMemo(() => user?.id && familyId
     ? familyMediaCache(dataClient,user.id,familyId) : null, [dataClient,user?.id,familyId]);
@@ -1331,14 +1335,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setFactError('');
     setFactSharingOpen(false);
     let audience=null;
-    if(contextualRecords && !item) {
+    if(contextualRecords && !item && !publicationOptions?.active) {
       const {data,error}=await dataClient.rpc('family_person_timeline_area',{input_person:person.id});
       if(error || !data) {setError('年表の基本共有範囲を読み込めませんでした。');return;}
       const groupIds=data.groups.filter(group=>group.can_select && data.group_ids.includes(group.id)).map(group=>group.id);
       audience={scope:data.scope,groupIds};
       if (audience.scope==='group' && !groupIds.length) setFactSharingOpen(true);
     }
-    if (contextualRecords && item?.collaborative) {
+    if (contextualRecords && item?.collaborative && (!item.confirmed_publication || person.id===selfId)) {
       const {data,error} = await dataClient.rpc('family_collaborative_fact_scope',{input_fact:item.id});
       if(error || !data) { setError('この出来事の共有範囲を読み込めませんでした。'); return; }
       audience={scope:data.scope,groupIds:data.group_ids};
@@ -1346,6 +1350,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const sourceId = item?.person_id || person.id;
     setFactDraft({ ...(item || {...emptyFactDraft(), ...(contextualRecords && {fact_type:'other'})}), attachments:[], audience,
       show_in_timeline:item?.show_in_timeline !== false, yearWasMissing:Boolean(item && item.show_in_timeline !== false && !item.event_year),
+      publication:!item && publicationOptions?.active,
       person_id:sourceId, openedInEditor:inEditor, relatedPeople:[sourceId, ...(item?.related_person_ids || [])] });
     if (!inEditor && activeTab === 'memories') setActiveTab('timeline');
     return true;
@@ -1362,6 +1367,32 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     let factId;
     let remaining = factDraft.attachments.length;
     try {
+      if (factDraft.publication || factDraft.confirmed_publication) {
+        const details={label:factDraft.label,detail:factDraft.detail,year:Number(factDraft.event_year)||null,
+          month:Number(factDraft.event_month)||null,day:Number(factDraft.event_day)||null,
+          ...(factDraft.audience && {audience:factDraft.audience})};
+        if (factDraft.confirmed_publication) {
+          const {error}=await dataClient.rpc('edit_confirmed_family_timeline_event',{
+            input_fact:factDraft.id,input_event:details,
+          });
+          if (error) throw error;
+        } else {
+          const assets=[...(factDraft.savedPublicationAssets || [])];
+          for (const attachment of factDraft.attachments) {
+            const record=toAttachmentRecord(attachment,[factDraft.person_id]);
+            const [saved]=await timelineRecordStore.save([record]);
+            assets.push(saved.id);
+            setFactDraft(current=>({...current,savedPublicationAssets:[...assets],
+              attachments:current.attachments.filter(item=>item.id!==attachment.id)}));
+          }
+          const outcome=await timelineRecordStore.submitTimeline(factDraft.draft_id,details,assets);
+          setPublicationNotice(outcome==='published' ? '年表に掲載しました。' : '年表の掲載リクエストを送りました。');
+        }
+        setFactDraft(null);
+        setPublicationCount(n=>n+1);
+        reloadRecordEvents();
+        return;
+      }
       if (factDraft.audience) {
         const {data,error} = await dataClient.rpc('save_family_event',{
           input_person:factDraft.person_id, input_people:factDraft.relatedPeople,input_fact:factDraft.id || factDraft.draft_id,input_kind:factDraft.fact_type,
@@ -1407,7 +1438,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     factSaveLock.current=true;
     setBusy(true);setFactError('');
     try {
-      const {error}=await dataClient.rpc('remove_family_collaborative_fact',{input_fact:factDraft.id});
+      const {error}=factDraft.confirmed_publication
+        ? await dataClient.rpc('edit_confirmed_family_timeline_event',{input_fact:factDraft.id,input_event:{},input_delete:true})
+        : await dataClient.rpc('remove_family_collaborative_fact',{input_fact:factDraft.id});
       if(error) throw error;
       await loadPerson(person.id);
       setFactDraft(null);
@@ -2104,8 +2137,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onResumeBook={book => resumeBook(book.id,book.personId).catch(() => setError('BOOKを開けませんでした。'))}
       onSettings={publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true' ? null : () => setScreen('settings')}
       onOpenBook={publicDemo || !canManageFamily ? null : () => openBookIntroduction('home')}
-      onPickRecords={recordsEnabled && (accountRecords || publicDemo) && !renderRecords && (selfId || people.length) ? files => {
-        const personId = people.find(item => item.id === selfId)?.id || people[0]?.id;
+      onPickRecords={recordsEnabled && (accountRecords || publicDemo) && !renderRecords && (selfId || publicDemo && people.length) ? files => {
+        const personId = selfId || (publicDemo ? people[0]?.id : null);
         if (!personId) return;
         openPerson(personId);
         setHomeRecordDraft({personId, files});
@@ -2324,8 +2357,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={demoRecordStore || timelineRecordStore}
       attachmentSharingGroups={attachmentSharingGroups}
       onUnlinkProfileRecord={(demoRecordStore || contextualRecords) ? unlinkProfileEventRecord : null}
-      timelineAreaSharing={contextualRecords && <FamilyPersonAreaSharing key={person.id}
-        client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
+      timelineAreaSharing={contextualRecords && <>{publicationNotice && <p role="status">{publicationNotice}</p>}
+        {publicationOptions?.can_approve && timelineRecordStore && <TimelinePublicationInbox key={person.id + ':' + publicationCount}
+          client={dataClient} person={person} store={timelineRecordStore} onChanged={reloadRecordEvents}/>}
+        <FamilyPersonAreaSharing key={person.id}
+        client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/></>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
       onSaveTimelinePhoto={(canManageFamily || contextualRecords) && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
       canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)
@@ -2345,7 +2381,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         if (canDiscardFactAttachments()) openHomeActivityEntry({ kind:'event', person_id:id, target:'birth-year' });
       }}
       onAddFact={canManageFamily || contextualRecords ? () => openFact() : null}
-      canEditFact={id=>facts.some(fact=>fact.id===id && (fact.collaborative ? fact.created_by===user.id : canManageFamily))}
+      canEditFact={id=>facts.some(fact=>fact.id===id && (fact.confirmed_publication ? publicationOptions?.can_edit
+        : fact.collaborative ? fact.created_by===user.id : canManageFamily))}
       onEditFact={id => openFact(facts.find(f=>f.id===id), true)}
       factEditorId={factDraft?.id}
       onCloseFactEditor={() => {
@@ -2355,15 +2392,18 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }}
       factEditor={factDraft && (({ attachments, beforeSubmit, savedPhotos = draftTimelinePhotos }) => <div className="frs">
         <FamilyRecordEditor onSubmit={saveFact} onSubmitCapture={beforeSubmit} formRef={factForm}>
-          {(canManageFamily || factDraft.audience) && <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
+          {factDraft.publication && <p>{publicationOptions?.can_publish
+            ? `${person.display_name}さんの年表に掲載します。` : `${person.display_name}さんの年表への掲載をお願いします。`}</p>}
+          {factDraft.publication && <p>掲載が決まると、出来事や添付は対象の方自身の記録として保存されます。</p>}
+          {!factDraft.confirmed_publication && (canManageFamily || factDraft.audience || factDraft.publication) && <TimelineAttachmentPicker client={dataClient} queue={factDraft.attachments} busy={busy}
             recordStore={timelineRecordStore} personId={person.id} sharingGroups={attachmentSharingGroups}
             savedPhotos={savedPhotos} savedCount={savedPhotos.length}
             onChange={attachments => setFactDraft(current => ({ ...current, attachments }))}/>}
           {attachments}
-          <RelatedPeoplePicker
+          {!factDraft.publication && !factDraft.confirmed_publication && <RelatedPeoplePicker
             center={people.find(item=>item.id===factDraft.person_id) || person} people={people} relations={relations}
             groups={familyHomeDisplayGroups(homeGroups)} selected={factDraft.relatedPeople} requiredId={factDraft.person_id}
-            compact disabled={busy || !factDraft.audience} onChange={relatedPeople=>setFactDraft(current=>({...current,relatedPeople}))}/>
+            compact disabled={busy || !factDraft.audience} onChange={relatedPeople=>setFactDraft(current=>({...current,relatedPeople}))}/>}
           <FamilyRecordMetadata
             value={{title:factDraft.label,year:factDraft.event_year,month:factDraft.event_month,day:factDraft.event_day,memo:factDraft.detail}}
             titleLabel="出来事名" titleLimit={120} hasRequiredTitle disabled={busy}
@@ -2374,7 +2414,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
               event_month:month === undefined ? current.event_month : month,
               event_day:day === undefined ? current.event_day : day, detail:memo ?? current.detail,
             }))}
-            afterDate={factDraft.audience && <label className="frs-timeline-option">
+            afterDate={factDraft.audience && !factDraft.confirmed_publication && <label className="frs-timeline-option">
               <input type="checkbox" checked={factDraft.show_in_timeline}
                 onChange={event=>setFactDraft(current=>({...current,show_in_timeline:event.target.checked}))}/>年表に表示する
             </label>}/>
@@ -2396,7 +2436,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             groups={homeGroups.map(group=>({...group,can_select:true}))} saving={busy}/>}
           {factError && <p className="fp-error" role="alert">{factError}</p>}
           <div className="frs-save-actions">
-            <button className="frs-primary" type="submit" disabled={busy || hasIncompleteAttachmentSharing(factDraft.attachments) || (factDraft.audience?.scope==='group' && !factDraft.audience.groupIds.length)}>{busy ? '保存しています…' : '出来事を保存する'}</button>
+            <button className="frs-primary" type="submit" disabled={busy || hasIncompleteAttachmentSharing(factDraft.attachments) || (factDraft.audience?.scope==='group' && !factDraft.audience.groupIds.length)}>{busy ? '保存しています…' : factDraft.publication && !publicationOptions?.can_publish ? '掲載リクエストを送る' : '出来事を保存する'}</button>
             {contextualRecords && factDraft.id && factDraft.collaborative && <button type="button" disabled={busy}
               className="frs-secondary" onClick={removeFact}>出来事を削除する</button>}
           </div>
