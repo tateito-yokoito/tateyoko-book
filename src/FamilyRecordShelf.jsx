@@ -90,12 +90,13 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     && Number(record.year) >= 1 && Number(record.year) <= 9999);
   const publicationActive=Boolean(publicationOptions?.active);
   const publicationTarget=publicationOptions?.is_self ? '自分' : `${person.display_name}さん`;
-  const commonEvents = !publicationActive && (store.contextual || store.supportsEvents) && eventEditingEnabled;
+  const commonEvents = (store.contextual || store.supportsEvents) && eventEditingEnabled;
   const eventsById = new Map(timelineEvents.filter(item => item.factId).map(item => [item.factId,item]));
   const eventSearchTerms = eventSearch.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
   const eventChoice = commonEvents ? draft?.eventChoice : null;
   const quickSave = draft?.mode === 'add' && !eventChoice;
-  const matchingEvents = eventChoice?.mode === 'existing' ? [...eventsById.values()].filter(item => {
+  const linkableEvents = [...eventsById.values()].filter(item => !item.confirmed_publication);
+  const matchingEvents = eventChoice?.mode === 'existing' ? linkableEvents.filter(item => {
     const searchable = `${item.label} ${dateLabel(item)}`.normalize('NFKC').toLowerCase();
     return item.factId === eventChoice.id || eventSearchTerms.every(term => searchable.includes(term));
   }) : [];
@@ -369,7 +370,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         <label><input type="checkbox" checked={Boolean(draft.publication)} onChange={event=>{
           const publication=event.target.checked ? {label:draft.record?.title || '',detail:draft.record?.memo || '',
             year:draft.record?.year || '',month:draft.record?.month || '',day:draft.record?.day || ''} : null;
-          setDraft(current=>({...current,publication}));
+          setDraft(current=>({...current,publication,eventChoice:publication ? null : current.eventChoice}));
         }}/>{publicationTarget}の年表にも残す</label>
         {draft.publication && <>
           <p>{publicationOptions.can_publish ? '保存すると年表に掲載されます。' : '記録は先に保存され、年表への掲載をリクエストします。'}</p>
@@ -381,7 +382,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
             titleLabel="年表の出来事名" titleLimit={100} hasRequiredTitle requireYear/>
         </>}
       </fieldset>}
-      {commonEvents && <fieldset className="frs-metadata" disabled={saving}>
+      {commonEvents && !draft.publication && (!publicationActive || linkableEvents.length > 0) && <fieldset className="frs-metadata" disabled={saving}>
         <legend>出来事への追加</legend>
         <label>出来事<select value={eventChoice?.mode || ''} onChange={event => {
           const mode = event.target.value;
@@ -391,7 +392,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
             : mode === 'existing' ? {mode,id:''} : null}));
         }}>
           <option value="">{draft.record?.eventId ? '現在の出来事との紐づきを維持' : '出来事に紐づけない'}</option>
-          <option value="new">新しい出来事を作る</option>
+          {!publicationActive && <option value="new">新しい出来事を作る</option>}
           <option value="existing">既存の出来事に追加</option>
         </select></label>
         {eventChoice?.mode === 'existing' && (eventsById.size === 0
