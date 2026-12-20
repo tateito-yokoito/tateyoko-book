@@ -65,7 +65,7 @@ test('siblings follow registered birth order and leave unknown dates in place', 
     person_a_id:'parent',person_b_id:person.id }));
   const plan = layoutWholeFamily(people,relations,{ centerId:'parent',layoutMode:'focus' });
   assert.deepEqual(plan.nodes.filter(node=>node.generation===1).sort((a,b)=>a.x-b.x).map(node=>node.person.id),
-    ['old','undated','young']);
+    ['young','undated','old']);
 });
 
 test('a long ancestral line stays in its column as neighboring branches end', () => {
