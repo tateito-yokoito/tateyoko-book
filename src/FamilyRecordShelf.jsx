@@ -143,6 +143,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const chosenEvent = eventChoice?.mode === 'existing' ? eventsById.get(eventChoice.id) : null;
   const newEvent = eventChoice?.mode === 'new' ? eventChoice : null;
   const publishingNewEvent = publicationActive && newEvent?.show_in_timeline;
+  const needsEventScope = Boolean(newEvent && !publishingNewEvent && !newEvent.audience);
   const publicationEvent = publishingNewEvent ? {
     label:newEvent.label, detail:newEvent.detail, year:Number(newEvent.event_year) || null,
     month:Number(newEvent.event_month) || null, day:Number(newEvent.event_day) || null,
@@ -317,7 +318,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
 
   const save = async event => {
     event.preventDefault();
-    if (!draft.personIds.length || saving || (readOnly && !publicationEvent)
+    if (!draft.personIds.length || saving || needsEventScope || (readOnly && !publicationEvent)
       || (publicationEvent && (!publicationActive || timelineStatus !== 'available'))) return;
     if (publicationEvent && draft.mode === 'add' && draft.records.length > TIMELINE_ATTACHMENT_LIMIT) {
       setError(timelineAttachmentLimitMessage);
@@ -500,7 +501,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
             ? '保存すると、写真・動画が年表の同じ出来事にまとまります。'
             : '写真・動画を同じ出来事の掲載リクエストに添えます。'}
         </p>}
-        {eventChoice?.mode === 'new' && !publishingNewEvent && eventScopeError && <p role="alert">年表の基本共有範囲を読み込めませんでした。出来事の作成を選び直してください。</p>}
+        {needsEventScope && (eventScopeError
+          ? <p role="alert">年表の基本共有範囲を読み込めませんでした。出来事の作成を選び直してください。</p>
+          : <p className="frs-help" role="status">出来事の共有範囲を確認しています。</p>)}
         {eventChoice?.mode === 'new' && !publishingNewEvent && eventChoice.audience && eventScopeSettings && <details className="frs-sharing-details">
           <summary><RecordScopeIcon scope={eventChoice.audience.scope}/>出来事の共有範囲 · {recordScopeLabels[eventChoice.audience.scope]}</summary>
           <FamilyRecordSharing label="出来事の共有範囲" help="初期値はこの人物ページの年表の設定です。非公開を除き、関連する本人もこの出来事を見られます。"
@@ -555,7 +558,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       </button>}
       <div className={`frs-save-actions${quickSave ? ' frs-save-actions-quick' : ''}`}>
         {(!readOnly || draft.publication) && <div className="frs-save-primary">
-          <button className="frs-primary" type="submit" aria-describedby={quickSave ? 'frs-quick-save-note' : undefined} disabled={saving || openingCorrection || !draft.personIds.length
+          <button className="frs-primary" type="submit" aria-describedby={quickSave ? 'frs-quick-save-note' : undefined} disabled={saving || openingCorrection || !draft.personIds.length || needsEventScope
             || (eventChoice?.mode === 'existing' && !eventsById.has(eventChoice.id)) || (draft.sharing?.scope==='group' && !draft.sharing.groupIds.length)}>
             {saving ? '保存しています…' : draft.mode === 'add' ? `${draft.records.length}件を${eventChoice ? '出来事に追加して' : 'そのまま'}保存`
               : draft.mode === 'individual' ? draft.index + 1 < draft.records.length ? '保存して次へ' : '保存して完了'
