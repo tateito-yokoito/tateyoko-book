@@ -285,12 +285,14 @@ async function loadInvitation(client, token, lineVerification) {
 
 export function FamilyInvitationAcceptance({ client, token, lineVerification, onAccepted, onSwitchAccount }) {
   const [invite, setInvite] = useState(null);
+  const [profileEdit,setProfileEdit] = useState(false);
   const [status, setStatus] = useState(null);
   const [answer, setAnswer] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const update = ({ invite: details, status: nextStatus }) => {
     setInvite(details || null);
+    setProfileEdit(Boolean(details?.profile_editor?.default_enabled));
     setStatus(nextStatus || null);
     if (!details && !nextStatus) setError(lineVerification
       ? 'この招待は確認できません。'
@@ -339,7 +341,11 @@ export function FamilyInvitationAcceptance({ client, token, lineVerification, on
     setError('');
     setBusy(true);
     try {
-      const result = await inviteRpc(client, 'accept_family_invitation', { input_token: token, input_consent: true });
+      const result = invite?.profile_editor
+        ? await inviteRpc(client, 'accept_family_invitation_with_profile_edit', {
+          input_token:token,input_profile_edit:profileEdit,
+        })
+        : await inviteRpc(client, 'accept_family_invitation', { input_token:token,input_consent:true });
       onAccepted(result);
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
@@ -378,6 +384,17 @@ export function FamilyInvitationAcceptance({ client, token, lineVerification, on
         </li>}
         {invite.books.map((book, index) => <li key={index}>{book.title}（{roleLabels[book.role]}）</li>)}
       </ul>
+      {invite.profile_editor && <div className="fp-card fp-form">
+        <p>{invite.profile_editor.registered
+          ? `${invite.profile_editor.name}さんがあなたのプロフィールを登録してくれています。`
+          : `${invite.profile_editor.name}さんから家系図に招待されています。`}
+          これからは、ご自身でも編集できるようになります。</p>
+        <label><input type="checkbox" checked={profileEdit} disabled={busy}
+          onChange={event=>setProfileEdit(event.target.checked)}/>
+          今後も{invite.profile_editor.name}さんにプロフィールの編集を手伝ってもらう
+        </label>
+        <small>基本情報とプロフィール写真を編集できます。設定は参加後に変更できます。</small>
+      </div>}
       <button className="fp-primary" type="button" onClick={accept} disabled={busy}>
         {busy ? '確認しています…' : invite.accepted ? '参加先を開く'
           : typeof invite.start_join === 'boolean' ? 'BOOK制作に同意する' : '同意して招待を受ける'}

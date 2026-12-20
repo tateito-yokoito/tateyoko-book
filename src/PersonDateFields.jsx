@@ -218,7 +218,7 @@ export function BirthDateFields(props) {
   return <PartialDateFields label="生年月日" prefix="birth" {...props}/>;
 }
 
-export function LifeDateFields({ value, onChange }) {
+export function LifeDateFields({ value, onChange, canChangeDeathStatus = true }) {
   const deceased = isPersonDeceased(value);
   return <>
     <BirthDateFields value={value} onChange={onChange} historical minYear={1772}/>
@@ -226,7 +226,7 @@ export function LifeDateFields({ value, onChange }) {
       <input type="time" step="60" value={value.birth_time || ''}
         onChange={event => onChange({ ...value, birth_time: event.target.value })}/>
     </label>
-    <label className="fp-deceased-toggle"><input type="checkbox" checked={deceased} onChange={event => {
+    {canChangeDeathStatus && <label className="fp-deceased-toggle"><input type="checkbox" checked={deceased} onChange={event => {
       if (event.target.checked) {
         onChange({ ...value, is_deceased: true });
         return;
@@ -234,7 +234,7 @@ export function LifeDateFields({ value, onChange }) {
       if ((value.death_year || value.death_month || value.death_day) &&
         !window.confirm('「他界している」のチェックを外すと、登録した没年月日も削除されます。よろしいですか？')) return;
       onChange({ ...value, is_deceased: false, death_year: '', death_month: '', death_day: '', death_historical_date: null });
-    }}/>他界している</label>
+    }}/>他界している</label>}
     {deceased && <PartialDateFields label="没年月日" prefix="death" value={value} onChange={onChange} historical minYear={1772}/>}
   </>;
 }

@@ -27,7 +27,7 @@ export function FamilyGroupProfileDetails({ client, familyId, personId, canEdit,
       personId ? client.rpc('read_group_profile_details', { input_person: personId }) : { data: null },
     ]).then(([available, details]) => {
       if (!active) return;
-      if (available.error || details.error) throw new Error('詳細情報を読み込めませんでした。');
+      if (available.error || details.error) throw new Error('大切な情報を読み込めませんでした。');
       const memberships = available.data || [];
       setGroups(memberships);
       setSaved(details.data);
@@ -57,16 +57,16 @@ export function FamilyGroupProfileDetails({ client, familyId, personId, canEdit,
       const next = Object.fromEntries(Object.keys(fields).map(key => [key, values[key].trim()]));
       setSaved(data ? { ...next, group_id: group, revision: data } : null);
       setValues(next);
-      setMessage('詳細情報を保存しました。');
+      setMessage('大切な情報を保存しました。');
     } catch (cause) {
-      setError(cause.message || '詳細情報を保存できませんでした。');
+      setError(cause.message?.replaceAll('詳細情報','大切な情報') || '大切な情報を保存できませんでした。');
     } finally { setBusy(false); }
   }
   return <details className="fp-group-profile-details" onToggle={event => {
     setLoaded(false);
     setOpen(event.currentTarget.open);
   }}>
-    <summary>詳細情報（任意）</summary>
+    <summary>大切な情報（任意）</summary>
     <div className="fp-form fp-group-profile-body">
       <div className="fp-group-profile-access">
         <p className="fp-group-profile-lock"><LockKeyhole aria-hidden="true" size={16}/>家族グループ限定</p>
@@ -78,9 +78,9 @@ export function FamilyGroupProfileDetails({ client, familyId, personId, canEdit,
           </select>
         </label> : loaded && groupName && <p>共有先：{groupName}</p>}
       </div>
-      {demo ? <p className="fp-note">体験デモでは詳細情報を保存できません。</p> :
+      {demo ? <p className="fp-note">体験デモでは大切な情報を保存できません。</p> :
         !loaded && !error && <p role="status">読み込み中…</p>}
-      {loaded && !saved && !editable && <p className="fp-note">{canEdit ? '入力するには家族グループへの参加が必要です。' : '表示できる詳細情報はありません。'}</p>}
+      {loaded && !saved && !editable && <p className="fp-note">{canEdit ? '入力するには家族グループへの参加が必要です。' : '表示できる大切な情報はありません。'}</p>}
       {(demo || (loaded && (canEdit || saved))) && Object.entries(fields).map(([key, label]) =>
         <label key={key}>{label}<textarea rows={2} maxLength={2000} placeholder="自由記入欄" value={values[key]} readOnly={!editable}
           disabled={busy} onChange={event => {
@@ -88,18 +88,18 @@ export function FamilyGroupProfileDetails({ client, familyId, personId, canEdit,
             setValues(current => ({ ...current, [key]: event.target.value }));
           }}/></label>)}
       {editable && <button type="button" className="fp-outline" disabled={busy || !group || !changed}
-        onClick={save}>詳細情報を保存する</button>}
+        onClick={save}>大切な情報を保存する</button>}
       {error && <p className="fp-error" role="alert">{error}</p>}
       {message && <p className="fp-note" role="status">{message}</p>}
     </div>
   </details>;
 }
 
-export default function FamilyProfileFields({ value, onChange, people, details, children }) {
+export default function FamilyProfileFields({ value, onChange, people, details, children, canChangeDeathStatus }) {
   return <>
     <PersonNameFields value={value} onChange={onChange} people={people}/>
     <PersonGenderField value={value.gender} onChange={gender => onChange({ ...value, gender })}/>
-    <LifeDateFields value={value} onChange={onChange}/>
+    <LifeDateFields value={value} onChange={onChange} canChangeDeathStatus={canChangeDeathStatus}/>
     {children}
     <label>人物紹介（任意）<textarea value={value.notes || ''}
       onChange={event => onChange({ ...value, notes: event.target.value })}/></label>
