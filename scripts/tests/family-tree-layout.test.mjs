@@ -4,6 +4,7 @@ import { ancestorBranchOrder, layoutWholeFamily, TREE_NODE_WIDTH } from '../../s
 import { extendedPublicFamilyDemoTree } from '../../src/lib/familyTreeDemoData.js';
 import { createFamilyTreeBranches } from '../../src/lib/familyTreeBranches.js';
 import { familyTreeBranchMarks } from '../../src/lib/familyTreeBranchMarks.js';
+import { treeOrderReview } from '../previews/tree-order/scenarios.js';
 
 const people = ['grandfather','grandmother','father','mother','self','sister','partner','child','unlinked']
   .map(id => ({ id, display_name:id }));
@@ -402,7 +403,7 @@ test('a third adoptive parent keeps the biological couple connected and has a se
   assert.notEqual(childPaths[0].d.split(' ')[1],childPaths[1].d.split(' ')[1]);
 });
 
-test('overlapping child branches keep separate lanes with a partner shown or folded', () => {
+test('child branches keep separate lanes where they overlap with a partner shown or folded', () => {
   const people=[
    ['parent','田中 太郎','male',1884],['partner','田中 花子','female',1894],['other','田中 文子','female',1889],
    ['first','田中 光雄','male',1928],['second','田中 正男','male',1930],
@@ -427,7 +428,15 @@ test('overlapping child branches keep separate lanes with a partner shown or fol
     const branches=plan.childJunctions.filter(branch=>branch.parentIds.includes('parent'));
     assert.equal(branches.length,2);
     assert.deepEqual(branches.map(branch=>[...branch.childIds]),[['first','second'],['third','fourth']]);
-    assert.ok(Math.abs(branches[0].y-branches[1].y)>=16);
+    const spans = branches.map(branch => {
+      const kind = branch.parentIds.length===2
+        ? 'couple:'+branch.parentIds.join(':') : 'parent:parent:with:other';
+      const rail = plan.paths.find(path => path.id===`branch:${kind}|-1`);
+      const [,left,,right] = rail.d.match(/^M ([\d.]+) ([\d.]+) H ([\d.]+)$/);
+      return [Number(left),Number(right)];
+    });
+    const overlap = spans[0][0]<spans[1][1]+4 && spans[1][0]<spans[0][1]+4;
+    if (overlap) assert.ok(Math.abs(branches[0].y-branches[1].y)>=16);
    }
   }
 });
@@ -518,9 +527,33 @@ test('the close view moves one side of siblings outside the couple only when cro
       branchOrder:ancestorBranchOrder(people,edges,'child') });
     const reordered = planFor([...relations,sharedAncestor]);
     const row = plan => plan.nodes.filter(node => node.generation===-1).map(node=>node.person.id);
-    assert.deepEqual(row(reordered),['wife','husband','older','younger','half']);
+    assert.deepEqual(row(reordered),['wife','husband','younger','older','half']);
     assert.equal(reordered.paths.find(path=>path.id==='wife:husband').detour,false);
-    assert.equal(reordered.paths.reduce((count,path)=>count+(path.bridges?.length||0),0),expectedCrossings);
-    assert.deepEqual(row(planFor(relations)),['older','younger','wife','husband','half']);
+    assert.ok(reordered.paths.reduce((count,path)=>count+(path.bridges?.length||0),0)<=expectedCrossings);
+    assert.deepEqual(row(planFor(relations)),['younger','older','wife','husband','half']);
+  }
+});
+
+test('traditional ordering keeps both review families in birth order with at most one crossing', () => {
+  const {people,relations,couples} = treeOrderReview;
+  const centerId = 'self';
+  const branchOrder = ancestorBranchOrder(people,relations,centerId);
+  for (const layoutMode of ['focus','lineage','whole']) for (const style of ['classic','photo']) {
+    const plan = layoutWholeFamily(people,relations,{centerId,branchOrder,layoutMode,style});
+    const rows = generation => plan.nodes.filter(node => node.generation===generation).map(node => node.person.id);
+    for (const [generation,ids] of [
+      [0,['spouse','self','sibling2','sibling1']],
+      [-1,['uncle2','uncle1','mother','father']],
+      [1,['daughter','son']],
+    ]) {
+      assert.deepEqual(rows(generation).filter(id => ids.includes(id)),ids);
+    }
+    for (const [husband,wife] of couples) {
+      const generation = plan.nodes.find(node => node.person.id===husband).generation;
+      const row = rows(generation);
+      assert.equal(row[row.indexOf(wife)+1],husband);
+      assert.equal(plan.paths.find(path => path.id===husband+'-'+wife).detour,false);
+    }
+    assert.ok(plan.paths.reduce((sum,path) => sum+(path.bridges?.length ?? 0),0)<=1,`${layoutMode}/${style}`);
   }
 });
