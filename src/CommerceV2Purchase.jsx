@@ -20,7 +20,7 @@ function newRequestKey() {
 }
 
 export default function CommerceV2Purchase({ client, projectId, initialOrderType = 'self', familyInvitation = null, onTryFree,
-  phase, initialSelection = null, onProceed, onCompleted, projectAccessStatus = null,
+  phase, initialSelection = null, restoreSavedSelection = true, onProceed, onCompleted, projectAccessStatus = null,
   previewSubjectName = null, onPreviewCheckout, onPreviewBack, onSelectionBack,
   familySubject = null, purchaserName = null, onFamilyCheckoutCompleted = null,
   canProceedWithoutLogin }) {
@@ -140,7 +140,8 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   }, [intakeMode]);
 
   useEffect(() => {
-    if (!isSelection) return;
+    // Explicit LP choices must not be overwritten by a previous 24h order.
+    if (!isSelection || !restoreSavedSelection) return;
     const restoreAfterBack = () => {
       const saved = readCommercePurchaseIntent(window.localStorage);
       if (!saved) return;
@@ -155,7 +156,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
     };
     window.addEventListener('pageshow', restoreAfterBack);
     return () => window.removeEventListener('pageshow', restoreAfterBack);
-  }, [isSelection]);
+  }, [isSelection, restoreSavedSelection]);
 
   useEffect(() => {
     if (!linkedConsultationId) return;

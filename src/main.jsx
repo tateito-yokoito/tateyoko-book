@@ -7,6 +7,7 @@ import HomeJourneyReview from "./landing/HomeJourneyReview.jsx";
 import LandingPage from "./LandingPage.jsx";
 import BookInterviewAddon, { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from "./BookLoading.jsx";
+import { readLandingPurchase } from './lib/landingPurchase.js';
 import PurchaseSelectionEntry from './PurchaseSelectionEntry.jsx';
 import { commercePurchaseReviewRequested, readCommercePurchaseIntent, saveCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { purchaseHandoffToken, restorePurchaseHandoff, savePendingGuestHandoff } from './lib/commercePurchaseHandoff.js';
@@ -235,9 +236,10 @@ function RootScreen() {
     && !params.has('consultation') && !params.has('family_invite')
     && !params.has('gift') && params.get('purchase_for') !== 'family_trial_package'
     && !commercePurchaseReviewRequested()) {
+    const landingSelection = readLandingPurchase(params);
     return <PurchaseSelectionEntry client={adminSupabaseClient}
       initialOrderType={params.get('purchase_for') === 'gift' ? 'gift' : 'self'}
-      initialSelection={purchaseIntent} />;
+      initialSelection={landingSelection ?? purchaseIntent} fromLanding={Boolean(landingSelection)} />;
   }
 
   if (window.location.pathname === '/gift-three-questions.html' || /^\/g\/[^/]+\/?$/.test(window.location.pathname)) {

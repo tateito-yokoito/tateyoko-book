@@ -1,3 +1,6 @@
+import { previousLandingPurchase } from '../lib/landingPurchase.js';
+import MobileHome from './MobileHome.jsx';
+import { bookPrices, yen } from './bookPrices.js';
 import { interviews } from './published-interviews.js';
 import React, { useState } from 'react';
 import HpWordmark from '../HpWordmark.jsx';
@@ -46,7 +49,7 @@ function SendToFamily({ label = '無料の3問を家族に送る' }) {
 }
 
 const buy = home + '/?app=1&entry=purchase';
-const gift = buy + '&purchase_for=gift';
+const giftUrl = buy + '&purchase_for=gift';
 const login = home + '/login';
 const refund = home + '/legal/refunds/';
 
@@ -211,20 +214,20 @@ function Pricing() {
             {['#e7dfd0','#c99299','#818e72','#273c5f'].map(color=><i key={color} style={{backgroundColor:color}} />)}
           </span>
         </span>
-        <span><strong>35,000</strong>円<span className="tax">税込</span></span>
+        <span><strong>{yen(bookPrices.standard)}</strong>円<span className="tax">税込</span></span>
       </div>
       <div>
         <b>プレミアム</b>
         <p>想いをのせる、特別な装い。</p>
         <span className="binding">布貼り上製本</span>
         <span className="finish">箔押し</span>
-        <span><strong>65,000</strong>円<span className="tax">税込</span></span>
+        <span><strong>{yen(bookPrices.premium)}</strong>円<span className="tax">税込</span></span>
       </div>
     </div>
     <h3>02　進め方を選ぶ</h3>
     <div className="method"><b>ご自身やご家族で制作</b><b>追加料金なし</b></div>
     <section id="omakase" aria-labelledby="omakase-title">
-      <div className="method"><b id="omakase-title">おまかせプラン</b><b>＋30,000円（税込）</b></div>
+      <div className="method"><b id="omakase-title">おまかせプラン</b><b>＋{yen(bookPrices.support)}円（税込）</b></div>
       <p>人生インタビューから、写真の挿入、BOOKの仕上げまでスタッフにお任せいただけます。スマホの操作は最小限で済みます。</p>
       <p>まずはご自身で始めて、制作の途中からでも追加できます。</p>
       <details>
@@ -244,11 +247,11 @@ function Pricing() {
     </section>
     <table className="totals"><caption>冊子と制作方法を合わせた料金（税込）</caption>
       <thead><tr><th scope="col">制作方法</th><th scope="col">スタンダード</th><th scope="col">プレミアム</th></tr></thead>
-      <tbody><tr><th scope="row">ご自身・ご家族</th><td>35,000円</td><td>65,000円</td></tr>
-        <tr><th scope="row">おまかせ</th><td>65,000円</td><td>95,000円</td></tr></tbody>
+      <tbody><tr><th scope="row">ご自身・ご家族</th><td>{yen(bookPrices.standard)}円</td><td>{yen(bookPrices.premium)}円</td></tr>
+        <tr><th scope="row">おまかせ</th><td>{yen(bookPrices.standard + bookPrices.support)}円</td><td>{yen(bookPrices.premium + bookPrices.support)}円</td></tr></tbody>
     </table>
     <div className="gift-terms"><b>ギフトを贈る方へ｜返金保証</b><p><GiftTerms/></p></div>
-    <div className="hjr-actions"><a className="hjr-primary" href={gift}>ギフト用の購入へ →</a><a className="outline" href={buy}>本人用の購入へ →</a></div>
+    <div className="hjr-actions"><a className="hjr-primary" href={giftUrl}>ギフト用の購入へ →</a><a className="outline" href={buy}>本人用の購入へ →</a></div>
     <details id="guarantee"><summary>対象ギフトの返金保証について</summary>
       <p>贈呈のない代理制作では、ご本人の了承を得て制作を始めた日が贈呈日に相当します。</p>
       <p>同じ主人公につき1回、購入時の追加冊子を含む実際にお支払いのBOOK代金が対象です。本人用は対象外です。おまかせプラン料は、日程未確定の場合、または初回インタビュー予定日の前日中（日本時間）までのお申し出が返金対象です。すでに発生した実費を差し引く場合があります。</p>
@@ -267,7 +270,22 @@ const faq = [
   ['追加の冊子はいくらですか？','1冊あたりスタンダードは5,000円、プレミアムは35,000円です（いずれも税込）。追加冊子はあとからでも注文できます。']
 ];
 
+const mobileLayout = window.matchMedia('(max-width: 600px)');
+function subscribeLayout(update) {
+  mobileLayout.addEventListener('change', update);
+  return () => mobileLayout.removeEventListener('change', update);
+}
+
 export default function HomeJourneyReview() {
+  const mobile = React.useSyncExternalStore(subscribeLayout, () => mobileLayout.matches);
+  // Keep the quote mounted across the 600px breakpoint, but not across visits.
+  const [previous] = useState(previousLandingPurchase);
+  const [gift, setGift] = useState(previous?.purchaseFor !== 'self');
+  const [edition, setEdition] = useState(previous?.edition ?? 'standard');
+  const [method, setMethod] = useState(previous?.productionMethod ?? 'self_or_family');
+  if (mobile) return <MobileHome Voices={Voices} GiftTerms={GiftTerms} invitation={invitation}
+    selection={{ gift, setGift, edition, setEdition, method, setMethod }} />;
+
   return <div className="hjr" id="top">
     <header className="hjr-wrap hjr-header">
       <a href="#top"><HpWordmark/></a>
@@ -288,7 +306,7 @@ export default function HomeJourneyReview() {
               <p className="hjr-help">登録不要・自動課金なし</p>
             </div>
             <div className="hjr-cost"><a href="#book" className="line">BOOKの商品・料金を見る →</a>
-              <p>35,000円（税込）〜</p>
+              <p>{yen(bookPrices.standard)}円（税込）〜</p>
             </div>
           </div>
         </div>
@@ -401,7 +419,7 @@ export default function HomeJourneyReview() {
                 <dt>贈っても使ってもらえなかったら？</dt><dd><GiftTerms/></dd>
               </dl>
               <a href="#guarantee" className="line" onClick={()=>{document.getElementById('guarantee').open=true}}>対象ギフトの返金保証を見る</a>
-              <a href={gift} className="hjr-primary">親にBOOKを贈る →</a>
+              <a href={giftUrl} className="hjr-primary">親にBOOKを贈る →</a>
               <SendToFamily/>
             </article>
             <article><img src="/site/hp-renewal/hero-woman-remembering.png" loading="lazy" alt="自分の歩みを振り返るひととき"/>
@@ -437,7 +455,7 @@ export default function HomeJourneyReview() {
       </section>
       <section className="hjr-end space" id="start">
         <h2>聞ける今、聞いておく。<br/>語れる今、残しておく。</h2>
-        <div className="hjr-actions"><a href={gift} className="hjr-primary">家族にBOOKを贈る →</a><a href={buy} className="outline">自分のBOOKをつくる →</a></div>
+        <div className="hjr-actions"><a href={giftUrl} className="hjr-primary">家族にBOOKを贈る →</a><a href={buy} className="outline">自分のBOOKをつくる →</a></div>
         <a href={trial} className="line">無料の3問を試す →</a><br/><a href="#free">無料の家族アプリから始める</a>
       </section>
     </main>
