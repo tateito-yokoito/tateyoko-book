@@ -313,7 +313,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         onDetailChange={setRingDetailOpen} initialStoryId={initialStoryId} localStories={ringStories || []}
         canEdit={ringCanEdit} onSave={onSaveRingStory} onLock={onLockRingStory} onDelete={onDeleteRingStory}
         onLoadLocalMedia={onLoadRingMedia} onLoadLocalPhotos={onLoadRingListPhotos}
-        onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={person.id} stories={ringStories} initialStoryId={initialStoryId}
+        onAddPhoto={onAddRingPhoto}/>) || (ringStories && <FamilyRingContent key={`ring-stories:${person.id}`} stories={ringStories} initialStoryId={initialStoryId}
         onDetailChange={setRingDetailOpen} onUsage={onRingUsage}
         canEdit={ringCanEdit} onSave={onSaveRingStory} onDelete={onDeleteRingStory}
         onLock={onLockRingStory} onLoadMedia={onLoadRingMedia} renderStorySharing={renderRingStorySharing}

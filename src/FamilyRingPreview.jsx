@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
+import FamilyPersonAreaSharing from './FamilyPersonAreaSharing.jsx';
+import FamilyStorySharing from './FamilyStorySharing.jsx';
 import { SAMPLE_WEB_BOOK_ID } from './WebBookCover.jsx';
 import { STORY_PHOTO_LIMIT, storyPhotoLimitMessage } from './lib/storyPhotoLimit.js';
 import './family-ring-preview.css';
@@ -15,7 +17,9 @@ const initialStories = [
   ['学生時代','仲の良かった友達や、心に残っている先生はどんな方でしたか？','いつも話を聞いてくれる友人がいました。卒業後も手紙を交わしました。'],
   ['仕事と家族','仕事を始めた頃、どんな気持ちでしたか？','毎日が新しい発見で、緊張と楽しさが一緒にありました。'],
   ['仕事と家族','家族と過ごす時間で、大切にしていることは何ですか？','何気ない夕食の会話を、これからも大切にしたいです。'],
-].map(([theme,question,body],index) => ({ source:'book', id:`preview-${index+1}`, projectId:'preview-project', theme, question, body, visibility:index===5?'private':'family', hasAudio:index===2 || index===5, photoCount:index===2?1:0, completed:false, preview:true }));
+].map(([theme,question,body],index) => ({ source:index===5?'free':'book', id:`preview-${index+1}`, projectId:'preview-project', canDelete:index!==5, theme, question, body, visibility:index===5?'private':'family', hasAudio:index===2 || index===5, photoCount:index===2?1:0, completed:false, preview:true }));
+const previewGroup = {id:'preview-family',name:'サンプルの家族',can_select:true};
+const previewSharing = {scope:'group',group_ids:[previewGroup.id],groups:[previewGroup],configured:true,can_edit:true};
 const previewPhotos = { 'preview-3':['/site/theme-childhood-classroom.jpg'] };
 const memory = { id:'preview-memory', photo_url:'/site/tsumugi-demo-family.jpg', title:'家族で歩いた春の日', event_date:'2023-04-08', comment:'桜の下で、これからのことを話しました。' };
 const facts = [
@@ -31,6 +35,19 @@ export default function FamilyRingPreview() {
   const [mode,setMode] = useState('active');
   const [stories,setStories] = useState(initialStories);
   const storyMedia = useRef({});
+  const sharingClient = useRef({
+    area:previewSharing,
+    stories:{'preview-6':{...previewSharing,scope:'private',group_ids:[]}},
+    async rpc(name, args) {
+      if (name==='family_person_ring_area') return {data:this.area};
+      if (name==='family_story_sharing_choices') return {data:this.stories[args.input_story] || previewSharing};
+      const next = {...previewSharing,scope:args.input_scope,group_ids:args.input_groups};
+      if (name==='set_family_person_ring_area') this.area = next;
+      else if (name==='set_family_story_sharing') this.stories[args.input_story] = next;
+      else return {error:new Error('プレビューで利用できない操作です。')};
+      return {data:next};
+    },
+  }).current;
   const [notice,setNotice] = useState('');
   const showRecords = mode !== 'empty';
   const visibleStories = showRecords ? stories.map(story => ({...story,completed:mode==='complete'})) : [];
@@ -88,6 +105,11 @@ export default function FamilyRingPreview() {
     <FamilyPersonPage key={mode} person={person} activeTab={tab} onTabChange={setTab}
       onBack={explain} onProfile={explain} backLabel="ホーム"
       ringStories={visibleStories} ringCanEdit onSaveRingStory={onSave} onLockRingStory={onLock}
+      onDeleteRingStory={async story=>setStories(current=>current.filter(row=>row.id!==story.id))}
+      ringAreaSharing={<FamilyPersonAreaSharing kind="ring" key={person.id} personId={person.id}
+        client={sharingClient} onSaved={()=>{}}/>}
+      renderRingStorySharing={story=>story.source==='free' && <FamilyStorySharing key={story.id} story={story}
+        client={sharingClient} onSaved={data=>onLock(story,data.scope==='private')}/>}
       onPolishRingStory={async (_story,body,style) => style==='essay'
         ? `思い出を振り返ると、${body.trim()} その時間が、今の自分につながっています。`
         : `${body.trim().replace(/。?$/,'。')}`}
