@@ -480,3 +480,24 @@ test('folded child controls in the photo tree use the height of the visible capt
   };
   assert.ok(markFor(plain).y < markFor(dated).y);
 });
+
+test('a married sibling moves with their partner when the two families nest on the same row', () => {
+  const members = ['partner','self','am','af','bm','bf','older','younger','brother','married','old','child','aa','bb','cc']
+    .map(id => ({ id,gender:['partner','am','bm','old'].includes(id) ? 'female'
+      : ['self','af','bf','married'].includes(id) ? 'male' : undefined }));
+  const edges = [
+    ['partner','self'],['am','af'],['bm','bf'],['old','married'],
+  ].map(([a,b])=>link(a+b,'spouse',a,b));
+  for (const [a,b] of [
+    ...['partner','older','younger'].flatMap(child=>['am','af'].map(parent=>[parent,child])),
+    ...['self','married','brother'].flatMap(child=>['bm','bf'].map(parent=>[parent,child])),
+    ['self','child'],['partner','child'],['cc','bf'],['cc','af'],['aa','af'],
+  ]) edges.push(link(a+b,'parent_child',a,b));
+  const centerId = 'older';
+  const plan = layoutWholeFamily(members,edges,{ centerId,layoutMode:'lineage',
+    branchOrder:ancestorBranchOrder(members,edges,centerId) });
+  const x = id => plan.nodes.find(node=>node.person.id===id).x;
+  assert.ok(x('younger') < x('partner'));
+  assert.ok(x('partner') < x('self') && x('self') < x('old') && x('old') < x('married'));
+  assert.equal(plan.paths.find(path=>path.id==='oldmarried').detour,false);
+});
