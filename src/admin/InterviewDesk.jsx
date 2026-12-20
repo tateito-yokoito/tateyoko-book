@@ -1,0 +1,133 @@
+import InterviewFamily from './InterviewFamily.jsx';
+import React,{useState,useEffect,useMemo} from 'react';
+import {createPortal} from 'react-dom';
+import {Scene_BookBuilder} from '../App.jsx';
+import {readInterviewBundle} from './interviewBundle.js';
+import Placement from '../BookPhotoPlacementFlow.jsx';
+
+const labels={new:'未着手',editing:'運営制作中',ready:'準備完了・非公開',released:'引き渡し済み'};
+const btn='inline-block rounded-xl bg-[#225641] text-white px-4 py-3 m-1 disabled:opacity-40';
+const field='block w-full border border-slate-300 rounded-xl bg-white text-slate-900 p-3 my-2';
+const compact=s=>s.normalize('NFKC').replace(/\s+/g,'').replace(/^【TEST】/,'');
+async function jpeg(file){
+ const img=await createImageBitmap(file);
+ const c=document.createElement('canvas'),scale=Math.min(1,3000/Math.max(img.width,img.height));
+ c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+ const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);img.close();
+ const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.93));
+ if(!blob)throw Error('写真を変換できません');
+ return {blob,width:c.width,height:c.height};
+}
+export default function InterviewDesk({client,accountId}){
+ const [family,setFamily]=useState(null);
+ const [list,setList]=useState([]),[work,setWork]=useState(),[busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[urls,setUrls]=useState({});
+ const [selected,setSelected]=useState(0),[placing,setPlacing]=useState(false),[dirty,setDirty]=useState(false);
+ const doc=work?.doc, stories=doc?.stories||[],story=stories[selected],editing=work?.stage==='editing';
+ const call=async(cmd,payload={},row=work)=>{
+  const {data,error}=await client.rpc('studio_desk',{cmd,account_id:accountId,pid:row?.id??null,rev:row?.revision??null,payload});
+  if(error)throw Error(error.message);
+  return data;
+ };
+ const run=async(fn)=>{
+  if(busy)return;
+  setError('');setBusy('処理中…');
+  try{await fn()}catch(e){setError(e.message||'操作できませんでした')}finally{setBusy('')}
+ };
+ const refresh=async()=>setList(await call('list',{},null));
+ useEffect(()=>{refresh().catch(e=>{if(e.message!=='permission denied')setError(e.message)})},[accountId]);
+ const upload=async(kind,blob)=>{
+   const path='interview-work/'+work.id+'/'+crypto.randomUUID()+(kind==='audio'?'.m4a':'.jpg');
+   const {error}=await client.storage.from(kind==='audio'?'audio':'photos').upload(path,blob,{cacheControl:'0'});
+   if(error)throw Error(error.message);
+   return path;
+ };
+ const loadUrls=async paths=>{
+   const pairs=await Promise.all(paths.filter(Boolean).map(async path=>{
+     const {data,error}=await client.storage.from(path.endsWith('.m4a')?'audio':'photos').createSignedUrl(path,900);
+     if(error)throw Error('素材を開けません。権限と保存状況を確認してください。');
+     return [path,data.signedUrl];
+   }));
+   setUrls(prev=>({...prev,...Object.fromEntries(pairs)}));
+ };
+ const save=async data=>{setWork(await call('save',data));setDirty(false)};
+ const patch=data=>{setWork({...work,doc:{...doc,...data}});setDirty(true)};
+ const change=data=>patch({stories:stories.map((s,i)=>i===selected?{...s,...data}:s)});
+ const open=async row=>{
+   if(row.stage==='new'&&!confirm(row.name+' のBOOKを非公開で制作します。本人側の編集を停止しますか？'))return;
+   setWork(await call(row.stage==='new'?'start':'open',{},row));setSelected(0);setUrls({});setDirty(false);
+ };
+ const importBook=async file=>{
+   if(!file)return;
+   const next=await readInterviewBundle(file);
+   if(compact(next.displayName)!==compact(work.name))throw Error('原稿の対象者とBOOKの登録名が一致しません。反映先を確認してください');
+   const tracks=next.stories.flatMap(s=>s.audio);
+   if(!confirm(next.displayName+'　'+next.stories.length+'話・肉声'+tracks.length+'本を非公開で取り込みますか？'))return;
+   let n=0;
+   for(const a of tracks){setBusy('肉声を保存中 '+(++n)+' / '+tracks.length);a.path=await upload('audio',a.blob);delete a.blob}
+   await save(next);
+ };
+ const builder=useMemo(()=>!stories.length?null:{
+    rows:stories.map((s,i)=>({id:s.id,user_question_id:s.id,sequence_order:i+1,question_text:s.question,transcript_edited:s.body})),
+    qs:stories.map((s,i)=>({id:s.id,user_question_id:s.id,sequence_order:i+1,content:s.question,chapter:s.themeLabel,theme_code:s.themeCode,theme_label:s.themeLabel,theme_order:s.themeOrder})),
+    assets:Object.fromEntries(stories.map(s=>[s.id,s.photos.map(f=>({id:f.path,url:urls[f.path],asset_type:'photo',meta_json:{book_layout:f.layout,width:f.width,height:f.height}}))]))
+ },[stories,urls]);
+ const close=()=>{if(dirty&&!confirm('未保存の修正を破棄しますか？'))return;setWork(null);setError('');setUrls({});run(refresh)};
+ const finish=async v=>{
+   let coverPath=v.cover?.path||null;
+   if(v.cover?.file)coverPath=await upload('photo',(await jpeg(v.cover.file)).blob);
+   const order=v.ids.map(id=>stories.find(s=>s.id===id));
+   if(!order.length)throw Error('収録する語りを選んでください');
+   await save({...doc,title:v.title,subtitle:v.subtitle,footerText:v.footerText,color:v.color,coverPath,transform:v.cover?.transform,
+    stories:[...order,...stories.filter(s=>!v.ids.includes(s.id))],ids:v.ids,choices:v.choices});
+   setSelected(0);setPreview(false);
+ };
+ if(!list.length&&!error&&!work)return null;
+ return <section className="rounded-2xl bg-white border p-4 text-sm">
+ <b>おまかせプラン　運営専用</b>
+ {list.map(row=><div key={row.id} className="mt-3">{row.name}　{row.title}　{labels[row.stage]}
+ <button className={btn} disabled={!!busy||row.stage==='released'} onClick={()=>run(()=>open(row))}>制作を代行する</button>
+ <button className={btn} disabled={!!busy||row.stage==='new'||row.stage==='released'} onClick={()=>setFamily(row.id)}>家族アプリを代行する</button></div>)}
+ {family&&createPortal(<InterviewFamily client={client} pid={family} recipient={accountId} onClose={()=>{setFamily(null);run(refresh)}}/>,document.body)}
+ {!work&&error&&<p role="alert">{error}</p>}
+ {work&&createPortal(<div className="fixed inset-0 overflow-auto bg-[#f5f5ef] text-[#213f33] book-user-light" style={{zIndex:9100}}>
+ {!preview?<main style={{maxWidth:1120,margin:'auto',padding:20,lineHeight:1.8}}>
+ <button disabled={!!busy} onClick={close}>‹ アカウント詳細へ</button>
+ <h1 className="text-xl font-bold my-4">{work.name}　{labels[work.stage]}　<span className="text-sm">本人・家族には非公開</span></h1>
+ {!story?<div className="p-6 bg-white rounded-xl"><b>校正用一式を取り込む</b>
+ <p>インタビュー制作の「入稿前の確認」で保存した本人校正用ZIPを選びます。本人限定の語りは含めません。</p>
+ <input type="file" accept=".zip" disabled={!!busy} onChange={e=>{const f=e.target.files[0];e.target.value='';run(()=>importBook(f))}}/></div>:
+ <>
+ <div className="flex flex-wrap items-center gap-2 mb-4">{stories.length}話　肉声 {stories.flatMap(s=>s.audio).length}本　写真 {stories.flatMap(s=>s.photos).length}枚
+ <button className={btn} disabled={!!busy||!editing||!dirty} onClick={()=>run(()=>save(doc))}>{dirty?'変更を保存':'保存済み'}</button>
+ <button className={btn} disabled={!!busy||dirty} onClick={()=>run(async()=>{await loadUrls([doc.coverPath,...stories.flatMap(s=>s.photos.map(f=>f.path))]);setPreview(true)})}>BOOKを仕上げる</button>
+ <button className={btn} disabled={!!busy||dirty} onClick={()=>run(async()=>{if(confirm(editing?'準備完了にしますか？ 本人にはまだ公開されません。':'編集に戻しますか？'))setWork(await call(editing?'ready':'edit'))})}>{editing?'準備完了にする':'編集に戻す'}</button></div>
+ <div className="grid md:grid-cols-[minmax(240px,1fr)_2fr] gap-4">
+ <aside className="rounded-xl bg-white p-4">
+ <label>家族アプリの表示名案<input className={field} disabled={!editing||!!busy} value={doc.displayName} onChange={e=>patch({displayName:e.target.value})}/></label>
+ {stories.map((s,i)=><button key={s.id} disabled={!!busy} onClick={()=>setSelected(i)} className={'text-left w-full p-2 border-b '+(i===selected?'bg-green-100':'')}>{i+1}. {s.question} {doc.ids&&!doc.ids.includes(s.id)?'（収録外）':''}</button>)}</aside>
+ <section className="bg-white p-5 rounded-xl"><p>{story.themeLabel}</p>
+ <input aria-label="タイトル" className={field} disabled={!editing||!!busy} value={story.question} onChange={e=>change({question:e.target.value})}/>
+ <button className={btn} disabled={!!busy} onClick={()=>run(()=>loadUrls([...story.audio,...story.photos].map(f=>f.path)))}>肉声・写真を開く</button>
+ {story.audio.map(f=>urls[f.path]&&<audio key={f.path} controls preload="none" src={urls[f.path]}/>)}
+ <textarea aria-label="本文" className={field} rows={14} disabled={!editing||!!busy} value={story.body} onChange={e=>change({body:e.target.value})}/>
+ {story.photos.map((f,i)=><div key={f.path}>{urls[f.path]&&<img alt="" style={{maxHeight:180}} src={urls[f.path]}/>}写真 {i+1}　<button disabled={!editing||!!busy} onClick={()=>change({photos:story.photos.filter(p=>p!==f)})}>外す</button></div>)}
+ <button className={btn} disabled={!!busy||!editing||story.photos.length>=3} onClick={()=>setPlacing(true)}>写真を追加</button>
+ </section></div>
+ <Placement open={placing} photos={story.photos} initialPhoto={null} busy={!!busy} onClose={()=>setPlacing(false)}
+ onSave={({file,layout})=>run(async()=>{const {blob,width,height}=await jpeg(file);const path=await upload('photo',blob);change({photos:[...story.photos,{path,width,height,layout}]});setPlacing(false);await loadUrls([path])})}/>
+ </>}
+ {work.stage==='ready'&& work.canRelease &&<button className={btn} disabled={!!busy} onClick={()=>run(async()=>{
+    if(!confirm(work.name+' の本人アカウントにBOOK・顔写真・年輪・家族グループを一緒に反映しますか？ 引き渡し後は代行を終了します。'))return;
+    if(prompt('本人に公開されます。解禁するには対象者名を入力してください')!==work.name)return;
+    const {error}=await client.rpc('studio_release',{pid:work.id,recipient:accountId,rev:work.revision});
+    if(error)throw Error(error.message);
+    setWork(null);setUrls({});await refresh();
+ })}>BOOKと家族アプリを一緒に解禁</button>}
+ <p className="mt-6 text-sm">解禁するまで本人には見えません。通知・決済は行いません。</p>
+ </main>:<Scene_BookBuilder operatorDraft={{...doc,cover:doc.coverPath?{url:urls[doc.coverPath],path:doc.coverPath,transform:doc.transform}:null,save:editing?v=>run(()=>finish(v)):null}}
+ project={{subject_name:doc.displayName}} initialBookStories={builder.rows} questionSet={builder.qs} initialBookMediaByAnswerId={builder.assets}
+ mayPay={false} mayFinalize={false} readOnly={!editing} adminPreviewClient={{rpc:async()=>({error:new Error('代行画面の保存をご利用ください')})}} onBack={()=>setPreview(false)}/>}
+ {(busy||error)&&<div style={{position:'fixed',bottom:18,left:'5%',maxWidth:'90%',zIndex:15000,padding:15,background:'#ffedcb'}} role="status">{busy||error} {!busy&&<button onClick={()=>setError('')}>閉じる</button>}</div>}
+ </div>,document.body)}
+ </section>
+}

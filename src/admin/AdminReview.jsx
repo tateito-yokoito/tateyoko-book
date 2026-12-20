@@ -1,3 +1,5 @@
+import {lazy, Suspense} from 'react';
+const InterviewDesk=lazy(()=>import('./InterviewDesk.jsx'));
 import AdminSignIn from "./AdminSignIn.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -1256,6 +1258,7 @@ function AccountDetailPanel({
               onClick={() => setFamilyPreviewAccount(account.id)}>
               家族アプリを閲覧<ChevronRight size={16} aria-hidden="true" />
             </button>}
+            {!hiddenEntry && <Suspense fallback={null}><InterviewDesk key={account.id} client={supabaseClient} accountId={account.id}/></Suspense>}
             {!hiddenEntry && familyPreviewAccount === account.id && <FamilyAccountPreview
               key={account.id} account={account} client={supabaseClient} onClose={() => setFamilyPreviewAccount(null)} />}
             <details className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
