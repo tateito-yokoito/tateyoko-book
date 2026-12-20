@@ -114,6 +114,14 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const recentEventIds = new Set(recentEvents.map(item => item.factId));
   const eventSearchTerms = eventSearch.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean);
   const eventChoice = commonEvents ? draft?.eventChoice : null;
+  const usesEventDate = commonEvents && Boolean(eventChoice || record?.eventId);
+  const linkedEvent = item => item?.eventId ? eventsById.get(item.eventId)
+    || timelineEvents.find(event => event.mergedFactIds?.includes(item.eventId)) : null;
+  const currentEvent = !eventChoice && linkedEvent(record);
+  const displayDate = item => {
+    const event = linkedEvent(item);
+    return event?.year ? event : item;
+  };
   const quickSave = draft?.mode === 'add' && !eventChoice && !draft.publication;
   const linkableEvents = [
     ...recentEvents.map(item => eventsById.get(item.factId)),
@@ -163,10 +171,11 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
 
   const recordGroups = new Map();
   if (groupByDecade) {
-    const datedRecords = [...records].sort((a,b) => (Number(b.year) || 0)-(Number(a.year) || 0)
-      || (Number(b.month) || 0)-(Number(a.month) || 0) || (Number(b.day) || 0)-(Number(a.day) || 0));
-    for (const record of datedRecords) {
-      const decade = record.year ? `${Math.floor(record.year / 10) * 10}年代` : '年月未登録';
+    const datedRecords = records.map(record => ({record,date:displayDate(record)}))
+      .sort(({date:a},{date:b}) => (Number(b.year) || 0)-(Number(a.year) || 0)
+        || (Number(b.month) || 0)-(Number(a.month) || 0) || (Number(b.day) || 0)-(Number(a.day) || 0));
+    for (const {record,date} of datedRecords) {
+      const decade = date.year ? `${Math.floor(date.year / 10) * 10}年代` : '年月未登録';
       if (!recordGroups.has(decade)) recordGroups.set(decade, []);
       recordGroups.get(decade).push(record);
     }
@@ -419,7 +428,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         setReading(null);
         void edit(reading);
       }}>写真・動画を編集する</button>}
-      <p className="frs-help">{dateLabel(reading)}</p>
+      <p className="frs-help">{dateLabel(displayDate(reading))}</p>
     </section> : draft ? <FamilyRecordEditor onSubmit={save}>
       {!initialEditorId && <button className="frs-back" type="button" disabled={saving || openingCorrection} onClick={() => {
         if (draft.mode === 'individual' && !window.confirm('保存していない残りのファイルを取りやめて、記録へ戻りますか？')) return;
@@ -476,6 +485,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           <option value="new">新しい出来事を作る</option>
           <option value="existing">既存の出来事に追加</option>
         </select></label>}
+        {currentEvent && <p className="frs-help">{[currentEvent.label,dateLabel(currentEvent)].filter(Boolean).join('　')}</p>}
         {eventChoice?.mode === 'existing' && (eventsById.size === 0
           ? <p role="status" className="frs-help">選べる出来事がありません。「新しい出来事を作る」から登録できます。</p>
           : <>
@@ -519,6 +529,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         }))} disabled={saving}
         titleLabel={commonEvents ? '写真・動画のタイトル（任意）' : '出来事名（任意）'}
         captionLabel={draft.mode==='add' && draft.records.length>1 ? 'キャプション（選んだ写真・動画に共通・任意）' : undefined}
+        showDate={!usesEventDate}
+        dateLabel={commonEvents ? 'いつ頃（任意）' : undefined}
         dateKey={`${draft.record?.id || 'bulk'}:${draft.dateSelection || 0}`}
         afterTitle={draft.record && !commonEvents && timelineEvents.length > 0 && <label className="frs-event-picker">
           <select aria-label="出来事名と日付を選ぶ" value="" onChange={event => useTimelineEvent(event.target.value)}>
@@ -612,8 +624,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         {decade && <h3>{decade} <small>{entries.length}件</small></h3>}
         <ul className={`frs-grid${compactView ? ' frs-grid-compact' : ''}`}>
         {entries.map((record, index) => {
-          const event = eventsById.get(record.eventId);
+          const event = linkedEvent(record);
           const label = record.title || event?.label;
+          const date = dateLabel(displayDate(record));
           return <li key={record.id}>
           <button type="button" className="frs-tile" onClick={() => edit(record)} disabled={!stored || saving}
             aria-label={`${label || `未整理の${record.kind === 'video' ? '動画' : '写真'} ${index + 1}`}を${record.canEdit===false ? '見る' : '編集'}${record.individualScope ? '（個別設定・'+recordScopeLabels[record.individualScope]+'）' : ''}`}>
@@ -622,7 +635,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
               {record.individualScope && <span className="frs-item-scope" role="img"
                 aria-label={`個別設定 · ${recordScopeLabels[record.individualScope]}`}><RecordScopeIcon scope={record.individualScope} size={15}/></span>}
               {(label || record.memo) && <strong>{label || record.memo}</strong>}
-              {record.year ? <small>{dateLabel(record)}</small> : !label && !record.memo && <small>未整理</small>}
+              {date ? <small>{date}</small> : !label && !record.memo && <small>未整理</small>}
             </span>
           </button>
           {!compactView && publicationOptions?.is_self && record.canEdit===false && <button type="button" className="frs-secondary"
