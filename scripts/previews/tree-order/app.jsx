@@ -9,15 +9,14 @@ import './review.css';
 
 const {people,relations} = treeOrderReview;
 const model = createFamilyTreeBranches(people,relations);
-const reviewIds = ['uncle1','uncle2','sibling1','sibling2','spouseSibling1','spouseSibling2','spouse'];
 const initialBranches = Object.fromEntries(['focus','lineage'].map(mode => {
   let changes = {};
-  for (const id of reviewIds) {
+  for (;;) {
     const visible = model.resolve(mode,'self',changes);
-    const control = model.controls(mode,'self',changes,visible).find(item => item.targets.includes(id));
-    if (control) changes = model.toggle(changes,control);
+    const control = model.controls(mode,'self',changes,visible).find(item => !item.expanded);
+    if (!control) return [mode,changes];
+    changes = model.toggle(changes,control);
   }
-  return [mode,changes];
 }));
 
 function Review() {
