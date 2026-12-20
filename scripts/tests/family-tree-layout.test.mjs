@@ -501,3 +501,26 @@ test('a married sibling moves with their partner when the two families nest on t
   assert.ok(x('partner') < x('self') && x('self') < x('old') && x('old') < x('married'));
   assert.equal(plan.paths.find(path=>path.id==='oldmarried').detour,false);
 });
+
+test('the close view moves one side of siblings outside the couple only when crossings decrease', () => {
+  const people = ['wm','wf','hm','hf','husband','wife','younger','older','child','half','two','three','four','six']
+    .map(id => ({ id,gender:['wife','wm','hm','three'].includes(id) ? 'female' : 'male',
+      birth_year:id==='older' ? 1957 : id==='younger' ? 1960 : undefined }));
+  const relations = [['wife','husband'],['wm','wf'],['hm','hf']].map(([a,b])=>link(a+':'+b,'spouse',a,b));
+  for (const [a,b] of [
+    ['wm','wife'],['wf','wife'],['wife','child'],['husband','child'],
+    ...['husband','older','younger'].flatMap(child=>['hm','hf'].map(parent=>[parent,child])),
+    ['wf','half'],['two','wm'],['three','hf'],['four','hf'],['six','wf'],
+  ]) relations.push(link(a+':'+b,'parent_child',a,b));
+  const sharedAncestor = link('two:half','parent_child','two','half');
+  for (const [style,expectedCrossings] of [['photo',7],['classic',6]]) {
+    const planFor = edges => layoutWholeFamily(people,edges,{ centerId:'child',layoutMode:'focus',style,
+      branchOrder:ancestorBranchOrder(people,edges,'child') });
+    const reordered = planFor([...relations,sharedAncestor]);
+    const row = plan => plan.nodes.filter(node => node.generation===-1).map(node=>node.person.id);
+    assert.deepEqual(row(reordered),['wife','husband','older','younger','half']);
+    assert.equal(reordered.paths.find(path=>path.id==='wife:husband').detour,false);
+    assert.equal(reordered.paths.reduce((count,path)=>count+(path.bridges?.length||0),0),expectedCrossings);
+    assert.deepEqual(row(planFor(relations)),['older','younger','wife','husband','half']);
+  }
+});
