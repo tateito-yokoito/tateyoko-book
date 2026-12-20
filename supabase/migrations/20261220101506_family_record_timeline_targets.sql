@@ -1,6 +1,36 @@
 begin;
 
-create function family_private.submit_family_record_timeline_targets(
+create table if not exists family_private.record_timeline_attachments (
+  fact_id uuid not null references public.family_person_profile_facts(id) on delete cascade,
+  record_id uuid not null references public.family_record_assets(id) on delete cascade,
+  primary key (fact_id,record_id)
+);
+create index if not exists record_timeline_attachments_record_idx
+  on family_private.record_timeline_attachments(record_id);
+alter table family_private.record_timeline_attachments enable row level security;
+revoke all on family_private.record_timeline_attachments from public,anon,authenticated;
+
+create or replace function family_private.list_family_event_records(input_person uuid)
+returns table(id uuid,fact_id uuid,asset_type text,title text,caption text)
+language sql stable security definer set search_path='' as $$
+  with readable as materialized (
+    select * from family_private.read_family_record_context(input_person) where removed_at is null
+  ), candidates as materialized (
+    select a.id,e.fact_id,a.asset_type,a.title,a.caption
+    from readable a join family_private.record_events e on e.record_id=a.id
+    union
+    select a.id,e.fact_id,a.asset_type,a.title,a.caption
+    from readable a join family_private.record_timeline_attachments e on e.record_id=a.id
+  ), events as materialized (
+    select distinct c.fact_id from candidates c where family_private.event_visible_on_person(input_person,c.fact_id)
+  )
+  select c.id,c.fact_id,c.asset_type,c.title,c.caption
+  from candidates c join events e using(fact_id)
+  join public.family_person_profile_facts f on f.id=e.fact_id
+  order by c.id,f.created_at,c.fact_id;
+$$;
+
+create or replace function family_private.submit_family_record_timeline_targets(
   input_person uuid,input_targets jsonb,input_event jsonb,input_assets uuid[]
 ) returns jsonb language plpgsql security definer set search_path='' as $$
 declare
@@ -8,9 +38,6 @@ declare
   destination public.persons;
   item record;
   asset uuid;
-  legacy_people uuid[] := '{}';
-  legacy_person uuid;
-  legacy_id uuid;
   fact uuid;
   defaults jsonb;
   scope text;
@@ -58,44 +85,44 @@ begin
           'year',input_event->>'year','month',input_event->>'month','day',input_event->>'day'),
         input_assets));
     else
-      legacy_people:=array_append(legacy_people,destination.id);
-      if legacy_person is null then
-        legacy_person:=destination.id;
-        legacy_id:=(item.value->>'id')::uuid;
+      if exists(select from unnest(input_assets) a(id)
+        where not exists(select from public.family_record_assets r where r.id=a.id
+          and r.owner_user_id=auth.uid() and r.family_id=source.family_id and r.ready and r.removed_at is null))
+      then raise insufficient_privilege; end if;
+      fact:=(item.value->>'id')::uuid;
+      if exists(select from public.family_person_profile_facts f where f.id=fact) then
+        if not exists(select from public.family_person_profile_facts f where f.id=fact
+          and f.person_id=destination.id and f.created_by=auth.uid() and f.removed_at is null)
+          or exists(select from unnest(input_assets) a(id) where not exists(
+            select from family_private.record_timeline_attachments attachment
+            where attachment.record_id=a.id and attachment.fact_id=fact
+          )) then raise insufficient_privilege; end if;
+      else
+        if destination.id=input_person and jsonb_typeof(input_event->'audience')='object' then
+          scope:=input_event->'audience'->>'scope';
+          groups:=array(select value::uuid from jsonb_array_elements_text(
+            coalesce(input_event->'audience'->'groupIds','[]'::jsonb)));
+        else
+          defaults:=public.family_person_timeline_area(destination.id);
+          scope:=defaults->>'scope';
+          groups:=array(select (chosen->>'id')::uuid from jsonb_array_elements(defaults->'groups') chosen
+            where (chosen->>'can_select')::boolean and (defaults->'group_ids') ? (chosen->>'id'));
+        end if;
+        -- Each timeline owns its event. Only the source media is shared.
+        fact:=family_private.save_family_event(destination.id,fact,'other',input_event->>'label',
+          (input_event->>'year')::integer,(input_event->>'month')::smallint,(input_event->>'day')::smallint,
+          input_event->>'detail',scope,groups,array[destination.id],true);
+        insert into family_private.record_timeline_attachments(fact_id,record_id)
+          select distinct fact,a.id from unnest(input_assets) a(id);
       end if;
+      outcome:=outcome||jsonb_build_object(destination.id,'published');
     end if;
   end loop;
-
-  if legacy_person is not null then
-    if exists(select from unnest(input_assets) a(id)
-      where not exists(select from public.family_record_assets r where r.id=a.id
-        and r.owner_user_id=auth.uid() and r.family_id=source.family_id and r.ready and r.removed_at is null))
-    then raise insufficient_privilege; end if;
-    if legacy_person=input_person and jsonb_typeof(input_event->'audience')='object' then
-      scope:=input_event->'audience'->>'scope';
-      groups:=array(select value::uuid from jsonb_array_elements_text(
-        coalesce(input_event->'audience'->'groupIds','[]'::jsonb)));
-    else
-      defaults:=public.family_person_timeline_area(legacy_person);
-      scope:=defaults->>'scope';
-      groups:=array(select (chosen->>'id')::uuid from jsonb_array_elements(defaults->'groups') chosen
-        where (chosen->>'can_select')::boolean and (defaults->'group_ids') ? (chosen->>'id'));
-    end if;
-    -- Keep the single existing event link for legacy timelines. Only the
-    -- checked people are related to this event, independently of the record.
-    fact:=family_private.save_family_event(legacy_person,legacy_id,'other',input_event->>'label',
-      (input_event->>'year')::integer,(input_event->>'month')::smallint,(input_event->>'day')::smallint,
-      input_event->>'detail',scope,groups,legacy_people,true);
-    insert into family_private.record_events(record_id,fact_id)
-      select distinct a.id,fact from unnest(input_assets) a(id)
-      on conflict(record_id) do update set fact_id=excluded.fact_id;
-    foreach asset in array legacy_people loop outcome:=outcome||jsonb_build_object(asset,'published'); end loop;
-  end if;
   return outcome;
 end;
 $$;
 
-create function public.submit_family_record_timeline_targets(
+create or replace function public.submit_family_record_timeline_targets(
   input_person uuid,input_targets jsonb,input_event jsonb,input_assets uuid[]
 ) returns jsonb language sql security invoker set search_path=''
 begin atomic
