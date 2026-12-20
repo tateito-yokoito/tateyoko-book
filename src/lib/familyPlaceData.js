@@ -284,7 +284,7 @@ export function familyPlaceTimeline(person, facts, photos = [], { people = [], r
   const events = [];
   const entries = facts || [];
   const isOwn = fact => !fact.person_id || fact.person_id === person.id;
-  const ownEntries = entries.filter(fact => isOwn(fact) && fact.show_in_timeline !== false);
+  const ownEntries = entries.filter(fact => isOwn(fact) && fact.show_in_timeline !== false && !fact.confirmed_publication);
   const birthPlace = ownEntries.find(fact =>
     fact.fact_type === 'birth' && fact.label === '生まれた場所')?.detail || '';
   const family = treeNeighbors(person?.id, people, relations);
@@ -323,10 +323,13 @@ export function familyPlaceTimeline(person, facts, photos = [], { people = [], r
   });
   for (const fact of entries) {
     // Birth/death years on Person are the canonical profile fields.
-    if (isOwn(fact) && fact.show_in_timeline !== false && fact.fact_type === 'birth' && hasProfileBirth) continue;
-    if (isOwn(fact) && fact.show_in_timeline !== false && fact.fact_type === 'death' && hasProfileDeath) continue;
+    if (!fact.confirmed_publication && isOwn(fact) && fact.show_in_timeline !== false) {
+      if (fact.fact_type === 'birth' && hasProfileBirth) continue;
+      if (fact.fact_type === 'death' && hasProfileDeath) continue;
+    }
     events.push({ id: fact.id, ...(fact.show_in_timeline === false && {showInTimeline:false}), year: fact.event_year,
       month: fact.event_month, day: fact.event_day,
+      ...(fact.confirmed_publication && {confirmed_publication:true}),
       label: fact.label, detail: fact.detail || '',
       ...((fact.related_person_ids?.length || !isOwn(fact)) && {
         relatedPersonIds: [fact.person_id, ...(fact.related_person_ids || [])].filter(id => id && id !== person.id),
