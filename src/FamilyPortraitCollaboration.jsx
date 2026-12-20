@@ -5,7 +5,8 @@ import { familyPlacePortraitUrl, uploadFamilyPlacePortrait } from './lib/familyP
 import { preparePortraitSource } from './lib/portraitSource.js';
 
 const historyText = {
-  changed:'写真を変更', approved:'提案を承認', delegated:'家族に任せる', protected:'本人が管理',
+  changed:'写真を変更', approved:'提案を承認', removed:'プロフィール写真を削除',
+  approved_removal:'削除の提案を承認', delegated:'家族に任せる', protected:'本人が管理',
 };
 const formatTime = new Intl.DateTimeFormat('ja-JP',{ dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Tokyo' });
 
@@ -24,7 +25,7 @@ function ProposalPhoto({client,path}) {
     <span className="fp-note">{preview === undefined ? '写真を読み込んでいます…' : '写真を確認できませんでした。'}</span>;
 }
 
-export default function FamilyPortraitCollaboration({ client, person, userId, existingEditor, disabled, onSaved }) {
+export default function FamilyPortraitCollaboration({ client, person, userId, renderEditor, disabled, onSaved }) {
   const [state,setState] = useState(null);
   const [version,refresh] = useState(0);
   const [candidate,setCandidate] = useState(null);
@@ -45,20 +46,24 @@ export default function FamilyPortraitCollaboration({ client, person, userId, ex
     if (busy || disabled) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const fields = await prepare();
+      const { removing, ...args } = await prepare();
       const result = await client.rpc('change_family_profile_portrait',{
-        input_person:person.id,input_action:action,...fields,
+        input_person:person.id,input_action:action,...args,
       });
       if (result.error) throw result.error;
       setCandidate(null);
       refresh(n=>n+1);
-      if (action==='save' || action==='approve') await onSaved();
+      if (['save','remove','approve'].includes(action)) await onSaved();
       setMessage({
         save:'プロフィール写真を変更しました。',propose:'ご本人に写真を提案しました。',
-        approve:'提案された写真を設定しました。',reject:'提案を取り下げました。',
+        remove:'プロフィール写真を削除しました。',
+        propose_remove:'写真の削除を提案しました。承認されるまでは現在の写真が表示されます。',
+        approve:removing ? '削除の提案を承認しました。' : '提案された写真を設定しました。',
+        reject:'提案を取り下げました。',
         withdraw:'提案を取り消しました。',delegate:'家族が写真を変更できるようにしました。',
         protect:'写真を本人が管理します。',
       }[action]);
+      return true;
     } catch (cause) { setError(cause.message || '写真を変更できませんでした。'); }
     finally { setBusy(false); }
   }
@@ -69,9 +74,16 @@ export default function FamilyPortraitCollaboration({ client, person, userId, ex
     const [input_crop,input_source] = await Promise.all([upload(crop),upload(source)]);
     return {input_crop,input_source};
   });
-  if (!state && !error) return null;
-  if (state?.mode==='none' && !error) return null;
-  return <section className="fp-card fp-form fp-portrait-collaboration" aria-label="プロフィール写真の管理">
+  const canRemove = person.portrait_storage_path && ['self','family','propose'].includes(state?.mode)
+    && (state.mode !== 'propose' || !state.proposals.some(item => !item.crop_path));
+  const removal = canRemove ? {
+    proposal:state.mode==='propose',
+    run:() => change(state.mode==='propose' ? 'propose_remove' : 'remove',
+      async () => ({input_crop:person.portrait_storage_path})),
+  } : null;
+  const editor = renderEditor?.({removal,busy:busy || disabled});
+  if ((!state || state.mode==='none') && !error) return editor || null;
+  return <>{editor}<section className="fp-card fp-form fp-portrait-collaboration" aria-label="プロフィール写真の管理">
     <h2>プロフィール写真の管理</h2>
     {state && <p className="fp-note">{state.protected
       ? 'ご本人が管理している写真です。家族が送った候補は、本人の承認後に反映されます。'
@@ -80,18 +92,22 @@ export default function FamilyPortraitCollaboration({ client, person, userId, ex
       onClick={()=>change(state.protected?'delegate':'protect')}>
       {state.protected ? '家族に任せる' : '本人が管理する'}
     </button>}
-    {!existingEditor && ['propose','family'].includes(state?.mode) && <>
+    {!renderEditor && ['propose','family'].includes(state?.mode) && <>
       <FamilyPortraitField url={person.portrait_url} busy={busy || disabled} canAdjust={false}
-        chooseLabel={state.mode==='propose'?'変更を提案':'写真を変更'} onChoose={setCandidate} onError={setError}/>
+        chooseLabel={state.mode==='propose'?'写真の変更を提案':person.portrait_storage_path?'写真を変更':'写真を選ぶ'}
+        person={person} removal={removal} onChoose={setCandidate} onError={setError}/>
       {candidate && <PortraitCropEditor file={candidate} onCancel={()=>setCandidate(null)} onConfirm={usePhoto}/>}
     </>}
     {state?.proposals.length > 0 && <div className="fp-form">
       <h3>{state.mode==='self' ? '家族からの写真の提案' : '承認待ちの提案'}</h3>
       {state.proposals.map(proposal => <div className="fp-portrait-proposal" key={proposal.id}>
-        <ProposalPhoto key={proposal.crop_path} client={client} path={proposal.crop_path}/>
+        {proposal.crop_path ? <ProposalPhoto key={proposal.crop_path} client={client} path={proposal.crop_path}/> :
+          <strong>プロフィール写真の削除</strong>}
         <p>{proposal.proposer_name}さんが提案 <small>{formatTime.format(new Date(proposal.created_at))}</small></p>
         {state.mode==='self' ? <div className="fp-portrait-proposal-actions">
-          <button type="button" className="fp-primary" disabled={disabled || busy} onClick={()=>change('approve',async()=>({input_proposal:proposal.id}))}>承認して設定</button>
+          <button type="button" className="fp-primary" disabled={disabled || busy} onClick={()=>change('approve',async()=>({input_proposal:proposal.id,removing:!proposal.crop_path}))}>
+            {proposal.crop_path ? '承認して設定' : '承認して削除'}
+          </button>
           <button type="button" className="fp-outline" disabled={disabled || busy} onClick={()=>change('reject',async()=>({input_proposal:proposal.id}))}>見送る</button>
         </div> : <button type="button" className="fp-outline" disabled={disabled || busy}
           onClick={()=>change('withdraw',async()=>({input_proposal:proposal.id}))}>提案を取り消す</button>}
@@ -106,5 +122,5 @@ export default function FamilyPortraitCollaboration({ client, person, userId, ex
     </details>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
-  </section>;
+  </section></>;
 }

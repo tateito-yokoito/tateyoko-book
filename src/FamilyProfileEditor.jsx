@@ -151,15 +151,9 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
       <button disabled={busy} onClick={()=>leave(true)}>下書きのまま戻る</button><button disabled={busy} onClick={()=>leave(false)}>下書きを破棄して戻る</button>
       <button disabled={busy} onClick={()=>setLeaving(false)}>編集を続ける</button></div>}
     {state && <FamilyPortraitCollaboration client={client} person={person} userId={userId}
-      existingEditor={state.manage} disabled={busy || leaving || Boolean(Object.keys(patch).length)}
-      onSaved={async () => { install(await rpc('family_profile_editor',{})); await onSaved(); }}/>}
-    {state?.person.profile_hidden && <>
-      <p>このプロフィールの基本情報は非公開です。</p>
-      <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>
-    </>}
-    {state&&!state.person.profile_hidden&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
-      {state.manage&&<><FamilyPortraitField url={patch.portrait?.crop || person.portrait_url} busy={busy}
-        canAdjust={Boolean(patch.portrait || person.portrait_storage_path)} chooseLabel="写真を変更"
+      disabled={busy || leaving || Boolean(Object.keys(patch).length)}
+      renderEditor={state.manage && !state.person.profile_hidden ? ({removal,busy:portraitBusy}) => (<><FamilyPortraitField url={patch.portrait?.crop || person.portrait_url} busy={portraitBusy || busy || leaving} person={person} removal={Object.keys(patch).length || candidate || recordPicker ? null : removal}
+        canAdjust={Boolean(patch.portrait || person.portrait_storage_path)} chooseLabel={patch.portrait || person.portrait_storage_path ? '写真を変更' : '写真を選ぶ'}
         onChoose={file=>setCandidate({file,copyId:recordStore ? crypto.randomUUID() : null})}
         onChooseRecord={recordStore ? ()=>setRecordPicker(true) : null} onError={setError}
         onAdjust={async()=>{try{
@@ -179,8 +173,14 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
           change({...latest.current,portrait:{crop:await dataUrl(crop),source:await dataUrl(source),
             copyId:candidate.copyId,fromRecord:candidate.fromRecord}});
           setCandidate(null);
-        }}/>}</>}
-      {state.manage ? <FamilyProfileFields value={fields} onChange={edit} people={people}
+        }}/>}</>) : null}
+      onSaved={async () => { install(await rpc('family_profile_editor',{})); await onSaved(); }}/>}
+    {state?.person.profile_hidden && <>
+      <p>このプロフィールの基本情報は非公開です。</p>
+      <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>
+    </>}
+    {state&&!state.person.profile_hidden&&<fieldset disabled={busy||leaving} className="fp-form fp-editor-fields">
+        {state.manage ? <FamilyProfileFields value={fields} onChange={edit} people={people}
         details={<FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id} canEdit/>}/> : <>
         <PersonNameFields parts="basic" value={fields} onChange={edit} people={people}/>
         {fields.birth_historical_date ? <p>生年月日 {historicalDateLabel(fields.birth_historical_date)}</p>
