@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-20",
-  "vercelDeploymentId": "dpl_41t6A5KSzZ3kSXjdzCNLb1X9Yxxc",
-  "previousVercelDeploymentId": "dpl_7d6YqoiqhPPT4SZyaSqqrSAoptc6",
-  "sourceBranch": "codex/family-profile-photo-removal",
-  "sourceCommit": "87cbbe042bf816abba91a18d946e2f2ba288a8af",
-  "mainJsAsset": "assets/app-mSUs0vHz.js",
-  "mainJsSha256": "577f255b54e066f2431d5bb569a3407eca41712266ae46c56e42172c3a4ec32f",
-  "entryJsAsset": "assets/app-mSUs0vHz.js",
-  "entryJsSha256": "577f255b54e066f2431d5bb569a3407eca41712266ae46c56e42172c3a4ec32f",
-  "familyJsAsset": "assets/FamilyPlaceApp-DTiKw8T3.js",
-  "familyJsSha256": "fa26d2255352b7c11c61e6b692c17f9b4e844c9a6afe7cb76720b54a8f4dc090",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-w-XTESBZ.js",
-  "bookProductionJsSha256": "e9c5c15675ba93a772191af80347a5faf5add6aa6c71c013a80120f702b34710",
+  "vercelDeploymentId": "dpl_2pk5p9A4ZEe3B3BXkS3UrMPECFVf",
+  "previousVercelDeploymentId": "dpl_41t6A5KSzZ3kSXjdzCNLb1X9Yxxc",
+  "sourceBranch": "codex/family-profile-edit-permissions-stage1",
+  "sourceCommit": "cb2b995b9e5bab29a65617a498777a070199ceda",
+  "mainJsAsset": "assets/app-949B7asT.js",
+  "mainJsSha256": "c69349db625ccfb818b9e6cde5953bbfb4b26ebd3f06f1c1f2ec3c788a0be425",
+  "entryJsAsset": "assets/app-949B7asT.js",
+  "entryJsSha256": "c69349db625ccfb818b9e6cde5953bbfb4b26ebd3f06f1c1f2ec3c788a0be425",
+  "familyJsAsset": "assets/FamilyPlaceApp-CfXlJZMI.js",
+  "familyJsSha256": "0c0db2dbac9ec24896f272591dc72ee7ed53a378e7e1108197b0ccead2878745",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-D5gmVexn.js",
+  "bookProductionJsSha256": "bcfb04240c2a05520fab9b90b6942c01622aeb74504a8c67f5886af9fa856f5f",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "8d6f65985da61a16f8bdbbc4c6df3b7a181f46f8f6fb7852f27d2cd0e4860eb5",
+  "htmlSha256": "fade8a67e82b75eb9c4850aefd93e103df305ec58d92b3cbea1ab22862c76784",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-CtB3FZnY.js",
-  "adminJsSha256": "3ad1e324890d39d465aa7f87db32cb084cd471c3d47ce21b46977be72ada6f17",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-DCswXNQV.js",
-  "guestCheckoutJsSha256": "f1672ec5f1bb7449546b6d71a82a8109f1a6011316edbc7cbd3e3b706485dc97",
+  "adminJsAsset": "assets/AdminReview-CxuTfokk.js",
+  "adminJsSha256": "6133cb49066ae117dbffbfa1b49fe0d1aeb8fc9fc6774cdf611fc377afba8817",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-DHzLX48f.js",
+  "guestCheckoutJsSha256": "7d5c1c9b37289377d704318472d8767c316b306fea3466f048416871a48a41be",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-C21VTWMR.js",
-  "familyTreeJsSha256": "7b98e8198ad1098ce402e8845239a09e5a84efed08bb78bcbb4b3adf0f9d1201",
+  "familyTreeJsAsset": "assets/FamilyTree-B_Gv_syk.js",
+  "familyTreeJsSha256": "f98e49426d95188777d1fb2d37e4d6966784e1245b9db60fe8fe30f43b2c83e3",
   "familyTreeCssAsset": "assets/FamilyTree-BAky95pX.css",
   "familyTreeCssSha256": "2392a4537e59bfa6fd993535ef5c414e0f2bf6774bfaa86e70dfb46d282a4479",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-Cc63NNop.js",
-  "householdPickerJsSha256": "0776be7801e2351a128388200ae70e4f345d18d7e1f7d10905c7485d102f1a06",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-DG4mI2GD.js",
+  "householdPickerJsSha256": "60f7c83be7c5e82dcd1fdd71807a07f8d5617fae5254ee43e38d6626a8b56037",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -1250,5 +1250,12 @@
     "migrationVersion": "20261219235540",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/163",
     "verification": "TEST own and family removal, protected photo approval, existing photo changes, original record download and visibility retained. Production schema, public demo and deployed assets verified."
+  },
+  "familyProfilePermissionsStageOneRelease": {
+    "testDeploymentId": "dpl_91Vm3qQpDEjZKmZMG2J9rzXsjSSH",
+    "candidate": "https://tateyoko-book-l72egqyz6-tateito-yokoito.vercel.app",
+    "migrationVersion": "20261220032141",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/165",
+    "verification": "TEST profile delegation and separate information scope. Production migration preflight, parent grant and public smoke verified."
   }
 }
