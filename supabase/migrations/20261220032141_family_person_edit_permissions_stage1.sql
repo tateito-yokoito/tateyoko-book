@@ -96,15 +96,23 @@ begin
     or not public.family_tree_person_visible(input_person) then raise insufficient_privilege; end if;
   select p.family_id into strict tree from public.persons p where p.id=input_person and not coalesce(p.is_deceased,false);
   return jsonb_build_object('people',coalesce((
-    select jsonb_agg(jsonb_build_object('id',candidate.user_id,'name',candidate.name,'enabled',coalesce(permission.enabled,false))
-      order by candidate.name,candidate.user_id)
+    select jsonb_agg(jsonb_build_object('id',candidate.user_id,'name',candidate.name,
+      'enabled',coalesce(permission.enabled,false),'available',candidate.available) order by candidate.name,candidate.user_id)
     from (
-      select distinct on (l.user_id) l.user_id,item->>'display_name' as name
+      select distinct on (l.user_id) l.user_id,item->>'display_name' as name,true as available
       from public.read_family_tree_people(tree) item
       join public.user_person_links l on l.person_id=(item->>'id')::uuid and l.role='self'
       where l.user_id<>auth.uid() and family_private.profile_family_account(tree,l.user_id)
         and coalesce((item->>'profile_hidden')::boolean,false)=false
-      order by l.user_id,l.created_at,l.id
+      union all
+      select ep.editor_id,'現在は表示できない家族',false
+      from family_private.person_edit_permissions ep
+      where ep.person_id=input_person and ep.capability='profile' and ep.enabled
+        and not exists(
+          select from public.read_family_tree_people(tree) item
+          join public.user_person_links l on l.person_id=(item->>'id')::uuid and l.role='self'
+          where l.user_id=ep.editor_id and family_private.profile_family_account(tree,l.user_id)
+            and coalesce((item->>'profile_hidden')::boolean,false)=false)
     ) candidate
     left join family_private.person_edit_permissions permission on permission.person_id=input_person
       and permission.editor_id=candidate.user_id and permission.capability='profile'

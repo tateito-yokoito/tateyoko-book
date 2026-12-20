@@ -88,9 +88,10 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
       sharing?.scope==='group'?(groups.find(g=>g.id===sharing.group)?.name||'選んだ家族グループ')+'の参加者':'自分だけ';
     if(value.audience && value.audience.scope!=='private' &&
       !window.confirm('プロフィールの基本情報を'+who+'に共有しますか？'))return;
-    if(value.portrait?.fromRecord && !window.confirm(sharing?.unified ?
-      '切り抜いたプロフィール写真の共有範囲は「'+who+'」です。この写真を設定しますか？' :
-      '切り抜いたプロフィール写真は、家系図の参加者全体に表示されます。この写真を設定しますか？'))return;
+    if(value.portrait?.fromRecord && !window.confirm(!state.manage_audience ?
+      '切り抜いた写真は現在のプロフィールの共有範囲で表示されます。この写真を設定しますか？' :
+      sharing?.unified ? '切り抜いたプロフィール写真の共有範囲は「'+who+'」です。この写真を設定しますか？' :
+        '切り抜いたプロフィール写真は、家系図の参加者全体に表示されます。この写真を設定しますか？'))return;
     setBusy(true);setError('');
     try{
       await write(value);

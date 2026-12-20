@@ -27,7 +27,8 @@ export default function FamilyProfileEditPermissions({client, personId}) {
         input_person:personId,input_editor:person.id,input_enabled:enabled,
       });
       if (error) throw error;
-      setPeople(items => items.map(item => item.id===person.id ? {...item,enabled} : item));
+      setPeople(items => items.flatMap(item => item.id!==person.id ? [item] :
+        !enabled && item.available===false ? [] : [{...item,enabled}]));
       setMessage(enabled ? `${person.name}さんに編集を許可しました。` : `${person.name}さんの編集許可を解除しました。`);
     } catch {
       setError('編集の許可を変更できませんでした。もう一度お試しください。');
