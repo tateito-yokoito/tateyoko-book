@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-20",
-  "vercelDeploymentId": "dpl_8mLGj3feJtpNktmd86CpqoH2KdeE",
-  "previousVercelDeploymentId": "dpl_DSXmTu2f8pXSBvwcjxX4yfkTUqv2",
-  "sourceBranch": "codex/family-tree-person-menu-cleanup",
-  "sourceCommit": "531b257a04034fd5216f241b7941577ff2ee90ce",
-  "mainJsAsset": "assets/app-ilOimFK3.js",
-  "mainJsSha256": "93394a7571cf4dc8aa6f11ae3b774fd0774992aac191dc3eae0f29e10fdd6079",
-  "entryJsAsset": "assets/app-ilOimFK3.js",
-  "entryJsSha256": "93394a7571cf4dc8aa6f11ae3b774fd0774992aac191dc3eae0f29e10fdd6079",
-  "familyJsAsset": "assets/FamilyPlaceApp-CgnlrVRn.js",
-  "familyJsSha256": "3f47992cb97f0f263f01eea065242ef050654e362970ad8304d0e0f58f3b94d2",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-CRGmzcLs.js",
-  "bookProductionJsSha256": "c389679fb6291bc33463653c5a121e31cce3b75877f38c8a3f8003487e92e676",
+  "vercelDeploymentId": "dpl_DtLCTGRq7YYearyebrxJr3kktCe4",
+  "previousVercelDeploymentId": "dpl_8mLGj3feJtpNktmd86CpqoH2KdeE",
+  "sourceBranch": "codex/family-record-timeline-targets",
+  "sourceCommit": "8f2654baa20efb3ce7119bb0d237cb63e62ea351",
+  "mainJsAsset": "assets/app-CSlrXGQM.js",
+  "mainJsSha256": "817d2aef64b306e5d5d9f8862855a2c31d826331614bb2d82bc3d03e4216bf78",
+  "entryJsAsset": "assets/app-CSlrXGQM.js",
+  "entryJsSha256": "817d2aef64b306e5d5d9f8862855a2c31d826331614bb2d82bc3d03e4216bf78",
+  "familyJsAsset": "assets/FamilyPlaceApp-CykzCxrW.js",
+  "familyJsSha256": "e47c144d724df651e4ad578e102ddd87a9001cd285373dd0143b738e244a50c8",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-mR0T--i0.js",
+  "bookProductionJsSha256": "ea11f51c75ebe23ad1ab547eea79a47373b156d6207e49e66502b4a076572e0c",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "f3d5d878e2707b86286fc0081fceb0fb0d05283a7b084563083cd83d7c16e8fe",
+  "htmlSha256": "dbbf88f0b21cd69a36d47d785c6c0ab72ee18dd35745de8f74d06ebc2ac5098c",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-Dh_sfaK0.js",
-  "adminJsSha256": "a7212541b67fcb66982fb52e931a042b69e5844fddfd290c49f5543010c6c7f2",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CcLCpeoh.js",
-  "guestCheckoutJsSha256": "f14599694355985b618c57744c1d414677ddbbc79d4b8ce52ea26b87e0940a26",
+  "adminJsAsset": "assets/AdminReview-BCVFOnW9.js",
+  "adminJsSha256": "b08f37dbd5e2a3895724557d44f2243ba5cc55b5f5bfc96e7432168c33377510",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CK-kckPf.js",
+  "guestCheckoutJsSha256": "ed7ab980c61b58171aeb744728bd7286d0c90fa7edd60ec779398bf5c1591d5d",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-vBWmUDWt.js",
-  "familyTreeJsSha256": "f8239ae12f5ad204a5b3fd4bf59125778ea84d3095be7af98cfa2a7e92d0ff9b",
+  "familyTreeJsAsset": "assets/FamilyTree-BLs4lG95.js",
+  "familyTreeJsSha256": "6a8e4c790acbbf7945c5a0fd07716e441d0a1a5a2d8c353888ae582c8f0bff18",
   "familyTreeCssAsset": "assets/FamilyTree-DlWgRWBL.css",
   "familyTreeCssSha256": "3879398917a617199ceab52c21707c0816fb1c7670eaa0590f819e1eae29cf17",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-CB0x87Xe.js",
-  "householdPickerJsSha256": "b42067ea4c6afd113e0a0c3884efa0d386695d168ed9a4c70e20b9a928fe9cd4",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-D39J_xqj.js",
+  "householdPickerJsSha256": "ba7b587a02ee5f687c1ed43153aa858fd0e95d34fa25a33d393c72f90e7429cf",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -576,8 +576,8 @@
       "production database function and migration record matched TEST"
     ]
   },
-  "openingThemeGuideCssAsset": "assets/app-CAknqyWU.css",
-  "openingThemeGuideCssSha256": "88ec5a76101846d459c220185522545d53b6f5009b0f878a42cd636667558eca",
+  "openingThemeGuideCssAsset": "assets/app-DIu0X8Cs.css",
+  "openingThemeGuideCssSha256": "eb9e81f050c406f135baaa10b8bea25098a92da9621e376800b7f23a848a1356",
   "familyTreeConnectionRefinements": {
     "testDeploymentId": "dpl_ESdA913HRW68gd1ff2o447ZLkSqS",
     "candidate": "https://tateyoko-book-pwdeh8akk-tateito-yokoito.vercel.app",
@@ -1284,5 +1284,17 @@
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/168",
     "dbEdgeOrStripeChanges": false,
     "verification": "59 family-tree tests. TEST and production demo checked at 390px and 1440px for photo and classic tree zoom, fold and unfold, all three views, person navigation, and print PDF."
-  }
+  },
+  "familyRecordDateAndTimelineTargetsRelease": {
+    "testDeploymentId": "dpl_7C9bv4wqkLBWqHAWtsqJDvT6NcEd",
+    "candidate": "https://tateyoko-book-79k4y54o8-tateito-yokoito.vercel.app",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/169",
+    "migrationVersions": [
+      "20261220101506"
+    ],
+    "edgeOrStripeChanges": false,
+    "verification": "TEST single date and legacy date retention, default timeline selection, mixed direct/request outcomes, and separate deletion. Production responsive demo editor and rollback-only SQL verified on synthetic fixtures."
+  },
+  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-CtBGWkFq.js",
+  "familyRecordShelfJsSha256": "24e102eeea58a8dbf49e91b14f0c4fa78ba1984b86cc8fe5b31114b2f3e34a31"
 }
