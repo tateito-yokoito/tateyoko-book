@@ -175,6 +175,13 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       mediaCache.clear();
       return result;
     },
+    submitTimelineTargets:contextual ? async (targets,event,assets) => {
+      const outcomes=await rpc('submit_family_record_timeline_targets',{
+        input_person:personId,input_targets:targets,input_event:event,input_assets:assets,
+      });
+      mediaCache.clear();
+      return outcomes;
+    } : null,
     async unlinkSelf(recordId) {
       await rpc('remove_my_family_record_association',{input_person:personId,input_asset:recordId});
       mediaCache.clear();

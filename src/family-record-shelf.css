@@ -95,3 +95,12 @@
 .frs-grid-compact .frs-media { aspect-ratio:1; }
 .frs-grid-compact .frs-caption { display:none; }
 @container (min-width:335px) { .frs-grid-compact { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+
+.frs-editor .frs-timeline-targets {
+  display:grid;
+  gap:.25rem;
+  margin:0 0 .25rem 1.25rem;
+  padding:0 0 0 .75rem;
+  border:0;
+  border-inline-start:1px solid var(--app-border, #d7dfd3);
+}
