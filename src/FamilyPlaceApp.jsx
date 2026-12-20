@@ -2324,17 +2324,17 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
               groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords}
               onTimelineChanged={reloadRecordEvents}/>}
         </React.Suspense> : null}
-      recordsContent={activeTab === 'memories' && (openEvent => renderRecords?.({
+      recordsContent={activeTab === 'memories' && (renderRecords?.({
         person, people, relations, initialRecordId:timelineSourceRecord, timelineEvents:recordPickerEvents, onTimelineChanged:refreshRecordTimeline,
         groups:familyHomeDisplayGroups(homeGroups),
       }) || ((demoRecordStore || accountRecords) && <React.Suspense fallback={<p role="status">記録を読み込んでいます…</p>}>
         {demoRecordStore ? <FamilyRecordShelf person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord}
-          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} onOpenEvent={openEvent}
+          groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} eventEditingEnabled
           onTimelineChanged={reloadRecordEvents} store={demoRecordStore}
           initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
-            timelineEvents={recordPickerEvents} onOpenEvent={contextualRecords ? openEvent : null}
+            timelineEvents={recordPickerEvents} eventEditingEnabled={contextualRecords}
             onTimelineChanged={reloadRecordEvents} contextual={contextualRecords}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
@@ -2357,11 +2357,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={demoRecordStore || timelineRecordStore}
       attachmentSharingGroups={attachmentSharingGroups}
       onUnlinkProfileRecord={(demoRecordStore || contextualRecords) ? unlinkProfileEventRecord : null}
-      timelineAreaSharing={contextualRecords && <>{publicationNotice && <p role="status">{publicationNotice}</p>}
+      timelineAreaSharing={contextualRecords && <FamilyPersonAreaSharing key={person.id} heading="人生の年表"
+        client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
+      timelinePublicationStatus={contextualRecords && <>
+        {publicationNotice && <p role="status">{publicationNotice}</p>}
         {publicationOptions?.can_approve && timelineRecordStore && <TimelinePublicationInbox key={person.id + ':' + publicationCount}
           client={dataClient} person={person} store={timelineRecordStore} onChanged={reloadRecordEvents}/>}
-        <FamilyPersonAreaSharing key={person.id}
-        client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/></>}
+      </>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
       onSaveTimelinePhoto={(canManageFamily || contextualRecords) && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
       canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)

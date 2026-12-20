@@ -167,6 +167,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     },
 
     timelinePublicationOptions:contextual ? () => rpc('family_timeline_publication_options',{input_person:personId}) : null,
+    timelinePublicationStatus:contextual ? assetId => rpc('family_record_timeline_status',{input_person:personId,input_asset:assetId}) : null,
     async submitTimeline(id,event,assets) {
       const result=await rpc('submit_family_timeline_publication',{
         input_person:personId,input_id:id,input_event:event,input_asset_ids:assets,

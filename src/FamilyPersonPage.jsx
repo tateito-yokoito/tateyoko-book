@@ -100,7 +100,7 @@ function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, re
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
   initialTimelineEventId, initialStoryId, timelineRecords = [], mediaCache, timelineRecordsError = false, loadTimelineRecord, openTimelineRecordVideo, renderTimelineRecordEditor,
-  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, attachmentSharingGroups = null, onUnlinkProfileRecord, canManageTimelineAttachments, timelineAreaSharing,
+  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, attachmentSharingGroups = null, onUnlinkProfileRecord, canManageTimelineAttachments, timelineAreaSharing, timelinePublicationStatus,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
   visibleBookProjects = [], projectsStatus = 'ready',
@@ -139,7 +139,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     facts.map(event => ({ ...event, photos:timelinePhotosForEvent(timelinePhotos, event) })),
     timelineRecords, loadTimelineRecord, openTimelineRecordVideo,
   );
-  const photoEvents = timeline.filter(event => (!recordsPreview || !event.confirmed_publication) && (event.galleryPhotos || event.photos).length);
+  const photoEvents = recordsPreview ? [] : timeline.filter(event => (event.galleryPhotos || event.photos).length);
   const visibleTimeline = timeline.filter(event => event.showInTimeline !== false);
   const photoEvent = timeline.find(event => event.id === editingEvent?.id);
   const detailEvent = eventDetail?.tab === activeTab && timeline.find(event => event.id === eventDetail.id);
@@ -161,7 +161,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   useEffect(() => {
     if (initialEvent && activeTab === 'timeline') openEventDetail(initialEvent.id);
   }, [initialEvent?.id, initialTimelineEventId, activeTab]);
-  const galleryEvent = photoEvents.find(event => event.id === timelineViewer?.eventId);
+  const galleryEvent = timeline.find(event => event.id === timelineViewer?.eventId);
   const { age, status } = personLifeCaption(person);
   const birthDate = personDateCaption(person, 'birth', 'long');
   const deathDate = personDateCaption(person, 'death', 'long');
@@ -391,8 +391,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </section>}
     {activeTab === 'memories' && <section className="fp-person-content" role="tabpanel">
       {(typeof recordsContent === 'function' ? recordsContent(openEventDetail) : recordsContent) || <h2>写真と思い出</h2>}
-      {timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
-      {recordsPreview && photoEvents.length > 0 && <h2>年表の添付</h2>}
+      {!recordsPreview && timelinePhotosError && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {photoEvents.length > 0 && <div className="fp-person-memories">{photoEvents.map(event =>
         <article className="fp-person-memory fp-event-memories" key={event.id}>
           <header className="fp-event-memory-heading">
@@ -417,7 +416,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         <Plus aria-hidden="true"/>写真と思い出を残す</button>}
     </section>}
     {activeTab === 'timeline' && <section className="fp-person-content" role="tabpanel">
-      <h2>人生の年表</h2>{timelineAreaSharing}
+      {timelineAreaSharing || <h2>人生の年表</h2>}
+      {timelinePublicationStatus}
       {(timelinePhotosError || timelineRecordsError) && <p className="fp-note" role="status">年表の添付を読み込めませんでした。</p>}
       {visibleTimeline.length ? <div className="fp-person-timeline">{visibleTimeline.map(item => {
         const galleryPhotos = item.galleryPhotos || item.photos;
