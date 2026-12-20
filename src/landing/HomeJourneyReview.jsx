@@ -277,7 +277,12 @@ function subscribeLayout(update) {
 
 export default function HomeJourneyReview() {
   const mobile = React.useSyncExternalStore(subscribeLayout, () => mobileLayout.matches);
-  if (mobile) return <MobileHome Voices={Voices} GiftTerms={GiftTerms} invitation={invitation} />;
+  // Keep the quote mounted across the 600px breakpoint, but not across visits.
+  const [gift, setGift] = useState(true);
+  const [cover, setCover] = useState(bookPrices.standard);
+  const [help, setHelp] = useState(0);
+  if (mobile) return <MobileHome Voices={Voices} GiftTerms={GiftTerms} invitation={invitation}
+    selection={{ gift, setGift, cover, setCover, help, setHelp }} />;
 
   return <div className="hjr" id="top">
     <header className="hjr-wrap hjr-header">

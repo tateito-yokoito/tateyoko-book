@@ -49,11 +49,9 @@ function Gallery({ children, open }) {
   );
 }
 
-export default function MobileHome({ Voices, GiftTerms, invitation }) {
-  const [menu, setMenu] = useState(false),
-    [gift, setGift] = useState(true);
-  const [cover, setCover] = useState(bookPrices.standard),
-    [help, setHelp] = useState(0);
+export default function MobileHome({ Voices, GiftTerms, invitation, selection }) {
+  const { gift, setGift, cover, setCover, help, setHelp } = selection;
+  const [menu, setMenu] = useState(false);
   const [status, setStatus] = useState(""),
     [topic, setTopic] = useState(0);
   const [playing, setPlaying] = useState(false),
@@ -78,6 +76,14 @@ export default function MobileHome({ Voices, GiftTerms, invitation }) {
     let active = true;
     // Hold the opening frame until the remaining layers can play without gaps.
     const images = [...film.current.querySelectorAll("img")];
+    // The animated background is not included in the six foreground images.
+    // Respect the CSS reduced-motion/data rules and tolerate missing artwork.
+    const background = getComputedStyle(film.current.querySelector(".cloth")).backgroundImage;
+    if (background.startsWith('url("')) {
+      const curtain = new Image();
+      curtain.src = background.slice(5, -2);
+      images.push(curtain);
+    }
     const voicePlayer = audio.current;
     const comparisonPlayer = video.current;
     Promise.allSettled(images.map((i) => i.decode())).then(() => {

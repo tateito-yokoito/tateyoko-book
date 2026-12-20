@@ -1482,7 +1482,7 @@ body:has(.mobile35 dialog[open]) {
   width: 25.833333%;
   height: 46.666667%;
   top: 8.888889%;
-  background: url("/site/mobile-v35/curtain-445889a542.webp") 0 0 / 1200% 1200%
+  background: url("/site/mobile-v35/curtain-67586c24e6.webp") 0 0 / 1200% 1200%
     no-repeat;
   animation: m35-billow 6s steps(1, end) both;
   mask-image: linear-gradient(black 91%, transparent 99%);

@@ -3,6 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Only warm the regular mobile landing page, never checkout or app routes.
+      if (location.pathname === '/' && !location.search && !location.hash &&
+          matchMedia('(max-width: 600px)').matches) {
+        const preload = (file, priority) => {
+          const link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'image';
+          link.fetchPriority = priority;
+          link.href = '/site/mobile-v35/' + file;
+          document.head.append(link);
+        };
+        preload('opening-d5827282f9.webp', 'high');
+        if (!matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)').matches) {
+          preload('curtain-67586c24e6.webp', 'low');
+        }
+      }
+    </script>
     <meta name="theme-color" content="#f8f7f2" />
     <style>
       /* Keep the pre-render background in the landing page palette. */
