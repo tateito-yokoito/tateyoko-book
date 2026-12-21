@@ -301,13 +301,13 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
         !confirmedProject && !person.book_in_production && ringCanEdit && onTryFreeTrial &&
         <div className="fp-person-trial-cards">
           <aside className="fp-person-trial-card" aria-label="無料３問のご案内">
-            <p>質問に、つぶやく・書き込むだけ。<br/>甦る情景、<wbr/>時を超えた発見を楽しんでください。</p>
+            <p>質問に、つぶやく・書き込むだけ。<br/>甦る情景、<wbr/>時を超えた発見をお楽しみください。</p>
             <button type="button" onClick={() => onTryFreeTrial(person.id)}>
               無料３問を試す <ChevronRight aria-hidden="true"/>
             </button>
           </aside>
           <aside className="fp-person-trial-card fp-person-trial-card--book" aria-label="BOOKのご案内">
-            <p>ここまでを振り返り、未来を描く一冊。<br/>完成後も<strong>年輪</strong>に、<wbr/>語りを重ね続けていくことができます。</p>
+            <p><strong>ここまで</strong>を振り返り、<strong>ここから</strong>を描く一冊。<br/>完成後も<strong>年輪</strong>に、<wbr/>語りを重ね続けていくことができます。</p>
             <a href="https://www.tateito-yokoito.jp/" target="_blank" rel="noopener noreferrer">
               <span><strong>たて糸♾️よこ糸BOOK</strong>を見る</span> <ChevronRight aria-hidden="true"/>
             </a>
