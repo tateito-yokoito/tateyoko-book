@@ -1430,5 +1430,14 @@
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/179",
     "dbEdgeOrStripeChanges": false,
     "verification": "Authenticated TEST at 390px/1440px. Published production public demo at 390px/1440px with isolated local records: standard two columns, media upload from one-item and multi-item events, same event from compact four columns. Production assets and routes verified. No production record writes."
+  },
+  "privateFamilyLinksRelease": {
+    "sourceCommit": "8a54a40fff4f8b28a6bfdbd0f43c21562cc8bf21",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/180",
+    "testMigration": "20261221131318",
+    "productionMigration": "20261221131622",
+    "change": "DB only. No frontend, Edge, payment or customer release.",
+    "verification": "TEST transactional write and rollback. Production private RPC, links and admin count verified. Full-view switch timed out in browser.",
+    "recovery": "Restore pre-import draft from private family_tree_import event before restoring write_family and family_setup from 20261220120200. Keep client access closed."
   }
 }
