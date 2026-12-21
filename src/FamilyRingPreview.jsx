@@ -1,5 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
+import { Scene1_MyPage } from './App.jsx';
+import GuestTrialResumeChoice from './GuestTrialResumeChoice.jsx';
+import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
+import './guest-trial-finished.css';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
 import FamilyPersonAreaSharing from './FamilyPersonAreaSharing.jsx';
 import FamilyStorySharing from './FamilyStorySharing.jsx';
@@ -32,7 +36,9 @@ const previewPublication = { subjectName:'紡木 誠', title:'紡木 誠', subti
 
 export default function FamilyRingPreview() {
   const [tab,setTab] = useState('ring');
-  const [mode,setMode] = useState('active');
+  const trialPreview = new URLSearchParams(window.location.search).get('trial_preview') === '1';
+  const [mode,setMode] = useState(trialPreview ? 'trial' : 'active');
+  const [trialScreen, setTrialScreen] = useState(null);
   const [stories,setStories] = useState(initialStories);
   const storyMedia = useRef({});
   const sharingClient = useRef({
@@ -50,7 +56,12 @@ export default function FamilyRingPreview() {
   }).current;
   const [notice,setNotice] = useState('');
   const showRecords = mode !== 'empty';
-  const visibleStories = showRecords ? stories.map(story => ({...story,completed:mode==='complete'})) : [];
+  const visibleStories = !showRecords ? [] : trialPreview
+    ? CHILDHOOD_TRIAL_QUESTIONS.map(({ id, content }, index) => ({
+      id, question:content, source:'free', theme:'幼い頃', unlinkedTrial:mode!=='complete', visibility:'private',
+      body:['子どもの頃は、川の近くに住んでいました。','よく遊んだのは近所の友人です。','夏には川で石を拾いました。'][index],
+    }))
+    : stories.map(story => ({...story,completed:mode==='complete'}));
   const onSave = async (story,body) => {
     const updated={...story,body,hasAudio:story.hasAudio || Boolean(
       storyMedia.current[story.id]?.some(item => item.kind === 'audio')),
@@ -93,11 +104,22 @@ export default function FamilyRingPreview() {
       .map(item => ({id:item.id,kind:'photo',url:URL.createObjectURL(item.blob)})),
   ].slice(0,3);
   const explain = () => setNotice('このPreviewは架空データです。実際の登録・制作データは変更しません。');
+  if (trialScreen !== null) {
+    const back = () => setTrialScreen(null);
+    return <div className="book-user-light guest-trial-flow">
+      {trialScreen === 'resume' ? <GuestTrialResumeChoice canResume onResume={() => setTrialScreen(1)}
+        onRestart={() => setTrialScreen(0)} ringUrl={window.location.href}/>
+        : <Scene1_MyPage question={CHILDHOOD_TRIAL_QUESTIONS[trialScreen]}
+          userName="あなた" lightMode progress={{currentIndex:trialScreen,total:3}}
+          onBack={back}/>}
+    </div>;
+  }
   return <div className="fp-ring-preview-shell">
     <div className="fp-ring-preview-controls">
-      <p className="fp-ring-preview-banner"><BookOpen size={17}/>人物ページの操作Preview ・ 架空データ。語りを開き、右上の「…」から編集できます。AI候補は表示例です。</p>
+      <p className="fp-ring-preview-banner"><BookOpen size={17}/>{trialPreview ? '年輪のTESTプレビュー · 架空データ' : '人物ページの操作Preview ・ 架空データ。語りを開き、右上の「…」から編集できます。AI候補は表示例です。'}</p>
       <div role="group" aria-label="表示する状態">
-        {[['active','制作中・記録あり'],['complete','完成済み'],['empty','記録なし']].map(([key,label]) =>
+        {(trialPreview ? [['trial','BOOK制作前'],['active','制作中'],['complete','完成済み']]
+          : [['active','制作中・記録あり'],['complete','完成済み'],['empty','記録なし']]).map(([key,label]) =>
           <button type="button" key={key} aria-pressed={mode===key} onClick={() => {setMode(key);setTab('ring');setNotice('');}}>{label}</button>)}
       </div>
       {notice && <p role="status">{notice}</p>}
@@ -123,7 +145,9 @@ export default function FamilyRingPreview() {
         return onSave(story,options.body);
       }}
       books={mode==='complete'?[completedBook]:[]} booksStatus="ready"
-      publishedPublication={mode==='complete'?previewPublication:null} publicDemo
+      publishedPublication={mode==='complete'?previewPublication:null} publicDemo={!trialPreview}
+      accountBookStarted={trialPreview ? mode !== 'trial' : null}
+      onTryFreeTrial={trialPreview ? () => setTrialScreen('resume') : null}
       visibleBookProjects={mode==='active'?[{id:'preview-project',access_status:'paid'}]:[]}
       projectsStatus="ready" onResumeBook={mode==='active'?explain:null}
       onOpenBook={mode==='empty'?explain:null}

@@ -19,6 +19,8 @@ import {
   guestTrialResumeUrl, guestTrialCanonicalUrl, takeGuestTrialResumeToken, guestTrialRingLoginUrl,
 } from './lib/guestTrialApi.js';
 import { clearGuestTrialPending, guestTrialPurchaseUrl } from './lib/guestTrialClaim.js';
+import GuestTrialResumeChoice from './GuestTrialResumeChoice.jsx';
+import { familyPlaceStories } from './lib/familyPlaceData.js';
 import { guestTrialBookStarted, saveGuestTrialToRing, selfTrialPeople } from './lib/guestTrialRing.js';
 
 // The public entry remains on the established flow until the full purchase,
@@ -32,6 +34,21 @@ const developmentPreview = import.meta.env.DEV
 const purchasePreviewEnabled = false;
 const giftToken = new URLSearchParams(window.location.search).get('gift_trial_token') || null;
 const trialPersonId = new URLSearchParams(window.location.search).get('person') || null;
+const fromRing = Boolean(trialPersonId && !giftToken
+  && new URLSearchParams(window.location.search).get('from_ring') === '1');
+const ringUrl = `/app?${new URLSearchParams({ person: trialPersonId || '', tab: 'ring' })}`;
+
+async function requestAccountTrial(action) {
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error || !data?.session?.access_token) throw new Error('家族アプリにログインしてからお試しください。');
+  return guestTrialRequest(TRIAL_API, action, { personId: trialPersonId, accessToken: data.session.access_token });
+}
+
+function retainRingSession(key, issued) {
+  try { return storeGuestTrialSession(localStorage, key, issued); }
+  catch { return { token: issued.sessionToken, expiresAt: issued.expiresAt }; }
+}
+
 const contextualSharing = import.meta.env.VITE_FAMILY_SHARING_ENABLED === 'true'
   || (import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
     && new URLSearchParams(window.location.search).get('family_record_sharing') === '1');
@@ -117,6 +134,8 @@ export default function GuestTrialFlow() {
 }
 
 function GuestTrialExperience() {
+  const ringBootstrap = useRef(null);
+  const [ringReview, setRingReview] = useState(false);
   const [key, setKey] = useState(null);
   const [session, setSession] = useState(null);
   const [answers, setAnswers] = useState([]);
@@ -220,8 +239,8 @@ function GuestTrialExperience() {
     setScreen('paid');
   }
 
-  const refresh = useCallback(async currentSession => {
-    const state = await guestTrialRequest(TRIAL_API, 'status', { sessionToken: currentSession.token });
+  const refresh = useCallback(async (currentSession, { state: loaded, offerResume = false } = {}) => {
+    const state = loaded || await guestTrialRequest(TRIAL_API, 'status', { sessionToken: currentSession.token });
     setQuestionVersion(state.questionVersion);
     const questions = questionsFor(state.questionVersion);
     const rows = state.answers || [];
@@ -234,6 +253,11 @@ function GuestTrialExperience() {
     if (state.status === 'paid_unclaimed') {
       await showPaidHandoff();
       return 'paid';
+    }
+    if (offerResume && (state.status === 'completed' || rows.length)) {
+      setRingReview(state.status === 'completed');
+      setScreen('ring_resume');
+      return 'ring_resume';
     }
     if (state.status === 'completed') {
       setScreen('finished');
@@ -264,6 +288,41 @@ function GuestTrialExperience() {
       const nextKey = await guestTrialStorageKey(giftToken, trialPersonId);
       if (!live) return;
       setKey(nextKey);
+      if (fromRing) {
+        try {
+          ringBootstrap.current ||= (async () => {
+            const issued = await requestAccountTrial('account-resume');
+            let saved = issued.sessionToken ? retainRingSession(nextKey, issued) : readGuestTrialSession(localStorage, nextKey);
+            let state;
+            if (saved) {
+              try { state = await guestTrialRequest(TRIAL_API, 'status', { sessionToken: saved.token }); }
+              catch (cause) { if (cause.status !== 401) throw cause; saved = null; }
+            }
+            if (!saved || (state.status === 'active' && !state.answers?.length)) {
+              const stories = await familyPlaceStories(supabaseClient, trialPersonId, { trialLabels: true });
+              if (stories.some(story => story.unlinked_trial && (story.body || story.transcript_raw || story.media_count)))
+                return { savedStories: true };
+            }
+            if (saved) return { saved, state };
+            const fresh = await requestAccountTrial('start');
+            return { saved: retainRingSession(nextKey, fresh) };
+          })();
+          const result = await ringBootstrap.current;
+          if (!live) return;
+          if (result.savedStories) {
+            setRingReview(true);
+            setScreen('ring_resume');
+            return;
+          }
+          setSession(result.saved);
+          await refresh(result.saved, { state: result.state, offerResume: true });
+        } catch (cause) {
+          if (!live) return;
+          setError(cause.message || '無料３問を確認できませんでした。');
+          setScreen('ring_load_error');
+        }
+        return;
+      }
       let saved = null;
       try {
         const resumeToken = takeGuestTrialResumeToken();
@@ -303,6 +362,27 @@ function GuestTrialExperience() {
     })();
     return () => { live = false; };
   }, [refresh]);
+
+  async function continueRingTrial(restart = false) {
+    if (busy) return;
+    if (!restart && !session) {
+      window.location.assign(ringUrl);
+      return;
+    }
+    setBusy(true); setError('');
+    try {
+      const current = restart ? retainRingSession(key, await requestAccountTrial('start')) : session;
+      if (restart) {
+        setSession(current);
+        setTranscript('');
+        setLocked(false);
+        setPendingBlob(null);
+        setPendingAudioUrl('');
+      }
+      await refresh(current);
+    } catch (cause) { setError(cause.message || '無料３問を開けませんでした。'); }
+    finally { setBusy(false); }
+  }
 
   async function begin() {
     setBusy(true); setError('');
@@ -524,6 +604,7 @@ function GuestTrialExperience() {
   }
 
   function saveAndExit() {
+    if (fromRing) { window.location.assign(ringUrl); return; }
     setResumeUrl(guestTrialResumeUrl(window.location, session));
     setScreen('end_saved');
   }
@@ -544,7 +625,7 @@ function GuestTrialExperience() {
       if (result.status !== 'discarded') throw new Error('削除を確認できませんでした');
       localStorage.removeItem(key);
       clearGuestTrialPending(localStorage);
-      window.location.replace('/');
+      window.location.replace(fromRing ? ringUrl : '/');
     } catch (cause) { setError(cause.message || '削除できませんでした。もう一度お試しください。'); }
     finally { setBusy(false); }
   }
@@ -625,6 +706,14 @@ function GuestTrialExperience() {
   return <div className="app-container app-container--book-light guest-trial-flow min-h-[100dvh]" style={{ maxWidth: 'none', padding: 0 }}>
     <div className="min-h-[100dvh] w-full">
       {screen === 'loading' && <p className="px-7 py-20">体験を確認しています…</p>}
+      {screen === 'ring_resume' && <GuestTrialResumeChoice completed={ringReview} canResume
+        busy={busy} error={error} ringUrl={ringUrl} onResume={() => continueRingTrial()}
+        onRestart={() => continueRingTrial(true)}/>}
+      {screen === 'ring_load_error' && <main className="guest-trial-exit">
+        <h1>無料３問を開けませんでした</h1><p role="alert">{error}</p>
+        <button type="button" className="guest-trial-exit-primary" onClick={() => window.location.reload()}>もう一度試す</button>
+        <a className="guest-trial-exit-back" href={ringUrl}>年輪へ戻る</a>
+      </main>}
       {screen === 'intro' && <main className="mx-auto flex min-h-[100dvh] w-full max-w-[690px] flex-col justify-center px-[30px] text-center" style={{ paddingTop: 'calc(64px + env(safe-area-inset-top))', paddingBottom: 'calc(64px + env(safe-area-inset-bottom))' }}>
         <p className="text-[clamp(16px,4.2vw,22px)] tracking-[0.09em] text-[#28473e]" style={{ fontFamily: 'var(--font-display)' }}>たて糸♾️よこ糸</p>
         <h1 className="mt-[58px] text-[clamp(29px,7.1vw,43px)] font-medium leading-[1.75] tracking-[0.035em] sm:mt-[70px]" style={{ fontFamily: 'var(--font-display)' }}>質問を通じて<br />人生を振り返り、<br />言葉にする。</h1>
@@ -644,7 +733,7 @@ function GuestTrialExperience() {
         question={questions[index]} userName="あなた"
         lightMode
         progress={{ currentIndex: index, total: 3 }}
-        onBack={() => setScreen(index === 0 ? 'theme_intro' : 'intro')}
+        onBack={() => fromRing ? window.location.assign(ringUrl) : setScreen(index === 0 ? 'theme_intro' : 'intro')}
         onNext={() => setScreen('record')}
         onWrite={() => { setTranscript(''); setScreen('write'); }}
         onPhoto={() => setPhotoOpen(true)}

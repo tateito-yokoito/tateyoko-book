@@ -359,15 +359,19 @@ export function familyPlaceTimeline(person, facts, photos = [], { people = [], r
     || (a.day ?? 0) - (b.day ?? 0));
 }
 
-export async function familyPlaceStories(client, personId) {
+export async function familyPlaceStories(client, personId, { trialLabels = false } = {}) {
   const { data, error } = await client.from('family_free_stories')
     .select('id,family_id,person_id,question_slot,question_key,question_text,body,transcript_raw,transcript_readable,transcript_essay,visibility,revision,created_at,updated_at')
     .eq('person_id', personId).order('question_slot');
   if (error) throw error;
   if (!data?.length) return [];
-  const { data: media, error: mediaError } = await client.from('family_free_story_media')
-    .select('story_id,asset_type').in('story_id', data.map(item => item.id));
+  const storyIds = data.map(item => item.id);
+  const [{ data: media, error: mediaError }, { data: trial }] = await Promise.all([
+    client.from('family_free_story_media').select('story_id,asset_type').in('story_id', storyIds),
+    trialLabels ? client.rpc('family_ring_trial_unlinked', {input_story_ids: storyIds}) : { data: [] },
+  ]);
   if (mediaError) throw mediaError;
+  const unlinkedTrial = new Set((trial || []).map(item => item.story_id));
   const counts = new Map();
   const audioIds = new Set();
   const photoCounts = new Map();
@@ -377,7 +381,7 @@ export async function familyPlaceStories(client, personId) {
     if (item.asset_type === 'photo')
       photoCounts.set(item.story_id, (photoCounts.get(item.story_id) || 0) + 1);
   }
-  return data.map(item => ({ ...item, media_count: counts.get(item.id) || 0,
+  return data.map(item => ({ ...item, unlinked_trial: unlinkedTrial.has(item.id), media_count: counts.get(item.id) || 0,
     has_audio: audioIds.has(item.id), photo_count: photoCounts.get(item.id) || 0 }));
 }
 

@@ -46,15 +46,18 @@
 .fp-person-tabs button[aria-selected=true]{color:#315d42;border-bottom-color:#668e69}
 .fp-person-content{padding-top:17px}
 .fp-person-trial-saved{margin:0 0 15px;padding:12px 14px;border-radius:10px;background:#edf3e9;color:#28473e;font-size:14px;font-weight:700;line-height:1.6}
-.fp-person-trial-card{
-  margin:0 0 17px;padding:15px 15px 14px;border:1px solid #cdd8c7;border-radius:14px;background:#eff4eb;
+.fp-person-trial-cards{display:grid;grid-auto-rows:1fr;gap:10px;margin:0 0 17px}
+.fp-person-trial-card{display:flex;flex-direction:column;justify-content:space-between;
+  padding:15px 15px 14px;border:1px solid #cdd8c7;border-radius:14px;background:#eff4eb;
 }
 .fp-person-trial-card p{margin:0 0 13px;color:#3e5744;font-size:15px;line-height:1.55}
-.fp-person-trial-card button{
+.fp-person-trial-card :is(button,a){
   display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:44px;padding:5px 12px;
-  border:1px solid #345741;border-radius:999px;background:#345741;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;
+  border:1px solid #345741;border-radius:999px;background:#345741;color:#fff;font:inherit;font-size:15px;font-weight:700;text-decoration:none;cursor:pointer;
 }
-.fp-person-trial-card button svg{width:16px;height:16px;flex:none}
+.fp-person-trial-card--book{background:#fbfaf4}
+.fp-person-trial-card--book a{background:transparent;color:#345741;font-weight:400}
+.fp-person-trial-card :is(button,a) svg{width:16px;height:16px;flex:none}
 .fp-person-content>h2{margin:2px 0 14px;font-size:17px;color:#2c4938}
 .fp-person-book,.fp-person-memory,.fp-person-event,.fp-person-story-empty,.fp-person-story,.fp-person-book-empty{border-color:#e3e6dc;background:#fffefa;box-shadow:none}
 .fp-person-book,.fp-person-memory,.fp-person-event{border-radius:12px}

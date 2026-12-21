@@ -246,7 +246,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
             <strong>{theme}<small>（{rows.length}）</small></strong><ChevronDown aria-hidden="true"/>
           </button>
           {opened && <div className="fp-ring-theme-rows">{rows.map(story => <button className="fp-ring-story-row" key={`${story.source}-${story.id}`} type="button" onClick={() => openStory(story)}>
-            <span><strong>{story.visibility === 'private' && <LockKeyhole size={14} aria-label="自分だけ"/>}{story.question}</strong><small className={story.hasAudio ? 'has-audio' : undefined}>{story.hasAudio && <Volume2 size={14} aria-label="音声あり"/>}{story.body || '写真・音声で残した語り'}</small>
+            <span><strong>{story.visibility === 'private' && <LockKeyhole size={14} aria-label="自分だけ"/>}{story.question}</strong>{story.unlinkedTrial && <span className="fp-ring-trial-badge">無料３問</span>}<small className={story.hasAudio ? 'has-audio' : undefined}>{story.hasAudio && <Volume2 size={14} aria-label="音声あり"/>}{story.body || '写真・音声で残した語り'}</small>
               {listPhotos[story.id]?.length > 0 && <span className="fp-ring-story-photos">
                 {listPhotos[story.id].map((photo,index) => <img key={photo.id} src={photo.url} alt={`語りに添えた写真 ${index+1}`} loading="lazy"/>)}
                 {story.photoCount > listPhotos[story.id].length && <span className="fp-ring-story-more">ほか{story.photoCount-listPhotos[story.id].length}枚</span>}
