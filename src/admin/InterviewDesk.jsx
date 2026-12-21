@@ -3,6 +3,8 @@ import './interview-actions.css';
 import InterviewFamily from './InterviewFamily.jsx';
 import React,{useState,useEffect,useMemo} from 'react';
 import {createPortal} from 'react-dom';
+import ApprovedHome from '../home/ApprovedHome.jsx';
+import BookContents from '../home/BookContents.jsx';
 import {Scene_BookBuilder} from '../App.jsx';
 import {readInterviewBundle} from './interviewBundle.js';
 import Placement from '../BookPhotoPlacementFlow.jsx';
@@ -21,6 +23,7 @@ async function jpeg(file){
  return {blob,width:c.width,height:c.height};
 }
 export default function InterviewDesk({client,accountId,projectId,onRelease}){
+ const [page,setPage]=useState('desk');
  const [family,setFamily]=useState(null);
  const [list,setList]=useState([]),[work,setWork]=useState(),[busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[urls,setUrls]=useState({});
  const [selected,setSelected]=useState(0),[placing,setPlacing]=useState(false),[dirty,setDirty]=useState(false);
@@ -56,6 +59,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
  const change=data=>patch({stories:stories.map((s,i)=>i===selected?{...s,...data}:s)});
  const open=async row=>{
    if(row.stage==='new'&&!confirm(row.name+' のBOOKを非公開で制作します。本人側の編集を停止しますか？'))return;
+   setPage(row.stage==='new'?'desk':'home');
    setWork(await call(row.stage==='new'?'start':'open',{},row));setSelected(0);setUrls({});setDirty(false);
  };
  const importBook=async file=>{
@@ -73,6 +77,15 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
     qs:stories.map((s,i)=>({id:s.id,user_question_id:s.id,sequence_order:i+1,content:s.question,chapter:s.themeLabel,theme_code:s.themeCode,theme_label:s.themeLabel,theme_order:s.themeOrder})),
     assets:Object.fromEntries(stories.map(s=>[s.id,s.photos.map(f=>({id:f.path,url:urls[f.path],asset_type:'photo',meta_json:{book_layout:f.layout,width:f.width,height:f.height}}))]))
  },[stories,urls]);
+ const studioRows=useMemo(()=>builder?.rows.map((row,i)=>({
+   ...row,questionId:row.id,text:stories[i].body,photos:stories[i].photos,
+   kinds:new Set([...(stories[i].audio.length?['audio']:[]),...(stories[i].photos.length?['photo']:[])]),
+   included:!doc.ids||doc.ids.includes(row.id)
+ })),[builder,doc]);
+ const showBuilder=()=>run(async()=>{
+   await loadUrls([doc.coverPath,...stories.flatMap(s=>s.photos.map(f=>f.path))]);
+   setPreview(true);
+ });
  const close=()=>{if(dirty&&!confirm('未保存の修正を破棄しますか？'))return;setWork(null);setError('');setUrls({});run(refresh)};
  const finish=async v=>{
    let coverPath=v.cover?.path||null;
@@ -94,7 +107,20 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
  onOpenBook={()=>{setFamily(null);run(()=>open(family))}} onClose={()=>{setFamily(null);run(refresh)}}/>,document.body)}
  {!work&&error&&<p role="alert">{error}</p>}
  {work&&createPortal(<div className="fixed inset-0 overflow-auto bg-[#f5f5ef] text-[#213f33] book-user-light" style={{zIndex:9100}}>
- {!preview?<main style={{maxWidth:1120,margin:'auto',padding:20,lineHeight:1.8}}>
+ {!preview&&story&&page!=='desk'?<>
+ <header className="studio-family-bar">
+ <strong>運営代行　{work.name}　引き渡し前・非公開</strong>
+ <StudioStoryReview client={client} pid={work.id} recipient={accountId}/>
+ <button className={btn} disabled={!!busy} onClick={()=>setPage('desk')}>原稿を編集</button>
+ <button className={btn} disabled={!!busy} onClick={()=>{setFamily(list.find(r=>r.id===work.id));setWork(null);setUrls({})}}>家族アプリへ</button>
+ <button className={btn} disabled={!!busy} onClick={close}>代行を終了</button>
+ </header>
+ {page==='home'?<ApprovedHome questionSet={builder.qs} productionConfirmation
+   onReviewContents={()=>setPage('stories')} onAddFromQuestions={()=>setPage('questions')}
+   onOpenBookBuilder={showBuilder} supportedActions={{book:true,stories:true}}/>:
+ <BookContents studioRows={studioRows} initialTab={page} questions={builder.qs} client={client}
+   onBack={()=>setPage('home')} onStory={a=>{setSelected(stories.findIndex(s=>s.id===a.id));setPage('desk')}}/>}
+ </>:!preview?<main style={{maxWidth:1120,margin:'auto',padding:20,lineHeight:1.8}}>
  <button disabled={!!busy} onClick={close}>‹ 戻る</button>
  <h1 className="text-xl font-bold my-4">{work.name}　{labels[work.stage]}　<span className="text-sm">本人・家族には非公開</span></h1>
  <StudioStoryReview client={client} pid={work.id} recipient={accountId}/>
@@ -107,8 +133,9 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
    <span role="status">{dirty?'未保存の変更あり':'✓ 保存済み'}</span>
  </div>
  <div className="studio-actions">
+   <button className={btn} disabled={!!busy||dirty} onClick={()=>setPage('home')}>BOOKホームへ</button>
    {dirty && <button className="studio-action" disabled={!!busy||!editing} onClick={()=>run(()=>save(doc))}>変更を保存</button>}
-   <button className="studio-action" disabled={!!busy||dirty} onClick={()=>run(async()=>{await loadUrls([doc.coverPath,...stories.flatMap(s=>s.photos.map(f=>f.path))]);setPreview(true)})}>BOOKを仕上げる</button>
+   <button className="studio-action" disabled={!!busy||dirty} onClick={showBuilder}>BOOKを仕上げる</button>
    <button className="studio-action studio-action--outline" disabled={!!busy||dirty} onClick={()=>run(async()=>{if(confirm(editing?'準備完了にしますか？ 本人にはまだ公開されません。':'編集に戻しますか？'))setWork(await call(editing?'ready':'edit'))})}>{editing?'引き渡し準備を完了する':'編集に戻す'}</button>
  </div>
  <div className="grid md:grid-cols-[minmax(240px,1fr)_2fr] gap-4">
