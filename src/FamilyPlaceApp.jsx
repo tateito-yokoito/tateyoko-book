@@ -64,7 +64,7 @@ import PersonNameFields from './PersonNameFields.jsx';
 import { isPersonDeceased } from './lib/personAge.js';
 import {
   addTimelineRecordMedia, editFamilyTimelinePhotoCaption, familyTimelinePhotos, familyTimelinePhotoUsage,
-  removeFamilyTimelinePhoto, saveFamilyTimelinePhoto, timelinePhotosForEvent,
+  familyBirthTimelineMedia, removeFamilyTimelinePhoto, saveFamilyTimelinePhoto, timelinePhotosForEvent,
   TIMELINE_ATTACHMENT_LIMIT_ERROR, timelineAttachmentLimitMessage,
 } from './lib/familyTimelinePhotos.js';
 import { loadPreviewRecords } from './lib/familyRecordsPreviewStore.js';
@@ -316,6 +316,24 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [homeRecordDraft, setHomeRecordDraft] = useState(null);
   const [recordTimeline, setRecordTimeline] = useState(null);
   const [recordTimelineVersion, setRecordTimelineVersion] = useState(0);
+  const birthSources = JSON.stringify(timelineEvents.flatMap(event => event.sourcePersonId ? [event.sourcePersonId] : []));
+  const birthMediaScope = screen === 'person' && activeTab === 'timeline' && user?.id && familyId && !publicDemo
+    ? JSON.stringify([user.id,familyId,selectedId,birthSources,recordTimelineVersion]) : null;
+  const [childBirthMedia, setChildBirthMedia] = useState(null);
+  useEffect(() => {
+    if (!birthMediaScope) { setChildBirthMedia(null); return; }
+    const sourceIds = JSON.parse(birthSources);
+    if (!sourceIds.length) return;
+    let active = true;
+    Promise.allSettled(sourceIds.map(async id => {
+      const store = accountRecords ? createFamilyRecordShelfStore(dataClient,user.id,familyId,id,true) : null;
+      return [id,await familyBirthTimelineMedia(dataClient,id,store)];
+    })).then(results => {
+      if (active) setChildBirthMedia({scope:birthMediaScope,media:new Map(results.flatMap(result =>
+        result.status === 'fulfilled' ? [result.value] : []))});
+    });
+    return () => { active = false; };
+  }, [birthMediaScope,birthSources,accountRecords,dataClient,user?.id,familyId]);
   const refreshRecordTimeline = () => {
     mediaCache?.clear();
     setRecordTimelineVersion(version => version + 1);
@@ -2383,6 +2401,15 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onOpenBirthRecord={id => {
         if (canDiscardFactAttachments()) openHomeActivityEntry({ kind:'event', person_id:id, target:'birth-year' });
       }}
+      childBirthMedia={birthMediaScope && childBirthMedia?.scope === birthMediaScope ? childBirthMedia.media : undefined}
+      onRegisterFuneral={contextualRecords && timelineRecordStore?.submitTimelineTargets ? () => {
+        if (!canDiscardFactAttachments()) return;
+        setTimelineSourceRecord(null);
+        setHomeActivityIntent(null);
+        setHomeRecordDraft({personId:person.id,funeral:true});
+        setActiveTab('memories');
+        return true;
+      } : null}
       onAddFact={canManageFamily || contextualRecords ? () => openFact() : null}
       canEditFact={id=>facts.some(fact=>fact.id===id && (fact.confirmed_publication ? publicationOptions?.can_edit
         : fact.collaborative ? fact.created_by===user.id : canManageFamily))}
