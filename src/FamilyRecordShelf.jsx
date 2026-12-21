@@ -238,10 +238,32 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   }, [pageScope]);
 
   useEffect(() => {
-    if (!stored || !initialUpload || consumedUpload.current === initialUpload) return;
+    if (!stored || !initialUpload || consumedUpload.current === initialUpload || (initialUpload.funeral && !pageScope)) return;
     consumedUpload.current = initialUpload;
-    beginUpload(initialUpload.files, [person.id]);
-  }, [stored, initialUpload, beginUpload, person.id]);
+    if (initialUpload.funeral) {
+      setDraft({mode:'add',funeral:true,records:[],personIds:[person.id],timelineTargets:[person.id],
+        sharing:{scope:pageScope.scope,groupIds:pageScope.groupIds,individual:false},
+        eventChoice:{mode:'new',id:crypto.randomUUID(),label:`${person.display_name}の告別式`.slice(0,120),show_in_timeline:true}});
+    } else beginUpload(initialUpload.files, [person.id]);
+  }, [stored, initialUpload, beginUpload, pageScope, person.id, person.display_name]);
+
+  const addFuneralFiles = event => {
+    const files = Array.from(event.currentTarget.files || []);
+    event.currentTarget.value = '';
+    if (!files.length) return;
+    try {
+      validateFamilyMediaFiles(files);
+      const createdAt = new Date().toISOString();
+      const additions = files.map((file,position)=>({id:crypto.randomUUID(),file,kind:timelineAssetType(file),createdAt,position}));
+      setDraft(current=>({...current,records:[...current.records,...additions]}));
+      setError('');
+    } catch (cause) { setError(cause.message); }
+  };
+
+  const toggleFuneralRecord = record => setDraft(current=>({...current,
+    records:current.records.some(item=>item.id===record.id)
+      ? current.records.filter(item=>item.id!==record.id) : [...current.records,record],
+  }));
 
   const pick = event => {
     const files = Array.from(event.currentTarget.files || []);
@@ -365,7 +387,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
 
   const save = async event => {
     event.preventDefault();
-    if (!draft.personIds.length || saving || needsEventScope || (readOnly && !publicationEvent)
+    if ((draft.funeral && (!draft.records.length || !pageScope)) || !draft.personIds.length || saving || needsEventScope || (readOnly && !publicationEvent)
       || (usesTimelineTargets && (!selectedTimelines.length || (publicationActive && timelineStatus !== 'available')))
       || (publicationEvent && !usesTimelineTargets && (!publicationActive || timelineStatus !== 'available'))) return;
     if (publicationEvent && draft.mode === 'add' && draft.records.length > TIMELINE_ATTACHMENT_LIMIT) {
@@ -402,15 +424,28 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     setSaving(true);
     try {
       const updates = draft.mode === 'add'
-        ? draft.records.map(record => ({ ...record, ...bulkDetails, personIds:draft.personIds }))
+        ? draft.records.filter(record=>!draft.funeral || !record.existing).map(record => ({ ...record, ...bulkDetails, personIds:draft.personIds }))
         : [{ ...draft.record, personIds:draft.personIds, title:(draft.record.title || '').trim(), memo:(draft.record.memo || '').trim() }];
-      const saved = readOnly ? [draft.record] : pendingSubmission.current?.records ?? await store.save(updates.map(item => ({
-        ...item, saveSharing, showOnTimeline:undefined,
-        ...(canSetTimeline && {
-          displayOnTimeline,
-          timelinePersonId:displayOnTimeline ? person.id : null,
-        }),
-      })), eventBundle);
+      let saved = readOnly ? [draft.record] : pendingSubmission.current?.records;
+      if (!saved) {
+        saved = updates.length ? await store.save(updates.map(item => ({
+          ...item, saveSharing, showOnTimeline:undefined,
+          ...(canSetTimeline && {
+            displayOnTimeline,
+            timelinePersonId:displayOnTimeline ? person.id : null,
+          }),
+        })), eventBundle) : [];
+        if (draft.funeral) {
+          for (const existing of draft.records.filter(item=>item.existing)) {
+            const editable = await store.forEdit(existing);
+            const personIds = [...new Set([...editable.personIds,...draft.personIds])];
+            if (eventBundle || personIds.length !== editable.personIds.length) {
+              const [updated] = await store.save([{...editable,personIds}],eventBundle);
+              saved.push(updated);
+            } else saved.push(editable);
+          }
+        }
+      }
       let publicationStatus=null;
       let outcomes=null;
       if (usesTimelineTargets) {
@@ -495,11 +530,32 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       }}>
         <ChevronLeft size={18} aria-hidden="true"/>{backToRecordsLabel}
       </button>}
-      <h2 ref={editorHeading} tabIndex={-1}>{draft.mode === 'add' ? `${draft.records.length}件を追加`
+      <h2 ref={editorHeading} tabIndex={-1}>{draft.funeral ? '告別式などの出来事を登録' : draft.mode === 'add' ? `${draft.records.length}件を追加`
         : draft.mode === 'individual' ? `${draft.index + 1} / ${draft.records.length}件目`
           : readOnly ? draft.record.title || '記録' : '記録を編集'}</h2>
+      {draft.funeral && <div className="frs-metadata">
+        <label className="frs-secondary frs-file"><ImagePlus size={19} aria-hidden="true"/>写真・動画を選ぶ
+          <input type="file" accept={timelinePhotoAccept} multiple aria-label="写真・動画を選ぶ"
+            disabled={saving || Boolean(pendingSubmission.current)} onChange={addFuneralFiles}/>
+        </label>
+        {records.some(item=>item.canEdit) && <details className="frs-sharing-details">
+          <summary>記録から選ぶ</summary>
+          {records.filter(item=>item.canEdit).map(item=><label className="frs-timeline-option" key={item.id}>
+            <input type="checkbox" checked={draft.records.some(record=>record.id===item.id)}
+              disabled={saving || Boolean(pendingSubmission.current)} onChange={()=>toggleFuneralRecord(item)}/>
+            {item.title || item.memo || (item.kind==='video' ? 'タイトルのない動画' : 'タイトルのない写真')}
+            {dateLabel(item) && ` · ${dateLabel(item)}`}
+          </label>)}
+        </details>}
+        {draft.records.length > 0 && <p className="frs-help">{draft.records.length}件を選択中</p>}
+      </div>}
       {draft.mode === 'add' ? <ul className="frs-draft-media" aria-label="選んだ写真・動画">
-        {draft.records.slice(0,6).map(record => <li key={record.id} className="frs-media"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} record={record}/></li>)}
+        {draft.records.slice(0,6).map(record => <li key={record.id} className="frs-media"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} record={record}
+          loadMedia={store.loadMedia} openVideo={store.openVideo}/>
+          {draft.funeral && !record.existing && <button className="frs-secondary" type="button"
+            aria-label={`選んだ${record.kind==='video' ? '動画' : '写真'}を外す`}
+            disabled={saving || Boolean(pendingSubmission.current)} onClick={()=>toggleFuneralRecord(record)}>外す</button>}
+        </li>)}
         {draft.records.length > 6 && <li className="frs-more-media">ほか{draft.records.length - 6}件</li>}
       </ul> : <div className="frs-media frs-full"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} key={draft.record.id} record={draft.record} loadMedia={store.loadMedia} openVideo={store.openVideo} full onViewed={draft.mode === 'edit' ? store.measureOpen : undefined}/></div>}
       {!readOnly && draft.record?.kind === 'photo' && (draft.record.file || store.loadOriginal) && <button className="frs-secondary" type="button"
@@ -535,7 +591,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         <legend>出来事への追加</legend>
         {timelineStatus === 'published' ? <p className="frs-help">年表に掲載済み</p>
           : timelineStatus === 'pending' ? <p className="frs-help">年表への掲載を申請中</p>
-          : <label>出来事<select value={eventChoice?.mode || ''} onChange={event => {
+          : !draft.funeral && <label>出来事<select value={eventChoice?.mode || ''} onChange={event => {
           const mode = event.target.value;
           setEventSearch('');
           setDraft(current => ({...current,timelineTargets:[],eventChoice:mode === 'new'
@@ -639,9 +695,10 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       <div className={`frs-save-actions${quickSave ? ' frs-save-actions-quick' : ''}`}>
         {(!readOnly || draft.publication) && <div className="frs-save-primary">
           <button className="frs-primary" type="submit" aria-describedby={quickSave ? 'frs-quick-save-note' : undefined} disabled={saving || openingCorrection || !draft.personIds.length || needsEventScope
+            || (draft.funeral && (!draft.records.length || !pageScope))
             || (usesTimelineTargets && selectedTimelines.length===0)
             || (eventChoice?.mode === 'existing' && !eventsById.has(eventChoice.id)) || (draft.sharing?.scope==='group' && !draft.sharing.groupIds.length)}>
-            {saving ? '保存しています…' : draft.mode === 'add' ? `${draft.records.length}件を${eventChoice ? '出来事に追加して' : 'そのまま'}保存`
+            {saving ? '保存しています…' : draft.funeral ? '出来事を保存する' : draft.mode === 'add' ? `${draft.records.length}件を${eventChoice ? '出来事に追加して' : 'そのまま'}保存`
               : draft.mode === 'individual' ? draft.index + 1 < draft.records.length ? '保存して次へ' : '保存して完了'
               : readOnly ? publicationOptions.can_publish ? '年表に掲載する' : '掲載リクエストを送る' : '変更を保存する'}
           </button>
@@ -651,7 +708,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           onClick={()=>unlinkRecord(record)}>自分との関連づけを解除</button>}
         {draft.mode==='edit' && store.remove && <button type="button" className="frs-secondary"
           disabled={saving} onClick={removeRecord}>記録を削除する</button>}
-        {draft.mode === 'add' && <button className="frs-secondary" type="button" disabled={!draft.personIds.length || saving}
+        {draft.mode === 'add' && !draft.funeral && <button className="frs-secondary" type="button" disabled={!draft.personIds.length || saving}
           onClick={beginIndividual}>1件ずつ整える</button>}
       </div>
       <PhotoCorrectionFlow open={Boolean(correctionFile)} initialFile={correctionFile} lightMode awaitCompletion

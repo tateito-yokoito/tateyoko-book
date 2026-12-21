@@ -44,8 +44,23 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     return rpc('list_family_event_records',{input_person:personId});
   }
 
+  async function loadProfileEventRecords() {
+    return contextual ? rpc('list_family_profile_event_records',{input_person:personId}) : [];
+  }
+
+  const timelineRecord = (row, factId = row.fact_id) => ({
+    id:row.id, factId, kind:row.asset_type, title:row.title, memo:row.caption,
+  });
+
   return {
     contextual, personId, mediaCache,
+    async loadBirthRecords(factIds) {
+      const [profile, events] = await Promise.all([
+        loadProfileEventRecords(), factIds.length ? loadEventRecords() : [],
+      ]);
+      return [...profile.filter(row => row.profile_event === 'birth-year'),
+        ...events.filter(row => factIds.includes(row.fact_id))].map(row => timelineRecord(row,'birth-year'));
+    },
     peek:() => mediaCache.get(listKey),
     peekTimeline:() => mediaCache.get(timelineKey),
     loadEventRecords,
@@ -124,11 +139,9 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     },
 
     async loadTimeline() {
-      const [events, profileEvents] = await Promise.all([loadEventRecords(), contextual
-        ? rpc('list_family_profile_event_records',{input_person:personId}) : []]);
-      const result = [...events, ...profileEvents.map(row => ({...row,fact_id:row.profile_event}))].map(row => ({
-        id:row.id, factId:row.fact_id, kind:row.asset_type, title:row.title, memo:row.caption,
-      }));
+      const [events, profileEvents] = await Promise.all([loadEventRecords(), loadProfileEventRecords()]);
+      const result = [...events.map(row => timelineRecord(row)),
+        ...profileEvents.map(row => timelineRecord(row,row.profile_event))];
       for (let offset = 0;; offset += 100) {
         const rows = await rpc('list_family_record_timeline',{input_person:personId,input_offset:offset});
         result.push(...rows.map(row => ({

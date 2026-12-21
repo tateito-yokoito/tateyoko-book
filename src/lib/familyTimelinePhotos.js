@@ -29,6 +29,25 @@ export function validateFamilyMediaFiles(files) {
     throw new Error('JPEG・PNG・WebPの写真、またはMP4・MOV・WebMの動画を選んでください。写真は1枚30MB、動画は1本500MBまでです。');
 }
 
+export async function familyBirthTimelineMedia(client, personId, recordStore) {
+  const { data, error } = await client.from('family_person_profile_facts').select('id')
+    .eq('person_id',personId).eq('fact_type','birth').eq('show_in_timeline',true).is('removed_at',null);
+  if (error) throw error;
+  const factIds = data.map(fact => fact.id);
+  const query = client.from(table).select(attachmentFields + ',record_asset_id')
+    .eq('person_id',personId).eq('ready',true).order('created_at').order('id');
+  const [profile, legacy, records] = await Promise.all([
+    query.eq('profile_event','birth-year'),
+    factIds.length ? client.from(table).select(attachmentFields + ',record_asset_id')
+      .eq('person_id',personId).eq('ready',true).in('fact_id',factIds).order('created_at').order('id') : {data:[]},
+    recordStore?.loadBirthRecords(factIds) || [],
+  ]);
+  if (profile.error || legacy.error) throw profile.error || legacy.error;
+  const event = { id:'birth-year', photos:[...(profile.data || []),...(legacy.data || [])] };
+  const [birth] = addTimelineRecordMedia([event],records,recordStore?.loadMedia,recordStore?.openVideo);
+  return birth.galleryPhotos || birth.photos;
+}
+
 export async function familyTimelinePhotos(client, personId, includeRecordReference = false, relatedFactIds = []) {
   const fields = includeRecordReference ? attachmentFields + ',record_asset_id' : attachmentFields;
   const load = () => client.from(table).select(fields).eq('ready', true).order('created_at').order('id');
@@ -116,7 +135,7 @@ export function addTimelineRecordMedia(events, records, loadRecord, openRecordVi
       byDateAndLabel.set(key,event);
       timeline.push(event);
     }
-    if (!event.photos.some(photo => photo.record_asset_id === record.id)) {
+    if (!event.galleryPhotos.some(photo => photo.record_asset_id === record.id || photo.record?.id === record.id)) {
       event.galleryPhotos.push({
         id:'record-' + record.id, caption:record.memo, asset_type:record.kind,
         record, loadRecord, openRecordVideo, file:record.adjustedFile || record.file,

@@ -69,7 +69,7 @@ function timelineLinkedRecords(photos) {
   }))];
 }
 
-function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, returnLabel, onClose, onOpenMedia, onEdit, onOpenBirthRecord }) {
+function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, returnLabel, onClose, onOpenMedia, onEdit, onOpenBirthRecord, onRegisterFuneral }) {
   const title = useId();
   const heading = useRef(null);
   const relatedNames = timelineEventPeople(event,people);
@@ -87,6 +87,8 @@ function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, re
       {relatedNames.length > 0 && <p className="fp-note">関連する人物 {relatedNames.join('、')}</p>}
       {event.sourcePersonId && onOpenBirthRecord && <button type="button" className="fp-outline"
         onClick={() => onOpenBirthRecord(event.sourcePersonId)}>本人の誕生の記録を見る</button>}
+      {event.profileEvent === 'death-year' && onRegisterFuneral && <button type="button" className="fp-outline"
+        onClick={onRegisterFuneral}>告別式などの出来事を登録</button>}
       {event.detail && <p className="fp-timeline-detail-note">{event.detail}</p>}
       {photos.length > 0 && <section aria-label="添付の写真・動画">
         <h2>添付の写真・動画</h2>
@@ -107,7 +109,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   accountBookStarted = null,
   trialSavedNotice = false,
   facts = [], questions = [], activeTab = 'ring', onTabChange, onBack, onProfile, onOpenTree,
-  timelinePeople = [], onOpenBirthRecord, onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, factEditorId, onCloseFactEditor, onRetryBooks, supabaseClient, busy = false,
+  childBirthMedia, timelinePeople = [], onOpenBirthRecord, onRegisterFuneral, onOpenStory, onTryFreeTrial = null, onAddFact, onEditFact, canEditFact, factEditor, factEditorId, onCloseFactEditor, onRetryBooks, supabaseClient, busy = false,
   backLabel = 'ホーム', entryOrigin = 'home', onOpenBook = null, onResumeBook = null, onInvitePerson = null,
   ringPreviewContent = null, ringStories = null, ringCanEdit = false, renderRingStorySharing, ringAreaSharing,
   onSaveRingStory = null, onDeleteRingStory = null, onLockRingStory = null, onLoadRingMedia = null, onRingUsage = null,
@@ -135,7 +137,9 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     publishedChapters.get(title).push(item);
   }
   const timeline = addTimelineRecordMedia(
-    facts.map(event => ({ ...event, photos:timelinePhotosForEvent(timelinePhotos, event) })),
+    facts.map(event => ({ ...event, photos:event.sourcePersonId
+      ? childBirthMedia?.get(event.sourcePersonId) || []
+      : timelinePhotosForEvent(timelinePhotos, event) })),
     timelineRecords, loadTimelineRecord, openTimelineRecordVideo,
   );
   const photoEvents = recordsPreview ? [] : timeline.filter(event => (event.galleryPhotos || event.photos).length);
@@ -461,7 +465,11 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </div>
   </main>
   <div hidden={Boolean(editingEvent)}>{detailEvent && <TimelineEventDetail mediaCache={mediaCache} mediaScope={person.id} event={detailEvent} people={timelinePeople} client={timelinePhotoClient}
-    onOpenBirthRecord={onOpenBirthRecord}
+    onOpenBirthRecord={onOpenBirthRecord} onRegisterFuneral={onRegisterFuneral && (() => {
+      if (!onRegisterFuneral()) return;
+      eventReturn.current = null;
+      setEventDetail(null);
+    })}
     returnLabel={activeTab === 'memories' ? '記録へ戻る' : '年表へ戻る'} onClose={closeEvent}
     onOpenMedia={(photoId,trigger) => setTimelineViewer({eventId:detailEvent.id,photoId,trigger,source:'detail'})}
     onEdit={hasEditor(detailEvent) ? event => void openEditor(detailEvent,event.currentTarget) : null}/>}</div>
