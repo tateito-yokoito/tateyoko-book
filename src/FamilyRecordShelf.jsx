@@ -159,6 +159,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     return () => { active = false; };
   }, [eventChoice?.mode,eventChoice?.id,store]);
   const chosenEvent = eventChoice?.mode === 'existing' ? eventsById.get(eventChoice.id) : null;
+  const chosenEventPeople = draft?.fromEvent && chosenEvent
+    ? [...new Set(chosenEvent.relatedPersonIds || [])].filter(id => id !== person.id && people.some(candidate => candidate.id === id))
+    : [];
   const newEvent = eventChoice?.mode === 'new' ? eventChoice : null;
   const publishingNewEvent = Boolean(newEvent?.show_in_timeline && (publicationActive || supportsTimelineTargets));
   const usesTimelineTargets = supportsTimelineTargets && Boolean(publishingNewEvent || (readOnly && draft?.publication));
@@ -195,10 +198,12 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const eventEntries = openEvent?.personId === person.id ? eventGroups.get(openEvent.id) : null;
   const eventGroup = eventEntries?.[0];
   const eventTitle = eventGroup?.event?.label || eventGroup?.record.title || '出来事';
+  const visibleEvent = eventGroup && eventsById.get(eventGroup.eventId);
+  const canAddToEvent = commonEvents && visibleEvent;
   const compact = compactView && !eventGroup;
   const overviewEntries = compact ? datedRecords : datedRecords.flatMap(entry => {
     const members = eventGroups.get(entry.eventId);
-    if (!members || members.length === 1) return [entry];
+    if (!members) return [entry];
     if (members[0] !== entry) return [];
     return [{ ...entry, members, cover:members.find(item => item.record.kind === 'photo')?.record || entry.record }];
   });
@@ -220,7 +225,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const backToRecordsLabel = eventGroup ? '出来事の写真・動画へ戻る' : '記録へ戻る';
   const bulkDetails = draft?.bulkDetails || {};
 
-  const beginUpload = useCallback((files, initialPeople) => {
+  const beginUpload = useCallback((files, initialPeople, event = null) => {
     if (!files.length) return;
     pendingSubmission.current = null;
     setError('');
@@ -230,6 +235,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       const createdAt = new Date().toISOString();
       setDraft({
         mode:'add', personIds:initialPeople, sharing:pageScope && {scope:pageScope.scope,groupIds:pageScope.groupIds,individual:false},
+        ...(event && {fromEvent:true,eventChoice:{mode:'existing',id:event.factId}}),
         records:files.map((file, position) => ({
           id:crypto.randomUUID(), file, kind:timelineAssetType(file), createdAt, position,
         })),
@@ -265,10 +271,22 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       ? current.records.filter(item=>item.id!==record.id) : [...current.records,record],
   }));
 
-  const pick = event => {
+  const pick = (event, target = null) => {
     const files = Array.from(event.currentTarget.files || []);
     event.currentTarget.value = '';
-    beginUpload(files, [person.id]);
+    beginUpload(files, [person.id], target);
+  };
+  const recordEventLink = item => {
+    const id = linkedEvent(item)?.factId || item?.eventId;
+    if (initialEditorId || eventGroup || !eventGroups.has(id)) return null;
+    return <button className="frs-secondary" type="button" disabled={saving || openingCorrection}
+      onClick={() => {
+        setReading(null);
+        setDraft(null);
+        setError('');
+        setNotice('');
+        setOpenEvent({id,personId:person.id});
+      }}>出来事を開く</button>;
   };
 
   const edit = async record => {
@@ -342,7 +360,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       setDraft({
         ...draft, index, record:{...draft.records[index],...draft.bulkDetails}, savedCount,
         sharing:pageScope && {scope:pageScope.scope, groupIds:pageScope.groupIds, individual:false},
-        sharingChanged:false, eventTitleShortened:false, selectedEvent:null, eventChoice:null, publication:null,
+        sharingChanged:false, eventTitleShortened:false, selectedEvent:null,
+        eventChoice:draft.fromEvent ? draft.eventChoice : null, publication:null,
       });
       return;
     }
@@ -520,6 +539,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         setReading(null);
         void edit(reading);
       }}>写真・動画を編集する</button>}
+      {recordEventLink(reading)}
       <p className="frs-help">{dateLabel(displayDate(reading))}</p>
     </section> : draft ? <FamilyRecordEditor onSubmit={save}>
       {!initialEditorId && <button className="frs-back" type="button" disabled={saving || openingCorrection} onClick={() => {
@@ -530,9 +550,11 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       }}>
         <ChevronLeft size={18} aria-hidden="true"/>{backToRecordsLabel}
       </button>}
-      <h2 ref={editorHeading} tabIndex={-1}>{draft.funeral ? '告別式などの出来事を登録' : draft.mode === 'add' ? `${draft.records.length}件を追加`
+      <h2 ref={editorHeading} tabIndex={-1}>{draft.funeral ? '告別式などの出来事を登録' : draft.mode === 'add' ? draft.fromEvent ? '出来事に追加' : `${draft.records.length}件を追加`
         : draft.mode === 'individual' ? `${draft.index + 1} / ${draft.records.length}件目`
           : readOnly ? draft.record.title || '記録' : '記録を編集'}</h2>
+      {draft.fromEvent && (chosenEvent ? <p className="frs-help">{chosenEvent.label}</p>
+        : <p className="fp-error" role="alert">追加先の出来事を確認できません。記録に戻って開き直してください。</p>)}
       {draft.funeral && <div className="frs-metadata">
         <label className="frs-secondary frs-file"><ImagePlus size={19} aria-hidden="true"/>写真・動画を選ぶ
           <input type="file" accept={timelinePhotoAccept} multiple aria-label="写真・動画を選ぶ"
@@ -561,11 +583,17 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       {!readOnly && draft.record?.kind === 'photo' && (draft.record.file || store.loadOriginal) && <button className="frs-secondary" type="button"
         disabled={saving || openingCorrection} onClick={openCorrection}><Crop size={17} aria-hidden="true"/>トリミング・補正</button>}
       {readOnly && draft.record.memo && <p>{draft.record.memo}</p>}
+      {(draft.mode === 'edit' || readOnly) && recordEventLink(draft.record)}
       {!readOnly && <RelatedPeoplePicker key={draft.record?.id || 'batch'} center={person} people={people}
-        relations={relations} groups={groups} compact
+        relations={relations} groups={groups} compact requiredId={draft.fromEvent ? person.id : undefined}
         selected={draft.personIds} disabled={saving} onChange={personIds => setDraft(current => ({ ...current, personIds,
           timelineTargets:current.timelineTargets?.filter(id=>personIds.includes(id)),
         }))}/>}
+      {chosenEventPeople.length > 0 && <button className="frs-secondary" type="button"
+        disabled={saving || chosenEventPeople.every(id=>draft.personIds.includes(id))}
+        onClick={() => setDraft(current=>({...current,personIds:[...new Set([...current.personIds,...chosenEventPeople])]}))}>
+        出来事の関連人物をまとめて追加
+      </button>}
       {readOnly && publicationActive && timelineStatus === 'published' && <p className="frs-help">年表に掲載済み</p>}
       {readOnly && publicationActive && timelineStatus === 'pending' && <p className="frs-help">年表への掲載を申請中</p>}
       {readOnly && publicationActive && timelineStatus === 'unavailable' && <p className="frs-help" role="status">年表の掲載状況を確認できませんでした。</p>}
@@ -587,11 +615,11 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
             titleLabel="年表の出来事名" titleLimit={100} hasRequiredTitle requireYear/>
         </>}
       </fieldset>}
-      {!readOnly && commonEvents && <fieldset className="frs-metadata" disabled={saving}>
+      {!readOnly && commonEvents && (!draft.fromEvent || publicationEvent) && <fieldset className="frs-metadata" disabled={saving}>
         <legend>出来事への追加</legend>
         {timelineStatus === 'published' ? <p className="frs-help">年表に掲載済み</p>
           : timelineStatus === 'pending' ? <p className="frs-help">年表への掲載を申請中</p>
-          : !draft.funeral && <label>出来事<select value={eventChoice?.mode || ''} onChange={event => {
+          : !draft.funeral && !draft.fromEvent && <label>出来事<select value={eventChoice?.mode || ''} onChange={event => {
           const mode = event.target.value;
           setEventSearch('');
           setDraft(current => ({...current,timelineTargets:[],eventChoice:mode === 'new'
@@ -603,7 +631,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           <option value="existing">既存の出来事に追加</option>
         </select></label>}
         {currentEvent && <p className="frs-help">{[currentEvent.label,dateLabel(currentEvent)].filter(Boolean).join('　')}</p>}
-        {eventChoice?.mode === 'existing' && (eventsById.size === 0
+        {!draft.fromEvent && eventChoice?.mode === 'existing' && (eventsById.size === 0
           ? <p role="status" className="frs-help">選べる出来事がありません。「新しい出来事を作る」から登録できます。</p>
           : <>
           <label>出来事を検索<input type="search" placeholder="出来事名や年" value={eventSearch}
@@ -631,7 +659,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         </>}
         {usesTimelineTargets && publicationActive && <p className="frs-help">年表ごとの権限に応じて、そのまま掲載するか、掲載リクエストを送ります。</p>}
         {!usesTimelineTargets && publicationActive && publicationEvent && <p className="frs-help">
-          {publicationOptions.can_publish && !chosenEvent?.pendingPublication
+          {publicationOptions?.can_publish && !chosenEvent?.pendingPublication
             ? '保存すると、写真・動画が年表の同じ出来事にまとまります。'
             : '写真・動画を同じ出来事の掲載リクエストに添えます。'}
         </p>}
@@ -721,24 +749,29 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         </button>
         <div className="frs-toolbar"><h2 ref={eventHeading} tabIndex={-1}>{eventTitle}</h2></div>
         <p className="frs-help">{[dateLabel(eventGroup.date), `${eventEntries.length}件`].filter(Boolean).join(' · ')}</p>
+        {canAddToEvent && <label className="frs-primary frs-file frs-event-add"><ImagePlus size={19} aria-hidden="true"/>写真・動画を追加
+          <input type="file" accept={timelinePhotoAccept} multiple onChange={event => pick(event,visibleEvent)}
+            disabled={!stored || saving || (store.contextual && !pageScope)}
+            aria-label="この出来事に写真・動画を追加"/>
+        </label>}
       </> : <><div className="frs-toolbar">
         <h2>記録</h2>
         {pageScope && <button type="button" className="frs-scope-button"
           aria-label={`記録の基本共有範囲 · ${recordScopeLabels[pageScope.scope]}`}
           onClick={() => setPageDraft(pageDraft ? null : pageScope)}><RecordScopeIcon scope={pageScope.scope}/></button>}
         <label className="frs-primary frs-file"><ImagePlus size={19} aria-hidden="true"/>写真・動画を追加
-          <input type="file" accept={timelinePhotoAccept} multiple onChange={pick} disabled={!stored || saving || (store.contextual && !pageScope)}
+          <input type="file" accept={timelinePhotoAccept} multiple onChange={event => pick(event)} disabled={!stored || saving || (store.contextual && !pageScope)}
             aria-label="写真・動画を追加"/>
         </label>
       </div>
-      {pageScopeError && !pageScope && <p className="frs-help" role="status">
-        記録の共有設定を確認できませんでした。<button type="button" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>
-      </p>}
       {pageDraft && <FamilyRecordSharing label="この人物ページの基本共有範囲"
         scopeLegend={null}
         value={pageDraft} onChange={setPageDraft} groups={pageScope.groups} canEdit={pageScope.canEdit}
         onSave={savePageScope} onClose={() => setPageDraft(null)} saving={saving}/>}
       <p className="frs-help">年代やメモは、あとから追加できます。</p></>}
+      {pageScopeError && !pageScope && <p className="frs-help" role="status">
+        記録の共有設定を確認できませんでした。<button type="button" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>
+      </p>}
       {notice && <p className="frs-notice" role="status">{notice}</p>}
       {error && <p className="fp-error" role="alert">{error}</p>}
       {!stored && (error ? <button type="button" className="frs-secondary" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>
