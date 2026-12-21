@@ -15,7 +15,7 @@ import FamilyStorySharing from './FamilyStorySharing.jsx';
 import FamilyRecordSharing from './FamilyRecordSharing.jsx';
 import {FamilyChangeInbox,FamilyChangeReview,FamilyPersonDisposition} from './FamilyChangeReview.jsx';
 import FamilySharingGroups from './FamilySharingGroups.jsx';
-import { FamilyRecordEditor, FamilyRecordMetadata } from './FamilyRecordEditor.jsx';
+import { FamilyRecordEditor, FamilyRecordMetadata, FamilyRecordRemoval } from './FamilyRecordEditor.jsx';
 import { BirthDateFields } from './PersonDateFields.jsx';
 import { useFamilyHomeGrowth } from './lib/useFamilyHomeGrowth.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -1434,7 +1434,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   };
   const removeFact = async () => {
     if (busy || !factDraft?.id || !factDraft.collaborative || factSaveLock.current) return;
-    if (!window.confirm('この出来事と添付を年表から削除しますか？ 記録タブの元の写真は残ります。')) return;
     factSaveLock.current=true;
     setBusy(true);setFactError('');
     try {
@@ -2440,8 +2439,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           {factError && <p className="fp-error" role="alert">{factError}</p>}
           <div className="frs-save-actions">
             <button className="frs-primary" type="submit" disabled={busy || hasIncompleteAttachmentSharing(factDraft.attachments) || (factDraft.audience?.scope==='group' && !factDraft.audience.groupIds.length)}>{busy ? '保存しています…' : factDraft.publication && !publicationOptions?.can_publish ? '掲載リクエストを送る' : '出来事を保存する'}</button>
-            {contextualRecords && factDraft.id && factDraft.collaborative && <button type="button" disabled={busy}
-              className="frs-secondary" onClick={removeFact}>出来事を削除する</button>}
+            {contextualRecords && factDraft.id && factDraft.collaborative && <FamilyRecordRemoval key={factDraft.id}
+              label="出来事を削除する" title="この出来事を年表から削除しますか？"
+              description="この出来事と添付が年表から消えます。記録タブの元の写真・動画は残ります。"
+              busy={busy} onConfirm={removeFact}/>}
           </div>
         </FamilyRecordEditor>
       </div>)}/>}

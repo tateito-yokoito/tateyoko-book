@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Crop, ImagePlus, Images } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
 import FamilyEventFields from './FamilyEventFields.jsx';
-import { FamilyRecordEditor, FamilyRecordMetadata } from './FamilyRecordEditor.jsx';
+import { FamilyRecordEditor, FamilyRecordMetadata, FamilyRecordRemoval } from './FamilyRecordEditor.jsx';
 import FamilyRecordTimelineTargets from './FamilyRecordTimelineTargets.jsx';
 import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
 import { timelineAssetType, timelinePhotoAccept, validateFamilyMediaFiles, TIMELINE_ATTACHMENT_LIMIT, timelineAttachmentLimitMessage } from './lib/familyTimelinePhotos.js';
@@ -281,7 +281,6 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
 
   const removeRecord = async () => {
     if (saving || draft?.mode!=='edit' || !store.remove) return;
-    if (!window.confirm('この記録をすべての人物ページから削除しますか？ BOOKに添えた写真は、BOOK側に残ります。')) return;
     setError('');setSaving(true);
     try {
       await store.remove(draft.record.id);
@@ -649,8 +648,10 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         </div>}
         {readOnly && publicationOptions?.is_self && store.unlinkSelf && <button type="button" className="frs-secondary"
           onClick={()=>unlinkRecord(record)}>自分との関連づけを解除</button>}
-        {draft.mode==='edit' && store.remove && <button type="button" className="frs-secondary"
-          disabled={saving} onClick={removeRecord}>記録を削除する</button>}
+        {draft.mode==='edit' && store.remove && <FamilyRecordRemoval key={record.id}
+          label="記録を削除する" title="この記録を削除しますか？"
+          description="この記録は、関連づけられたすべての人物ページから消えます。BOOKに添えた写真は、BOOK側に残ります。"
+          busy={saving} onConfirm={removeRecord}/>}
         {draft.mode === 'add' && <button className="frs-secondary" type="button" disabled={!draft.personIds.length || saving}
           onClick={beginIndividual}>1件ずつ整える</button>}
       </div>
