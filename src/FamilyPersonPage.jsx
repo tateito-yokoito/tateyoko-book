@@ -259,7 +259,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           {(age || status) && <span className="fp-person-age">{age || status}</span>}</div>
         {(birthDate || deathDate) && <p className="fp-person-dates">
           {birthDate ? `${birthDate} 生まれ` : '生年未登録'}
-          {deathDate ? `・${deathDate} 逝去` : ''}</p>}
+          {deathDate && <><br/>{deathDate} 逝去</>}
+        </p>}
         {person.notes && <p className="fp-person-bio">{person.notes}</p>}
         {showProductionStatus && <p className="fp-person-dates">BOOK制作中</p>}
       </div>
