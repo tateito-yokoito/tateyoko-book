@@ -37,7 +37,7 @@ function StoryPhotos({client,photos}) {
 
 export const bookContentsReturnLabels = {questions: "質問一覧に戻る", stories: "収録内容に戻る"};
 
-export default function BookContents({initialTab = "questions",client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,onRefresh,onAnswer,onStory,onBack,onPhoto,onVideo,onMemories}) {
+export default function BookContents({studioRows,initialTab = "questions",client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,onRefresh,onAnswer,onStory,onBack,onPhoto,onVideo,onMemories}) {
   const [tab,setTab]=useState(initialTab),[detail,setDetail]=useState(null);
   const [openQuestions,setOpenQuestions]=useState(() => new Set());
   const [openStories,setOpenStories]=useState(() => new Set());
@@ -52,6 +52,10 @@ export default function BookContents({initialTab = "questions",client,projectId,
   useEffect(()=>{
     let live=true;
     setReady(false);setError('');
+    if(studioRows){
+      setRows(studioRows);setWork(null);setMayPrepare(false);setMayDelete(false);setReady(true);
+      return;
+    }
     const load=async()=>{
       const [answers,media,videos,selection,permissions,states,deletion]=await Promise.all([
         client.from('answers').select('id,user_question_id,sequence_order,text_revision,selected_style,transcript_essay,transcript_edited,transcript_readable,transcript_clean,transcript_raw,answer_personal_only,access_override').eq('book_project_id',projectId).order('created_at'),
@@ -88,7 +92,7 @@ export default function BookContents({initialTab = "questions",client,projectId,
     };
     load().catch(e=>{if(live)setError(e.message);});
     return()=>{live=false;};
-  },[client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,revision]);
+  },[studioRows,client,projectId,questions,visibleAnswers,mediaByAnswerId,canPrepare,revision]);
   const groups=new Map();
   for(const q of questions){
     if(q.is_active===false || (q.group || q.onboarding_group)==='trial_experience')continue;

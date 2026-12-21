@@ -1,0 +1,62 @@
+/* Avoid text-white, which the light BOOK theme remaps to dark ink. */
+button.studio-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 18px;
+  border: 1px solid #20533e;
+  border-radius: 10px;
+  background: #20533e;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+}
+button.studio-action:enabled:hover { background: #143a2c; }
+button.studio-action--outline { background: #fff; color: #20533e; }
+button.studio-action--outline:enabled:hover { background: #ecf3ec; }
+button.studio-action:disabled {
+  background: #e5e9e6;
+  border-color: #c3cdc6;
+  color: #48594f;
+  opacity: 1;
+  cursor: not-allowed;
+}
+button.studio-action:focus-visible { outline: 3px solid #156593; outline-offset: 3px; }
+.studio-summary, .studio-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+.studio-summary [role="status"] { color: #365947; font-size: .9rem; font-weight: 600; }
+.studio-actions { margin-bottom: 20px; }
+@media (max-width: 540px) {
+  .studio-actions .studio-action { width: 100%; }
+}
+
+.studio-family {
+  position: fixed; inset: 0; z-index: 9200; height: 100dvh;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: #f7f6ef; color: #203a30;
+}
+.studio-family-bar {
+  flex: none; display: flex; align-items: center; flex-wrap: wrap;
+  gap: 4px 10px; padding: 6px 12px; background: white;
+  border-bottom: 1px solid #cad7cc; font-size: 14px;
+}
+.studio-family-bar strong { margin-right: auto; }
+.studio-family-bar button.studio-action { min-height: 38px; padding: 6px 10px; font-size: 14px; }
+.studio-family-scroll { position: relative; min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; }
+/* Bound the graph viewport just as #root does in the standalone family app. */
+.studio-tree-frame { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.studio-tree-frame > .fp-app.is-tree { padding-bottom: 0; min-height: 0; }
+dialog.studio-stories { margin:auto; padding:0 20px 20px; width:min(92vw,720px); max-height:85dvh; background:#fffdf8; color:#203a30; border:0; border-radius:16px; overscroll-behavior:contain }
+.studio-stories::backdrop { background:#11251fcc }
+.studio-stories header { position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:14px 0;background:#fffdf8;z-index:1 }
+.studio-stories article { border-top:1px solid #cad7cc;padding:18px 0;overflow-wrap:anywhere }
+.studio-stories h2 { font-weight:bold;font-size:1.2rem }
+.studio-stories p { white-space:pre-wrap;line-height:1.9;margin:14px 0 }

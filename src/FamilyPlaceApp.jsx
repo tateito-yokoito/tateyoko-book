@@ -26,7 +26,7 @@ import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
 import { guestTrialRingReturnUrl } from './lib/guestTrialApi.js';
 import { readFamilyPlaceHome, rememberFamilyPlaceHome, selectFamilyPlaceHome } from './lib/familyPlaceHome.js';
 import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
-import FamilyHome, { FamilyHomeNav, familyHomeDisplayGroups } from './FamilyHome.jsx';
+import { FamilyStart, FamilyTreeScreen, useTreeDisplay } from './FamilyScreens.jsx';
 import FamilyAvatar, { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyTreeParticipants from './FamilyTreeParticipants.jsx';
 import FamilyPersonPage from './FamilyPersonPage.jsx';
@@ -37,7 +37,6 @@ import FamilyBookReprint from './FamilyBookReprint.jsx';
 import { SAMPLE_WEB_BOOK_ID, loadSampleWebBookAssets, sampleWebBookRingStories } from './lib/sampleWebBookRing.js';
 import tsumugiFixture from '../supabase/functions/tsumugi-demo/people.json';
 import FamilyPlaceDemoLogin from './FamilyPlaceDemoLogin.jsx';
-import FamilyTree from './FamilyTree.jsx';
 import FamilyInvitation, { FamilyInvitationAcceptance } from './FamilyInvitation.jsx';
 import FamilyRelationshipEditor, { SpouseRelationshipField } from './FamilyRelationshipEditor.jsx';
 import { authoredFamilyRelationSuggestions, familyRelationSuggestions, parentageSuggestions, treeNeighbors } from './lib/familyTreeModel.js';
@@ -153,19 +152,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [promptAfterChange, setPromptAfterChange] = useState(null);
   const [treeCenterId, setTreeCenterId] = useState(null);
   const treeDisplayKey = publicDemo ? 'tateyoko.demo.tree-display' : 'tateyoko.family.tree-display';
-  const [treeDisplay,setTreeDisplay] = useState(() => {
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(treeDisplayKey)); }
-    catch { /* Browser storage may be unavailable. */ }
-    return { style:saved?.style === 'classic' ? 'classic' : 'photo',
-      era:saved?.era === 'japanese' ? 'japanese' : 'gregorian' };
-  });
-  const changeTreeDisplay = (key,value) => {
-    const next = { ...treeDisplay,[key]:value };
-    setTreeDisplay(next);
-    try { localStorage.setItem(treeDisplayKey,JSON.stringify(next)); }
-    catch { /* Keep the setting for this session. */ }
-  };
+  const {treeDisplay,changeTreeDisplay}=useTreeDisplay(treeDisplayKey);
   const treeViewRef = useRef((() => {
     try { return JSON.parse(sessionStorage.getItem(treeReturnKey)) || {}; }
     catch { return {}; }
@@ -2129,9 +2116,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           if (!refreshed.error) setHomeGroups((refreshed.data || []).map(g => g.id === created.data ? {...g,is_initial:true} : g));
         }}/>;
     })()}
-    {screen === 'home' && <FamilyHome people={people} selfId={selfId} groups={familyHomeDisplayGroups(homeGroups)}
+    {screen === 'home' && <FamilyStart people={people} selfId={selfId} groups={homeGroups}
       initialOpenGroup={recentlyRegisteredSelf?.familyId === familyId ? recentlyRegisteredSelf.groupId : null}
-      navigation={<FamilyHomeNav onHome={goHome} onStories={goHome} onFamily={openTree}/>}
+      onHome={goHome} onStories={goHome}
       accountName={accountName}
       loading={!publicDemo && !renderRecords && (homeGroupsScope !== personAccountScope
         || homeBooks?.scope !== personAccountScope || homeGrowth.status === 'loading')}
@@ -2166,7 +2153,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onSwitchAccount={publicDemo ? null : openAccountSwitch}/>}
     {screen === 'home' && entryParams.get('book_start_approved') === '1' &&
       <p className="fp-section" role="status">BOOK制作への同意を受け付けました。</p>}
-    {screen === 'tree' && <FamilyTree people={people} relations={relations} selfId={selfId}
+    {screen === 'tree' && <FamilyTreeScreen people={people} relations={relations} selfId={selfId}
       centerId={treeCenterId || selfId || people[0]?.id} onCenter={setTreeCenterId}
       onAdd={canManageFamily && !treePreview ? startAddPerson : null} onOpenPerson={id => openPerson(id, 'tree')} onEditProfile={canManageFamily || (!publicDemo && !treePreview) ? (id,section) => {
         startProfile(people.find(item => item.id === id), true, section);
@@ -2180,7 +2167,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onScrollLeft={(scrollLeft, scrollTop) => { treeViewRef.current.scrollLeft = scrollLeft;
         treeViewRef.current.scrollTop = scrollTop;
         treeViewRef.current.centerId = treeCenterId || selfId || people[0]?.id; }}
-      comparison={{ variant:'improved',...treeDisplay }} onDisplaySettingChange={changeTreeDisplay}
+      treeDisplay={treeDisplay} changeTreeDisplay={changeTreeDisplay}
       suggestions={treePreview ? [] : promptedRelationshipSuggestions} promptPersonId={promptAfterChange}
       onAnswerSuggestion={answerRelationshipSuggestion} busy={busy}/>}
     {screen==='profile' && !publicDemo && person && <FamilyProfileEditor key={person.id}
