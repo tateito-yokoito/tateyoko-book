@@ -97,6 +97,7 @@ import { storyRequestHomeSummary } from "./lib/storyRequestHomeSummary.js";
 import { SupporterIdentityFields, SupporterFamilyCandidates, SupporterRelationshipsSettings } from './SupporterIdentity.jsx';
 import { SupporterSmsComposer } from './SupporterSms.jsx';
 import MicAccessGuide from './MicAccessGuide.jsx';
+import { expiredResumeEmailDestination } from './lib/resumeEmailLink.js';
 import { callSupporterSms } from './lib/supporterSms.js';
 import { supporterIdentityFromProfile, supporterIdentityError, supporterIdentityParams, relationshipLabel } from './lib/supporterIdentity.js';
 import "./family-invitation.css";
@@ -106,7 +107,17 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "https://wquxjeqkumoss
 
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 
+const expiredResumeDestination = typeof window === 'undefined' ? null : expiredResumeEmailDestination(window.location.href);
+let pendingResumeEmailRecovery = Boolean(expiredResumeDestination);
+if (expiredResumeDestination) {
+  window.history.replaceState(window.history.state, '', expiredResumeDestination);
+}
 export const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+if (pendingResumeEmailRecovery) {
+  void supabaseClient.auth.getSession().then(({ data }) => {
+    if (data?.session) pendingResumeEmailRecovery = false;
+  }).catch(() => {});
+}
 configureSkyClient(supabaseClient);
 const applicationSupabaseClient = supabaseClient;
 const FamilyPhotoStoryFlow = React.lazy(() => import('./FamilyPhotoStoryFlow.jsx'));
@@ -10711,8 +10722,15 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   // separate account-linking tests are complete.
   const lineAuthEnabled = import.meta.env.VITE_LINE_AUTH_ENABLED === "true"
     && !isTrialEntry && !isGiftEntry && !isFamilyInviteEntry && !isSupporterInviteLogin;
+  const [recoveringEmailLink, setRecoveringEmailLink] = useState(pendingResumeEmailRecovery
+    && !paidReceiptEmail && !familyTrialSave && !familyLineInvite && !isSupporterInviteLogin);
+  useEffect(() => {
+    if (recoveringEmailLink) pendingResumeEmailRecovery = false;
+  }, [recoveringEmailLink]);
+  const [emailSendError, setEmailSendError] = useState('');
   const [mode, setMode] = useState(
-    paidReceiptEmail ? "paid_receipt" : isSupporterInviteLogin ? "supporter" : existingAccountOnly ? "returning" : "entry"
+    paidReceiptEmail ? "paid_receipt" : isSupporterInviteLogin ? "supporter"
+      : existingAccountOnly || recoveringEmailLink ? "returning" : "entry"
   ); // entry | new | returning | supporter | pin
   const [authMode, setAuthMode] = useState(null); // new | returning | supporter
   const [email, setEmail] = useState(paidReceiptEmail || "");
@@ -10865,6 +10883,8 @@ const checkExistingProfileByEmail = async (targetEmail) => {
     if (existingAccountOnly && isNewMode) return;
     const isSupporterMode = targetMode === "supporter";
     const isReturningMode = targetMode === "returning" || isSupporterMode;
+    const isResumeResend = recoveringEmailLink && targetMode === "returning";
+    setEmailSendError('');
 
     if (!normalizedEmail) {
       alert("メールアドレスを入力してください。");
@@ -10934,15 +10954,17 @@ if (isNewMode && !familyPlaceLogin) {
     setLoading(false);
 
     if (error) {
+      const message = String(error?.message || "").toLowerCase();
+      const rateLimited = error?.status === 429 || message.includes("rate limit");
+      if (isResumeResend) {
+        setEmailSendError(rateLimited
+          ? "送信回数が上限に達しました。少し時間をおいてから、もう一度お試しください。"
+          : "メールを送れませんでした。登録したメールアドレスを確認して、もう一度お試しください。");
+        return;
+      }
       console.error(error);
 
-      const message = String(error?.message || "").toLowerCase();
-
-      if (
-        error?.status === 429 ||
-        message.includes("rate limit") ||
-        message.includes("email rate limit")
-      ) {
+      if (rateLimited) {
         alert("認証メールの送信回数が一時的に上限に達しました。少し時間をおいてから、もう一度お試しください。");
         return;
       }
@@ -11065,6 +11087,8 @@ if (isNewMode && !familyPlaceLogin) {
   };
 
   const goEntry = () => {
+    setRecoveringEmailLink(false);
+    setEmailSendError('');
     setMode(isSupporterInviteLogin ? "supporter" : "entry");
     setAuthMode(null);
     setPin("");
@@ -11348,8 +11372,12 @@ if (isNewMode && !familyPlaceLogin) {
       )}
 
       {mode === "returning" && (
-        <div className="w-full max-w-[320px] space-y-8 py-10 fade-enter">
-          <div className="space-y-4 text-narrative">
+        <form className="w-full max-w-[320px] space-y-8 py-10 fade-enter"
+          onSubmit={event => { event.preventDefault(); if (!loading) void handleSendPin("returning"); }}>
+          {recoveringEmailLink ? <div className="space-y-4 text-narrative">
+            <h1 className="text-[1.1rem] text-white/90">新しいログインリンクを送る</h1>
+            <p className="ui-small">このリンクは使用済みか、有効期限が切れています。登録したメールアドレスに、新しいリンクを送ります。</p>
+          </div> : <div className="space-y-4 text-narrative">
             <p className="text-[1.1rem] text-white/90">
               {familyPlaceLogin ? '家族のチカラを開く'
                 : isGiftEntry ? "贈りものを開く" : isTrialEntry ? "体験の続きを開く" : familyTrialSave ? "既存アカウントでログイン" : "前回の続きを開く"}
@@ -11360,9 +11388,9 @@ if (isNewMode && !familyPlaceLogin) {
                 ? (familyPlaceLogin ? 'LINEまたはメールアドレスで続けてください。' : "前回と同じログイン方法を選んでください。")
                 : <>登録したメールアドレスを入力してください。<br />同じメールアドレスで、前回の続きが開きます。</>}
             </p>
-          </div>
+          </div>}
 
-          {lineAuthEnabled && (
+          {lineAuthEnabled && !recoveringEmailLink && (
             <div className="space-y-3">
               <button type="button" onClick={handleReturningLineLogin} disabled={loading}
                 className={`btn-quiet bg-white/10 w-full py-4 rounded-full text-white ${loading ? "opacity-40" : ""}`}>
@@ -11375,9 +11403,9 @@ if (isNewMode && !familyPlaceLogin) {
           )}
 
           <div>
-            <p className="ui-label mb-2">メールアドレス</p>
+            <label htmlFor="returning-login-email" className="ui-label block mb-2">メールアドレス</label>
             <input
-              type="email"
+              type="email" id="returning-login-email" autoComplete="email" required
               className="quiet-input"
               value={email}
               onChange={e => setEmail(e.target.value)}
@@ -11385,17 +11413,18 @@ if (isNewMode && !familyPlaceLogin) {
           </div>
 
           <button
-            type="button"
-            onClick={() => handleSendPin("returning")}
+            type="submit"
             disabled={!email || loading}
             className={`btn-quiet w-full py-4 rounded-full text-sm ${
               !email || loading ? "opacity-40" : ""
             }`}
           >
-            {loading ? "送信中..." : emailSendLabel}
+            {loading ? "送信中..." : recoveringEmailLink ? "新しいログインリンクを送る" : emailSendLabel}
           </button>
 
-          {phoneLoginAvailable && <button type="button" className="w-full py-3 underline underline-offset-4"
+          {emailSendError && <p role="alert" className="ui-small">{emailSendError}</p>}
+
+          {phoneLoginAvailable && !recoveringEmailLink && <button type="button" className="w-full py-3 underline underline-offset-4"
             onClick={() => { setMode("phone"); setPhoneCodeSent(false); setPin(""); setPhoneLoginError(""); }}
             disabled={loading}>電話番号でログイン</button>}
 
@@ -11405,9 +11434,9 @@ if (isNewMode && !familyPlaceLogin) {
             disabled={loading}
             className="w-full py-3 text-white/45 text-sm underline underline-offset-4"
           >
-            戻る
+            {recoveringEmailLink ? "ほかの方法でログインする" : "戻る"}
           </button>}
-        </div>
+        </form>
       )}
 
       {mode === "phone" && (
@@ -11432,11 +11461,13 @@ if (isNewMode && !familyPlaceLogin) {
         <div className="w-full max-w-[280px] space-y-8 py-10 fade-enter">
           <div className="space-y-4 text-narrative">
             <p className="text-[1.1rem] text-white/90">
-              認証コードを入力
+              {recoveringEmailLink ? "新しいログインメールを送りました" : "認証コードを入力"}
             </p>
 
             <p className="ui-small">
-              {authMode === "supporter"
+              {recoveringEmailLink && !preferEmailCode
+                ? "この端末で、いま届いたメールのボタンを押してください。メールに記載された認証コードも使えます。"
+                : authMode === "supporter"
                 ? "お手伝いの依頼メールに記載された認証コードを入力してください"
                 : authMode === "paid_receipt"
                   ? "メールに記載された認証コードを入力してください。"
