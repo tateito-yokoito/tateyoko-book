@@ -54,3 +54,9 @@ button.studio-action:focus-visible { outline: 3px solid #156593; outline-offset:
 /* Bound the graph viewport just as #root does in the standalone family app. */
 .studio-tree-frame { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .studio-tree-frame > .fp-app.is-tree { padding-bottom: 0; min-height: 0; }
+dialog.studio-stories { margin:auto; padding:0 20px 20px; width:min(92vw,720px); max-height:85dvh; background:#fffdf8; color:#203a30; border:0; border-radius:16px; overscroll-behavior:contain }
+.studio-stories::backdrop { background:#11251fcc }
+.studio-stories header { position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:14px 0;background:#fffdf8;z-index:1 }
+.studio-stories article { border-top:1px solid #cad7cc;padding:18px 0;overflow-wrap:anywhere }
+.studio-stories h2 { font-weight:bold;font-size:1.2rem }
+.studio-stories p { white-space:pre-wrap;line-height:1.9;margin:14px 0 }

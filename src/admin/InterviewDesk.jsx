@@ -1,3 +1,4 @@
+import StudioStoryReview from './StudioStoryReview.jsx';
 import './interview-actions.css';
 import InterviewFamily from './InterviewFamily.jsx';
 import React,{useState,useEffect,useMemo} from 'react';
@@ -87,7 +88,8 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
  <b>おまかせプラン　運営専用</b>
  {list.filter(row=>!projectId||row.id===projectId).map(row=><div key={row.id} className="mt-3">{row.name}　{row.title}　{labels[row.stage]}
  <button className={btn} disabled={!!busy||row.stage==='released'} onClick={()=>run(()=>open(row))}>制作を代行する</button>
- <button className={btn} disabled={!!busy||row.stage==='new'||row.stage==='released'} onClick={()=>setFamily(row)}>家族アプリを代行する</button></div>)}
+ <button className={btn} disabled={!!busy||row.stage==='new'||row.stage==='released'} onClick={()=>setFamily(row)}>家族アプリを代行する</button>
+ {row.stage==='released'&&<StudioStoryReview client={client} pid={row.id} recipient={accountId}/>}</div>)}
  {family&&createPortal(<InterviewFamily client={client} pid={family.id} recipient={accountId}
  onOpenBook={()=>{setFamily(null);run(()=>open(family))}} onClose={()=>{setFamily(null);run(refresh)}}/>,document.body)}
  {!work&&error&&<p role="alert">{error}</p>}
@@ -95,6 +97,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
  {!preview?<main style={{maxWidth:1120,margin:'auto',padding:20,lineHeight:1.8}}>
  <button disabled={!!busy} onClick={close}>‹ 戻る</button>
  <h1 className="text-xl font-bold my-4">{work.name}　{labels[work.stage]}　<span className="text-sm">本人・家族には非公開</span></h1>
+ <StudioStoryReview client={client} pid={work.id} recipient={accountId}/>
  {!story?<div className="p-6 bg-white rounded-xl"><b>校正用一式を取り込む</b>
  <p>インタビュー制作の「入稿前の確認」で保存した本人校正用ZIPを選びます。本人限定の語りは含めません。</p>
  <input type="file" accept=".zip" disabled={!!busy} onChange={e=>{const f=e.target.files[0];e.target.value='';run(()=>importBook(f))}}/></div>:

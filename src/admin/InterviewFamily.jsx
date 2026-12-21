@@ -1,3 +1,4 @@
+import StudioStoryReview from './StudioStoryReview.jsx';
 import './interview-actions.css';
 import InterviewFamilySetup from './InterviewFamilySetup.jsx';
 import React,{useEffect,useMemo,useState} from 'react';
@@ -86,6 +87,7 @@ export default function InterviewFamily({client,pid,recipient,onClose,onOpenBook
  <header className="studio-family-bar">
  <strong>運営代行　{name}　{data&&(released?'引き渡し済み · 保存すると本人側に反映':'引き渡し前 · 非公開')}</strong>
  {data&&!released&&!center&&!form&&!extra&&<button className="studio-action studio-action--outline" onClick={setup}>写真・年輪・グループ</button>}
+ {data&&!tree&&!form&&!extra&&<StudioStoryReview client={api} pid={pid} recipient={recipient}/>}
   <button className={button} disabled={busy} onClick={onClose}>代行を終了</button>
  {message&&<p role="status">{message}</p>}</header>
  <div className={tree?"studio-tree-frame":"studio-family-scroll"}>
@@ -93,7 +95,6 @@ export default function InterviewFamily({client,pid,recipient,onClose,onOpenBook
  <label>担当者メールアドレス<input className={input} type="email" name="email" required/></label>
  <label>パスワード<input className={input} type="password" name="password" required/></label>
  <button className={button} disabled={busy}>家族アプリを開く</button></form>}
- {extra&&data?.locked && <div className="text-center p-3 bg-white">年輪限定　🔒 {data.locked.title}　{Math.floor(data.locked.seconds/60)}分{data.locked.seconds%60}秒　BOOK非掲載・解禁後も本人のみ</div>}
  {data&&<FamilyAvatarProvider people={people} relations={relations}>
  {extra?<InterviewFamilySetup api={api} recipient={recipient} pid={pid} data={data} busy={busy}
  onSave={setup=>run(null,{base:data.base,revision:data.revision,setup})} onCancel={()=>showExtra(false)}/>:form?<form style={{maxWidth:480,padding:24,margin:'auto'}} onSubmit={e=>{e.preventDefault();

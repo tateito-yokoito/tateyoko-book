@@ -13,7 +13,12 @@ const result = await build({
       id:'r'+i,person_a_id:'p'+Math.floor(i/2),person_b_id:id,
       relation_type:'parent_child',parentage_kind:i===9?'adoptive':'biological'
     }));
-    const client={rpc:async cmd=>({data:cmd==='studio_family'
+    const client={functions:{invoke:async()=>({data:new Blob([
+        Uint8Array.from(atob('UklGRqQ4AQBXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YYA4AQA='),ch=>ch.charCodeAt(0)),
+        new Uint8Array(80000).fill(128)])})},
+      rpc:async cmd=>({data:cmd==='studio_story_review'
+      ?[{source:'年輪',title:'確認用',body:'非公開原稿',id:'test',media:[{type:'audio',path:'test.wav'}]}]
+      :cmd==='studio_family'
       ?{stage:'editing',people,relations,self:'p4',setup:{}}
       :{doc:{stories:Array(25).fill({})}}})};
     createRoot(document.body.appendChild(document.createElement('div'))).render(
@@ -32,6 +37,17 @@ try {
     await page.addStyleTag({content:result.outputFiles.find(file=>file.path.endsWith('.css')).text});
     await page.addScriptTag({content:result.outputFiles.find(file=>file.path.endsWith('.js')).text});
     await page.waitForSelector('.fhg-resume');
+    await page.getByRole('button',{name:'鍵付きの語り'}).click();
+    await page.getByText('非公開原稿').waitFor();
+    await page.getByText('肉声を聴く').click();
+    await page.waitForSelector('dialog audio');
+    const clip=await page.locator('dialog audio').elementHandle();
+    await clip.evaluate(el=>{el.muted=true;return el.play()});
+    await page.waitForFunction(()=>document.querySelector('dialog audio').currentTime>0);
+    assert.match(await clip.getAttribute('src'),/^blob:/);
+    await page.getByRole('button',{name:'閉じる',exact:true}).click();
+    await page.waitForSelector('dialog',{state:'detached'});
+    assert.ok(await clip.evaluate(el=>el.paused));
     assert.equal(await page.locator('.fp-home-nav button').count(),4);
     await page.getByRole('button',{name:'家系図を開く'}).click();
     await page.waitForSelector('.ft-node.is-center');
