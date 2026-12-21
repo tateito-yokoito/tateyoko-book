@@ -1,6 +1,6 @@
 import { familyStorageFullMessage } from './lib/familyStorage.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Crop, ImagePlus } from 'lucide-react';
+import { ChevronLeft, Crop, ImagePlus, Images } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
 import FamilyEventFields from './FamilyEventFields.jsx';
 import { FamilyRecordEditor, FamilyRecordMetadata } from './FamilyRecordEditor.jsx';
@@ -46,6 +46,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const [recentEvents, setRecentEvents] = useState([]);
   const [compactView, setCompactView] = useState(false);
   const [groupByDecade, setGroupByDecade] = useState(false);
+  const [openEvent, setOpenEvent] = useState(null);
+  const eventHeading = useRef(null);
   const pendingSubmission = useRef(null);
   useEffect(() => setRecentEvents([]), [person.id]);
   useEffect(() => {
@@ -179,17 +181,43 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     .filter(record => record.personIds.includes(person.id))
     .sort((a,b) => b.createdAt.localeCompare(a.createdAt) || (a.position || 0) - (b.position || 0));
 
-  const recordGroups = new Map();
-  if (groupByDecade) {
-    const datedRecords = records.map(record => ({record,date:displayDate(record)}))
-      .sort(({date:a},{date:b}) => (Number(b.year) || 0)-(Number(a.year) || 0)
-        || (Number(b.month) || 0)-(Number(a.month) || 0) || (Number(b.day) || 0)-(Number(a.day) || 0));
-    for (const {record,date} of datedRecords) {
-      const decade = date.year ? `${Math.floor(date.year / 10) * 10}年代` : '年月未登録';
-      if (!recordGroups.has(decade)) recordGroups.set(decade, []);
-      recordGroups.get(decade).push(record);
+  const eventGroups = new Map();
+  const datedRecords = records.map(record => {
+    const event = linkedEvent(record);
+    const eventId = event?.factId || record.eventId;
+    const entry = { record, event, eventId, date:event?.year ? event : record };
+    if (eventId) {
+      if (!eventGroups.has(eventId)) eventGroups.set(eventId, []);
+      eventGroups.get(eventId).push(entry);
     }
-  } else recordGroups.set('', records);
+    return entry;
+  });
+  const eventEntries = openEvent?.personId === person.id ? eventGroups.get(openEvent.id) : null;
+  const eventGroup = eventEntries?.[0];
+  const eventTitle = eventGroup?.event?.label || eventGroup?.record.title || '出来事';
+  const compact = compactView && !eventGroup;
+  const overviewEntries = compact ? datedRecords : datedRecords.flatMap(entry => {
+    const members = eventGroups.get(entry.eventId);
+    if (!members || members.length === 1) return [entry];
+    if (members[0] !== entry) return [];
+    return [{ ...entry, members, cover:members.find(item => item.record.kind === 'photo')?.record || entry.record }];
+  });
+  const entries = eventEntries || overviewEntries;
+  const byDecade = groupByDecade && !eventGroup;
+  if (byDecade) entries.sort(({date:a},{date:b}) => (Number(b.year) || 0)-(Number(a.year) || 0)
+    || (Number(b.month) || 0)-(Number(a.month) || 0) || (Number(b.day) || 0)-(Number(a.day) || 0));
+  const recordGroups = new Map();
+  for (const entry of entries) {
+    const decade = !byDecade ? '' : entry.date.year ? `${Math.floor(entry.date.year / 10) * 10}年代` : '年月未登録';
+    if (!recordGroups.has(decade)) recordGroups.set(decade, []);
+    recordGroups.get(decade).push(entry);
+  }
+  useEffect(() => {
+    if (!openEvent || draft || reading) return;
+    eventHeading.current?.focus({ preventScroll:true });
+    eventHeading.current?.scrollIntoView({ block:'nearest' });
+  }, [openEvent, draft, reading]);
+  const backToRecordsLabel = eventGroup ? '出来事の写真・動画へ戻る' : '記録へ戻る';
   const bulkDetails = draft?.bulkDetails || {};
 
   const beginUpload = useCallback((files, initialPeople) => {
@@ -449,7 +477,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   return <section className="frs" aria-label="人物の記録">
     {store === previewStore && <p className="frs-preview-note">プレビュー · 選んだファイルはこのブラウザーに保存されます</p>}
     {reading ? <section className="frs-editor">
-      {!initialEditorId && <button type="button" className="frs-back" onClick={() => setReading(null)}><ChevronLeft size={18} aria-hidden="true"/>記録へ戻る</button>}
+      {!initialEditorId && <button type="button" className="frs-back" onClick={() => setReading(null)}><ChevronLeft size={18} aria-hidden="true"/>{backToRecordsLabel}</button>}
       <h2>{reading.title || (reading.kind==='video' ? '記録の動画' : '記録の写真')}</h2>
       <div className="frs-media frs-full"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} record={reading} loadMedia={store.loadMedia} openVideo={store.openVideo} full onViewed={store.measureOpen}/></div>
       {reading.memo && <p>{reading.memo}</p>}
@@ -465,7 +493,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         setDraft(null);
         setError('');
       }}>
-        <ChevronLeft size={18} aria-hidden="true"/>記録へ戻る
+        <ChevronLeft size={18} aria-hidden="true"/>{backToRecordsLabel}
       </button>}
       <h2 ref={editorHeading} tabIndex={-1}>{draft.mode === 'add' ? `${draft.records.length}件を追加`
         : draft.mode === 'individual' ? `${draft.index + 1} / ${draft.records.length}件目`
@@ -630,7 +658,13 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         title="記録の写真を調整" onClose={() => setCorrectionFile(null)}
         onComplete={file => { validateFamilyMediaFiles([file]); changeDetails({adjustedFile:file}); }}/>
     </FamilyRecordEditor> : initialEditorId ? <p role={error ? 'alert' : 'status'}>{error || '記録を読み込んでいます…'}</p> : <>
-      <div className="frs-toolbar">
+      {eventGroup ? <>
+        <button type="button" className="frs-back" onClick={() => setOpenEvent(null)}>
+          <ChevronLeft size={18} aria-hidden="true"/>記録へ戻る
+        </button>
+        <div className="frs-toolbar"><h2 ref={eventHeading} tabIndex={-1}>{eventTitle}</h2></div>
+        <p className="frs-help">{[dateLabel(eventGroup.date), `${eventEntries.length}件`].filter(Boolean).join(' · ')}</p>
+      </> : <><div className="frs-toolbar">
         <h2>記録</h2>
         {pageScope && <button type="button" className="frs-scope-button"
           aria-label={`記録の基本共有範囲 · ${recordScopeLabels[pageScope.scope]}`}
@@ -647,39 +681,44 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         scopeLegend={null}
         value={pageDraft} onChange={setPageDraft} groups={pageScope.groups} canEdit={pageScope.canEdit}
         onSave={savePageScope} onClose={() => setPageDraft(null)} saving={saving}/>}
-      <p className="frs-help">年代やメモは、あとから追加できます。</p>
+      <p className="frs-help">年代やメモは、あとから追加できます。</p></>}
       {notice && <p className="frs-notice" role="status">{notice}</p>}
       {error && <p className="fp-error" role="alert">{error}</p>}
       {!stored && (error ? <button type="button" className="frs-secondary" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>
         : <p className="frs-help" role="status">記録を読み込んでいます…</p>)}
       {records.length > 0 ? <>
-        <div className="frs-view-controls">
+        {!eventGroup && <div className="frs-view-controls">
           <div className="frs-view-options" role="group" aria-label="記録の表示">
             <button type="button" className="frs-secondary" aria-pressed={!compactView} onClick={()=>setCompactView(false)}>標準</button>
             <button type="button" className="frs-secondary" aria-pressed={compactView} onClick={()=>setCompactView(true)}>コンパクト</button>
           </div>
           <label><input type="checkbox" checked={groupByDecade} onChange={event => setGroupByDecade(event.target.checked)}/>年代でまとめる</label>
-        </div>
+        </div>}
         <div className="frs-record-groups">
         {[...recordGroups].map(([decade, entries]) => <section className="frs-record-group" key={decade} aria-label={decade || undefined}>
-        {decade && <h3>{decade} <small>{entries.length}件</small></h3>}
-        <ul className={`frs-grid${compactView ? ' frs-grid-compact' : ''}`}>
-        {entries.map((record, index) => {
-          const event = linkedEvent(record);
-          const label = record.title || event?.label;
-          const date = dateLabel(displayDate(record));
-          return <li key={record.id}>
-          <button type="button" className="frs-tile" onClick={() => edit(record)} disabled={!stored || saving}
-            aria-label={`${label || `未整理の${record.kind === 'video' ? '動画' : '写真'} ${index + 1}`}を${record.canEdit===false ? '見る' : '編集'}${record.individualScope ? '（個別設定・'+recordScopeLabels[record.individualScope]+'）' : ''}`}>
-            <span className="frs-media"><RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} record={record} loadMedia={store.loadMedia} openVideo={store.openVideo}/></span>
+        {decade && <h3>{decade} <small>{entries.reduce((count, entry) => count + (entry.members?.length || 1), 0)}件</small></h3>}
+        <ul className={`frs-grid frs-shelf-grid${compact ? ' frs-grid-compact' : ''}`}>
+        {entries.map(({record,event,eventId,date,members,cover}, index) => {
+          const label = members ? event?.label || record.title || '出来事' : record.title || event?.label;
+          const dateText = dateLabel(date);
+          const count = members?.length;
+          return <li key={members ? `event:${eventId}` : record.id}>
+          <button type="button" className="frs-tile"
+            onClick={() => members ? setOpenEvent({id:eventId,personId:person.id}) : edit(record)} disabled={!stored || saving}
+            aria-label={count ? `${label}、${count}件の写真・動画を開く`
+              : `${label || `未整理の${record.kind === 'video' ? '動画' : '写真'} ${index + 1}`}を${record.canEdit===false ? '見る' : '編集'}${record.individualScope ? '（個別設定・'+recordScopeLabels[record.individualScope]+'）' : ''}`}>
+            <span className="frs-media">
+              <RecordMedia mediaCache={store.mediaCache} mediaScope={person.id} record={cover || record} loadMedia={store.loadMedia} openVideo={store.openVideo}/>
+              {count && <span className="frs-event-count" aria-hidden="true"><Images size={15}/>{count}件</span>}
+            </span>
             <span className="frs-caption">
-              {record.individualScope && <span className="frs-item-scope" role="img"
+              {!members && record.individualScope && <span className="frs-item-scope" role="img"
                 aria-label={`個別設定 · ${recordScopeLabels[record.individualScope]}`}><RecordScopeIcon scope={record.individualScope} size={15}/></span>}
               {(label || record.memo) && <strong>{label || record.memo}</strong>}
-              {date ? <small>{date}</small> : !label && !record.memo && <small>未整理</small>}
+              {dateText ? <small>{dateText}</small> : !label && !record.memo && <small>未整理</small>}
             </span>
           </button>
-          {!compactView && publicationOptions?.is_self && record.canEdit===false && <button type="button" className="frs-secondary"
+          {!members && !compact && publicationOptions?.is_self && record.canEdit===false && <button type="button" className="frs-secondary"
             onClick={()=>unlinkRecord(record)}>自分との関連づけを解除</button>}
           </li>;
         })}
