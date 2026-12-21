@@ -1,3 +1,4 @@
+import './interview-actions.css';
 import React,{useState,useEffect} from 'react';
 
 export default function InterviewFamilySetup({api,pid,recipient,data,onSave,busy,onCancel}){
@@ -60,6 +61,6 @@ export default function InterviewFamilySetup({api,pid,recipient,data,onSave,busy
  </fieldset>
  <footer style={{position:'sticky',bottom:0,background:'#f7f6ef',padding:12}}>
  {error&&<p role="alert">{error}</p>}
- <button disabled={disabled} className="bg-[#225641] text-white px-4 py-3 rounded-xl disabled:opacity-50" onClick={()=>onSave(work)}>{loading?'写真を準備中…':'家族設定を非公開で保存'}</button>　
+ <button disabled={disabled} className="studio-action m-1" onClick={()=>onSave(work)}>{loading?'写真を準備中…':'家族設定を非公開で保存'}</button>　
  <button disabled={busy||loading} onClick={onCancel}>戻る</button></footer></main>
 }
