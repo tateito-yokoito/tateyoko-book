@@ -133,11 +133,12 @@ export async function guestTrialBookStarted(client) {
   return data === true;
 }
 
-export function trialPersonUrl(personId, location = window.location) {
+export function trialPersonUrl(personId, location = window.location, { fromRing = false } = {}) {
   if (!uuidPattern.test(personId || '')) throw new Error('人物を確認できません。');
   const url = new URL('/',location.origin);
   url.searchParams.set('guest_trial','1');
   url.searchParams.set('person',personId);
+  if (fromRing) url.searchParams.set('from_ring','1');
   if (new URLSearchParams(location.search).get('family_record_sharing') === '1')
     url.searchParams.set('family_record_sharing','1');
   return url.toString();

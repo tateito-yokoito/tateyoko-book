@@ -601,7 +601,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     ]);
     const [nextFacts, nextStories] = await Promise.all([
       familyPlaceFacts(dataClient, personId, contextualRecords),
-      familyPlaceStories(dataClient, personId),
+      familyPlaceStories(dataClient, personId, { trialLabels: !publicDemo }),
     ]);
     if (!isCurrent()) return;
     setFacts({ personId, items: nextFacts });
@@ -2289,7 +2289,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           source:'free', id:row.id, theme:CHILDHOOD_TRIAL_QUESTIONS.some(q => q.id === row.question_key) ? '幼い頃' : '無料3問', question:row.question_text,
           body:row.body || row.transcript_readable || row.transcript_raw || '',
           visibility:row.visibility, revision:row.revision, hasAudio:row.has_audio,
-          photoCount:row.photo_count,
+          photoCount:row.photo_count, unlinkedTrial:row.unlinked_trial,
         })),
         ...bookStories.map(row => ({ source:'book', id:row.id, projectId:row.book_project_id,
           questionId:row.question_id, canEdit:row.can_edit, canLock:row.can_lock, canDelete:row.can_delete,
@@ -2375,7 +2375,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onProfile={!person.profile_read_only && (canManageFamily || !publicDemo) ? () => startProfile() : null}
       onInvitePerson={(publicDemo && !groupPreview) || (!canManageFamily && !branchInviteIds.has(person.id)) || person.id === selfId ? null : () => setScreen('family-invitation')}
       onOpenBook={publicDemo || !canManageFamily ? null : openBookIntroduction}
-      onTryFreeTrial={openFreeTrial}
+      onTryFreeTrial={openFreeTrial && person.id === selfId
+        ? id => window.location.assign(trialPersonUrl(id, window.location, { fromRing: true })) : null}
       onResumeBook={publicDemo ? null : id => resumeBook(id).catch(() => setError('BOOKを開けませんでした。'))}
       onOpenStory={openStory} busy={busy}
       timelinePeople={people}

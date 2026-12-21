@@ -13,7 +13,7 @@ const allowedOrigins = new Set([
   'http://localhost:5178',
   Deno.env.get('GUEST_TRIAL_PREVIEW_ORIGIN') || LIVE_SITE,
   ...(Deno.env.get('SUPABASE_URL')?.includes('zpswxefgfabzvxdbtyvq')
-    ? ['https://tateyoko-book-test.vercel.app'] : []),
+    ? ['https://tateyoko-book-test.vercel.app', 'https://tateyoko-nenrin-trial-test.vercel.app'] : []),
 ]);
 const encoder = new TextEncoder();
 const childhoodIds = new Set([
@@ -237,8 +237,53 @@ serve(async request => {
       return respond({ removed, retained });
     }
 
-    if (action === 'start') {
+    if (action === 'start' || action === 'account-resume') {
       const body = await request.json().catch(() => ({}));
+      const personId = body.personId;
+      let resumeUserId: string | null = null;
+      let accountToken: ((id: string) => Promise<string>) | null = null;
+      if (personId || action === 'account-resume') {
+        if (!uuidPattern.test(personId || '') || body.giftToken)
+          return respond({ error: '人物を確認できません' }, 400);
+        const jwt = request.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
+        if (!jwt) return respond({ error: 'ログインしてからお試しください' }, 401);
+        const { data: { user }, error: identityError } = await admin.auth.getUser(jwt);
+        if (identityError || !user || user.is_anonymous)
+          return respond({ error: 'ログインしてからお試しください' }, 401);
+        const account = createClient(url, key, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${jwt}` } },
+        });
+        const [{ data: link, error: linkError }, { data: started, error: startedError }] =
+          await Promise.all([
+            account.from('user_person_links').select('person_id').eq('person_id', personId)
+              .eq('user_id', user.id).eq('role', 'self').maybeSingle(),
+            account.rpc('guest_trial_book_started'),
+          ]);
+        if (linkError || (startedError && startedError.code !== '42501')) throw linkError || startedError;
+        if (!link || started || startedError)
+          return respond({ error: 'この人物の無料３問は開けません' }, 403);
+        resumeUserId = user.id;
+        // Keep the existing opaque guest credential hash at rest.
+        const signingKey = await crypto.subtle.importKey('raw',
+          encoder.encode(Deno.env.get('GUEST_TRIAL_ACCOUNT_RESUME_SECRET') || key),
+          { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+        accountToken = async id => hex(new Uint8Array(await crypto.subtle.sign('HMAC', signingKey,
+          encoder.encode(`nenrin-trial:v1:${id}:${user.id}:${personId}`))));
+        if (action === 'account-resume') {
+          const { data: previous, error: previousError } = await admin.from('guest_trial_sessions')
+            .select('id,token_hash,expires_at,question_version').eq('resume_user_id', user.id)
+            .eq('resume_person_id', personId).in('status', ['active', 'completed'])
+            .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })
+            .order('id', { ascending: false }).limit(1).maybeSingle();
+          if (previousError) throw previousError;
+          const sessionToken = previous && await accountToken(previous.id);
+          if (sessionToken && await hash(sessionToken) === previous?.token_hash)
+            return respond({ sessionToken, sessionId: previous.id, expiresAt: previous.expires_at,
+              questionVersion: previous.question_version });
+          return respond({ sessionToken: null });
+        }
+      }
       const giftToken = body.giftToken;
       const kind = giftToken ? 'gift' : 'self';
       const questionVersion = kind === 'self' && body.questionVersion === curriculum.version
@@ -266,10 +311,12 @@ serve(async request => {
       // Keep an IP-level cap while allowing repeated release-day device tests.
       if ((count || 0) >= 30) return respond({ error: '本日の体験上限に達しました' }, 429);
 
-      const sessionToken = token();
+      const sessionId = crypto.randomUUID();
+      const sessionToken = accountToken ? await accountToken(sessionId) : token();
       const { data: session, error } = await admin.from('guest_trial_sessions').insert({
-        token_hash: await hash(sessionToken), origin_kind: kind, question_version:questionVersion,
+        id: sessionId, token_hash: await hash(sessionToken), origin_kind: kind, question_version:questionVersion,
         gift_link_id: giftLinkId, creator_ip_hash: ipHash,
+        ...(resumeUserId ? { resume_user_id: resumeUserId, resume_person_id: personId } : {}),
       }).select('id,expires_at').single();
       if (error) throw error;
       const { error: eventError } = await admin.from('guest_trial_funnel_events')
