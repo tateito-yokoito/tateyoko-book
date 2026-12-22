@@ -638,6 +638,46 @@ function separateCouplesSiblings(blocks, currentCouples, side) {
 
 const bridgeCount = plan => plan.paths.reduce((count,path) => count+(path.bridges?.length || 0),0);
 
+// A whole tree has one geography. The selected person is the viewport
+// target, not a reason to reorder older generations on every click.
+export function layoutTreeOverview(people, relations, { selfId,style,spacing,era } = {}) {
+  const incoming = new Map(people.map(p => [p.id,new Set()]));
+  for (const r of relations) {
+    if (r.relation_type==='parent_child' && incoming.has(r.person_a_id))
+      incoming.get(r.person_b_id)?.add(r.person_a_id);
+  }
+  // Bound the work even in large families. Try the owner and up to two
+  // independent parent groups where several branches must be routed.
+  const anchors = new Set([incoming.has(selfId) ? selfId : people[0]?.id]);
+  const seen = new Set();
+  for (const [id,parents] of [...incoming].sort((a,b) => b[1].size-a[1].size)) {
+    if (parents.size < 2 || anchors.size >= 3) break;
+    const key = JSON.stringify([...parents].sort());
+    if (seen.has(key)) continue;
+    seen.add(key);
+    anchors.add(id);
+  }
+  let best, score;
+  for (const centerId of anchors) {
+    const plan = layoutWholeFamily(people,relations,{ centerId,layoutMode:'whole',style,spacing,era,
+      branchOrder:ancestorBranchOrder(people,relations,centerId) });
+    const rank = [plan.paths.filter(p => p.detour && !p.past).length,bridgeCount(plan),
+      plan.shortBends || 0,plan.width];
+    if (!best || rank.some((value,i) => value<score[i] && rank.slice(0,i).every((n,j)=>n===score[j]))) {
+      best=plan;
+      score=rank;
+    }
+    if (!score[0] && !score[1] && !score[2]) break;
+  }
+  return best;
+}
+
+export function centerTreeOverview(plan,centerId) {
+  const level = plan.nodes.find(n => n.person.id===centerId)?.generation;
+  if (!level) return plan;
+  return { ...plan,nodes:plan.nodes.map(n => ({ ...n,generation:n.generation-level })) };
+}
+
 // A single, deterministic geometry plan drives the screen and A4 print.
 export function layoutWholeFamily(people, relations, options = {}) {
   const candidate = preferCurrent => {
@@ -956,6 +996,26 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
         for (let i=index;i<=end;i++) row[i].x+=delta;
       }
     }
+    // Align individual ends of a marriage, not just the couple midpoint.
+    // Moving the spouses apart a little can straighten two independent
+    // lineages where translating the entire couple would straighten neither.
+    if (layoutMode === 'whole') for (const row of rows.values()) {
+      for (const [i,node] of row.entries()) {
+        const id = node.person.id;
+        const inputs = linksByChild.get(id);
+        if (!inputs.length || inputs.length>2) continue;
+        const pair = groupedParentLinks.get(id).get(inputs[0].person_a_id);
+        if (inputs.length===2 && !pair) continue;
+        const sources = inputs.map(r => placed.get(r.person_a_id));
+        if (sources.some(n => !n || n.generation!==node.generation-1
+          || offspring.get(n.person.id)?.size!==1)) continue;
+        const target = (sources[0].x+sources.at(-1).x)/2;
+        if (Math.abs(node.x-target)>64 || node.x===target) continue;
+        const gap = TREE_NODE_WIDTH+personGap;
+        if ((i && row[i-1].x+gap>target) || (row[i+1] && row[i+1].x-gap<target)) continue;
+        node.x=target;
+      }
+    }
   }
   const minX=Math.min(...nodes.map(n=>n.x)), maxX=Math.max(...nodes.map(n=>n.x));
   const width=maxX-minX+TREE_NODE_WIDTH+48;
@@ -1227,5 +1287,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     // Join the routed pieces without starting a new subpath at the corners.
     return { id:childId,d:stem + ` H ${entry}` + child.slice(`M ${entry} ${y}`.length) };
   });
-  return { width, height, nodes, paths, childJunctions, partnerPairs:marriages.map(r => [r.person_a_id,r.person_b_id]), adoptiveRoutes, metrics, reorderedPartners, reorderedFamilies };
+  const shortBends = forks.filter(f => f.children.length===1
+    && Math.abs(f.x-f.children[0].entry)>.001 && Math.abs(f.x-f.children[0].entry)<65).length;
+  return { width, height, nodes, paths, childJunctions, shortBends, partnerPairs:marriages.map(r => [r.person_a_id,r.person_b_id]), adoptiveRoutes, metrics, reorderedPartners, reorderedFamilies };
 }

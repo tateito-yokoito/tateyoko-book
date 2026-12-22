@@ -6,7 +6,7 @@ import FamilyTreeMenu from './FamilyTreeMenu.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
 import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, parentageLabel, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption, personTreeLifeCaption } from './lib/personAge.js';
-import { ancestorBranchOrder, layoutWholeFamily, TREE_NODE_WIDTH, TREE_SPOUSE_RAIL_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
+import { ancestorBranchOrder, layoutWholeFamily, layoutTreeOverview, centerTreeOverview, TREE_NODE_WIDTH, TREE_SPOUSE_RAIL_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
 import { familyTreeBranchMarks } from './lib/familyTreeBranchMarks.js';
 import './family-tree.css';
@@ -237,8 +237,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const { parents, spouses, siblings, children, partnerParents } = treeNeighbors(centerId, people, relations);
   const branchOrder = useMemo(() => improved ? ancestorBranchOrder(people,relations,centerId) : null,
     [people,relations,centerId,improved]);
-  const whole = useMemo(() => layoutWholeFamily(people,relations,{ centerId, branchOrder,
-    layoutMode:improved ? 'whole' : undefined, style, spacing, era:geometryEra }), [people,relations,centerId,branchOrder,improved,style,spacing,geometryEra]);
+  const overview = useMemo(() => improved
+    ? layoutTreeOverview(people,relations,{ selfId,style,spacing,era:geometryEra }) : null,
+    [improved,people,relations,selfId,style,spacing,geometryEra]);
+  const whole = useMemo(() => overview ? centerTreeOverview(overview,centerId)
+    : layoutWholeFamily(people,relations,{ centerId,branchOrder }),
+    [overview,people,relations,centerId,branchOrder]);
   const generations = useMemo(() => new Map(whole.nodes.map(node => [node.person.id,node.generation])),[whole]);
   const branchModel = useMemo(() => createFamilyTreeBranches(people,relations),[people,relations]);
   const base = useMemo(() => familyTreeScope(viewMode,centerId,people,relations),[viewMode,centerId,people,relations]);

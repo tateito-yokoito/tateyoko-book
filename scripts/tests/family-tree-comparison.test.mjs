@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { scenarios } from '../previews/tree-comparison/scenarios.js';
 import { familyTreeScope, parentageKind } from '../../src/lib/familyTreeModel.js';
 import { createFamilyTreeBranches } from '../../src/lib/familyTreeBranches.js';
-import { ancestorBranchOrder, layoutWholeFamily, TREE_NODE_WIDTH, TREE_NODE_HEIGHT } from '../../src/lib/familyTreeLayout.js';
+import { layoutTreeOverview, centerTreeOverview, ancestorBranchOrder, layoutWholeFamily, TREE_NODE_WIDTH, TREE_NODE_HEIGHT } from '../../src/lib/familyTreeLayout.js';
 
 const centerId = 'self';
 function fixturePlan(name, mode, improved = true) {
@@ -218,6 +218,21 @@ test('biological and adoptive lines have separate entry points when an adoptive 
         .map(path => [path.parentage,Number(path.d.split(' ')[1])]));
       assert.ok(Math.abs(byKind.get('biological')-byKind.get('adoptive'))>=22);
       assert.equal(plan.adoptiveRoutes.length,1);
+    }
+  }
+});
+
+test('recentering an overview preserves adoption routing and reanchors generations', () => {
+  const { people, relations } = scenarios.adoptive;
+  for (const style of ['photo', 'classic']) {
+    const overview = layoutTreeOverview(people, relations, { selfId: centerId, style });
+    const positions = plan => plan.nodes.map(n => [n.person.id, n.x, n.y]);
+    const original = positions(overview);
+    for (const { id } of people) {
+      const plan = centerTreeOverview(overview, id);
+      assert.equal(plan.nodes.find(n => n.person.id === id).generation, 0);
+      assert.deepEqual(positions(plan), original);
+      assert.deepEqual(plan.paths, overview.paths);
     }
   }
 });
