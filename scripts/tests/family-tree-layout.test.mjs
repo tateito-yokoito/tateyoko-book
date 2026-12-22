@@ -575,3 +575,22 @@ test('a central couple keeps the siblings on both sides at a single stride', () 
     for (let i=1;i<xs.length;i++) assert.equal(xs[i]-xs[i-1],TREE_NODE_WIDTH+plan.metrics.personGap);
   }
 });
+
+test('married children with two sets of parents keep independent branches clear of the adoption line', () => {
+  const pairs=[['wife','husband'],['a','b'],['c','d'],['e','f'],['g','h']];
+  const people=pairs.flatMap(pair=>pair.map((id,i)=>({id,gender:i?'male':'female'})))
+    .concat(['child','sib1','sib2','sib3','sib4','sib5'].map(id=>({id})));
+  const edges=pairs.map(([a,b])=>link(a+b,'spouse',a,b));
+  for (const [index,children] of [['child'],['husband'],['wife'],['husband'],['b','sib1','sib2','sib3','sib4','sib5']].entries())
+    for(const parent of pairs[index]) for(const child of children)
+      edges.push({...link(parent+child,'parent_child',parent,child),parentage_kind:index===1?'adoptive':'standard'});
+  for (const style of ['photo','classic']) {
+    const centerId='child';
+    const plan=layoutWholeFamily(people,edges,{centerId,style,layoutMode:'whole',
+      branchOrder:ancestorBranchOrder(people,edges,centerId)});
+    assert.equal(plan.nodes.length,people.length);
+    assert.equal(plan.adoptiveRoutes.length,1);
+    assert.equal(plan.paths.flatMap(p=>p.bridges||[]).length,0);
+    assert.equal(plan.shortBends,0);
+  }
+});

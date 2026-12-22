@@ -720,6 +720,12 @@ export function layoutWholeFamily(people, relations, options = {}) {
     if (options.layoutMode==='whole') {
       const compact=buildTree(people,relations,options,preferCurrent,new Map(),{...placement,compact:true});
       if (bridgeCount(compact)<=bridgeCount(best) && compact.shortBends<=best.shortBends) best=compact;
+      // Route again before accepting a reordering or narrowing the whitespace.
+      // Fallback to the old layout if it creates new bends or crossings.
+      const balanced=buildTree(people,relations,options,preferCurrent,new Map(),
+        {...placement,compact:true,balance:true});
+      if (balanced.shortBends<=best.shortBends && (bridgeCount(balanced)<bridgeCount(best)
+        || (bridgeCount(balanced)===bridgeCount(best) && balanced.width<best.width))) best=balanced;
     }
     return best;
   };
@@ -1046,6 +1052,32 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     // the column constraint once the child rows have been placed.
     if (layoutMode==='whole') for (const row of [...rows.values()].reverse()) {
       const stride=TREE_NODE_WIDTH+personGap;
+      if (placement?.balance) {
+        // Match independent parent pairs to the order of married children.
+        const source=new Map();
+        for (let i=0;i<row.length-1;i++){
+          const id=row[i].person.id, next=row[i+1].person.id;
+          const c=offspring.get(id);
+          if(root(id)!==root(next)||groups.get(root(id)).length!==2||c?.size!==1
+            ||offspring.get(next)?.size!==1||!offspring.get(next).has([...c][0])) continue;
+          const child=placed.get([...c][0]);
+          if(child.generation!==row[i].generation+1)continue;
+          const family=root(child.person.id);
+          const other=source.get(family);
+          if(other && groups.get(family).length===2 && child.x<other.child.x && !linksByChild.get(id).length && !linksByChild.get(next).length
+            && linksByChild.get(other.child.person.id).length>2) {
+            const k=other.index;
+            const moving=row.splice(i,2);
+            const x=Math.max(row[k].x,child.x-1.6*stride);
+            const delta=x-row[k].x+stride*2;
+            for(let j=k;j<i;j++)row[j].x+=delta;
+            for(let j=i;j<row.length;j++)row[j].x=Math.max(row[j].x,row[j-1].x+stride);
+            moving[0].x=x; moving[1].x=x+stride;
+            row.splice(k,0,...moving);
+            source.clear();
+          } else source.set(family,{index:i,child});
+        }
+      }
       if (placement?.compact) {
         // Keep connected sibling runs close to the marriage that has
         // descendants. Never drag another couple through a generation.
@@ -1116,6 +1148,27 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
           || (row[end+1] && row[end].x+delta>row[end+1].x-stride+.001)) continue;
         for (let k=index;k<=end;k++) row[k].x+=delta;
       }
+    }
+  }
+  if (placement?.balance && layoutMode==='whole') {
+    // Find a shared empty column above the point where the branches join.
+    // Translate the descendants by half as much to preserve their centering.
+    const stride=TREE_NODE_WIDTH+personGap;
+    const generations=[...new Set(nodes.map(n=>n.generation))];
+    const sorted=nodes.slice().sort((a,b)=>a.x-b.x);
+    let best;
+    for(const g of generations) {
+      const upper=sorted.filter(n=>n.generation<=g);
+      const lower=sorted.filter(n=>n.generation>g);
+      for(let i=1;i<upper.length;i++) {
+        const l=upper[i-1].x,r=upper[i].x,gap=r-l;
+        if(gap<=stride*3 || gap<=(best?.gap??0) || lower[0]?.x<l-4*stride || lower.at(-1)?.x>r+4*stride)continue;
+        best={gap,g,r};
+      }
+    }
+    if(best){
+      const shift=best.gap-stride*1.45;
+      for(const n of nodes) n.x-=n.generation>best.g ? shift/2 : n.x>=best.r?shift:0;
     }
   }
   const minX=Math.min(...nodes.map(n=>n.x)), maxX=Math.max(...nodes.map(n=>n.x));
