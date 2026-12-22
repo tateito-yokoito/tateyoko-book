@@ -21,8 +21,10 @@ function Stroke({line:l}) {
   return <g fill="none">
     {l.cross?.filter(y=>y>l.y1 && y<l.y2).map((y,i)=><path key={i}
       d={'M '+l.x+' '+(y-.19)+' v .38'} stroke="white" strokeWidth={double ? .42 : .29}/>)}
-    <path d={d} stroke="#282721" strokeLinecap={double?"square":"butt"} strokeWidth={double ? .19 : .057} strokeDasharray={l.kind==='past'?'.26 .16':undefined}/>
-    {double && <path d={d} stroke="white" strokeWidth=".082"/>}
+    {(double ? [-.075,.075] : [0]).map(offset=>
+      <path key={offset} d={d} stroke="#282721" strokeLinecap="butt" strokeWidth=".057"
+        transform={vertical ? `translate(${offset} 0)` : `translate(0 ${offset})`}
+        strokeDasharray={l.kind==='past'?'.26 .16':undefined}/>)}
   </g>;
 }
 
@@ -49,7 +51,7 @@ export function PaperPage({layout,page,index,title,credit,date,brand}) {
       </g>)}
     </g>
     <g fontSize="9">
-      <text x={inset} y={H-inset}>横二重線　夫婦　　縦一重線　親子{hasAdoption?'　　親子の二重線　養子縁組':''}{lines.some(l=>l.kind==='past')?'　　破線　離婚':''}</text>
+      <text x={inset} y={H-inset}>横二重線　夫婦　　縦一重線　親子{hasAdoption?'　　子への縦二重線　養子縁組':''}{lines.some(l=>l.kind==='past')?'　　破線　離婚':''}</text>
       {total>1 && <text x={W/2} y={H-inset} textAnchor="middle">{r>0?'↑ '+(index+1-cols)+'　':''}{c>0?'← '+index+'　':''}【 {index+1} / {total} 】{c+1<cols?'　'+(index+2)+' →':''}{r+1<rows?'　'+(index+1+cols)+' ↓':''}</text>}
       {brand && <text x={W-inset} y={H-inset} textAnchor="end">たて糸 ∞ よこ糸</text>}
     </g>

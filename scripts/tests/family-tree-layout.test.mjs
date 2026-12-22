@@ -397,7 +397,9 @@ test('a third adoptive parent keeps the biological couple connected and has a se
   const biological=plan.paths.find(row=>row.id==='trunk:couple:father:mother|0');
   const adoptive=plan.paths.find(row=>row.id==='trunk:parent:adoptive:adoptive|0');
   assert.equal(biological.parentage,'biological');
-  assert.equal(adoptive.parentage,'adoptive');
+  assert.equal(adoptive.parentage,'standard');
+  assert.equal(plan.adoptiveRoutes.length,1);
+  assert.equal(plan.adoptiveRoutes[0].parentage,'adoptive');
   const childPaths=plan.paths.filter(row=>row.id.startsWith('child:'));
   assert.equal(childPaths.length,2);
   assert.notEqual(childPaths[0].d.split(' ')[1],childPaths[1].d.split(' ')[1]);

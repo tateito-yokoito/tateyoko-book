@@ -1,3 +1,4 @@
+import { formalTree } from '../../src/lib/treePaper.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scenarios } from '../previews/tree-comparison/scenarios.js';
@@ -150,7 +151,7 @@ test('classic defaults to 85 percent and reserves extra room for long names and 
   assert.ok(plan.childJunctions[0].y<child.y);
 });
 
-test('adoptive rails share an uninterrupted path around every child corner and meet the spouse line', () => {
+test('only the child legs are doubled when all siblings are adopted', () => {
   const people = [{ id:'mother',gender:'female' },{ id:'father',gender:'male' },{ id:'self' },{ id:'sibling' }];
   const relations = [{ id:'pair',relation_type:'spouse',person_a_id:'mother',person_b_id:'father' },
     ...['mother','father'].flatMap(parent => ['self','sibling'].map(child => ({
@@ -160,15 +161,17 @@ test('adoptive rails share an uninterrupted path around every child corner and m
     const plan = layoutWholeFamily(people,relations,{ centerId,style,layoutMode:'focus' });
     const spouse = plan.paths.find(path=>path.id==='pair');
     assert.equal(plan.adoptiveRoutes.length,2);
+    const trunk=plan.paths.find(p=>p.id.startsWith('trunk:'));
+    assert.equal(Number(trunk.spouseD.split(' ')[2]),spouse.y+2.5);
     for (const route of plan.adoptiveRoutes) {
-      assert.equal(route.d.split('M ').length,2);
-      assert.match(route.d,/^M [^ ]+ [^ ]+ V [^ ]+ H [^ ]+ V [^ ]+$/);
-      assert.equal(Number(route.d.split(' ')[2]),spouse.y+2.5);
+      assert.match(route.id,/^child:/);
+      assert.match(route.d,/^M [^ ]+ [^ ]+ V [^ ]+$/);
+      assert.equal(Number(route.d.split(' ')[2]),plan.childJunctions[0].y);
     }
   }
 });
 
-test('biological and adoptive trunks both start at the bottom rail of the same spouse link', () => {
+test('biological and adoptive siblings share one trunk and a single horizontal rail', () => {
   const people = [{ id:'mother',gender:'female' },{ id:'father',gender:'male' },{ id:'self' },{ id:'sibling' }];
   const relations = [{ id:'pair',relation_type:'spouse',person_a_id:'mother',person_b_id:'father' },
     ...['mother','father'].flatMap(parent => ['self','sibling'].map(child => ({
@@ -180,13 +183,16 @@ test('biological and adoptive trunks both start at the bottom rail of the same s
     const spouse = plan.paths.find(path=>path.id==='pair');
     const biological = plan.paths.find(path=>path.id.startsWith('trunk:') && path.parentage==='biological');
     const adoptive = plan.adoptiveRoutes[0];
-    const start = path => path.split(' ').slice(0,3).join(' ');
-    const [a,b] = [biological.spouseD,adoptive.d].map(d => start(d).split(' ').slice(1).map(Number));
-    for (const [x,y] of [a,b]) {
-      assert.equal(y,spouse.y+2.5);
-      assert.ok(x > spouse.rail.left && x < spouse.rail.right);
-    }
-    assert.ok(Math.abs(a[0]-b[0]) >= 10);
+    assert.equal(plan.paths.filter(p=>p.id.startsWith('trunk:')).length,1);
+    assert.equal(plan.paths.filter(p=>p.id.startsWith('branch:')).length,1);
+    assert.equal(plan.adoptiveRoutes.length,1);
+    assert.equal(Number(biological.spouseD.split(' ')[2]),spouse.y+2.5);
+    assert.equal(Number(adoptive.d.split(' ')[2]),plan.drawingJunctions[0].y);
+    assert.match(adoptive.id,/:self$/);
+    const paper=formalTree(plan,centerId);
+    const [leg]=paper.lines.filter(l=>l.kind==='adoptive');
+    assert.equal(paper.lines.filter(l=>l.kind==='adoptive').length,1);
+    assert.ok(paper.lines.some(l=>l.y===leg.y1 && l.x1<leg.x && l.x2>leg.x));
   }
 });
 
@@ -234,5 +240,15 @@ test('recentering an overview preserves adoption routing and reanchors generatio
       assert.deepEqual(positions(plan), original);
       assert.deepEqual(plan.paths, overview.paths);
     }
+  }
+});
+
+test('outer ancestors follow their only child even across a wide row',()=>{
+  const people=['a','b','c','d','e','f','g','h','i','j','k','l'].map(id=>({id}));
+  const relations=[['a','d'],['b','j'],['c','k']].map(([a,b])=>({id:a+b,relation_type:'parent_child',person_a_id:a,person_b_id:b}));
+  for(const style of ['photo','classic']){
+    const plan=layoutTreeOverview(people,relations,{selfId:'d',style});
+    const x=id=>plan.nodes.find(n=>n.person.id===id).x;
+    for(const link of relations) assert.equal(x(link.person_a_id),x(link.person_b_id));
   }
 });

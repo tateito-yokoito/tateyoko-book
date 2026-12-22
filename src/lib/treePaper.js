@@ -22,7 +22,7 @@ export function formalTree(plan,centerId,mode='auto',maiden=true) {
   });
   const byId=new Map(nodes.map(n=>[n.id,n]));
   const rows=unique(nodes.map(n=>n.row));
-  const links=plan.childJunctions.map(j=>({...j,children:[...j.childIds].map(id=>byId.get(id))}));
+  const links=(plan.drawingJunctions??plan.childJunctions).map(j=>({...j,children:[...j.childIds].map(id=>byId.get(id))}));
   const lines=[],cuts=[];
   let y=.6;
   for (const row of rows) {
@@ -54,18 +54,20 @@ export function formalTree(plan,centerId,mode='auto',maiden=true) {
   }
   for(const l of links) {
     const parents=l.parentIds.map(id=>byId.get(id));
-    const from=parents[0], kind=l.kind;
+    const from=parents[0], kind=l.kind==='adoptive'?'standard':l.kind;
     if(parents.some(p=>rows.indexOf(p.row)+1!==rows.indexOf(l.children[0].row))) issues.push('世代をまたぐ接続は画面と同じ形式で出力してください');
     const start=parents.length===1 ? from.x : x(l.originX);
     const top=from.y+(parents.length===1 ? from.h/2+.1 : .075);
     const points=[start];
-    lines.push({x:start,y1:top,y2:l.rail,kind});
+    lines.push({x:start,y1:top,y2:l.rail,kind,fromPair:parents.length===2});
     for(const n of l.children) {
+      const childKind=l.adopted?.has(n.id)?'adoptive':l.kind;
       const port=plan.paths.find(p=>p.id.startsWith('child:') && p.id.endsWith(':'+n.id)
-        && p.parentage===kind && Number(p.d.split(' ')[2])===l.y);
+        && p.parentage===childKind && Number(p.d.split(' ')[2])===l.y);
       const entry=port ? x(Number(port.d.split(' ')[1])) : n.x;
-      points.push(entry);
-      lines.push({x:entry,y1:l.rail,y2:n.y-n.h/2-.12,kind});
+      if (childKind==='adoptive') points.push(entry-.10,entry+.10);
+      else points.push(entry);
+      lines.push({x:entry,y1:l.rail,y2:n.y-n.h/2-.12,kind:childKind});
     }
     if(Math.max(...points)-Math.min(...points)>.001)
       lines.push({x1:Math.min(...points),x2:Math.max(...points),y:l.rail,kind});
@@ -147,7 +149,7 @@ export function paperLayout(tree,size,split=false) {
     }
     const spaced=lines.map(l=>{
       if(l.x!==undefined) return {...l,x:moveX(l.x),cross:l.cross.map(moveY),
-        y1:tips.get(l.y1)??moveY(l.y1),y2:tips.get(l.y2)??moveY(l.y2)};
+        y1:l.fromPair && l.y1>top ? moveY(l.y1-.075)+.075 : tips.get(l.y1)??moveY(l.y1),y2:tips.get(l.y2)??moveY(l.y2)};
       return {...l,x1:moveX(l.x1),x2:moveX(l.x2),y:moveY(l.y)};
     });
     pages.push({nodes:nodes.map(n=>({...n,x:moveX(n.x),y:moveY(n.y)})),lines:spaced,

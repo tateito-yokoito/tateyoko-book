@@ -7,7 +7,7 @@ import FamilyTreeMenu from './FamilyTreeMenu.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
 import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, parentageLabel, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption, personTreeLifeCaption } from './lib/personAge.js';
-import { ancestorBranchOrder, layoutWholeFamily, layoutTreeOverview, centerTreeOverview, TREE_NODE_WIDTH, TREE_SPOUSE_RAIL_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
+import { ancestorBranchOrder, layoutWholeFamily, layoutTreeOverview, centerTreeOverview, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
 import { familyTreeBranchMarks } from './lib/familyTreeBranchMarks.js';
 import './family-tree.css';
@@ -46,18 +46,20 @@ function roleName(item) {
 }
 
 function ParentageStroke({d, className, kind, ...props}) {
-  return <>
-    <path {...props} d={d} className={className + (kind === 'adoptive' ? ' ft-adoption-outer' : kind === 'unconfirmed' ? ' ft-parentage-unconfirmed' : '')}/>
-    {kind === 'adoptive' && <path d={d} className="ft-adoption-inner"/>}
-  </>;
+  if (kind==='adoptive') return <g {...props} data-adoptive-rails="">
+    {[-2.25,2.25].map(dx=><path key={dx} d={d} transform={`translate(${dx} 0)`}
+      className={className} style={{strokeLinecap:'butt'}}/>)}
+  </g>;
+  return <path {...props} d={d} className={className + (kind === 'unconfirmed' ? ' ft-parentage-unconfirmed' : '')}/>;
 }
 
 function RelationLine({path, improved}) {
   const trimmed = improved && path.spouseD;
   return <g>
     {improved && path.kind==='spouse' && !path.past
-      ? <><path data-edge={path.id} d={path.d} className="ft-connection ft-connection-spouse ft-spouse-double" style={{strokeWidth:TREE_SPOUSE_RAIL_WIDTH}}/>
-        <path d={path.d} className="ft-adoption-inner"/></>
+      ? <g data-edge={path.id}>{[-2,2].map((dy,i)=>
+          <path key={dy} d={path.rails?.[i] ?? path.d} transform={path.rails ? undefined : `translate(0 ${dy})`}
+            className="ft-connection ft-connection-spouse" style={{strokeWidth:1.6,strokeLinecap:'butt'}}/>)}</g>
       : <ParentageStroke data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
       kind={path.parentage} strokeDasharray={path.past?'5 5':undefined} d={trimmed || path.d}
       style={trimmed ? { strokeLinecap:'butt' } : undefined}/>}
@@ -65,26 +67,12 @@ function RelationLine({path, improved}) {
 }
 
 function TreeConnections({ plan, improved }) {
-  const adoptionMask = useId();
   const parentPaths = plan.paths.filter(path => path.kind === 'parent_child');
-  const continuous = improved && plan.adoptiveRoutes?.length > 0;
-  const separatePaths = continuous ? parentPaths.filter(path => path.parentage !== 'adoptive') : parentPaths;
-  const adoptionBridges = continuous ? parentPaths.filter(path => path.parentage === 'adoptive') : [];
-  const adoptionD = continuous ? plan.adoptiveRoutes.map(route => route.d).join(' ') : '';
   return <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
-    {continuous && <defs><mask id={adoptionMask} className="ft-adoption-rail-mask" maskUnits="userSpaceOnUse"
-      x="-10" y="-10" width={plan.width+20} height={plan.height+20}>
-      <path d={adoptionD} className="ft-adoption-rail-mask-outer"/>
-      <path d={adoptionD} className="ft-adoption-rail-mask-gap"/>
-    </mask></defs>}
     {plan.paths.filter(path => path.kind === 'spouse').map(path => <RelationLine key={path.id} path={path} improved={improved}/>)}
-    {separatePaths.map(path => <path key={path.id} d={improved && path.spouseD || path.d} className="ft-crossing-gap"/>)}
-    {separatePaths.map(path => <RelationLine key={path.id} path={path} improved={improved}/>)}
-    {adoptionBridges.flatMap(path => path.bridges?.map(bridge => <path key={`${path.id}:${bridge.d}`}
-      data-bridge-edge={path.id} d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance"/>) || [])}
-    {continuous && <path data-adoptive-rails="" d={adoptionD} mask={`url(#${adoptionMask})`}
-      className="ft-adoption-rail"/>}
-    {separatePaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
+    {parentPaths.map(path => <path key={path.id} d={improved && path.spouseD || path.d} className="ft-crossing-gap"/>)}
+    {parentPaths.map(path => <RelationLine key={path.id} path={path} improved={improved}/>)}
+    {parentPaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
       <path d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance"/>
       <ParentageStroke d={bridge.d} className="ft-connection" kind={path.parentage}/>
     </g>) || [])}
@@ -642,7 +630,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         </div>
       </div>
       {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
-      <footer>{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>{improved ? '緑灰の二重線は養子縁組' : '二重線は養子縁組'}　</span>}たて糸♾️よこ糸 家族アプリ</footer>
+      <footer>{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>{improved ? '子どもへの縦二重線は養子縁組' : '二重線は養子縁組'}　</span>}たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
