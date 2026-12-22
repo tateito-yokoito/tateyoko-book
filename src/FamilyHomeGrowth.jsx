@@ -119,6 +119,9 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
   const byId = new Map(people.map(person => [person.id,person]));
 
   function renderRecord(item) {
+    if(item.kind==='inventory')return <div className="fhg-news-row">
+      <span>{item.label}</span><time dateTime={item.at}>{formatDate.format(new Date(item.at))}</time>
+    </div>;
     const portrait = byId.get(item.actor_person_id || item.person_id);
     const expanded = openBatch === item.key;
     const batchId = id + '-' + item.key;
@@ -176,6 +179,7 @@ function News({ summary, news, status, people, onActivity, onPickRecords }) {
       <span>{summaryText}</span><ChevronDown aria-hidden="true"/>
     </button>
     <div id={id} hidden={!open} className="fhg-news-content">
+      {summary?.note && <p className="fhg-metrics-note">{summary.note}</p>}
       {news.length ? <ul className="fhg-news-list">{news.map(item => <li key={item.key}>{renderRecord(item)}</li>)}</ul> :
         <p className="fhg-empty" role="status">{statusText}</p>}
     </div>

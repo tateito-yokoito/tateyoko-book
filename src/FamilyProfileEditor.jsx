@@ -24,7 +24,7 @@ function normalized(k,v){
 }
 function dataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
 
-export default function FamilyProfileEditor({client,person,userId,people,recordStore,initialSectionRef,onBack,onSaved,children}){
+export default function FamilyProfileEditor({studio,client,person,userId,people,recordStore,initialSectionRef,onBack,onSaved,children}){
   const [state,setState]=useState(null),[patch,setPatch]=useState({}),[status,setStatus]=useState('');
   const [busy,setBusy]=useState(false),[groups,setGroups]=useState([]),[error,setError]=useState('');
   const [leaving,setLeaving]=useState(false),[candidate,setCandidate]=useState(null),[receipt,setReceipt]=useState('');
@@ -40,6 +40,10 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
   }
   useEffect(()=>{
     let active=true;
+    if(studio){
+      install({person:studio.value,base:studio.revision,manage:false});
+      return;
+    }
     Promise.all([rpc('family_profile_editor',{}),client.rpc('list_family_sharing_groups',{input_family:person.family_id})])
       .then(([s,g])=>{if(active){install(s);setGroups(g.data||[]);}}).catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;};
@@ -61,7 +65,8 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
   }
   function change(next){
     latest.current=next;setPatch(next);setReceipt('');setStatus('下書き保存中…');setError('');
-    void write(next);
+    if(studio)setStatus('未保存');
+    else void write(next);
   }
   const fields={...state?.person,...patch};
   function edit(delta){
@@ -76,11 +81,13 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
     change(next);
   }
   async function leave(keep){
+    if(studio){onBack();return}
     setBusy(true);
     try{await queue.current.catch(()=>{});await write(keep?latest.current:null);onBack();}
     catch(e){setError(e.message);}finally{setBusy(false);}
   }
   async function commit(back){
+    if(studio){await studio.save(fields);return}
     const value=latest.current;
     if(base.current!==state.base){setError('元の情報が更新されています。下書きを破棄して最新の情報を確認してください。');return;}
     const sharing=value.audience??state.audience;
@@ -130,7 +137,7 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
           <RecordScopeIcon scope={audience.scope}/>
         </button>}
       </div>
-      <button className="fp-primary" disabled={busy||!state||!Object.keys(patch).length||state.person.profile_hidden} onClick={()=>commit(false)}>保存する</button>
+      <button className="fp-primary" disabled={studio?.disabled||busy||!state||!Object.keys(patch).length||state.person.profile_hidden} onClick={()=>commit(false)}>保存する</button>
     {sharingOpen && state?.manage_audience && audience && <section id="fp-basic-sharing" className="fp-card fp-form fp-profile-sharing-panel" aria-label="基本情報の共有範囲">
       <strong>基本情報の共有範囲</strong>
       {!audience.unified && <small>現在は従来の共有設定です。共有先を選ぶと、写真を含む基本情報全体に適用されます。</small>}
@@ -149,10 +156,10 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
     </header>
     <div className="fp-section fp-form"><p role="status">{receipt||status}</p>{error&&<p role="alert">{error}</p>}
     {leaving&&<div role="dialog" aria-label="入力内容をどうしますか" className="fp-card fp-form">
-      <strong>入力内容をどうしますか？</strong><button disabled={busy} onClick={()=>commit(true)}>保存して戻る</button>
-      <button disabled={busy} onClick={()=>leave(true)}>下書きのまま戻る</button><button disabled={busy} onClick={()=>leave(false)}>下書きを破棄して戻る</button>
+      <strong>入力内容をどうしますか？</strong><button disabled={busy||studio?.disabled} onClick={()=>commit(true)}>保存して戻る</button>
+      {!studio&&<button disabled={busy} onClick={()=>leave(true)}>下書きのまま戻る</button>}<button disabled={busy} onClick={()=>leave(false)}>下書きを破棄して戻る</button>
       <button disabled={busy} onClick={()=>setLeaving(false)}>編集を続ける</button></div>}
-    {state && <FamilyPortraitCollaboration client={client} person={person} userId={userId}
+    {state && !studio && <FamilyPortraitCollaboration client={client} person={person} userId={userId}
       disabled={busy || leaving || Boolean(Object.keys(patch).length)}
       renderEditor={state.manage && !state.person.profile_hidden ? ({removal,busy:portraitBusy}) => (<><FamilyPortraitField url={patch.portrait?.crop || person.portrait_url} busy={portraitBusy || busy || leaving} person={person} removal={Object.keys(patch).length || candidate || recordPicker ? null : removal}
         canAdjust={Boolean(patch.portrait || person.portrait_storage_path)} chooseLabel={patch.portrait || person.portrait_storage_path ? '写真を変更' : '写真を選ぶ'}
@@ -188,9 +195,9 @@ export default function FamilyProfileEditor({client,person,userId,people,recordS
         <PersonNameFields parts="basic" value={fields} onChange={edit} people={people}/>
         {fields.birth_historical_date ? <p>生年月日 {historicalDateLabel(fields.birth_historical_date)}</p>
           : <PartialDateFields parts="year" prefix="birth" label="生年" value={fields} onChange={edit}/>}
-        {fields.death_historical_date ? <p>没年月日 {historicalDateLabel(fields.death_historical_date)}</p>
-          : <PartialDateFields parts="year" prefix="death" label="没年" value={fields} onChange={edit}/>}
-        <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>
+        {!studio && (fields.death_historical_date ? <p>没年月日 {historicalDateLabel(fields.death_historical_date)}</p>
+          : <PartialDateFields parts="year" prefix="death" label="没年" value={fields} onChange={edit}/>)}
+        {!studio && <FamilyGroupProfileDetails client={client} familyId={person.family_id} personId={person.id}/>}
       </>}
     </fieldset>}
     {state?.can_share_editing && !state.person.profile_hidden &&

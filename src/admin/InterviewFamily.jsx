@@ -1,3 +1,8 @@
+import FamilyProfileEditor from '../FamilyProfileEditor.jsx';
+import FamilyPersonPage from '../FamilyPersonPage.jsx';
+import {readInventory,studioGrowth} from './studioGrowth.js';
+import PersonNameFields from '../PersonNameFields.jsx';
+import {PartialDateFields} from '../PersonDateFields.jsx';
 import StudioStoryReview from './StudioStoryReview.jsx';
 import './interview-actions.css';
 import InterviewFamilySetup from './InterviewFamilySetup.jsx';
@@ -11,11 +16,15 @@ export default function InterviewFamily({client,pid,recipient,onClose,onOpenBook
  const [api]=useState(()=>client||createClient(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY,
    {auth:{persistSession:false,detectSessionInUrl:false,storageKey:'family-test-staff'}}));
  const display=useTreeDisplay('staff-tree-display');
- const [count,setCount]=useState(null);
+ const [stories,setStories]=useState(null);
+ const [inventory,setInventory]=useState(null);
+ const [view,setView]=useState(null),[tab,setTab]=useState('ring');
+ const [privateRows,setPrivateRows]=useState(null);
  const [photos,setPhotos]=useState({});
  const [extra,showExtra]=useState(false);
  const [data,setData]=useState(null),[form,setForm]=useState(null),[center,setCenter]=useState(null);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ useEffect(()=>{document.querySelector('.studio-family-scroll')?.scrollTo(0,0)},[view,form?.id,tab,extra]);
  const run=async(login,edit)=>{
    if(busy)return;
    setBusy(true);setMessage('');
@@ -38,15 +47,40 @@ export default function InterviewFamily({client,pid,recipient,onClose,onOpenBook
  },[]);
  const stage=data?.stage;
  useEffect(()=>{
-   if(!stage||!onOpenBook||stage==='released')return;
+   if(!stage||stage==='released')return;
    let active=true;
    async function load(){
      const result=await api.rpc('studio_desk',{cmd:'open',account_id:recipient,pid,rev:null,payload:{}});
-     if(active)setCount(result.data?.doc?.stories?.length??null);
+     if(active)setStories(result.data?.doc?.stories??null);
    }
-   load().catch(()=>{if(active)setCount(null)});
+   load().catch(()=>{if(active)setStories(null)});
    return ()=>{active=false};
- },[api,pid,recipient,stage,!!onOpenBook]);
+ },[api,pid,recipient,stage,data?.revision]);
+ useEffect(()=>{
+   if(!stage||stage==='released')return;
+   let active=true,id,loading=false;
+   async function refresh(){
+     if(loading||document.hidden)return;
+     loading=true;
+     try{
+       const row=await readInventory(api,recipient,id);
+       if(active){id=row.id;setInventory(row)}
+     }catch{if(active)setInventory({failed:true})}
+     finally{loading=false}
+   }
+   refresh();
+   const timer=setInterval(refresh,60000);
+   document.addEventListener('visibilitychange',refresh);
+   return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',refresh)};
+ },[api,recipient,pid,stage]);
+ useEffect(()=>{
+   if(!view||view!==data?.self||privateRows!==null)return;
+   let active=true;
+   api.rpc('studio_story_review',{pid,recipient}).then(({data:rows,error})=>{
+     if(active)setPrivateRows(error?false:rows);
+   },()=>{if(active)setPrivateRows(false)});
+   return ()=>{active=false};
+ },[api,view,data?.self,privateRows,pid,recipient]);
  const portraits=data?.setup?.portraits;
  useEffect(()=>{
    let active=true;
@@ -69,7 +103,8 @@ export default function InterviewFamily({client,pid,recipient,onClose,onOpenBook
  const person=id=>data.people.find(p=>p.id===id);
  function open(id){
    const p=person(id);
-   setMessage('');setForm({id:id||null,name:p?.display_name||'',year:p?.birth_year??'',role:''});
+   const parts=(p?.display_name||'').trim().split(/\s+/);
+   setMessage('');setForm({id:id||null,family_name:parts.length>1?parts.shift():'',given_name:parts.join(' '),birth_year:p?.birth_year??'',role:''});
  }
  const relations=useMemo(()=>{
  const relations=[...(data?.relations||[])];
@@ -82,7 +117,39 @@ export default function InterviewFamily({client,pid,recipient,onClose,onOpenBook
  const name=data&&person(data.self)?.display_name;
  const setup=()=>{setMessage('');showExtra(true)};
  const book=onOpenBook&&!released?onOpenBook:null;
- const tree=center&&!form&&!extra;
+ const tree=center&&!form&&!extra&&!view;
+ const selected=people.find(p=>p.id===view);
+ function visit(id,nextTab='ring'){
+   if(!person(id))return;
+   setView(id);setTab(nextTab||'ring');
+ }
+ const ring=view===data?.self ? [
+   ...(Array.isArray(privateRows)?privateRows:[]).filter(r=>r.source==='年輪').map(r=>({
+     source:'free',id:r.id,question:r.title,theme:'年輪',body:r.body,visibility:'private',
+     hasAudio:r.media?.some(m=>m.type==='audio'),media:r.media||[]
+   })),
+   ...(data?.setup?.rings||[]).map((r,i)=>({source:'free',id:'pending'+i,question:r.title,body:r.body,visibility:'private',theme:'年輪'})),
+   ...(stories||[]).map((r,i)=>({source:'book',id:r.id,theme:r.themeLabel,question:r.question,body:r.body,
+     sequenceOrder:i+1,hasAudio:r.audio.length>0,photoCount:r.photos.length,files:[...r.audio,...r.photos]}))
+ ]:[];
+ async function media(story){
+   const items=[];
+   try{
+     for(const [index,item] of (story.files||story.media||[]).entries()){
+       const kind=item.type||(item.path.endsWith('.m4a')?'audio':'photo');
+       if(story.files){
+         const {data:link,error}=await api.storage.from(kind==='audio'?'audio':'photos').createSignedUrl(item.path,900);
+         if(error)throw error;
+         items.push({kind,id:item.path,url:link.signedUrl});
+       }else{
+         const {data:blob,error}=await api.functions.invoke('studio-story-media',{body:{recipient,pid,source:'年輪',id:story.id,index,path:item.path}});
+         if(error||!blob?.size)throw Error();
+         items.push({kind,id:item.path,url:URL.createObjectURL(kind==='audio'&&/\.(mp4|m4a)$/i.test(item.path)?blob.slice(0,blob.size,'audio/mp4'):blob)});
+       }
+     }
+     return items;
+   }catch(e){items.forEach(m=>{if(m.url.startsWith('blob:'))URL.revokeObjectURL(m.url)});throw e}
+ }
  return <div className="studio-family">
  <header className="studio-family-bar">
  <strong>運営代行　{name}　{data&&(released?'引き渡し済み · 保存すると本人側に反映':'引き渡し前 · 非公開')}</strong>
@@ -97,25 +164,36 @@ export default function InterviewFamily({client,pid,recipient,onClose,onOpenBook
  <button className={button} disabled={busy}>家族アプリを開く</button></form>}
  {data&&<FamilyAvatarProvider people={people} relations={relations}>
  {extra?<InterviewFamilySetup api={api} recipient={recipient} pid={pid} data={data} busy={busy}
- onSave={setup=>run(null,{base:data.base,revision:data.revision,setup})} onCancel={()=>showExtra(false)}/>:form?<form style={{maxWidth:480,padding:24,margin:'auto'}} onSubmit={e=>{e.preventDefault();
+ onSave={setup=>run(null,{base:data.base,revision:data.revision,setup})} onCancel={()=>showExtra(false)}/>:form?.id?<div className="fp-app"><FamilyProfileEditor key={form.id} person={person(form.id)} people={people}
+   onBack={()=>setForm(null)} studio={{value:form,revision:data.revision,disabled:busy||data.stage==='ready',
+     save:fields=>run(null,{id:form.id,name:[fields.family_name,fields.given_name].filter(Boolean).join(' '),
+       year:fields.birth_year??'',base:data.base,revision:data.revision})}}/></div>:form?<form className="fp-app fp-form" onSubmit={e=>{e.preventDefault();
  if(released&&!confirm('引き渡し済みです。本人側に反映しますか？'))return;
- run(null,{...form,base:data.base,revision:data.revision})}}>
- <h2 className="text-xl font-bold mb-4">{form.id?'人物を編集':'家族を追加'}</h2>
+ run(null,{id:form.id,role:form.role,name:[form.family_name,form.given_name].filter(Boolean).join(' '),year:form.birth_year,base:data.base,revision:data.revision})}}>
+ <h2 className="text-xl font-bold mb-4">{'家族を追加'}</h2>
  {!form.id&&<label>本人から見た続柄<select required className={input} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>
  <option value="">選択してください</option><option value="parent">親</option><option value="spouse">配偶者</option><option value="child">子</option></select></label>}
- <label>表示名<input required maxLength={100} className={input} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
- <label>生年（任意）<input type="number" min="1" max={new Date().getFullYear()} className={input} value={form.year} onChange={e=>setForm({...form,year:e.target.value})}/></label>
+ <PersonNameFields parts="basic" value={form} onChange={setForm} people={people}/>
+ <PartialDateFields parts="year" prefix="birth" label="生年" value={form} onChange={setForm}/>
  <button type="button" disabled={busy} onClick={()=>setForm(null)}>キャンセル</button>　
  <button className={button} disabled={busy||data.stage==='ready'}>{released?'家族アプリに保存':data.stage==='ready'?'制作を編集に戻してください':'非公開で保存'}</button></form>:
- <div className={center?'fp-app is-tree':'fp-app'}>
- {center?<FamilyTreeScreen {...display} canEditRelations={false} people={people} relations={relations} selfId={data.self} centerId={center} onCenter={setCenter}
- onOpenPerson={open} onEditProfile={open} onHome={()=>setCenter(null)}/>:
+ <div className={tree?'fp-app is-tree':'fp-app'}>
+ {selected?<React.Fragment>
+ {view===data.self&&privateRows===false&&<p role="alert">鍵付きの語りを読み込めませんでした。</p>}
+ <FamilyPersonPage key={view} person={{...selected,family_joined:view===data.self&&inventory?.participants>0}}
+   ringStories={ring} onLoadRingMedia={media} timelinePeople={people}
+   activeTab={tab} onTabChange={setTab} onBack={()=>setView(null)} backLabel={center?'家系図':'ホーム'}
+   onProfile={()=>open(view)} onOpenTree={()=>{setCenter(view);setView(null)}}
+   visibleBookProjects={view===data.self&&book?[{id:pid,productionPhase:'producing'}]:[]}
+   onResumeBook={book}/>
+ </React.Fragment>:center?<FamilyTreeScreen {...display} canEditRelations={false} people={people} relations={relations} selfId={data.self} centerId={center} onCenter={setCenter}
+ onOpenPerson={visit} onEditProfile={open} onHome={()=>setCenter(null)}/>:
  <FamilyStart accountName={name} onHome={()=>document.querySelector('.studio-family-scroll')?.scrollTo(0,0)}
- onStories={book||(()=>open(data.self))} onSettings={released?null:setup} onManageGroups={released?null:setup}
+ onStories={()=>visit(data.self)} onSettings={released?null:setup} onManageGroups={released?null:setup}
  books={book?[{id:pid,name,personId:data.self}]:[]} onResumeBook={book}
- growth={{status:'ready',news:[],stats:{people:{total:people.length},stories:{total:count}}}}
+ growth={studioGrowth(data,relations,inventory,stories)}
  groups={(data.setup?.groups||[]).map((g,i)=>({name:g.name,id:i+1,is_initial:i===0,person_ids:g.ids}))} people={people} selfId={data.self} storageKey={'staff-family-'+pid}
- onTree={()=>setCenter(data.self)} onOpenPerson={open} onAddPerson={()=>open(null)}/>}
+ onTree={()=>setCenter(data.self)} onOpenPerson={visit} onAddPerson={()=>open(null)}/>}
  </div>}
  </FamilyAvatarProvider>}</div></div>
 }
