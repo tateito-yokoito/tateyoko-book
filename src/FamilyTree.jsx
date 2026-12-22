@@ -1,9 +1,9 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
 import FamilyTreeMenu from './FamilyTreeMenu.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
-import { familyTreeAncestorDistances, familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, parentageLabel, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
+import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, parentageLabel, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption, personTreeLifeCaption } from './lib/personAge.js';
 import { ancestorBranchOrder, layoutWholeFamily, TREE_NODE_WIDTH, TREE_SPOUSE_RAIL_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
@@ -101,14 +101,11 @@ function PersonLifeDates({ birth, death, id }) {
   </span>;
 }
 
-function TreePortrait({ person, silhouette, className }) {
-  const useSilhouette = silhouette && !person.portrait_url;
-  return <span className={className} data-portrait={useSilhouette ? 'silhouette' : undefined}>
-    {useSilhouette ? <UserRound aria-hidden="true"/> : <FamilyAvatar person={person}/>}
-  </span>;
+function TreePortrait({ person, className }) {
+  return <span className={className}><FamilyAvatar person={person}/></span>;
 }
 
-function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, center = false, display, silhouette }) {
+function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, center = false, display }) {
   const person = item.person || item;
   const caption = display ? personTreeLifeCaption(person,{ era:display.era }) : personLifeCaption(person);
   const ageOrStatus = caption.age || caption.status;
@@ -126,7 +123,7 @@ function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, cent
         {ageOrStatus && <span>{ageOrStatus}</span>}
         {label && <small>{label}</small>}
       </span>}
-      {!display?.classic && <TreePortrait person={person} silhouette={silhouette} className="ft-avatar-ring"/>}
+      {!display?.classic && <TreePortrait person={person} className="ft-avatar-ring"/>}
     </button>
     {center && !display?.classic && onEditProfile && !person.profile_read_only && <button type="button" className="ft-profile-edit" onClick={() => onEditProfile(person.id)}
       aria-label={`${person.display_name}さんの編集先を選ぶ`} title="編集先を選ぶ"><Pencil/></button>}
@@ -234,8 +231,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     [people,relations,centerId,improved]);
   const whole = useMemo(() => layoutWholeFamily(people,relations,{ centerId, branchOrder,
     layoutMode:improved ? 'whole' : undefined, style, spacing, era:geometryEra }), [people,relations,centerId,branchOrder,improved,style,spacing,geometryEra]);
-  const ancestorDistances = useMemo(() => improved ? familyTreeAncestorDistances(centerId,relations) : null,
-    [centerId,relations,improved]);
   const generations = useMemo(() => new Map(whole.nodes.map(node => [node.person.id,node.generation])),[whole]);
   const branchModel = useMemo(() => createFamilyTreeBranches(people,relations),[people,relations]);
   const base = useMemo(() => familyTreeScope(viewMode,centerId,people,relations),[viewMode,centerId,people,relations]);
@@ -514,9 +509,6 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     gesture.current = remaining ? startPan(remaining, event.currentTarget) : null;
   };
   const display = improved ? { ...comparison, classic } : null;
-  const centerGeneration = generations.get(centerId) ?? 0;
-  const useAncestorSilhouette = node => improved
-    && (ancestorDistances.get(node.person.id) ?? centerGeneration-node.generation) > 2;
   return <main className="ft-page" data-tree-variant={improved ? 'improved' : undefined} onPointerDownCapture={event => {
     const picker = viewPicker.current;
     if (picker?.open && !picker.contains(event.target)) picker.open = false;
@@ -585,7 +577,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               </svg>
               {plan.nodes.map(node=><div className="ft-full-node" data-generation={node.generation} data-compact-name={node.compactName || undefined} data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y,'--ft-caption-height':node.captionHeight && node.captionHeight+'px',
                 '--ft-person-stem':node.stem && node.stem+'px'}}>
-                <PersonNode display={display} silhouette={useAncestorSilhouette(node)} item={node.person} center={node.person.id===centerId}
+                <PersonNode display={display} item={node.person} center={node.person.id===centerId}
                   label={improved ? undefined : labels.get(node.person.id)}
                   onPersonMenu={improved || node.person.id !== centerId || viewMode === 'whole' ? setPersonMenuId : null}
                   onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={openPersonPage}/>
@@ -631,7 +623,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               <strong>{node.person.display_name}</strong>
               <PersonLifeDates birth={birth} death={death}/>
               {(age || status) && <span className="ft-node-meta">{age || status}</span>}
-              {!classic && <TreePortrait person={node.person} silhouette={useAncestorSilhouette(node)} className="ft-print-avatar"/>}
+              {!classic && <TreePortrait person={node.person} className="ft-print-avatar"/>}
             </div>;
           })}
         </div>

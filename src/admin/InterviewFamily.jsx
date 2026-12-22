@@ -162,7 +162,7 @@ export default function InterviewFamily({client,pid,recipient,onClose,onOpenBook
  <label>担当者メールアドレス<input className={input} type="email" name="email" required/></label>
  <label>パスワード<input className={input} type="password" name="password" required/></label>
  <button className={button} disabled={busy}>家族アプリを開く</button></form>}
- {data&&<FamilyAvatarProvider people={people} relations={relations}>
+ {data&&<FamilyAvatarProvider selfId={data.self} people={people} relations={relations}>
  {extra?<InterviewFamilySetup api={api} recipient={recipient} pid={pid} data={data} busy={busy}
  onSave={setup=>run(null,{base:data.base,revision:data.revision,setup})} onCancel={()=>showExtra(false)}/>:form?.id?<div className="fp-app"><FamilyProfileEditor key={form.id} person={person(form.id)} people={people}
    onBack={()=>setForm(null)} studio={{value:form,revision:data.revision,disabled:busy||data.stage==='ready',
