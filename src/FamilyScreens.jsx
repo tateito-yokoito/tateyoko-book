@@ -8,16 +8,22 @@ export function FamilyStart({onHome,onStories,groups,...props}) {
 }
 
 export function useTreeDisplay(treeDisplayKey) {
-  const [treeDisplay,setTreeDisplay] = useState(() => {
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(treeDisplayKey)); }
-    catch { /* Browser storage may be unavailable. */ }
-    return { style:saved?.style === 'classic' ? 'classic' : 'photo',
-      era:saved?.era === 'japanese' ? 'japanese' : 'gregorian' };
-  });
+  const read = key => {
+    let saved, legacy;
+    try {
+      saved = JSON.parse(localStorage.getItem(key));
+      legacy = JSON.parse(localStorage.getItem(key.split(':')[0]));
+    } catch { /* Browser storage may be unavailable. */ }
+    return { style:(saved ?? legacy)?.style === 'classic' ? 'classic' : 'photo',
+      nameMode:['full','given'].includes(saved?.nameMode) ? saved.nameMode : 'auto',
+      showMaiden:saved?.showMaiden !== false,
+      era:(saved ?? legacy)?.era === 'japanese' ? 'japanese' : 'gregorian' };
+  };
+  const [state,setState] = useState(() => ({ key:treeDisplayKey,value:read(treeDisplayKey) }));
+  const treeDisplay = state.key === treeDisplayKey ? state.value : read(treeDisplayKey);
   const changeTreeDisplay = (key,value) => {
     const next = { ...treeDisplay,[key]:value };
-    setTreeDisplay(next);
+    setState({ key:treeDisplayKey,value:next });
     try { localStorage.setItem(treeDisplayKey,JSON.stringify(next)); }
     catch { /* Keep the setting for this session. */ }
   };

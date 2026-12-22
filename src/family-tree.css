@@ -159,7 +159,6 @@
 }
 .ft-branch-toggle[aria-expanded=false] .ft-branch-glyph{color:#84907d;border-color:#d4dacf}
 .ft-branch-glyph.has-stub::before{content:'';position:absolute;bottom:100%;left:calc(50% - .5px);width:1px;height:calc(12px * var(--ft-branch-glyph-scale));background:#c4cbbd}
-.ft-branch-guides line{stroke:#aab6a2;stroke-width:1.5;stroke-dasharray:2 3;stroke-linecap:round}
 .ft-branch-toggle:focus-visible .ft-branch-glyph{outline:2px solid #42662d;outline-offset:2px}
 .ft-print-scope{display:grid;gap:5px;margin:0 0 12px;padding:6px 10px 9px;border:1px solid #d9dfca;border-radius:10px;color:#365738}
 .ft-print-scope legend{padding-inline:4px;font-weight:700;font-size:13px}
@@ -334,18 +333,8 @@
  .fp-app.is-tree>:not(.ft-page),.ft-page:has(.ft-print-sheet)>:not(.ft-print-sheet){display:none!important}
 }
 
-.ft-adoption-outer{stroke:#8a5235;stroke-width:6;stroke-linecap:butt}
-.ft-adoption-inner{fill:none;stroke:#faf9f6;stroke-width:2.6;stroke-linecap:butt}
 .ft-parentage-unconfirmed{stroke-dasharray:3 4}
 .ft-adoption-key{margin:0 14px 4px;color:#6f482f;font-size:12px;text-align:right}
-.ft-full-node[data-direct-parent="adoptive"] .ft-node-main::after,
-.ft-print-person[data-direct-parent="adoptive"]::after{
-  left:calc(50% - 3px);width:6px;border-radius:0;background:none;border-inline:1.7px solid #8a5235
-}
-@media print{.ft-adoption-inner{stroke:white}}
-
-/* Comparison layout styles are scoped to the improvement preview. */
-[data-tree-variant="improved"] .ft-adoption-outer{stroke:#788875}
 .ft-line-key{color:#53634f;font-size:11px;text-align:center}
 :is(.ft-avatar-ring,.ft-print-avatar)[data-portrait="silhouette"]{display:grid;place-items:center;background:#e4e8dd;color:#536850}
 :is(.ft-avatar-ring,.ft-print-avatar)[data-portrait="silhouette"] svg{width:58%;height:58%;stroke-width:1.5}
@@ -373,40 +362,8 @@
   color:#725611;background:#f3ead1;border-radius:3px;box-shadow:inset 0 -1px #b29544;
 }
 .ft-full-board[data-tree-style="classic"] .ft-connection-parent_child{stroke:#526650;stroke-width:2.3}
-.ft-full-board[data-tree-style="classic"] .ft-adoption-outer{stroke:#526650;stroke-width:7}
-.ft-full-board[data-tree-style="classic"] .ft-adoption-inner{stroke-width:3}
 .ft-full-board[data-tree-style="classic"] [data-direct-parent] .ft-node-main::after{background:#526650}
-.ft-full-board[data-tree-style="classic"] [data-direct-parent="adoptive"] .ft-node-main::after{background:none;border-color:#526650}
 
-
-/* One routed centerline defines both rails, including the inside and outside of each corner. */
-[data-tree-variant="improved"]{
-  --ft-adoption-rail-color:#788875;--ft-adoption-rail-width:6px;--ft-adoption-rail-gap:2.6px
-}
-.ft-adoption-rail-mask{mask-type:luminance}
-.ft-adoption-rail,.ft-adoption-rail-mask-outer,.ft-adoption-rail-mask-gap{
-  fill:none;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:2;
-}
-.ft-adoption-rail,.ft-adoption-rail-mask-outer{stroke-width:var(--ft-adoption-rail-width)}
-.ft-adoption-rail{stroke:var(--ft-adoption-rail-color)}
-.ft-adoption-rail-mask-outer{stroke:white}
-.ft-adoption-rail-mask-gap{stroke:black;stroke-width:var(--ft-adoption-rail-gap)}
-.ft-full-board[data-tree-style="classic"]{
-  --ft-adoption-rail-color:#526650;--ft-adoption-rail-width:7px;--ft-adoption-rail-gap:3px
-}
-
-/* Match the SVG rails where a line leaving a single parent's caption joins the route.
-   The small shared area prevents a seam at fractional zoom. */
-[data-tree-variant="improved"] :is(.ft-full-node[data-direct-parent="adoptive"] .ft-node-main,.ft-print-person[data-direct-parent="adoptive"])::after{
-  --ft-stem-overlap:1px;
-  --ft-adoption-rail-ink:calc((var(--ft-adoption-rail-width) - var(--ft-adoption-rail-gap)) / 2);
-  left:calc(50% - var(--ft-adoption-rail-width) / 2);
-  width:var(--ft-adoption-rail-width);border:0;
-  background:linear-gradient(to right,
-    var(--ft-adoption-rail-color) 0 var(--ft-adoption-rail-ink),
-    transparent var(--ft-adoption-rail-ink) calc(100% - var(--ft-adoption-rail-ink)),
-    var(--ft-adoption-rail-color) calc(100% - var(--ft-adoption-rail-ink)) 100%);
-}
 
 .ft-header .ft-menu-trigger{justify-self:end}
 .ft-menu-trigger svg{width:23px;height:23px}
@@ -451,3 +408,23 @@
   .ft-menu label,.ft-menu .ft-menu-row{min-height:48px;font-size:15px}
   .ft-menu label select{min-height:38px;font-size:16px}
 }
+
+.ft-menu label input[role=switch] {
+  appearance:none; width:42px; height:24px; min-height:0; margin:0; padding:3px;
+  border:0; border-radius:14px; background:#83887e; cursor:pointer;
+}
+.ft-menu label input[role=switch]::before {
+  content:''; display:block; width:18px; height:18px; border-radius:50%; background:white;
+}
+.ft-menu label input[role=switch]:checked { background:#42662d }
+.ft-menu label input[role=switch]:checked::before { transform:translateX(18px) }
+.ft-menu label input[role=switch]:focus-visible { outline:2px solid #42662d; outline-offset:3px }
+@media (hover:hover) {
+  .ft-branch-toggle:hover .ft-branch-glyph { background:#42662d; color:white; border-color:#42662d }
+}
+
+.ft-full-board .ft-former-name {
+  display:inline-block; vertical-align:top; max-width:100%; color:#526751;
+  font-size:.85em; font-weight:500; white-space:normal; overflow-wrap:anywhere;
+}
+.ft-full-board[data-tree-style="classic"] .ft-former-name { display:block }
