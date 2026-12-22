@@ -34,6 +34,17 @@ export function createOperatorClient(session, send, notify) {
  const groups=['create_family_sharing_group','manage_family_sharing_group','set_family_home_group_person']
  const recording=['family_finish_starting_chapter','family_commit_voice','family_revise_voice','save_shared_book_answer_with_lock','family_skip_question','family_theme_navigate','save_supported_story_text']
  const edits=new Set([...groups,...recording,'add_custom_story_question','create_family_tree_person_with_name_details','create_family_tree_person_with_spouse_end_reason','family_edit_story','family_ring_update_book_story','save_book_selection','adjust_book_question'])
+ // Home loads people and relationships concurrently. Resolve the subject's
+ // household before overlaying private links, regardless of response order.
+ const loadingPeople=new Map()
+ function readPeople(family){
+   if(!loadingPeople.has(family)){
+     const request=call({op:'rpc',name:'read_family_tree_people',args:{input_family:family}})
+       .finally(()=>loadingPeople.delete(family))
+     loadingPeople.set(family,request)
+   }
+   return loadingPeople.get(family)
+ }
  let pending
  async function current(){
    if(!project)return null
@@ -180,13 +191,14 @@ export function createOperatorClient(session, send, notify) {
    if(name==='get_book_work'&&args.input_project_id===project)return ok({revision:d.revision,answer_ids:d.doc.ids||r.answers.map(a=>a.id)})
    if(['list_family_sharing_groups','list_family_home_groups'].includes(name)&&args.input_family===d.familyId)return ok((d.setup?.groups||[]).map((g,i)=>({id:String(i+1),name:g.name,is_initial:!i,person_ids:g.ids,is_admin:true,members:[{id:recipient,name:d.name,is_admin:true}]})))
   }
-  const out=await call({op:'rpc',name,args})
+  const out=d&&name==='read_family_tree_people'
+    ?await readPeople(args.input_family):await call({op:'rpc',name,args})
   if(name==='read_family_tree_people'&&!out.error){
 
    if(d&&out.data.some(p=>p.id===d.self)){
     d.familyId=args.input_family
     const live=new Map(out.data.map(p=>[p.id,p]))
-    out.data=d.people.map(p=>({...live.get(p.id),...p,...p.operator_profile,...(d.setup?.portraits?.[p.id]?{portrait_storage_path:d.setup.portraits[p.id],portrait_source_storage_path:d.setup.portraits[p.id]}:{}),family_id:d.familyId}))
+    return ok(d.people.map(p=>({...live.get(p.id),...p,...p.operator_profile,...(d.setup?.portraits?.[p.id]?{portrait_storage_path:d.setup.portraits[p.id],portrait_source_storage_path:d.setup.portraits[p.id]}:{}),family_id:d.familyId})))
    }
   }
   if(d&&name==='family_home_growth'&&out.data?.graph?.people?.some(p=>p.id===d.self)){
@@ -265,8 +277,30 @@ export function createOperatorClient(session, send, notify) {
     if(pid)covers.set(pid,data[0]?.updated_at??null)
     if(d&&project===pid)data=[{book_project_id:pid,title:d.doc.title,subtitle:d.doc.subtitle,footer_text:d.doc.footerText,cloth_color:d.doc.color,cover_photo_path:d.doc.coverPath,cover_photo_transform:d.doc.transform,paper_layout:{choices:d.doc.choices}}]
    }
-   if(d&&name==='family_person_relations'&&filters.some(([k,v])=>k==='family_id'&&v===d.familyId)){
-    for(const p of d.people.filter(p=>p.new))data.push({id:p.id,person_a_id:p.role==='parent'?p.id:d.self,person_b_id:p.role==='parent'?d.self:p.id,relation_type:p.role==='spouse'?'spouse':'parent_child'})
+   if(d&&name==='family_person_relations'){
+    const family=filters.find(([key,,type])=>key==='family_id'&&type==='eq')?.[1]
+    if(family&&family!==d.familyId){
+     const people=await readPeople(family)
+     if(people.error)return people
+     if(people.data.some(p=>p.id===d.self))d.familyId=family
+    }
+    if(family&&family===d.familyId){
+     const links=new Map(data.map(edge=>[edge.id,edge]))
+     const add=edge=>{
+      const row={...edge,family_id:family}
+      if(!links.has(row.id)&&filters.every(([k,v,type])=>type==='in'?v.includes(row[k]):row[k]===v))
+       links.set(row.id,row)
+     }
+     for(const edge of d.relations||[])add(edge)
+     for(const person of d.people){
+      for(const edge of person.tree_links||[])add(edge)
+      if(person.new!=='yes'||!['parent','child','spouse'].includes(person.role))continue
+      add({id:person.id,person_a_id:person.role==='parent'?person.id:d.self,
+       person_b_id:person.role==='parent'?d.self:person.id,
+       relation_type:person.role==='spouse'?'spouse':'parent_child'})
+     }
+     data=[...links.values()]
+    }
    }
    if(extras)data=data.filter(row=>!ids.has(row.id)).concat(extras.filter(row=>filters.every(([k,v,kind])=>kind==='in'?v.includes(row[k]):row[k]===v)))
    for(const [key,asc] of orders.reverse())data.sort((a,b)=>(a[key]<b[key]?-1:a[key]>b[key]?1:0)*(asc?1:-1))
