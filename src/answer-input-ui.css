@@ -161,6 +161,7 @@
 .book-cover-photo-tone { background: rgb(28 40 31 / 45%); }
 .book-cover-photo-tone .book-cover-photo-sheet { background: var(--photo-paper); border-color: var(--photo-line); }
 .book-cover-photo-tone .book-cover-photo-sheet :is(p, label, button, svg)[class*="text-white"] { color: var(--photo-ink); }
+.book-cover-photo-tone .book-cover-photo-sheet :is(.bg-black\/20,.bg-black\/55) { background-color: var(--photo-soft); border-color: var(--photo-line); }
 .book-cover-photo-tone .book-cover-photo-sheet button[class*="border-white"] { border-color: var(--photo-line); }
 .book-cover-photo-tone .book-cover-photo-sheet .btn-quiet { background: var(--photo-surface); border-color: var(--photo-line); }
 .book-cover-photo-tone .book-cover-photo-sheet .book-cover-photo-confirm { background: var(--photo-green); color: #fffef9; }
