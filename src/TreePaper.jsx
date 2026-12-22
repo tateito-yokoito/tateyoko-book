@@ -72,7 +72,7 @@ export default function TreePaper({plan,centerId,familyName,mode,era,classic,onC
   const recommended=Object.keys(sheets).find(k=>k!=='BOOK' && one(sheets[k])>=9);
   const font=formal?layout.font:screenPt(dims);
   const pages=layout.pages.map((page,index)=><PaperPage key={index} {...{layout,page,index,title,credit,date,brand}}/>);
-  const longHeader=formal && title.length*21+credit.length*10+178 > (w-22)*72/25.4;
+  const longHeader=formal && title.length*21+credit.length*10+178 > (dims[0]-22)*72/25.4;
   const invalid=size==='custom' && custom.some((v,i)=>Number(v)!==dims[i]);
   const issue=formal && layout.issues[0];
   const [w,h]=dims;
@@ -114,7 +114,7 @@ export default function TreePaper({plan,centerId,familyName,mode,era,classic,onC
     </div>
     <button className="tp-submit" disabled={!!issue||invalid||longHeader} type="button" onClick={()=>window.print()}>PDFで保存・印刷</button>
     <button type="button" className="ft-edit-choice-close" onClick={onClose}>閉じる</button>
-    {createPortal(<div className="tp-print" data-formal={formal && !issue && !invalid && !longHeader}>
+    {typeof document!=='undefined' && createPortal(<div className="tp-print" data-formal={formal && !issue && !invalid && !longHeader}>
       <style>{'@page{size:'+w+'mm '+h+'mm;margin:0}@media print{.ft-print-sheet{width:'+w+'mm!important;height:'+h+'mm!important}}'}</style>
       {formal && !issue && pages}
     </div>,document.body)}

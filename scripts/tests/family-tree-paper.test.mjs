@@ -47,3 +47,19 @@ for (const [key,{people,relations}] of Object.entries(scenarios)) {
     }
   });
 }
+
+test('the print dialog opens with a complete vertical preview', async()=>{
+  const { buildSync }=await import('esbuild');
+  const { createRequire }=await import('node:module');
+  const { createElement }=await import('react');
+  const { renderToStaticMarkup }=await import('react-dom/server');
+  const bundle=buildSync({entryPoints:['src/TreePaper.jsx'],bundle:true,write:false,format:'cjs',
+    platform:'node',external:['react','react-dom'],loader:{'.css':'empty'}});
+  const mod={exports:{}};
+  new Function('module','require',bundle.outputFiles[0].text)(mod,createRequire(import.meta.url));
+  const {people,relations}=scenarios.adoptive;
+  const plan=layoutTreeOverview(people,relations,{selfId:'self'});
+  const html=renderToStaticMarkup(createElement(mod.exports.default,{plan,centerId:'self',mode:'auto'}));
+  assert.match(html,/正式家系図/);
+  assert.equal(html.match(/data-paper-person=/g).length,people.length);
+});
