@@ -21940,7 +21940,7 @@ const handles = [
 
 return (
   <div
-    className="rounded-2xl overflow-visible border border-white/10 bg-black/25 mb-4 shrink min-h-0"
+    className="photo-correction-stage rounded-2xl overflow-visible border border-white/10 bg-black/25 mb-4 shrink min-h-0"
     onContextMenu={(event) => event.preventDefault()}
     style={{
       userSelect: "none",
@@ -22067,6 +22067,7 @@ export function PhotoCorrectionFlow({
   initialFile = null,
   bookPlacement = null,
   lightMode = false,
+  familyTone = false,
   onClose,
   onComplete,
   onSkipFailedPhoto,
@@ -22429,8 +22430,8 @@ export function PhotoCorrectionFlow({
       />
 
       {!scanPreview ? (
-        <div className={`fixed inset-0 z-[10000] bg-black/45 flex items-end pb-[calc(1rem+env(safe-area-inset-bottom))] ${lightMode ? 'photo-correction-light' : ''} ${lightMode && !bookPlacement ? 'answer-flow-gutters' : 'px-4'}`}>
-          <div className="w-full rounded-3xl border border-white/10 bg-slate-950 p-5 shadow-2xl fade-enter">
+        <div className={`fixed inset-0 z-[10000] bg-black/45 flex items-end pb-[calc(1rem+env(safe-area-inset-bottom))] ${lightMode ? 'photo-correction-light' : ''} ${familyTone ? 'photo-correction-family-tone' : ''} ${lightMode && !bookPlacement ? 'answer-flow-gutters' : 'px-4'}`}>
+          <div className="photo-correction-sheet w-full rounded-3xl border border-white/10 bg-slate-950 p-5 shadow-2xl fade-enter">
             <p className="text-white/72 text-center text-narrative mb-5">
               {title}
             </p>
@@ -22439,7 +22440,7 @@ export function PhotoCorrectionFlow({
               <button
                 type="button"
                 onClick={() => libraryInputRef.current?.click()}
-                className="btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
+                className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
               >
                 画像を選んで補正する
               </button>
@@ -22448,7 +22449,7 @@ export function PhotoCorrectionFlow({
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
-                  className="btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
+                  className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
                 >
                   その場で撮る
                 </button>
@@ -22465,7 +22466,7 @@ export function PhotoCorrectionFlow({
           </div>
         </div>
       ) : (
-        <div className={`fixed inset-0 z-[10000] w-[100dvw] h-[100dvh] max-w-none bg-slate-950 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col fade-enter overscroll-none ${lightMode ? 'photo-correction-light' : ''} ${lightMode && !bookPlacement ? 'answer-flow-gutters' : 'px-4'} ${bookPlacement && scanPreview.step === "adjust" ? "overflow-y-auto" : "overflow-hidden"}`}>
+        <div className={`fixed inset-0 z-[10000] w-[100dvw] h-[100dvh] max-w-none bg-slate-950 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col fade-enter overscroll-none ${lightMode ? 'photo-correction-light' : ''} ${familyTone ? 'photo-correction-family-tone' : ''} ${lightMode && !bookPlacement ? 'answer-flow-gutters' : 'px-4'} ${bookPlacement && scanPreview.step === "adjust" ? "overflow-y-auto" : "overflow-hidden"}`}>
           {scanPreview.step === "crop" ? (
             <>
               <CropPreview
@@ -22531,7 +22532,7 @@ export function PhotoCorrectionFlow({
                 type="button"
                 onClick={completeCropStep}
                 disabled={scanPreview.processing}
-                className={`mt-4 btn-quiet bg-white/10 w-full py-3 rounded-full text-white text-sm ${
+                className={`photo-correction-primary mt-4 btn-quiet bg-white/10 w-full py-3 rounded-full text-white text-sm ${
                   scanPreview.processing ? "opacity-40" : ""
                 }`}
               >
@@ -22638,7 +22639,7 @@ export function PhotoCorrectionFlow({
                   type="button"
                   onClick={confirmPhoto}
                   disabled={scanPreview.processing}
-                  className={`flex-1 btn-quiet bg-white/10 py-3 rounded-full text-white text-sm ${
+                  className={`photo-correction-primary flex-1 btn-quiet bg-white/10 py-3 rounded-full text-white text-sm ${
                     scanPreview.processing ? "opacity-40" : ""
                   }`}
                 >
