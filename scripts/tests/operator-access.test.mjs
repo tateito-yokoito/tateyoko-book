@@ -206,3 +206,26 @@ test('private BOOK finishing loads draft assets and included contributions witho
  assert.equal((await client.rpc('book_answer_lock_state',{p:'draft',target:'a'})).data,false)
  assert.deepEqual(calls,['draft','sign','included'])
 })
+
+test('private tree keeps imported parentage, with relationships loaded before people',async()=>{
+ const edges=[
+  {id:'1',person_a_id:'father',person_b_id:'me',relation_type:'parent_child',parentage_kind:'biological'},
+  {id:'2',person_a_id:'mother',person_b_id:'me',relation_type:'parent_child',parentage_kind:'adoptive'},
+  {id:'3',person_a_id:'father',person_b_id:'mother',relation_type:'spouse'}
+ ]
+ for(const mode of ['view','studio']){
+  const client=createOperatorClient({mode,project:'draft',recipient:'owner'},async b=>{
+   if(b.op==='draft')return {self:'me',relations:edges,people:[{id:'me'},{id:'father',new:'graph',tree_links:edges},{id:'mother',new:'graph'},{id:'son',new:'yes',role:'child'}]}
+   if(b.op==='select')return []
+   if(b.name==='read_family_tree_people')return [{id:b.args.input_family==='ours'?'me':'other'}]
+   throw Error('unexpected write')
+  },()=>{})
+  const get=id=>client.from('family_person_relations').select('*').eq('family_id',id).order('created_at')
+  assert.deepEqual((await get('other')).data,[])
+  const {data}=await get('ours')
+  assert.deepEqual(data.slice(0,3),edges.map(e=>({...e,family_id:'ours'})))
+  assert.equal(data.length,4)
+  assert.equal(data[3].person_b_id,'son')
+  assert.deepEqual((await get('other')).data,[])
+ }
+})
