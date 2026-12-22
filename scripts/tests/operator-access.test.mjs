@@ -187,3 +187,22 @@ test('production family access uses the authenticated recipient and the read-onl
  assert.equal((await api.rpc('family_place_access_allowed')).data,true)
  assert.equal(calls.at(-1).name,'family_place_access_allowed')
 })
+
+test('private BOOK finishing loads draft assets and included contributions without writing',async()=>{
+ const {loadBookWork}=await import('../../src/lib/bookWork.js')
+ const calls=[]
+ const client=createOperatorClient({mode:'studio',recipient:'subject',project:'draft'},async b=>{
+  calls.push(b.op)
+  if(b.op==='draft')return {doc:{stories:[{id:'a',body:'本文',audio:[{path:'audio1'}]}]},locked:{id:'secret'}}
+  if(b.op==='sign')return {signedUrl:'test'}
+  if(b.op==='included')return {success:true,contributions:[]}
+  throw Error('unexpected')
+ },()=>{})
+ const result=await loadBookWork(client,'draft',true)
+ assert.deepEqual(result.work.answer_ids,['a'])
+ assert.equal(result.mediaByAnswerId.a[0].url,'test')
+ assert.equal((await client.functions.invoke('story-request',{body:{action:'list_included',bookProjectId:'draft'}})).data.success,true)
+ assert.equal((await client.rpc('family_story_sharing_choices',{input_story:'secret'})).data.scope,'private')
+ assert.equal((await client.rpc('book_answer_lock_state',{p:'draft',target:'a'})).data,false)
+ assert.deepEqual(calls,['draft','sign','included'])
+})

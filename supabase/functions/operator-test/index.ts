@@ -28,7 +28,7 @@ const json=(v:unknown,status=200)=>Response.json(v,{headers,status})
 const db=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:3,idle_timeout:10,connect_timeout:6})
 function check(ok:unknown){if(!ok)throw Error('denied')}
 const tables=new Set(('book_answer_photo_drafts persons user_person_links family_person_relations family_relation_suggestions family_person_profile_facts family_free_stories family_free_story_media family_ring_story_media family_timeline_photos book_projects answers questions user_questions media_assets video_stories voice_publications book_cover_settings').split(' '))
-const read=new Set(('family_place_access_allowed book_answer_lock_state family_timeline_publication_options family_record_timeline_status family_managed family_voice_edit_context family_profile_editor get_family_profile_portrait list_family_sharing_groups family_profile_edit_permissions get_supported_book_purchase_context list_family_place_households list_family_household_picker_registered_people read_family_tree_people list_family_home_groups read_own_family_relation_inputs family_home_growth list_supported_story_projects family_journey family_list_workspaces list_family_timeline_with_people list_contextual_family_place_person_books list_family_place_person_books family_ring_trial_unlinked family_ring_delegated_book_answers family_ring_edited_stories family_ring_mirrored_answers family_ring_delegated_answer_media get_book_work book_story_text_edit_context book_question_preparation_allowed book_visible_content_states book_story_deletion_allowed family_person_record_sharing_settings family_person_ring_area family_person_bookshelf_area family_person_timeline_area family_record_shelf_for_person list_family_record_timeline list_family_event_records list_family_profile_event_records book_record_photos_for_preview').split(' '))
+const read=new Set(('family_story_sharing_choices family_place_access_allowed book_answer_lock_state family_timeline_publication_options family_record_timeline_status family_managed family_voice_edit_context family_profile_editor get_family_profile_portrait list_family_sharing_groups family_profile_edit_permissions get_supported_book_purchase_context list_family_place_households list_family_household_picker_registered_people read_family_tree_people list_family_home_groups read_own_family_relation_inputs family_home_growth list_supported_story_projects family_journey family_list_workspaces list_family_timeline_with_people list_contextual_family_place_person_books list_family_place_person_books family_ring_trial_unlinked family_ring_delegated_book_answers family_ring_edited_stories family_ring_mirrored_answers family_ring_delegated_answer_media get_book_work book_story_text_edit_context book_question_preparation_allowed book_visible_content_states book_story_deletion_allowed family_person_record_sharing_settings family_person_ring_area family_person_bookshelf_area family_person_timeline_area family_record_shelf_for_person list_family_record_timeline list_family_event_records list_family_profile_event_records book_record_photos_for_preview').split(' '))
 const groups=['create_family_sharing_group','manage_family_sharing_group','set_family_home_group_person']
  const recording=['family_finish_starting_chapter','family_commit_voice','family_revise_voice','save_shared_book_answer_with_lock','family_skip_question','family_theme_navigate','save_supported_story_text']
  const edits=new Set([...groups,...recording,'add_custom_story_question','create_family_tree_person_with_name_details','create_family_tree_person_with_spouse_end_reason','family_edit_story','family_ring_update_book_story','save_book_selection','adjust_book_question'])
@@ -102,6 +102,16 @@ async function request(actor:string,b:any,put:any){
    }
   }
   if(name==='manage_family_sharing_group')check(a.input_action==='rename'&&a.input_user===null)
+  if(op==='included'){
+   check(!s.project||s.project===b.p)
+   const [owned]=await tx`select id from public.book_projects where id=${b.p} and owner_user_id=${s.recipient}`
+   check(owned)
+   return await tx`select a.id,a.responder_name as "responderName",coalesce(r.relationship_label,'') as relationship,
+     a.source_question_id as "sourceUserQuestionId",a.prompt_snapshot as question,a.current_text as body,a.photo_paths
+     from public.theme_memory_requests r join public.theme_memory_answer_records a on a.request_id=r.id
+     where r.book_project_id=${b.p} and r.link_token_hash is not null and a.publication_status='included'
+       and a.consent_at is not null order by r.created_at,a.created_at`
+  }
   if(s.project){
    const [d]=await tx`select * from book_studio.drafts where project=${s.project} and account=${s.recipient} and stage<>'released' for update`
    check(d)
@@ -467,6 +477,17 @@ Deno.serve(async req=>{
   })
   uploaded.length=0
 
+  if(b.op==='included'){
+   const storage=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}})
+   const contributions=await Promise.all(data.map(async({photo_paths,...item}:any)=>({
+    ...item,photos:await Promise.all((photo_paths||[]).map(async(path:string)=>{
+      check(!/[\\%?#]/.test(path)&&!path.split('/').some(x=>!x||x==='.'||x==='..'))
+      const signed=await storage.storage.from('memory-contributions').createSignedUrl(path,900)
+      check(signed.data?.signedUrl);return {url:signed.data.signedUrl}
+    }))
+   })))
+   return json({success:true,contributions})
+  }
   if(b.op==='transcribe'){
    const form=new FormData()
    form.append('file',b.file,'voice.'+b.file.type.split('/')[1])
