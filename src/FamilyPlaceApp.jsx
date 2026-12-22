@@ -1551,6 +1551,17 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return updated;
   };
   const deleteRingStory = async story => {
+    if (person && person.id === selfId && story.source === 'free' && story.unlinkedTrial) {
+      const { error } = await dataClient.rpc('delete_unlinked_free_trial_story', {
+        input_story:story.id, input_revision:story.revision,
+      });
+      if (error) throw new Error(error.code === 'PT409'
+        ? '語りが更新されています。一覧を開き直してご確認ください。'
+        : 'この語りを削除できませんでした。');
+      setStories(previous => previous.filter(row => row.id !== story.id));
+      loadPerson(person.id).catch(cause => console.warn('年輪の再読み込みに失敗しました', cause));
+      return;
+    }
     if (!person || story.source !== 'book' || !story.canDelete || story.completed) {
       throw new Error('この語りは削除できません。');
     }

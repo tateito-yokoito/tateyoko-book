@@ -461,15 +461,20 @@ function GuestTrialExperience() {
         sessionToken: session.token, questionId: currentQuestionId, text: transcript, locked,
       });
       const previousAnswer = answers.find(row => row.question_id === currentQuestionId);
-      setAnswers(previous => [...previous.filter(row => row.question_id !== currentQuestionId), {
+      const updated = [...answers.filter(row => row.question_id !== currentQuestionId), {
         ...previousAnswer, question_id: currentQuestionId, transcript: saved.transcript,
         transcription_state: 'complete', private_requested: saved.privateRequested,
         photo_ids: photos.map(photo => photo.id),
-      }]);
+      }];
+      setAnswers(updated);
       setTranscript(saved.transcript);
       setEditing(false);
-      if (index < 2) {
-        setIndex(index + 1); setPendingBlob(null); setPendingAudioUrl('');
+      const nextIndex = fromRing
+        ? questions.findIndex(question => !updated.some(row =>
+          row.question_id === question.id && row.transcription_state === 'complete'))
+        : index < questions.length - 1 ? index + 1 : -1;
+      if (nextIndex >= 0) {
+        setIndex(nextIndex); setPendingBlob(null); setPendingAudioUrl('');
         setTranscript(''); setLocked(false); setScreen('choice');
       } else {
         await guestTrialRequest(TRIAL_API, 'complete', { sessionToken: session.token });
