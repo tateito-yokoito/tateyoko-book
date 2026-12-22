@@ -110,6 +110,61 @@
 .photo-correction-light button.btn-quiet{background:#315b45!important;color:#fff!important;-webkit-text-fill-color:#fff}
 .photo-correction-light .text-narrative{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif}
 .photo-correction-light button:not(.btn-quiet){font-family:"Noto Sans JP",sans-serif}
+/* Keep the family story photo tools on the family app palette. The photo
+   guides, handles, sizing and interaction still use the shared crop surface. */
+.photo-correction-family-tone {
+  --photo-paper: #f8f7f2;
+  --photo-surface: #fdfcf8;
+  --photo-ink: #243b31;
+  --photo-muted: #506458;
+  --photo-line: #c9d1c5;
+  --photo-soft: #edf0e7;
+  --photo-green: #305845;
+  color: var(--photo-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+.photo-correction-family-tone.bg-black\/45 { background-color: rgb(28 40 31 / 45%); }
+.photo-correction-family-tone.bg-slate-950 { background-color: var(--photo-paper); }
+.photo-correction-family-tone .photo-correction-sheet,
+.photo-correction-family-tone > .glass-card {
+  background-color: var(--photo-surface);
+  border-color: var(--photo-line);
+  box-shadow: 0 10px 27px rgb(30 50 40 / 16%);
+}
+.photo-correction-family-tone .photo-correction-sheet > p {
+  color: var(--photo-ink);
+  font-family: inherit;
+  font-weight: 650;
+}
+.photo-correction-family-tone > .photo-correction-stage,
+.photo-correction-family-tone > .bg-black\/25 {
+  background-color: var(--photo-soft);
+  border-color: var(--photo-line);
+}
+.photo-correction-family-tone .photo-correction-choice,
+.photo-correction-family-tone > .flex > button:not(.photo-correction-primary) {
+  background-color: var(--photo-surface);
+  border-color: var(--photo-line);
+  color: var(--photo-ink);
+  -webkit-text-fill-color: currentColor;
+}
+.photo-correction-family-tone > .flex > button[aria-pressed="true"] {
+  background-color: var(--photo-soft);
+  border-color: var(--photo-green);
+  color: var(--photo-green);
+}
+.photo-correction-family-tone .photo-correction-primary {
+  background-color: var(--photo-green);
+  border-color: var(--photo-green);
+  color: #fffef9;
+  -webkit-text-fill-color: currentColor;
+  font-weight: 650;
+}
+.photo-correction-family-tone .photo-correction-sheet button.underline,
+.photo-correction-family-tone > p,
+.photo-correction-family-tone > .glass-card :is(p, span) { color: var(--photo-muted); }
+.photo-correction-family-tone > .glass-card input[type="range"] { accent-color: var(--photo-green); }
+
 @media(max-width:359px){.answer-entry-choices button{font-size:.92rem;gap:5px}}
 
 /* One light answer surface for the existing recorder in both products. */
