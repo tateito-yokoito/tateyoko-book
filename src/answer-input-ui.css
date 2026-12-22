@@ -103,16 +103,9 @@
 .answer-polish-choices{display:contents}
 .answer-polish-choices__styles{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .answer-polish-choices__styles button[aria-pressed="true"]{background:var(--book-question-surface,#f0f1eb);color:var(--book-primary,#284c40);-webkit-text-fill-color:var(--book-primary,#284c40)}
-.photo-correction-light.bg-slate-950,.photo-correction-light .bg-slate-950{background:#f7f6f1;color:#2c4334}
-.photo-correction-light .glass-card{background:#fffefa;border:1px solid #d5dfd2;box-shadow:none}
-.photo-correction-light [class*="text-white"]{color:#49624e!important}
-.photo-correction-light [class*="border-white"]{border-color:#cbd8c8!important}
-.photo-correction-light button.btn-quiet{background:#315b45!important;color:#fff!important;-webkit-text-fill-color:#fff}
-.photo-correction-light .text-narrative{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif}
-.photo-correction-light button:not(.btn-quiet){font-family:"Noto Sans JP",sans-serif}
-/* Keep the family story photo tools on the family app palette. The photo
+/* Shared palette for photo selection and correction. The photo
    guides, handles, sizing and interaction still use the shared crop surface. */
-.photo-correction-family-tone {
+.photo-correction-family-tone, .book-cover-photo-tone {
   --photo-paper: #f8f7f2;
   --photo-surface: #fdfcf8;
   --photo-ink: #243b31;
@@ -165,6 +158,15 @@
 .photo-correction-family-tone > .glass-card :is(p, span) { color: var(--photo-muted); }
 .photo-correction-family-tone > .glass-card input[type="range"] { accent-color: var(--photo-green); }
 
+.book-cover-photo-tone { background: rgb(28 40 31 / 45%); }
+.book-cover-photo-tone .book-cover-photo-sheet { background: var(--photo-paper); border-color: var(--photo-line); }
+.book-cover-photo-tone .book-cover-photo-sheet :is(p, label, button, svg)[class*="text-white"] { color: var(--photo-ink); }
+.book-cover-photo-tone .book-cover-photo-sheet :is(.bg-black\/20,.bg-black\/55) { background-color: var(--photo-soft); border-color: var(--photo-line); }
+.book-cover-photo-tone .book-cover-photo-sheet button[class*="border-white"] { border-color: var(--photo-line); }
+.book-cover-photo-tone .book-cover-photo-sheet .btn-quiet { background: var(--photo-surface); border-color: var(--photo-line); }
+.book-cover-photo-tone .book-cover-photo-sheet .book-cover-photo-confirm { background: var(--photo-green); color: #fffef9; }
+.book-cover-photo-tone .book-cover-photo-sheet button[class*="text-rose"] { color: #8e463e; }
+.book-cover-photo-tone .book-cover-photo-sheet input[type="range"] { accent-color: var(--photo-green); }
 @media(max-width:359px){.answer-entry-choices button{font-size:.92rem;gap:5px}}
 
 /* One light answer surface for the existing recorder in both products. */

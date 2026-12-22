@@ -342,7 +342,7 @@ function MicQuestionPreview({showReview=false, walkthrough=false, nextQuestion=f
         setAppend(null);
         return {data:'sample'};
       }}} onSaved={()=>{setEditing(false);setWrittenReview(true);}} onClose={()=>setEditing(false)}/>}
-    {walkthrough && <PhotoCorrectionFlow open={photoOpen} lightMode onClose={()=>setPhotoOpen(false)} onComplete={file=>{
+    {walkthrough && <PhotoCorrectionFlow open={photoOpen} answerGutters onClose={()=>setPhotoOpen(false)} onComplete={file=>{
       const url=URL.createObjectURL(file);
       urls.current.add(url);
       const next=[...photos,{url}];

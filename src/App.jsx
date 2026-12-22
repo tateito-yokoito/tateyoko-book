@@ -14896,9 +14896,9 @@ function CoverPhotoCorrectionFlow({
   const transform = normalizeCoverPhotoTransform(draft?.transform);
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#020817]/95 px-4 py-5">
+    <div className="book-cover-photo-tone fixed inset-0 z-[120] flex items-center justify-center bg-[#020817]/95 px-4 py-5">
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={selectFile} />
-      <div className="flex max-h-full w-full max-w-[720px] flex-col overflow-y-auto rounded-[28px] border border-white/10 bg-[#07101f] p-4 sm:p-6">
+      <div className="book-cover-photo-sheet flex max-h-full w-full max-w-[720px] flex-col overflow-y-auto rounded-[28px] border border-white/10 bg-[#07101f] p-4 sm:p-6">
         <div className="relative mb-5 flex h-10 items-center justify-center">
           <p className="text-narrative text-[1rem] text-white/82">表紙の写真</p>
           <button
@@ -15017,7 +15017,7 @@ function CoverPhotoCorrectionFlow({
               type="button"
               onClick={() => onComplete(draftRef.current)}
               disabled={busy}
-              className="btn-quiet mt-6 w-full rounded-full bg-white/10 py-4 text-white/88 disabled:opacity-40"
+              className="book-cover-photo-confirm btn-quiet mt-6 w-full rounded-full bg-white/10 py-4 text-white/88 disabled:opacity-40"
             >
               {busy ? "保存しています…" : "この配置を使う"}
             </button>
@@ -17363,7 +17363,7 @@ export function Scene_SupportedStoryPages({
             </article>
           );
         })}
-      <PhotoCorrectionFlow open={Boolean(photoTarget)} lightMode awaitCompletion
+      <PhotoCorrectionFlow open={Boolean(photoTarget)} answerGutters awaitCompletion
         onClose={()=>setPhotoTarget(null)} onComplete={file=>onAttachPhoto(photoTarget,file)}/>
       </div>
     </div>
@@ -19693,23 +19693,24 @@ function Scene0_Door({ onNext, onHome }) {
   );
 }
 
-function RecordingQuestionPrompt({ question, compactHint, replacement, audio }) {
+export function RecordingQuestionPrompt({ question, compactHint, replacement, audio, guidanceOverride, asHeading = false }) {
+  const PromptTag = asHeading ? "h2" : "p";
   const approved = Boolean(curriculumQuestion(question));
-  const guidance = questionGuidance(question, { bookend: Boolean(bookendKindForQuestion(question)) });
+  const guidance = guidanceOverride ?? questionGuidance(question, { bookend: Boolean(bookendKindForQuestion(question)) });
   const collapseGuidance = compactHint && !approved;
 
   return (
     <div className={`space-y-3 reading-question${replacement ? " reading-question--mic" : ""}`}>
       <div className="recording-question-card px-5 py-6 text-center">
-        <p className="text-[1.1rem] text-narrative text-white/90 whitespace-pre-wrap">
+        <PromptTag className="text-[1.1rem] text-narrative text-white/90 whitespace-pre-wrap">
           <QuestionCopy text={question.content} />
-        </p>
+        </PromptTag>
       </div>
 
       {guidance.length>0 && collapseGuidance && <details className="book-review-hint"><summary>語るヒント</summary>{guidance.map(text=><QuestionGuidanceLine key={text} text={text}/>)}</details>}
       {guidance.length > 0 && !collapseGuidance && (
         <aside className="recording-question-hint" aria-label="語りのヒント">
-          <p className={approved ? "recording-question-hint-label is-curriculum-hint" : "recording-question-hint-label"}>{approved ? '語りのヒント' : '💡 ヒント'}</p>
+          <p className={approved ? "recording-question-hint-label is-curriculum-hint" : "recording-question-hint-label"}>{approved || guidanceOverride ? '語りのヒント' : '💡 ヒント'}</p>
           {guidance.map((text) => <QuestionGuidanceLine key={text} text={text} />)}
         </aside>
       )}
@@ -22066,8 +22067,8 @@ export function PhotoCorrectionFlow({
   title = "写真を添える",
   initialFile = null,
   bookPlacement = null,
-  lightMode = false,
-  familyTone = false,
+  answerGutters = false,
+  onUseOriginal = null,
   onClose,
   onComplete,
   onSkipFailedPhoto,
@@ -22076,6 +22077,10 @@ export function PhotoCorrectionFlow({
 }) {
   const libraryInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+  const originalInputRef = useRef(null);
+  const [savingOriginal, setSavingOriginal] = useState(false);
+  const [originalError, setOriginalError] = useState('');
+  const originalFileRef = useRef(null);
   const initializedFileRef = useRef(null);
   const confirmationLock = useRef(false);
   const [scanPreview, setScanPreview] = useState(null);
@@ -22111,6 +22116,8 @@ export function PhotoCorrectionFlow({
   useEffect(() => {
     if (!open) {
       initializedFileRef.current = null;
+      originalFileRef.current = null;
+      setOriginalError('');
       setScanPreview(prev => {
         releasePreviewUrls(prev);
         return null;
@@ -22409,6 +22416,21 @@ export function PhotoCorrectionFlow({
     } : undefined);
   };
 
+  async function saveOriginal(file) {
+    if (!file || savingOriginal) return;
+    originalFileRef.current = file;
+    setSavingOriginal(true);
+    setOriginalError('');
+    try {
+      await onUseOriginal(file);
+      onClose?.();
+    } catch (error) {
+      setOriginalError(error?.message || '写真を保存できませんでした。');
+    } finally {
+      setSavingOriginal(false);
+    }
+  }
+
   if (!open) return null;
 
   return createPortal((
@@ -22429,16 +22451,32 @@ export function PhotoCorrectionFlow({
         onChange={(event) => handleSourceSelect(event.target.files, cameraInputRef)}
       />
 
+      {onUseOriginal && <input ref={originalInputRef} type="file" accept="image/*" className="hidden" onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = '';
+        void saveOriginal(file);
+      }}/>}
+
       {!scanPreview ? (
-        <div className={`fixed inset-0 z-[10000] bg-black/45 flex items-end pb-[calc(1rem+env(safe-area-inset-bottom))] ${lightMode ? 'photo-correction-light' : ''} ${familyTone ? 'photo-correction-family-tone' : ''} ${lightMode && !bookPlacement ? 'answer-flow-gutters' : 'px-4'}`}>
+        <div className={`fixed inset-0 z-[10000] bg-black/45 flex items-end pb-[calc(1rem+env(safe-area-inset-bottom))] photo-correction-family-tone ${answerGutters && !bookPlacement ? 'answer-flow-gutters' : 'px-4'}`}>
           <div className="photo-correction-sheet w-full rounded-3xl border border-white/10 bg-slate-950 p-5 shadow-2xl fade-enter">
             <p className="text-white/72 text-center text-narrative mb-5">
               {title}
             </p>
 
             <div className="space-y-3">
+              {onUseOriginal && <button type="button" disabled={savingOriginal}
+                onClick={() => { setOriginalError(''); originalInputRef.current?.click(); }}
+                className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white">
+                {savingOriginal ? '保存しています…' : 'そのまま添える'}
+              </button>}
+              {originalError && <div role="alert"><p>{originalError}</p>
+                <button type="button" disabled={savingOriginal} className="min-h-11 underline"
+                  onClick={() => void saveOriginal(originalFileRef.current)}>写真を再試行する</button>
+              </div>}
               <button
                 type="button"
+                disabled={savingOriginal}
                 onClick={() => libraryInputRef.current?.click()}
                 className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
               >
@@ -22448,6 +22486,7 @@ export function PhotoCorrectionFlow({
               {!isDesktopBrowser && (
                 <button
                   type="button"
+                  disabled={savingOriginal}
                   onClick={() => cameraInputRef.current?.click()}
                   className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
                 >
@@ -22458,6 +22497,7 @@ export function PhotoCorrectionFlow({
               <button
                 type="button"
                 onClick={closeFlow}
+                disabled={savingOriginal}
                 className="w-full py-3 text-white/42 text-sm underline underline-offset-4"
               >
                 キャンセル
@@ -22466,7 +22506,7 @@ export function PhotoCorrectionFlow({
           </div>
         </div>
       ) : (
-        <div className={`fixed inset-0 z-[10000] w-[100dvw] h-[100dvh] max-w-none bg-slate-950 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col fade-enter overscroll-none ${lightMode ? 'photo-correction-light' : ''} ${familyTone ? 'photo-correction-family-tone' : ''} ${lightMode && !bookPlacement ? 'answer-flow-gutters' : 'px-4'} ${bookPlacement && scanPreview.step === "adjust" ? "overflow-y-auto" : "overflow-hidden"}`}>
+        <div className={`fixed inset-0 z-[10000] w-[100dvw] h-[100dvh] max-w-none bg-slate-950 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col fade-enter overscroll-none photo-correction-family-tone ${answerGutters && !bookPlacement ? 'answer-flow-gutters' : 'px-4'} ${bookPlacement && scanPreview.step === "adjust" ? "overflow-y-auto" : "overflow-hidden"}`}>
           {scanPreview.step === "crop" ? (
             <>
               <CropPreview

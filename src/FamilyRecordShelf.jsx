@@ -739,7 +739,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         {draft.mode === 'add' && !draft.funeral && <button className="frs-secondary" type="button" disabled={!draft.personIds.length || saving}
           onClick={beginIndividual}>1件ずつ整える</button>}
       </div>
-      <PhotoCorrectionFlow open={Boolean(correctionFile)} initialFile={correctionFile} lightMode awaitCompletion
+      <PhotoCorrectionFlow open={Boolean(correctionFile)} initialFile={correctionFile} answerGutters awaitCompletion
         title="記録の写真を調整" onClose={() => setCorrectionFile(null)}
         onComplete={file => { validateFamilyMediaFiles([file]); changeDetails({adjustedFile:file}); }}/>
     </FamilyRecordEditor> : initialEditorId ? <p role={error ? 'alert' : 'status'}>{error || '記録を読み込んでいます…'}</p> : <>

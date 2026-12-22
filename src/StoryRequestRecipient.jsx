@@ -1,7 +1,9 @@
 import { curriculumTheme } from './lib/bookCurriculum.js';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, Mic, Square, X } from 'lucide-react';
-import { AnswerBodyEditor, AnswerPhotoStrip, AnswerReview, AnswerSummary } from './AnswerInputUI.jsx';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronLeft, X } from 'lucide-react';
+import { AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, AnswerSummary } from './AnswerInputUI.jsx';
+import { AnswerTextCandidate, AnswerTextFields } from './AnswerTextShared.jsx';
+import { PhotoCorrectionFlow, RecordingQuestionPrompt, Scene_Recording } from './App.jsx';
 import { QuestionCopy } from './QuestionCopy.jsx';
 import './story-request.css';
 import { invokeStoryRequest } from './StoryRequestComposer.jsx';
@@ -14,53 +16,26 @@ const secondary = 'story-request-button';
 const localKey = id => `tateyoko:story-request:${id}:v1`;
 const niceName = value => { const text = String(value || '').trim(); return text.endsWith('さん') ? text : `${text}さん`; };
 const requestBody = (requestId, requestToken, extra) => ({ requestId, requestToken, ...extra });
+const sameRecordings = (first = [], second = []) => first.length === second.length
+  && first.every((item, index) => item.path === second[index]?.path && item.transcript === second[index]?.transcript);
 
-function ReadableQuestion({ theme, prompt }) {
-  return <div className="story-request-question">
-    {theme && <p>{theme}</p>}
-    <h2 lang="ja"><QuestionCopy text={prompt}/></h2>
-  </div>;
-}
-
-function AudioCapture({ onRecorded, disabled }) {
-  const recorder = useRef(null), stream = useRef(null), chunks = useRef([]);
-  const [recording, setRecording] = useState(false), [error, setError] = useState('');
-  useEffect(() => () => { if (recorder.current?.state === 'recording') recorder.current.stop(); stream.current?.getTracks().forEach(track => track.stop()); }, []);
-  const start = async () => {
-    setError('');
-    try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = ['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(type => MediaRecorder.isTypeSupported(type));
-      recorder.current = new MediaRecorder(stream.current, mime ? { mimeType: mime } : undefined);
-      chunks.current = [];
-      recorder.current.ondataavailable = event => { if (event.data?.size) chunks.current.push(event.data); };
-      recorder.current.onstop = () => {
-        const type = recorder.current?.mimeType || chunks.current[0]?.type || 'audio/webm';
-        const blob = new Blob(chunks.current, { type });
-        stream.current?.getTracks().forEach(track => track.stop());
-        if (blob.size) onRecorded(blob);
-      };
-      recorder.current.start(500);
-      setRecording(true);
-    } catch { setError('マイクを使えませんでした。端末の設定をご確認ください。'); }
-  };
-  const stop = () => { if (recorder.current?.state === 'recording') recorder.current.stop(); setRecording(false); };
-  return <div><button type="button" disabled={disabled} className={`${primary} flex items-center justify-center gap-2`} onClick={recording ? stop : start}>
-    {recording ? <><Square size={18}/>録音を終える</> : <><Mic size={20}/>録音を始める</>}
-  </button>{recording && <p className="mt-3 text-center text-sm text-[#f5a665]">● 録音中</p>}{error && <p role="alert" className="mt-3 text-sm story-request-error">{error}</p>}</div>;
-}
 
 export default function StoryRequestRecipient({ client, requestId, requestToken }) {
   const [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [request, setRequest] = useState(null), [drafts, setDrafts] = useState({});
   const [screen, setScreen] = useState('intro'), [index, setIndex] = useState(0), [mode, setMode] = useState('choose');
-  const [busy, setBusy] = useState(false), [styles, setStyles] = useState({});
+  const [busy, setBusy] = useState(false), [showStyles, setShowStyles] = useState(false);
   const [consent, setConsent] = useState(false), [responderName, setResponderName] = useState('');
   const [conflicts, setConflicts] = useState({});
   const [candidate, setCandidate] = useState(null);
   const [pendingAudio, setPendingAudio] = useState(false);
-  const [photos, setPhotos] = useState([]);
-  const fileInput = useRef(null);
+  const [media, setMedia] = useState({});
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [saveStates, setSaveStates] = useState({});
+  const recordingGuard = useRef(null);
+  const registerRecordingGuard = useCallback(guard => { recordingGuard.current = guard; }, []);
+  const retainedRecording = useRef(null);
+  const photoTransfer = useRef(null);
   const local = useRef({ answers: {}, revisions: {}, pendingDiscards: {} });
   const syncTimer = useRef(null);
   const syncQueue = useRef({});
@@ -88,10 +63,16 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
         for (const remote of data.drafts || []) {
           const key = remote.question_key;
           const own = local.current.answers[key];
+          const knownRevision = local.current.revisions[key] || 0;
           local.current.revisions[key] = remote.revision;
           if (local.current.pendingDiscards[key]) continue;
-          if (remote.discarded_at) { if (!own?.dirty) delete local.current.answers[key]; continue; }
-          if (own?.dirty && own.text !== remote.draft_text) nextConflicts[key] = remote;
+          if (own?.dirty && knownRevision !== remote.revision) {
+            const sameDraft = !remote.discarded_at && own.text === remote.draft_text
+              && sameRecordings(own.audioRecords, remote.audio_records)
+              && JSON.stringify(own.photoPaths || []) === JSON.stringify(remote.photo_paths || []);
+            if (sameDraft) own.dirty = false;
+            else nextConflicts[key] = remote;
+          } else if (!own?.dirty && remote.discarded_at) delete local.current.answers[key];
           else if (!own?.dirty) local.current.answers[key] = { ...own, text: remote.draft_text,
             audioRecords: remote.audio_records || own?.audioRecords || [],
             photoPaths: remote.photo_paths || own?.photoPaths || [], dirty: false };
@@ -121,18 +102,28 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     return () => { active = false; };
   }, [requestId, question?.id, screen]);
 
-  const photoPathKey = JSON.stringify(answer?.photoPaths || []);
+  const mediaKey = JSON.stringify([answer?.photoPaths || [], (answer?.audioRecords || []).map(item => item.path)]);
+  const mediaRevision = question ? local.current.revisions[question.id] : null;
   useEffect(() => {
-    if (!question || screen !== 'question' || photoPathKey === '[]') return;
+    if (!question || screen !== 'question' || mediaKey === '[[],[]]') return;
     let active = true;
     invoke({ action: 'draft_photos', questionKey: question.id }).then(result => {
-      if (active) setPhotos(result.photos || []);
+      if (active) setMedia(current => ({ ...current, [question.id]: result }));
     }).catch(() => {});
     return () => { active = false; };
-  }, [question?.id, screen, photoPathKey]);
+  }, [question?.id, screen, mediaKey, mediaRevision]);
 
-  const openPhotoPicker = () => fileInput.current?.click();
-  const visiblePhotos = photos.filter(photo => answer?.photoPaths?.includes(photo.id));
+  const openPhotoPicker = () => { setError(''); setPhotoOpen(true); };
+  const answerMedia = key => {
+    const draft = local.current.answers[key];
+    return {
+      photos: (media[key]?.photos || []).filter(photo => draft?.photoPaths?.includes(photo.id)),
+      audio: (media[key]?.audio || []).filter(clip => draft?.audioRecords?.some(item => item.path === clip.id)),
+    };
+  };
+  const { photos:visiblePhotos, audio:visibleAudio } = answerMedia(question?.id);
+  const saveState = conflicts[question?.id] ? 'conflict' : saveStates[question?.id]
+    || (answer?.dirty ? 'device_only' : answer?.text ? 'saved' : 'idle');
   const photoDisabled = busy || (answer?.photoPaths?.length || 0) >= 3;
   const setAnswer = (key, patch) => {
     const previous = local.current.answers[key];
@@ -142,7 +133,16 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
   };
   const syncText = key => {
     const previous = syncQueue.current[key] || Promise.resolve();
-    const next = previous.catch(() => {}).then(() => syncCurrent(key));
+    const next = previous.catch(() => {}).then(async () => {
+      setSaveStates(current => ({ ...current, [key]: 'saving' }));
+      try {
+        await syncCurrent(key);
+        setSaveStates(current => ({ ...current, [key]: local.current.answers[key]?.dirty ? 'device_only' : 'saved' }));
+      } catch (cause) {
+        setSaveStates(current => ({ ...current, [key]: cause.conflict ? 'conflict' : 'failed' }));
+        throw cause;
+      }
+    });
     syncQueue.current[key] = next;
     return next;
   };
@@ -150,14 +150,14 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     const snapshot = local.current.answers[key]?.text || '';
     const audioSnapshot = local.current.answers[key]?.audioRecords || [];
     const photoSnapshot = local.current.answers[key]?.photoPaths || [];
-    if (conflicts[key] || local.current.pendingDiscards[key]) return;
+    if (!local.current.answers[key]?.dirty || conflicts[key] || local.current.pendingDiscards[key]) return;
     try {
       const data = await invoke({ action: 'save_draft', questionKey: key, text: snapshot,
         audioRecords: audioSnapshot, photoPaths: photoSnapshot,
         expectedRevision: local.current.revisions[key] || 0 });
       local.current.revisions[key] = data.revision;
       if (local.current.answers[key]?.text === snapshot
-        && JSON.stringify(local.current.answers[key]?.audioRecords || []) === JSON.stringify(audioSnapshot)
+        && sameRecordings(local.current.answers[key]?.audioRecords, audioSnapshot)
         && JSON.stringify(local.current.answers[key]?.photoPaths || []) === JSON.stringify(photoSnapshot)) local.current.answers[key].dirty = false;
       persist();
       if (local.current.answers[key]?.dirty) await syncCurrent(key);
@@ -170,6 +170,7 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
   };
   const editText = text => {
     if (!setAnswer(question.id, { text, dirty: true })) return;
+    setSaveStates(current => ({ ...current, [question.id]: 'device_only' }));
     window.clearTimeout(syncTimer.current);
     syncTimer.current = window.setTimeout(() => { void syncText(question.id).catch(() => {}); }, 900);
   };
@@ -203,76 +204,103 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     local.current.pendingDiscards[question.id] = true;
     delete local.current.answers[question.id];
     if (!persist()) return;
-    void removeAudioDraft(audioDraftKey(requestId, question.id));
+    if (retainedRecording.current?.key === question.id) retainedRecording.current = null;
+    setPendingAudio(false);
+    void removeAudioDraft(audioDraftKey(requestId, question.id)).catch(() => {});
     void discardServer(question.id);
     setMode('choose');
   };
+  const transcribeRecording = async (key, path) => {
+    const result = await invoke({ action: 'transcribe', path });
+    const draft = local.current.answers[key];
+    const record = draft?.audioRecords?.find(item => item.path === path);
+    if (!record || record.transcript) return;
+    const text = [draft.text?.trim(), String(result.transcript || '').trim()].filter(Boolean).join('\n\n');
+    const audioRecords = draft.audioRecords.map(item => item.path === path ? { ...item, transcript:result.transcript } : item);
+    if (!setAnswer(key, { text, audioRecords, dirty:true })) throw new Error('文字起こしを端末に保存できませんでした。');
+    setMode('review');
+    await syncText(key);
+  };
   const uploadAndTranscribe = async blob => {
+    const key = question.id;
+    const draftKey = audioDraftKey(requestId, key);
     setBusy(true); setError('');
     try {
-      const draftKey = audioDraftKey(requestId, question.id);
-      if (blob) { await saveAudioDraft(draftKey, blob); setPendingAudio(true); }
-      const retainedBlob = blob || await loadAudioDraft(draftKey);
-      if (!retainedBlob) throw new Error('端末内の録音が見つかりません。');
-      const signed = await invoke({ action: 'sign_upload', kind: 'audio', mimeType: retainedBlob.type });
-      const { error: uploadError } = await client.storage.from('memory-contributions')
-        .uploadToSignedUrl(signed.path, signed.token, retainedBlob, { contentType: retainedBlob.type.split(';')[0] });
-      if (uploadError) throw uploadError;
-      const earlier = local.current.answers[question.id]?.audioRecords || [];
-      setAnswer(question.id, { audioRecords: [...earlier, { path: signed.path, transcript: '', purpose: 'answer' }], dirty: true });
-      await syncText(question.id);
+      if (blob) {
+        retainedRecording.current = { key, blob };
+        setPendingAudio(true);
+        await saveAudioDraft(draftKey, blob);
+      }
+      let path = local.current.answers[key]?.pendingUploadPath;
+      if (!path) {
+        const retained = retainedRecording.current;
+        const retainedBlob = (retained?.key === key ? retained.blob : null) || await loadAudioDraft(draftKey);
+        if (!retainedBlob) throw new Error('端末内の録音が見つかりません。');
+        const signed = await invoke({ action: 'sign_upload', kind: 'audio', mimeType: retainedBlob.type });
+        const { error: uploadError } = await client.storage.from('memory-contributions')
+          .uploadToSignedUrl(signed.path, signed.token, retainedBlob, { contentType: retainedBlob.type.split(';')[0] });
+        if (uploadError) throw uploadError;
+        path = signed.path;
+        const earlier = local.current.answers[key]?.audioRecords || [];
+        if (!setAnswer(key, { audioRecords: [...earlier, { path, transcript:'', purpose:'answer' }], pendingUploadPath:path, dirty:true }))
+          throw new Error('録音を端末に記録できませんでした。');
+      }
+      await syncText(key);
+      if (local.current.answers[key]?.dirty) throw new Error('先に下書きの競合を解消してください。');
       await removeAudioDraft(draftKey);
+      retainedRecording.current = null;
       setPendingAudio(false);
-      const result = await invoke({ action: 'transcribe', path: signed.path });
-      const currentText = local.current.answers[question.id]?.text?.trim() || '';
-      const newText = String(result.transcript || '').trim();
-      setAnswer(question.id, { text: currentText ? `${currentText}\n\n${newText}` : newText,
-        audioRecords: [...earlier, { path: signed.path, transcript: result.transcript, purpose: 'answer' }], dirty: true });
+      setAnswer(key, { pendingUploadPath:null });
+      await transcribeRecording(key, path);
+      return true;
+    } catch (cause) {
       setMode('review');
-      await syncText(question.id);
-    } catch (cause) { setError(`${cause.message} 録音は端末かサーバーに残っています。再試行できます。`); }
-    finally { setBusy(false); }
+      setError(`${cause.message} 録音の送信または文字起こしを再試行できます。`);
+      return true;
+    } finally { setBusy(false); }
   };
   const retryTranscript = async () => {
-    const record = answer?.audioRecords?.at(-1);
+    const record = answer?.audioRecords?.find(item => !item.transcript);
     if (!record) return;
     setBusy(true); setError('');
-    try {
-      const result = await invoke({ action: 'transcribe', path: record.path });
-      const currentText = local.current.answers[question.id]?.text?.trim() || '';
-      const newText = String(result.transcript || '').trim();
-      setAnswer(question.id, { text: currentText ? `${currentText}\n\n${newText}` : newText,
-        audioRecords: [...answer.audioRecords.slice(0, -1), { ...record, transcript: result.transcript }], dirty: true });
-      setMode('review'); void syncText(question.id);
-    } catch (cause) { setError(cause.message); }
+    try { await transcribeRecording(question.id, record.path); }
+    catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   };
   const uploadPhoto = async file => {
-    if (!file || !question) return;
-    if ((answer?.photoPaths || []).length >= 3) { setError('写真は1問につき3枚までです。'); return; }
-    if (file.size > 15_000_000 || !['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type)) {
-      setError('15MB以下の写真を選んでください。'); return;
+    const key = question?.id;
+    if (!file || !key) return;
+    if (file.size > 15_000_000 || !['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type))
+      throw new Error('15MB以下の対応形式の写真を選んでください。');
+    let transfer = photoTransfer.current;
+    if (transfer?.key !== key || transfer.file !== file) {
+      if ((local.current.answers[key]?.photoPaths || []).length >= 3) throw new Error('写真は1問につき3枚までです。');
+      transfer = { key, file, path:null };
+      photoTransfer.current = transfer;
     }
     setBusy(true); setError('');
     try {
-      const signed = await invoke({ action: 'sign_upload', kind: 'photo', mimeType: file.type });
-      const { error: uploadError } = await client.storage.from('memory-contributions')
-        .uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type });
-      if (uploadError) throw uploadError;
-      const paths = [...(local.current.answers[question.id]?.photoPaths || []), signed.path];
-      if (!setAnswer(question.id, { photoPaths: paths, dirty: true })) throw new Error('端末に写真を記録できませんでした。');
-      await syncText(question.id);
-      const result = await invoke({ action: 'draft_photos', questionKey: question.id }).catch(() => null);
-      if (result) setPhotos(result.photos || []);
-    } catch (cause) { setError(`${cause.message} 写真をもう一度選んでください。`); }
-    finally { setBusy(false); }
+      if (!transfer.path) {
+        const signed = await invoke({ action: 'sign_upload', kind: 'photo', mimeType: file.type });
+        const { error: uploadError } = await client.storage.from('memory-contributions')
+          .uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type });
+        if (uploadError) throw uploadError;
+        transfer.path = signed.path;
+      }
+      const paths = local.current.answers[key]?.photoPaths || [];
+      if (!paths.includes(transfer.path) && !setAnswer(key, { photoPaths:[...paths,transfer.path], dirty:true }))
+        throw new Error('端末に写真を記録できませんでした。');
+      await syncText(key);
+      if (local.current.answers[key]?.dirty) throw new Error('先に下書きの競合を解消してください。');
+      photoTransfer.current = null;
+    } finally { setBusy(false); }
   };
   const removePhoto = path => {
     if (!setAnswer(question.id, { photoPaths: (answer?.photoPaths || []).filter(item => item !== path), dirty: true })) return;
     void syncText(question.id).catch(() => {});
   };
   const chooseStyle = async style => {
-    setStyles(current => ({ ...current, [question.id]: style }));
+    setShowStyles(false);
     if (style === 'clean') { setCandidate(null); return; }
     setBusy(true); setError('');
     try { const result = await invoke({ action: 'polish', questionKey: question.id,
@@ -288,6 +316,7 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
       await syncText(question.id);
       if (local.current.answers[question.id]?.dirty) throw new Error('サーバーに下書きを保存できませんでした。通信を確認して再試行してください。');
       if (conflicts[question.id]) throw new Error('別の端末の下書きを確認してください。');
+      setShowStyles(false);
       if (index + 1 < request.questions.length) { setIndex(index + 1); setMode('choose'); }
       else setScreen('confirm');
     } catch (cause) { setError(cause.message); }
@@ -297,6 +326,10 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     setBusy(true); setError('');
     try {
       if (!consent) throw new Error('掲載について確認してください。');
+      for (const item of request.questions) {
+        if (local.current.answers[item.id]?.dirty) await syncText(item.id);
+        if (local.current.answers[item.id]?.dirty || conflicts[item.id]) throw new Error('保存できていない回答をご確認ください。');
+      }
       const answers = request.questions.map(q => ({ questionKey: q.id,
         text: local.current.answers[q.id]?.text || '', audioRecords: local.current.answers[q.id]?.audioRecords || [],
         photoPaths: local.current.answers[q.id]?.photoPaths || [] }));
@@ -311,8 +344,19 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
   if (!request) return <main className="answer-light min-h-screen p-8 text-center">{error || 'この依頼を開けませんでした。'}</main>;
   const themeCode = question?.themeCode ?? request.themeCode;
   const theme = (curriculumTheme(themeCode) || STORY_THEMES.find(item => item.code === themeCode))?.label || '';
+  const back = () => {
+    if (busy) return;
+    if (screen === 'question' && mode === 'voice') {
+      if (recordingGuard.current) recordingGuard.current(() => setMode('choose'));
+      else setMode('choose');
+    } else if (screen === 'question') { setCandidate(null); setShowStyles(false); setScreen('intro'); }
+    else if (screen === 'confirm') setScreen('question');
+    else history.back();
+  };
+  const retrySave = () => { setError(''); void syncText(question.id).catch(cause => setError(cause.message)); };
+  const audioUploadPending = pendingAudio || Boolean(answer?.pendingUploadPath);
   return <div className="answer-light story-request-recipient"><main className="answer-flow-column">
-    {screen !== 'done' && <button type="button" className="mb-7 flex min-h-11 items-center gap-1 self-start text-[1rem] story-request-muted" onClick={() => screen === 'question' ? setScreen('intro') : screen === 'confirm' ? setScreen('question') : history.back()}><ChevronLeft size={18}/>戻る</button>}
+    {screen !== 'done' && <button type="button" className="mb-7 flex min-h-11 items-center gap-1 self-start text-[1rem] story-request-muted" onClick={back} disabled={busy}><ChevronLeft size={18}/>戻る</button>}
     {screen === 'intro' && <>
       <div className="pt-3"><p className="text-center text-sm story-request-muted">{niceName(request.recipientName)}へ</p>
         <h1 className="story-request-invitation"><span>あなたに、聞いてみたい</span><span>ことがあります。</span></h1></div>
@@ -324,11 +368,9 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     </>}
     {screen === 'question' && question && <>
       <div className="mb-6 flex items-center justify-end text-sm story-request-muted">{index + 1} / {request.questions.length}</div>
-      <ReadableQuestion theme={theme} prompt={question.prompt}/>
-      {question.hints && <div className="story-request-hint">
-        <p className="font-medium">語りのヒント</p>
-        <p className="mt-1 whitespace-pre-wrap leading-relaxed">{question.hints}</p>
-      </div>}
+      {theme && <p className="story-request-muted text-center mb-2">{theme}</p>}
+      <RecordingQuestionPrompt asHeading question={{ content:question.prompt }}
+        guidanceOverride={question.hints ? [question.hints] : []}/>
       {question.showTimeEstimate && <p className="mb-5 text-sm leading-relaxed story-request-muted">目安：3分程度（一言でも大歓迎です）</p>}
       {conflicts[question.id] ? <div className="space-y-4"><h3 className="text-lg">下書きが2つあります</h3>
         <div className="rounded-xl bg-[#f5f3ed] p-4 text-[#18243a]"><p>この端末</p><p className="whitespace-pre-wrap">{answer?.text}</p></div>
@@ -336,22 +378,41 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
         <button type="button" className={primary} onClick={() => resolveConflict('local')}>この端末の文章で続ける</button>
         <button type="button" className={secondary} onClick={() => resolveConflict('remote')}>別の端末の文章で続ける</button>
       </div> : <>
-        <input type="file" aria-label="添える写真" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden ref={fileInput}
-          onChange={event => { void uploadPhoto(event.target.files?.[0]); event.target.value = ''; }}/>
         {mode === 'choose' && <AnswerReview
-          body={answer?.text || ''} photos={visiblePhotos} onRemovePhoto={photo => removePhoto(photo.id)}
+          body={answer?.text || ''} photos={visiblePhotos} audio={visibleAudio}
+          onRemovePhoto={busy ? undefined : photo => removePhoto(photo.id)}
           onOpenPhoto={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')}
-          onVoice={busy ? undefined : () => setMode('voice')} voiceLabel="声で答える" onWrite={busy ? undefined : () => setMode('write')}
+          onVoice={busy || audioUploadPending ? undefined : () => setMode('voice')} voiceLabel="声で答える"
+          onWrite={busy ? undefined : () => setMode('write')}
           onPhoto={openPhotoPicker} photoDisabled={photoDisabled} finishLabel="回答を確認する"
-          onFinish={advance} canFinish={!busy && Boolean(answer?.text?.trim())}
+          onFinish={advance} canFinish={!busy && !audioUploadPending && Boolean(answer?.text?.trim())}
+          saveState={saveState} onRetry={retrySave}
         />}
-        {mode === 'voice' && <div className="space-y-5"><AudioCapture onRecorded={uploadAndTranscribe} disabled={busy}/>{busy && <p role="status" className="text-sm story-request-muted">録音を保存し、文字にしています…</p>}{pendingAudio && <button type="button" disabled={busy} className={secondary} onClick={() => void uploadAndTranscribe(null)}>端末に残った録音を送る</button>}{answer?.audioRecords?.at(-1)?.path && !answer?.text && <button type="button" className={secondary} onClick={retryTranscript}>文字起こしを再試行</button>}<button type="button" className={secondary} disabled={busy} onClick={() => setMode('write')}>書き込む</button></div>}
-        {(mode === 'write' || mode === 'review') && <div className="flex min-h-[54dvh] flex-col"><div className="mb-3 flex gap-2 text-sm story-request-muted">{mode === 'review' && [['clean','そのまま'],['narrative','語り調'],['essay','作品調']].map(([value,label]) => <button type="button" key={value} disabled={busy} className={`rounded-full border px-3 py-2 ${styles[question.id] === value ? 'border-[#d6bb86]' : 'border-white/25'}`} onClick={() => void chooseStyle(value)}>{label}</button>)}</div>
-          {candidate ? <div className="rounded-xl bg-[#f5f3ed] p-5 text-[18px] leading-[1.75] text-[#18243a]"><p className="mb-3 text-sm">整えた候補</p><div className="whitespace-pre-wrap">{candidate.text}</div><details className="mt-5 border-t border-[#18243a]/20 pt-3 text-[16px]"><summary>元の文章を見る</summary><p className="mt-3 whitespace-pre-wrap">{candidate.original}</p></details></div> : <AnswerBodyEditor value={answer?.text || ''} onChange={editText} disabled={busy} placeholder="思い出をここに書く"/>}
-          {candidate ? <div className="mt-3 flex gap-2"><button type="button" className={secondary} onClick={() => setCandidate(null)}>元の文章で続ける</button><button type="button" className={primary} onClick={() => { if (setAnswer(question.id, { text: candidate.text, dirty: true })) { setCandidate(null); void syncText(question.id).catch(() => {}); } }}>この文章を使う</button></div> : <div className="mt-3 flex gap-2"><button type="button" disabled={busy} className={secondary} onClick={() => void chooseStyle('narrative')}>✦ 整える</button><button type="button" disabled={busy || !answer?.text?.trim()} className={primary} onClick={advance}>保存する</button></div>}
-          {mode === 'review' && <button type="button" className="mt-3 min-h-11 text-sm story-request-muted" onClick={() => { setCandidate(null); setMode('voice'); }}>もう一度話す</button>}
-          <button type="button" className="mt-3 min-h-11 text-sm story-request-muted" onClick={discard}>保存せず終了</button>
+        {mode === 'voice' && <Scene_Recording question={{content:question.prompt}} lightMode controlsOnly maxDurationSeconds={Infinity}
+          registerExitGuard={registerRecordingGuard}
+          preRecordNotice="録音した声は、文字起こしのため外部AIへ送信します。"
+          onComplete={async (_transcript, _seconds, url, blob) => {
+            try { return await uploadAndTranscribe(blob); }
+            finally { if (url) URL.revokeObjectURL(url); }
+          }}/>}
+        {busy && mode === 'voice' && <p role="status" className="text-sm story-request-muted">録音を保存し、文字にしています…</p>}
+        {(mode === 'write' || mode === 'review') && <div className="flex flex-col">
+          {candidate ? <><details className="mb-3"><summary>元の文章を見る</summary>
+            <p className="whitespace-pre-wrap">{candidate.original}</p></details>
+            <AnswerTextCandidate light candidate={candidate} onDiscard={() => setCandidate(null)}
+              onUse={() => { editText(candidate.text); setCandidate(null); }}/></>
+            : <AnswerTextFields value={answer?.text || ''} onChange={editText} busy={busy} inputDisabled={busy}
+              showStyles={showStyles} onToggleStyles={() => setShowStyles(value => !value)} onPolish={chooseStyle}
+              onSave={advance} saveDisabled={audioUploadPending} onDiscard={discard}
+              status={<AnswerSaveStatus state={saveState} onRetry={retrySave}/>} boxBody/>}
+          {!candidate && visibleAudio.length > 0 && <AnswerSummary audio={visibleAudio}/>}
+          {mode === 'review' && !candidate && !audioUploadPending && <button type="button" disabled={busy}
+            className="mt-3 min-h-11 text-sm story-request-muted" onClick={() => setMode('voice')}>もう一度話す</button>}
         </div>}
+        {audioUploadPending && <button type="button" disabled={busy} className={secondary}
+          onClick={() => void uploadAndTranscribe(null)}>端末に残った録音を送る</button>}
+        {!audioUploadPending && answer?.audioRecords?.some(item => !item.transcript) &&
+          <button type="button" disabled={busy} className={secondary} onClick={retryTranscript}>文字起こしを再試行</button>}
         {mode !== 'choose' && <div className="story-request-media">
           <button type="button" className={secondary} disabled={photoDisabled} onClick={openPhotoPicker}>写真を添える</button>
           <AnswerPhotoStrip photos={visiblePhotos} onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')} onRemove={busy ? undefined : photo => removePhoto(photo.id)}/>
@@ -362,11 +423,14 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
           </div>)}
       </>}
       {error && <p role="alert" className="mt-4 text-sm story-request-error">{error}</p>}
+      {photoOpen && <PhotoCorrectionFlow open awaitCompletion onClose={() => setPhotoOpen(false)}
+        onUseOriginal={uploadPhoto} onComplete={uploadPhoto}/>}
     </>}
     {screen === 'confirm' && <div className="space-y-6"><h1 className="text-narrative text-[1.5rem]">回答を送る前に</h1>
       {request.questions.map((item, itemIndex) => <section key={item.id} className="story-request-confirm-answer">
         {request.questions.length > 1 && <h2 lang="ja"><QuestionCopy text={item.prompt}/></h2>}
-        <AnswerSummary body={local.current.answers[item.id]?.text || ''} previewLength={20000}/>
+        <AnswerPhotoStrip photos={answerMedia(item.id).photos} onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')}/>
+        <AnswerSummary body={local.current.answers[item.id]?.text || ''} audio={answerMedia(item.id).audio} previewLength={20000}/>
         {local.current.answers[item.id]?.audioRecords?.length > 0 && <p>録音 {local.current.answers[item.id].audioRecords.length}件</p>}
         {local.current.answers[item.id]?.photoPaths?.length > 0 && <p>写真 {local.current.answers[item.id].photoPaths.length}枚</p>}
         <button type="button" className={secondary} onClick={() => { setIndex(itemIndex); setMode('write'); setScreen('question'); }}>回答を編集する</button>
