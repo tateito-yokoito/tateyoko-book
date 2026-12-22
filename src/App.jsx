@@ -97,7 +97,10 @@ import { storyRequestHomeSummary } from "./lib/storyRequestHomeSummary.js";
 import { SupporterIdentityFields, SupporterFamilyCandidates, SupporterRelationshipsSettings } from './SupporterIdentity.jsx';
 import { SupporterSmsComposer } from './SupporterSms.jsx';
 import MicAccessGuide from './MicAccessGuide.jsx';
-import { expiredResumeEmailDestination } from './lib/resumeEmailLink.js';
+import {
+  activeResumeEmailRetryTicket, canPrepareResumeEmailRetry,
+  expiredResumeEmailDestination, resumeEmailRetryParam,
+} from './lib/resumeEmailLink.js';
 import { callSupporterSms } from './lib/supporterSms.js';
 import { supporterIdentityFromProfile, supporterIdentityError, supporterIdentityParams, relationshipLabel } from './lib/supporterIdentity.js';
 import "./family-invitation.css";
@@ -109,13 +112,26 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 
 const expiredResumeDestination = typeof window === 'undefined' ? null : expiredResumeEmailDestination(window.location.href);
 let pendingResumeEmailRecovery = Boolean(expiredResumeDestination);
-if (expiredResumeDestination) {
-  window.history.replaceState(window.history.state, '', expiredResumeDestination);
+let pendingResumeEmailTicket = null;
+if (typeof window !== 'undefined') {
+  const url = new URL(window.location.href);
+  if (url.searchParams.has(resumeEmailRetryParam)) {
+    if (expiredResumeDestination) {
+      pendingResumeEmailTicket = activeResumeEmailRetryTicket(url.searchParams.get(resumeEmailRetryParam));
+    }
+    url.searchParams.delete(resumeEmailRetryParam);
+    window.history.replaceState(window.history.state, '', expiredResumeDestination || url.pathname + url.search + url.hash);
+  } else if (expiredResumeDestination) {
+    window.history.replaceState(window.history.state, '', expiredResumeDestination);
+  }
 }
 export const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 if (pendingResumeEmailRecovery) {
   void supabaseClient.auth.getSession().then(({ data }) => {
-    if (data?.session) pendingResumeEmailRecovery = false;
+    if (data?.session) {
+      pendingResumeEmailRecovery = false;
+      pendingResumeEmailTicket = null;
+    }
   }).catch(() => {});
 }
 configureSkyClient(supabaseClient);
@@ -10724,8 +10740,13 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
     && !isTrialEntry && !isGiftEntry && !isFamilyInviteEntry && !isSupporterInviteLogin;
   const [recoveringEmailLink, setRecoveringEmailLink] = useState(pendingResumeEmailRecovery
     && !paidReceiptEmail && !familyTrialSave && !familyLineInvite && !isSupporterInviteLogin);
+  const [resumeEmailTicket, setResumeEmailTicket] = useState(recoveringEmailLink ? pendingResumeEmailTicket : null);
+  const [resumeEmailSent, setResumeEmailSent] = useState(false);
   useEffect(() => {
-    if (recoveringEmailLink) pendingResumeEmailRecovery = false;
+    if (recoveringEmailLink) {
+      pendingResumeEmailRecovery = false;
+      pendingResumeEmailTicket = null;
+    }
   }, [recoveringEmailLink]);
   const [emailSendError, setEmailSendError] = useState('');
   const [mode, setMode] = useState(
@@ -10877,6 +10898,29 @@ const checkExistingProfileByEmail = async (targetEmail) => {
     }
   };
 
+  async function resendToOriginalAddress() {
+    setEmailSendError('');
+    setLoading(true);
+    try {
+      const { data } = await supabaseClient.functions.invoke('resume-email-retry', {
+        body: { action: 'resend', ticket: resumeEmailTicket },
+      });
+      if (data?.status === 'sent') {
+        setResumeEmailSent(true);
+      } else if (data?.status === 'wait') {
+        setEmailSendError('少し時間をおいてから、もう一度お試しください。');
+      } else {
+        setResumeEmailTicket(null);
+        setEmailSendError('登録したメールアドレスを入力して、もう一度お試しください。');
+      }
+    } catch {
+      setResumeEmailTicket(null);
+      setEmailSendError('登録したメールアドレスを入力して、もう一度お試しください。');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   const handleSendPin = async (targetMode = mode) => {
     const normalizedEmail = String(email || "").trim().toLowerCase();
     const isNewMode = targetMode === "new";
@@ -10926,6 +10970,24 @@ if (isNewMode && !familyPlaceLogin) {
       return;
     }
 
+    let returningRedirect = authReturnUrl;
+    if (targetMode === 'returning' && !familyTrialSave && !familyLineInvite && !authReturnUrlOverride
+      && !isTrialEntry && !isGiftEntry && !isFamilyInviteEntry && canPrepareResumeEmailRetry(authReturnUrl)) {
+      try {
+        const { data } = await supabaseClient.functions.invoke('resume-email-retry', {
+          body: { action: 'prepare', email: normalizedEmail, returnUrl: authReturnUrl },
+        });
+        const ticket = activeResumeEmailRetryTicket(data?.ticket);
+        if (ticket) {
+          const url = new URL(authReturnUrl);
+          url.searchParams.set(resumeEmailRetryParam, ticket);
+          returningRedirect = url.href;
+        }
+      } catch {
+        // Email login remains available if the optional retry service is down.
+      }
+    }
+
     const { error } = await supabaseClient.auth.signInWithOtp({
       email: normalizedEmail,
       options: isNewMode
@@ -10944,7 +11006,7 @@ if (isNewMode && !familyPlaceLogin) {
             emailRedirectTo:
               isSupporterMode && supporterInvitationUrl
                 ? supporterInvitationUrl
-                : authReturnUrl
+                : returningRedirect
             }
             : targetMode === "paid_receipt"
               ? { emailRedirectTo: authReturnUrl }
@@ -11088,6 +11150,8 @@ if (isNewMode && !familyPlaceLogin) {
 
   const goEntry = () => {
     setRecoveringEmailLink(false);
+    setResumeEmailTicket(null);
+    setResumeEmailSent(false);
     setEmailSendError('');
     setMode(isSupporterInviteLogin ? "supporter" : "entry");
     setAuthMode(null);
@@ -11373,10 +11437,22 @@ if (isNewMode && !familyPlaceLogin) {
 
       {mode === "returning" && (
         <form className="w-full max-w-[320px] space-y-8 py-10 fade-enter"
-          onSubmit={event => { event.preventDefault(); if (!loading) void handleSendPin("returning"); }}>
+          onSubmit={event => {
+            event.preventDefault();
+            if (loading || resumeEmailSent) return;
+            if (resumeEmailTicket) void resendToOriginalAddress();
+            else void handleSendPin("returning");
+          }}>
           {recoveringEmailLink ? <div className="space-y-4 text-narrative">
-            <h1 className="text-[1.1rem] text-white/90">新しいログインリンクを送る</h1>
-            <p className="ui-small">このリンクは使用済みか、有効期限が切れています。登録したメールアドレスに、新しいリンクを送ります。</p>
+            <h1 className="text-[1.1rem] text-white/90">
+              {resumeEmailSent ? "新しいログインメールを送りました" : "新しいログインリンクを送る"}
+            </h1>
+            <p className="ui-small">{resumeEmailSent
+              ? "この端末で、いま届いたメールのボタンを押してください。"
+              : resumeEmailTicket
+                ? "このリンクは使用済みか、有効期限が切れています。前のメールと同じアドレスに、新しいリンクを送れます。"
+                : "このリンクは使用済みか、有効期限が切れています。登録したメールアドレスに、新しいリンクを送ります。"}
+            </p>
           </div> : <div className="space-y-4 text-narrative">
             <p className="text-[1.1rem] text-white/90">
               {familyPlaceLogin ? '家族のチカラを開く'
@@ -11402,7 +11478,7 @@ if (isNewMode && !familyPlaceLogin) {
             </div>
           )}
 
-          <div>
+          {!resumeEmailTicket && !resumeEmailSent && <div>
             <label htmlFor="returning-login-email" className="ui-label block mb-2">メールアドレス</label>
             <input
               type="email" id="returning-login-email" autoComplete="email" required
@@ -11410,17 +11486,16 @@ if (isNewMode && !familyPlaceLogin) {
               value={email}
               onChange={e => setEmail(e.target.value)}
             />
-          </div>
+          </div>}
 
-          <button
+          {!resumeEmailSent && <button
             type="submit"
-            disabled={!email || loading}
-            className={`btn-quiet w-full py-4 rounded-full text-sm ${
-              !email || loading ? "opacity-40" : ""
-            }`}
+            disabled={(!email && !resumeEmailTicket) || loading}
+            className="btn-quiet w-full py-4 rounded-full text-sm disabled:opacity-40"
           >
-            {loading ? "送信中..." : recoveringEmailLink ? "新しいログインリンクを送る" : emailSendLabel}
-          </button>
+            {loading ? "送信中..." : resumeEmailTicket ? "同じメールアドレスに送る"
+              : recoveringEmailLink ? "新しいログインリンクを送る" : emailSendLabel}
+          </button>}
 
           {emailSendError && <p role="alert" className="ui-small">{emailSendError}</p>}
 
