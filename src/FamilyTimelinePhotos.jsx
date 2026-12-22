@@ -95,7 +95,7 @@ function TimelinePhotoCorrection({ file, onComplete, onClose }) {
     return () => dialog.close();
   }, [dialog]);
   return <dialog className="fp-timeline-correction-dialog" ref={setDialog} aria-label="年表に添える写真を調整">
-    {dialog && <PhotoCorrectionFlow open initialFile={file} lightMode awaitCompletion portalTarget={dialog}
+    {dialog && <PhotoCorrectionFlow open initialFile={file} answerGutters awaitCompletion portalTarget={dialog}
       title="年表に添える写真を調整" onComplete={onComplete} onClose={onClose}/>}
   </dialog>;
 }

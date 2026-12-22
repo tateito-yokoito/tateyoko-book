@@ -805,7 +805,7 @@ function GuestTrialExperience() {
           </GuestTrialPolishControls>
           {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
         </div>}/>}
-      <PhotoCorrectionFlow open={photoOpen} lightMode awaitCompletion
+      <PhotoCorrectionFlow open={photoOpen} answerGutters awaitCompletion
         onClose={() => setPhotoOpen(false)} onComplete={attachPhoto} />
       {screen === 'finished' && <main className="guest-trial-finished">
         <h1>３問の体験が終わりました。</h1>

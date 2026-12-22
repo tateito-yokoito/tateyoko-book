@@ -2549,7 +2549,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         <button onClick={() => editBody(activeStory.transcript_readable || activeStory.transcript_raw)}>語り調</button>
         {activeStory.transcript_essay && <button onClick={() => editBody(activeStory.transcript_essay)}>作品調</button>}
       </div>}
-      <PhotoCorrectionFlow open={photoOpen} awaitCompletion familyTone title="写真を添える"
+      <PhotoCorrectionFlow open={photoOpen} awaitCompletion title="写真を添える"
         onClose={() => setPhotoOpen(false)} onComplete={addPhoto}/>
     </main>}
     {screen === 'home' || screen === 'person' || screen === 'tree' || screen === 'book-preview' || (screen==='profile' && !publicDemo) ? null : <nav className="fp-bottom">

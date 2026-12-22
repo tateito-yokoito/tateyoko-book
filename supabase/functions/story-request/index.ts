@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { storyRequestRecipients } from "./recipients.ts";
 import { requireFamilyProjectAccess } from "../_shared/family-access.ts";
+import { buildWrittenAnswerMessages } from "../_shared/story-ai-prompts.ts";
 import { storyRequestHomeUrl, storyRequestArrivalText } from "../_shared/storyRequestArrival.js";
 
 import curriculum from "../_shared/book-curriculum-20261214.json" with {type:"json"};
@@ -334,15 +335,22 @@ serve(async request => {
     if (action === "draft_photos") {
       const questionKey = String(body.questionKey || "");
       if (!questionKeys.has(questionKey)) return fail("下書きを確認してください");
-      const { data: draft, error } = await db.from("theme_memory_answer_drafts").select("photo_paths")
+      const { data: draft, error } = await db.from("theme_memory_answer_drafts").select("photo_paths,audio_records")
         .eq("request_id", requestId).eq("question_key", questionKey).is("discarded_at", null).maybeSingle();
       if (error) throw error;
-      const photos = await Promise.all((draft?.photo_paths || []).filter((path: string) => path.startsWith(`${requestId}/`))
-        .map(async (path: string) => {
-          const { data } = await db.storage.from("memory-contributions").createSignedUrl(path, 3600);
-          return data?.signedUrl ? { id: path, url: data.signedUrl } : null;
-        }));
-      return respond({ success: true, photos: photos.filter(Boolean) });
+      const signMedia = async (paths: string[]) => {
+        const items = await Promise.all(paths.filter(path => path.startsWith(`${requestId}/`))
+          .map(async path => {
+            const { data } = await db.storage.from("memory-contributions").createSignedUrl(path, 3600);
+            return data?.signedUrl ? { id: path, url: data.signedUrl } : null;
+          }));
+        return items.filter(Boolean);
+      };
+      const [photos, audio] = await Promise.all([
+        signMedia(draft?.photo_paths || []),
+        signMedia((draft?.audio_records || []).map((item: { path?: string }) => String(item.path || ""))),
+      ]);
+      return respond({ success: true, photos, audio });
     }
     if (action === "sign_upload") {
       const kind = String(body.kind || ""), mime = normalizedMime(String(body.mimeType || ""));
@@ -378,14 +386,16 @@ serve(async request => {
       if (style === "clean") return respond({ success: true, candidate: text });
       const openaiKey = Deno.env.get("OPENAI_API_KEY");
       if (!openaiKey) return fail("文章を整えられません", 503);
-      const instruction = style === "narrative"
-        ? "本人らしい語り口を守り、誤字脱字・重複・段落のみを整える。事実や感情を追加しない。本文だけ返す。"
-        : "本人が述べた事実と感情だけを使い、本として読みやすい構成と表現に整える。創作や過度な脚色をしない。本文だけ返す。";
+      const assigned = (invitation.selected_questions || []).find((item: { id: string }) => item.id === questionKey);
+      const input = buildWrittenAnswerMessages(String(assigned?.prompt || "").slice(0, 1000), text, style);
+      input[0].content += "\n\n回答の語り手と、語られている人物を区別する。回答者の視点や呼び方を保ち、語られている人物の一人称に書き換えない。";
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 25000);
       const result = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST", headers: { Authorization: `Bearer ${openaiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gpt-4.1-mini", temperature: 0.2, max_output_tokens: 6000,
-          input: [{ role: "system", content: instruction }, { role: "user", content: text }] })
-      });
+        method: "POST", signal: controller.signal,
+        headers: { Authorization: `Bearer ${openaiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gpt-4.1-mini", temperature: 0.2, max_output_tokens: 6000, input })
+      }).finally(() => clearTimeout(timeout));
       if (!result.ok) return fail("文章を整えられませんでした。元の文章は残っています。", 502);
       const output = await result.json();
       const candidate = (output.output || []).flatMap((item: any) => item.content || [])

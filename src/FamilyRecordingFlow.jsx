@@ -231,7 +231,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   };
   const reviewPhotoProps={photos,onAddPhoto:choosePhoto,canCommitMedia:!adapter || photoState==='saved',
     photoSaveState:photoState,onPhotoRetry:retryPhoto,beforeProceed:draftPrivacyControl,saveLabel:voiceSaveLabel};
-  const photoPicker=picker && createPortal(<PhotoCorrectionFlow open lightMode awaitCompletion onSkipFailedPhoto={continueWithoutFailedPhoto}
+  const photoPicker=picker && createPortal(<PhotoCorrectionFlow open answerGutters awaitCompletion onSkipFailedPhoto={continueWithoutFailedPhoto}
     onClose={()=>setPicker(false)} onComplete={file=>changePhoto(async()=>{
       if(!question.answered) return adapter.add(file,photos.length);
       await adapter.attachToAnswer(file,existing[0].id,savedReview.photos.length);
