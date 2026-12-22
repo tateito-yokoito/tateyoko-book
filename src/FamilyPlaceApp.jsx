@@ -26,6 +26,7 @@ import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
 import { guestTrialRingReturnUrl } from './lib/guestTrialApi.js';
 import { readFamilyPlaceHome, rememberFamilyPlaceHome, selectFamilyPlaceHome } from './lib/familyPlaceHome.js';
 import { guestTrialBookStarted, trialPersonUrl } from './lib/guestTrialRing.js';
+import { familyHomeDisplayGroups } from './FamilyHome.jsx';
 import { FamilyStart, FamilyTreeScreen, useTreeDisplay } from './FamilyScreens.jsx';
 import FamilyAvatar, { FamilyAvatarProvider } from './FamilyAvatar.jsx';
 import FamilyTreeParticipants from './FamilyTreeParticipants.jsx';
