@@ -121,3 +121,6 @@ verify_jwt = true
 
 [functions.interview-mac]
 verify_jwt = false # The function validates the user with Auth and checks the current admin role.
+
+[functions.resume-email-retry]
+verify_jwt = false
