@@ -252,3 +252,33 @@ test('outer ancestors follow their only child even across a wide row',()=>{
     for(const link of relations) assert.equal(x(link.person_a_id),x(link.person_b_id));
   }
 });
+
+test('closing a wide gap preserves the three single-child stems above the join', () => {
+  const people='f9 f31 5 24 6 f17 f3 39 10 16 f48 f13 f0 4 f2 19 7 20 12 15 22 40 18 1'
+    .split(' ').map(key=>({id:key.replace('f',''),display_name:key,gender:key.startsWith('f')?'female':'male'}));
+  const relations=[];
+  const add=(a,b,type='parent_child',kind='biological')=>relations.push({
+    id:String(relations.length),relation_type:type,person_a_id:String(a),person_b_id:String(b),parentage_kind:kind
+  });
+  const couple=(a,b,c)=>{
+    add(a,b,'spouse');
+    add(a,c);
+    add(b,c);
+  };
+  add(0,1); add(1,2); couple(2,3,7);
+  add(4,10); couple(5,6,12); add(7,13); couple(9,10,16); add(12,18);
+  add(13,19); couple(15,17,20); add(16,22,'parent_child','adoptive'); add(18,22);
+  couple(19,20,24); add(22,31); add(24,39); add(31,40); couple(39,40,48);
+  for(const style of ['photo','classic']) {
+    const plan=layoutTreeOverview(people,relations,{selfId:'48',style});
+    const paper=formalTree(plan,'48');
+    for (const x of [id=>plan.nodes.find(n=>n.person.id===String(id)).x,
+                     id=>paper.nodes.find(n=>n.id===String(id)).x]) {
+      assert.equal(x(0),x(1));
+      assert.equal(x(1),x(2));
+      assert.ok(Math.abs((x(2)+x(3))/2-x(7))<.001);
+      assert.equal(x(4),x(10));
+      assert.ok(Math.abs((x(5)+x(6))/2-x(12))<.001);
+    }
+  }
+});

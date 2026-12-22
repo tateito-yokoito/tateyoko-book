@@ -28,6 +28,31 @@ function Stroke({line:l}) {
   </g>;
 }
 
+function TreeDrawing({nodes,lines}) {
+  return <>
+      {[...lines].sort((a,b)=>Number(a.x!==undefined)-Number(b.x!==undefined)).map((l,i)=><Stroke key={i} line={l}/>)}
+      {nodes.map(n=><g key={n.id} data-paper-person={n.id}>
+        <Column x={n.x} y={n.y-n.h/2} text={n.main}/>
+        {n.old.length>0 && <Column x={n.x-.88} y={n.y-n.h/2} text={n.old} size={.69}/>}
+      </g>)}
+  </>;
+}
+
+export function FormalBoard({tree,people,centerId,onPerson}) {
+  const byId=new Map(people.map(p=>[p.id,p]));
+  return <>
+    <svg width="100%" height="100%" viewBox={`0 0 ${tree.width} ${tree.height}`} aria-hidden="true"
+      fontFamily="'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP',serif" fill="#262620">
+      <TreeDrawing {...tree}/>
+    </svg>
+    {tree.nodes.map(n=><button key={n.id} type="button" className="ft-formal-person"
+      data-person-id={n.id} aria-current={n.id===centerId || undefined} aria-haspopup="dialog"
+      aria-label={byId.get(n.id).display_name+'さんの人物メニュー'} onClick={()=>onPerson(n.id)}
+      style={{left:(n.x-(n.old.length ? .28 : 0))/tree.width*100+'%',top:n.y/tree.height*100+'%',
+        width:(n.old.length ? 2.1 : 1.64)/tree.width*100+'%',height:(n.h+.32)/tree.height*100+'%'}}/>)}
+  </>;
+}
+
 export function PaperPage({layout,page,index,title,credit,date,brand}) {
   const {w,h,font,cols,rows}=layout;
   const {left,top,width,height,nodes,lines,r,c}=page;
@@ -44,11 +69,7 @@ export function PaperPage({layout,page,index,title,credit,date,brand}) {
     <text fontSize="18" letterSpacing="3" x={inset} y={inset+16}>{title}</text>
     <text fontSize="10" x={W-inset} y={inset+15} textAnchor="end">{credit && '作成　'+credit+'　　 '}{date}</text>
     <g transform={'translate('+startX+' '+startY+') scale('+font+') translate('+(-left)+' '+(-top)+')'}>
-      {[...lines].sort((a,b)=>Number(a.x!==undefined)-Number(b.x!==undefined)).map((l,i)=><Stroke key={i} line={l}/>)}
-      {nodes.map(n=><g key={n.id} data-paper-person={n.id}>
-        <Column x={n.x} y={n.y-n.h/2} text={n.main}/>
-        {n.old.length>0 && <Column x={n.x-.88} y={n.y-n.h/2} text={n.old} size={.69}/>}
-      </g>)}
+      <TreeDrawing nodes={nodes} lines={lines}/>
     </g>
     <g fontSize="9">
       <text x={inset} y={H-inset}>横二重線　夫婦　　縦一重線　親子{hasAdoption?'　　子への縦二重線　養子縁組':''}{lines.some(l=>l.kind==='past')?'　　破線　離婚':''}</text>
@@ -58,12 +79,12 @@ export function PaperPage({layout,page,index,title,credit,date,brand}) {
   </svg>;
 }
 
-export default function TreePaper({plan,centerId,familyName,mode,era,classic,onClose,children,details}){
+export default function TreePaper({plan,centerId,familyName,mode,era,classic,vertical=false,showMaiden=false,onClose,children,details}){
   const [size,setSize]=useState('A3'),[custom,setCustom]=useState([500,350]);
   const [format,setFormat]=useState('formal'),[split,setSplit]=useState(true);
   const [title,setTitle]=useState(familyName?familyName+'家　系図':'家　系図'),[credit,setCredit]=useState('');
   const [brand,setBrand]=useState(false),[japanese,setJapanese]=useState(era==='japanese');
-  const [old,setOld]=useState(false),[name,setName]=useState(mode);
+  const [old,setOld]=useState(vertical && showMaiden),[name,setName]=useState(mode);
   const tree=useMemo(()=>formalTree(plan,centerId,name,old),[plan,centerId,name,old]);
   const formal=format==='formal';
   const dims=sheets[size] || custom.map(v=>Math.max(148,Math.min(1600,Number(v)||148)));
@@ -85,7 +106,7 @@ export default function TreePaper({plan,centerId,familyName,mode,era,classic,onC
       <div className="tp-options">
         <label>仕上げ<select value={format} onChange={e=>setFormat(e.target.value)}>
           <option value="formal">正式家系図（縦書き）</option>
-          <option value="screen">画面と同じ（{classic?'クラシック':'写真'}）</option>
+          <option value="screen">{vertical ? "写真家系図" : <>画面と同じ（{classic?'クラシック':'写真'}）</>}</option>
         </select></label>
         <label>用紙<select value={size} onChange={e=>setSize(e.target.value)}>
           {Object.keys(sheets).map(s=><option key={s} value={s}>{s==='BOOK'?'A5 見開き':s+' 横'}</option>)}
