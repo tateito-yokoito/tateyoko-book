@@ -97,7 +97,7 @@ function classicCaptionHeight(person, era, compactName) {
   const nameLines = compactName ? 1 : Math.max(1,Math.ceil(nameLength/5));
   const dateLines = date => Math.ceil(Array.from(date).reduce((width,char) =>
     width + (/^[\u0020-\u007e]$/.test(char) ? .65 : 1),0)/8);
-  return nameLines*24 + (dateLines(birth)+dateLines(death ? '没 '+death : ''))*14 + (age ? 16 : 0);
+  return nameLines*24 + (person.maiden_name ? 24 : 0) + (dateLines(birth)+dateLines(death ? '没 '+death : ''))*14 + (age ? 16 : 0);
 }
 
 // Match the photo card's portrait row, two-line name, and optional life dates.
@@ -105,7 +105,7 @@ function photoCaptionHeight(person, era) {
   const { birth,death,age } = personTreeLifeCaption(person,{ era });
   const textWidth = text => Array.from(text).reduce((width,char) =>
     width + (/^[\u0020-\u007e]$/.test(char) ? .65 : 1),0);
-  const nameHeight = textWidth(person.display_name || '') > 6 ? 40 : 24;
+  const nameHeight = person.maiden_name || textWidth(person.display_name || '') > 6 ? 40 : 24;
   const dateHeight = text => Math.ceil(textWidth(text)/11)*14;
   return 106 + nameHeight + dateHeight(birth) + dateHeight(death ? '没 '+death : '') + (age ? 16 : 0);
 }

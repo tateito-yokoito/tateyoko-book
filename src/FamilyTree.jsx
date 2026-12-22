@@ -106,6 +106,13 @@ function TreePortrait({ person, className }) {
   return <span className={className}><FamilyAvatar person={person}/></span>;
 }
 
+function treeCaption(label,person) {
+  const old = person.maiden_name?.trim();
+  const suffix = old && '（'+old+'）';
+  if (!suffix || !label?.endsWith(suffix)) return label;
+  return <>{label.slice(0,-suffix.length)}<span className="ft-former-name">{suffix}</span></>;
+}
+
 function PersonNode({ treeName, item, label, onPersonMenu, onEditProfile, onOpenPage, center = false, display }) {
   const person = item.person || item;
   const caption = display ? personTreeLifeCaption(person,{ era:display.era }) : personLifeCaption(person);
@@ -118,7 +125,7 @@ function PersonNode({ treeName, item, label, onPersonMenu, onEditProfile, onOpen
       aria-haspopup={onPersonMenu ? 'dialog' : undefined} aria-current={center || undefined}
       aria-label={`${person.display_name}さん${onPersonMenu ? 'の人物メニュー' : ''}`}
       aria-describedby={description.join(' ') || undefined}>
-      <strong className="ft-person-name" title={person.display_name}>{treeName}</strong>
+      <strong className="ft-person-name" title={person.display_name}>{treeCaption(treeName,person)}</strong>
       <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
       {(ageOrStatus || label) && <span className="ft-node-meta" id={metaId}>
         {ageOrStatus && <span>{ageOrStatus}</span>}
@@ -621,7 +628,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
             const { birth, death, age, status } = display ? personTreeLifeCaption(node.person,{ era:display.era }) : personLifeCaption(node.person);
             return <div className={`ft-print-person${classic && node.person.id===centerId ? ' is-center' : ''}`} data-person-id={node.person.id} data-generation={node.generation} data-compact-name={node.compactName || undefined} data-direct-parent={node.directParentStem || undefined} key={node.person.id}
               style={{ left:node.x, top:node.y,'--ft-person-stem':node.stem && node.stem+'px' }}>
-              <strong>{printNames.get(node.person.id)}</strong>
+              <strong>{treeCaption(printNames.get(node.person.id),node.person)}</strong>
               <PersonLifeDates birth={birth} death={death}/>
               {(age || status) && <span className="ft-node-meta">{age || status}</span>}
               {!classic && <TreePortrait person={node.person} className="ft-print-avatar"/>}

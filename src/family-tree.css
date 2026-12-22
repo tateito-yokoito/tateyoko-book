@@ -464,3 +464,9 @@
 @media (hover:hover) {
   .ft-branch-toggle:hover .ft-branch-glyph { background:#42662d; color:white; border-color:#42662d }
 }
+
+.ft-full-board .ft-former-name {
+  display:inline-block; vertical-align:top; max-width:100%; color:#526751;
+  font-size:.85em; font-weight:500; white-space:normal; overflow-wrap:anywhere;
+}
+.ft-full-board[data-tree-style="classic"] .ft-former-name { display:block }
