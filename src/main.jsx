@@ -157,6 +157,7 @@ function PurchaseHandoffGate({ token }) {
 }
 
 function RootScreen() {
+  if(adminSupabaseClient.operator)return <React.Suspense fallback={<BookLoading/>}><FamilyPlaceApp/></React.Suspense>;
   const params = new URLSearchParams(window.location.search);
   if (FamilyRecordsPreview && params.get('family_records_preview') === '1') {
     return <React.Suspense fallback={<BookLoading message="記録を準備しています…"/>}><FamilyRecordsPreview/></React.Suspense>;
@@ -331,7 +332,7 @@ if (import.meta.env.VITE_FAMILY_CONNECTION_TEST === 'true' && 'serviceWorker' in
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    {import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && <aside style={{background:'#fff4ce',color:'#342f22',padding:'8px 12px',fontSize:12,textAlign:'center'}}>
+    {import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && !adminSupabaseClient.operator && <aside style={{background:'#fff4ce',color:'#342f22',padding:'8px 12px',fontSize:12,textAlign:'center'}}>
       TEST専用・本番の記録には接続しません　<a href="/app" style={{textDecoration:'underline'}}>家族アプリを開く</a>
       {hpCheckoutTestEnabled && <a href="/?hp_checkout_test=1" style={{marginLeft:12,textDecoration:'underline'}}>BOOKの未認証購入を試す</a>}
     </aside>}

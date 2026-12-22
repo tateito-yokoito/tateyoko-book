@@ -1,0 +1,489 @@
+function hasMediaHeader(bytes:Uint8Array, mime:string) {
+  const at = (offset:number, ...pattern:number[]) => pattern.every((value, index) => bytes[offset + index] === value);
+  const tag = (offset:number, value:string) => at(offset, ...Array.from(value, character => character.charCodeAt(0)));
+  switch (mime) {
+    case 'image/jpeg': return at(0, 0xff, 0xd8, 0xff);
+    case 'image/png': return at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case 'image/webp': return tag(0, 'RIFF') && tag(8, 'WEBP');
+    case 'audio/wav':
+    case 'audio/x-wav': return tag(0, 'RIFF') && tag(8, 'WAVE');
+    case 'audio/ogg': return tag(0, 'OggS');
+    case 'audio/webm':
+    case 'video/webm': return at(0, 0x1a, 0x45, 0xdf, 0xa3);
+    case 'audio/mpeg': return tag(0, 'ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+    case 'audio/aac': return bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0;
+    case 'video/quicktime': return ['ftyp', 'moov', 'mdat', 'wide'].some(atom => tag(4, atom));
+    case 'audio/mp4':
+    case 'video/mp4': return tag(4, 'ftyp');
+    default: return false;
+  }
+}
+
+import postgres from 'npm:postgres@3.4.7'
+import {createClient} from 'npm:@supabase/supabase-js@2.50.0'
+
+const url=Deno.env.get('SUPABASE_URL')!
+const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Cache-Control':'no-store'}
+const json=(v:unknown,status=200)=>Response.json(v,{headers,status})
+const db=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:3,idle_timeout:10,connect_timeout:6})
+function check(ok:unknown){if(!ok)throw Error('denied')}
+const tables=new Set(('book_answer_photo_drafts persons user_person_links family_person_relations family_relation_suggestions family_person_profile_facts family_free_stories family_free_story_media family_ring_story_media family_timeline_photos book_projects answers questions user_questions media_assets video_stories voice_publications book_cover_settings').split(' '))
+const read=new Set(('book_answer_lock_state family_timeline_publication_options family_record_timeline_status family_managed family_voice_edit_context family_profile_editor get_family_profile_portrait list_family_sharing_groups family_profile_edit_permissions get_supported_book_purchase_context list_family_place_households list_family_household_picker_registered_people read_family_tree_people list_family_home_groups read_own_family_relation_inputs family_home_growth list_supported_story_projects family_journey family_list_workspaces list_family_timeline_with_people list_contextual_family_place_person_books list_family_place_person_books family_ring_trial_unlinked family_ring_delegated_book_answers family_ring_edited_stories family_ring_mirrored_answers family_ring_delegated_answer_media get_book_work book_story_text_edit_context book_question_preparation_allowed book_visible_content_states book_story_deletion_allowed family_person_record_sharing_settings family_person_ring_area family_person_bookshelf_area family_person_timeline_area family_record_shelf_for_person list_family_record_timeline list_family_event_records list_family_profile_event_records book_record_photos_for_preview').split(' '))
+const groups=['create_family_sharing_group','manage_family_sharing_group','set_family_home_group_person']
+ const recording=['family_finish_starting_chapter','family_commit_voice','family_revise_voice','save_shared_book_answer_with_lock','family_skip_question','family_theme_navigate','save_supported_story_text']
+ const edits=new Set([...groups,...recording,'add_custom_story_question','create_family_tree_person_with_name_details','create_family_tree_person_with_spouse_end_reason','family_edit_story','family_ring_update_book_story','save_book_selection','adjust_book_question'])
+const fields=new Set(('display_name family_name given_name family_name_kana given_name_kana maiden_name maiden_name_kana birth_year birth_month birth_day birth_time birth_historical_date is_deceased death_year death_month death_day death_historical_date notes gender').split(' '))
+async function identity(tx:any,id:string){
+ // Transaction-local RLS context. Never issue a bearer token for the subject.
+ await tx`select set_config('request.jwt.claims',${JSON.stringify({sub:id,role:'authenticated'})},true), set_config('request.jwt.claim.sub',${id},true)`
+ await tx`set local role authenticated`
+}
+async function permittedRpc(tx:any,name:string,args:any){
+ check(read.has(name)||edits.has(name))
+ const specs=await tx`select proargnames names,pronargs n,proretset multiple,oidvectortypes(proargtypes) types from pg_proc where pronamespace='public'::regnamespace and proname=${name}`
+ const keys=Object.keys(args)
+ const spec=specs.find((s:any)=>s.n===keys.length && keys.every(k=>s.names.includes(k)))
+ check(spec)
+ const types=spec.types.split(', ').filter(Boolean)
+ check(types.every((t:string)=>/^(uuid|integer|smallint|text|boolean|bigint)(\[\])?$/.test(t)))
+ const values=types.map((_:string,i:number)=>args[spec.names[i]])
+ const call='public.'+name+'('+types.map((t:string,i:number)=>'$'+(i+1)+'::'+t).join(',')+')'
+ const [row]=await tx.unsafe(spec.multiple?'select coalesce(jsonb_agg(to_jsonb(t)),\'[]\') v from '+call+' t':'select to_jsonb('+call+') v',values)
+ return row.v
+}
+async function request(actor:string,b:any,put:any){
+ return db.begin(async tx=>{
+  await tx`set local statement_timeout='8s'`
+  const [admin]=await tx`select role from public.admin_users where user_id=${actor} and is_active and role in ('owner','operator') for share`
+  check(admin)
+  if(b.op==='open'){
+   check(['support','studio','view'].includes(b.mode)&&actor!==b.account)
+   const [user]=await tx`select id from auth.users where id=${b.account} and deleted_at is null and not exists(select from public.admin_users where user_id=${b.account} and is_active)`
+   check(user && user.id!==actor)
+   const drafts=await tx`select project,stage from book_studio.drafts where account=${user.id} and stage<>'released'`
+   const project=b.project||null
+   check(b.mode==='view'||(b.mode==='studio'?drafts.some(d=>d.project===project&&d.stage==='editing'):!drafts.length))
+   check(project ? b.mode!=='support'&&drafts.some(d=>d.project===project) : b.mode!=='studio')
+   const [s]=await tx`insert into book_studio.operator_sessions(actor,recipient,mode,project) values(${actor},${user.id},${b.mode},${project}) returning id,recipient,mode,project,expires`
+   if(b.assisted===true){
+    check(s.mode==='support'&&!s.project)
+    await tx`insert into book_studio.operator_log(session_id,action) values(${s.id},'start-assisted')`
+   }
+   return {...s,assisted:b.assisted===true}
+  }
+  const [s]=await tx`select * from book_studio.operator_sessions where id=${b.id} and actor=${actor} and closed is null and expires>now() for update`
+  check(s)
+  if(b.op==='close'){await tx`update book_studio.operator_sessions set closed=now() where id=${s.id}`;return true}
+  const {op,name,args:a={},filters=[],payload}=b
+  const writing=['legacyVoice','transcribe','voiceUpload','media','portrait','coverUpload'].includes(op)||op==='ring'||op==='newStory'||op==='cover'||op==='relation'||op==='profile'||op==='update'||op==='rpc'&&edits.has(name)
+  if(writing)check(s.mode!=='view')
+  if(s.mode==='support')check(!(await tx`select 1 from book_studio.drafts where account=${s.recipient} and stage<>'released'`).length)
+  const audit=async(action:string,resource:string|null=null,previous:any=null)=>{
+   await tx`insert into book_studio.operator_log(session_id,action,resource,previous) values(${s.id},${action},${resource},${previous?tx.json(previous):null})`
+  }
+  const sessionVoice=op==='legacyVoice'||op==='voiceUpload'||op==='transcribe'||op==='rpc'&&recording.includes(name)||op==='media'&&b.voice
+  if(sessionVoice){
+   check(s.mode==='support'&&!s.project&&(await tx`select 1 from book_studio.operator_log where session_id=${s.id} and action='start-assisted'`).length)
+   if(op==='transcribe'){
+    check(b.audio&&['audio/webm','audio/mp4','audio/wav'].includes(b.file.type))
+    const [usage]=await tx`select count(*)::int n from book_studio.operator_log where session_id=${s.id} and action='transcribe'`
+    check(usage.n<30)
+    await audit('transcribe');return true
+   }
+   if(op==='rpc'&&['family_commit_voice','family_revise_voice','save_shared_book_answer_with_lock'].includes(name)){
+    const wrapped=name==='save_shared_book_answer_with_lock'
+    if(wrapped)check(['family_voice','text'].includes(a.operation)&&!a.photos?.length)
+    if(!wrapped||a.operation==='family_voice'){
+     const ids=(wrapped?a.payload:a).uploads
+     check(Array.isArray(ids)&&ids.length>=1&&ids.length<=5)
+     const [allowed]=await tx`select count(distinct resource)::int n from book_studio.operator_log where session_id=${s.id} and action='voiceUpload' and resource=any(${ids}::uuid[])`
+     check(allowed.n===ids.length)
+    }
+   }
+  }
+  if(name==='manage_family_sharing_group')check(a.input_action==='rename'&&a.input_user===null)
+  if(s.project){
+   const [d]=await tx`select * from book_studio.drafts where project=${s.project} and account=${s.recipient} and stage<>'released' for update`
+   check(d)
+   if(op==='ring'||op==='rpc'&&groups.includes(name)){
+    check(s.mode==='studio'&&d.stage==='editing'&&b.revision===d.revision)
+    await audit(op==='ring'?'ring':name,d.project,d.family_setup?.setup?.groups)
+    await identity(tx,actor)
+    const [r]=await tx`select public.studio_family(${d.project},${d.account},null) v`
+    const setup={groups:[],rings:[],portraits:{},...r.v.setup}
+    const group=setup.groups[Number(a.input_group)-1]
+    if(op==='ring'){
+     const {id,slot,title,body}=payload
+     check(typeof body==='string'&&typeof title==='string'&&typeof id==='string'&&Number.isInteger(slot)&&slot>=1&&slot<=3&&(!d.locked||slot!==1))
+     const index=setup.rings.findIndex((r:any,i:number)=>(r.id||'ring-'+i)===id)
+     if(index>=0)setup.rings[index]={...setup.rings[index],id,slot,body}
+     else{
+      check(/^[a-f0-9-]{36}$/.test(id)&&setup.rings.length<(d.locked?2:3)&&!setup.rings.some((r:any)=>r.slot===slot))
+      setup.rings.push({id,slot,title,body})
+     }
+    }else if(name==='create_family_sharing_group')setup.groups.push({name:a.input_name.trim(),ids:[d.subject]})
+    else if(name==='manage_family_sharing_group')group.name=a.input_name.trim()
+    else{
+     check(typeof a.input_show==='boolean')
+     group.ids=group.ids.filter((id:string)=>id!==a.input_person)
+     if(a.input_show)group.ids.push(a.input_person)
+    }
+    check(new Set(setup.groups.map((g:any)=>g.name)).size===setup.groups.length)
+    return (await tx`select public.studio_family(${d.project},${d.account},${tx.json({setup,base:r.v.base,revision:d.revision})}) v`)[0].v
+   }
+   if(op==='media'){
+    check(s.mode==='studio'&&d.stage==='editing'&&d.revision===b.revision)
+    const doc=d.doc
+    const item=doc.stories.find((x:any)=>x.id===b.target)
+    check(item&&b.source==='book'&&['audio/mp4','image/jpeg'].includes(b.file.type))
+    const key=b.audio?'audio':'photos'
+    const list=item[key]??=[]
+    check(list.length<(b.audio?5:3))
+    const path='interview-work/'+d.project+'/'+crypto.randomUUID()+(b.audio?'.m4a':'.jpg')
+    await put(b.audio?'audio':'photos',path,b.file)
+    list.push({path,...b.meta})
+    await audit('attach-'+key,d.project,{story:item.id,path})
+    await identity(tx,actor)
+    return (await tx`select public.studio_desk(${d.account},'save',${d.project},${d.revision},${tx.json(doc)}) v`)[0].v
+   }
+   if(op==='portrait'||op==='coverUpload'){
+    check(s.mode==='studio'&&d.stage==='editing'&&d.revision===b.revision&&b.file.type==='image/jpeg')
+    const face=op==='portrait'
+    if(face)check((d.family_setup.people??(await tx`select id from public.persons where family_id=(select family_id from public.book_projects where id=${d.project})`)).some((p:any)=>p.id===b.target))
+    else check(b.target===d.project)
+    const path=face?d.project+'/'+b.target+'/interview-'+crypto.randomUUID()+'.jpg':'interview-work/'+d.project+'/'+crypto.randomUUID()+'.jpg'
+    await put(face?'family-person-portraits':'photos',path,b.file)
+    await audit(op,d.project,{path})
+    return {path}
+   }
+   if(['draft','saveDraft','savePerson','saveDesign'].includes(op)){
+    check(op==='draft'||s.mode==='studio'&&d.stage==='editing'&&b.revision===d.revision)
+    await audit(op,d.project)
+    await identity(tx,actor)
+    if(op==='savePerson'){
+     const {portrait,profile={},...patch}=payload
+     check(Object.keys(profile).every(k=>fields.has(k)&&k!=='display_name'))
+     const [r]=await tx`select public.studio_family(${d.project},${d.account},${tx.json({...patch,revision:d.revision})}) v`
+     if(Object.keys(profile).length){
+      const person=r.v.people.find((p:any)=>p.id===patch.id)
+      check(person)
+      person.operator_profile={...person.operator_profile,...profile}
+      await tx`reset role`
+      await tx`update book_studio.drafts set family_setup=jsonb_set(family_setup,'{people}',${tx.json(r.v.people)}::jsonb) where project=${d.project}`
+      await identity(tx,actor)
+     }
+     if(portrait){
+      const setup={rings:[],groups:[],...r.v.setup,portraits:{...r.v.setup?.portraits,[patch.id]:portrait}}
+      return (await tx`select public.studio_family(${d.project},${d.account},${tx.json({setup,base:r.v.base,revision:r.v.revision})}) v`)[0].v
+     }
+     return r.v
+    }
+    if(op==='saveDesign'){
+     const doc=d.doc
+     if(payload.ids){
+      check(Array.isArray(payload.ids)&&payload.ids.length&&new Set(payload.ids).size===payload.ids.length&&payload.ids.every((id:string)=>doc.stories.some((x:any)=>x.id===id)))
+      doc.ids=payload.ids
+     }else{
+      check(payload.book_project_id===d.project&&typeof payload.title==='string')
+      if(payload.cover_photo_path!==undefined){
+       check(!payload.cover_photo_path||payload.cover_photo_path.startsWith('interview-work/'+d.project+'/')&&/^[a-z0-9/-]+[.]jpg$/.test(payload.cover_photo_path))
+       doc.coverPath=payload.cover_photo_path
+      }
+      Object.assign(doc,{title:payload.title,subtitle:payload.subtitle,footerText:payload.footer_text,color:payload.cloth_color,transform:payload.cover_photo_transform,choices:payload.paper_layout?.choices??doc.choices})
+     }
+     return (await tx`select public.studio_desk(${d.account},'save',${d.project},${d.revision},${tx.json(doc)}) v`)[0].v
+    }
+    if(op==='saveDraft'){
+     const doc=d.doc
+     const story=doc.stories.find((x:any)=>x.id===payload.id)
+     check(story&&typeof payload.body==='string'&&payload.body.trim())
+     story.body=payload.body
+     const [r]=await tx`select public.studio_desk(${d.account},'save',${d.project},${d.revision},${tx.json(doc)}) v`
+     return r.v
+    }
+    const [r]=await tx`select public.studio_family(${d.project},${d.account},null) v`
+    const [p]=await tx`select public.studio_desk(${d.account},'open',${d.project},null,'{}') v`
+    return {...r.v,...p.v,locked:d.locked,self:d.subject}
+   }
+   if(op==='sign'&&b.bucket==='family-person-portraits'&&Object.values(d.family_setup?.setup?.portraits||{}).includes(b.path)&&b.path.startsWith(d.project+'/'))return {bucket:b.bucket,path:b.path}
+   if(op==='sign'&&(
+     b.bucket==='photos'&&d.doc.coverPath===b.path&&b.path.startsWith('interview-work/'+d.project+'/')||
+     d.doc.stories?.some((x:any)=>[...(x.audio||[]),...(x.photos||[])].some(m=>m.path===b.path))
+      &&['audio','photos'].includes(b.bucket)&&b.path.startsWith('interview-work/'+s.project+'/')
+      || b.bucket==='audio'&&d.locked?.path===b.path&&b.path.startsWith(s.recipient+'/'+d.locked.id+'/studio-'))){
+      check(!/[\\%?#]/.test(b.path)&&!b.path.split('/').some((x:string)=>!x||x==='.'||x==='..'))
+      await audit('draft-media',d.project)
+      return {bucket:b.bucket,path:b.path}
+   }
+   check(!writing)
+  }
+  await identity(tx,s.recipient)
+  if(op==='rpc'&&read.has(name)){
+   const result=await permittedRpc(tx,name,a)
+   if(name==='family_profile_editor'&&result)delete result.draft
+   return result
+  }
+  if(op==='attachment'){
+   let row
+   if(a.kind==='person-record') [row]=await tx`select bucket,path from public.resolve_family_record_context(input_person=>${a.personId},input_asset=>${a.id})`
+   else if(a.kind==='timeline') [row]=await tx`select bucket,path from public.resolve_family_timeline_attachment(${a.id})`
+   else if(['ring-record-free','ring-record-book'].includes(a.kind)) [row]=await tx`select bucket,path from public.resolve_family_ring_record(input_kind=>${a.kind==='ring-record-book'?'book':'free'},input_media=>${a.id})`
+   else [row]=await tx`select bucket,path from public.resolve_family_story_attachment(${a.id})`
+   check(row?.path&&!/[\\%?#]/.test(row.path)&&!row.path.split('/').some((x:string)=>!x||x==='.'||x==='..'))
+   await tx`reset role`;await audit('attachment',a.id)
+   return row
+  }
+  if(op==='sign'){
+   check(['audio','photos','family-ring-media','family-person-portraits','family-records','family-free-story-media'].includes(b.bucket))
+   check(typeof b.path==='string'&&!b.path.split('/').some((x:string)=>!x||x==='..'||x==='.')&&!/[\\%?#]/.test(b.path))
+   const rows=await tx`select id from storage.objects where bucket_id=${b.bucket} and name=${b.path}`
+   check(rows.length===1)
+   await tx`reset role`; await audit('read-media',rows[0].id)
+   return {bucket:b.bucket,path:b.path}
+  }
+  if(op==='select'){
+   check(tables.has(name)&&filters.length<=12)
+   let where=tx`true`
+   for(const [k,v,kind] of filters){
+    if(k==='user_questions.answered_at'&&kind==='not')continue
+    check(/^[a-z_]+$/.test(k))
+    if(kind==='in'){if(!v.length)return [];where=tx`${where} and ${tx(k)} in ${tx(v)}`}
+    else if(kind==='is'&&v===null)where=tx`${where} and ${tx(k)} is null`
+    else {check(kind==='eq');where=tx`${where} and ${tx(k)}=${v}`}
+   }
+   return await tx`select * from public.${tx(name)} where ${where} limit 3000`
+  }
+  check(writing&&s.mode==='support')
+  let before,resource,result
+  if(op==='legacyVoice'){
+   check(b.audio&&typeof b.body==='string'&&b.body.trim()&&Array.isArray(b.segments)&&b.segments.length===b.files.length&&b.segments.every((x:any)=>typeof x==='string'&&x.trim()))
+   const [q]=await tx`select uq.sequence_order,uq.status from public.book_projects p
+    join public.user_questions uq on uq.book_project_id=p.id
+    join public.user_person_links l on l.user_id=p.owner_user_id and l.person_id=p.subject_person_id and l.role='self'
+    where p.id=${b.p} and uq.id=${b.q} and uq.is_active and uq.user_id=${s.recipient} and p.owner_user_id=${s.recipient}
+      and p.status='active' and p.project_type='koebook' and p.access_status in ('paid','legacy','gifted','zero_paid')
+      and not public.family_managed(p.id) and (public.get_book_work(p.id)->>'confirmed_at') is null for update of uq`
+   check(q)
+   const [existing]=await tx`select id,text_revision from public.answers where book_project_id=${b.p} and user_question_id=${b.q} and user_id=${s.recipient} for update`
+   check(existing?existing.id===b.answer&&existing.text_revision===b.revision&&!b.locked:!b.answer&&q.status!=='answered'&&b.revision===0)
+   const aid=existing?.id||crypto.randomUUID(), attempt=crypto.randomUUID()
+   const paths=b.files.map((f:File,i:number)=>[s.recipient,b.p,aid,'part-0'+(i+1)+'-'+crypto.randomUUID()+'.'+f.type.split('/')[1]].join('/'))
+   await tx`select public.reserve_recording_audio_upload(${b.p},${b.q},${aid})`
+   await tx`insert into public.answer_recording_attempts(id,user_id,book_project_id,sequence_order,answer_id,mode,storage_paths)
+     values(${attempt},${s.recipient},${b.p},${q.sequence_order},${aid},${existing?'append':'initial'},${paths}::text[])`
+   for(let i=0;i<paths.length;i++)await put('audio',paths[i],b.files[i])
+   const raw=b.segments.join('\n\n')
+   const args={input_attempt_id:attempt,input_base_text_revision:b.revision,input_body:b.body,input_transcript_raw:raw,
+    input_transcript_clean:raw,input_transcript_readable:b.body,input_transcript_essay:'',input_selected_style:'readable',
+    input_segment_transcripts:b.segments,input_allow_rewrite:false}
+   const [saved]=b.locked?await tx`select public.save_owned_answer_with_privacy('recording',${tx.json(args)},true) v`:
+    await tx`select public.commit_answer_recording_with_segments(${attempt},${b.revision},${b.body},${raw},${raw},${b.body},'','readable',${b.segments}::text[],false) v`
+   check(saved.v?.status==='saved'&&saved.v.answer_id===aid)
+   result=resource=aid
+  }else if(op==='voiceUpload'){
+   check(b.audio&&['audio/webm','audio/mp4'].includes(b.file.type))
+   const [u]=await tx`select public.family_reserve_upload(${b.p},'audio',${b.file.type.split('/')[1]}) v`
+   await put('audio',u.v.path,b.file)
+   resource=u.v.id;result=u.v
+  }else if(op==='rpc'&&recording.includes(name)){
+   resource=a.q||a.question_uuid||a.target||a.p||a.input_user_question_id
+   if(name==='save_shared_book_answer_with_lock'){
+    result=(await tx`select public.save_shared_book_answer_with_lock(${a.p},${a.q},'{}'::uuid[],${a.operation},${tx.json(a.payload)},${a.locked}) v`)[0].v
+   }else if(name==='family_commit_voice'){
+    result=(await tx`select public.family_commit_voice(${a.uploads}::uuid[],${a.question_uuid},${tx.json(a.draft)},${a.continuation??null}) v`)[0].v
+   }else if(name==='family_revise_voice'){
+    result=(await tx`select public.family_revise_voice(${a.p},${a.target},${a.uploads}::uuid[],${a.mode},${tx.json(a.draft)},${a.expected_revision}) v`)[0].v
+   }else if(name==='family_theme_navigate'){
+    result=(await tx`select public.family_theme_navigate(${a.p},${tx.json(a.expected)},${a.action}) v`)[0].v
+   }else result=await permittedRpc(tx,name,a)
+  }else if(op==='rpc'&&(groups.includes(name)||name==='add_custom_story_question')){
+   result=await permittedRpc(tx,name,a)
+   resource=a.input_group||a.input_family||a.input_book_project_id
+  }else if(op==='newStory'){
+   check(payload.created_by===s.recipient&&payload.visibility==='private')
+   const [row]=await tx`select 1 from public.user_person_links where user_id=${s.recipient} and person_id=${payload.person_id}`
+   check(row)
+   await tx`insert into public.family_free_stories(family_id,person_id,question_slot,question_key,question_text,visibility,created_by)
+   values(${payload.family_id},${payload.person_id},${payload.question_slot},${payload.question_key},${payload.question_text},${payload.visibility},${s.recipient})`
+   resource=payload.person_id;result=true
+  }else if(op==='media'){
+   if(b.voice)check(b.audio&&typeof b.voice.body==='string'&&b.voice.body.trim().length>0)
+   const free=b.source==='free'
+   check(free||b.source==='book')
+   const bucket=b.audio?'audio':'photos'
+   const ext=b.audio?({'audio/mp4':'mp4','audio/webm':'webm','audio/mpeg':'mp3','audio/wav':'wav'} as any)[b.file.type]:'jpg'
+   check(ext)
+   if(free){
+    const [story]=await tx`select * from public.family_free_stories where id=${b.target} and created_by=${s.recipient} for update`
+    check(story)
+    const path=s.recipient+'/'+story.id+'/'+crypto.randomUUID()+'.'+ext
+    await put(bucket,path,b.file)
+    await tx`insert into public.family_free_story_media(story_id,asset_type,storage_bucket,storage_path,uploaded_by,duration_seconds)
+      values(${story.id},${b.audio?'audio':'photo'},${bucket},${path},${s.recipient},${b.meta.seconds??null})`
+    resource=story.id
+    result={path}
+    if(b.voice){
+     check(story.revision===b.voice.revision)
+     before=story
+     ;[result.story]=await tx`update public.family_free_stories set body=${b.voice.body},revision=revision+1,updated_at=now() where id=${story.id} returning body,revision`
+     check(result.story)
+    }
+   }else{
+    const [answer]=await tx`select a.id,a.book_project_id pid,p.family_id,a.subject_person_id from public.answers a join public.book_projects p on a.book_project_id=p.id
+     where a.id=${b.target} and a.user_id=${s.recipient} and p.owner_user_id=${s.recipient} and p.status='active' and p.access_status in ('paid','gifted','legacy','zero_paid')
+     and (public.get_book_work(p.id)->>'confirmed_at') is null for update of a`
+    check(answer)
+    const kind=b.audio?'audio':'photo'
+    const [{n}]=await tx`select count(*)::int n from public.media_assets where answer_id=${answer.id} and asset_type=${kind}`
+    check(n<(b.audio?5:3))
+    const path=s.recipient+'/'+answer.pid+'/'+answer.id+'/'+kind+'-'+crypto.randomUUID()+'.'+ext
+    await put(bucket,path,b.file)
+    await tx`insert into public.media_assets(answer_id,user_id,book_project_id,family_id,person_id,asset_type,storage_path,meta_json)
+     values(${answer.id},${s.recipient},${answer.pid},${answer.family_id},${answer.subject_person_id},${kind},${path},${tx.json({...b.meta,content_type:b.file.type})})`
+    resource=answer.id
+    result={path}
+    if(b.voice){
+     result.story=(await tx`select public.family_ring_update_book_story(${resource},${b.voice.revision},${b.voice.body},${b.voice.locked}) v`)[0].v
+     check(result.story)
+    }
+   }
+  }else if(op==='portrait'||op==='coverUpload'){
+   const face=op==='portrait'
+   check(b.file.type==='image/jpeg')
+   if(face){
+    const [p]=await tx`select public.family_profile_editor(${b.target}) v`
+    check(p.v?.person?.id===b.target||p.v?.manage)
+   }else{
+    const [p]=await tx`select id from public.book_projects where id=${b.target} and owner_user_id=${s.recipient} and status='active'`
+    check(p)
+   }
+   const path=(face?s.recipient+'/'+b.target+'/':'book-covers/'+b.target+'/cover-')+crypto.randomUUID()+'.jpg'
+   await put(face?'family-person-portraits':'photos',path,b.file)
+   resource=b.target;result={path}
+  }else if(op==='cover'){
+   resource=payload.book_project_id
+   check(resource&&typeof payload.title==='string'&&b.expected!==undefined)
+   const [w]=await tx`select public.get_book_work(${resource}) v`
+   check(w?.v&&!w.v.confirmed_at)
+   ;[before]=await tx`select * from public.book_cover_settings where book_project_id=${resource} for update`
+   check(before?Date.parse(before.updated_at)===Date.parse(b.expected):b.expected===null)
+   if(payload.cover_photo_path&&payload.cover_photo_path!==before?.cover_photo_path)check(payload.cover_photo_path.startsWith('book-covers/'+resource+'/')&&/^[a-z0-9/-]+[.]jpg$/.test(payload.cover_photo_path))
+   const allowed=['cover_photo_path','title','subtitle','footer_text','cover_style','cloth_color','print_color','include_web_book_qr','cover_photo_transform','paper_layout']
+   const values:any={updated_at:new Date()}
+   for(const k of allowed)if(Object.hasOwn(payload,k))values[k]=payload[k]
+   result=before?await tx`update public.book_cover_settings set ${tx(values)} where book_project_id=${resource} returning *`:await tx`insert into public.book_cover_settings ${tx({...values,book_project_id:resource})} returning *`
+   check(result.length===1)
+  }else if(op==='relation'){
+   const keys=['family_id','person_a_id','person_b_id','relation_type','spouse_end_reason','parentage_kind']
+   check(Object.keys(payload).length>0&&Object.keys(payload).every(k=>keys.includes(k)))
+   resource=b.relation
+   if(resource){
+    ;[before]=await tx`select * from public.family_person_relations where id=${resource} for update`
+    check(before&&keys.every(k=>before[k]===b.expected[k])&&(!payload.family_id||payload.family_id===before.family_id))
+    result=await tx`update public.family_person_relations set ${tx(payload)} where id=${resource} returning *`
+   }else result=await tx`insert into public.family_person_relations ${tx(payload)} returning *`
+   check(result.length===1);resource=result[0].id
+  }else if(op==='rpc'&&name.startsWith('create_family_tree_person_')){
+   check(a.input_is_self===false)
+   result=await permittedRpc(tx,name,a);resource=result
+  }else if(op==='profile'){
+   resource=b.person
+   check(Object.keys(payload).length>0&&Object.keys(payload).every(k=>fields.has(k)||k==='portrait'&&b.portrait))
+   ;[before]=await tx`select public.family_profile_editor(${resource}) v`
+   check(before.v?.base===b.base&&!before.v?.draft)
+   const [r]=await tx`select public.write_family_profile_draft(${resource},${b.base},null,${tx.json(payload)}) v`
+   result=(await tx`select public.commit_family_profile_draft(${resource},${r.v},${b.portrait?tx.json(b.portrait):null}) v`)[0].v
+  }else if(op==='update'){
+   check(name==='family_free_stories')
+   resource=filters.find(([k]:any)=>k==='id')?.[1]
+   check(resource)
+   ;[before]=await tx`select * from public.${tx(name)} where id=${resource} for update`
+   check(before)
+   {
+    check(Object.keys(payload).every(k=>['body','revision','updated_at','transcript_readable','transcript_raw','transcript_essay'].includes(k))&&payload.revision===before.revision+1)
+    payload.updated_at=new Date().toISOString()
+   }
+   result=await tx`update public.${tx(name)} set ${tx(payload)} where id=${resource} returning *`
+   check(result.length===1)
+  }else{
+   check(op==='rpc'&&edits.has(name))
+   resource=a.answer_id||a.input_answer_id||a.q||a.input_project_id
+   const t=name==='adjust_book_question'?'user_questions':name==='save_book_selection'?'book_work_manifests':'answers'
+   if(name==='save_book_selection'){before=(await tx`select public.get_book_work(${resource}) v`)[0].v}
+   else { [before]=await tx`select * from public.${tx(t)} where id=${resource} for update` }
+   check(before||name==='save_book_selection')
+   if(name==='family_edit_story'){
+    check(a.expected&&Object.hasOwn(a.expected,'body')&&Object.hasOwn(a.expected,'style'))
+    await tx`select public.family_edit_story(${a.p},${a.answer_id},${a.style},${a.body},${tx.json(a.expected)})`; result=true
+   }else if(name==='family_ring_update_book_story'){
+    result=(await tx`select public.family_ring_update_book_story(${a.input_answer_id},${a.input_expected_revision},${a.input_body},${a.input_private}) v`)[0].v
+   }else if(name==='save_book_selection'){
+    result=(await tx`select public.save_book_selection(${a.input_project_id},${a.input_answer_ids}::uuid[],${a.input_expected_revision}) v`)[0].v
+   }else{
+    result=(await tx`select public.adjust_book_question(${a.p},${a.q},${a.wording},${a.expected}) v`)[0].v
+   }
+  }
+  await tx`reset role`;await audit(op==='media'?(b.audio?'attach-audio':'attach-photo'):op==='rpc'?name:op,resource??null,before)
+  return result
+ })
+}
+Deno.serve(async req=>{
+ if(req.method==='OPTIONS')return new Response('ok',{headers})
+ const expected=url==='https://wquxjeqkumossjxehdop.supabase.co'?'operator-workspace':
+  url==='https://zpswxefgfabzvxdbtyvq.supabase.co'?'operator-test':null
+ if(!expected||!new URL(req.url).pathname.split('/').includes(expected)||req.method!=='POST')return json(null,403)
+ const uploaded:{bucket:string,path:string}[]=[]
+ try{
+  const auth=createClient(url,Deno.env.get('SUPABASE_ANON_KEY')!,{auth:{persistSession:false}})
+  const {data:{user}}=await auth.auth.getUser((req.headers.get('Authorization')||'').replace(/^Bearer /,''))
+  check(user)
+  let b
+  if(req.headers.get('content-type')?.startsWith('multipart/form-data')){
+   const form=await req.formData()
+   const file=form.get('file')
+   check(file instanceof File && file.size>0 && file.size<=25_000_000)
+   const f=file as File
+   const audio=f.type.startsWith('audio/')
+   check((audio||f.type==='image/jpeg')&&hasMediaHeader(new Uint8Array(await f.slice(0,32).arrayBuffer()),f.type))
+   const opts=JSON.parse(String(form.get('options')))
+   check(['legacyVoice','transcribe','voiceUpload','media','portrait','coverUpload'].includes(opts.op)&&(!audio||['legacyVoice','media','transcribe','voiceUpload'].includes(opts.op)))
+   const meta=audio?{seconds:opts.seconds}:{width:opts.width,height:opts.height}
+   check(Object.values(meta).every(v=>Number.isInteger(v)&&v>0&&v<100000))
+   const files=form.getAll('file') as File[]
+   if(opts.op==='legacyVoice'){
+    check(files.length<=5&&files.reduce((n,x)=>n+x.size,0)<=25000000)
+    for(const x of files)check(x instanceof File&&['audio/mp4','audio/webm'].includes(x.type)&&hasMediaHeader(new Uint8Array(await x.slice(0,32).arrayBuffer()),x.type))
+   }
+   b={...opts,file:f,files,audio,meta}
+  }else{
+   b=await req.json()
+   check(!['legacyVoice','transcribe','voiceUpload','media','portrait','coverUpload'].includes(b.op))
+  }
+  const data=await request(user!.id,b,async(bucket:string,path:string,file:File)=>{
+   const storage=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}})
+   const {error}=await storage.storage.from(bucket).upload(path,file,{contentType:file.type,cacheControl:'0',upsert:false})
+   if(error)throw error
+   uploaded.push({bucket,path})
+  })
+  uploaded.length=0
+
+  if(b.op==='transcribe'){
+   const form=new FormData()
+   form.append('file',b.file,'voice.'+b.file.type.split('/')[1])
+   form.append('language','ja')
+   form.append('model','gpt-4o-mini-transcribe')
+   const response=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',body:form,signal:AbortSignal.timeout(50000),headers:{Authorization:'Bearer '+Deno.env.get('OPENAI_API_KEY')}})
+   check(response.ok)
+   const raw=(await response.json()).text?.trim()
+   check(raw);return json(raw)
+  }
+  if(b.op==='sign'||b.op==='attachment'){
+   const storage=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}})
+   const r=await storage.storage.from(data.bucket).createSignedUrl(data.path,45)
+   check(!r.error);return json(r.data)
+  }
+  return json(data??null)
+ }catch(e){
+  for(const item of uploaded)await createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!).storage.from(item.bucket).remove([item.path]).catch(()=>{})
+  console.error('operator-workspace',e.code||'blocked');return json({error:'操作権限・保存した版・有効時間を確認してください。'},403)}
+})

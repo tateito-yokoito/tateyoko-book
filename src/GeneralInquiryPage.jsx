@@ -6,7 +6,8 @@ const categories = ['サービス・料金について', 'ご利用方法につ�
   'ご注文・お支払いについて', '不具合・エラーについて', 'その他'];
 const endpoint = import.meta.env.VITE_SUPABASE_URL || '';
 const publishableKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-const client = endpoint && publishableKey ? createClient(endpoint, publishableKey) : null;
+const inOperatorFrame = window.frameElement?.name === 'operator-workspace';
+const client = !inOperatorFrame && endpoint && publishableKey ? createClient(endpoint, publishableKey) : null;
 const source = new URLSearchParams(window.location.search).get('source') === 'app' ? 'app' : 'hp';
 
 export default function GeneralInquiryPage() {

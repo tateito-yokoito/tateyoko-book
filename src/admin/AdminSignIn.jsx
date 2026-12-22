@@ -43,7 +43,7 @@ export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true,
 
   async function handleOtpSignIn(event) {
     event.preventDefault();
-    if (!email.trim()) return;
+    if (busy || !email.trim() || (emailCodeEnabled && emailCode)) return;
     setBusy(true);
     setMessage("");
     const { error } = await supabaseClient.auth.signInWithOtp({
@@ -55,7 +55,8 @@ export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true,
     });
     setBusy(false);
     setMessageTone(error ? "error" : "success");
-    setMessage(error ? "認証メールを送信できませんでした。"
+    setMessage(error?.status === 429 ? "再送が制限されています。最新のメールのコードを下に入力してログインしてください。"
+      : error ? "認証メールを送信できませんでした。"
       : emailCodeEnabled ? "認証メールを送信しました。メールに記載された認証コードをこの画面に入力してください。"
         : "管理者用の認証メールを送信しました。");
   }
@@ -147,7 +148,7 @@ export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true,
           <input
             type="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {setEmail(event.target.value); setEmailCode(""); setMessage("");}}
             placeholder="メールアドレス"
             autoComplete="email"
             className="w-full rounded-xl border border-slate-200 px-4 py-3.5 text-sm outline-none transition focus:border-slate-500"
@@ -164,7 +165,7 @@ export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true,
           )}
           <button
             type="submit"
-            disabled={busy || !email.trim() || (method === "password" && !password)}
+            disabled={busy || !email.trim() || (method === "password" ? !password : emailCodeEnabled && !!emailCode)}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#10203a] px-4 py-3.5 text-sm text-white disabled:opacity-40"
           >
             {busy && <LoaderCircle size={16} className="animate-spin" />}
@@ -175,11 +176,11 @@ export default function AdminSignIn({ supabaseClient, allowPasswordSetup = true,
           <form onSubmit={handleVerifyCode} className="mt-5 space-y-3 border-t border-slate-200 pt-5 text-sm">
             <label className="block" htmlFor="admin-email-code">メールに記載された認証コード</label>
             <input id="admin-email-code" type="text" value={emailCode}
-              onChange={event => setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={event => {setMessage(""); setEmailCode(event.target.value.normalize("NFKC").replace(/\D/g, "").slice(0, 8));}}
               inputMode="numeric" autoComplete="one-time-code" maxLength={8}
               className="w-full rounded-xl border border-slate-200 px-4 py-3" />
             <button type="submit" disabled={busy || !email.trim() || !/^\d{6,8}$/.test(emailCode)}
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 disabled:opacity-40">
+              className="w-full rounded-xl bg-[#10203a] text-white px-4 py-3 disabled:opacity-40">
               認証コードでログイン
             </button>
           </form>

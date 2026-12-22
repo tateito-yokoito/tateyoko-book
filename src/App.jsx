@@ -125,7 +125,8 @@ if (typeof window !== 'undefined') {
     window.history.replaceState(window.history.state, '', expiredResumeDestination);
   }
 }
-export const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+import {frameClient} from "./admin/operatorFrame.js";
+export const supabaseClient = frameClient() || createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 if (pendingResumeEmailRecovery) {
   void supabaseClient.auth.getSession().then(({ data }) => {
     if (data?.session) {

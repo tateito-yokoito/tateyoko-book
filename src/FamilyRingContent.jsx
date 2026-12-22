@@ -1,3 +1,4 @@
+import StoryAudioFile from './StoryAudioFile.jsx'
 import BookStoryDeletionConfirmation from './BookStoryDeletionConfirmation.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, LockKeyhole, Volume2 } from 'lucide-react';
@@ -282,6 +283,10 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
           onWrite={() => document.querySelector('.fp-ring-editor .answer-body-editor')?.focus()}
           hasBody={Boolean(draft.trim())}
           onPhoto={onAddPhoto ? () => setPhotoOpen(true) : null}/>
+        {onAddVoice && !selected.completed && <StoryAudioFile disabled={busy} onSave={async(file,seconds)=>{
+          await onAddVoice(selected,file,seconds,{fileOnly:true});
+          setMedia(await onLoadMedia(selected));
+        }}/>}
         {onAddRecordPhotos && recordStore && (selected.source==='free' || selected.completed) && <button
           className="fp-ring-cancel" type="button" disabled={busy || media.filter(item=>item.kind==='photo').length>=STORY_PHOTO_LIMIT}
           onClick={() => setRecordPickerOpen(true)}>記録から選ぶ</button>}

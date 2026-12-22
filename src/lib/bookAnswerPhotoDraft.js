@@ -60,6 +60,12 @@ export class BookAnswerPhotoDraft {
   }
 
   async attachToAnswer(file, answerId, sortOrder) {
+    if(this.client.attachMedia){
+      this.attachment={file};
+      await this.client.attachMedia(answerId,file);
+      this.attachment=null;
+      return;
+    }
     const draft = this.attachment?.file === file ? this.attachment.draft : await this.add(file, sortOrder);
     this.attachment = {file, draft};
     const {error} = await this.client.rpc('attach_book_question_photo', {

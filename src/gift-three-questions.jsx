@@ -4,7 +4,8 @@ import { CHILDHOOD_TRIAL_QUESTIONS } from './lib/childhoodTrial.js';
 import { GIFT_THREE_MESSAGE, compactGiftThreeRecipientUrl, giftThreeRequest, giftThreeTokenFromUrl } from './lib/giftThreeQuestions.js';
 import './gift-three-questions.css';
 
-const supabase = createClient(import.meta.env.VITE_SUPABASE_URL || 'https://wquxjeqkumossjxehdop.supabase.co', import.meta.env.VITE_SUPABASE_ANON_KEY || '');
+const inOperatorFrame = window.frameElement?.name === 'operator-workspace';
+const supabase = inOperatorFrame ? null : createClient(import.meta.env.VITE_SUPABASE_URL || 'https://wquxjeqkumossjxehdop.supabase.co', import.meta.env.VITE_SUPABASE_ANON_KEY || '');
 const params = new URLSearchParams(location.search);
 
 function MessageCard({ url, note = '' }) {
