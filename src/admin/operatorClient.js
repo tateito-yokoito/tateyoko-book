@@ -147,6 +147,10 @@ export function createOperatorClient(session, send, notify) {
    }
    if(name==='family_managed'&&args.p===project)return ok(true)
    const r=rows(d)
+   if(name==='family_story_sharing_choices'&&r.family_free_stories.some(x=>x.id===args.input_story))
+    return ok({scope:'private',configured:true,groups:[],group_ids:[]})
+   if(name==='book_answer_lock_state'&&args.p===project&&r.answers.some(x=>x.id===args.target))return ok(false)
+   if(name==='book_record_photos_for_preview'&&args.input_project===project)return ok([])
    if(name==='family_ring_update_book_story'&&mode==='view')return blocked()
    if(name==='family_ring_update_book_story'&&r.answers.some(x=>x.id===args.input_answer_id)){
     const a=r.answers.find(x=>x.id===args.input_answer_id)
@@ -285,6 +289,8 @@ export function createOperatorClient(session, send, notify) {
  return {operator:mode,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
   storage:{from:bucket=>({createSignedUrl:path=>createSignedUrl(bucket,path),download:path=>download(bucket,path),upload:(path,file)=>upload(bucket,path,file),remove:blocked})},
   functions:{async invoke(name,{body}={}){
+   if(name==='story-request'&&body?.action==='list_included'&&body.bookProjectId)
+    return call({op:'included',p:body.bookProjectId})
    if(name==='read-family-story-attachment'){
     const d=await current()
     if(d?.locked?.id===body.id)return download('audio',d.locked.path)

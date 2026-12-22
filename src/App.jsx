@@ -18257,17 +18257,31 @@ export function Scene_BookBuilder({
   }, [bookProjectId, project?.premium_hardcover_status, project?.premium_hardcover_purchased_at]);
 
   useEffect(() => {
-    if (!coverSettingsReady || readOnly || !bookProjectId || coverSuggestionRequestedRef.current) return;
+    if (supabaseClient?.operator || !coverSettingsReady || readOnly || !bookProjectId || coverSuggestionRequestedRef.current) return;
     coverSuggestionRequestedRef.current = true;
     generateCoverSuggestions();
   }, [coverSettingsReady, readOnly, bookProjectId]);
 
+  // Loading the customer's cover applies display defaults. Do not persist those on entry.
+  const operatorCoverInitial = useRef(null);
   useEffect(() => {
-    if (!coverSettingsReady || readOnly || !bookProjectId) return undefined;
+    if (!coverSettingsReady || readOnly || !bookProjectId) {
+      operatorCoverInitial.current = null;
+      return undefined;
+    }
+    if (supabaseClient?.operator) {
+      const key = JSON.stringify([bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
+        coverStyle,clothCoverColor,printCoverColor,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,
+        premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,premiumCoverStyle,premiumClothCoverColor,
+        premiumPrintCoverColor,premiumCoverPhotoMode,premiumCoverPhoto,coverPhoto,shippingAddress]);
+      if (operatorCoverInitial.current === null) operatorCoverInitial.current = key;
+      if (operatorCoverInitial.current === key) return undefined;
+    }
     const timer = window.setTimeout(async () => {
       try {
         setCoverSettingsSaveError("");
         await persistCoverSettings();
+        if (supabaseClient?.operator) operatorCoverInitial.current = false;
       } catch (error) {
         console.error("book cover settings save error", error);
         setCoverSettingsSaveError("入力内容を保存できませんでした。");
