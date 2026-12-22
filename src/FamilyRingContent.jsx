@@ -38,7 +38,9 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
   const orderedStories = themes.flatMap(theme => stories.filter(story => (story.theme || 'その他の語り') === theme));
   const canEditSelected = Boolean(selected?.canEdit || (canEdit && selected?.readOnly !== true));
   const canLockSelected = Boolean(selected?.canLock || (canEdit && selected?.readOnly !== true));
-  const canDeleteSelected = Boolean(onDelete && selected?.source === 'book' && selected.canDelete && !selected.completed && !editing);
+  const isDeletableTrial = selected?.source === 'free' && selected.unlinkedTrial && canEdit && !selected.readOnly;
+  const isDeletableBookStory = selected?.source === 'book' && selected.canDelete && !selected.completed;
+  const canDeleteSelected = Boolean(onDelete && !editing && (isDeletableTrial || isDeletableBookStory));
   const sharing = selected && canLockSelected ? renderStorySharing?.(selected) : null;
   const selectedIndex = selected ? orderedStories.findIndex(story => story.source === selected.source && story.id === selected.id) : -1;
   const listScroll = useRef(0);
@@ -269,7 +271,7 @@ export default function FamilyRingContent({ stories, canEdit = false, onSave, on
           </div>}
         </div>}
       </div>
-      {confirmDelete && canDeleteSelected && <BookStoryDeletionConfirmation fromRing busy={busy}
+      {confirmDelete && canDeleteSelected && <BookStoryDeletionConfirmation fromRing={!isDeletableTrial} busy={busy}
         onCancel={() => { setConfirmDelete(false); setMessage(''); }} onConfirm={deleteStory}/>}
       {sharing}
       <nav className="fp-ring-story-navigation" aria-label="前後の語り">

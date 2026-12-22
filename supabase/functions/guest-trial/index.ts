@@ -13,7 +13,8 @@ const allowedOrigins = new Set([
   'http://localhost:5178',
   Deno.env.get('GUEST_TRIAL_PREVIEW_ORIGIN') || LIVE_SITE,
   ...(Deno.env.get('SUPABASE_URL')?.includes('zpswxefgfabzvxdbtyvq')
-    ? ['https://tateyoko-book-test.vercel.app', 'https://tateyoko-nenrin-trial-test.vercel.app'] : []),
+    ? ['https://tateyoko-book-test.vercel.app', 'https://tateyoko-nenrin-trial-test.vercel.app',
+       'https://tateyoko-nenrin-delete-test.vercel.app'] : []),
 ]);
 const encoder = new TextEncoder();
 const childhoodIds = new Set([
@@ -100,6 +101,18 @@ serve(async request => {
         'verify_guest_trial_cleanup_call', { input_token: callToken });
       if (authorizationError || authorized !== true)
         return respond({ error: 'Forbidden' }, 403);
+      const { data: retiredMedia, error: retiredError } = await admin.from('guest_trial_retired_media')
+        .select('bucket,path').order('retired_at').limit(50);
+      if (retiredError && retiredError.code !== 'PGRST205') throw retiredError;
+      for (const bucket of ['guest-trial-audio', guestPhotoBucket]) {
+        const paths = (retiredMedia || []).filter(row => row.bucket === bucket).map(row => row.path);
+        if (!paths.length) continue;
+        const { error } = await admin.storage.from(bucket).remove(paths);
+        if (error) continue;
+        const { error: clearError } = await admin.from('guest_trial_retired_media').delete()
+          .eq('bucket', bucket).in('path', paths);
+        if (clearError) throw clearError;
+      }
       const { data: expired, error: expiryError } = await admin.from('guest_trial_sessions')
         .select('id,purchase_bound_project_id').in('status', ['active', 'completed', 'expired'])
         .lt('expires_at', new Date().toISOString())
