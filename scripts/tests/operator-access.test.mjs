@@ -173,3 +173,17 @@ test('TEST edge accepts the actual recording multipart envelope for both BOOK ve
   await assert.rejects(parse(new Request('https://test.invalid/',{method:'POST',body:JSON.stringify({op})})))
  }
 })
+
+test('production family access uses the authenticated recipient and the read-only RPC', async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const source=await readFile(new URL('../../supabase/functions/operator-test/index.ts',import.meta.url),'utf8')
+ assert.match(source,/const read=new Set\(\('[^']*\bfamily_place_access_allowed\b/)
+ assert.match(source,/from auth.users where id=\$\{b.account\} and deleted_at is null and is_anonymous is false/)
+ const calls=[]
+ const api=createOperatorClient({mode:'studio',recipient:'subject',project:'draft'},async b=>{
+   calls.push(b)
+   return b.op==='draft'?{doc:{stories:[]}}:true
+ },()=>{})
+ assert.equal((await api.rpc('family_place_access_allowed')).data,true)
+ assert.equal(calls.at(-1).name,'family_place_access_allowed')
+})
