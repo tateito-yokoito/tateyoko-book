@@ -993,6 +993,16 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     const classicClearance = needsStemRoom ? 5+CLASSIC_PARENT_STEM+CLASSIC_CHILD_STEM : 23;
     rowY += clearance+(classic ? Math.max(rowHeight,tallest+classicClearance) : rowHeight);
   }
+  function alignBlocks(row,blocks,stride) {
+    for (const direction of [-1,1]) for (const {index,end,target} of direction<0?blocks:blocks.slice().reverse()) {
+      const delta=target-(row[index].x+row[end].x)/2;
+      if (delta*direction<=.001) continue;
+      if ((index && row[index].x+delta<row[index-1].x+stride-.001)
+        || (row[end+1] && row[end].x+delta>row[end+1].x-stride+.001)) continue;
+      for (let k=index;k<=end;k++) row[k].x+=delta;
+    }
+  }
+  const ancestorRows = [];
   // Work back from children to parents. Translate only an intact couple or
   // a lone parent within the available gap, without reordering the row.
   if (layoutMode) {
@@ -1109,7 +1119,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
         const xs=targets.map(n=>n.x);
         const target=(Math.min(...xs)+Math.max(...xs))/2;
         if (targets.length===1 && linksByChild.get(targets[0].person.id).length>members.length) continue;
-        blocks.push({index,end,target});
+        blocks.push({index,end,target,onlyChild:targets.length===1 ? targets[0] : null});
       }
       // Independent ancestors follow their children. Repack each
       // contiguous run within its original footprint, keeping couples intact.
@@ -1119,13 +1129,14 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
           if (run.length<2) return;
           let index=run[0].index,x=row[index].x;
           const gaps=run.map((b,i)=>i ? row[b.index].x-row[run[i-1].end].x : 0);
-          const sorted=run.map(b=>({target:b.target,nodes:row.slice(b.index,b.end+1)}))
+          const sorted=run.map(b=>({target:b.target,onlyChild:b.onlyChild,nodes:row.slice(b.index,b.end+1)}))
             .sort((a,b)=>a.target-b.target);
           for (const [i,group] of sorted.entries()) {
             x+=gaps[i];
             const shift=x-group.nodes[0].x;
             run[i].index=index;
             run[i].target=group.target;
+            run[i].onlyChild=group.onlyChild;
             for (const n of group.nodes) {
               n.x+=shift;
               row[index++]=n;
@@ -1141,13 +1152,8 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
         }
         flush();
       }
-      for (const direction of [-1,1]) for (const {index,end,target} of direction<0?blocks:blocks.slice().reverse()) {
-        const delta=target-(row[index].x+row[end].x)/2;
-        if (delta*direction<=.001) continue;
-        if ((index && row[index].x+delta<row[index-1].x+stride-.001)
-          || (row[end+1] && row[end].x+delta>row[end+1].x-stride+.001)) continue;
-        for (let k=index;k<=end;k++) row[k].x+=delta;
-      }
+      alignBlocks(row,blocks,stride);
+      if (placement?.balance) ancestorRows.push({row,blocks});
     }
   }
   if (placement?.balance && layoutMode==='whole') {
@@ -1169,6 +1175,14 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     if(best){
       const shift=best.gap-stride*1.45;
       for(const n of nodes) n.x-=n.generation>best.g ? shift/2 : n.x>=best.r?shift:0;
+      // The two sides and their descendants moved by different amounts.
+      // Re-anchor single-child stems bottom-up, including the ancestors
+      // above the seam, while preserving row order and minimum spacing.
+      for (const {row,blocks} of ancestorRows) {
+        const singles=blocks.filter(b=>b.onlyChild);
+        for (const b of singles) b.target=b.onlyChild.x;
+        alignBlocks(row,singles,stride);
+      }
     }
   }
   const minX=Math.min(...nodes.map(n=>n.x)), maxX=Math.max(...nodes.map(n=>n.x));
