@@ -104,12 +104,12 @@ async function request(actor:string,b:any,put:any){
   if(name==='manage_family_sharing_group')check(a.input_action==='rename'&&a.input_user===null)
   if(op==='included'){
    check(!s.project||s.project===b.p)
-   const [owned]=await tx`select id from public.book_projects where id=`{b.p} and owner_user_id=`{s.recipient}`
+   const [owned]=await tx`select id from public.book_projects where id=${b.p} and owner_user_id=${s.recipient}`
    check(owned)
    return await tx`select a.id,a.responder_name as "responderName",coalesce(r.relationship_label,'') as relationship,
      a.source_question_id as "sourceUserQuestionId",a.prompt_snapshot as question,a.current_text as body,a.photo_paths
      from public.theme_memory_requests r join public.theme_memory_answer_records a on a.request_id=r.id
-     where r.book_project_id=`{b.p} and r.link_token_hash is not null and a.publication_status='included'
+     where r.book_project_id=${b.p} and r.link_token_hash is not null and a.publication_status='included'
        and a.consent_at is not null order by r.created_at,a.created_at`
   }
   if(s.project){
