@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Menu, Share2, X } from 'lucide-react';
 
-export default function FamilyTreeMenu({ style, era, onSettingChange, onShare }) {
+export default function FamilyTreeMenu({ style, era, nameMode, showMaiden, onSettingChange, onShare }) {
   const trigger = useRef(null);
   const dialog = useRef(null);
   const [open,setOpen] = useState(false);
@@ -44,6 +44,17 @@ export default function FamilyTreeMenu({ style, era, onSettingChange, onShare })
               <option value="photo">写真家系図</option>
               <option value="classic">クラシック家系図</option>
             </select>
+          </label>
+          <label>名前の表示
+            <select value={nameMode} onChange={event => onSettingChange('nameMode',event.target.value)}>
+              <option value="full">姓名を表示</option>
+              <option value="auto">名字を自動省略</option>
+              <option value="given">名前のみ</option>
+            </select>
+          </label>
+          <label>旧姓を表示
+            <input type="checkbox" role="switch" checked={showMaiden}
+              onChange={event => onSettingChange('showMaiden',event.target.checked)}/>
           </label>
           <label>年代表記
             <select value={era || 'gregorian'} onChange={event => onSettingChange('era',event.target.value)}>

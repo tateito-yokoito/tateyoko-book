@@ -1,3 +1,5 @@
+import TreePaper from './TreePaper.jsx';
+import { treeNameLabels } from './lib/treeNameLabels.js';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
@@ -5,7 +7,7 @@ import FamilyTreeMenu from './FamilyTreeMenu.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
 import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, parentageLabel, spouseEndReasonLabels, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption, personTreeLifeCaption } from './lib/personAge.js';
-import { ancestorBranchOrder, layoutWholeFamily, TREE_NODE_WIDTH, TREE_SPOUSE_RAIL_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
+import { ancestorBranchOrder, layoutWholeFamily, layoutTreeOverview, centerTreeOverview, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
 import { familyTreeBranchMarks } from './lib/familyTreeBranchMarks.js';
 import './family-tree.css';
@@ -44,18 +46,20 @@ function roleName(item) {
 }
 
 function ParentageStroke({d, className, kind, ...props}) {
-  return <>
-    <path {...props} d={d} className={className + (kind === 'adoptive' ? ' ft-adoption-outer' : kind === 'unconfirmed' ? ' ft-parentage-unconfirmed' : '')}/>
-    {kind === 'adoptive' && <path d={d} className="ft-adoption-inner"/>}
-  </>;
+  if (kind==='adoptive') return <g {...props} data-adoptive-rails="">
+    {[-2.25,2.25].map(dx=><path key={dx} d={d} transform={`translate(${dx} 0)`}
+      className={className} style={{strokeLinecap:'butt'}}/>)}
+  </g>;
+  return <path {...props} d={d} className={className + (kind === 'unconfirmed' ? ' ft-parentage-unconfirmed' : '')}/>;
 }
 
 function RelationLine({path, improved}) {
   const trimmed = improved && path.spouseD;
   return <g>
     {improved && path.kind==='spouse' && !path.past
-      ? <><path data-edge={path.id} d={path.d} className="ft-connection ft-connection-spouse ft-spouse-double" style={{strokeWidth:TREE_SPOUSE_RAIL_WIDTH}}/>
-        <path d={path.d} className="ft-adoption-inner"/></>
+      ? <g data-edge={path.id}>{[-2,2].map((dy,i)=>
+          <path key={dy} d={path.rails?.[i] ?? path.d} transform={path.rails ? undefined : `translate(0 ${dy})`}
+            className="ft-connection ft-connection-spouse" style={{strokeWidth:1.6,strokeLinecap:'butt'}}/>)}</g>
       : <ParentageStroke data-edge={path.id} className={`ft-connection ft-connection-${path.kind}`}
       kind={path.parentage} strokeDasharray={path.past?'5 5':undefined} d={trimmed || path.d}
       style={trimmed ? { strokeLinecap:'butt' } : undefined}/>}
@@ -63,26 +67,12 @@ function RelationLine({path, improved}) {
 }
 
 function TreeConnections({ plan, improved }) {
-  const adoptionMask = useId();
   const parentPaths = plan.paths.filter(path => path.kind === 'parent_child');
-  const continuous = improved && plan.adoptiveRoutes?.length > 0;
-  const separatePaths = continuous ? parentPaths.filter(path => path.parentage !== 'adoptive') : parentPaths;
-  const adoptionBridges = continuous ? parentPaths.filter(path => path.parentage === 'adoptive') : [];
-  const adoptionD = continuous ? plan.adoptiveRoutes.map(route => route.d).join(' ') : '';
   return <svg className="ft-connections" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
-    {continuous && <defs><mask id={adoptionMask} className="ft-adoption-rail-mask" maskUnits="userSpaceOnUse"
-      x="-10" y="-10" width={plan.width+20} height={plan.height+20}>
-      <path d={adoptionD} className="ft-adoption-rail-mask-outer"/>
-      <path d={adoptionD} className="ft-adoption-rail-mask-gap"/>
-    </mask></defs>}
     {plan.paths.filter(path => path.kind === 'spouse').map(path => <RelationLine key={path.id} path={path} improved={improved}/>)}
-    {separatePaths.map(path => <path key={path.id} d={improved && path.spouseD || path.d} className="ft-crossing-gap"/>)}
-    {separatePaths.map(path => <RelationLine key={path.id} path={path} improved={improved}/>)}
-    {adoptionBridges.flatMap(path => path.bridges?.map(bridge => <path key={`${path.id}:${bridge.d}`}
-      data-bridge-edge={path.id} d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance"/>) || [])}
-    {continuous && <path data-adoptive-rails="" d={adoptionD} mask={`url(#${adoptionMask})`}
-      className="ft-adoption-rail"/>}
-    {separatePaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
+    {parentPaths.map(path => <path key={path.id} d={improved && path.spouseD || path.d} className="ft-crossing-gap"/>)}
+    {parentPaths.map(path => <RelationLine key={path.id} path={path} improved={improved}/>)}
+    {parentPaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
       <path d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance"/>
       <ParentageStroke d={bridge.d} className="ft-connection" kind={path.parentage}/>
     </g>) || [])}
@@ -105,7 +95,14 @@ function TreePortrait({ person, className }) {
   return <span className={className}><FamilyAvatar person={person}/></span>;
 }
 
-function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, center = false, display }) {
+function treeCaption(label,person) {
+  const old = person.maiden_name?.trim();
+  const suffix = old && '（'+old+'）';
+  if (!suffix || !label?.endsWith(suffix)) return label;
+  return <>{label.slice(0,-suffix.length)}<span className="ft-former-name">{suffix}</span></>;
+}
+
+function PersonNode({ treeName, item, label, onPersonMenu, onEditProfile, onOpenPage, center = false, display }) {
   const person = item.person || item;
   const caption = display ? personTreeLifeCaption(person,{ era:display.era }) : personLifeCaption(person);
   const ageOrStatus = caption.age || caption.status;
@@ -117,7 +114,7 @@ function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, cent
       aria-haspopup={onPersonMenu ? 'dialog' : undefined} aria-current={center || undefined}
       aria-label={`${person.display_name}さん${onPersonMenu ? 'の人物メニュー' : ''}`}
       aria-describedby={description.join(' ') || undefined}>
-      <strong className="ft-person-name">{person.display_name}</strong>
+      <strong className="ft-person-name" title={person.display_name}>{treeCaption(treeName,person)}</strong>
       <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
       {(ageOrStatus || label) && <span className="ft-node-meta" id={metaId}>
         {ageOrStatus && <span>{ageOrStatus}</span>}
@@ -229,8 +226,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const { parents, spouses, siblings, children, partnerParents } = treeNeighbors(centerId, people, relations);
   const branchOrder = useMemo(() => improved ? ancestorBranchOrder(people,relations,centerId) : null,
     [people,relations,centerId,improved]);
-  const whole = useMemo(() => layoutWholeFamily(people,relations,{ centerId, branchOrder,
-    layoutMode:improved ? 'whole' : undefined, style, spacing, era:geometryEra }), [people,relations,centerId,branchOrder,improved,style,spacing,geometryEra]);
+  const overview = useMemo(() => improved
+    ? layoutTreeOverview(people,relations,{ selfId,style,spacing,era:geometryEra }) : null,
+    [improved,people,relations,selfId,style,spacing,geometryEra]);
+  const whole = useMemo(() => overview ? centerTreeOverview(overview,centerId)
+    : layoutWholeFamily(people,relations,{ centerId,branchOrder }),
+    [overview,people,relations,centerId,branchOrder]);
   const generations = useMemo(() => new Map(whole.nodes.map(node => [node.person.id,node.generation])),[whole]);
   const branchModel = useMemo(() => createFamilyTreeBranches(people,relations),[people,relations]);
   const base = useMemo(() => familyTreeScope(viewMode,centerId,people,relations),[viewMode,centerId,people,relations]);
@@ -256,6 +257,10 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const boardHeight = branches.reduce((height,branch) => branch.captionClearance === undefined ? height
     : Math.max(height,branch.y+branch.captionClearance/2),plan.height);
   const printPlan = printScope === 'current' ? plan : whole;
+  const nameMode = improved ? comparison.nameMode ?? 'auto' : 'full';
+  const showMaiden = improved && comparison.showMaiden !== false;
+  const names = useMemo(() => treeNameLabels(plan,centerId,nameMode,showMaiden),[plan,centerId,nameMode,showMaiden]);
+  const printNames = printPlan === plan ? names : treeNameLabels(printPlan,centerId,nameMode,showMaiden);
   const printArea = useRef(null);
   useLayoutEffect(() => {
     const area = printArea.current;
@@ -520,7 +525,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         {center && <p className="ft-center-name" aria-live="polite" title={`中心：${center.display_name}さん`}>中心：{center.display_name}さん</p>}
       </div>
       {center && (improved && onDisplaySettingChange
-        ? <FamilyTreeMenu style={style} era={comparison.era} onSettingChange={onDisplaySettingChange}
+        ? <FamilyTreeMenu nameMode={nameMode} showMaiden={showMaiden} style={style} era={comparison.era} onSettingChange={onDisplaySettingChange}
           onShare={() => setPrintMenuOpen(true)}/>
         : <button type="button" className="ft-share" onClick={() => setPrintMenuOpen(true)}
           aria-label={previewTools ? 'PDF・印刷' : '共有・印刷'} aria-haspopup="dialog">
@@ -571,13 +576,9 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               '--ft-branch-ink':Math.min(1,Math.sqrt(zoom)),
               width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
               <TreeConnections plan={plan} improved={improved}/>
-              <svg className="ft-connections ft-branch-guides" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
-                {branches.filter(branch => branch.guide).map(({ group,guide,x,y }) =>
-                  <line key={group.key} x1={guide.x} y1={guide.y} x2={x} y2={y}/>)}
-              </svg>
               {plan.nodes.map(node=><div className="ft-full-node" data-generation={node.generation} data-compact-name={node.compactName || undefined} data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y,'--ft-caption-height':node.captionHeight && node.captionHeight+'px',
                 '--ft-person-stem':node.stem && node.stem+'px'}}>
-                <PersonNode display={display} item={node.person} center={node.person.id===centerId}
+                <PersonNode treeName={names.get(node.person.id)} display={display} item={node.person} center={node.person.id===centerId}
                   label={improved ? undefined : labels.get(node.person.id)}
                   onPersonMenu={improved || node.person.id !== centerId || viewMode === 'whole' ? setPersonMenuId : null}
                   onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={openPersonPage}/>
@@ -620,7 +621,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
             const { birth, death, age, status } = display ? personTreeLifeCaption(node.person,{ era:display.era }) : personLifeCaption(node.person);
             return <div className={`ft-print-person${classic && node.person.id===centerId ? ' is-center' : ''}`} data-person-id={node.person.id} data-generation={node.generation} data-compact-name={node.compactName || undefined} data-direct-parent={node.directParentStem || undefined} key={node.person.id}
               style={{ left:node.x, top:node.y,'--ft-person-stem':node.stem && node.stem+'px' }}>
-              <strong>{node.person.display_name}</strong>
+              <strong>{treeCaption(printNames.get(node.person.id),node.person)}</strong>
               <PersonLifeDates birth={birth} death={death}/>
               {(age || status) && <span className="ft-node-meta">{age || status}</span>}
               {!classic && <TreePortrait person={node.person} className="ft-print-avatar"/>}
@@ -629,22 +630,19 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         </div>
       </div>
       {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
-      <footer>{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>{improved ? '緑灰の二重線は養子縁組' : '二重線は養子縁組'}　</span>}たて糸♾️よこ糸 家族アプリ</footer>
+      <footer>{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>{improved ? '子どもへの縦二重線は養子縁組' : '二重線は養子縁組'}　</span>}たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
-        <h2>家系図を持ち出す</h2>
+        <TreePaper plan={printPlan} centerId={centerId} familyName={familyName} mode={nameMode}
+          era={comparison?.era} classic={classic} onClose={() => setPrintMenuOpen(false)}
+          details={previewTools && <label><input type="checkbox" checked={printDetails} onChange={e => setPrintDetails(e.target.checked)}/> 関係の詳細を印刷する</label>}>
         <fieldset className="ft-print-scope">
           <legend>出力範囲</legend>
           <label><input type="radio" name="tree-print-scope" checked={printScope === 'current'} onChange={() => setPrintScope('current')}/> 現在の表示（{plan.nodes.length}人）</label>
           <label><input type="radio" name="tree-print-scope" checked={printScope === 'whole'} onChange={() => setPrintScope('whole')}/> 家系図全体（{whole.nodes.length}人）</label>
         </fieldset>
-        {previewTools && <label><input type="checkbox" checked={printDetails} onChange={e => setPrintDetails(e.target.checked)}/> 関係の詳細を印刷する</label>}
-        <button type="button" onClick={() => { setPrintMenuOpen(false); window.print(); }}>
-          家系図をPDFで保存・印刷<ChevronRight/>
-        </button>
-        <p>A4横向きです。印刷画面からPDFとして保存できます。</p>
-        <button type="button" className="ft-edit-choice-close" onClick={() => setPrintMenuOpen(false)}>閉じる</button>
+        </TreePaper>
       </div>
     </div>}
     {addOpen && canAddFamily && <div className="ft-suggestion-backdrop" role="presentation"

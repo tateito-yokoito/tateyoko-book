@@ -83,36 +83,44 @@ function spaceMarks(marks,plan,sideMarks) {
   const classic = plan.metrics?.classic;
   const gap = classic ? Math.min(minimumTouchGap/branchReferenceZoom,76/Math.sqrt(branchReferenceZoom))
     : minimumTouchGap/branchReferenceZoom;
-  const step = 12;
-  const inkRadius = 10/Math.sqrt(branchReferenceZoom);
-  const height = plan.metrics?.height ?? TREE_NODE_HEIGHT;
-  const fixedMarks = marks.filter(mark => mark.onJunction || mark.captionClearance !== undefined);
-  const occupied = [...sideMarks,...fixedMarks,...anchorSiblingMarks(marks,plan.nodes,height,classic)];
-  const order = mark => mark.group.direction === 'up' ? 0 : mark.stub ? 2 : 1;
-  const movable = marks.filter(mark => !mark.onJunction && mark.captionClearance === undefined
-    && !mark.siblingStem && mark.group.direction !== 'side').sort((a,b) => order(a)-order(b));
-  for (const mark of movable) {
-    const initial = { x:mark.x,y:mark.y };
-    let clearance = clearanceAt(initial,occupied,gap);
-    if (clearance < gap || (classic && !clearOfPeople(initial,plan.nodes,inkRadius,height))) {
-      let best = initial;
-      let move = Infinity;
-      if (classic && !clearOfPeople(initial,plan.nodes,inkRadius,height)) clearance = -1;
-      const maxMove = mark.nearParent ? classicBranchGap : 36;
-      for (const dy of [0,-1,-2,1,-3,2,-4]) for (const dx of [0,-1,1,-2,2,-3,3,-4,4,-5,5]) {
-        if ((!dx && !dy) || Math.hypot(dx,dy)*step > maxMove) continue;
-        const point = { x:mark.x+dx*step,y:mark.y+dy*step };
-        if (point.x < 10 || point.x > plan.width-10 || point.y < 8 || point.y > plan.height-8) continue;
-        if (!clearOfPeople(point,plan.nodes,inkRadius,height)) continue;
-        const nextClearance = clearanceAt(point,occupied,gap);
-        const nextMove = Math.hypot(dx,dy*1.2);
-        if (nextClearance > clearance || !mark.nearParent && nextClearance === clearance && nextMove < move) {
-          best = point;
-          clearance = nextClearance;
-          move = nextMove;
-        }
+  // Reserve the parent stem before placing upward controls. Moving on
+  // the same axis keeps the target unambiguous even in a dense tree.
+  const rails = plan.paths.filter(path => path.id.startsWith('branch:')).map(path => {
+    const [,x,y,,end] = path.d.split(' ').map(Number);
+    return { x,y,end };
+  });
+  const nearRail = (x,y) => rails.some(line => x >= line.x-14 && x <= line.end+14 && Math.abs(line.y-y)<17);
+  const stems = plan.paths.filter(p => p.id.startsWith('child:') || p.id.startsWith('trunk:'))
+    .map(p => p.d.split(' ')).filter(parts => parts[3]==='V')
+    .map(parts => ({ x:+parts[1], from:+parts[2], to:+parts.at(-1) }));
+  const nearForeignStem = (x,y) => stems.some(s => Math.abs(x-s.x)>1 && Math.abs(x-s.x)<18
+    && y>s.from-15 && y<s.to+15);
+  for (const mark of marks) {
+    if (!mark.onJunction || classic || mark.stemTop == null) continue;
+    for (let y=mark.y-28; y>=mark.stemTop+23; y-=6) {
+      if (!nearRail(mark.x,y) && !nearForeignStem(mark.x,y) && marks.every(other => mark===other || Math.hypot(mark.x-other.x,y-other.y)>40)) {
+        mark.y=y;
+        break;
       }
-      if (best !== initial) Object.assign(mark,best,{ guide:initial,stub:false });
+    }
+  }
+  const occupied = [...sideMarks,...marks.filter(m => m.onJunction || m.captionClearance !== undefined),
+    ...anchorSiblingMarks(marks,plan.nodes,plan.metrics?.height ?? TREE_NODE_HEIGHT,classic)];
+  for (const mark of marks) {
+    if (mark.group.direction !== 'up') continue;
+    const limit = Math.max(12,mark.y-(classic ? 14 : 54));
+    let best = -Infinity;
+    const preferred = mark.y;
+    if (mark.expanded) {
+      const stem = plan.childJunctions.find(j => j.childIds.has(mark.anchor)
+        && j.parentIds.some(id => mark.group.targets.includes(id)) && Math.abs(j.x-mark.x)<=14);
+      if (stem) mark.x=stem.x;
+    }
+    for (let y=preferred;y>=limit;y-=3) {
+      if (!clearOfPeople({ x:mark.x,y },plan.nodes,10,plan.metrics?.height ?? TREE_NODE_HEIGHT)) continue;
+      const score = Math.min(gap,56,clearanceAt({x:mark.x,y},occupied,gap))
+        - (nearRail(mark.x,y) || nearForeignStem(mark.x,y) ? 70 : 0) - (preferred-y)*.3;
+      if (score > best) { best=score; mark.y=y; }
     }
     occupied.push(mark);
   }
@@ -158,7 +166,7 @@ export function familyTreeBranchMarks(plan,controls,centerId) {
       } else if (!expanded && onlyChild) {
         const { x,y,trunkTop } = junction;
         addMark(control,anchor,{ x,y,siblingStem:{ trunkTop } },onlyChild,'きょうだい');
-      } else addMark(control,anchor,{ x:junction.x,y:junction.y,onJunction:true });
+      } else addMark(control,anchor,{ x:junction.x,y:junction.y,onJunction:true,stemTop:junction.trunkTop });
       continue;
     }
     const x = positionX(anchor);

@@ -397,7 +397,9 @@ test('a third adoptive parent keeps the biological couple connected and has a se
   const biological=plan.paths.find(row=>row.id==='trunk:couple:father:mother|0');
   const adoptive=plan.paths.find(row=>row.id==='trunk:parent:adoptive:adoptive|0');
   assert.equal(biological.parentage,'biological');
-  assert.equal(adoptive.parentage,'adoptive');
+  assert.equal(adoptive.parentage,'standard');
+  assert.equal(plan.adoptiveRoutes.length,1);
+  assert.equal(plan.adoptiveRoutes[0].parentage,'adoptive');
   const childPaths=plan.paths.filter(row=>row.id.startsWith('child:'));
   assert.equal(childPaths.length,2);
   assert.notEqual(childPaths[0].d.split(' ')[1],childPaths[1].d.split(' ')[1]);
@@ -462,7 +464,7 @@ test('dense branch controls keep expanded children on their junctions and limit 
   assert.ok(junctionMarks.length > 0);
   for (const mark of junctionMarks) {
     assert.equal(mark.guide,undefined);
-    assert.ok(plan.childJunctions.some(junction => junction.x===mark.x && junction.y===mark.y
+    assert.ok(plan.childJunctions.some(junction => junction.x===mark.x && junction.y>=mark.y && mark.y>=junction.trunkTop
       && junction.parentIds.every(id => mark.group.anchors.includes(id))
       && mark.group.family.children.some(id => junction.childIds.has(id))));
   }
@@ -555,5 +557,40 @@ test('traditional ordering keeps both review families in birth order with at mos
       assert.equal(plan.paths.find(path => path.id===husband+'-'+wife).detour,false);
     }
     assert.ok(plan.paths.reduce((sum,path) => sum+(path.bridges?.length ?? 0),0)<=1,`${layoutMode}/${style}`);
+  }
+});
+
+test('a central couple keeps the siblings on both sides at a single stride', () => {
+  const members = ['a','b','c','d','left','right','s1','s2','s3','s4','child']
+    .map(id=>({ id,gender:['left','a','c'].includes(id)?'female':'male' }));
+  const edges = [['left','right'],['a','b'],['c','d']].map(([a,b])=>link(a+b,'spouse',a,b));
+  for (const [parents,children] of [
+    [['a','b'],['left','s1','s2','s3']], [['c','d'],['right','s4']], [['left','right'],['child']],
+  ]) for (const parent of parents) for (const child of children)
+    edges.push(link(parent+child,'parent_child',parent,child));
+  for (const style of ['photo','classic']) {
+    const plan=layoutWholeFamily(members,edges,{centerId:'child',layoutMode:'whole',style});
+    const xs=plan.nodes.filter(n=>['left','right','s1','s2','s3','s4'].includes(n.person.id))
+      .map(n=>n.x).sort((a,b)=>a-b);
+    for (let i=1;i<xs.length;i++) assert.equal(xs[i]-xs[i-1],TREE_NODE_WIDTH+plan.metrics.personGap);
+  }
+});
+
+test('married children with two sets of parents keep independent branches clear of the adoption line', () => {
+  const pairs=[['wife','husband'],['a','b'],['c','d'],['e','f'],['g','h']];
+  const people=pairs.flatMap(pair=>pair.map((id,i)=>({id,gender:i?'male':'female'})))
+    .concat(['child','sib1','sib2','sib3','sib4','sib5'].map(id=>({id})));
+  const edges=pairs.map(([a,b])=>link(a+b,'spouse',a,b));
+  for (const [index,children] of [['child'],['husband'],['wife'],['husband'],['b','sib1','sib2','sib3','sib4','sib5']].entries())
+    for(const parent of pairs[index]) for(const child of children)
+      edges.push({...link(parent+child,'parent_child',parent,child),parentage_kind:index===1?'adoptive':'standard'});
+  for (const style of ['photo','classic']) {
+    const centerId='child';
+    const plan=layoutWholeFamily(people,edges,{centerId,style,layoutMode:'whole',
+      branchOrder:ancestorBranchOrder(people,edges,centerId)});
+    assert.equal(plan.nodes.length,people.length);
+    assert.equal(plan.adoptiveRoutes.length,1);
+    assert.equal(plan.paths.flatMap(p=>p.bridges||[]).length,0);
+    assert.equal(plan.shortBends,0);
   }
 });
