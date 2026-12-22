@@ -32,3 +32,22 @@
 .story-request-preview-phone .story-request-hint{background:var(--answer-paper);font-size:inherit;margin:0;padding:6px 8px}
 .story-request-preview-phone .answer-body-editor{min-height:95px;font-size:.825rem;padding:8px}
 .story-request-preview-record{display:flex;align-items:center;gap:5px}
+
+.story-request-recipient .recording-question-card {
+  background:var(--answer-surface);
+  border:1px solid var(--answer-line);
+  box-shadow:none;
+}
+.story-request-recipient .recording-question-card h2 {
+  color:var(--answer-ink);
+  font-size:clamp(19px,4.8vw,23px);
+  text-wrap:balance;
+  word-break:auto-phrase;
+}
+.story-request-recipient .recording-question-hint {
+  background:var(--answer-surface);
+  color:var(--answer-muted);
+}
+.story-request-recipient .answer-text-fields__actions button[class*="text-white"] { color:var(--answer-muted); }
+.story-request-recipient .answer-text-fields__actions button[class*="border-white"] { border-color:var(--answer-line); }
+.story-request-recipient .recording-question-card + .recording-question-hint { white-space:pre-wrap; }
