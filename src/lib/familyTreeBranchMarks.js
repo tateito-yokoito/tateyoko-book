@@ -90,10 +90,15 @@ function spaceMarks(marks,plan,sideMarks) {
     return { x,y,end };
   });
   const nearRail = (x,y) => rails.some(line => x >= line.x-14 && x <= line.end+14 && Math.abs(line.y-y)<17);
+  const stems = plan.paths.filter(p => p.id.startsWith('child:') || p.id.startsWith('trunk:'))
+    .map(p => p.d.split(' ')).filter(parts => parts[3]==='V')
+    .map(parts => ({ x:+parts[1], from:+parts[2], to:+parts.at(-1) }));
+  const nearForeignStem = (x,y) => stems.some(s => Math.abs(x-s.x)>1 && Math.abs(x-s.x)<18
+    && y>s.from-15 && y<s.to+15);
   for (const mark of marks) {
     if (!mark.onJunction || classic || mark.stemTop == null) continue;
     for (let y=mark.y-28; y>=mark.stemTop+23; y-=6) {
-      if (!nearRail(mark.x,y) && marks.every(other => mark===other || Math.hypot(mark.x-other.x,y-other.y)>40)) {
+      if (!nearRail(mark.x,y) && !nearForeignStem(mark.x,y) && marks.every(other => mark===other || Math.hypot(mark.x-other.x,y-other.y)>40)) {
         mark.y=y;
         break;
       }
@@ -114,7 +119,7 @@ function spaceMarks(marks,plan,sideMarks) {
     for (let y=preferred;y>=limit;y-=3) {
       if (!clearOfPeople({ x:mark.x,y },plan.nodes,10,plan.metrics?.height ?? TREE_NODE_HEIGHT)) continue;
       const score = Math.min(gap,56,clearanceAt({x:mark.x,y},occupied,gap))
-        - (nearRail(mark.x,y) ? 70 : 0) - (preferred-y)*.3;
+        - (nearRail(mark.x,y) || nearForeignStem(mark.x,y) ? 70 : 0) - (preferred-y)*.3;
       if (score > best) { best=score; mark.y=y; }
     }
     occupied.push(mark);

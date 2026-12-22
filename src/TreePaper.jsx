@@ -1,0 +1,122 @@
+import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { formalTree, paperLayout, sheets } from './lib/treePaper.js';
+import './tree-paper.css';
+
+function Column({text,x,y,size=1}) {
+  let offset=0;
+  return <text x={x} y={y} textAnchor="middle" fontSize={size}>
+    {text.map((ch,i)=>{
+      const top=offset;
+      offset+=ch===' ' ? .38 : 1.06;
+      return ch===' '?null:<tspan key={i} x={x} y={y+size*(top+.89)}>{ch==='（'?'︵':ch==='）'?'︶':ch}</tspan>;
+    })}
+  </text>;
+}
+
+function Stroke({line:l}) {
+  const vertical=l.x!==undefined;
+  const d=vertical?'M '+l.x+' '+l.y1+' V '+l.y2:'M '+l.x1+' '+l.y+' H '+l.x2;
+  const double=l.kind==='adoptive'||l.kind==='spouse';
+  return <g fill="none">
+    {l.cross?.filter(y=>y>l.y1 && y<l.y2).map((y,i)=><path key={i}
+      d={'M '+l.x+' '+(y-.19)+' v .38'} stroke="white" strokeWidth={double ? .42 : .29}/>)}
+    <path d={d} stroke="#282721" strokeLinecap={double?"square":"butt"} strokeWidth={double ? .19 : .057} strokeDasharray={l.kind==='past'?'.26 .16':undefined}/>
+    {double && <path d={d} stroke="white" strokeWidth=".082"/>}
+  </g>;
+}
+
+export function PaperPage({layout,page,index,title,credit,date,brand}) {
+  const {w,h,font,cols,rows}=layout;
+  const {left,top,width,height,nodes,lines,r,c}=page;
+  const total=rows*cols;
+  const points=72/25.4, W=w*points,H=h*points, inset=11*points;
+  const startX=(W-width*font)/2, startY=(H-height*font)/2+6;
+  const hasAdoption=lines.some(l=>l.kind==='adoptive');
+  return <svg className="tp-page" viewBox={'0 0 '+W+' '+H} width={w+'mm'} height={h+'mm'}
+    xmlns="http://www.w3.org/2000/svg" role="img" aria-label={title+' '+(index+1)+'枚目'}
+    fontFamily="'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP',serif" fill="#262620">
+    <rect width={W} height={H} fill="white"/>
+    <rect x={inset-10} y={inset-10} width={W-2*inset+20} height={H-2*inset+20} stroke="#706a59" fill="none" strokeWidth=".75"/>
+    <path d={'M '+inset+' '+(inset+26)+' H '+(W-inset)+' M '+inset+' '+(H-inset-16)+' H '+(W-inset)} stroke="#98927e" strokeWidth=".5"/>
+    <text fontSize="18" letterSpacing="3" x={inset} y={inset+16}>{title}</text>
+    <text fontSize="10" x={W-inset} y={inset+15} textAnchor="end">{credit && '作成　'+credit+'　　 '}{date}</text>
+    <g transform={'translate('+startX+' '+startY+') scale('+font+') translate('+(-left)+' '+(-top)+')'}>
+      {[...lines].sort((a,b)=>Number(a.x!==undefined)-Number(b.x!==undefined)).map((l,i)=><Stroke key={i} line={l}/>)}
+      {nodes.map(n=><g key={n.id} data-paper-person={n.id}>
+        <Column x={n.x} y={n.y-n.h/2} text={n.main}/>
+        {n.old.length>0 && <Column x={n.x-.88} y={n.y-n.h/2} text={n.old} size={.69}/>}
+      </g>)}
+    </g>
+    <g fontSize="9">
+      <text x={inset} y={H-inset}>横二重線　夫婦　　縦一重線　親子{hasAdoption?'　　親子の二重線　養子縁組':''}{lines.some(l=>l.kind==='past')?'　　破線　離婚':''}</text>
+      {total>1 && <text x={W/2} y={H-inset} textAnchor="middle">{r>0?'↑ '+(index+1-cols)+'　':''}{c>0?'← '+index+'　':''}【 {index+1} / {total} 】{c+1<cols?'　'+(index+2)+' →':''}{r+1<rows?'　'+(index+1+cols)+' ↓':''}</text>}
+      {brand && <text x={W-inset} y={H-inset} textAnchor="end">たて糸 ∞ よこ糸</text>}
+    </g>
+  </svg>;
+}
+
+export default function TreePaper({plan,centerId,familyName,mode,era,classic,onClose,children,details}){
+  const [size,setSize]=useState('A3'),[custom,setCustom]=useState([500,350]);
+  const [format,setFormat]=useState('formal'),[split,setSplit]=useState(true);
+  const [title,setTitle]=useState(familyName?familyName+'家　系図':'家　系図'),[credit,setCredit]=useState('');
+  const [brand,setBrand]=useState(false),[japanese,setJapanese]=useState(era==='japanese');
+  const [old,setOld]=useState(false),[name,setName]=useState(mode);
+  const tree=useMemo(()=>formalTree(plan,centerId,name,old),[plan,centerId,name,old]);
+  const formal=format==='formal';
+  const dims=sheets[size] || custom.map(v=>Math.max(148,Math.min(1600,Number(v)||148)));
+  const layout=paperLayout(tree,dims,split);
+  const date=new Intl.DateTimeFormat(japanese?'ja-JP-u-ca-japanese':'ja-JP',{year:'numeric',month:'long',day:'numeric'}).format(new Date());
+  const screenPt=([w,h])=>Math.min((w-16)*96/25.4/plan.width,((h-16)*96/25.4-100)/plan.height)*12;
+  const one=d=>formal?paperLayout(tree,d).single:screenPt(d);
+  const recommended=Object.keys(sheets).find(k=>k!=='BOOK' && one(sheets[k])>=9);
+  const font=formal?layout.font:screenPt(dims);
+  const pages=layout.pages.map((page,index)=><PaperPage key={index} {...{layout,page,index,title,credit,date,brand}}/>);
+  const longHeader=formal && title.length*21+credit.length*10+178 > (w-22)*72/25.4;
+  const invalid=size==='custom' && custom.some((v,i)=>Number(v)!==dims[i]);
+  const issue=formal && layout.issues[0];
+  const [w,h]=dims;
+  return <>
+    <div className="tp-panel">
+      <h2>家系図の印刷</h2>
+      {children}
+      <div className="tp-options">
+        <label>仕上げ<select value={format} onChange={e=>setFormat(e.target.value)}>
+          <option value="formal">正式家系図（縦書き）</option>
+          <option value="screen">画面と同じ（{classic?'クラシック':'写真'}）</option>
+        </select></label>
+        <label>用紙<select value={size} onChange={e=>setSize(e.target.value)}>
+          {Object.keys(sheets).map(s=><option key={s} value={s}>{s==='BOOK'?'A5 見開き':s+' 横'}</option>)}
+          <option value="custom">サイズ指定</option>
+        </select></label>
+        {size==='custom' && custom.map((v,i)=><label key={i}>{i?'高さ':'幅'}（mm）<input type="number" min="148" max="1600" value={v}
+          onChange={e=>setCustom(custom.map((x,j)=>j===i?e.target.value:x))}/></label>)}
+        {formal && <>
+          <label>表題<input maxLength={16} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+          <label>作成者（任意）<input maxLength={18} value={credit} onChange={e=>setCredit(e.target.value)}/></label>
+          <label>名前の表示<select value={name} onChange={e=>setName(e.target.value)}>
+            <option value="auto">名字を自動省略</option><option value="full">姓名</option><option value="given">名前のみ</option>
+          </select></label>
+          <label>印刷方法<select value={split?'auto':'one'} onChange={e=>setSplit(e.target.value==='auto')}>
+            <option value="auto">小さい場合は分割</option><option value="one">一枚に収める</option>
+          </select></label>
+        </>}
+      </div>
+      {formal && <div className="tp-checks">{[[old,setOld,'旧姓'],[japanese,setJapanese,'作成日を和暦に'],[brand,setBrand,'サービス名']].map(([v,set,t])=>
+        <label key={t}><input type="checkbox" checked={v} onChange={()=>set(!v)}/>{t}</label>)}</div>}
+      {!formal && details}
+      <p className="tp-result">{plan.nodes.length}人　{formal?pages.length:1}枚　氏名 約{font.toFixed(1)}pt　{recommended?'一枚なら '+recommended+' 推奨':'大判または分割を推奨'}</p>
+      {font<8 && <p role="alert">名前が8pt未満です。用紙を大きくするか、正式家系図で分割してください。</p>}
+      {longHeader && <p role="alert">表題または作成者を短くしてください。</p>}
+      {invalid && <p role="alert">148〜1600mmで指定してください。</p>}
+      {issue && <p role="alert">{issue}</p>}
+      {formal && !issue && <div className="tp-preview" aria-label="印刷プレビュー">{pages}</div>}
+    </div>
+    <button className="tp-submit" disabled={!!issue||invalid||longHeader} type="button" onClick={()=>window.print()}>PDFで保存・印刷</button>
+    <button type="button" className="ft-edit-choice-close" onClick={onClose}>閉じる</button>
+    {createPortal(<div className="tp-print" data-formal={formal && !issue && !invalid && !longHeader}>
+      <style>{'@page{size:'+w+'mm '+h+'mm;margin:0}@media print{.ft-print-sheet{width:'+w+'mm!important;height:'+h+'mm!important}}'}</style>
+      {formal && !issue && pages}
+    </div>,document.body)}
+  </>;
+}

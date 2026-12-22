@@ -1,3 +1,4 @@
+import TreePaper from './TreePaper.jsx';
 import { treeNameLabels } from './lib/treeNameLabels.js';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
@@ -645,18 +646,15 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
-        <h2>家系図を持ち出す</h2>
+        <TreePaper plan={printPlan} centerId={centerId} familyName={familyName} mode={nameMode}
+          era={comparison?.era} classic={classic} onClose={() => setPrintMenuOpen(false)}
+          details={previewTools && <label><input type="checkbox" checked={printDetails} onChange={e => setPrintDetails(e.target.checked)}/> 関係の詳細を印刷する</label>}>
         <fieldset className="ft-print-scope">
           <legend>出力範囲</legend>
           <label><input type="radio" name="tree-print-scope" checked={printScope === 'current'} onChange={() => setPrintScope('current')}/> 現在の表示（{plan.nodes.length}人）</label>
           <label><input type="radio" name="tree-print-scope" checked={printScope === 'whole'} onChange={() => setPrintScope('whole')}/> 家系図全体（{whole.nodes.length}人）</label>
         </fieldset>
-        {previewTools && <label><input type="checkbox" checked={printDetails} onChange={e => setPrintDetails(e.target.checked)}/> 関係の詳細を印刷する</label>}
-        <button type="button" onClick={() => { setPrintMenuOpen(false); window.print(); }}>
-          家系図をPDFで保存・印刷<ChevronRight/>
-        </button>
-        <p>A4横向きです。印刷画面からPDFとして保存できます。</p>
-        <button type="button" className="ft-edit-choice-close" onClick={() => setPrintMenuOpen(false)}>閉じる</button>
+        </TreePaper>
       </div>
     </div>}
     {addOpen && canAddFamily && <div className="ft-suggestion-backdrop" role="presentation"

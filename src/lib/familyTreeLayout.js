@@ -730,6 +730,10 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
   const { centerId, generations, layoutMode, style, spacing, era, allRelations } = options;
   let { branchOrder } = options;
   const metrics = familyTreeMetrics(style,spacing);
+  if (layoutMode === 'whole' && people.length > 24) {
+    metrics.columnGap = metrics.classic ? 48 : 56;
+    metrics.personGap = metrics.classic ? 16 : 22;
+  }
   const { classic, rowHeight, height:nodeHeight, middle, radius, stem, personGap, familyGap, columnGap } = metrics;
   if (!people.length) return { width:0, height:0, nodes:[], paths:[], childJunctions:[], adoptiveRoutes:[], metrics };
   const known = new Set(people.map(person => person.id));
@@ -1010,7 +1014,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
         if (sources.some(n => !n || n.generation!==node.generation-1
           || offspring.get(n.person.id)?.size!==1)) continue;
         const target = (sources[0].x+sources.at(-1).x)/2;
-        if (Math.abs(node.x-target)>64 || node.x===target) continue;
+        if (Math.abs(node.x-target)>108 || node.x===target) continue;
         const gap = TREE_NODE_WIDTH+personGap;
         if ((i && row[i-1].x+gap>target) || (row[i+1] && row[i+1].x-gap<target)) continue;
         node.x=target;
@@ -1246,6 +1250,23 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
         const before = total();
         [a.y,b.y]=[b.y,a.y];
         if (total()>=before) [a.y,b.y]=[b.y,a.y];
+      }
+    }
+  }
+  // A lane can move into free space even when no two branches can swap.
+  if (layoutMode === 'whole' && forks.some(f => f.kind === 'adoptive')) {
+    for (const a of forks) {
+      if (a.left === a.right) continue;
+      const peers = forks.filter(b => b !== a && b.generation === a.generation
+        && b.left < a.right+4 && a.left < b.right+4 && b.left !== b.right);
+      const cost = y => peers.reduce((sum,b) => sum+(y<b.y ? aboveCost(a,b) : aboveCost(b,a)),0);
+      let best = cost(a.y);
+      if (!best) continue;
+      const choices = peers.flatMap(b => [b.y-parentLaneGap(a,b),b.y+parentLaneGap(a,b)]);
+      for (const y of choices.sort((u,v) => Math.abs(u-a.preferredY)-Math.abs(v-a.preferredY))) {
+        if (y<a.minY || y>a.maxY || peers.some(b=>Math.abs(y-b.y)<parentLaneGap(a,b)-.001)) continue;
+        const score = cost(y);
+        if (score<best) { best=score; a.y=y; }
       }
     }
   }

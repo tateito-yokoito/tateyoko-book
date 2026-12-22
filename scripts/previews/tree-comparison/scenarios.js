@@ -68,7 +68,7 @@ function largeTree() {
         person(tree,pair[0],family,given[(index+3*step+line)%given.length],'female',child.birth_year-24);
         person(tree,pair[1],family,given[(2*index+step+line+2)%given.length],'male',child.birth_year-29);
         edge(tree,'spouse',...pair);
-        parents(tree,child,pair);
+        parents(tree,child.id,pair);
         const others = tree.people.slice(-2);
         next.push(...((step === 0 || (index+line)%4 === 0) ? others : others.slice(0,1)));
       }
