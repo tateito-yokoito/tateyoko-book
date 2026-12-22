@@ -714,8 +714,12 @@ export function layoutWholeFamily(people, relations, options = {}) {
         // couple. Try flipping the two independent parent branches above
         // that row while keeping the couple and sibling order below.
         const next = buildTree(people,relations,options,preferCurrent,new Map(),{...placement,reverseRows:rows});
-        if (bridgeCount(next) < crossings) best = next;
+        if (bridgeCount(next) < crossings) { best = next; placement={...placement,reverseRows:rows}; }
       }
+    }
+    if (options.layoutMode==='whole') {
+      const compact=buildTree(people,relations,options,preferCurrent,new Map(),{...placement,compact:true});
+      if (bridgeCount(compact)<=bridgeCount(best) && compact.shortBends<=best.shortBends) best=compact;
     }
     return best;
   };
@@ -914,6 +918,19 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
       groupInterleavedSiblings(blocks);
       if (placement?.side && separateCouplesSiblings(blocks,currentCouples,placement.side)) reorderedFamilies = true;
       orderKnownSiblings(blocks);
+      // A married sibling can enclose another whole family between
+      // themselves and their siblings. Bring the pair to the near edge.
+      if (placement?.compact) {
+        for (const [i,b] of blocks.entries()) {
+          if (b.members.length!==2) continue;
+          const family=b.siblingFamilies.get(b.members[1]);
+          if (!family) continue;
+          const j=blocks.findIndex((v,k)=>k>i && v.families.has(family));
+          if (j<=i+1 || blocks.slice(i+1,j).some(v=>[...v.families].some(f=>b.families.has(f)))) continue;
+          blocks.splice(i,1);
+          blocks.splice(j-1,0,b);
+        }
+      }
     }
     // Pool overlapping blocks and distribute the displacement on both sides
     // of their parents. Siblings with the same anchor stay together.
@@ -1028,6 +1045,23 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     // sibling order and the couple's internal spacing intact. Release
     // the column constraint once the child rows have been placed.
     if (layoutMode==='whole') for (const row of [...rows.values()].reverse()) {
+      const stride=TREE_NODE_WIDTH+personGap;
+      if (placement?.compact) {
+        // Keep connected sibling runs close to the marriage that has
+        // descendants. Never drag another couple through a generation.
+        const adjacent=(a,b)=> {
+          const family=familyBlocks.get(root(a.person.id)).siblingFamilies.get(a.person);
+          return family && family===familyBlocks.get(root(b.person.id)).siblingFamilies.get(b.person);
+        };
+        for (const dir of [-1,1]) {
+          for (let i=dir<0?row.length-2:1;row[i];i+=dir) {
+            const n=row[i], neighbor=row[i-dir];
+            if (groups.get(root(n.person.id)).length!==1 || offspring.has(n.person.id)
+              || !adjacent(n,neighbor)) continue;
+            if (dir*(n.x-neighbor.x)>stride) n.x=neighbor.x+dir*stride;
+          }
+        }
+      }
       const blocks=[];
       for (const [index,node] of row.entries()) {
         const id=node.person.id;
@@ -1045,7 +1079,36 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
         if (targets.length===1 && linksByChild.get(targets[0].person.id).length>members.length) continue;
         blocks.push({index,end,target});
       }
-      const stride=TREE_NODE_WIDTH+personGap;
+      // Independent ancestors follow their children. Repack each
+      // contiguous run within its original footprint, keeping couples intact.
+      if (placement?.compact) {
+        let run=[];
+        const flush=()=>{
+          if (run.length<2) return;
+          let index=run[0].index,x=row[index].x;
+          const gaps=run.map((b,i)=>i ? row[b.index].x-row[run[i-1].end].x : 0);
+          const sorted=run.map(b=>({target:b.target,nodes:row.slice(b.index,b.end+1)}))
+            .sort((a,b)=>a.target-b.target);
+          for (const [i,group] of sorted.entries()) {
+            x+=gaps[i];
+            const shift=x-group.nodes[0].x;
+            run[i].index=index;
+            run[i].target=group.target;
+            for (const n of group.nodes) {
+              n.x+=shift;
+              row[index++]=n;
+              x=n.x;
+            }
+            run[i].end=index-1;
+          }
+        };
+        for (const b of blocks) {
+          if (row.slice(b.index,b.end+1).some(n=>linksByChild.get(n.person.id).length)) continue;
+          if (run.length && run.at(-1).end+1!==b.index) {flush();run=[];}
+          run.push(b);
+        }
+        flush();
+      }
       for (const direction of [-1,1]) for (const {index,end,target} of direction<0?blocks:blocks.slice().reverse()) {
         const delta=target-(row[index].x+row[end].x)/2;
         if (delta*direction<=.001) continue;

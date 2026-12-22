@@ -559,3 +559,19 @@ test('traditional ordering keeps both review families in birth order with at mos
     assert.ok(plan.paths.reduce((sum,path) => sum+(path.bridges?.length ?? 0),0)<=1,`${layoutMode}/${style}`);
   }
 });
+
+test('a central couple keeps the siblings on both sides at a single stride', () => {
+  const members = ['a','b','c','d','left','right','s1','s2','s3','s4','child']
+    .map(id=>({ id,gender:['left','a','c'].includes(id)?'female':'male' }));
+  const edges = [['left','right'],['a','b'],['c','d']].map(([a,b])=>link(a+b,'spouse',a,b));
+  for (const [parents,children] of [
+    [['a','b'],['left','s1','s2','s3']], [['c','d'],['right','s4']], [['left','right'],['child']],
+  ]) for (const parent of parents) for (const child of children)
+    edges.push(link(parent+child,'parent_child',parent,child));
+  for (const style of ['photo','classic']) {
+    const plan=layoutWholeFamily(members,edges,{centerId:'child',layoutMode:'whole',style});
+    const xs=plan.nodes.filter(n=>['left','right','s1','s2','s3','s4'].includes(n.person.id))
+      .map(n=>n.x).sort((a,b)=>a-b);
+    for (let i=1;i<xs.length;i++) assert.equal(xs[i]-xs[i-1],TREE_NODE_WIDTH+plan.metrics.personGap);
+  }
+});
