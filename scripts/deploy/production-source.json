@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-22",
-  "vercelDeploymentId": "dpl_HBWnYcTogd96YXfHQA2ULbjwmjmd",
-  "previousVercelDeploymentId": "dpl_BwV4e8eVaBfVJiJn9E6FH2zG54ok",
-  "sourceBranch": "codex/shared-story-request-production",
-  "sourceCommit": "a1ed4f5ddc1cdfb1ac8d51cffb618cf9dda5456c",
-  "mainJsAsset": "assets/app-BrIDiJTx.js",
-  "mainJsSha256": "08bee330313bb515accf8e5a283e87a5d6d3d0e7afb9b735c2bbf2bf1d6918cc",
-  "entryJsAsset": "assets/app-BrIDiJTx.js",
-  "entryJsSha256": "08bee330313bb515accf8e5a283e87a5d6d3d0e7afb9b735c2bbf2bf1d6918cc",
-  "familyJsAsset": "assets/FamilyPlaceApp-BGHJkyMY.js",
-  "familyJsSha256": "3c0c154bd2ac42f90c21998c0087d6e76af5037fb16cc98ec3e6afd9f417ea35",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-Bxw4riHP.js",
-  "bookProductionJsSha256": "2d2c82cd79d043faee62d45bae2707762b1157fd024043cb78197a56ac11ca29",
+  "vercelDeploymentId": "dpl_HA7gmyxNDMHe4y9QLW1EbQX1sR58",
+  "previousVercelDeploymentId": "dpl_HBWnYcTogd96YXfHQA2ULbjwmjmd",
+  "sourceBranch": "codex/tree-print-release",
+  "sourceCommit": "642dd0000893540fcd0c4b321604a586b26a2370",
+  "mainJsAsset": "assets/app-B7iLF1RS.js",
+  "mainJsSha256": "51114be6681fea3725a9015c91920be0fc2a9fb833ffc7b6b26e6da3758e4c71",
+  "entryJsAsset": "assets/app-B7iLF1RS.js",
+  "entryJsSha256": "51114be6681fea3725a9015c91920be0fc2a9fb833ffc7b6b26e6da3758e4c71",
+  "familyJsAsset": "assets/FamilyPlaceApp-DxoqSD7o.js",
+  "familyJsSha256": "ec38744f63dc2963ece60e21586e046e222693fd8125994bb8007f556887f6ed",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-Dy_6NoVZ.js",
+  "bookProductionJsSha256": "a465f43bb026e5b61607cfb93e1a1489258e2b5909adfcfb1436b95d517230ca",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "index.html",
-  "htmlSha256": "88cb77d1ec239b795b8bad10b0eac846cb0c31619eb8bdf95df0ee63fc59ef80",
+  "htmlSha256": "bae0a2bf34953f1019c696423484f89d7700829b874d9e3b539ad5db4dd2ff18",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-QgvBkCzk.js",
-  "adminJsSha256": "1d35172f1812f19bb689a46d67ed9a13c2e81233576af0a84a23556a2cd310e2",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CKzRsvHU.js",
-  "guestCheckoutJsSha256": "b6cb2f831268d7e23c21b95901289064778974551225db6cdfb6f6a102271df7",
+  "adminJsAsset": "assets/AdminReview-Bv4u5HfP.js",
+  "adminJsSha256": "bd86caa8f30c5d570e6f2d8c651b4c537e95d11ef98d7c981a10e22725bdbff2",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CPD9u37j.js",
+  "guestCheckoutJsSha256": "4212202837acf420108b122dbd6f495bf494b4096be5e01e22292cb42f1c5298",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,10 +426,10 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-BAfwRiJX.js",
-  "familyTreeJsSha256": "cc982ae5aa5747cc9c6df1a565be750dcaa0a3f10178fa3a62076f538131ff0a",
-  "familyTreeCssAsset": "assets/FamilyTree-DlWgRWBL.css",
-  "familyTreeCssSha256": "3879398917a617199ceab52c21707c0816fb1c7670eaa0590f819e1eae29cf17",
+  "familyTreeJsAsset": "assets/FamilyTree-m1IOfbC4.js",
+  "familyTreeJsSha256": "148bac6f9c34cee0aeec67b034c69be509fc15d4270f4f885d7a06d4c82b420f",
+  "familyTreeCssAsset": "assets/FamilyTree-DWq8vorI.css",
+  "familyTreeCssSha256": "d98e3308b7aebd890ba46f02eed16bc200f66b02c88fdda80f6b307d0a99788f",
   "familyHouseholdInvitedParticipantCounts": {
     "testDeploymentId": "dpl_4teNSDcyojS5LQzhLQCAnLncjaZU",
     "candidate": "https://tateyoko-book-p3cxzs0b1-tateito-yokoito.vercel.app",
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-CS-K_Fxp.js",
-  "householdPickerJsSha256": "f516111e14e5b921f6dd622325ece0bc868f15f71ff60fb944aa7809ea9ce9f7",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-DJ_S8R2b.js",
+  "householdPickerJsSha256": "5178f0d1f76c5c67334e3f6d7504af6adde6c95ec33f8bde70e9ef7235cf20cd",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
   "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
   "familyHouseholdParticipationLabel": {
@@ -610,8 +610,8 @@
     ],
     "databaseEdgeOrStripeChanges": false
   },
-  "bookPreferencesSpacingCssAsset": "assets/index-CdvZdcgJ.css",
-  "bookPreferencesSpacingCssSha256": "891cd61e65b4ccdcd43cd917eed16239daa87843d7084bcf308128d2985cedc1",
+  "bookPreferencesSpacingCssAsset": "assets/index-aG27qoLw.css",
+  "bookPreferencesSpacingCssSha256": "9ad4ff3b95a3dc3b9c32e24b51c46cce3dc98903447bb4d8e663f8e73e408eb4",
   "bookPreferencesThemeStepRelease": {
     "testDeploymentId": "dpl_72fweo1deEFn66sNnEiWAifXVmcj",
     "candidate": "https://tateyoko-book-9y2maxcaq-tateito-yokoito.vercel.app",
@@ -1295,8 +1295,8 @@
     "edgeOrStripeChanges": false,
     "verification": "TEST single date and legacy date retention, default timeline selection, mixed direct/request outcomes, and separate deletion. Production responsive demo editor and rollback-only SQL verified on synthetic fixtures."
   },
-  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-CwIXi8Yb.js",
-  "familyRecordShelfJsSha256": "334e1d755fdbfe1b4c8dcf3afb8461ae68327c8cce3be7e99fc1cdbb667bbd7b",
+  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-B6CM45OM.js",
+  "familyRecordShelfJsSha256": "fd37924666774126cb19986e7556a1e839d37d6c051ff3049bea9dc965c41ef2",
   "familyTreeFocusSiblingCrossingsRelease": {
     "testDeploymentId": "dpl_7vk8f5pGEU98yoVxajx1vJdipB56",
     "candidate": "https://tateyoko-book-4qegbpw88-tateito-yokoito.vercel.app",
@@ -1345,8 +1345,8 @@
       ]
     }
   },
-  "studioJsAsset": "assets/InterviewDesk-aFlZvXgO.js",
-  "studioJsSha256": "fafaa1571febfe899aa3ce586e7710ca3a5ba0c2c17e80532248a5add3b7455f",
+  "studioJsAsset": "assets/InterviewDesk-57JADX6i.js",
+  "studioJsSha256": "fa7b204a2507e74fbaafbdc802b881a7bb9bf05067899956c66d4a810335bbe5",
   "privateInterviewStudioRelease": {
     "testDeploymentId": "dpl_An9kZizbeFaQwmg162XMD62wqGVk",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/172",
@@ -1401,8 +1401,8 @@
     "edgePreviousVersion": 24,
     "edgeVersion": 25
   },
-  "guestTrialJsAsset": "assets/GuestTrialFlow-DptEF0lS.js",
-  "guestTrialJsSha256": "4405f2b3477a86bcf9197955d4144c700a069535349a8fa6da78df0e470059cd",
+  "guestTrialJsAsset": "assets/GuestTrialFlow-CmdW1ps7.js",
+  "guestTrialJsSha256": "c9f43941d9506cff3f39979be74dada16357d75c9217b485cd87a0cc772f6078",
   "familyRecordEventGalleryRelease": {
     "testDeploymentId": "dpl_9qeFjPJt9LJ33X9vNKYCxaBECRFk",
     "candidate": "https://tateyoko-book-2bs71adv4-tateito-yokoito.vercel.app",
@@ -1555,5 +1555,13 @@
     ],
     "dbMigrations": [],
     "stripeChanges": false
+  },
+  "familyTreePrintRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/194",
+    "testDeploymentId": "dpl_H6nbEYpH7iNdKWMxH9UzjSezXdHE",
+    "rollbackDeploymentId": "dpl_HBWnYcTogd96YXfHQA2ULbjwmjmd",
+    "rollbackSourceCommit": "a1ed4f5ddc1cdfb1ac8d51cffb618cf9dda5456c",
+    "changes": "Shared family tree layout, adoption and partner lines, automatic surname labels, vertical print preview and pagination. Frontend only. No DB, Edge, Stripe, settings, BOOK renderer or handover changes.",
+    "verification": "76 tests. 107 centers, 180 relations, no crossings in two interactive styles or vertical print on private fixture. TEST app/demo at 390 and 1440 and A3/A4 print checks. 433 files and public assets verified. Live admin production delegation verified 107 people in photo and classic with automatic surname omission, vertical A3 landscape preview 107 people on one sheet at 11.8pt. Unreleased."
   }
 }
