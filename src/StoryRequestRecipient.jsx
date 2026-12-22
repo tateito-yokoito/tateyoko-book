@@ -16,6 +16,9 @@ const secondary = 'story-request-button';
 const localKey = id => `tateyoko:story-request:${id}:v1`;
 const niceName = value => { const text = String(value || '').trim(); return text.endsWith('さん') ? text : `${text}さん`; };
 const requestBody = (requestId, requestToken, extra) => ({ requestId, requestToken, ...extra });
+const sameRecordings = (first = [], second = []) => first.length === second.length
+  && first.every((item, index) => item.path === second[index]?.path && item.transcript === second[index]?.transcript);
+
 
 export default function StoryRequestRecipient({ client, requestId, requestToken }) {
   const [loading, setLoading] = useState(true), [error, setError] = useState('');
@@ -65,7 +68,7 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
           if (local.current.pendingDiscards[key]) continue;
           if (own?.dirty && knownRevision !== remote.revision) {
             const sameDraft = !remote.discarded_at && own.text === remote.draft_text
-              && JSON.stringify(own.audioRecords || []) === JSON.stringify(remote.audio_records || [])
+              && sameRecordings(own.audioRecords, remote.audio_records)
               && JSON.stringify(own.photoPaths || []) === JSON.stringify(remote.photo_paths || []);
             if (sameDraft) own.dirty = false;
             else nextConflicts[key] = remote;
@@ -154,7 +157,7 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
         expectedRevision: local.current.revisions[key] || 0 });
       local.current.revisions[key] = data.revision;
       if (local.current.answers[key]?.text === snapshot
-        && JSON.stringify(local.current.answers[key]?.audioRecords || []) === JSON.stringify(audioSnapshot)
+        && sameRecordings(local.current.answers[key]?.audioRecords, audioSnapshot)
         && JSON.stringify(local.current.answers[key]?.photoPaths || []) === JSON.stringify(photoSnapshot)) local.current.answers[key].dirty = false;
       persist();
       if (local.current.answers[key]?.dirty) await syncCurrent(key);
@@ -201,7 +204,9 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
     local.current.pendingDiscards[question.id] = true;
     delete local.current.answers[question.id];
     if (!persist()) return;
-    void removeAudioDraft(audioDraftKey(requestId, question.id));
+    if (retainedRecording.current?.key === question.id) retainedRecording.current = null;
+    setPendingAudio(false);
+    void removeAudioDraft(audioDraftKey(requestId, question.id)).catch(() => {});
     void discardServer(question.id);
     setMode('choose');
   };
@@ -241,6 +246,7 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
           throw new Error('録音を端末に記録できませんでした。');
       }
       await syncText(key);
+      if (local.current.answers[key]?.dirty) throw new Error('先に下書きの競合を解消してください。');
       await removeAudioDraft(draftKey);
       retainedRecording.current = null;
       setPendingAudio(false);
@@ -285,6 +291,7 @@ export default function StoryRequestRecipient({ client, requestId, requestToken 
       if (!paths.includes(transfer.path) && !setAnswer(key, { photoPaths:[...paths,transfer.path], dirty:true }))
         throw new Error('端末に写真を記録できませんでした。');
       await syncText(key);
+      if (local.current.answers[key]?.dirty) throw new Error('先に下書きの競合を解消してください。');
       photoTransfer.current = null;
     } finally { setBusy(false); }
   };
