@@ -1,3 +1,4 @@
+import {attachPersonalAudio} from './lib/familyPlaceData.js'
 import {TimelinePublicationInbox,useFamilyTimelinePublication} from './FamilyTimelinePublication.jsx';
 import { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
 import RelatedPeoplePicker from './RelatedPeoplePicker.jsx';
@@ -431,7 +432,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     // initialization here without creating a legacy BOOK project.
     const params = new URLSearchParams(window.location.search);
     if (!publicDemo) {
-      const profile = await ensureProfileExists(currentUser);
+      const profile = dataClient.operator ? {} : await ensureProfileExists(currentUser);
       const metadata = currentUser.user_metadata;
       const accountName = [profile.display_name, profile.name, metadata?.display_name, metadata?.full_name]
         .map(name => typeof name === 'string' ? name.trim() : '')
@@ -463,7 +464,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const id = selected?.id || await ensureFamilyPlace(dataClient, currentUser,
       currentUser.user_metadata?.display_name
         ? `${currentUser.user_metadata.display_name}さんの家族` : null);
-    if (selected?.can_manage && !publicDemo) {
+    if (selected?.can_manage && !publicDemo && !dataClient.operator) {
       const {error} = await dataClient.rpc('ensure_initial_family_group',{input_family:id});
       if (error) throw error;
     }
@@ -893,7 +894,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   };
   const openFreeTrial = publicDemo ? null : id => window.location.assign(trialPersonUrl(id));
   const measureUsage = (kind, source, resource) => {
-    if (user && !publicDemo && !renderRecords) measureFamilyUsage(dataClient, familyId, kind, source, resource);
+    if (user && !dataClient.operator && !publicDemo && !renderRecords) measureFamilyUsage(dataClient, familyId, kind, source, resource);
   };
   const openBookIntroduction = (entry = 'home') => {
     measureUsage('book_entry');
@@ -915,6 +916,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setProductionProjectId(id); setScreen('book-production');
   };
   const resumeBook = async (id, subjectId = selectedId) => {
+    if(dataClient.operator||import.meta.env.VITE_PUBLIC_TEST_MODE==='true')return openProduction(id);
     // Open within the confirmed click, before the async access check, so
     // mobile browsers do not block the new tab after the request completes.
     const opened = window.open('', '_blank');
@@ -1515,12 +1517,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     try {
       // Only new stories use this default; opening an existing story keeps
       // its stored visibility, including a previously set private key.
-      const visibility = contextualRecords ? 'private' : 'family';
+      const visibility = contextualRecords || dataClient.operator ? 'private' : 'family';
       const existing = stories.some(story=>story.question_slot===question.slot);
       const row = await getOrCreateFamilyPlaceStory(dataClient, user.id, person, question, visibility);
       const items = await familyPlaceMedia(dataClient, row.id);
       setFirstStoryScopeOpen(false);
-      setFirstStoryScopePending(contextualRecords && !existing);
+      setFirstStoryScopePending(contextualRecords && !existing && !dataClient.operator);
       storyRef.current = row; setActiveStory(row); setStoryQuestion(question);
       savedStoryChanges.current = false;
       textRef.current = row.body || ''; savedTextRef.current = row.body || '';
@@ -1643,7 +1645,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         return primaryPhotos + (data || []).filter(item => !/\.(?:m4a|webm|aac|mp3|wav|ogg)$/i.test(item.storage_path || '')).length;
       })();
     if (photoCount >= STORY_PHOTO_LIMIT) throw new Error(storyPhotoLimitMessage);
-    if (story.source === 'free') await addFamilyPlaceMedia(dataClient,user.id,story.id,file,'photo');
+    if(dataClient.attachMedia&&!story.completed) await dataClient.attachMedia(story.id,file,story.source);
+    else if (story.source === 'free') await addFamilyPlaceMedia(dataClient,user.id,story.id,file,'photo');
     else if (story.completed) await addFamilyRingPhoto(dataClient,user.id,story,person.id,file);
     else if (person.id !== selfId) {
       const draft = new BookAnswerPhotoDraft({client:dataClient,userId:user.id,projectId:story.projectId,
@@ -1670,6 +1673,26 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const addRingVoice = async (story, blob, seconds, options = {}) => {
     if (!user || !person || (person.id !== selfId && !story.canEdit)) throw new Error('この語りを編集できません。');
     if (!blob?.size) throw new Error('録音を確認してください。');
+    if(options.fileOnly){
+      if(story.completed)throw Error('この語りは確定済みです。');
+      if(dataClient.attachMedia)await dataClient.attachMedia(story.id,blob,story.source,{seconds});
+      else if(story.source==='free')await addFamilyPlaceMedia(dataClient,user.id,story.id,blob,'audio',seconds);
+      else await attachPersonalAudio(dataClient,user.id,story.id,blob,seconds);
+      await loadPerson(person.id);
+      return;
+    }
+    if(dataClient.operator){
+      if(!dataClient.assisted)throw Error('対面収録を開始してください。');
+      if(options.analyzeOnly){
+        const raw=await dataClient.transcribe(blob,seconds);
+        return {raw,readable:raw,essay:''};
+      }
+      const saved=await dataClient.attachMedia(story.id,blob,story.source,{seconds,voice:{
+        body:options.body,revision:story.source==='free'?story.revision:story.text_revision,locked:Boolean(options.locked),
+      }});
+      await loadPerson(person.id);
+      return {...story,...saved.story};
+    }
     const form = new FormData();
     form.append('mode',options.analyzeOnly ? 'analyze' : 'commit');
     form.append('source',story.source === 'free' ? 'free' : 'book');
@@ -1750,7 +1773,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     clearTimeout(saveTimer.current);
     if (textRef.current !== savedTextRef.current || savePromiseRef.current) await flushText();
     setSaveState('saving');
-    const item = await addFamilyPlaceMedia(dataClient, user.id, storyRef.current.id, file, kind, seconds);
+    const item = dataClient.attachMedia
+      ? await dataClient.attachMedia(storyRef.current.id,file,'free',{seconds})
+      : await addFamilyPlaceMedia(dataClient, user.id, storyRef.current.id, file, kind, seconds);
     savedStoryChanges.current = true;
     const refreshed = await familyPlaceMedia(dataClient, storyRef.current.id);
     replaceMedia(refreshed); setSaveState('saved');
@@ -1765,7 +1790,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     const story = storyRef.current;
     let raw = '';
     let polished;
-    if (publicDemo) {
+    if(dataClient.operator){
+      const downloaded=await dataClient.storage.from('audio').download(path);
+      if(!downloaded.data)throw Error('音声を開けませんでした。');
+      raw=await dataClient.transcribe(downloaded.data,durationSeconds);
+      polished={transcript_readable:raw};
+    } else if (publicDemo) {
       const downloaded = await dataClient.storage.from('audio').download(path);
       if (downloaded.error || !downloaded.data) throw downloaded.error || new Error('音声を開けませんでした');
       const form = new FormData();

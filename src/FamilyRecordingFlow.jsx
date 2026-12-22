@@ -1,3 +1,5 @@
+import StoryAudioFile from './StoryAudioFile.jsx'
+import {attachPersonalAudio} from './lib/familyPlaceData.js'
 import {polishBookText} from './lib/polishBookText.js';
 import {chapterQuestions} from './lib/bookChapter.js';
 import React, {useEffect,useMemo,useRef,useState} from 'react';
@@ -41,7 +43,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   const parts=useRef([]),lock=useRef(false),live=useRef(true),generation=useRef(0);
   const savedAnswer=useRef(null);
   const inlineBackRef=useRef(null), recordingBackRef=useRef(null);
-  const canWrite = userId && (canWriteText ?? (canProduce(workspace)))
+  const canWrite = userId && (!client.operator || client.assisted || question.answered) && (canWriteText ?? (canProduce(workspace)))
     && (!question.answered || ((canEditSavedText || (api && canProduce(workspace))) && workspace.answers?.some(a=>a.question_id===question.id))) && !continuation && canWriteStoryQuestion(current);
   const photoEnabled=Boolean(userId && !continuation && !edit && !photo &&
     (canAttachPhoto ?? (workspace.access?.paid && canProduce(workspace))) && canWriteStoryQuestion(current));
@@ -78,7 +80,8 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     return client.rpc('finish_shared_question_photos',{p:workspace.project_id,q:question.id,
       photos:photos.map(row=>row.id),operation,payload:args});
   };
-  const service=createFamilyVoiceService(client,api,workspace.project_id,answerRpc);
+  const service=createFamilyVoiceService(client,api,workspace.project_id,answerRpc,
+    workspace.legacyOwner && client.assisted ? {locked:initialLock,pending:isNewAnswer && (privacy.error || privacy.value===null),photos:photos.length} : null);
   const choosePhoto=adapter && (!question.answered || workspace.answers?.some(a=>a.question_id===question.id && a.id)) ? ()=>setPicker(true) : undefined;
   const complete = async (answerId, {advance=false,written=false} = {}) => {
     savedAnswer.current = answerId;
@@ -201,8 +204,13 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     setPhase('writing');
   };
   const startAppend=async()=>{
+    if(client.operator&&!client.assisted)return;
     if(confirmVoiceStart && !confirmVoiceStart())return;
-    if(api){
+    if(workspace.legacyOwner&&client.assisted){
+      const answer=existing[0];
+      setEdit({mode:'append',answerId:answer.id,questionId:question.id,baseText:answer.text||'',
+        revision:answer.text_revision,audioPaths:(answer.media||[]).filter(item=>item.kind==='audio').map(item=>item.path)});
+    }else if(api){
       const {data,error}=await client.rpc('family_voice_edit_context',{p:workspace.project_id,target:existing[0].id});
       if(error || data?.questionId!==question.id || data.audioPaths.length>=5){setError('録音を追加できませんでした。');return;}
       setEdit({...data,mode:'append'});
@@ -250,6 +258,10 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
         onPhotoRemove={row=>changePhoto(()=>adapter.remove(row.id)).catch(()=>{})}
         beforePhotoFinish={draftPrivacyControl}
         writtenReview={writtenReview}
+        savedExtraActions={savedAnswerId&&photoEnabled&&workspace.role==='subject'&&<StoryAudioFile disabled={client.operator==='view'||photoState==='saving'} onSave={async(file,seconds)=>{
+          await attachPersonalAudio(client,userId,savedAnswerId,file,seconds);
+          await onRefresh?.();
+        }}/>}
         savedPrivacyControl={savedAnswerId ? onSavingChange => <SavedAnswerPrivacyControl key={savedAnswerId}
           client={client} projectId={workspace.project_id} answerId={savedAnswerId} onChanged={onRefresh}
           onSavingChange={onSavingChange}/> : undefined}
@@ -263,7 +275,7 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
           catch{setError('写真の回答を確定できませんでした。');}finally{lock.current=false;}
         }}
         onSavedMediaRetry={()=>retryMedia(attempt=>attempt+1)} editingSaved={phase==="writing"} savedAnswer={savedReview || (phase==="writing" ? {audio:[],photos} : null)} savedFinishLabel={savedFinishLabel} onSavedAnswerNext={next} recordingControls={recorder} onAppendVoice={existing?.length && (renderVoice || canProduce(workspace)) ? startAppend : undefined}
-        onNext={()=>{if (!confirmVoiceStart || confirmVoiceStart()) setPhase('recording');}} onWrite={canWrite ? startWriting : undefined} onEndToday={()=>setPhase('end')}/>}
+        onNext={client.operator&&!client.assisted?undefined:()=>{if (!confirmVoiceStart || confirmVoiceStart()) setPhase('recording');}} onWrite={canWrite ? startWriting : undefined} onEndToday={()=>setPhase('end')}/>}
       {phase==='writing' && canWrite && <WrittenAnswerEditor inline inlineBackRef={inlineBackRef} lightMode client={client} userId={userId}
         projectId={workspace.project_id} question={current} answer={writingBase} progressLabel={`${progress.currentIndex+1} / ${progress.total}`}
         photos={photos} photoSaveState={photoState} onPhoto={choosePhoto} onPhotoRetry={retryPhoto}

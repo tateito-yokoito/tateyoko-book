@@ -13,7 +13,7 @@ function read(client, body, token) {
 
 export async function readFamilyAttachment(client, kind, id, personId) {
   const body = { kind, id, ...(personId ? { personId } : {}) };
-  if (!client.auth?.getSession) return read(client, body);
+  if (client.operator || !client.auth?.getSession) return read(client, body);
   const { data:sessionData, error:sessionError } = await client.auth.getSession();
   const session = sessionData?.session;
   if (sessionError || !session?.access_token) throw sessionError || new Error('ログインを確認してください');

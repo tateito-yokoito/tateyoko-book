@@ -1,3 +1,4 @@
+import {ownerWorkspace} from './lib/ownerWorkspace.js';
 import BookLoading from './BookLoading.jsx';
 import React, { useEffect, useState } from 'react';
 import FamilyConnectionTest from './FamilyConnectionTest.jsx';
@@ -16,7 +17,8 @@ import { familyBookShelfHref, getBookProductionPhase, isActivePurchasedBook, loa
 
 // Mounted only after the family app allowlist gate. Every workspace operation
 // still uses the existing BOOK RPC and RLS checks for its selected project.
-export default function FamilyProductionEntry({ client, projectId, returnHref }) {
+export default function FamilyProductionEntry({ client:source, projectId, returnHref }) {
+  const client=React.useMemo(()=>ownerWorkspace(source,projectId),[source,projectId]);
   const [readyProject, setReadyProject] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {

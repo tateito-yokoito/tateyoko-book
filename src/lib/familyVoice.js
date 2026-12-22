@@ -10,7 +10,7 @@ export function familyQuestion(question) {
   };
 }
 
-export function createFamilyVoiceService(client, api, projectId, answerRpc = (...args) => client.rpc(...args)) {
+export function createFamilyVoiceService(client, api, projectId, answerRpc = (...args) => client.rpc(...args), legacy = null) {
   const invoke = async (name, body) => {
     const {data,error} = await client.functions.invoke(name,{body});
     if (error || data?.success !== true) throw Error('音声の処理を完了できませんでした。');
@@ -18,6 +18,12 @@ export function createFamilyVoiceService(client, api, projectId, answerRpc = (..
   };
   return {
     async process(parts, questionText, edit=null) {
+      if(client.operator){
+        if(!client.assisted)throw Error('対面収録を開始してください。');
+        for(const part of parts)part.raw ||= await client.transcribe(part.audioBlob,part.duration);
+        const transcript=[edit?.mode==='append'?edit.baseText:null,...parts.map(p=>p.raw)].filter(Boolean).join('\n\n');
+        return {transcript,transcriptClean:transcript,transcriptReadable:transcript,transcriptEssay:'',polishStatus:'error'};
+      }
       // Retain each reservation on retry, including when transcription fails.
       for (const part of parts) part.upload ||= await api.reserve(projectId,part.audioBlob,'audio');
       const familyUploadIds=parts.map(part=>part.upload.id);
@@ -40,6 +46,15 @@ export function createFamilyVoiceService(client, api, projectId, answerRpc = (..
       }
     },
     async save(parts, questionId, data, continuation=null, photo=null, edit=null) {
+      if(client.operator){
+        if(!client.assisted||!parts.every(p=>p.raw))throw Error('対面収録の内容を確認してください。');
+        if(legacy){
+          if(photo||legacy.photos||continuation||legacy.pending||edit&&(edit.mode!=='append'||edit.questionId!==questionId))
+            throw Error('質問と公開範囲を確認し、写真は音声の保存後に追加してください。');
+          return client.saveLegacyVoice(projectId,questionId,parts,data,edit,legacy.locked);
+        }
+        for(const part of parts)part.upload ||= await client.reserveVoice(projectId,part.audioBlob,part.duration);
+      }
       if (!parts.length || parts.some(part=>!part.upload?.id)) throw Error('音声を保存できませんでした。');
       if (photo && continuation) throw Error('写真の語りの保存先を確認してください。');
       if (edit && (photo || continuation || edit.questionId!==questionId)) throw Error('語りの保存先を確認してください。');

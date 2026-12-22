@@ -1,3 +1,4 @@
+import OperatorEntry,{sharedOperator} from './OperatorEntry.jsx';
 import {lazy, Suspense} from 'react';
 const InterviewDesk=lazy(()=>import('./InterviewDesk.jsx'));
 import AdminSignIn from "./AdminSignIn.jsx";
@@ -1253,7 +1254,8 @@ function AccountDetailPanel({
         ) : (
           <div className="space-y-6 p-6">
             <AccountOverview client={supabaseClient} detail={detail} lineStatus={lineStatus} onOpenProject={onOpenProject} />
-            {!hiddenEntry && <button type="button"
+            {!hiddenEntry && sharedOperator && <OperatorEntry key={account.id} client={supabaseClient} account={account.id} name={account.display_name||account.name||'対象アカウント'}/>}
+            {!hiddenEntry && !sharedOperator && <button type="button"
               className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left text-sm font-medium text-slate-700"
               onClick={() => setFamilyPreviewAccount(account.id)}>
               家族アプリを閲覧<ChevronRight size={16} aria-hidden="true" />
@@ -1469,7 +1471,7 @@ function DetailPanel({
             <ProjectOverview client={supabaseClient} detail={detail} lineStatus={lineStatus} onOpenPurchaser={onOpenPurchaser} />
             <section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="text-sm font-medium">物語の操作・履歴</h3>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <button
+                {sharedOperator ? <OperatorEntry key={detail.project.owner_user_id} account={detail.project.owner_user_id} name={projectDisplayName(detail.project)} client={supabaseClient}/> : <button
                   type="button"
                   onClick={onOpenStoryPreview}
                   disabled={previewLoading}
@@ -1477,7 +1479,7 @@ function DetailPanel({
                 >
                   <span className="flex items-center gap-2"><Files size={16} />本人画面を開く</span>
                   <ChevronRight size={16} className="text-slate-300" />
-                </button>
+                </button>}
                 
               </div>
             </section>
@@ -1757,7 +1759,8 @@ export default function AdminReview({ supabaseClient }) {
     supabaseClient.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
     const { data: listener } = supabaseClient.auth.onAuthStateChange((event, nextSession) => {
       if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
-      setSession(nextSession);
+      // Avoid unmounting the open operator session on duplicate sign-in broadcasts.
+      setSession(prev => sharedOperator && event === "SIGNED_IN" && prev?.access_token && prev.access_token === nextSession?.access_token ? prev : nextSession);
       setAuthReady(true);
     });
     return () => listener.subscription.unsubscribe();

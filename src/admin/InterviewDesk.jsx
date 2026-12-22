@@ -1,3 +1,4 @@
+import OperatorEntry,{sharedOperator} from './OperatorEntry.jsx';
 import StudioStoryReview from './StudioStoryReview.jsx';
 import './interview-actions.css';
 import InterviewFamily from './InterviewFamily.jsx';
@@ -61,7 +62,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
  const change=data=>patch({stories:stories.map((s,i)=>i===selected?{...s,...data}:s)});
  const open=async row=>{
    if(row.stage==='new'&&!confirm(row.name+' のBOOKを非公開で制作します。本人側の編集を停止しますか？'))return;
-   setPage(row.stage==='new'?'desk':'home');
+   setPage(sharedOperator||row.stage==='new'?'desk':'home');
    setWork(await call(row.stage==='new'?'start':'open',{},row));setSelected(0);setUrls({});setDirty(false);
  };
  const importBook=async file=>{
@@ -110,8 +111,8 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
  return <section className="rounded-2xl bg-white border p-4 text-sm">
  <b>おまかせプラン　運営専用</b>
  {list.filter(row=>!projectId||row.id===projectId).map(row=><div key={row.id} className="mt-3">{row.name}　{row.title}　{labels[row.stage]}
- <button className={btn} disabled={!!busy||row.stage==='released'} onClick={()=>run(()=>open(row))}>制作を代行する</button>
- <button className={btn} disabled={!!busy||row.stage==='new'||row.stage==='released'} onClick={()=>setFamily(row)}>家族アプリを代行する</button>
+ <button className={btn} disabled={!!busy||row.stage==='released'} onClick={()=>run(()=>open(row))}>{sharedOperator?'原稿の取込・引き渡し':'制作を代行する'}</button>
+ {sharedOperator ? ['editing','ready'].includes(row.stage)&&<OperatorEntry client={client} account={accountId} name={row.name} project={row.id} editing={row.stage==='editing'} onClose={refresh}/> : <button className={btn} disabled={!!busy||row.stage==='new'||row.stage==='released'} onClick={()=>setFamily(row)}>家族アプリを代行する</button>}
  {row.stage==='released'&&<StudioStoryReview client={client} pid={row.id} recipient={accountId}/>}</div>)}
  {family&&createPortal(<InterviewFamily client={client} pid={family.id} recipient={accountId}
  onOpenBook={()=>{setFamily(null);run(()=>open(family))}} onClose={()=>{setFamily(null);run(refresh)}}/>,document.body)}
@@ -164,12 +165,12 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
    <span role="status">{dirty?'未保存の変更あり':'✓ 保存済み'}</span>
  </div>
  <div className="studio-actions">
-   <button className={btn} disabled={!!busy||dirty} onClick={()=>setPage('home')}>BOOKホームへ</button>
+   {!sharedOperator&&<button className={btn} disabled={!!busy||dirty} onClick={()=>setPage('home')}>BOOKホームへ</button>}
    {dirty && <button className="studio-action" disabled={!!busy||!editing} onClick={()=>run(()=>save(doc))}>変更を保存</button>}
    <button className="studio-action" disabled={!!busy||dirty} onClick={showBuilder}>BOOKを仕上げる</button>
    <button className="studio-action studio-action--outline" disabled={!!busy||dirty} onClick={()=>run(async()=>{if(confirm(editing?'準備完了にしますか？ 本人にはまだ公開されません。':'編集に戻しますか？'))setWork(await call(editing?'ready':'edit'))})}>{editing?'引き渡し準備を完了する':'編集に戻す'}</button>
  </div>
- <div className="grid md:grid-cols-[minmax(240px,1fr)_2fr] gap-4">
+ {!sharedOperator&&<><div className="grid md:grid-cols-[minmax(240px,1fr)_2fr] gap-4">
  <aside className="rounded-xl bg-white p-4">
  <label>家族アプリの表示名案<input className={field} disabled={!editing||!!busy} value={doc.displayName} onChange={e=>patch({displayName:e.target.value})}/></label>
  {stories.map((s,i)=><button key={s.id} disabled={!!busy} onClick={()=>setSelected(i)} className={'text-left w-full p-2 border-b '+(i===selected?'bg-green-100':'')}>{i+1}. {s.question} {doc.ids&&!doc.ids.includes(s.id)?'（収録外）':''}</button>)}</aside>
@@ -183,6 +184,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
  </section></div>
  <Placement open={placing} photos={story.photos} initialPhoto={null} busy={!!busy} onClose={()=>setPlacing(false)}
  onSave={({file,layout})=>run(async()=>{const {blob,width,height}=await jpeg(file);const path=await upload('photo',blob);change({photos:[...story.photos,{path,width,height,layout}]});setPlacing(false);await loadUrls([path])})}/>
+ </>}
  </>}
  {work.stage==='ready'&& work.canRelease &&<button className={btn} disabled={!!busy} onClick={()=>run(async()=>{
     if(!confirm(work.name+' の本人アカウントにBOOK・顔写真・年輪・家族グループを一緒に反映しますか？ 引き渡し後は代行を終了します。'))return;

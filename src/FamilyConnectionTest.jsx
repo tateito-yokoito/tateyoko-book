@@ -112,7 +112,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   },[scene]);
   useEffect(()=>{configureSkyClient(client);return subscribeDailySky(setSky,'home');},[client]);
   useEffect(()=>{
-    if(workspace?.role==='subject' && session?.user && !installWasShown(session.user.id))setInstall(true);
+    if(!client.operator && workspace?.role==='subject' && session?.user && !installWasShown(session.user.id))setInstall(true);
   },[workspace?.role,session?.user?.id]);
   useEffect(()=>{setGuideActive(false);},[workspace?.person_id,session?.user?.id]);
   useEffect(()=>{

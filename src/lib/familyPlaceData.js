@@ -748,3 +748,20 @@ export async function addFamilyPlaceMedia(client, userId, storyId, file, kind, d
   }
   return { id: data.id, path };
 }
+
+// Existing personal answers only. Use the same owner restrictions as BOOK photos.
+export async function attachPersonalAudio(client,userId,answerId,file,seconds){
+  if(client.attachMedia)return client.attachMedia(answerId,file,'book',{seconds})
+  const {data:a,error}=await client.from('answers').select('user_id,subject_person_id,book_project_id').eq('id',answerId).single()
+  if(error||!a||a.user_id!==userId)throw Error('この語りには追加できません。')
+  const p=a.book_project_id
+  const {data:book}=await client.from('book_projects').select('family_id').eq('id',p).eq('owner_user_id',userId).eq('status','active').single()
+  const {data:work}=await client.rpc('get_book_work',{input_project_id:p})
+  const {data:existing}=await client.from('media_assets').select('id').eq('answer_id',answerId).eq('asset_type','audio')
+  if(!book||!work||work.confirmed_at||!existing||existing.length>=5)throw Error('制作中の語りに音声を5本まで追加できます。')
+  const path=userId+'/'+p+'/'+answerId+'/audio-'+crypto.randomUUID()+'.mp4'
+  await uploadFamilyMedia(client,'audio',path,file.slice(0,file.size,'audio/mp4'))
+  const res=await client.from('media_assets').insert({answer_id:answerId,user_id:userId,book_project_id:p,
+    family_id:book.family_id,person_id:a.subject_person_id,asset_type:'audio',storage_path:path,meta_json:{seconds,content_type:'audio/mp4'}})
+  if(res.error){await client.storage.from('audio').remove([path]);throw Error('音声を登録できませんでした。')}
+}
