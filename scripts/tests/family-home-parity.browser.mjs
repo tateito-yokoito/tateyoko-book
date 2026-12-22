@@ -129,6 +129,22 @@ try {
         const peopleColumns = await people.locator('.fp-home-group').first().locator('.fp-home-people-list').evaluate(list =>
           getComputedStyle(list).gridTemplateColumns.split(' ').length);
         assert.equal(peopleColumns, viewport.width >= 1440 ? 3 : wide ? 2 : 1, `${size} ${mode}: open group columns`);
+        if (size === 'mobile' || size === 'desktop') {
+          const personErrors = [];
+          const capturePersonError = error => personErrors.push(error.message);
+          page.on('pageerror', capturePersonError);
+          await people.locator('.fp-home-group').first().locator('.fp-home-person').first().click();
+          const personPage = page.locator('.fp-person-page');
+          await personPage.getByText('人物ページ', { exact:true }).waitFor();
+          for (const tab of ['記録', '年表', '年輪', '本棚']) {
+            await personPage.getByRole('tab', { name:tab, exact:true }).click();
+            await personPage.getByRole('tab', { name:tab, exact:true, selected:true }).waitFor();
+          }
+          assert.deepEqual(personErrors, [], `${size} ${mode}: person page runtime errors`);
+          page.off('pageerror', capturePersonError);
+          await personPage.getByRole('button', { name:'ホームへ戻る', exact:true }).click();
+          if (await group.getAttribute('aria-expanded') === 'false') await group.click();
+        }
         await group.click();
         await group.locator('xpath=self::*[@aria-expanded="false"]').waitFor();
 
