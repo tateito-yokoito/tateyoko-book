@@ -5,7 +5,8 @@ import React,{useState,useEffect,useMemo} from 'react';
 import {createPortal} from 'react-dom';
 import ApprovedHome from '../home/ApprovedHome.jsx';
 import BookContents from '../home/BookContents.jsx';
-import {Scene_BookBuilder} from '../App.jsx';
+import WrittenAnswerEditor from '../WrittenAnswerEditor.jsx';
+import {Scene1_MyPage,Scene_BookBuilder} from '../App.jsx';
 import {readInterviewBundle} from './interviewBundle.js';
 import Placement from '../BookPhotoPlacementFlow.jsx';
 
@@ -23,6 +24,7 @@ async function jpeg(file){
  return {blob,width:c.width,height:c.height};
 }
 export default function InterviewDesk({client,accountId,projectId,onRelease}){
+ const [returnTab,setReturnTab]=useState('stories');
  const [page,setPage]=useState('desk');
  const [family,setFamily]=useState(null);
  const [list,setList]=useState([]),[work,setWork]=useState(),[busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[urls,setUrls]=useState({});
@@ -86,6 +88,14 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
    await loadUrls([doc.coverPath,...stories.flatMap(s=>s.photos.map(f=>f.path))]);
    setPreview(true);
  });
+ const review=id=>run(async()=>{
+   const i=stories.findIndex(s=>s.id===id);
+   if(i<0)throw Error('語りを読み込めませんでした');
+   const s=stories[i];
+   await loadUrls([...s.audio,...s.photos].map(f=>f.path));
+   setSelected(i);setReturnTab(page);setPage('review');
+ });
+ const assets=files=>files.map(f=>({id:f.path,url:urls[f.path]}));
  const close=()=>{if(dirty&&!confirm('未保存の修正を破棄しますか？'))return;setWork(null);setError('');setUrls({});run(refresh)};
  const finish=async v=>{
    let coverPath=v.cover?.path||null;
@@ -118,8 +128,29 @@ export default function InterviewDesk({client,accountId,projectId,onRelease}){
  {page==='home'?<ApprovedHome questionSet={builder.qs} productionConfirmation
    onReviewContents={()=>setPage('stories')} onAddFromQuestions={()=>setPage('questions')}
    onOpenBookBuilder={showBuilder} supportedActions={{book:true,stories:true}}/>:
+ page==='review'?<Scene1_MyPage key={story.id} lightMode question={{...builder.qs[selected],text:story.question}}
+   userName={doc.displayName} sectionLabel={story.themeLabel} progress={{currentIndex:selected,total:stories.length}}
+   savedAnswer={{answer:builder.rows[selected],photos:assets(story.photos),audio:assets(story.audio)}}
+   onWrite={editing?()=>setPage('write'):undefined}
+   onPhoto={editing?()=>setPlacing(true):undefined}
+   onBack={()=>setPage(returnTab)} savedFinishLabel="収録内容に戻る" onSavedAnswerNext={()=>setPage(returnTab)}/>:
+ page==='write'?<WrittenAnswerEditor userId={'studio-'+accountId} projectId={work.id} lightMode
+   question={{...builder.qs[selected],text:story.question}} answer={{...builder.rows[selected],text_revision:work.revision}}
+   photos={assets(story.photos)} client={client} onClose={()=>setPage('review')} onSaved={()=>setPage('review')}
+   sharedPersistence={{save:async body=>{
+     await save({...doc,stories:stories.map((s,i)=>i===selected?{...s,body}:s)});
+     return {data:story.id};
+   },polish:async()=>{throw Error('制作代行中は自動編集を利用できません。')}}}/>:
  <BookContents studioRows={studioRows} initialTab={page} questions={builder.qs} client={client}
-   onBack={()=>setPage('home')} onStory={a=>{setSelected(stories.findIndex(s=>s.id===a.id));setPage('desk')}}/>}
+   onBack={()=>setPage('home')} onStory={a=>review(a.id)} onAnswer={q=>review(q.user_question_id)}/>}
+ {page==='review'&&<Placement open={placing} photos={story.photos} initialPhoto={null} busy={!!busy} onClose={()=>setPlacing(false)}
+   onSave={({file,layout})=>run(async()=>{
+     const {blob,width,height}=await jpeg(file);
+     const path=await upload('photo',blob);
+     await loadUrls([path]);
+     await save({...doc,stories:stories.map((s,i)=>i===selected?{...s,photos:[...s.photos,{path,width,height,layout}]}:s)});
+     setPlacing(false);
+   })}/>}
  </>:!preview?<main style={{maxWidth:1120,margin:'auto',padding:20,lineHeight:1.8}}>
  <button disabled={!!busy} onClick={close}>‹ 戻る</button>
  <h1 className="text-xl font-bold my-4">{work.name}　{labels[work.stage]}　<span className="text-sm">本人・家族には非公開</span></h1>

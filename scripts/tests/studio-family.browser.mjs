@@ -16,21 +16,24 @@ const result = await build({
     const client={functions:{invoke:async()=>({data:new Blob([
         Uint8Array.from(atob('UklGRqQ4AQBXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YYA4AQA='),ch=>ch.charCodeAt(0)),
         new Uint8Array(80000).fill(128)])})},
-      rpc:async cmd=>({data:cmd==='studio_story_review'
+      rpc:async cmd=>({data:cmd==='family_usage_report'
+      ?{rows:[{id:'family',account_id:'test',participants:1,photos:2,videos:1}],through:'2026-12-20',history:[{kind:'photo',day:'2026-12-19',count:2}]}
+      :cmd==='studio_story_review'
       ?[{source:'年輪',title:'確認用',body:'非公開原稿',id:'test',media:[{type:'audio',path:'test.wav'}]}]
       :cmd==='studio_family'
       ?{stage:'editing',people,relations,self:'p4',setup:{}}
-      :{doc:{stories:Array(25).fill({})}}})};
+      :{doc:{stories:Array.from({length:25},(_,i)=>({id:i,question:'質問'+i,body:'本文',audio:[],photos:[]}))}}})};
     createRoot(document.body.appendChild(document.createElement('div'))).render(
       <Family pid="test" recipient="test" client={client} onOpenBook={()=>{}}/>);
   `},
   bundle:true,write:false,outfile:'test.js',external:['/assets/*','/previews/*','/fonts/*'],
-  define:{'process.env.NODE_ENV':'"production"','import.meta.env':'{}'}
+  define:{'process.env.NODE_ENV':'"production"','import.meta.env':JSON.stringify({VITE_SUPABASE_URL:'https://test.invalid',VITE_SUPABASE_ANON_KEY:'offline'})}
 });
 const browser=await chromium.launch({headless:true,executablePath:process.env.QA_CHROME_PATH});
 try {
   for(const width of [1305,390]){
     const page=await browser.newPage({viewport:{width,height:width===390?790:635}});
+    page.on('pageerror',err=>console.error(err.stack?.slice(0,450)));
     page.setDefaultTimeout(5000);
     await page.route('**/*',route=>route.abort());
     await page.setContent('<style>body{margin:0}*{box-sizing:border-box}</style><div id="root"></div>');
@@ -49,6 +52,16 @@ try {
     await page.waitForSelector('dialog',{state:'detached'});
     assert.ok(await clip.evaluate(el=>el.paused));
     assert.equal(await page.locator('.fp-home-nav button').count(),4);
+    assert.match(await page.locator('.fhg-growth-summary').first().textContent(),/参加1人記録3件語り25件/);
+    await page.locator('.fhg-news-summary').click();
+    await page.getByText('写真 2件').waitFor();
+    await page.getByText('すべての人物を検索').click();
+    await page.locator('.fp-home-search input').fill('人物4');
+    await page.locator('.fp-home-person').first().click();
+    await page.getByText('人物ページ',{exact:true}).waitFor();
+    await page.getByLabel('基本情報を見る・編集する').click();
+    await page.locator('.fp-editor-bar button').first().click();
+    await page.getByLabel('ホームへ戻る',{exact:true}).click();
     await page.getByRole('button',{name:'家系図を開く'}).click();
     await page.waitForSelector('.ft-node.is-center');
     await page.waitForFunction(()=>{
