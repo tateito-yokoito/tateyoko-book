@@ -1,3 +1,4 @@
+import { treeNameLabels } from './lib/treeNameLabels.js';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
 import FamilyAvatar from './FamilyAvatar.jsx';
@@ -105,7 +106,7 @@ function TreePortrait({ person, className }) {
   return <span className={className}><FamilyAvatar person={person}/></span>;
 }
 
-function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, center = false, display }) {
+function PersonNode({ treeName, item, label, onPersonMenu, onEditProfile, onOpenPage, center = false, display }) {
   const person = item.person || item;
   const caption = display ? personTreeLifeCaption(person,{ era:display.era }) : personLifeCaption(person);
   const ageOrStatus = caption.age || caption.status;
@@ -117,7 +118,7 @@ function PersonNode({ item, label, onPersonMenu, onEditProfile, onOpenPage, cent
       aria-haspopup={onPersonMenu ? 'dialog' : undefined} aria-current={center || undefined}
       aria-label={`${person.display_name}さん${onPersonMenu ? 'の人物メニュー' : ''}`}
       aria-describedby={description.join(' ') || undefined}>
-      <strong className="ft-person-name">{person.display_name}</strong>
+      <strong className="ft-person-name" title={person.display_name}>{treeName}</strong>
       <PersonLifeDates birth={caption.birth} death={caption.death} id={dateId}/>
       {(ageOrStatus || label) && <span className="ft-node-meta" id={metaId}>
         {ageOrStatus && <span>{ageOrStatus}</span>}
@@ -256,6 +257,10 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const boardHeight = branches.reduce((height,branch) => branch.captionClearance === undefined ? height
     : Math.max(height,branch.y+branch.captionClearance/2),plan.height);
   const printPlan = printScope === 'current' ? plan : whole;
+  const nameMode = improved ? comparison.nameMode ?? 'auto' : 'full';
+  const showMaiden = improved && comparison.showMaiden !== false;
+  const names = useMemo(() => treeNameLabels(plan,centerId,nameMode,showMaiden),[plan,centerId,nameMode,showMaiden]);
+  const printNames = printPlan === plan ? names : treeNameLabels(printPlan,centerId,nameMode,showMaiden);
   const printArea = useRef(null);
   useLayoutEffect(() => {
     const area = printArea.current;
@@ -520,7 +525,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         {center && <p className="ft-center-name" aria-live="polite" title={`中心：${center.display_name}さん`}>中心：{center.display_name}さん</p>}
       </div>
       {center && (improved && onDisplaySettingChange
-        ? <FamilyTreeMenu style={style} era={comparison.era} onSettingChange={onDisplaySettingChange}
+        ? <FamilyTreeMenu nameMode={nameMode} showMaiden={showMaiden} style={style} era={comparison.era} onSettingChange={onDisplaySettingChange}
           onShare={() => setPrintMenuOpen(true)}/>
         : <button type="button" className="ft-share" onClick={() => setPrintMenuOpen(true)}
           aria-label={previewTools ? 'PDF・印刷' : '共有・印刷'} aria-haspopup="dialog">
@@ -571,13 +576,9 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
               '--ft-branch-ink':Math.min(1,Math.sqrt(zoom)),
               width:plan.width,height:plan.height,transform:`scale(${zoom})`}}>
               <TreeConnections plan={plan} improved={improved}/>
-              <svg className="ft-connections ft-branch-guides" viewBox={`0 0 ${plan.width} ${plan.height}`} aria-hidden="true">
-                {branches.filter(branch => branch.guide).map(({ group,guide,x,y }) =>
-                  <line key={group.key} x1={guide.x} y1={guide.y} x2={x} y2={y}/>)}
-              </svg>
               {plan.nodes.map(node=><div className="ft-full-node" data-generation={node.generation} data-compact-name={node.compactName || undefined} data-direct-parent={node.directParentStem || undefined} key={node.person.id} style={{left:node.x,top:node.y,'--ft-caption-height':node.captionHeight && node.captionHeight+'px',
                 '--ft-person-stem':node.stem && node.stem+'px'}}>
-                <PersonNode display={display} item={node.person} center={node.person.id===centerId}
+                <PersonNode treeName={names.get(node.person.id)} display={display} item={node.person} center={node.person.id===centerId}
                   label={improved ? undefined : labels.get(node.person.id)}
                   onPersonMenu={improved || node.person.id !== centerId || viewMode === 'whole' ? setPersonMenuId : null}
                   onEditProfile={onEditProfile ? setEditTargetId : null} onOpenPage={openPersonPage}/>
@@ -620,7 +621,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
             const { birth, death, age, status } = display ? personTreeLifeCaption(node.person,{ era:display.era }) : personLifeCaption(node.person);
             return <div className={`ft-print-person${classic && node.person.id===centerId ? ' is-center' : ''}`} data-person-id={node.person.id} data-generation={node.generation} data-compact-name={node.compactName || undefined} data-direct-parent={node.directParentStem || undefined} key={node.person.id}
               style={{ left:node.x, top:node.y,'--ft-person-stem':node.stem && node.stem+'px' }}>
-              <strong>{node.person.display_name}</strong>
+              <strong>{printNames.get(node.person.id)}</strong>
               <PersonLifeDates birth={birth} death={death}/>
               {(age || status) && <span className="ft-node-meta">{age || status}</span>}
               {!classic && <TreePortrait person={node.person} className="ft-print-avatar"/>}

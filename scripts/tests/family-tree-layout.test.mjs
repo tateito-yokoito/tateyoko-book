@@ -462,7 +462,7 @@ test('dense branch controls keep expanded children on their junctions and limit 
   assert.ok(junctionMarks.length > 0);
   for (const mark of junctionMarks) {
     assert.equal(mark.guide,undefined);
-    assert.ok(plan.childJunctions.some(junction => junction.x===mark.x && junction.y===mark.y
+    assert.ok(plan.childJunctions.some(junction => junction.x===mark.x && junction.y>=mark.y && mark.y>=junction.trunkTop
       && junction.parentIds.every(id => mark.group.anchors.includes(id))
       && mark.group.family.children.some(id => junction.childIds.has(id))));
   }

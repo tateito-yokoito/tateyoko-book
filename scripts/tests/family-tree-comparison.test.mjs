@@ -181,8 +181,12 @@ test('biological and adoptive trunks both start at the bottom rail of the same s
     const biological = plan.paths.find(path=>path.id.startsWith('trunk:') && path.parentage==='biological');
     const adoptive = plan.adoptiveRoutes[0];
     const start = path => path.split(' ').slice(0,3).join(' ');
-    assert.equal(start(biological.spouseD),`M ${spouse.x} ${spouse.y+2.5}`);
-    assert.equal(start(adoptive.d),start(biological.spouseD));
+    const [a,b] = [biological.spouseD,adoptive.d].map(d => start(d).split(' ').slice(1).map(Number));
+    for (const [x,y] of [a,b]) {
+      assert.equal(y,spouse.y+2.5);
+      assert.ok(x > spouse.rail.left && x < spouse.rail.right);
+    }
+    assert.ok(Math.abs(a[0]-b[0]) >= 10);
   }
 });
 
