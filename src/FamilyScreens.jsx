@@ -14,7 +14,8 @@ export function useTreeDisplay(treeDisplayKey) {
       saved = JSON.parse(localStorage.getItem(key));
       legacy = JSON.parse(localStorage.getItem(key.split(':')[0]));
     } catch { /* Browser storage may be unavailable. */ }
-    return { style:(saved ?? legacy)?.style === 'classic' ? 'classic' : 'photo',
+    const style = (saved ?? legacy)?.style;
+    return { style:['classic','formal'].includes(style) ? style : 'photo',
       nameMode:['full','given'].includes(saved?.nameMode) ? saved.nameMode : 'auto',
       showMaiden:saved?.showMaiden !== false,
       era:(saved ?? legacy)?.era === 'japanese' ? 'japanese' : 'gregorian' };

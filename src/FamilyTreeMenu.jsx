@@ -43,6 +43,7 @@ export default function FamilyTreeMenu({ style, era, nameMode, showMaiden, onSet
             <select value={style || 'photo'} onChange={event => onSettingChange('style',event.target.value)}>
               <option value="photo">写真家系図</option>
               <option value="classic">クラシック家系図</option>
+              <option value="formal">正式家系図（縦書き）</option>
             </select>
           </label>
           <label>名前の表示
