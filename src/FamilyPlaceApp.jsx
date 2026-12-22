@@ -2046,7 +2046,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const canEnterFamilyProfile = !addingSibling || siblingParentIds.length > 0;
   const unlinkedPeople = relationAnchorId ? people.filter(item => item.id !== relationAnchorId
     && !relations.some(relation => relation.person_a_id === item.id || relation.person_b_id === item.id)) : [];
-  return <FamilyAvatarProvider people={people} relations={relations}><div className={`fp-app ${screen === 'tree' ? 'is-tree' : ''}`}>
+  return <FamilyAvatarProvider selfId={selfId} people={people} relations={relations}><div className={`fp-app ${screen === 'tree' ? 'is-tree' : ''}`}>
     {canPublishTsumugi && screen === 'home' && <div className="fp-public-demo-banner">
       <TsumugiDemoPublication client={dataClient}/>
     </div>}

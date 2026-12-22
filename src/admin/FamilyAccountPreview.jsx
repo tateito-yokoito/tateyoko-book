@@ -101,7 +101,7 @@ export default function FamilyAccountPreview({ account, client, onClose }) {
           {busy ? <p role="status">家族アプリを読み込んでいます…</p>
             : <button type="button" className="admin-family-preview-retry" onClick={retry}>もう一度開く</button>}
         </div> : !snapshot.family_id ? <p className="admin-family-preview-notice">このアカウントには家族アプリの登録がありません。</p>
-          : <FamilyAvatarProvider people={snapshot.people} relations={snapshot.relations}>
+          : <FamilyAvatarProvider selfId={snapshot.self_id} people={snapshot.people} relations={snapshot.relations}>
             {screen === 'home' && <FamilyHome people={snapshot.people} groups={familyHomeDisplayGroups(snapshot.groups)}
               books={snapshot.books} selfId={snapshot.self_id} onResumeBook={openBook}
               onTree={() => { setNotice(''); setScreen('tree'); }} onOpenPerson={unavailable}
