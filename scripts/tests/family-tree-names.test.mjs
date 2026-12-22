@@ -23,3 +23,26 @@ test('a collapsed branch and unsplit names stay identifiable',()=>{
   const sub = { nodes:[nodes[5],{person:{id:6,display_name:'非公開の人物'}}],childJunctions:[] };
   assert.deepEqual([...treeNameLabels(sub,6,'auto',true).values()],['西 雪','非公開の人物']);
 });
+
+test('auto evaluates each namesake pair by generation, branch and position',()=>{
+  const near = structuredClone(plan);
+  near.metrics={personGap:22};
+  near.nodes.forEach((n,i)=>Object.assign(n,{generation:i===4?1:0,x:i*134}));
+  const labels=()=>treeNameLabels(near,0,'auto',false);
+  assert.equal(labels().get(2),'東 秋');
+  near.nodes[4].generation=2;
+  assert.equal(labels().get(2),'秋');
+  assert.equal(labels().get(4),'秋');
+  near.nodes[4].generation=0;
+  near.nodes[4].x=7*134;
+  assert.equal(labels().get(4),'秋');
+  near.nodes[5].person.given_name='秋';
+  near.nodes[5].person.display_name='西 秋';
+  near.nodes[5].x=16*134;
+  assert.equal(labels().get(4),'西 秋');
+  assert.equal(labels().get(5),'西 秋');
+  assert.equal(labels().get(2),'秋');
+  assert.equal(treeNameLabels(near,2,'auto',false).get(2),'東 秋');
+  assert.equal(treeNameLabels(near,0,'full',false).get(2),'東 秋');
+  assert.equal(treeNameLabels(near,0,'given',false).get(5),'秋');
+});
