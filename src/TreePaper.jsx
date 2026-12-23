@@ -5,9 +5,10 @@ import { createPortal } from 'react-dom';
 import { columnAdvance, formalCandidates, fitSheet, recommendSheet, lifeScale, sheets } from './lib/treePaper.js';
 import './tree-paper.css';
 
-function Column({text,x,y,size=1,life=false}) {
+function Column({text,x,y,size=1,life=false,primary=false}) {
   let offset=0;
-  return <text x={x} y={y} textAnchor="middle" fontSize={size}>
+  return <text x={x} y={y} textAnchor="middle" fontSize={size}
+    fontWeight={primary?600:400} fill={primary?'#191914':life?'#595951':'#41413a'}>
     {text.map((ch,i)=>{
       const top=offset;
       offset+=columnAdvance(ch,life);
@@ -38,7 +39,7 @@ function TreeDrawing({nodes,lines}) {
   return <>
       {[...lines].sort((a,b)=>Number(a.x!==undefined)-Number(b.x!==undefined)).map((l,i)=><Stroke key={i} line={l}/>)}
       {nodes.map(n=><g key={n.id} data-paper-person={n.id}>
-        <Column x={n.x} y={n.y-n.h/2} text={n.main}/>
+        <Column x={n.x} y={n.y-n.h/2} text={n.main} primary/>
         {n.old.length>0 && <Column x={n.x+(n.oldX??-.88)} y={n.y-n.h/2} text={n.old} size={.69}/>}
         {n.info?.map((text,i)=><Column key={i} text={text} size={lifeScale} life
           x={n.x+(n.infoX?.[i]??((n.info.length-1)/2-i)*.68)} y={n.infoX?n.y-n.infoHeight/2:n.y+n.h/2+.3}/>)}
