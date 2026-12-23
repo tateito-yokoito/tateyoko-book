@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readPreferences,updatePreferences,styleDefaults} from '../../src/lib/treeDisplay.js';
+import {readPreferences,updatePreferences,styleDefaults,treeStyles} from '../../src/lib/treeDisplay.js';
 import {personTreeLifeCaption} from '../../src/lib/personAge.js';
 
 test('separate screen and print defaults and round-trip per-style choices',()=>{
@@ -8,24 +8,39 @@ test('separate screen and print defaults and round-trip per-style choices',()=>{
   const print=readPreferences(null,'formal');
   assert.equal(state.style,'photo');
   assert.equal(print.style,'formal');
-  assert.deepEqual(state.profiles.photo,{showUnion:true,birth:'off',death:'off',nameMode:'full',showAge:true,showMaiden:false,era:'gregorian'});
-  assert.deepEqual(state.profiles.formal,{showUnion:true,birth:'off',death:'off',nameMode:'auto',showAge:false,showMaiden:true,era:'japanese'});
+  assert.deepEqual(state.profiles.photo,{showUnion:false,birth:'date',death:'date',nameMode:'full',showAge:true,showMaiden:false,era:'gregorian'});
+  assert.deepEqual(state.profiles.formal,{showUnion:false,birth:'year',death:'year',nameMode:'auto',showAge:false,showMaiden:true,era:'japanese'});
   assert.equal(state.profiles.classic.birth,'year');
-  for(const [k,v] of [['birth','date'],['style','formal'],['showAge',true],['style','classic'],['death','off']])
+  for(const [k,v] of [['birth','date'],['style','formal'],['showAge',true],['death','year']])
     state=updatePreferences(state,k,v);
   const loaded=readPreferences(JSON.parse(JSON.stringify(state)));
   assert.deepEqual(state,loaded);
   assert.equal(loaded.profiles.photo.birth,'date');
   assert.equal(loaded.profiles.formal.showAge,true);
   assert.equal(print.profiles.formal.showAge,false);
-  assert.deepEqual(updatePreferences(loaded,'reset').profiles.classic,styleDefaults('classic'));
+  assert.deepEqual(updatePreferences(loaded,'reset').profiles.formal,styleDefaults('formal'));
   assert.equal(updatePreferences(loaded,'reset').profiles.photo.birth,'date');
 });
 test('flat legacy settings migrate only to the selected style',()=>{
   const s=readPreferences({style:'classic',nameMode:'given',era:'japanese',birth:'invalid'});
+  assert.equal(s.style,'photo');
   assert.equal(s.profiles.classic.nameMode,'given');
   assert.equal(s.profiles.classic.birth,'year');
   assert.deepEqual(s.profiles.photo,styleDefaults('photo'));
+});
+test('retired classic falls back by context without overwriting other profiles',()=>{
+  assert.deepEqual(Object.keys(treeStyles),['photo','formal']);
+  const legacy={style:'classic',profiles:{classic:{birth:'year'},photo:{showAge:false},formal:{paperSize:'A2'}}};
+  for(const initial of ['photo','formal']){
+    const restored=readPreferences(legacy,initial);
+    assert.equal(restored.style,initial);
+    assert.equal(restored.profiles.photo.showAge,false);
+    assert.equal(restored.profiles.formal.paperSize,'A2');
+    assert.equal(restored.profiles.classic.birth,'year');
+    assert.equal(updatePreferences(restored,'style','classic'),restored);
+    const other=initial==='photo'?'formal':'photo';
+    assert.equal(readPreferences({...legacy,style:other},initial).style,other);
+  }
 });
 test('dates and age are independent, partial dates never imply exact birthdays',()=>{
   const p={birth_year:1950,birth_month:6,birth_day:5,death_year:2020,death_month:5,death_day:4,is_deceased:true};

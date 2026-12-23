@@ -26,14 +26,56 @@ export function verticalLifeText(text) {
     .replace(/\d{1,4}/g,kanjiNumber);
 }
 
+export const lifeScale=.62;
+
+// Expand only the gaps that need room. Apply the same monotone mapping to
+// every generation and to all branch ports so aligned stems stay aligned.
+function reserveColumns(nodes,partners,width) {
+  const adjacent=new Map(nodes.map(n=>[n,new Set()]));
+  for(const [a,b] of partners){adjacent.get(a).add(b);adjacent.get(b).add(a);}
+  const rows=new Map(),offsets=new Map();
+  for(const n of nodes){
+    const mates=[...adjacent.get(n)];
+    const direction=mates.some(m=>m.x<n.x)&&!mates.some(m=>m.x>n.x)?1:-1;
+    n.oldX=.88*direction;
+    n.infoX=n.info.map((_,i)=>direction*((n.old.length?1.61:.93)+.69*(direction<0?i:n.info.length-1-i)));
+    const outer=n.info.length?Math.max(...n.infoX.map(Math.abs))+.34:n.old.length?1.24:.52;
+    n.left=direction<0?outer:.52;
+    n.right=direction>0?outer:.52;
+    n.block=Math.max(n.nameHeight,n.infoHeight);
+    n.extra=0;
+  }
+  let shift=0;
+  for(const n of [...nodes].sort((a,b)=>a.x-b.x)){
+    const a=rows.get(n.row);
+    if(a){
+      const gap=adjacent.get(n).has(a)?1.06:.34;
+      shift=Math.max(shift,a.x+offsets.get(a.x)+a.right+gap+n.left-n.x);
+    }
+    shift=Math.max(shift,n.left+.24-n.x);
+    offsets.set(n.x,shift);
+    rows.set(n.row,n);
+  }
+  const knots=[...offsets];
+  function map(v) {
+    const i=knots.findIndex(([x])=>x>=v);
+    if(i<0)return v+shift;
+    if(!i)return v+knots[0][1];
+    const [x0,a]=knots[i-1],[x1,b]=knots[i];
+    return v+a+(b-a)*(v-x0)/(x1-x0);
+  }
+  for(const n of nodes)n.x=map(n.x);
+  return {map,width:Math.max(map(width),...nodes.map(n=>n.x+n.right+.24))};
+}
+
 // Coordinates in units of one printed name character. Keep relationship
 // lanes from the screen solver, replacing portrait rows with text rows.
-export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
+export function formalTree(plan,centerId,mode='auto',maiden=true,settings,placement='below') {
   const labels = treeNameLabels(plan,centerId,mode,false);
   const stride = TREE_NODE_WIDTH+plan.metrics.personGap;
   const detailed=settings?.showUnion!==false;
   const wide=detailed && plan.paths.some(p=>p.endReason || p.union?.union_order_a || p.union?.union_order_b);
-  const x = px => px*(wide?4.8:2.31)/stride;
+  const baseX = px => px*(wide?4.8:2.31)/stride;
   const nodes = plan.nodes.map(n=>{
     const p=n.person, name=labels.get(p.id);
     const old = maiden && p.maiden_name && p.maiden_name!==p.family_name && !name.includes(p.maiden_name)
@@ -43,17 +85,22 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
     const info=[birth && '生 '+verticalLifeText(birth),death && '没 '+verticalLifeText(death),age && verticalLifeText(age)].filter(Boolean)
       .map(chars);
     const nameHeight=Math.max(length(main),length(old)*.69);
-    const extra=info.length ? .3+Math.max(...info.map(a=>length(a,true)))*.59 : 0;
-    return {id:p.id,main,old,info,nameHeight,extra,x:x(n.x+TREE_NODE_WIDTH/2),row:n.y,h:nameHeight};
+    const infoHeight=info.length ? Math.max(...info.map(a=>length(a,true)))*lifeScale : 0;
+    const extra=infoHeight ? .3+infoHeight : 0;
+    return {id:p.id,main,old,info,infoHeight,nameHeight,extra,x:baseX(n.x+TREE_NODE_WIDTH/2),row:n.y,h:nameHeight};
   });
   const byId=new Map(nodes.map(n=>[n.id,n]));
+  const partners=plan.partnerPairs.map(([a,b])=>[byId.get(a),byId.get(b)].sort((u,v)=>u.x-v.x));
+  const side=placement==='side' && nodes.some(n=>n.info.length);
+  const reserve=side?reserveColumns(nodes,partners,baseX(plan.width)):null;
+  const x=px=>side?reserve.map(baseX(px)):baseX(px);
   const rows=unique(nodes.map(n=>n.row));
   const links=(plan.drawingJunctions??plan.childJunctions).map(j=>({...j,children:[...j.childIds].map(id=>byId.get(id))}));
   const lines=[],cuts=[];
   let y=.6;
   for (const row of rows) {
     const members=nodes.filter(n=>n.row===row);
-    const h=Math.max(...members.map(n=>n.nameHeight));
+    const h=Math.max(...members.map(n=>n.block??n.nameHeight));
     const lanes=unique(links.filter(l=>l.children[0].row===row).map(l=>l.y));
     if (row!==rows[0]) {
       cuts.push(y+.32);
@@ -68,7 +115,7 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
     y+=h+Math.max(...members.map(n=>n.extra));
   }
   const marriages=plan.paths.filter(p=>p.kind==='spouse');
-  const partners=plan.partnerPairs.map(([a,b])=>[byId.get(a),byId.get(b)].sort((u,v)=>u.x-v.x));
+
   const issues=[];
   for(const [a,b] of partners) {
     const path=marriages.find(m=>m.y===a.row+plan.metrics.middle && x(m.x)>a.x && x(m.x)<b.x);
@@ -77,13 +124,17 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
       continue;
     }
     const mark=unionMark(path?.union || {spouse_end_reason:path?.endReason},a.id,detailed);
-    lines.push({x1:a.x+.6,x2:b.x-(b.old.length?1.26:.6),y:a.y,kind:'spouse',mark});
+    lines.push({x1:a.x+(side?a.right+.08:.6),x2:b.x-(side?b.left+.08:b.old.length?1.26:.6),y:a.y,kind:'spouse',mark});
   }
   for(const l of links) {
     const parents=l.parentIds.map(id=>byId.get(id));
     const from=parents[0], kind=l.kind==='adoptive'?'standard':l.kind;
     if(parents.some(p=>rows.indexOf(p.row)+1!==rows.indexOf(l.children[0].row))) issues.push('世代をまたぐ接続は画面と同じ形式で出力してください');
-    const start=parents.length===1 ? from.x : x(l.originX);
+    let start=parents.length===1 ? from.x : x(l.originX);
+    if(side && parents.length===2){
+      const [a,b]=[...parents].sort((u,v)=>u.x-v.x);
+      start=Math.max(a.x+a.right+.18,Math.min(b.x-b.left-.18,start));
+    }
     const top=from.y+(parents.length===1 ? from.h/2+from.extra+.1 : .075);
     const points=[start];
     lines.push({x:start,y1:top,y2:l.rail,kind,fromPair:parents.length===2});
@@ -103,7 +154,7 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
   for(const l of lines.filter(l=>l.x!==undefined)){
     l.cross=horizontal.filter(h=>h.y>l.y1+.01 && h.y<l.y2-.01 && h.x1<l.x-.01 && h.x2>l.x+.01).map(h=>h.y);
   }
-  return {nodes,lines,cuts,partners,width:x(plan.width),height:y+.6,issues:[...new Set(issues)]};
+  return {nodes,lines,cuts,partners,placement:side?'side':'below',width:reserve?.width??x(plan.width),height:y+.6,issues:[...new Set(issues)]};
 }
 
 // Cut in the gaps closest to equal widths. Insert a gutter at each
@@ -146,7 +197,7 @@ export function paperLayout(tree,size,split=false) {
   // their native size. Do not stretch glyphs to fill a wide sheet.
   const pages=[];
   const xs=[0,...cx,tree.width],ys=[0,...cy,tree.height];
-  const gutter=cx.length?1.5:0;
+  const gutter=cx.length?Math.max(1.5,...tree.nodes.map(n=>Math.max(n.left||0,n.right||0))):0;
   const width=Math.max(...xs.slice(1).map((v,i)=>v-xs[i]))+2*gutter;
   const height=Math.max(...ys.slice(1).map((v,i)=>v-ys[i]));
   const font=Math.min(16,innerW/width,innerH/height);
@@ -163,8 +214,8 @@ export function paperLayout(tree,size,split=false) {
   for(let r=0;r<ys.length-1;r++)for(let c=0;c<xs.length-1;c++){
     const left=xs[c],right=xs[c+1],top=ys[r],bottom=ys[r+1];
     const nodes=tree.nodes.filter(n=>n.x>=left && n.x<right && n.y>=top && n.y<bottom);
-    if(nodes.some(n=>n.x-(n.old.length?1.27:.52)<left-gutter || n.x+.52>right+gutter ||
-       n.y-n.h/2<top || n.y+n.h/2+(n.extra||0)>bottom)) issues.push('用紙の端にかかる名前があります');
+    if(nodes.some(n=>n.x-(n.left??(n.old.length?1.27:.52))<left-gutter || n.x+(n.right??.52)>right+gutter ||
+       n.y-(n.block??n.h)/2<top || n.y+(n.block??n.h)/2+(n.extra||0)>bottom)) issues.push('用紙の端にかかる名前があります');
     const lines=[];
     for(const l of tree.lines){
       if(l.x!==undefined){
@@ -183,4 +234,47 @@ export function paperLayout(tree,size,split=false) {
       left:moveX(left-gutter),top:moveY(top),width:moveX(width),height:moveY(height),r,c});
   }
   return {pages,font,single,cols:xs.length-1,rows:ys.length-1,w,h,issues:[...new Set(issues)]};
+}
+
+// Compare at equal paper size. Avoid extra sheets merely to win a fraction
+// of a point. With equivalent legibility, favour fewer crossings and bends.
+export function formalCandidates(plan,id,mode,maiden,settings) {
+  const below=formalTree(plan,id,mode,maiden,settings);
+  if(!below.nodes.some(n=>n.info.length))return [below];
+  return [below,formalTree(plan,id,mode,maiden,settings,'side')];
+}
+
+export function choosePaper(trees,size,split=false) {
+  const candidates=trees.map(tree=>{
+    const result=paperLayout(tree,size,split);
+    const bends=tree.lines.reduce((sum,l)=>sum+(l.cross?.length||0)+(l.kind!=='spouse'&&l.x1!==undefined?1:0),0);
+    return {...result,tree,bends};
+  });
+  return candidates.sort((a,b)=>a.issues.length-b.issues.length ||
+    a.pages.length-b.pages.length ||
+    (Math.abs(a.font-b.font)>.1?b.font-a.font:0) ||
+    a.bends-b.bends || Number(b.tree.placement==='side')-Number(a.tree.placement==='side'))[0];
+}
+
+// Print choices never change the interactive board or the stored family data.
+export function fitSheet(trees,dimensions,{orientation='auto',placement='auto',split=false}={},photoFont) {
+  const options=trees.length>1 && placement!=='auto'?trees.filter(t=>t.placement===placement):trees;
+  const sizes=[dimensions];
+  if(orientation==='portrait') sizes[0]=[...dimensions].reverse();
+  if(orientation==='auto') sizes.push([...dimensions].reverse());
+  const fits=sizes.map(d=>photoFont
+    ? {w:d[0],h:d[1],font:photoFont(d),issues:[],pages:[],bends:0}
+    : choosePaper(options,d,split));
+  return fits.sort((a,b)=>a.issues.length-b.issues.length || a.pages.length-b.pages.length ||
+    b.font-a.font || a.bends-b.bends)[0];
+}
+
+export function recommendSheet(trees,settings={},photoFont) {
+  const hasInfo=trees.some(t=>t.nodes.some(n=>n.info.length));
+  const minFont=hasInfo?Math.max(9,6/(photoFont?11/16:lifeScale)):9;
+  for(const size of ['A4','A3','A2','A1','A0']){
+    const layout=fitSheet(trees,sheets[size],{...settings,split:false},photoFont);
+    if(!layout.issues.length && layout.font>=minFont) return {size,layout};
+  }
+  return null;
 }

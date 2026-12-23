@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {readPreferences,updatePreferences} from './lib/treeDisplay.js';
 
 export function useTreePreferences(key,initial='photo') {
@@ -9,6 +9,13 @@ export function useTreePreferences(key,initial='photo') {
   }
   const [saved,setSaved]=useState(()=>({key,value:read()}));
   const current=saved.key===key?saved.value:read();
+  useEffect(()=>{
+    if(!key) return;
+    try {
+      const previous=JSON.parse(localStorage.getItem(key));
+      if(previous?.style==='classic') localStorage.setItem(key,JSON.stringify(readPreferences(previous,initial)));
+    } catch { /* The in-memory fallback still works when storage is unavailable. */ }
+  },[key,initial]);
   const change=(field,value)=>{
     const next=updatePreferences(current,field,value);
     setSaved({key,value:next});

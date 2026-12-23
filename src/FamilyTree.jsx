@@ -66,7 +66,7 @@ function ParentageStroke({d, className, kind, ...props}) {
 
 function RelationLine({path, improved, mark}) {
   if (improved && mark) {
-    const double=mark.kind==='marriage';
+    const double=mark.kind!=='partnership';
     return <g data-edge={path.id} data-union={mark.kind}>
       {(double?[-2,2]:[0]).map((dy,i)=><path key={dy}
         d={double && path.rails ? path.rails[i] : path.d} transform={double && !path.rails ? 'translate(0 '+dy+')' : undefined}
@@ -276,7 +276,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const nameMode = improved ? comparison.nameMode ?? 'auto' : 'full';
   const showMaiden = improved && comparison.showMaiden !== false;
   const vertical = useMemo(()=>style==='formal' && screenPlan.nodes.length
-    ? formalTree(screenPlan,centerId,nameMode,showMaiden,life) : null,[style,screenPlan,centerId,nameMode,showMaiden,life]);
+    ? formalTree(screenPlan,centerId,nameMode,showMaiden,life,'side') : null,[style,screenPlan,centerId,nameMode,showMaiden,life]);
   const plan = useMemo(()=>{
     if (!vertical || vertical.issues.length) return screenPlan;
     const unit=26;
@@ -677,7 +677,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         {printBoard}
       </div>
       {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
-      <footer>{printPlan.partnerPairs?.length>0 && <span>{printDisplay?.showUnion===false?'横線　配偶者・パートナー':'横二重線　婚姻　 横一重線　内縁・事実婚　 斜線　離婚・関係解消　 左｜右　各人の婚姻・パートナー順'}　</span>}{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>{improved ? '子どもへの縦二重線は養子縁組' : '二重線は養子縁組'}　</span>}たて糸♾️よこ糸 家族アプリ</footer>
+      <footer>{printPlan.partnerPairs?.length>0 && <span>{printDisplay?.showUnion===false?'横二重線　配偶者・パートナー':'横二重線　婚姻　 横一重線　内縁・事実婚　 斜線　離婚・関係解消　 左｜右　各人の婚姻・パートナー順'}　</span>}{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>{improved ? '子どもへの縦二重線は養子縁組' : '二重線は養子縁組'}　</span>}たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
