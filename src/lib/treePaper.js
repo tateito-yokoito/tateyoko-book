@@ -1,7 +1,8 @@
+import {personTreeLifeCaption} from './personAge.js';
 import { treeNameLabels } from './treeNameLabels.js';
 import { TREE_NODE_WIDTH } from './familyTreeLayout.js';
 
-export const sheets = { A4:[297,210], A3:[420,297], A2:[594,420], A1:[841,594], BOOK:[296,210] };
+export const sheets = { A4:[297,210], A3:[420,297], A2:[594,420], A1:[841,594], A0:[1189,841], BOOK:[296,210] };
 const pt = 72/25.4;
 const unique = a => [...new Set(a)].sort((a,b)=>a-b);
 const chars = s => Array.from(s.trim().replace(/\s+/g,' '));
@@ -9,7 +10,7 @@ const length = a => a.reduce((n,c)=>n+(c===' ' ? .38 : 1.06),0);
 
 // Coordinates in units of one printed name character. Keep relationship
 // lanes from the screen solver, replacing portrait rows with text rows.
-export function formalTree(plan,centerId,mode='auto',maiden=true) {
+export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
   const labels = treeNameLabels(plan,centerId,mode,false);
   const stride = TREE_NODE_WIDTH+plan.metrics.personGap;
   const x = px => px*2.31/stride;
@@ -18,7 +19,12 @@ export function formalTree(plan,centerId,mode='auto',maiden=true) {
     const old = maiden && p.maiden_name && p.maiden_name!==p.family_name && !name.includes(p.maiden_name)
       ? chars('旧姓 '+p.maiden_name) : [];
     const main=chars(name || '不詳');
-    return {id:p.id,main,old,x:x(n.x+TREE_NODE_WIDTH/2),row:n.y,h:Math.max(length(main),length(old)*.69)};
+    const {birth,death,age}=settings ? personTreeLifeCaption(p,settings) : {};
+    const info=[birth && '生'+birth,death && '没'+death,age].filter(Boolean)
+      .map(s=>chars(s.replaceAll('.','・')));
+    const nameHeight=Math.max(length(main),length(old)*.69);
+    const extra=info.length ? .3+Math.max(...info.map(length))*.59 : 0;
+    return {id:p.id,main,old,info,nameHeight,extra,x:x(n.x+TREE_NODE_WIDTH/2),row:n.y,h:nameHeight};
   });
   const byId=new Map(nodes.map(n=>[n.id,n]));
   const rows=unique(nodes.map(n=>n.row));
@@ -27,7 +33,7 @@ export function formalTree(plan,centerId,mode='auto',maiden=true) {
   let y=.6;
   for (const row of rows) {
     const members=nodes.filter(n=>n.row===row);
-    const h=Math.max(...members.map(n=>n.h));
+    const h=Math.max(...members.map(n=>n.nameHeight));
     const lanes=unique(links.filter(l=>l.children[0].row===row).map(l=>l.y));
     if (row!==rows[0]) {
       cuts.push(y+.32);
@@ -39,7 +45,7 @@ export function formalTree(plan,centerId,mode='auto',maiden=true) {
       y+=.14;
     }
     for(const n of members) n.y=y+h/2;
-    y+=h;
+    y+=h+Math.max(...members.map(n=>n.extra));
   }
   const marriages=plan.paths.filter(p=>p.kind==='spouse');
   const partners=plan.partnerPairs.map(([a,b])=>[byId.get(a),byId.get(b)].sort((u,v)=>u.x-v.x));
@@ -57,7 +63,7 @@ export function formalTree(plan,centerId,mode='auto',maiden=true) {
     const from=parents[0], kind=l.kind==='adoptive'?'standard':l.kind;
     if(parents.some(p=>rows.indexOf(p.row)+1!==rows.indexOf(l.children[0].row))) issues.push('世代をまたぐ接続は画面と同じ形式で出力してください');
     const start=parents.length===1 ? from.x : x(l.originX);
-    const top=from.y+(parents.length===1 ? from.h/2+.1 : .075);
+    const top=from.y+(parents.length===1 ? from.h/2+from.extra+.1 : .075);
     const points=[start];
     lines.push({x:start,y1:top,y2:l.rail,kind,fromPair:parents.length===2});
     for(const n of l.children) {
@@ -131,13 +137,13 @@ export function paperLayout(tree,size,split=false) {
   const tips=new Map();
   for (const n of tree.nodes) {
     tips.set(n.y-n.h/2-.12,moveY(n.y)-n.h/2-.12);
-    tips.set(n.y+n.h/2+.1,moveY(n.y)+n.h/2+.1);
+    tips.set(n.y+n.h/2+(n.extra||0)+.1,moveY(n.y)+n.h/2+(n.extra||0)+.1);
   }
   for(let r=0;r<ys.length-1;r++)for(let c=0;c<xs.length-1;c++){
     const left=xs[c],right=xs[c+1],top=ys[r],bottom=ys[r+1];
     const nodes=tree.nodes.filter(n=>n.x>=left && n.x<right && n.y>=top && n.y<bottom);
     if(nodes.some(n=>n.x-(n.old.length?1.27:.52)<left-gutter || n.x+.52>right+gutter ||
-       n.y-n.h/2<top || n.y+n.h/2>bottom)) issues.push('用紙の端にかかる名前があります');
+       n.y-n.h/2<top || n.y+n.h/2+(n.extra||0)>bottom)) issues.push('用紙の端にかかる名前があります');
     const lines=[];
     for(const l of tree.lines){
       if(l.x!==undefined){

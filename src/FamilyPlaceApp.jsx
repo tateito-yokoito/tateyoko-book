@@ -153,7 +153,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [ownRelationInputs, setOwnRelationInputs] = useState(null);
   const [promptAfterChange, setPromptAfterChange] = useState(null);
   const [treeCenterId, setTreeCenterId] = useState(null);
-  const treeDisplayKey = publicDemo ? 'tateyoko.demo.tree-display' : 'tateyoko.family.tree-display:' + (user?.id || 'guest');
+  const treeDisplayKey = publicDemo ? 'tateyoko.demo.tree-display' : (dataClient.operator ? 'tateyoko.operator.tree-display:' : 'tateyoko.family.tree-display:') + (user?.id || 'guest');
   const {treeDisplay,changeTreeDisplay}=useTreeDisplay(treeDisplayKey);
   const treeViewRef = useRef((() => {
     try { return JSON.parse(sessionStorage.getItem(treeReturnKey)) || {}; }

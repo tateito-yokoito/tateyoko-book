@@ -60,6 +60,6 @@ test('the print dialog opens with a complete vertical preview', async()=>{
   const {people,relations}=scenarios.adoptive;
   const plan=layoutTreeOverview(people,relations,{selfId:'self'});
   const html=renderToStaticMarkup(createElement(mod.exports.default,{plan,centerId:'self',mode:'auto'}));
-  assert.match(html,/正式家系図/);
+  assert.match(html,/縦書き家系図/);
   assert.equal(html.match(/data-paper-person=/g).length,people.length);
 });

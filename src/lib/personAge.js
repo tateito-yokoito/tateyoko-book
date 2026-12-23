@@ -115,7 +115,7 @@ export function personLifeCaption(person, now = new Date()) {
 
 function treeDate(person, prefix, caption, era, yearOnly = false) {
   const historical = historicalDateLabel(person[`${prefix}_historical_date`]);
-  if (historical) return historical;
+  if (historical) return yearOnly ? historical.replace(/年.*$/,'年（旧暦）') : historical;
   const year = Number(person[prefix+'_year']);
   if (!caption || !Number.isInteger(year) || year < 1 || year > 9999) return yearOnly ? '' : caption;
   if (era !== 'japanese') return yearOnly ? `${year}年` : caption;
@@ -126,12 +126,13 @@ function treeDate(person, prefix, caption, era, yearOnly = false) {
   return yearOnly ? partial : partial + (month ? month+'月' : '') + (day ? day+'日' : '');
 }
 
-export function personTreeLifeCaption(person, { era, now } = {}) {
+export function personTreeLifeCaption(person, { era, now, birth, death, showAge } = {}) {
   const caption = personLifeCaption(person,now);
   const deceased = isPersonDeceased(person);
   return {
-    birth:treeDate(person,'birth',caption.birth,era),
-    death:deceased && !caption.age ? treeDate(person,'death',caption.death,era,true) : '',
-    age:deceased || person.is_deceased === false ? caption.age : '',
+    birth:birth==='off' ? '' : treeDate(person,'birth',caption.birth,era,birth==='year'),
+    death:death===undefined ? (deceased && !caption.age ? treeDate(person,'death',caption.death,era,true) : '')
+      : death==='off' ? '' : treeDate(person,'death',caption.death,era,death==='year'),
+    age:showAge!==false && !person.death_historical_date && !person.birth_historical_date && (deceased || person.is_deceased === false) ? caption.age : '',
   };
 }

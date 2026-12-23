@@ -91,8 +91,8 @@ function compactClassicName(name) {
 }
 
 // Allow extra row height when a name or a date needs more than one line.
-function classicCaptionHeight(person, era, compactName) {
-  const { birth,death,age } = personTreeLifeCaption(person,{ era });
+function classicCaptionHeight(person, settings, compactName) {
+  const { birth,death,age } = personTreeLifeCaption(person,settings);
   const nameLength = Array.from((person.display_name || '').replace(/\s/g,'')).length;
   const nameLines = compactName ? 1 : Math.max(1,Math.ceil(nameLength/5));
   const dateLines = date => Math.ceil(Array.from(date).reduce((width,char) =>
@@ -101,8 +101,8 @@ function classicCaptionHeight(person, era, compactName) {
 }
 
 // Match the photo card's portrait row, two-line name, and optional life dates.
-function photoCaptionHeight(person, era) {
-  const { birth,death,age } = personTreeLifeCaption(person,{ era });
+function photoCaptionHeight(person, settings) {
+  const { birth,death,age } = personTreeLifeCaption(person,settings);
   const textWidth = text => Array.from(text).reduce((width,char) =>
     width + (/^[\u0020-\u007e]$/.test(char) ? .65 : 1),0);
   const nameHeight = person.maiden_name || textWidth(person.display_name || '') > 6 ? 40 : 24;
@@ -644,7 +644,7 @@ const bridgeCount = plan => plan.paths.reduce((count,path) => count+(path.bridge
 
 // A whole tree has one geography. The selected person is the viewport
 // target, not a reason to reorder older generations on every click.
-export function layoutTreeOverview(people, relations, { selfId,style,spacing,era } = {}) {
+export function layoutTreeOverview(people, relations, { selfId,style,spacing,era,life } = {}) {
   const incoming = new Map(people.map(p => [p.id,new Set()]));
   for (const r of relations) {
     if (r.relation_type==='parent_child' && incoming.has(r.person_a_id))
@@ -663,7 +663,7 @@ export function layoutTreeOverview(people, relations, { selfId,style,spacing,era
   }
   let best, score;
   for (const centerId of anchors) {
-    const plan = layoutWholeFamily(people,relations,{ centerId,layoutMode:'whole',style,spacing,era,
+    const plan = layoutWholeFamily(people,relations,{ centerId,layoutMode:'whole',style,spacing,era,life,
       branchOrder:ancestorBranchOrder(people,relations,centerId) });
     const rank = [plan.paths.filter(p => p.detour && !p.past).length,bridgeCount(plan),
       plan.shortBends || 0,plan.width];
@@ -968,11 +968,15 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
         const node={person,x:block.offset+pools[poolIndex].shift+block.offsets[i],y:rowY,generation};
         if (classic) {
           node.compactName = compactClassicName(person.display_name);
-          node.visibleCaptionHeight = classicCaptionHeight(person,era,node.compactName);
+          node.visibleCaptionHeight = classicCaptionHeight(person,options.life ?? {era},node.compactName);
           node.captionHeight = Math.max(nodeHeight,node.visibleCaptionHeight);
           node.stem = node.captionHeight+5;
         } else if (layoutMode) {
-          node.photoCaptionHeight = photoCaptionHeight(person,era);
+          node.photoCaptionHeight = photoCaptionHeight(person,options.life ?? {era});
+          if (options.life && node.photoCaptionHeight > nodeHeight) {
+            node.captionHeight = node.photoCaptionHeight;
+            node.stem = node.captionHeight+12;
+          }
         }
         rowNodes.push(node); nodes.push(node); placed.set(person.id,node);
       });
@@ -990,11 +994,11 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     }
     for(const n of rowNodes)n.y+=clearance;
     topClearance.set(generation,clearance);
-    const tallest = classic ? Math.max(...rowNodes.map(node => node.captionHeight)) : nodeHeight;
-    if (classic) classicRowBottoms.set(generation,rowY+clearance+tallest);
+    const tallest = Math.max(...rowNodes.map(node => node.captionHeight ?? nodeHeight));
+    if (classic || tallest>nodeHeight) classicRowBottoms.set(generation,rowY+clearance+tallest);
     const needsStemRoom = layoutMode && rowNodes.some(node => soloParents.has(node.person.id));
     const classicClearance = needsStemRoom ? 5+CLASSIC_PARENT_STEM+CLASSIC_CHILD_STEM : 23;
-    rowY += clearance+(classic ? Math.max(rowHeight,tallest+classicClearance) : rowHeight);
+    rowY += clearance+(classic ? Math.max(rowHeight,tallest+classicClearance) : rowHeight+tallest-nodeHeight);
   }
   function alignBlocks(row,blocks,stride) {
     for (const direction of [-1,1]) for (const {index,end,target} of direction<0?blocks:blocks.slice().reverse()) {

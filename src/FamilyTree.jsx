@@ -1,3 +1,4 @@
+import {useTreePreferences} from './useTreePreferences.js';
 import { formalTree } from './lib/treePaper.js';
 import TreePaper, { FormalBoard } from './TreePaper.jsx';
 import { treeNameLabels } from './lib/treeNameLabels.js';
@@ -113,7 +114,7 @@ function treeCaption(label,person) {
 
 function PersonNode({ treeName, item, label, onPersonMenu, onEditProfile, onOpenPage, center = false, display }) {
   const person = item.person || item;
-  const caption = display ? personTreeLifeCaption(person,{ era:display.era }) : personLifeCaption(person);
+  const caption = display ? personTreeLifeCaption(person,display) : personLifeCaption(person);
   const ageOrStatus = caption.age || caption.status;
   const dateId = useId();
   const metaId = useId();
@@ -152,7 +153,9 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const spacing = improved ? comparison?.spacing : undefined;
   const classic = style === 'classic';
   const canAddFamily = !classic && Boolean(onAdd);
-  const geometryEra = classic ? comparison?.era : undefined;
+  const [paper,changePaper]=useTreePreferences(comparison?.storageKey && comparison.storageKey+':print','formal');
+  const life=useMemo(()=>improved ? {era:comparison.era,birth:comparison.birth,death:comparison.death,showAge:comparison.showAge} : undefined,
+    [improved,comparison?.era,comparison?.birth,comparison?.death,comparison?.showAge]);
   const modeBranches = useRef(initialBranches || {});
   const [zoom, setZoom] = useState(initialZoom || 1);
   const [viewMode, setViewMode] = useState(initialView || previewTools?.initialView || 'focus');
@@ -236,8 +239,8 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const branchOrder = useMemo(() => improved ? ancestorBranchOrder(people,relations,centerId) : null,
     [people,relations,centerId,improved]);
   const overview = useMemo(() => improved
-    ? layoutTreeOverview(people,relations,{ selfId,style,spacing,era:geometryEra }) : null,
-    [improved,people,relations,selfId,style,spacing,geometryEra]);
+    ? layoutTreeOverview(people,relations,{ selfId,style,spacing,life }) : null,
+    [improved,people,relations,selfId,style,spacing,life]);
   const whole = useMemo(() => overview ? centerTreeOverview(overview,centerId)
     : layoutWholeFamily(people,relations,{ centerId,branchOrder }),
     [overview,people,relations,centerId,branchOrder]);
@@ -257,12 +260,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     if (visible.size === people.length && (!improved || viewMode === 'whole')) return whole;
     const scope = branchModel.scope(visible);
     return layoutWholeFamily(scope.people,scope.relations,{ generations, centerId:improved ? centerId : undefined,
-      branchOrder, layoutMode:improved ? viewMode : undefined, style, spacing, era:geometryEra, allRelations:relations });
-  },[visible,people.length,whole,branchModel,generations,improved,viewMode,branchOrder,centerId,style,spacing,geometryEra,relations]);
+      branchOrder, layoutMode:improved ? viewMode : undefined, style, spacing, life, allRelations:relations });
+  },[visible,people.length,whole,branchModel,generations,improved,viewMode,branchOrder,centerId,style,spacing,life,relations]);
   const nameMode = improved ? comparison.nameMode ?? 'auto' : 'full';
   const showMaiden = improved && comparison.showMaiden !== false;
   const vertical = useMemo(()=>style==='formal' && screenPlan.nodes.length
-    ? formalTree(screenPlan,centerId,nameMode,showMaiden) : null,[style,screenPlan,centerId,nameMode,showMaiden]);
+    ? formalTree(screenPlan,centerId,nameMode,showMaiden,life) : null,[style,screenPlan,centerId,nameMode,showMaiden,life]);
   const plan = useMemo(()=>{
     if (!vertical || vertical.issues.length) return screenPlan;
     const unit=26;
@@ -274,9 +277,20 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     [plan,branchControls,centerId]);
   const boardHeight = branches.reduce((height,branch) => branch.captionClearance === undefined ? height
     : Math.max(height,branch.y+branch.captionClearance/2),plan.height);
-  const printPlan = printScope === 'current' ? screenPlan : whole;
+  const printPlan = useMemo(()=>{
+    if (!printMenuOpen) return printScope==='current'?screenPlan:whole;
+    const options={style:paper.style,life:paper,spacing,selfId};
+    if (printScope==='whole' || (viewMode==='whole' && visible.size===people.length))
+      return centerTreeOverview(layoutTreeOverview(people,relations,options),centerId);
+    const scope=branchModel.scope(visible);
+    return layoutWholeFamily(scope.people,scope.relations,{...options,generations,centerId,branchOrder,
+      layoutMode:viewMode,allRelations:relations});
+  },[printMenuOpen,printScope,screenPlan,whole,spacing,selfId,viewMode,visible,people,relations,centerId,
+    branchModel,generations,branchOrder,paper.style,paper.birth,paper.death,paper.era,paper.showAge]);
+  const printDisplay=printMenuOpen?paper:comparison;
+  const printClassic=printDisplay?.style==='classic';
   const names = useMemo(() => treeNameLabels(plan,centerId,nameMode,showMaiden),[plan,centerId,nameMode,showMaiden]);
-  const printNames = printPlan === plan ? names : treeNameLabels(printPlan,centerId,nameMode,showMaiden);
+  const printNames = treeNameLabels(printPlan,centerId,printDisplay?.nameMode ?? nameMode,printDisplay?.showMaiden ?? showMaiden);
   const printArea = useRef(null);
   useLayoutEffect(() => {
     const area = printArea.current;
@@ -530,6 +544,21 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
     gesture.current = remaining ? startPan(remaining, event.currentTarget) : null;
   };
   const display = improved ? { ...comparison, classic } : null;
+  const printBoard=(
+        <div className="ft-full-board" data-tree-style={printDisplay?.style} style={{'--ft-stem-join':(printPlan.metrics?.stem ?? TREE_STEM_JOIN)+'px', width:printPlan.width, height:printPlan.height, transform:'translate(-50%, -50%) scale(var(--ft-paper-scale,var(--ft-paper-default)))' }}>
+          <TreeConnections plan={printPlan} improved={improved}/>
+          {printPlan.nodes.map(node => {
+            const { birth, death, age, status } = display ? personTreeLifeCaption(node.person,printDisplay) : personLifeCaption(node.person);
+            return <div className={`ft-print-person${printClassic && node.person.id===centerId ? ' is-center' : ''}`} data-person-id={node.person.id} data-generation={node.generation} data-compact-name={node.compactName || undefined} data-direct-parent={node.directParentStem || undefined} key={node.person.id}
+              style={{ left:node.x, top:node.y,'--ft-person-stem':node.stem && node.stem+'px' }}>
+              <strong>{treeCaption(printNames.get(node.person.id),node.person)}</strong>
+              <PersonLifeDates birth={birth} death={death}/>
+              {(age || status) && <span className="ft-node-meta">{age || status}</span>}
+              {!printClassic && <TreePortrait person={node.person} className="ft-print-avatar"/>}
+            </div>;
+          })}
+        </div>
+  );
   return <main className="ft-page" data-tree-variant={improved ? 'improved' : undefined} onPointerDownCapture={event => {
     const picker = viewPicker.current;
     if (picker?.open && !picker.contains(event.target)) picker.open = false;
@@ -541,7 +570,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         {center && <p className="ft-center-name" aria-live="polite" title={`中心：${center.display_name}さん`}>中心：{center.display_name}さん</p>}
       </div>
       {center && (improved && onDisplaySettingChange
-        ? <FamilyTreeMenu nameMode={nameMode} showMaiden={showMaiden} style={style} era={comparison.era} onSettingChange={onDisplaySettingChange}
+        ? <FamilyTreeMenu settings={comparison} onSettingChange={onDisplaySettingChange}
           onShare={() => { if (plan.vertical) setPrintScope('current'); setPrintMenuOpen(true); }}/>
         : <button type="button" className="ft-share" onClick={() => setPrintMenuOpen(true)}
           aria-label={previewTools ? 'PDF・印刷' : '共有・印刷'} aria-haspopup="dialog">
@@ -634,27 +663,15 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       <header><h1>{familyName ? `${familyName}家の家系図` : '家族の家系図'}</h1>
         <time>{new Intl.DateTimeFormat('ja-JP', { year:'numeric', month:'long', day:'numeric' }).format(new Date())}</time></header>
       <div className="ft-print-board-wrap" ref={printArea} style={{'--ft-paper-default':paperFallback}}>
-        <div className="ft-full-board" data-tree-style={style} style={{'--ft-stem-join':(printPlan.metrics?.stem ?? TREE_STEM_JOIN)+'px', width:printPlan.width, height:printPlan.height, transform:'translate(-50%, -50%) scale(var(--ft-paper-scale,var(--ft-paper-default)))' }}>
-          <TreeConnections plan={printPlan} improved={improved}/>
-          {printPlan.nodes.map(node => {
-            const { birth, death, age, status } = display ? personTreeLifeCaption(node.person,{ era:display.era }) : personLifeCaption(node.person);
-            return <div className={`ft-print-person${classic && node.person.id===centerId ? ' is-center' : ''}`} data-person-id={node.person.id} data-generation={node.generation} data-compact-name={node.compactName || undefined} data-direct-parent={node.directParentStem || undefined} key={node.person.id}
-              style={{ left:node.x, top:node.y,'--ft-person-stem':node.stem && node.stem+'px' }}>
-              <strong>{treeCaption(printNames.get(node.person.id),node.person)}</strong>
-              <PersonLifeDates birth={birth} death={death}/>
-              {(age || status) && <span className="ft-node-meta">{age || status}</span>}
-              {!classic && <TreePortrait person={node.person} className="ft-print-avatar"/>}
-            </div>;
-          })}
-        </div>
+        {printBoard}
       </div>
       {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
       <footer>{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>{improved ? '子どもへの縦二重線は養子縁組' : '二重線は養子縁組'}　</span>}たて糸♾️よこ糸 家族アプリ</footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">
-        <TreePaper plan={printPlan} centerId={centerId} familyName={familyName} mode={nameMode}
-          era={comparison?.era} classic={classic} vertical={!!plan.vertical} showMaiden={showMaiden} onClose={() => setPrintMenuOpen(false)}
+        <TreePaper plan={printPlan} centerId={centerId} familyName={familyName} settings={paper} change={changePaper}
+          preview={<BoardPreview plan={printPlan}>{printBoard}</BoardPreview>} onClose={() => setPrintMenuOpen(false)}
           details={previewTools && <label><input type="checkbox" checked={printDetails} onChange={e => setPrintDetails(e.target.checked)}/> 関係の詳細を印刷する</label>}>
         <fieldset className="ft-print-scope">
           <legend>出力範囲</legend>
@@ -713,4 +730,17 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       </div>
     </div>}
   </main>;
+}
+
+function BoardPreview({plan,children}) {
+  const ref=useRef(null);
+  useLayoutEffect(()=>{
+    const el=ref.current;
+    const observer=new ResizeObserver(()=>{
+      el.style.setProperty('--ft-paper-scale',String(Math.min(el.clientWidth/plan.width,el.clientHeight/plan.height)));
+    });
+    observer.observe(el);
+    return ()=>observer.disconnect();
+  },[plan]);
+  return <div className="tp-preview tp-board" ref={ref} aria-label="印刷プレビュー">{children}</div>;
 }
