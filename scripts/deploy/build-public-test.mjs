@@ -23,7 +23,7 @@ const settings={
  VITE_GUEST_TRIAL_ENABLED:'true',
  VITE_BOOK_CURRICULUM_ENABLED:String(process.env.QA_BOOK_CURRICULUM_ENABLED==='true'),
  VITE_FAMILY_CONNECTION_TEST:'true',
- VITE_TREE_UNION_SCHEMA:String(process.env.QA_TREE_UNION_SCHEMA==='true'),
+ VITE_TREE_UNION_SCHEMA:String(process.env.QA_TREE_UNION_SCHEMA!=='false'),
  VITE_FAMILY_PLACE_ENABLED:'true',
  ...(recoveryReview ? {
   VITE_RECOVERY_ADMIN_TEST:'true',
