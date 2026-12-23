@@ -697,7 +697,8 @@ export function layoutWholeFamily(people, relations, options = {}) {
     if (options.layoutMode) {
       // Use the same alternatives in each view. A tie keeps the existing order.
       let crossings = bridgeCount(best);
-      for (const candidate of [{side:'left'},{side:'right'}]) {
+      for (const candidate of [{side:'left'},{side:'right'},
+        {side:'both',boundary:true},{side:'left',boundary:true},{side:'right',boundary:true}]) {
         if (!crossings) break;
         const next = buildTree(people,relations,options,preferCurrent,new Map(),candidate);
         const count = bridgeCount(next);
@@ -922,8 +923,10 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
       }
       if (reverseBranches) alignParentBranches(blocks,branchPairs,true);
       groupInterleavedSiblings(blocks);
-      if (placement?.side && separateCouplesSiblings(blocks,currentCouples,placement.side)) reorderedFamilies = true;
+      if (placement?.side && !placement.boundary && separateCouplesSiblings(blocks,currentCouples,placement.side)) reorderedFamilies = true;
       orderKnownSiblings(blocks);
+      // Only keep this alternative if rerouting actually removes a crossing.
+      if (placement?.boundary && separateCouplesSiblings(blocks,currentCouples,placement.side)) reorderedFamilies = true;
       // A married sibling can enclose another whole family between
       // themselves and their siblings. Bring the pair to the near edge.
       if (placement?.compact) {
