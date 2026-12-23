@@ -70,7 +70,7 @@ const samples={
   bridge:'M0 -4H7 M11 -4H15 M6 -10V-7 A3 3 0 0 1 6 -1V2'
 };
 export function LegendSample({symbol}) {
-  return symbol==='order'?<text y={0}>左|右</text>:<path d={samples[symbol]} stroke="currentColor" fill="none" strokeWidth=".85"/>;
+  return symbol==='order'?<text y={0} fill="#282721">左|右</text>:<path d={samples[symbol]} stroke="#282721" fill="none" strokeWidth=".85"/>;
 }
 
 export function PaperPage({layout,page,index,title,credit,date,brand,legend=true}) {
