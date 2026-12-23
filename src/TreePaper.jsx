@@ -2,7 +2,7 @@ import {StyleSelect,TreeSettings} from './TreeSettings.jsx';
 import {styleDefaults} from './lib/treeDisplay.js';
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { columnAdvance, formalCandidates, fitSheet, recommendSheet, lifeScale, sheets } from './lib/treePaper.js';
+import { formalBridges, formalStem, columnAdvance, formalCandidates, fitSheet, recommendSheet, lifeScale, sheets } from './lib/treePaper.js';
 import './tree-paper.css';
 
 function Column({text,x,y,size=1,life=false,primary=false}) {
@@ -17,18 +17,20 @@ function Column({text,x,y,size=1,life=false,primary=false}) {
   </text>;
 }
 
-function Stroke({line:l}) {
+function Stroke({line:l,lines}) {
   const vertical=l.x!==undefined;
-  const d=vertical?'M '+l.x+' '+l.y1+' V '+l.y2:'M '+l.x1+' '+l.y+' H '+l.x2;
   const double=l.kind==='adoptive'||(l.kind==='spouse' && l.mark?.kind!=='partnership');
   const middle=(l.x1+l.x2)/2;
-  return <g fill="none">
-    {l.cross?.filter(y=>y>l.y1 && y<l.y2).map((y,i)=><path key={i}
-      d={'M '+l.x+' '+(y-.19)+' v .38'} stroke="white" strokeWidth={double ? .42 : .29}/>)}
-    {(double ? [-.075,.075] : [0]).map(offset=>
-      <path key={offset} d={d} stroke="#282721" strokeLinecap="butt" strokeWidth=".057"
-        transform={vertical ? `translate(${offset} 0)` : `translate(0 ${offset})`}
-        />)}
+  const bridges=formalBridges(l,lines);
+  const strokes=(double ? [-.075,.075] : [0]).map(offset=>vertical
+    ? formalStem(l,bridges,offset) : 'M '+l.x1+' '+(l.y+offset)+' H '+l.x2);
+  return <g fill="none" data-formal-bridge={bridges.length || undefined}>
+    {bridges.map(({y,side,radius},i)=>{
+      const reach=radius < (double ? .22 : .06) ? 0 : radius-(double ? .075 : 0);
+      const tip=l.x+side*reach;
+      return <path key={i} d={'M '+tip+' '+(y-.13)+' v .26'} stroke="white" strokeWidth={double ? .51 : .23}/>;
+    })}
+    {strokes.map((d,i)=><path key={i} d={d} stroke="#282721" strokeLinecap="butt" strokeWidth=".057"/>)}
     {l.mark?.slash && <path d={'M '+(middle-.23)+' '+(l.y+.22)+' l .31 -.44'} stroke="#282721" strokeWidth=".075"/>}
     {l.mark?.label && <text x={middle} y={l.y-.32} textAnchor="middle" fill="#282721"
       fontSize={l.mark.label.length>5?.43:.55}>{l.mark.label}</text>}
@@ -37,7 +39,7 @@ function Stroke({line:l}) {
 
 function TreeDrawing({nodes,lines}) {
   return <>
-      {[...lines].sort((a,b)=>Number(a.x!==undefined)-Number(b.x!==undefined)).map((l,i)=><Stroke key={i} line={l}/>)}
+      {[...lines].sort((a,b)=>Number(a.x!==undefined)-Number(b.x!==undefined)).map((l,i)=><Stroke key={i} line={l} lines={lines}/>)}
       {nodes.map(n=><g key={n.id} data-paper-person={n.id}>
         <Column x={n.x} y={n.y-n.h/2} text={n.main} primary/>
         {n.old.length>0 && <Column x={n.x+(n.oldX??-.88)} y={n.y-n.h/2} text={n.old} size={.69}/>}
@@ -82,6 +84,8 @@ export function PaperPage({layout,page,index,title,credit,date,brand,legend=true
     </g>
     <g fontSize="9">
       {legend && <text x={inset} y={H-inset}>{lines.some(l=>l.mark?.kind==='neutral')?'横二重線　配偶者・パートナー':'横二重線　婚姻'+(lines.some(l=>l.mark?.kind==='partnership')?'　横一重線　内縁・事実婚':'')+(lines.some(l=>l.mark?.slash)?'　斜線　離婚・関係解消':'')+(lines.some(l=>l.mark?.sequence)?'　左｜右　各人の婚姻・パートナー順':'')}　縦一重線　親子{hasAdoption?'　子への縦二重線　養子縁組':''}</text>}
+      {legend && lines.some(l=>l.cross?.some(y=>y>l.y1 && y<l.y2)) &&
+        <text x={inset} y={H-inset+11}>跨ぎ線　交差のみ・つながりなし</text>}
       {total>1 && <text x={W/2} y={H-inset} textAnchor="middle">{r>0?'↑ '+(index+1-cols)+'　':''}{c>0?'← '+index+'　':''}【 {index+1} / {total} 】{c+1<cols?'　'+(index+2)+' →':''}{r+1<rows?'　'+(index+1+cols)+' ↓':''}</text>}
       {brand && <text x={W-inset} y={H-inset} textAnchor="end">たて糸 ∞ よこ糸</text>}
     </g>

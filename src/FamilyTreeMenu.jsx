@@ -60,6 +60,7 @@ export default function FamilyTreeMenu({ settings, onSettingChange, onShare }) {
               </>}
               <li><span aria-hidden="true" className="ft-legend-parent"/>実親子</li>
               <li><span aria-hidden="true" className="ft-legend-adoptive"/>養親子</li>
+              <li>跨ぎ線　交差のみ・つながりなし</li>
             </ul>
           </details>
         </section>
