@@ -889,7 +889,7 @@ export function railShift(plan,{a,b}) {
 // trial back onto the original row order and straight parent/child stems.
 export function refineKinSpacing(plan,balance=false) {
   const stride=TREE_NODE_WIDTH+plan.metrics.personGap;
-  const people=new Map(plan.nodes.map(n=>[n.person.id,{row:n.y,x:n.x/stride,start:n.x/stride}]));
+  const people=new Map(plan.nodes.map(n=>[n.person.id,{id:n.person.id,row:n.y,x:n.x/stride,start:n.x/stride}]));
   const get=id=>people.get(id);
   const order=(a,b)=>a.start-b.start;
   const rows=new Map();
@@ -919,7 +919,7 @@ export function refineKinSpacing(plan,balance=false) {
       (Math.abs(p.start-row[i-1].start-1)<.00001 && pitch(row[i-1],p)<1.3));
     for (let i=1;i<row.length;i++) {
       const a=row[i-1], b=row[i];
-      if (packed) {add([a,b],[-1,1],1,1,true);continue;}
+      if (packed) {b.packed=true;add([a,b],[-1,1],1,1,true);continue;}
       add([a,b],[-1,1],1,0,true);
       if (balance && b.start-a.start<1.55) add([a,b],[-1,1],pitch(a,b),.84);
     }
@@ -965,7 +965,7 @@ export function refineKinSpacing(plan,balance=false) {
   }
   // Reject a trial if tightly packed rows prevented convergence.
   for (const row of rows.values()) {
-    if (row.some((p,i)=>!Number.isFinite(p.x) || (i && p.x-row[i-1].x<1-1e-6))) return null;
+    if (row.some((p,i)=>!Number.isFinite(p.x) || (i && (p.x-row[i-1].x<1-1e-6 || (p.packed && Math.abs(p.x-row[i-1].x-1)>1e-7))))) return null;
   }
   return new Map([...people].map(([id,p])=>[id,Math.round(p.x*stride*10000)/10000]));
 }
