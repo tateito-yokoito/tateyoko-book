@@ -1,7 +1,7 @@
 import {unionMark} from './lib/treeUnion.js';
 import {useTreePreferences} from './useTreePreferences.js';
-import { formalTree } from './lib/treePaper.js';
-import TreePaper, { FormalBoard } from './TreePaper.jsx';
+import { formalTree, photoPrintGap, treeLegend } from './lib/treePaper.js';
+import TreePaper, { FormalBoard, LegendSample } from './TreePaper.jsx';
 import { treeNameLabels } from './lib/treeNameLabels.js';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Share2, Users } from 'lucide-react';
@@ -291,13 +291,22 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const printPlan = useMemo(()=>{
     if (!printMenuOpen) return printScope==='current'?screenPlan:whole;
     const options={style:paper.style,life:paper,spacing,selfId};
-    if (printScope==='whole' || (viewMode==='whole' && visible.size===people.length))
-      return centerTreeOverview(layoutTreeOverview(people,relations,options),centerId);
-    const scope=branchModel.scope(visible);
-    return layoutWholeFamily(scope.people,scope.relations,{...options,generations,centerId,branchOrder,
-      layoutMode:viewMode,allRelations:relations});
+    const build=printGap=>{
+      const opts={...options,printGap};
+      if (printScope==='whole' || (viewMode==='whole' && visible.size===people.length))
+        return centerTreeOverview(layoutTreeOverview(people,relations,opts),centerId);
+      const scope=branchModel.scope(visible);
+      return layoutWholeFamily(scope.people,scope.relations,{...opts,generations,centerId,branchOrder,
+        layoutMode:viewMode,allRelations:relations});
+    };
+    const base=build(0);
+    const gap=paper.style==='photo'?photoPrintGap(base,paper):0;
+    if (!gap) return base;
+    const trial=build(gap);
+    const crossings=p=>p.paths.reduce((sum,line)=>sum+(line.bridges?.length||0),0);
+    return crossings(trial)<=crossings(base) && trial.shortBends<=base.shortBends ? trial : base;
   },[printMenuOpen,printScope,screenPlan,whole,spacing,selfId,viewMode,visible,people,relations,centerId,
-    branchModel,generations,branchOrder,paper.style,paper.birth,paper.death,paper.era,paper.showAge,paper.showUnion]);
+    branchModel,generations,branchOrder,paper.orientation,paper.paperSize,paper.custom,paper.style,paper.birth,paper.death,paper.era,paper.showAge,paper.showUnion]);
   const printDisplay=printMenuOpen?paper:comparison;
   const printClassic=printDisplay?.style==='classic';
   const names = useMemo(() => treeNameLabels(plan,centerId,nameMode,showMaiden),[plan,centerId,nameMode,showMaiden]);
@@ -677,7 +686,13 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         {printBoard}
       </div>
       {previewTools && printDetails && <p>{previewTools.details.join(' ／ ')}</p>}
-      <footer>{printPlan.partnerPairs?.length>0 && <span>{printDisplay?.showUnion===false?'横二重線　配偶者・パートナー':'横二重線　婚姻　 横一重線　内縁・事実婚　 斜線　離婚・関係解消　 左｜右　各人の婚姻・パートナー順'}　</span>}{printPlan.paths.some(path=>path.parentage==='adoptive') && <span>{improved ? '子どもへの縦二重線は養子縁組' : '二重線は養子縁組'}　</span>}たて糸♾️よこ糸 家族アプリ</footer>
+      <footer style={{flexWrap:'wrap',gap:'4px 14px'}}>
+        {treeLegend(printPlan.paths.map(p=>({
+          kind:p.parentage||p.kind,mark:p.kind==='spouse'?unionMark(p.union||{spouse_end_reason:p.endReason},null,printDisplay?.showUnion!==false):null,
+          bridges:p.bridges
+        })),Infinity).entries.map(({symbol,label})=>
+          <span style={{whiteSpace:'nowrap'}} key={symbol}><svg width="26" height="16" viewBox="-1 -11 21 14" style={{display:'inline-block',verticalAlign:'middle',fontSize:9}}><LegendSample symbol={symbol}/></svg>{label}</span>)}
+        <span>たて糸♾️よこ糸 家族アプリ</span></footer>
     </section>}
     {printMenuOpen && <div className="ft-suggestion-backdrop" role="presentation">
       <div className="ft-edit-choice" role="dialog" aria-modal="true" aria-label="共有・印刷">

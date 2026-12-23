@@ -137,3 +137,27 @@ test('adoptive crossings retain two nested arcs and leave true junctions intact'
   assert.notEqual(paths[0],paths[1]);
   assert.deepEqual(formalBridges({...l,cross:[3]},[]),[]);
 });
+
+import { photoPrintGap, treeLegend } from '../../src/lib/treePaper.js';
+
+test('legend samples wrap above the border and leave room for the brand',()=>{
+  const lines=[{kind:'spouse',mark:{kind:'marriage',slash:true,sequence:'1｜2'}},
+    {kind:'spouse',mark:{kind:'partnership'}},{kind:'adoptive',cross:[6],y1:4,y2:8}];
+  for(const mm of [148,210,297,420]){
+    const width=(mm-22)*72/25.4-96;
+    const {entries,extra}=treeLegend(lines,width);
+    assert.equal(entries.length,7);
+    for (const e of entries) {
+      assert.ok(e.x+e.width<=width);
+      assert.ok(e.row*14<=extra);
+    }
+    assert.equal(entries.filter(e=>e.symbol==='bridge').length,1);
+  }
+  assert.equal(treeLegend([{kind:'standard',cross:[0,10],y1:0,y2:10}],360).entries.length,1);
+});
+
+test('wide portraits use vertical slack without stretching portraits or shrinking a tall page',()=>{
+  const plan={width:5200,height:1400,nodes:[{generation:-4},{generation:2}]};
+  assert.equal(photoPrintGap(plan,{paperSize:'A3'}),118);
+  assert.equal(photoPrintGap({...plan,width:1000,height:3000},{paperSize:'A4'}),0);
+});

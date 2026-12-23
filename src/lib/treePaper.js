@@ -49,7 +49,7 @@ function reserveColumns(nodes,partners,width) {
   for(const n of [...nodes].sort((a,b)=>a.x-b.x)){
     const a=rows.get(n.row);
     if(a){
-      const gap=adjacent.get(n).has(a)?1.06:.34;
+      const gap=adjacent.get(n).has(a)?1.06:(a.right>.52 || n.left>.52) ? .62 : .34;
       shift=Math.max(shift,a.x+offsets.get(a.x)+a.right+gap+n.left-n.x);
     }
     shift=Math.max(shift,n.left+.24-n.x);
@@ -176,7 +176,9 @@ function columns(tree,count){
 
 export function paperLayout(tree,size,split=false) {
   const [w,h]=size;
-  const innerW=(w-22)*pt, innerH=(h-22)*pt-56;
+  const innerW=(w-22)*pt;
+  const footer=treeLegend(tree.lines,innerW-96).extra+(split?14:0);
+  const innerH=(h-22)*pt-56-footer;
   const single=Math.min(innerW/tree.width,innerH/tree.height);
   let cx=[], cy=[];
   if(split && single<9){
@@ -203,7 +205,7 @@ export function paperLayout(tree,size,split=false) {
   const font=Math.min(16,innerW/width,innerH/height);
   const issues=[...tree.issues];
   const stretchX=Math.max(1,Math.min(1.55,innerW/width/font));
-  const stretchY=Math.max(1,Math.min(1.32,innerH/height/font));
+  const stretchY=Math.max(1,Math.min(1.44,innerH/height/font));
   const moveX=x=>x*stretchX;
   const moveY=y=>y*stretchY;
   const tips=new Map();
@@ -233,7 +235,7 @@ export function paperLayout(tree,size,split=false) {
     pages.push({nodes:nodes.map(n=>({...n,x:moveX(n.x),y:moveY(n.y)})),lines:spaced,
       left:moveX(left-gutter),top:moveY(top),width:moveX(width),height:moveY(height),r,c});
   }
-  return {pages,font,single,cols:xs.length-1,rows:ys.length-1,w,h,issues:[...new Set(issues)]};
+  return {pages,font,single,footer,cols:xs.length-1,rows:ys.length-1,w,h,issues:[...new Set(issues)]};
 }
 
 // Compare at equal paper size. Avoid extra sheets merely to win a fraction
@@ -317,4 +319,44 @@ export function formalStem(line,bridges,offset=0) {
     d+=' V '+(y-r)+' A '+r+' '+r+' 0 0 '+(side>0?1:0)+' '+x+' '+(y+r);
   }
   return d+' V '+line.y2;
+}
+
+
+// Extra whitespace belongs between generations, never inside portraits.
+export function photoPrintGap(plan,settings) {
+  const {orientation='auto',paperSize='auto',custom=[500,350]}=settings;
+  const fixed=['BOOK','custom'].includes(paperSize);
+  const scale=([w,h])=>Math.min((w-16)*96/25.4/plan.width,((h-16)*96/25.4-110)/plan.height)*12;
+  const size=paperSize==='auto'?(recommendSheet([],{orientation},scale)?.size||'A0'):paperSize;
+  const {w,h}=fitSheet([],sheets[size]||custom.map(v=>Math.max(148,Math.min(1600,Number(v)||148))),
+    {orientation:fixed?'landscape':orientation},scale);
+  const levels=plan.nodes.map(n=>n.generation);
+  const steps=Math.max(...levels)-Math.min(...levels);
+  if (!(steps>0)) return 0;
+  const available=((h-16)*96/25.4-110)*plan.width/((w-16)*96/25.4);
+  return Math.max(0,Math.min(118,Math.floor((available*.96-plan.height)/steps)));
+}
+
+// Units are PDF points. The last row is reserved for page navigation and branding.
+export function treeLegend(lines,width) {
+  const marks=lines.map(l=>l.mark).filter(Boolean);
+  const entries=[];
+  function add(symbol,label){entries.push({symbol,label,width:26+9*label.length});}
+  if(marks.some(m=>m.kind==='neutral')) add('pair','配偶者・パートナー');
+  else {
+    if(marks.some(m=>m.kind==='marriage')) add('pair','婚姻');
+    if(marks.some(m=>m.kind==='partnership')) add('single','内縁・事実婚');
+    if(marks.some(m=>m.slash)) add('slash','離婚・関係解消');
+    if(marks.some(m=>m.sequence)) add('order','左右の婚姻・パートナー順');
+  }
+  if(lines.some(l=>l.kind!=='spouse')) add('parent','親子');
+  if(lines.some(l=>l.kind==='adoptive')) add('double','養子縁組');
+  if(lines.some(l=>l.bridges?.length || l.cross?.some(y=>y>l.y1 && y<l.y2))) add('bridge','跨ぎ線　交差のみ・つながりなし');
+  let row=0,x=0;
+  for(const e of entries){
+    if(x && x+e.width>width){row++;x=0;}
+    Object.assign(e,{x,row});
+    x+=e.width;
+  }
+  return {entries,extra:row*14};
 }

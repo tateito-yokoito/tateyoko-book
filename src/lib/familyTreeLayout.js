@@ -694,7 +694,7 @@ const bridgeCount = plan => plan.paths.reduce((count,path) => count+(path.bridge
 
 // A whole tree has one geography. The selected person is the viewport
 // target, not a reason to reorder older generations on every click.
-export function layoutTreeOverview(people, relations, { selfId,style,spacing,era,life } = {}) {
+export function layoutTreeOverview(people, relations, { selfId,style,spacing,era,life,printGap } = {}) {
   const incoming = new Map(people.map(p => [p.id,new Set()]));
   for (const r of relations) {
     if (r.relation_type==='parent_child' && incoming.has(r.person_a_id))
@@ -713,7 +713,7 @@ export function layoutTreeOverview(people, relations, { selfId,style,spacing,era
   }
   let best, score;
   for (const centerId of anchors) {
-    const plan = layoutWholeFamily(people,relations,{ centerId,layoutMode:'whole',style,spacing,era,life,
+    const plan = layoutWholeFamily(people,relations,{ centerId,layoutMode:'whole',style,spacing,era,life,printGap,
       branchOrder:ancestorBranchOrder(people,relations,centerId) });
     const rank = [plan.paths.filter(p => p.detour && !p.past).length,bridgeCount(plan),
       plan.shortBends || 0,plan.width];
@@ -813,6 +813,17 @@ export function layoutWholeFamily(people, relations, options = {}) {
           && detours(next)<=detours(best)) {best=next;break;}
       }
     }
+    // Use slack only after the original routing has passed its safety checks.
+    if (options.layoutMode && !best.metrics.classic && best.nodes.length>1) {
+      const refined=refineKinSpacing(best,true);
+      if (refined) {
+        const trial=buildTree(people,relations,options,preferCurrent,new Map(),{...best.placement,refined});
+        const detours=p=>p.paths.filter(path=>path.detour && !path.past).length;
+        if (bridgeCount(trial)<=bridgeCount(best) && trial.shortBends<=best.shortBends &&
+            closeRails(trial).length<=closeRails(best).length && trial.width<=best.width*1.03 &&
+            detours(trial)<=detours(best)) best=trial;
+      }
+    }
     const {placement:usedPlacement,siblingGapCount,...result}=best;
     return result;
   };
@@ -876,7 +887,7 @@ export function railShift(plan,{a,b}) {
 
 // Optimize only horizontal coordinates, in units of one person. Project each
 // trial back onto the original row order and straight parent/child stems.
-export function refineKinSpacing(plan) {
+export function refineKinSpacing(plan,balance=false) {
   const stride=TREE_NODE_WIDTH+plan.metrics.personGap;
   const people=new Map(plan.nodes.map(n=>[n.person.id,{row:n.y,x:n.x/stride,start:n.x/stride}]));
   const get=id=>people.get(id);
@@ -887,6 +898,12 @@ export function refineKinSpacing(plan) {
     rows.get(p.row).push(p);
   }
   const goals=[],limits=[];
+  const couples=new Set(plan.partnerPairs.flatMap(([a,b])=>[get(a),get(b)]));
+  const siblings=plan.drawingJunctions.map(j=>new Set(j.childIds));
+  function pitch(a,b) {
+    if (couples.has(a) && plan.partnerPairs.some(pair=>pair.includes(a.id)&&pair.includes(b.id))) return 1;
+    return siblings.some(set=>set.has(a.id)&&set.has(b.id)) ? 1.09 : 1.35;
+  }
   // Each term is a signed distance between two points or midpoints.
   function add(nodes,weights,target,strength,hard=false) {
     const norm=weights.reduce((s,w)=>s+w*w,0);
@@ -896,7 +913,16 @@ export function refineKinSpacing(plan) {
   const lo=24/stride;
   for (const row of rows.values()) {
     row.sort(order);
-    for (let i=1;i<row.length;i++) add([row[i-1],row[i]],[-1,1],1,0,true);
+    // A fully packed run with a marriage joining two sibling groups already
+    // reads as a single rhythmic row. Keep that exact pitch across the join.
+    const packed=balance && row.length>=4 && row.every((p,i)=>!i ||
+      (Math.abs(p.start-row[i-1].start-1)<.00001 && pitch(row[i-1],p)<1.3));
+    for (let i=1;i<row.length;i++) {
+      const a=row[i-1], b=row[i];
+      if (packed) {add([a,b],[-1,1],1,1,true);continue;}
+      add([a,b],[-1,1],1,0,true);
+      if (balance && b.start-a.start<1.55) add([a,b],[-1,1],pitch(a,b),.84);
+    }
   }
   for (const [u,v] of plan.partnerPairs) {
     const [a,b]=[get(u),get(v)].sort(order);
@@ -911,11 +937,12 @@ export function refineKinSpacing(plan) {
     const aligned=kids.find(k=>Math.abs(k.start-origin)<.001);
     if (!aligned && Math.abs(origin-(kids[0].start+kids.at(-1).start)/2)<.001) add([...parents,kids[0],kids.at(-1)],[...weights,-.5,-.5],0,1,true);
     if (aligned) add([...parents,aligned],[...weights,-1],0,1,true);
+    if (balance && kids.length===1 && !aligned) add([...parents,kids[0]],[...weights,-1],0,.9);
     if (kids.length>1) {
-      add([...parents,kids[0],kids.at(-1)],[...weights,-.5,-.5],0,.22);
+      add([...parents,kids[0],kids.at(-1)],[...weights,-.5,-.5],0,balance ? .55 : .22);
       for (let i=1;i<kids.length;i++) {
         const steps=rows.get(kids[i].row).indexOf(kids[i])-rows.get(kids[i].row).indexOf(kids[i-1]);
-        add([kids[i-1],kids[i]],[-1,1],steps,.65,kids[i].start-kids[i-1].start<=steps+.001);
+        add([kids[i-1],kids[i]],[-1,1],balance && steps===1?1.09:steps,.65,!balance && kids[i].start-kids[i-1].start<=steps+.001);
       }
     }
   }
@@ -933,7 +960,7 @@ export function refineKinSpacing(plan) {
   }
   for (let step=0;step<700;step++) {
     if (step<25) project(goals,.32);
-    for (const p of people.values()) p.x=Math.max(lo,p.start-2,Math.min(lo+width,p.start+2,p.x));
+    for (const p of people.values()) p.x=Math.max(lo,p.start-2,Math.min(lo+width*(balance?1.025:1),p.start+2,p.x));
     if (project(limits,1)<1e-9 && step>=25) break;
   }
   // Reject a trial if tightly packed rows prevented convergence.
@@ -947,6 +974,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
   const { centerId, generations, layoutMode, style, spacing, era, allRelations } = options;
   let { branchOrder } = options;
   const metrics = familyTreeMetrics(style,spacing);
+  if (style==='photo' && options.printGap) metrics.rowHeight+=options.printGap;
   if (layoutMode === 'whole' && people.length > 24) {
     metrics.columnGap = metrics.classic ? 48 : 56;
     metrics.personGap = metrics.classic ? 16 : 22;
