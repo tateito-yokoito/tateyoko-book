@@ -1,3 +1,4 @@
+import {unionFields,supportsUnionDetails} from './treeUnion.js';
 import { treeNeighbors } from './familyTreeModel.js';
 import { familyMediaMime, uploadFamilyMedia } from './familyStorage.js';
 // Free family-place records are person-centred. They never create or update a
@@ -83,7 +84,10 @@ export async function addFamilyPlacePerson(client, familyId, fields, isSelf, anc
     input_maiden_name_kana: fields.maiden_name_kana?.trim() || null,
   };
   const { data, error } = relation === 'spouse' && spouseEndReason
-    ? await client.rpc('create_family_tree_person_with_spouse_end_reason', { ...input, input_spouse_end_reason: spouseEndReason })
+    ? typeof spouseEndReason==='object'
+      ? await client.rpc('create_family_tree_person_with_union',{...input,input_spouse_end_reason:spouseEndReason.end,
+        input_union_kind:spouseEndReason.kind,input_anchor_order:spouseEndReason.anchor,input_other_order:spouseEndReason.other})
+      : await client.rpc('create_family_tree_person_with_spouse_end_reason', { ...input, input_spouse_end_reason: spouseEndReason })
     : await client.rpc('create_family_tree_person_with_name_details', input);
   if (error || !data) throw error || new Error('人物を登録できませんでした');
   return data;
@@ -145,7 +149,8 @@ export async function updateFamilyPlacePerson(client, personId, fields,
 
 export async function familyPlaceRelations(client, familyId) {
   const { data, error } = await client.from('family_person_relations')
-    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason,parentage_kind,created_at')
+    .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason,parentage_kind,created_at'
+      +(supportsUnionDetails(client)?',union_kind,union_order_a,union_order_b':''))
     .eq('family_id', familyId).order('created_at');
   if (error) throw error;
   return data || [];
@@ -184,7 +189,8 @@ export async function saveFamilyPlaceRelation(client, familyId, anchorId, otherI
   } else if (role !== 'child') throw new Error('関係を選んでください');
   const payload = { family_id: familyId, person_a_id: personA,
     person_b_id: personB, relation_type: relationType,
-    spouse_end_reason: relationType === 'spouse' ? spouseEndReason : null,
+    ...(relationType==='spouse'?unionFields(spouseEndReason,personA===anchorId)
+      : {spouse_end_reason:null,...(supportsUnionDetails(client)?{union_kind:null,union_order_a:null,union_order_b:null}:{})}),
     ...(relationType === 'spouse' || parentage != null ? { parentage_kind:relationType === 'spouse' ? null : parentage } : {}) };
   const query = existingId
     ? client.from('family_person_relations').update(payload).eq('id', existingId)
@@ -203,7 +209,7 @@ export async function confirmFamilyPlaceParentage(client, familyId, relationId, 
 
 export async function updateFamilyPlaceSpouseEndReason(client, familyId, anchorId, otherId, reason) {
   const [first, second] = [anchorId, otherId].sort();
-  const { data, error } = await client.from('family_person_relations').update({ spouse_end_reason: reason })
+  const { data, error } = await client.from('family_person_relations').update(unionFields(reason,first===anchorId))
     .eq('family_id',familyId).eq('relation_type','spouse').eq('person_a_id',first).eq('person_b_id',second)
     .select('id').single();
   if (error || !data) throw error || new Error('配偶者との関係を保存できませんでした');

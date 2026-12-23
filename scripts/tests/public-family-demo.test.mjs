@@ -254,3 +254,21 @@ test('demo confirms an additional parent and retains the adopted relationship', 
   await confirmFamilyPlaceParentage(client,familyId,extraLink,'adoptive');
   assert.equal((await relation(extraLink)).parentage_kind,'adoptive');
 });
+
+import {unionDraft,unionMark} from '../../src/lib/treeUnion.js';
+test('partnership order follows each person on create and reversed edit',async()=>{
+  resetPublicDemo();
+  const family='demo-family';
+  const value={kind:'partnership',end:'separated',anchor:2,other:1};
+  const added=await addFamilyPlacePerson(client,family,{family_name:'青葉',given_name:'春子'},false,'self','spouse',value);
+  const read=async()=> (await familyPlaceRelations(client,family)).find(row=>row.relation_type==='spouse'&&[row.person_a_id,row.person_b_id].includes(added));
+  const row=await read();
+  assert.deepEqual(unionDraft(row,'self'),value);
+  assert.equal(unionMark(row,added).label,'1｜2');
+  assert.equal(unionMark(row,added).slash,true);
+  const next={kind:'marriage',end:'widowed',anchor:1,other:3};
+  await updateFamilyPlaceSpouseEndReason(client,family,added,'self',next);
+  assert.deepEqual(unionDraft(await read(),added),next);
+  assert.equal(unionMark(await read(),'self').label,'死別 3｜1');
+  assert.deepEqual(unionMark(await read(),added,false),{kind:'neutral',label:'',slash:false});
+});

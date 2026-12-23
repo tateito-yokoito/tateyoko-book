@@ -1,3 +1,4 @@
+import {unionFields,supportsUnionDetails} from './lib/treeUnion.js';
 import {attachPersonalAudio} from './lib/familyPlaceData.js'
 import {TimelinePublicationInbox,useFamilyTimelinePublication} from './FamilyTimelinePublication.jsx';
 import { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
@@ -1259,7 +1260,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         const reason = link.spouseEndReason;
         const relationId = await updateFamilyPlaceSpouseEndReason(dataClient, familyId, link.anchorId, personId, reason);
         link.savedSpouseEndReason = reason;
-        setRelations(previous => previous.map(row => row.id === relationId ? { ...row, spouse_end_reason: reason } : row));
+        setRelations(previous => previous.map(row => row.id === relationId ? { ...row, ...unionFields(reason,row.person_a_id===link.anchorId) } : row));
       }
       setProfileSaveStatus('saved');
       return true;
@@ -2206,7 +2207,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       recordStore={contextualRecords ? timelineRecordStore : null}
       initialSectionRef={profileSection === 'relations' ? relationSectionRef : null}
       onSaved={()=>loadHome(user)} onBack={profileReturnToTree ? returnToTree : ()=>setScreen('person')}>
-      {canManageFamily && (      <FamilyRelationshipEditor person={person} people={people} relations={relations}
+      {canManageFamily && (      <FamilyRelationshipEditor detailed={supportsUnionDetails(dataClient)} person={person} people={people} relations={relations}
         sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}
         suggestions={relationshipSuggestions} busy={busy}
         onSave={(otherId,role,relationId,endReason,parentage) => saveRelationship(person.id,otherId,role,relationId,endReason,parentage)}
@@ -2249,12 +2250,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             } else if (profileDraft.current !== savedProfile.current && relation !== 'sibling') scheduleProfileSave();
           }}>
           <option value="">その他・未設定</option><option value="father">父</option>
-          <option value="mother">母</option><option value="spouse">配偶者</option>
+          <option value="mother">母</option><option value="spouse">配偶者・パートナー</option>
           <option value="child">子</option><option value="sibling">兄弟姉妹</option>
         </select></label>}
         {newPersonAnchorId && newPersonRelation !== 'spouse' && <p className="fp-note">{relationAnchor?.display_name}さんの
           {({father:'父',mother:'母',spouse:'配偶者',child:'子ども',sibling:'兄弟姉妹'})[newPersonRelation]}として追加します。</p>}
-        {newPersonRelation === 'spouse' && relationAnchor && <SpouseRelationshipField
+        {newPersonRelation === 'spouse' && relationAnchor && <SpouseRelationshipField detailed={supportsUnionDetails(dataClient)}
           personName={relationAnchor.display_name} value={spouseEndReason} disabled={busy || profileSaveStatus === 'saving'}
           onChange={reason => {
             setSpouseEndReason(reason);
@@ -2303,7 +2304,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             canEdit demo={publicDemo} ensurePerson={async () => await persistProfile(true) ? profilePersonId.current : null}/>}/>
       </form>}
       {!addingFamily && person && <>
-      <FamilyRelationshipEditor person={person} people={people} relations={relations}
+      <FamilyRelationshipEditor detailed={supportsUnionDetails(dataClient)} person={person} people={people} relations={relations}
         sectionRef={relationSectionRef} primaryHeading={profileSection === 'relations'}
         suggestions={relationshipSuggestions} busy={busy}
         onSave={(otherId,role,relationId,endReason,parentage) => saveRelationship(person.id,otherId,role,relationId,endReason,parentage)}

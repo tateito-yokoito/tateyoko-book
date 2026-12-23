@@ -1,4 +1,4 @@
-export const spouseEndReasonLabels = { divorced:'離婚', widowed:'死別' };
+export const spouseEndReasonLabels = { divorced:'離婚', separated:'関係解消', widowed:'死別' };
 export const parentageKind = relation => relation.parentage_kind || 'biological';
 
 export function parentageLabel(relation, role, other) {

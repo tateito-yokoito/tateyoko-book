@@ -19,14 +19,18 @@ function Column({text,x,y,size=1,life=false}) {
 function Stroke({line:l}) {
   const vertical=l.x!==undefined;
   const d=vertical?'M '+l.x+' '+l.y1+' V '+l.y2:'M '+l.x1+' '+l.y+' H '+l.x2;
-  const double=l.kind==='adoptive'||l.kind==='spouse';
+  const double=l.kind==='adoptive'||(l.kind==='spouse' && l.mark?.kind==='marriage');
+  const middle=(l.x1+l.x2)/2;
   return <g fill="none">
     {l.cross?.filter(y=>y>l.y1 && y<l.y2).map((y,i)=><path key={i}
       d={'M '+l.x+' '+(y-.19)+' v .38'} stroke="white" strokeWidth={double ? .42 : .29}/>)}
     {(double ? [-.075,.075] : [0]).map(offset=>
       <path key={offset} d={d} stroke="#282721" strokeLinecap="butt" strokeWidth=".057"
         transform={vertical ? `translate(${offset} 0)` : `translate(0 ${offset})`}
-        strokeDasharray={l.kind==='past'?'.26 .16':undefined}/>)}
+        />)}
+    {l.mark?.slash && <path d={'M '+(middle-.23)+' '+(l.y+.22)+' l .31 -.44'} stroke="#282721" strokeWidth=".075"/>}
+    {l.mark?.label && <text x={middle} y={l.y-.32} textAnchor="middle" fill="#282721"
+      fontSize={l.mark.label.length>5?.43:.55}>{l.mark.label}</text>}
   </g>;
 }
 
@@ -76,7 +80,7 @@ export function PaperPage({layout,page,index,title,credit,date,brand}) {
       <TreeDrawing nodes={nodes} lines={lines}/>
     </g>
     <g fontSize="9">
-      <text x={inset} y={H-inset}>横二重線　夫婦　　縦一重線　親子{hasAdoption?'　　子への縦二重線　養子縁組':''}{lines.some(l=>l.kind==='past')?'　　破線　離婚':''}</text>
+      <text x={inset} y={H-inset}>{lines.some(l=>l.mark?.kind==='neutral')?'横線　配偶者・パートナー':'横二重線　婚姻'+(lines.some(l=>l.mark?.kind==='partnership')?'　横一重線　内縁・事実婚':'')+(lines.some(l=>l.mark?.slash)?'　斜線　離婚・関係解消':'')+(lines.some(l=>l.mark?.sequence)?'　左｜右　各人の婚姻・パートナー順':'')}　縦一重線　親子{hasAdoption?'　子への縦二重線　養子縁組':''}</text>
       {total>1 && <text x={W/2} y={H-inset} textAnchor="middle">{r>0?'↑ '+(index+1-cols)+'　':''}{c>0?'← '+index+'　':''}【 {index+1} / {total} 】{c+1<cols?'　'+(index+2)+' →':''}{r+1<rows?'　'+(index+1+cols)+' ↓':''}</text>}
       {brand && <text x={W-inset} y={H-inset} textAnchor="end">たて糸 ∞ よこ糸</text>}
     </g>
@@ -129,7 +133,7 @@ export default function TreePaper({plan,centerId,familyName,settings={style:"for
       </div>
       {formal && <div className="tp-checks">{[[japanese,setJapanese,'作成日を和暦に'],[brand,setBrand,'サービス名']].map(([v,set,t])=>
         <label key={t}><input type="checkbox" checked={v} onChange={()=>set(!v)}/>{t}</label>)}</div>}
-      <details className="tp-settings"><summary>印刷用の名前・年月日・年齢</summary>
+      <details className="tp-settings"><summary>印刷用の名前・年月日・年齢・婚姻関係</summary>
         <TreeSettings settings={settings} change={change}/>
       </details>
       {!formal && details}

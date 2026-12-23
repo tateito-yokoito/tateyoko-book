@@ -1,3 +1,4 @@
+import {unionMark} from './treeUnion.js';
 import {personTreeLifeCaption} from './personAge.js';
 import { treeNameLabels } from './treeNameLabels.js';
 import { TREE_NODE_WIDTH } from './familyTreeLayout.js';
@@ -30,7 +31,9 @@ export function verticalLifeText(text) {
 export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
   const labels = treeNameLabels(plan,centerId,mode,false);
   const stride = TREE_NODE_WIDTH+plan.metrics.personGap;
-  const x = px => px*2.31/stride;
+  const detailed=settings?.showUnion!==false;
+  const wide=detailed && plan.paths.some(p=>p.endReason || p.union?.union_order_a || p.union?.union_order_b);
+  const x = px => px*(wide?4.8:2.31)/stride;
   const nodes = plan.nodes.map(n=>{
     const p=n.person, name=labels.get(p.id);
     const old = maiden && p.maiden_name && p.maiden_name!==p.family_name && !name.includes(p.maiden_name)
@@ -73,7 +76,8 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
       issues.push('離れた配偶者の接続は画面と同じ形式で出力してください');
       continue;
     }
-    lines.push({x1:a.x+.6,x2:b.x-(b.old.length?1.26:.6),y:a.y,kind:path?.past?'past':'spouse'});
+    const mark=unionMark(path?.union || {spouse_end_reason:path?.endReason},a.id,detailed);
+    lines.push({x1:a.x+.6,x2:b.x-(b.old.length?1.26:.6),y:a.y,kind:'spouse',mark});
   }
   for(const l of links) {
     const parents=l.parentIds.map(id=>byId.get(id));

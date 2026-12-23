@@ -24,6 +24,7 @@ export function TreeSettings({settings,change}) {
     {select('生年月日','birth',dates)}
     {select('没年月日','death',dates)}
     {toggle('年齢・享年を表示','showAge')}
+    {toggle('婚姻関係の詳細を表示','showUnion')}
     {select('年代表記','era',{gregorian:'西暦',japanese:'和暦'})}
     <button type="button" className="ft-menu-row" onClick={()=>change('reset')}>このスタイルを初期設定に戻す</button>
   </>;

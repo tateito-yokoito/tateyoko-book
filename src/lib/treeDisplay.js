@@ -4,11 +4,11 @@ const choices = {
   birth:['off','year','date'], death:['off','year','date'],
   paperSize:['A4','A3','A2','A1','A0','BOOK','custom'], split:[true,false],
   brand:[true,false],japaneseDate:[true,false],
-  showMaiden:[true,false], showAge:[true,false],
+  showUnion:[true,false],showMaiden:[true,false], showAge:[true,false],
 };
 export function styleDefaults(style) {
   const date = style==='classic' ? 'year' : 'off';
-  return {nameMode:style==='formal'?'auto':'full',showMaiden:style!=='photo',
+  return {showUnion:true,nameMode:style==='formal'?'auto':'full',showMaiden:style!=='photo',
     birth:date,death:date,showAge:style!=='formal',era:style==='formal'?'japanese':'gregorian'};
 }
 export function readPreferences(saved,initial='photo') {

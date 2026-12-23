@@ -31,7 +31,7 @@ const tables=new Set(('book_answer_photo_drafts persons user_person_links family
 const read=new Set(('family_story_sharing_choices family_place_access_allowed book_answer_lock_state family_timeline_publication_options family_record_timeline_status family_managed family_voice_edit_context family_profile_editor get_family_profile_portrait list_family_sharing_groups family_profile_edit_permissions get_supported_book_purchase_context list_family_place_households list_family_household_picker_registered_people read_family_tree_people list_family_home_groups read_own_family_relation_inputs family_home_growth list_supported_story_projects family_journey family_list_workspaces list_family_timeline_with_people list_contextual_family_place_person_books list_family_place_person_books family_ring_trial_unlinked family_ring_delegated_book_answers family_ring_edited_stories family_ring_mirrored_answers family_ring_delegated_answer_media get_book_work book_story_text_edit_context book_question_preparation_allowed book_visible_content_states book_story_deletion_allowed family_person_record_sharing_settings family_person_ring_area family_person_bookshelf_area family_person_timeline_area family_record_shelf_for_person list_family_record_timeline list_family_event_records list_family_profile_event_records book_record_photos_for_preview').split(' '))
 const groups=['create_family_sharing_group','manage_family_sharing_group','set_family_home_group_person']
  const recording=['family_finish_starting_chapter','family_commit_voice','family_revise_voice','save_shared_book_answer_with_lock','family_skip_question','family_theme_navigate','save_supported_story_text']
- const edits=new Set([...groups,...recording,'add_custom_story_question','create_family_tree_person_with_name_details','create_family_tree_person_with_spouse_end_reason','family_edit_story','family_ring_update_book_story','save_book_selection','adjust_book_question'])
+ const edits=new Set([...groups,...recording,'add_custom_story_question','create_family_tree_person_with_name_details','create_family_tree_person_with_spouse_end_reason','create_family_tree_person_with_union','family_edit_story','family_ring_update_book_story','save_book_selection','adjust_book_question'])
 const fields=new Set(('display_name family_name given_name family_name_kana given_name_kana maiden_name maiden_name_kana birth_year birth_month birth_day birth_time birth_historical_date is_deceased death_year death_month death_day death_historical_date notes gender').split(' '))
 async function identity(tx:any,id:string){
  // Transaction-local RLS context. Never issue a bearer token for the subject.
@@ -384,12 +384,12 @@ async function request(actor:string,b:any,put:any){
    result=before?await tx`update public.book_cover_settings set ${tx(values)} where book_project_id=${resource} returning *`:await tx`insert into public.book_cover_settings ${tx({...values,book_project_id:resource})} returning *`
    check(result.length===1)
   }else if(op==='relation'){
-   const keys=['family_id','person_a_id','person_b_id','relation_type','spouse_end_reason','parentage_kind']
+   const keys=['family_id','person_a_id','person_b_id','relation_type','spouse_end_reason','parentage_kind','union_kind','union_order_a','union_order_b']
    check(Object.keys(payload).length>0&&Object.keys(payload).every(k=>keys.includes(k)))
    resource=b.relation
    if(resource){
     ;[before]=await tx`select * from public.family_person_relations where id=${resource} for update`
-    check(before&&keys.every(k=>before[k]===b.expected[k])&&(!payload.family_id||payload.family_id===before.family_id))
+    check(before&&keys.every(k=>before[k]===(b.expected[k]??null))&&(!payload.family_id||payload.family_id===before.family_id))
     result=await tx`update public.family_person_relations set ${tx(payload)} where id=${resource} returning *`
    }else result=await tx`insert into public.family_person_relations ${tx(payload)} returning *`
    check(result.length===1);resource=result[0].id

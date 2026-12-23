@@ -33,7 +33,7 @@ export function createOperatorClient(session, send, notify) {
  }
  const groups=['create_family_sharing_group','manage_family_sharing_group','set_family_home_group_person']
  const recording=['family_finish_starting_chapter','family_commit_voice','family_revise_voice','save_shared_book_answer_with_lock','family_skip_question','family_theme_navigate','save_supported_story_text']
- const edits=new Set([...groups,...recording,'add_custom_story_question','create_family_tree_person_with_name_details','create_family_tree_person_with_spouse_end_reason','family_edit_story','family_ring_update_book_story','save_book_selection','adjust_book_question'])
+ const edits=new Set([...groups,...recording,'add_custom_story_question','create_family_tree_person_with_name_details','create_family_tree_person_with_spouse_end_reason','create_family_tree_person_with_union','family_edit_story','family_ring_update_book_story','save_book_selection','adjust_book_question'])
  // Home loads people and relationships concurrently. Resolve the subject's
  // household before overlaying private links, regardless of response order.
  const loadingPeople=new Map()

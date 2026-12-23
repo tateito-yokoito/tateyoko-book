@@ -268,7 +268,7 @@ export function roundedTreePath(points) {
 }
 
 const pairKey = (a,b) => [a,b].sort().join(':');
-const isDivorced = link => link.spouse_end_reason === 'divorced'
+const isDivorced = link => ['divorced','separated'].includes(link.spouse_end_reason)
   || (!link.spouse_end_reason && ['元配偶者','元パートナー'].includes(link.kind));
 const isPast = link => isDivorced(link) || link.spouse_end_reason === 'widowed';
 
@@ -749,6 +749,11 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     metrics.columnGap = metrics.classic ? 48 : 56;
     metrics.personGap = metrics.classic ? 16 : 22;
   }
+  if (options.life?.showUnion!==false && relations.some(r=>r.union_order_a || r.union_order_b)) {
+    metrics.personGap=Math.max(metrics.personGap,54);
+    metrics.familyGap=Math.max(metrics.familyGap,64);
+    metrics.columnGap=Math.max(metrics.columnGap,72);
+  }
   const { classic, rowHeight, height:nodeHeight, middle, radius, stem, personGap, familyGap, columnGap } = metrics;
   if (!people.length) return { width:0, height:0, nodes:[], paths:[], childJunctions:[], adoptiveRoutes:[], metrics };
   const known = new Set(people.map(person => person.id));
@@ -988,7 +993,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     for (const [key,route] of rowRoutes) {
       anchors.set(key,route.x);
       // Partner lines on the name row leave little room for a label above them.
-      const labelSpace = route.endReason === 'widowed' ? 16 : 0;
+      const labelSpace = route.endReason === 'widowed' || metrics.personGap>=54 ? 18 : 0;
       if (route.detour) clearance = Math.max(clearance,-route.y-middle+12+labelSpace);
       else if (classic) clearance = Math.max(clearance,labelSpace);
     }
@@ -1475,7 +1480,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     const points = [{x:originX,y:originY},...(direct ? [] : [{x:originX,y:trunkTop},{x,y:trunkTop}]),{x,y}];
     const trunkId = `trunk:${key}`;
     parentLines.add(key,trunkId,trunk,points,route?.detour ? {x:originX,y:originY} : null,stemKind);
-    if (route && !route.past && (direct ? y : trunkTop)-originY>TREE_SPOUSE_RAIL_WIDTH/2) {
+    if (route && (direct ? y : trunkTop)-originY>TREE_SPOUSE_RAIL_WIDTH/2) {
       spouseStarts.set(trunkId,{ x:originX,y:originY });
     }
     // Extend the sibling rail to the outside of both independent strokes.
@@ -1495,6 +1500,13 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     const { x,y } = start;
     return { ...path, spouseD:`M ${x} ${y+TREE_SPOUSE_RAIL_WIDTH/2}` + path.d.slice(`M ${x} ${y}`.length) };
   });
+  const byLink=new Map(marriages.map(r=>[r.id,r]));
+  for (const path of paths) {
+    const link=byLink.get(path.id);
+    if (!link) continue;
+    path.union=link;
+    path.leftId=byId.get(link.person_a_id).x<byId.get(link.person_b_id).x?link.person_a_id:link.person_b_id;
+  }
   paths.push(...parentPaths);
   const adoptiveRoutes = parentPaths.filter(path=>path.parentage==='adoptive');
   const shortBends = forks.filter(f => f.children.length===1

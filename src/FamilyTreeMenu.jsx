@@ -54,7 +54,10 @@ export default function FamilyTreeMenu({ settings, onSettingChange, onShare }) {
           <details className="ft-menu-legend">
             <summary className="ft-menu-row">凡例<ChevronDown aria-hidden="true"/></summary>
             <ul>
-              <li><span aria-hidden="true" className="ft-legend-spouse"/>夫婦</li>
+              {settings.showUnion===false ? <li>横線　配偶者・パートナー（詳細なし）</li> : <>
+                <li>横二重線　婚姻</li><li>横一重線　内縁・事実婚</li>
+                <li>斜線　離婚・関係解消</li><li>左｜右　それぞれの婚姻・パートナー順（– は未登録）</li>
+              </>}
               <li><span aria-hidden="true" className="ft-legend-parent"/>実親子</li>
               <li><span aria-hidden="true" className="ft-legend-adoptive"/>養親子</li>
             </ul>
