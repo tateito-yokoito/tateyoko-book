@@ -187,6 +187,20 @@ function parentChildEntry(fork,child,forks,classic) {
       port.node !== child.node || Math.abs((port.entry ?? port.x)-entry)>=(classic ? 15 : 8)))) ?? x;
 }
 
+// A straight stem consists of two segments. Do not put their shared endpoint
+// on another family's rail: the bridge router only sees segment interiors.
+export function separateStemJoints(forks) {
+  for (const f of forks) {
+    if (f.children.length!==1 || Math.abs(f.children[0].entry-f.x)>.001) continue;
+    const levels=forks.filter(g=>g!==f && g.left<f.x+3 && g.right>f.x-3 && g.right>g.left)
+      .map(g=>g.y);
+    if (!levels.some(y=>Math.abs(f.y-y)<10)) continue;
+    const choices=levels.flatMap(y=>[y-12,y+12]).filter(y=>y>=f.trunkTop+10 &&
+      y<=f.children[0].top-10 && levels.every(level=>Math.abs(level-y)>=10));
+    if (choices.length) f.y=choices.sort((a,b)=>Math.abs(a-f.y)-Math.abs(b-f.y))[0];
+  }
+}
+
 function collectParentPaths() {
   const paths = [], segments = [];
   const add = (key,id,d,points,junction,parentage) => {
@@ -788,6 +802,17 @@ export function layoutWholeFamily(people, relations, options = {}) {
         best=next;
       }
     }
+    if (options.layoutMode==='whole' && best.nodes.length>1) {
+      const target=refineKinSpacing(best);
+      const detours=p=>p.paths.filter(path=>path.detour && !path.past).length;
+      for (const fraction of target ? [1,.5,.25] : []) {
+        const refined=new Map(best.nodes.map(n=>[n.person.id,n.x+fraction*(target.get(n.person.id)-n.x)]));
+        const next=buildTree(people,relations,options,preferCurrent,new Map(),{...best.placement,refined});
+        if (bridgeCount(next)<=bridgeCount(best) && next.shortBends<=best.shortBends
+          && closeRails(next).length<=closeRails(best).length && next.width<=best.width+.001
+          && detours(next)<=detours(best)) {best=next;break;}
+      }
+    }
     const {placement:usedPlacement,siblingGapCount,...result}=best;
     return result;
   };
@@ -847,6 +872,75 @@ export function railShift(plan,{a,b}) {
       if (clear) return {ids,dx};
     }
   }
+}
+
+// Optimize only horizontal coordinates, in units of one person. Project each
+// trial back onto the original row order and straight parent/child stems.
+export function refineKinSpacing(plan) {
+  const stride=TREE_NODE_WIDTH+plan.metrics.personGap;
+  const people=new Map(plan.nodes.map(n=>[n.person.id,{row:n.y,x:n.x/stride,start:n.x/stride}]));
+  const get=id=>people.get(id);
+  const order=(a,b)=>a.start-b.start;
+  const rows=new Map();
+  for (const p of people.values()) {
+    if (!rows.has(p.row)) rows.set(p.row,[]);
+    rows.get(p.row).push(p);
+  }
+  const goals=[],limits=[];
+  // Each term is a signed distance between two points or midpoints.
+  function add(nodes,weights,target,strength,hard=false) {
+    const norm=weights.reduce((s,w)=>s+w*w,0);
+    (hard?limits:goals).push({nodes,weights,target,strength,norm});
+  }
+  const width=(plan.width-TREE_NODE_WIDTH-48)/stride;
+  const lo=24/stride;
+  for (const row of rows.values()) {
+    row.sort(order);
+    for (let i=1;i<row.length;i++) add([row[i-1],row[i]],[-1,1],1,0,true);
+  }
+  for (const [u,v] of plan.partnerPairs) {
+    const [a,b]=[get(u),get(v)].sort(order);
+    if (a.row===b.row && rows.get(a.row).indexOf(b)===rows.get(a.row).indexOf(a)+1)
+      add([a,b],[-1,1],1,1,b.start-a.start<=1.001);
+  }
+  for (const j of plan.drawingJunctions) {
+    const parents=j.parentIds.map(get), kids=[...j.childIds].map(get).sort(order);
+    if (!kids.length || kids.some(c=>c.row!==kids[0].row)) continue;
+    const weights=parents.map(()=>1/parents.length);
+    const origin=parents.reduce((s,p)=>s+p.start/parents.length,0);
+    const aligned=kids.find(k=>Math.abs(k.start-origin)<.001);
+    if (!aligned && Math.abs(origin-(kids[0].start+kids.at(-1).start)/2)<.001) add([...parents,kids[0],kids.at(-1)],[...weights,-.5,-.5],0,1,true);
+    if (aligned) add([...parents,aligned],[...weights,-1],0,1,true);
+    if (kids.length>1) {
+      add([...parents,kids[0],kids.at(-1)],[...weights,-.5,-.5],0,.22);
+      for (let i=1;i<kids.length;i++) {
+        const steps=rows.get(kids[i].row).indexOf(kids[i])-rows.get(kids[i].row).indexOf(kids[i-1]);
+        add([kids[i-1],kids[i]],[-1,1],steps,.65,kids[i].start-kids[i-1].start<=steps+.001);
+      }
+    }
+  }
+  function project(terms,rate) {
+    let worst=0;
+    for (const {nodes,weights,target,strength,norm} of terms) {
+      let error=-target;
+      for (let i=0;i<nodes.length;i++) error+=weights[i]*nodes[i].x;
+      if (!strength && error>=0) continue;
+      worst=Math.max(worst,Math.abs(error));
+      const delta=rate*error*(strength||1)/norm;
+      for (let i=0;i<nodes.length;i++) nodes[i].x-=weights[i]*delta;
+    }
+    return worst;
+  }
+  for (let step=0;step<700;step++) {
+    if (step<25) project(goals,.32);
+    for (const p of people.values()) p.x=Math.max(lo,p.start-2,Math.min(lo+width,p.start+2,p.x));
+    if (project(limits,1)<1e-9 && step>=25) break;
+  }
+  // Reject a trial if tightly packed rows prevented convergence.
+  for (const row of rows.values()) {
+    if (row.some((p,i)=>!Number.isFinite(p.x) || (i && p.x-row[i-1].x<1-1e-6))) return null;
+  }
+  return new Map([...people].map(([id,p])=>[id,Math.round(p.x*stride*10000)/10000]));
 }
 
 function buildTree(people, relations, options, preferCurrent, rowPadding, placement) {
@@ -1312,6 +1406,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
   for (const shift of placement?.shifts??[]) {
     for (const n of nodes) if (shift.ids.has(n.person.id)) n.x+=shift.dx;
   }
+  if (placement?.refined) for (const n of nodes) n.x=placement.refined.get(n.person.id);
   const minX=Math.min(...nodes.map(n=>n.x)), maxX=Math.max(...nodes.map(n=>n.x));
   const width=maxX-minX+TREE_NODE_WIDTH+48;
   for (const n of nodes) n.x+=24-minX;
@@ -1578,6 +1673,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
       }
     }
   }
+  separateStemJoints(forks);
   const parentLines = collectParentPaths();
   const drawingJunctions = [];
   const spouseStarts = new Map();
