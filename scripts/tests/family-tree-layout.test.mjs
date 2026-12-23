@@ -536,7 +536,7 @@ test('the close view moves one side of siblings outside the couple only when cro
   }
 });
 
-test('traditional ordering keeps both review families in birth order with at most one crossing', () => {
+test('move the couple to the sibling boundary to remove a crossing, keeping other siblings in birth order', () => {
   const {people,relations,couples} = treeOrderReview;
   const centerId = 'self';
   const branchOrder = ancestorBranchOrder(people,relations,centerId);
@@ -545,7 +545,7 @@ test('traditional ordering keeps both review families in birth order with at mos
     const rows = generation => plan.nodes.filter(node => node.generation===generation).map(node => node.person.id);
     for (const [generation,ids] of [
       [0,['spouse','self','sibling2','sibling1']],
-      [-1,['uncle2','uncle1','mother','father']],
+      [-1,['mother','father','uncle2','uncle1']],
       [1,['daughter','son']],
     ]) {
       assert.deepEqual(rows(generation).filter(id => ids.includes(id)),ids);
@@ -556,7 +556,7 @@ test('traditional ordering keeps both review families in birth order with at mos
       assert.equal(row[row.indexOf(wife)+1],husband);
       assert.equal(plan.paths.find(path => path.id===husband+'-'+wife).detour,false);
     }
-    assert.ok(plan.paths.reduce((sum,path) => sum+(path.bridges?.length ?? 0),0)<=1,`${layoutMode}/${style}`);
+    assert.equal(plan.paths.reduce((sum,path) => sum+(path.bridges?.length ?? 0),0),0,`${layoutMode}/${style}`);
   }
 });
 

@@ -1,7 +1,8 @@
+import {StyleSelect,TreeSettings} from './TreeSettings.jsx';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Menu, Share2, X } from 'lucide-react';
 
-export default function FamilyTreeMenu({ style, era, nameMode, showMaiden, onSettingChange, onShare }) {
+export default function FamilyTreeMenu({ settings, onSettingChange, onShare }) {
   const trigger = useRef(null);
   const dialog = useRef(null);
   const [open,setOpen] = useState(false);
@@ -39,30 +40,8 @@ export default function FamilyTreeMenu({ style, era, nameMode, showMaiden, onSet
         </header>
         <section aria-labelledby={id+'-display'}>
           <h3 id={id+'-display'}>表示設定</h3>
-          <label>表示スタイル
-            <select value={style || 'photo'} onChange={event => onSettingChange('style',event.target.value)}>
-              <option value="photo">写真家系図</option>
-              <option value="classic">クラシック家系図</option>
-              <option value="formal">正式家系図（縦書き）</option>
-            </select>
-          </label>
-          <label>名前の表示
-            <select value={nameMode} onChange={event => onSettingChange('nameMode',event.target.value)}>
-              <option value="full">姓名を表示</option>
-              <option value="auto">名字を自動省略</option>
-              <option value="given">名前のみ</option>
-            </select>
-          </label>
-          <label>旧姓を表示
-            <input type="checkbox" role="switch" checked={showMaiden}
-              onChange={event => onSettingChange('showMaiden',event.target.checked)}/>
-          </label>
-          <label>年代表記
-            <select value={era || 'gregorian'} onChange={event => onSettingChange('era',event.target.value)}>
-              <option value="gregorian">西暦</option>
-              <option value="japanese">和暦</option>
-            </select>
-          </label>
+          <StyleSelect style={settings.style} change={onSettingChange}/>
+          <TreeSettings settings={settings} change={onSettingChange}/>
         </section>
         <section aria-labelledby={id+'-share'}>
           <h3 id={id+'-share'}>共有・出力</h3>
@@ -75,7 +54,10 @@ export default function FamilyTreeMenu({ style, era, nameMode, showMaiden, onSet
           <details className="ft-menu-legend">
             <summary className="ft-menu-row">凡例<ChevronDown aria-hidden="true"/></summary>
             <ul>
-              <li><span aria-hidden="true" className="ft-legend-spouse"/>夫婦</li>
+              {settings.showUnion===false ? <li>横線　配偶者・パートナー（詳細なし）</li> : <>
+                <li>横二重線　婚姻</li><li>横一重線　内縁・事実婚</li>
+                <li>斜線　離婚・関係解消</li><li>左｜右　それぞれの婚姻・パートナー順（– は未登録）</li>
+              </>}
               <li><span aria-hidden="true" className="ft-legend-parent"/>実親子</li>
               <li><span aria-hidden="true" className="ft-legend-adoptive"/>養親子</li>
             </ul>

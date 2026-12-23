@@ -23,6 +23,7 @@ const settings={
  VITE_GUEST_TRIAL_ENABLED:'true',
  VITE_BOOK_CURRICULUM_ENABLED:String(process.env.QA_BOOK_CURRICULUM_ENABLED==='true'),
  VITE_FAMILY_CONNECTION_TEST:'true',
+ VITE_TREE_UNION_SCHEMA:String(process.env.QA_TREE_UNION_SCHEMA!=='false'),
  VITE_FAMILY_PLACE_ENABLED:'true',
  ...(recoveryReview ? {
   VITE_RECOVERY_ADMIN_TEST:'true',
@@ -103,6 +104,13 @@ await build({configFile:'vite.postcta-overlay.config.js',envDir:false,
  build:{outDir:path.join(outDir,'assets'),emptyOutDir:false}});
 // The overlay copies public files into assets. Only the configured root worker is served.
 fs.rmSync(path.join(outDir,'assets/pwa-sw.js'),{force:true});
+if(process.env.QA_TREE_UNION_SAMPLE==='true'){
+ const {buildSync}=await import('esbuild');
+ buildSync({entryPoints:['scripts/previews/tree-union-view.jsx'],bundle:true,external:['/previews/*'],
+  outfile:path.join(outDir,'union-sample.js'),minify:true,define:{'process.env.NODE_ENV':'"production"','import.meta.env':'{}'}});
+ fs.appendFileSync(path.join(outDir,'union-sample.css'),fs.readFileSync('scripts/previews/tree-union-view.css'));
+ fs.writeFileSync(path.join(outDir,'union-sample.html'),'<html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>婚姻関係の比較｜TEST</title><link rel="stylesheet" href="/union-sample.css"><div id="root"></div><script src="/union-sample.js"></script></html>');
+}
 const files=filesUnder(outDir);
 assert.equal(files.some(p=>/AdminReview.*\.js$/.test(p)),recoveryReview);
 assert.ok(files.every(p=>!/(?:private|\.env|sourcemap|\.map$)/i.test(path.relative(outDir,p))));

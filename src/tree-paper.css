@@ -19,3 +19,14 @@
  .tp-print .tp-page{display:block;break-inside:avoid;break-after:page;max-width:none}
  .tp-print .tp-page:last-child{break-after:auto}
 }
+.tp-settings{margin-top:10px;border-block:1px solid #e0e4dc;padding:8px 0;font-size:14px}
+.tp-settings summary{cursor:pointer;color:#205443;padding:6px 0}
+.tp-settings label{display:flex;justify-content:space-between;align-items:center;min-height:42px}
+.tp-settings select{background:white;color:#203d32;font:inherit;border:1px solid #bac8be;border-radius:7px;padding:5px}
+.tp-settings input{width:20px;height:20px;accent-color:#205443}
+.tp-settings button.ft-menu-row{background:none;color:#205443;font-size:13px;padding:9px 0}
+.tp-board{position:relative;overflow:hidden;height:30vh;background:white;pointer-events:none}
+.tp-board>.ft-full-board{position:absolute;left:50%;top:50%;transform-origin:center}
+.tp-board .ft-print-person{display:grid;position:absolute;width:112px;grid-template-rows:106px auto auto auto;justify-items:center;text-align:center}
+.tp-board .ft-print-avatar{display:block;width:92px;height:92px;border-radius:50%;align-self:center}
+.tp-board .family-avatar{width:100%;height:100%;border-radius:50%}

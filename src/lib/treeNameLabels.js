@@ -18,21 +18,42 @@ export function treeNameLabels(plan, centerId, mode, maiden) {
     links.get(a).push(b);
     links.get(b).push(a);
   }
+  const inherited = new Set();
   for (const { parentIds,childIds } of plan.childJunctions) {
-    for (const parent of parentIds) for (const child of childIds) connect(parent,child);
+    for (const parent of parentIds) for (const child of childIds) {
+      connect(parent,child);
+      if (people.get(parent)?.family_name && people.get(parent).family_name===people.get(child)?.family_name)
+        inherited.add(child);
+    }
   }
   for (const [a,b] of plan.partnerPairs || []) connect(a,b);
-  // Anchor each visible same-surname branch once, starting at the focus.
+  // Track connected namesakes separately from the origins of their surnames.
   const anchors = new Set(), branch = new Map();
   for (const id of [centerId,...people.keys()]) {
     if (!people.has(id) || branch.has(id)) continue;
-    anchors.add(id);
     const queue = [id];
     branch.set(id,id);
     for (const key of queue) for (const next of links.get(key)) {
       if (!branch.has(next)) { branch.set(next,id); queue.push(next); }
     }
   }
+  // A marriage may join independent lines. Keep each visible origin even
+  // when another branch of the same surname contains the selected person.
+  anchors.add(centerId);
+  const paired = new Set();
+  const changed = p => Boolean(p.maiden_name?.trim() && p.maiden_name.trim()!==p.family_name);
+  for (const [a,b] of plan.partnerPairs || []) {
+    const p=people.get(a), q=people.get(b);
+    if (!p?.family_name || p.family_name!==q?.family_name) continue;
+    paired.add(a); paired.add(b);
+    if (inherited.has(a) || inherited.has(b)) continue;
+    const dx = positions.get(a).x - positions.get(b).x;
+    const first=changed(p)!==changed(q) ? !changed(p)
+      : (p.gender==='male')!==(q.gender==='male') ? p.gender==='male'
+      : dx ? dx>0 : String(a)<String(b);
+    anchors.add(first?a:b);
+  }
+  for (const id of people.keys()) if (!paired.has(id) && !inherited.has(id)) anchors.add(id);
   // Use layout units, independent of zoom, page size or screen pixels.
   // Without reliable geometry retain the surname for ambiguous pairs.
   const stride = plan.metrics?.personGap + TREE_NODE_WIDTH;

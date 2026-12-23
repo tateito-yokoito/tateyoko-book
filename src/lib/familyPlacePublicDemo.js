@@ -1,3 +1,4 @@
+import {unionFields} from './treeUnion.js';
 import { applyTsumugiPublication, tsumugiHomeGrowth } from './applyTsumugiPublication.js';
 import { extendedPublicFamilyDemoTree, publicFamilyDemoTree } from './familyTreeDemoData.js';
 import { needsParentageConfirmation } from './familyTreeModel.js';
@@ -94,7 +95,7 @@ function rows(table,state) {
 function validateRelation(state,candidate,oldId = null) {
   const { person_a_id:a, person_b_id:b, relation_type:type } = candidate;
   if (candidate.spouse_end_reason != null && (type !== 'spouse'
-    || !['divorced','widowed'].includes(candidate.spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
+    || !['widowed',candidate.union_kind==='partnership'?'separated':'divorced'].includes(candidate.spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
   if (!state.people.some(p => p.id === a) || !state.people.some(p => p.id === b) || a === b)
     throw new Error('異なる登録済み人物を選んでください');
   const others = state.relations.filter(r => r.id !== oldId);
@@ -354,6 +355,7 @@ function createDemoClient(store, portraits) {
   const { read,write,restore } = store;
   const defaultPortraits = new Set(portraits.values());
   return {
+    localFamilyDemo:true,
     from(table) { return {
       select:() => new Query(store,table), insert:payload => new Query(store,table,'insert',payload),
       upsert:(payload,options) => new Query(store,table,'upsert',payload,options),
@@ -383,8 +385,9 @@ function createDemoClient(store, portraits) {
           return { data:[{ photo_count:photos.length-videos, video_count:videos,
             used_bytes:photos.reduce((sum, photo) => sum+photo.size_bytes, 0) }], error:null };
         }
+        const withUnion=name==='create_family_tree_person_with_union';
         const withEndReason = name === 'create_family_tree_person_with_spouse_end_reason';
-        if (name !== 'create_family_tree_person_with_name_details' && !withEndReason)
+        if (name !== 'create_family_tree_person_with_name_details' && !withEndReason && !withUnion)
           throw new Error(`公開デモでは ${name} を利用できません`);
         if (withEndReason && (args.input_is_self !== false || args.input_relation !== 'spouse'
           || !['divorced','widowed'].includes(args.input_spouse_end_reason))) throw new Error('配偶者との関係を確認してください');
@@ -403,6 +406,8 @@ function createDemoClient(store, portraits) {
         state.people.push(person);
         if (args.input_anchor_id && args.input_relation) {
           const relation = relationFromRole(args.input_anchor_id,person.id,args.input_relation);
+          if(withUnion) Object.assign(relation,unionFields({kind:args.input_union_kind,end:args.input_spouse_end_reason,
+            anchor:args.input_anchor_order,other:args.input_other_order},relation.person_a_id===args.input_anchor_id));
           if (withEndReason) relation.spouse_end_reason = args.input_spouse_end_reason;
           validateRelation(state,relation);
           flagParentage(state,relation);

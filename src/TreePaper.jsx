@@ -1,14 +1,16 @@
+import {StyleSelect,TreeSettings} from './TreeSettings.jsx';
+import {styleDefaults} from './lib/treeDisplay.js';
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { formalTree, paperLayout, sheets } from './lib/treePaper.js';
+import { columnAdvance, formalTree, paperLayout, sheets } from './lib/treePaper.js';
 import './tree-paper.css';
 
-function Column({text,x,y,size=1}) {
+function Column({text,x,y,size=1,life=false}) {
   let offset=0;
   return <text x={x} y={y} textAnchor="middle" fontSize={size}>
     {text.map((ch,i)=>{
       const top=offset;
-      offset+=ch===' ' ? .38 : 1.06;
+      offset+=columnAdvance(ch,life);
       return ch===' '?null:<tspan key={i} x={x} y={y+size*(top+.89)}>{ch==='（'?'︵':ch==='）'?'︶':ch}</tspan>;
     })}
   </text>;
@@ -17,14 +19,18 @@ function Column({text,x,y,size=1}) {
 function Stroke({line:l}) {
   const vertical=l.x!==undefined;
   const d=vertical?'M '+l.x+' '+l.y1+' V '+l.y2:'M '+l.x1+' '+l.y+' H '+l.x2;
-  const double=l.kind==='adoptive'||l.kind==='spouse';
+  const double=l.kind==='adoptive'||(l.kind==='spouse' && l.mark?.kind==='marriage');
+  const middle=(l.x1+l.x2)/2;
   return <g fill="none">
     {l.cross?.filter(y=>y>l.y1 && y<l.y2).map((y,i)=><path key={i}
       d={'M '+l.x+' '+(y-.19)+' v .38'} stroke="white" strokeWidth={double ? .42 : .29}/>)}
     {(double ? [-.075,.075] : [0]).map(offset=>
       <path key={offset} d={d} stroke="#282721" strokeLinecap="butt" strokeWidth=".057"
         transform={vertical ? `translate(${offset} 0)` : `translate(0 ${offset})`}
-        strokeDasharray={l.kind==='past'?'.26 .16':undefined}/>)}
+        />)}
+    {l.mark?.slash && <path d={'M '+(middle-.23)+' '+(l.y+.22)+' l .31 -.44'} stroke="#282721" strokeWidth=".075"/>}
+    {l.mark?.label && <text x={middle} y={l.y-.32} textAnchor="middle" fill="#282721"
+      fontSize={l.mark.label.length>5?.43:.55}>{l.mark.label}</text>}
   </g>;
 }
 
@@ -34,6 +40,8 @@ function TreeDrawing({nodes,lines}) {
       {nodes.map(n=><g key={n.id} data-paper-person={n.id}>
         <Column x={n.x} y={n.y-n.h/2} text={n.main}/>
         {n.old.length>0 && <Column x={n.x-.88} y={n.y-n.h/2} text={n.old} size={.69}/>}
+        {n.info?.map((text,i)=><Column key={i} text={text} size={.59} life
+          x={n.x+((n.info.length-1)/2-i)*.65} y={n.y-n.h/2+n.nameHeight+.3}/>)}
       </g>)}
   </>;
 }
@@ -48,8 +56,8 @@ export function FormalBoard({tree,people,centerId,onPerson}) {
     {tree.nodes.map(n=><button key={n.id} type="button" className="ft-formal-person"
       data-person-id={n.id} aria-current={n.id===centerId || undefined} aria-haspopup="dialog"
       aria-label={byId.get(n.id).display_name+'さんの人物メニュー'} onClick={()=>onPerson(n.id)}
-      style={{left:(n.x-(n.old.length ? .28 : 0))/tree.width*100+'%',top:n.y/tree.height*100+'%',
-        width:(n.old.length ? 2.1 : 1.64)/tree.width*100+'%',height:(n.h+.32)/tree.height*100+'%'}}/>)}
+      style={{left:(n.x-(n.old.length ? .28 : 0))/tree.width*100+'%',top:(n.y+n.extra/2)/tree.height*100+'%',
+        width:(n.old.length ? 2.1 : 1.64)/tree.width*100+'%',height:(n.h+n.extra+.32)/tree.height*100+'%'}}/>)}
   </>;
 }
 
@@ -72,25 +80,29 @@ export function PaperPage({layout,page,index,title,credit,date,brand}) {
       <TreeDrawing nodes={nodes} lines={lines}/>
     </g>
     <g fontSize="9">
-      <text x={inset} y={H-inset}>横二重線　夫婦　　縦一重線　親子{hasAdoption?'　　子への縦二重線　養子縁組':''}{lines.some(l=>l.kind==='past')?'　　破線　離婚':''}</text>
+      <text x={inset} y={H-inset}>{lines.some(l=>l.mark?.kind==='neutral')?'横線　配偶者・パートナー':'横二重線　婚姻'+(lines.some(l=>l.mark?.kind==='partnership')?'　横一重線　内縁・事実婚':'')+(lines.some(l=>l.mark?.slash)?'　斜線　離婚・関係解消':'')+(lines.some(l=>l.mark?.sequence)?'　左｜右　各人の婚姻・パートナー順':'')}　縦一重線　親子{hasAdoption?'　子への縦二重線　養子縁組':''}</text>
       {total>1 && <text x={W/2} y={H-inset} textAnchor="middle">{r>0?'↑ '+(index+1-cols)+'　':''}{c>0?'← '+index+'　':''}【 {index+1} / {total} 】{c+1<cols?'　'+(index+2)+' →':''}{r+1<rows?'　'+(index+1+cols)+' ↓':''}</text>}
       {brand && <text x={W-inset} y={H-inset} textAnchor="end">たて糸 ∞ よこ糸</text>}
     </g>
   </svg>;
 }
 
-export default function TreePaper({plan,centerId,familyName,mode,era,classic,vertical=false,showMaiden=false,onClose,children,details}){
-  const [size,setSize]=useState('A3'),[custom,setCustom]=useState([500,350]);
-  const [format,setFormat]=useState('formal'),[split,setSplit]=useState(true);
+export default function TreePaper({plan,centerId,familyName,settings={style:"formal",...styleDefaults("formal")},change,preview,onClose,children,details}){
+  const {paperSize:size='A3',custom=[500,350],split=true,brand=false,japaneseDate:japanese=true}=settings;
+  const setSize=v=>change('paperSize',v),setCustom=v=>change('custom',v);
+  const setSplit=v=>change('split',v),setBrand=v=>change('brand',v),setJapanese=v=>change('japaneseDate',v);
+  const {style:format,showMaiden:old,nameMode:name}=settings;
+
   const [title,setTitle]=useState(familyName?familyName+'家　系図':'家　系図'),[credit,setCredit]=useState('');
-  const [brand,setBrand]=useState(false),[japanese,setJapanese]=useState(era==='japanese');
-  const [old,setOld]=useState(vertical && showMaiden),[name,setName]=useState(mode);
-  const tree=useMemo(()=>formalTree(plan,centerId,name,old),[plan,centerId,name,old]);
+
+
+  const tree=useMemo(()=>formalTree(plan,centerId,name,old,settings),[plan,centerId,name,old,settings]);
   const formal=format==='formal';
   const dims=sheets[size] || custom.map(v=>Math.max(148,Math.min(1600,Number(v)||148)));
   const layout=paperLayout(tree,dims,split);
   const date=new Intl.DateTimeFormat(japanese?'ja-JP-u-ca-japanese':'ja-JP',{year:'numeric',month:'long',day:'numeric'}).format(new Date());
-  const screenPt=([w,h])=>Math.min((w-16)*96/25.4/plan.width,((h-16)*96/25.4-100)/plan.height)*12;
+  const boardScale=([w,h])=>Math.min((w-16)*96/25.4/plan.width,((h-16)*96/25.4-110)/plan.height);
+  const screenPt=d=>boardScale(d)*12;
   const one=d=>formal?paperLayout(tree,d).single:screenPt(d);
   const recommended=Object.keys(sheets).find(k=>k!=='BOOK' && one(sheets[k])>=9);
   const font=formal?layout.font:screenPt(dims);
@@ -104,10 +116,7 @@ export default function TreePaper({plan,centerId,familyName,mode,era,classic,ver
       <h2>家系図の印刷</h2>
       {children}
       <div className="tp-options">
-        <label>仕上げ<select value={format} onChange={e=>setFormat(e.target.value)}>
-          <option value="formal">正式家系図（縦書き）</option>
-          <option value="screen">{vertical ? "写真家系図" : <>画面と同じ（{classic?'クラシック':'写真'}）</>}</option>
-        </select></label>
+        <StyleSelect style={format} change={change} print/>
         <label>用紙<select value={size} onChange={e=>setSize(e.target.value)}>
           {Object.keys(sheets).map(s=><option key={s} value={s}>{s==='BOOK'?'A5 見開き':s+' 横'}</option>)}
           <option value="custom">サイズ指定</option>
@@ -117,19 +126,20 @@ export default function TreePaper({plan,centerId,familyName,mode,era,classic,ver
         {formal && <>
           <label>表題<input maxLength={16} value={title} onChange={e=>setTitle(e.target.value)}/></label>
           <label>作成者（任意）<input maxLength={18} value={credit} onChange={e=>setCredit(e.target.value)}/></label>
-          <label>名前の表示<select value={name} onChange={e=>setName(e.target.value)}>
-            <option value="auto">名字を自動省略</option><option value="full">姓名</option><option value="given">名前のみ</option>
-          </select></label>
           <label>印刷方法<select value={split?'auto':'one'} onChange={e=>setSplit(e.target.value==='auto')}>
             <option value="auto">小さい場合は分割</option><option value="one">一枚に収める</option>
           </select></label>
         </>}
       </div>
-      {formal && <div className="tp-checks">{[[old,setOld,'旧姓'],[japanese,setJapanese,'作成日を和暦に'],[brand,setBrand,'サービス名']].map(([v,set,t])=>
+      {formal && <div className="tp-checks">{[[japanese,setJapanese,'作成日を和暦に'],[brand,setBrand,'サービス名']].map(([v,set,t])=>
         <label key={t}><input type="checkbox" checked={v} onChange={()=>set(!v)}/>{t}</label>)}</div>}
+      <details className="tp-settings"><summary>印刷用の名前・年月日・年齢・婚姻関係</summary>
+        <TreeSettings settings={settings} change={change}/>
+      </details>
       {!formal && details}
+      {!formal && preview}
       <p className="tp-result">{plan.nodes.length}人　{formal?pages.length:1}枚　氏名 約{font.toFixed(1)}pt　{recommended?'一枚なら '+recommended+' 推奨':'大判または分割を推奨'}</p>
-      {font<8 && <p role="alert">名前が8pt未満です。用紙を大きくするか、正式家系図で分割してください。</p>}
+      {font<8 && <p role="alert">名前が8pt未満です。用紙を大きくするか、縦書き家系図で分割してください。</p>}
       {longHeader && <p role="alert">表題または作成者を短くしてください。</p>}
       {invalid && <p role="alert">148〜1600mmで指定してください。</p>}
       {issue && <p role="alert">{issue}</p>}
@@ -138,7 +148,7 @@ export default function TreePaper({plan,centerId,familyName,mode,era,classic,ver
     <button className="tp-submit" disabled={!!issue||invalid||longHeader} type="button" onClick={()=>window.print()}>PDFで保存・印刷</button>
     <button type="button" className="ft-edit-choice-close" onClick={onClose}>閉じる</button>
     {typeof document!=='undefined' && createPortal(<div className="tp-print" data-formal={formal && !issue && !invalid && !longHeader}>
-      <style>{'@page{size:'+w+'mm '+h+'mm;margin:0}@media print{.ft-print-sheet{width:'+w+'mm!important;height:'+h+'mm!important}}'}</style>
+      <style>{'@page{size:'+w+'mm '+h+'mm;margin:0}@media print{.ft-print-sheet{width:'+w+'mm!important;height:'+h+'mm!important}.ft-print-sheet .ft-print-board-wrap{--ft-paper-scale:'+boardScale(dims)+'!important}}'}</style>
       {formal && !issue && pages}
     </div>,document.body)}
   </>;
