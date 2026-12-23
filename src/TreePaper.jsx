@@ -2,15 +2,15 @@ import {StyleSelect,TreeSettings} from './TreeSettings.jsx';
 import {styleDefaults} from './lib/treeDisplay.js';
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { formalTree, paperLayout, sheets } from './lib/treePaper.js';
+import { columnAdvance, formalTree, paperLayout, sheets } from './lib/treePaper.js';
 import './tree-paper.css';
 
-function Column({text,x,y,size=1}) {
+function Column({text,x,y,size=1,life=false}) {
   let offset=0;
   return <text x={x} y={y} textAnchor="middle" fontSize={size}>
     {text.map((ch,i)=>{
       const top=offset;
-      offset+=ch===' ' ? .38 : 1.06;
+      offset+=columnAdvance(ch,life);
       return ch===' '?null:<tspan key={i} x={x} y={y+size*(top+.89)}>{ch==='（'?'︵':ch==='）'?'︶':ch}</tspan>;
     })}
   </text>;
@@ -36,7 +36,7 @@ function TreeDrawing({nodes,lines}) {
       {nodes.map(n=><g key={n.id} data-paper-person={n.id}>
         <Column x={n.x} y={n.y-n.h/2} text={n.main}/>
         {n.old.length>0 && <Column x={n.x-.88} y={n.y-n.h/2} text={n.old} size={.69}/>}
-        {n.info?.map((text,i)=><Column key={i} text={text} size={.59}
+        {n.info?.map((text,i)=><Column key={i} text={text} size={.59} life
           x={n.x+((n.info.length-1)/2-i)*.65} y={n.y-n.h/2+n.nameHeight+.3}/>)}
       </g>)}
   </>;

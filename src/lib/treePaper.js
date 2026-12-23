@@ -6,7 +6,24 @@ export const sheets = { A4:[297,210], A3:[420,297], A2:[594,420], A1:[841,594], 
 const pt = 72/25.4;
 const unique = a => [...new Set(a)].sort((a,b)=>a-b);
 const chars = s => Array.from(s.trim().replace(/\s+/g,' '));
-const length = a => a.reduce((n,c)=>n+(c===' ' ? .38 : 1.06),0);
+export const columnAdvance = (c,life=false) => c===' ' ? (life ? .5 : .38) : 1.06;
+const length = (a,life=false) => a.reduce((n,c)=>n+columnAdvance(c,life),0);
+
+const digits='〇一二三四五六七八九';
+function kanjiNumber(value) {
+  const n=Number(value);
+  if (!n) return digits[0];
+  return [...String(n)].reverse().map((d,i)=>Number(d)
+    ? (i && d==='1' ? '' : digits[d])+['','十','百','千'][i] : '').reverse().join('');
+}
+
+// Gregorian years use positional digits. Era years, months, days and ages use units.
+export function verticalLifeText(text) {
+  return text.replace(/^(\d{1,4})\.(\d{1,2})(?:\.(\d{1,2}))?$/,(_,y,m,d)=>
+    y+'年'+m+'月'+(d?d+'日':''))
+    .replace(/^(\d+)(?=年)/,y=>[...y].map(d=>digits[d]).join(''))
+    .replace(/\d{1,4}/g,kanjiNumber);
+}
 
 // Coordinates in units of one printed name character. Keep relationship
 // lanes from the screen solver, replacing portrait rows with text rows.
@@ -20,10 +37,10 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings) {
       ? chars('旧姓 '+p.maiden_name) : [];
     const main=chars(name || '不詳');
     const {birth,death,age}=settings ? personTreeLifeCaption(p,settings) : {};
-    const info=[birth && '生'+birth,death && '没'+death,age].filter(Boolean)
-      .map(s=>chars(s.replaceAll('.','・')));
+    const info=[birth && '生 '+verticalLifeText(birth),death && '没 '+verticalLifeText(death),age && verticalLifeText(age)].filter(Boolean)
+      .map(chars);
     const nameHeight=Math.max(length(main),length(old)*.69);
-    const extra=info.length ? .3+Math.max(...info.map(length))*.59 : 0;
+    const extra=info.length ? .3+Math.max(...info.map(a=>length(a,true)))*.59 : 0;
     return {id:p.id,main,old,info,nameHeight,extra,x:x(n.x+TREE_NODE_WIDTH/2),row:n.y,h:nameHeight};
   });
   const byId=new Map(nodes.map(n=>[n.id,n]));

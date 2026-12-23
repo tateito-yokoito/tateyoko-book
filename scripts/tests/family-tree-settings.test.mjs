@@ -36,3 +36,18 @@ test('dates and age are independent, partial dates never imply exact birthdays',
   assert.deepEqual(personTreeLifeCaption(p,{birth:'off',death:'date',showAge:false}),{birth:'',death:'2020.5.4',age:''});
   assert.equal(personTreeLifeCaption(p,{birth:'date',era:'japanese'}).birth,'昭和25年6月5日');
 });
+
+test('vertical life columns use positional western years, counted era years and half spaces',async()=>{
+  const {verticalLifeText,formalTree,columnAdvance}=await import('../../src/lib/treePaper.js');
+  assert.equal(verticalLifeText('1980.11.10'),'一九八〇年十一月十日');
+  assert.equal(verticalLifeText('昭和55年11月10日'),'昭和五十五年十一月十日');
+  assert.equal(verticalLifeText('平成元年1月8日'),'平成元年一月八日');
+  assert.equal(verticalLifeText('令和元年・平成31年'),'令和元年・平成三十一年');
+  assert.equal(verticalLifeText('享年101歳'),'享年百一歳');
+  assert.equal(verticalLifeText('天保7年閏2月（旧暦）'),'天保七年閏二月（旧暦）');
+  const person={id:'a',display_name:'春',birth_year:1950,death_year:2020};
+  const plan={metrics:{personGap:22},width:180,nodes:[{person,x:20,y:20}],childJunctions:[],paths:[],partnerPairs:[]};
+  const tree=formalTree(plan,'a','auto',false,{era:'japanese',birth:'date',death:'year'});
+  assert.deepEqual(tree.nodes[0].info.map(a=>a.join('')),['生 昭和二十五年','没 令和二年']);
+  assert.equal(columnAdvance(' ',true),.5);
+});
