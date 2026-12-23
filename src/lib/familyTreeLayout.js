@@ -640,6 +640,42 @@ function separateCouplesSiblings(blocks, currentCouples, side) {
   return changed;
 }
 
+// Two siblings can surround an independent couple without any paths crossing.
+// Slide only intact, parentless blocks past a run of single siblings. Couples
+// with links on both sides and children with adoption links stay anchored.
+export function siblingGaps(blocks, move=false) {
+  let gaps=0;
+  const single=(b,f)=>b?.members.length===1 && b.family===f;
+  for(let i=1;i<blocks.length-1;i++){
+    if(blocks[i].families.size) continue;
+    let j=i+1;
+    while(j<blocks.length && !blocks[j].families.size) j++;
+    if(j===blocks.length) break;
+    const left=blocks[i-1],right=blocks[j];
+    const family=left.siblingFamilies.get(left.members.at(-1));
+    if(family && family===right.siblingFamilies.get(right.members[0])
+        && JSON.parse(family).every(([,kind])=>kind==='biological')
+        && (single(left,family)||single(right,family))){
+      gaps+=j-i;
+      if(move){
+        let dest;
+        if(single(left,family)){
+          dest=i-1;
+          while(dest>0 && single(blocks[dest-1],family)) dest--;
+        }else{
+          dest=j+1;
+          while(dest<blocks.length && single(blocks[dest],family)) dest++;
+          dest-=j-i;
+        }
+        const unrelated=blocks.splice(i,j-i);
+        blocks.splice(dest,0,...unrelated);
+      }
+    }
+    i=j-1;
+  }
+  return gaps;
+}
+
 const bridgeCount = plan => plan.paths.reduce((count,path) => count+(path.bridges?.length || 0),0);
 
 // A whole tree has one geography. The selected person is the viewport
@@ -728,7 +764,15 @@ export function layoutWholeFamily(people, relations, options = {}) {
       if (balanced.shortBends<=best.shortBends && (bridgeCount(balanced)<bridgeCount(best)
         || (bridgeCount(balanced)===bridgeCount(best) && balanced.width<best.width))) best=balanced;
     }
-    return best;
+    if(best.siblingGapCount){
+      const joined=buildTree(people,relations,options,preferCurrent,new Map(),
+        {...best.placement,joinSiblings:true});
+      const detours=p=>p.paths.filter(path=>path.detour && !path.past).length;
+      if(joined.siblingGapCount<best.siblingGapCount && bridgeCount(joined)<=bridgeCount(best)
+        && joined.shortBends<=best.shortBends && detours(joined)<=detours(best)) best=joined;
+    }
+    const {placement:usedPlacement,siblingGapCount,...result}=best;
+    return result;
   };
   const preferred = candidate(Boolean(options.layoutMode));
   if (!preferred.reorderedPartners) return preferred;
@@ -896,7 +940,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
   const columns = branchOrder && layoutMode !== 'focus'
     ? ancestorColumns(centerId,root,familyBlocks,linksByChild,level,columnGap,partnerIds) : new Map();
   const currentCouples = new Set(marriages.filter(link => !isPast(link)).map(link => pairKey(link.person_a_id,link.person_b_id)));
-  let reorderedFamilies = false;
+  let reorderedFamilies = false, siblingGapCount=0;
   let rowY=24;
   let previousGeneration = null;
   for (const [generation,ids] of [...rows].sort(([a],[b]) => a-b)) {
@@ -945,6 +989,10 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
           blocks.splice(j-1,0,b);
         }
       }
+    }
+    if(layoutMode){
+      if(placement?.joinSiblings) siblingGaps(blocks,true);
+      siblingGapCount+=siblingGaps(blocks);
     }
     // Pool overlapping blocks and distribute the displacement on both sides
     // of their parents. Siblings with the same anchor stay together.
@@ -1511,5 +1559,5 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
   const adoptiveRoutes = parentPaths.filter(path=>path.parentage==='adoptive');
   const shortBends = forks.filter(f => f.children.length===1
     && Math.abs(f.x-f.children[0].entry)>.001 && Math.abs(f.x-f.children[0].entry)<65).length;
-  return { width, height, nodes, paths, childJunctions, drawingJunctions, shortBends, partnerPairs:marriages.map(r => [r.person_a_id,r.person_b_id]), adoptiveRoutes, metrics, reorderedPartners, reorderedFamilies };
+  return { width, height, nodes, paths, childJunctions, drawingJunctions, shortBends, partnerPairs:marriages.map(r => [r.person_a_id,r.person_b_id]), adoptiveRoutes, metrics, reorderedPartners, reorderedFamilies, siblingGapCount, placement };
 }

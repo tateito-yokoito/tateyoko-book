@@ -594,3 +594,34 @@ test('married children with two sets of parents keep independent branches clear 
     assert.equal(plan.shortBends,0);
   }
 });
+
+import { siblingGaps } from '../../src/lib/familyTreeLayout.js';
+
+test('join siblings across an independent couple without breaking spouse or adoptive ties',()=>{
+  const family = JSON.stringify([['parent','biological']]);
+  const adoption = JSON.stringify([['parent','biological'],['guardian','adoptive']]);
+  function block(...keys) {
+    const members=keys.map(()=>({}));
+    const siblingFamilies=new Map(members.flatMap((m,i)=>keys[i]?[[m,keys[i]]]:[]));
+    return {members,siblingFamilies,families:new Set(siblingFamilies.values()),family:keys.length===1?keys[0]:null};
+  }
+  for(const reverse of [false,true]){
+    const a=block(family),b=block(family),pair=block(null,null);
+    const married=reverse?block(null,family):block(family,null);
+    const order=[a,b,pair,married],expected=[pair,a,b,married];
+    if(reverse){order.reverse();expected.reverse();}
+    assert.equal(siblingGaps(order),1);
+    siblingGaps(order,true);
+    assert.equal(siblingGaps(order),0);
+    order.forEach((value,i)=>assert.equal(value,expected[i]));
+  }
+  for(const row of [
+    [block(adoption),block(null,null),block(adoption,null)],
+    [block(family),block(adoption),block(family,null)],
+    [block(family),block(null,null),block(null,family)]
+  ]){
+    const before=row.slice();
+    assert.equal(siblingGaps(row,true),0);
+    row.forEach((value,i)=>assert.equal(value,before[i]));
+  }
+});
