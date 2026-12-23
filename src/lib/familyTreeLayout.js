@@ -771,6 +771,23 @@ export function layoutWholeFamily(people, relations, options = {}) {
       if(joined.siblingGapCount<best.siblingGapCount && bridgeCount(joined)<=bridgeCount(best)
         && joined.shortBends<=best.shortBends && detours(joined)<=detours(best)) best=joined;
     }
+    if (options.layoutMode) {
+      const detours=p=>p.paths.filter(path=>path.detour && !path.past).length;
+      for (let pass=0;pass<4;pass++) {
+        const close=closeRails(best);
+        let shift;
+        for (const pair of close) {
+          shift=railShift(best,pair);
+          if (shift) break;
+        }
+        if (!shift) break;
+        const shifts=[...(best.placement?.shifts??[]),shift];
+        const next=buildTree(people,relations,options,preferCurrent,new Map(),{...best.placement,shifts});
+        if (closeRails(next).length>=close.length || bridgeCount(next)>bridgeCount(best)
+          || next.shortBends>best.shortBends || detours(next)>detours(best) || next.width>best.width+.01) break;
+        best=next;
+      }
+    }
     const {placement:usedPlacement,siblingGapCount,...result}=best;
     return result;
   };
@@ -783,6 +800,53 @@ export function layoutWholeFamily(people, relations, options = {}) {
   const difference = detours(preferred)-detours(alternative);
   if (difference) return difference < 0 ? preferred : alternative;
   return bridgeCount(preferred) <= bridgeCount(alternative) ? preferred : alternative;
+}
+
+// Two unrelated rails can almost touch even when the crossing count is zero.
+// Measure the final ports, including the outside strokes of adopted children.
+export function closeRails(plan) {
+  const stride=TREE_NODE_WIDTH+plan.metrics.personGap;
+  const pairs=[];
+  const rails=plan.drawingJunctions;
+  for (const a of rails) for (const b of rails) {
+    if (a===b || Math.abs(a.y-b.y)>=PARENT_LANE_GAP || a.right>b.left) continue;
+    if (b.left-a.right>=stride/4 || a.parentIds.some(id=>b.parentIds.includes(id))) continue;
+    if ([...a.childIds].some(id=>b.childIds.has(id))) continue;
+    pairs.push({a,b,gap:b.left-a.right});
+  }
+  return pairs.sort((u,v)=>u.gap-v.gap);
+}
+
+// Align one spouse with their parents. Only translate a closed descendant
+// group: a second incoming lineage could pull another branch out of place.
+export function railShift(plan,{a,b}) {
+  const stride=TREE_NODE_WIDTH+plan.metrics.personGap;
+  const nodes=new Map(plan.nodes.map(n=>[n.person.id,n]));
+  const center=id=>nodes.get(id).x+TREE_NODE_WIDTH/2;
+  for (const [l,r] of plan.partnerPairs) {
+    const [left,right]=center(l)<center(r)?[l,r]:[r,l];
+    if (!a.childIds.has(left) || !b.childIds.has(right) ||
+        center(left)<Math.max(...[...a.childIds].map(center)) || center(right)>Math.min(...[...b.childIds].map(center))) continue;
+    const ids=new Set([left,right]);
+    for (const id of ids) {
+      for (const j of plan.childJunctions) {
+        if (j.parentIds.includes(id)) for (const child of j.childIds) ids.add(child);
+      }
+    }
+    if (plan.partnerPairs.some(([u,v])=>ids.has(u)!==ids.has(v))) continue;
+    if (plan.childJunctions.some(j=>[...j.childIds].some(c=>ids.has(c) &&
+      (j.kind==='adoptive' || (c===left ? j!==a : c===right ? j!==b : !j.parentIds.every(p=>ids.has(p))))))) continue;
+    const targets=[[right,b],[left,a]].sort(([u,r],[v,s])=>
+      Math.abs(r.originX-center(u))-Math.abs(s.originX-center(v)));
+    for (const [id,rail] of targets) {
+      const dx=rail.originX-center(id);
+      if (Math.abs(dx)<.01 || Math.abs(dx)>stride*2 || rail.originX!==rail.x) continue;
+      const clear=plan.nodes.every(n=>!ids.has(n.person.id) || plan.nodes.every(m=>
+        m.y!==n.y || ids.has(m.person.id) ||
+        (m.x>n.x ? m.x-n.x-dx : n.x+dx-m.x)>=stride-.001));
+      if (clear) return {ids,dx};
+    }
+  }
 }
 
 function buildTree(people, relations, options, preferCurrent, rowPadding, placement) {
@@ -1245,6 +1309,9 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
       }
     }
   }
+  for (const shift of placement?.shifts??[]) {
+    for (const n of nodes) if (shift.ids.has(n.person.id)) n.x+=shift.dx;
+  }
   const minX=Math.min(...nodes.map(n=>n.x)), maxX=Math.max(...nodes.map(n=>n.x));
   const width=maxX-minX+TREE_NODE_WIDTH+48;
   for (const n of nodes) n.x+=24-minX;
@@ -1518,7 +1585,12 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     const { key,parentIds,childIds,kind,originX,originY,trunkTop,direct,x,y,children,route } = fork;
     const junction={ parentIds,childIds,kind,x,y,trunkTop,originX,originY };
     const adopted=branches.get(key).adopted;
-    drawingJunctions.push({ ...junction,adopted });
+    // Extend the sibling rail to the outside of both independent strokes.
+    const xs = children.flatMap(({node,entry}) => legKind(key,node.person.id)==='adoptive'
+      ? [entry-2.25,entry+2.25] : [entry]);
+    const left = Math.min(x,...xs), right = Math.max(x,...xs);
+    Object.assign(junction,{left,right,adopted});
+    drawingJunctions.push(junction);
     if (adopted) {
       childJunctions.push({ ...junction,childIds:new Set([...childIds].filter(id=>!adopted.has(id))) },
         { ...junction,kind:'adoptive',childIds:adopted });
@@ -1531,10 +1603,6 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
     if (route && (direct ? y : trunkTop)-originY>TREE_SPOUSE_RAIL_WIDTH/2) {
       spouseStarts.set(trunkId,{ x:originX,y:originY });
     }
-    // Extend the sibling rail to the outside of both independent strokes.
-    const xs = children.flatMap(({node,entry}) => legKind(key,node.person.id)==='adoptive'
-      ? [entry-2.25,entry+2.25] : [entry]);
-    const left = Math.min(x,...xs), right = Math.max(x,...xs);
     if (left !== right) parentLines.add(key,`branch:${key}`,`M ${left} ${y} H ${right}`,[{x:left,y},{x:right,y}],undefined,stemKind);
     for (const { node,entry,mid:middle,top } of children) {
       const end = entry === middle || classic ? top : Math.max(top,avatarMid(node)-Math.sqrt(radius**2-(entry-middle)**2));

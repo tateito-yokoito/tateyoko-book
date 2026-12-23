@@ -625,3 +625,25 @@ test('join siblings across an independent couple without breaking spouse or adop
     row.forEach((value,i)=>assert.equal(value,before[i]));
   }
 });
+
+import {closeRails,railShift} from '../../src/lib/familyTreeLayout.js';
+
+test('nearby unrelated rails allow an intact couple and children to follow a parent stem',()=>{
+  const rail=(parent,child,left,right,x)=>({parentIds:[parent],childIds:new Set([child]),
+    left,right,x,originX:x,y:100,kind:'biological'});
+  const a=rail('p','a',0,390,0), b=rail('q','b',400,524,400);
+  const nodes=['a','b','c','d'].map((id,i)=>({person:{id},x:334+i%2*134,y:i<2?200:400}));
+  const plan={metrics:{personGap:22},nodes,partnerPairs:[['b','a']],drawingJunctions:[a,b],
+    childJunctions:[a,b,{parentIds:['a','b'],childIds:new Set(['c','d'])}]};
+  const [pair]=closeRails(plan);
+  const shift=railShift(plan,pair);
+  assert.equal(shift.dx,-124);
+  assert.deepEqual(shift.ids,new Set(['a','b','c','d']));
+  nodes.push({person:{id:'neighbor'},x:180,y:400});
+  assert.equal(railShift(plan,pair),undefined);
+  nodes.pop();
+  b.kind='adoptive';
+  assert.equal(railShift(plan,pair),undefined);
+  b.childIds.add('a');
+  assert.equal(closeRails(plan).length,0);
+});
