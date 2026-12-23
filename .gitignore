@@ -153,3 +153,5 @@ output/family-test-build-report.json
 
 # Private BOOK-LP input photos and self-contained review copies
 /output/lp-dec/
+
+/public/book-hp/assets/

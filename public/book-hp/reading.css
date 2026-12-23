@@ -1,0 +1,170 @@
+/* Keep short phrases together, with room for enlarged text. */
+body{line-break:strict;word-break:normal}
+.phrase{display:inline-block;max-width:100%;vertical-align:baseline;text-wrap:balance}
+body :is(p,small,summary,figcaption,blockquote,legend,.tag,.btn,.link),#story .prose p{line-break:strict;text-wrap:balance}
+body :is(p,summary,small,figcaption){word-break:auto-phrase}
+body :is(summary,.link,.btn)::after{flex:none}
+body :is(summary,.link,.btn){line-height:1.65}
+#how .process-slide-copy h3{letter-spacing:.015em}
+#how .process-slide-copy p,#how .process-result p{letter-spacing:0}
+#how .process-result small{line-height:1.5}
+#who :is(#gift,#self)>h3{letter-spacing:.02em;line-height:1.8;text-wrap:wrap}
+#who #gift>h3 .phrase:first-child{display:block}
+#who .who-answers summary,#how .process-qa summary,#faq summary{gap:8px;padding-block:12px}
+#who .who-answers summary,#how .process-qa summary,#faq .faq-columns summary{font-size:clamp(14px,1.14vw,17px);font-weight:600;letter-spacing:.01em}
+#faq .faq-columns h3{font:500 clamp(16px,1.3vw,20px)/1.55 var(--serif);letter-spacing:.055em;color:#805f37;margin:24px 0 0;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#faq .faq-columns details{margin:0}
+#faq .faq-columns p{margin:0 0 1em;line-height:1.85}
+#faq .faq-columns details p a.link{display:inline;white-space:nowrap;padding:0;margin:0;font:inherit;text-decoration:underline;text-underline-offset:.2em;border:0}
+#faq .faq-columns details p a.link:after{content:none}
+#faq .trial-inline{font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+#faq .more8{margin-top:16px}
+#faq .more8>summary{font-weight:600}
+#faq .more8[open]>summary{border-bottom:1px solid var(--line)}
+#faq .faq-columns details>a{margin:0 0 16px}
+#book .set-items{display:flex;gap:.25em 1.05em;flex-wrap:wrap;line-height:1.75;margin-top:.4em}
+#book .set-items>span{display:inline-block}
+#book .set-items>span:before{content:"";display:inline-block;width:.28em;height:.28em;border-radius:50%;background:#87683e;vertical-align:middle;margin-right:.45em}
+#book .included small{font-size:clamp(13px,1vw,15px)}
+#book fieldset{min-width:0}
+#book label b,#book .price span,footer a{white-space:nowrap}
+#book label small{letter-spacing:0}
+#book .compare>p{text-wrap:wrap}
+#story .mast>*{white-space:nowrap}
+footer p{letter-spacing:.02em}
+@media(max-width:850px){
+ #faq h2{font-size:min(6vw,29px);letter-spacing:.01em}
+ #faq .faq-columns summary,#how .process-qa summary,#who .who-answers summary{min-height:58px;line-height:1.6}
+ #faq .faq-columns summary,#how .process-qa summary{font-size:clamp(14px,3.74vw,16px)}
+ #who #self>h3,#who #gift>h3{font-size:clamp(16px,4.4vw,21px);letter-spacing:0}
+ #who #self>p{letter-spacing:0}
+ #book .set-items{display:grid;grid-template-columns:max-content 1fr;column-gap:1em;font-size:clamp(13px,3.55vw,16px);letter-spacing:0}
+ #how .process-result{padding-inline:9px}
+ #family.heirloom .familyText p{letter-spacing:0}
+ #story .prose .ink{letter-spacing:0}
+}
+@media(max-width:370px){
+ #book .set-items{gap:.3em .6em}
+ #book .set-items>span:before{margin-right:.25em}
+ #book label{letter-spacing:0;padding-inline:7px;gap:6px}
+ #book label b{font-size:14px}
+ #how .process-slide-copy p{line-height:1.6}
+ #how .process-result p{font-size:13px}
+ #how .process-result small{letter-spacing:0}
+ #story .turns{gap:6px}
+ #story .turns b{font-size:14px}
+ #story .mast .tag{font-size:12px}
+ #story .sig{font-size:13px;letter-spacing:.04em}
+ #free h2{font-size:6.6vw}
+ footer p{font-size:15px}
+ footer a{padding-inline:3px}
+}
+.unit{white-space:nowrap}
+#how .process-slide-copy{container-type:inline-size}
+#how .process-slide-copy h3{font-size:min(7.7cqi,clamp(18px,1.6vw,23px))}
+#how .process-slide-copy h3 .phrase{letter-spacing:0}
+#how .process-qa p,#faq .faq-columns p,#who .who-answers p,#story .prose p{word-break:normal}
+#how .process-qa p,#faq .faq-columns p,#who .who-answers p{line-height:1.85;letter-spacing:.02em}
+.trial-inline{white-space:nowrap}
+@media(max-width:850px){
+ #how .process-slide-copy h3{font-size:min(7.7cqi,21px)}
+ #who #self>h3{font-size:min(5.45cqi,21px)}
+ #who #self>p{font-size:min(5cqi,16px)}
+ #family.heirloom .familyText p{text-wrap:wrap}
+}
+@media(max-width:370px){
+ .detail #family .folio{grid-template-columns:54% 42%;gap:4%}
+ .detail #family .actions button:before{margin-inline:0 5px}
+ .detail #family .actions button{letter-spacing:0}
+ .detail .plans h3{font-size:18px}
+}
+
+#who #gift>h3{font-size:min(4.7cqi,22px);letter-spacing:0}
+#family.heirloom .familyText>p:first-child{margin-top:.65em}
+@media(max-width:850px){
+ .pair #who{padding-bottom:12px}
+ #family.heirloom{padding-block:clamp(18px,3svh,32px) clamp(20px,3.4svh,36px)}
+ #family.heirloom .treeTitle .tag{margin-bottom:0}
+ #family.heirloom .treeTitle h2{margin:9px 0 0;line-height:1.38}
+ #family.heirloom .treeScene{margin-block:clamp(12px,2svh,18px) 12px;padding-bottom:6%}
+ #family.heirloom .garden{aspect-ratio:1.55;object-position:50% 54%}
+ #family.heirloom .familyText p{line-height:1.72;margin-block:.82em}
+ #family.heirloom .familyText .treeClosing{line-height:1.58;margin-bottom:.48em}
+ #family.heirloom .familyText .link{min-height:44px;line-height:1.45}
+ #family.heirloom .familyText>p:first-child{margin-top:0}
+}
+
+/* Shared voice in both recipient tabs. Hang punctuation in the page gutters. */
+#who :is(#gift,#self)>h3.voice-line {
+  position:relative;
+  font:600 min(4.95cqi,22px)/1.8 var(--serif);
+  color:#76532d;
+  letter-spacing:0;
+}
+.voice-line :is(.opening,.quote-end) {
+  position:absolute;
+  color:#a57a40;
+  font-size:1.22em;
+  line-height:1.45;
+  font-weight:700;
+}
+.voice-line .opening {right:100%;top:0}
+.voice-line .phrase:last-child {position:relative}
+.voice-line .quote-end {bottom:0;left:calc(100% - .32em)}
+
+/* Keep the full letter and its navigation together on portrait screens. */
+@media(max-width:850px) and (orientation:portrait){
+ #story.story{padding:14px 5.5% 12px}
+ #story .mast{margin-bottom:8px}
+ #story .sig img{width:32px;height:32px}
+ #story .hint{padding:8px 0}
+ #story article{gap:9px}
+ #story article h2{margin:0;font-size:clamp(19px,5.5vw,26px);line-height:1.36}
+ #story figure img{height:var(--photo, min(40vw,22svh));object-position:center 48%}
+ #story article:first-child img{object-position:center 43%}
+ #story figcaption{margin-top:4px;line-height:1.35}
+ #story .prose p{font-size:15px;letter-spacing:0;line-height:1.66;text-wrap:pretty;margin:0 0 7px}
+ #story .prose .ink{font-size:16px;line-height:1.6}
+ #story .prose p:last-child{margin:0}
+ #story .turns{margin-top:10px;padding-top:6px}
+ #story.tight .prose p{font-size:14px;line-height:1.58;margin-bottom:5px}
+ #story.tight .prose .ink{font-size:15px}
+ #story.tight .prose p:last-child{margin:0}
+ #story.short article{display:grid;grid-template-columns:1.35fr 1fr;grid-template-rows:auto auto;align-items:center;gap:10px}
+ #story.short article[inert]{display:none}
+ #story.short article h2{font-size:17px;letter-spacing:0}
+ #story.short figure{grid-area:1/2}
+ #story.short figure img{height:auto;aspect-ratio:1.65}
+ #story.short figcaption{font-size:10px;letter-spacing:0}
+ #story.short .prose{grid-column:1/-1}
+}
+
+#how .process-slide:first-child .process-result{container-type:inline-size}
+#how .process-slide:first-child .process-result p{font-size:clamp(12px,6.55cqi,14px)}
+@media(max-width:400px){
+ #how .process-slide:first-child .process-result{inset-inline:1%;padding-inline:7px}
+}
+
+.hero figure .film-caption{
+ position:absolute;inset:0;container-type:inline-size;
+ background:linear-gradient(90deg,transparent 58%,#2a1f14 70%,#17120c 100%),url(assets/film-17cc1191b2.webp) center/100% 100% no-repeat;
+ color:#fff9ef
+}
+.film-caption span{position:absolute;top:15.8%;right:10.6%;writing-mode:vertical-rl;font:400 5.32cqw/1.12 var(--serif);letter-spacing:.3em;white-space:nowrap}
+.film-caption span+span{top:24.8%;right:22.3%}
+#sample #web-book{margin-top:24px;text-align:center;scroll-margin-top:8px}
+#sample #web-book h3{font:500 23px/1.3 var(--serif);margin:0}
+#sample #web-book>p{font:400 15px/1.5 var(--serif);margin:5px 0 14px}
+#sample #web-book .excerpt{box-sizing:border-box;width:clamp(178px,min(57vw,32svh),245px);aspect-ratio:1/2;background:#fbfaf6;border:5px solid #29332e;border-radius:28px;box-shadow:0 0 0 1px #677069,0 9px 20px #28201620;padding:0;margin:0 auto 16px;text-align:left;color:#243930;container-type:inline-size;overflow:hidden}
+.memory-theme{font:500 4.85cqi/1.4 sans-serif;letter-spacing:0;margin:10cqi 6cqi 4cqi}
+.memory-question{background:#f2f3ed;padding:5cqi;margin:0 6cqi;font:500 6.7cqi/1.63 var(--serif);letter-spacing:.025em}
+.real-photo{position:relative;overflow:hidden;aspect-ratio:614/482;border-radius:2px;margin:6cqi 6cqi 1cqi}
+#web-book .real-photo img{position:absolute;top:-158.51%;left:-7.82%;width:115.47%;height:auto;max-width:none}
+.memory-player{display:flex;align-items:center;gap:3cqi;margin:0 6cqi}
+#web-book #listen{display:grid;place-items:center;width:15cqi;height:15cqi;flex:none;border-radius:50%;padding:0;background:#243930;color:white}
+#listen svg{width:7cqi;height:7cqi;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+#memory-clock{font:5cqi Arial,sans-serif;letter-spacing:0;white-space:nowrap}
+#memory-seek{flex:1;min-width:0;height:21cqi;cursor:pointer;margin:0;appearance:none;-webkit-appearance:none;background:linear-gradient(to right,#355849 var(--played,0%),#dedfd7 0) center/100% 3px no-repeat}
+#memory-seek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:12px;border:1px solid #dedfd7;background:white;box-shadow:0 1px 4px #233b301a;border-radius:12px}
+#sample #web-book blockquote{font:400 6.1cqi/1.72 "Hiragino Sans","Yu Gothic",sans-serif;letter-spacing:0;margin:2cqi 6cqi 0;padding:0}
+#memory-preview{display:block;margin:auto;background:#234e40;color:white;border-radius:5px;width:min(100%,282px);height:46px;font:600 15px/1.3 sans-serif}

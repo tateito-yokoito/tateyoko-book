@@ -111,6 +111,7 @@ if(process.env.QA_TREE_UNION_SAMPLE==='true'){
  fs.appendFileSync(path.join(outDir,'union-sample.css'),fs.readFileSync('scripts/previews/tree-union-view.css'));
  fs.writeFileSync(path.join(outDir,'union-sample.html'),'<html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>婚姻関係の比較｜TEST</title><link rel="stylesheet" href="/union-sample.css"><div id="root"></div><script src="/union-sample.js"></script></html>');
 }
+await import('./stage-hp.mjs').then(m=>m.stageHp(outDir));
 const files=filesUnder(outDir);
 assert.equal(files.some(p=>/AdminReview.*\.js$/.test(p)),recoveryReview);
 assert.ok(files.every(p=>!/(?:private|\.env|sourcemap|\.map$)/i.test(path.relative(outDir,p))));

@@ -1,0 +1,50 @@
+.hero .intro p:before{content:none}
+.hero .intro p br{display:inline}
+.bundle,.entry,.outline,.plans{display:flex;align-items:center;justify-content:space-between}
+.bundle{font-size:clamp(14px,1.25vw,18px);margin:4% 0 3%;letter-spacing:0}
+.bundle strong{font:600 clamp(18px,1.6vw,26px) system-ui,sans-serif;font-variant-numeric:lining-nums tabular-nums}
+.bundle strong small{display:inline;font:400 .65em sans-serif;margin:0}
+.entry{gap:10px}
+.entry .btn{flex:1;min-width:0;white-space:nowrap;padding-inline:0;font-size:clamp(13px,1.13vw,17px);letter-spacing:0;min-height:50px}
+.entry .btn:after{display:none}
+.assure{font-size:12px;color:#54675b;margin-top:7px}
+.outline,.plans{max-width:960px;margin:0 auto 48px;padding:20px 0;border-block:1px solid #d4cbb9;align-items:stretch}
+.outline>div,.plans>div{flex:1;padding:0 14px}
+.outline>div+div,.plans>div+div{border-left:1px solid #d4cbb9}
+.outline strong,.outline span{display:block}
+.outline strong{font:500 clamp(18px,1.5vw,23px)/1.6 var(--serif)}
+.outline span{font-size:14px;margin:6px 0}
+.outline a{font-size:14px;color:#755532;display:inline-block;padding:5px 0}
+#family.brief,.detail #family{grid-template-rows:auto;padding-block:clamp(45px,6vw,90px)}
+#family.brief .kitchen{margin:0;grid-area:auto}
+#family.brief .kitchen img[width]{height:auto;aspect-ratio:1.32;object-fit:cover;object-position:50% 35%}
+#family.brief .familyText h2{font-size:clamp(21px,2.1vw,32px)}
+.familyText{text-align:left}
+.familyText p{line-height:2;margin:1.2em 0}
+.detail #family .slot{grid-area:auto;padding:0;margin:auto}
+.detail #family h1{font-size:clamp(29px,3vw,46px)}
+.detail #top>a:last-child{font-size:14px}
+.detail .plans{margin:30px auto 0}
+.plans h3{font-size:21px;margin-bottom:10px}
+.plans p{font-size:15px;text-align:left;max-width:23em;margin:16px auto}
+@media(max-width:850px){
+#family.brief .familyText{margin-top:24px}
+.detail #family .slot{margin-top:30px}
+.outline,.plans{display:block;padding:0;margin-bottom:32px}
+.outline>div,.plans>div{padding:16px 0}
+.outline>div+div,.plans>div+div{border:0;border-top:1px solid #d4cbb9}
+#sample h2{margin-bottom:22px}
+.outline span{font-size:13px;margin:3px 0}
+.outline a{padding:3px 0;font-size:13px}
+}
+@media(max-width:600px){
+.hero .intro{padding:24px 5% 28px}
+.hero .intro p{font-size:clamp(13px,3.6vw,16px);margin:10px 0 0}
+.hero .intro .bundle,.hero .intro .entry,.hero .intro .assure{display:none}
+.bundle{font-size:clamp(12px,3.4vw,15px);margin:8px 0}
+.bundle strong{font-size:clamp(15px,4.35vw,20px)}
+.entry{gap:7px}
+.entry .btn{font-size:clamp(12px,3.4vw,16px);min-height:46px}
+#family.brief .kitchen{margin-inline:-8.14%}
+#family.brief .kitchen img[width]{aspect-ratio:1.55}
+}

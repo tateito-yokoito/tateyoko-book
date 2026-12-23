@@ -3,7 +3,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
 import { SupporterSmsEntry } from './SupporterSms.jsx';
-import HomeJourneyReview from "./landing/HomeJourneyReview.jsx";
+import { hpAnalyticsContext } from './lib/hpAnalytics.js';
+import { readLandingPurchase } from './lib/landingPurchase.js';
 import LandingPage from "./LandingPage.jsx";
 import BookInterviewAddon, { interviewAddonHref } from './BookInterviewAddon.jsx';
 import BookLoading from "./BookLoading.jsx";
@@ -236,9 +237,10 @@ function RootScreen() {
     && !params.has('consultation') && !params.has('family_invite')
     && !params.has('gift') && params.get('purchase_for') !== 'family_trial_package'
     && !commercePurchaseReviewRequested()) {
+    const landingSelection = readLandingPurchase(params);
     return <PurchaseSelectionEntry client={adminSupabaseClient}
       initialOrderType={params.get('purchase_for') === 'gift' ? 'gift' : 'self'}
-      initialSelection={purchaseIntent} />;
+      initialSelection={landingSelection ?? purchaseIntent} fromLanding={Boolean(landingSelection)} />;
   }
 
   if (window.location.pathname === '/gift-three-questions.html' || /^\/g\/[^/]+\/?$/.test(window.location.pathname)) {
@@ -285,11 +287,21 @@ function RootScreen() {
 
   if (shouldOpenApplication()) return <App />;
   if (new URLSearchParams(window.location.search).has('info')) return <LandingPage />;
-  return <HomeJourneyReview />;
+  const section = /^#[a-z0-9-]+$/i.test(window.location.hash) ? window.location.hash : '';
+  return <CanonicalRedirect url={'/book-hp/index.html' + section} label="たて糸∞よこ糸を開いています…" />;
 }
 
 function CanonicalRedirect({url, label}) {
-  useEffect(() => { window.location.replace(url); }, [url]);
+  useEffect(() => {
+    if (url.startsWith('/book-hp/index.html')) {
+      // Preserve only the approved campaign values and origin, never raw query strings.
+      try {
+        const context = hpAnalyticsContext(location, document.referrer);
+        sessionStorage.setItem('hp-entry', JSON.stringify({ at: Date.now(), context }));
+      } catch { /* Tracking must never block navigation. */ }
+    }
+    window.location.replace(url);
+  }, [url]);
   return <main className="app-initial-redirect"><span className="sr-only" role="status">{label}</span></main>;
 }
 
