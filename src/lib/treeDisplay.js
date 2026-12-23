@@ -1,4 +1,4 @@
-export const treeStyles = {photo:'写真家系図',formal:'縦書き家系図',classic:'横書き家系図'};
+export const treeStyles = {photo:'写真家系図',formal:'縦書き家系図'};
 const choices = {
   nameMode:['full','given','auto'], era:['gregorian','japanese'],
   birth:['off','year','date'], death:['off','year','date'],
@@ -12,10 +12,13 @@ export function styleDefaults(style) {
     birth:date,death:date,showAge:style!=='formal',era:style==='formal'?'japanese':'gregorian'};
 }
 export function readPreferences(saved,initial='photo') {
-  const style=Object.hasOwn(treeStyles,saved?.style)?saved.style:initial;
+  const fallback=initial==='formal'?'formal':'photo';
+  const style=Object.hasOwn(treeStyles,saved?.style)?saved.style:fallback;
+  // Keep archived settings for rollback without applying them to a different style.
+  const sourceStyle=saved?.style==='classic'?'classic':style;
   const profiles={};
-  for(const key of Object.keys(treeStyles)) {
-    const source=saved?.profiles?.[key] ?? (!saved?.profiles && key===style ? saved : null);
+  for(const key of [...Object.keys(treeStyles),'classic']) {
+    const source=saved?.profiles?.[key] ?? (!saved?.profiles && key===sourceStyle ? saved : null);
     profiles[key]=styleDefaults(key);
     if (Array.isArray(source?.custom) && source.custom.length===2 && source.custom.every(x=>Number(x)>=148 && Number(x)<=1600))
       profiles[key].custom=source.custom;
