@@ -2,7 +2,7 @@ import {StyleSelect,TreeSettings} from './TreeSettings.jsx';
 import {styleDefaults} from './lib/treeDisplay.js';
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { formalBridges, formalStem, columnAdvance, formalCandidates, fitSheet, recommendSheet, lifeScale, sheets } from './lib/treePaper.js';
+import { treeLegend, formalBridges, formalStem, columnAdvance, formalCandidates, fitSheet, recommendSheet, lifeScale, sheets } from './lib/treePaper.js';
 import './tree-paper.css';
 
 function Column({text,x,y,size=1,life=false,primary=false}) {
@@ -64,28 +64,39 @@ export function FormalBoard({tree,people,centerId,onPerson}) {
   </>;
 }
 
+const samples={
+  pair:'M0 -5H14 M0 -2H14',single:'M0 -4H14',slash:'M0 -5H14 M0 -2H14 M4 1L10 -8',
+  parent:'M7 -9V2',double:'M5.5 -9V2 M8.5 -9V2',
+  bridge:'M0 -4H7 M11 -4H15 M6 -10V-7 A3 3 0 0 1 6 -1V2'
+};
+export function LegendSample({symbol}) {
+  return symbol==='order'?<text y={0} fill="#282721">左|右</text>:<path d={samples[symbol]} stroke="#282721" fill="none" strokeWidth=".85"/>;
+}
+
 export function PaperPage({layout,page,index,title,credit,date,brand,legend=true}) {
   const {w,h,font,cols,rows}=layout;
   const {left,top,width,height,nodes,lines,r,c}=page;
   const total=rows*cols;
   const points=72/25.4, W=w*points,H=h*points, inset=11*points;
-  const startX=(W-width*font)/2, startY=(H-height*font)/2+6;
-  const hasAdoption=lines.some(l=>l.kind==='adoptive');
+  const footer=layout.footer||0;
+  const startX=(W-width*font)/2, startY=(H-footer-height*font)/2+6;
+  const {entries}=treeLegend(lines,W-2*inset-96);
   return <svg className="tp-page" viewBox={'0 0 '+W+' '+H} width={w+'mm'} height={h+'mm'}
     xmlns="http://www.w3.org/2000/svg" role="img" aria-label={title+' '+(index+1)+'枚目'}
     fontFamily="'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP',serif" fill="#262620">
     <rect width={W} height={H} fill="white"/>
     <rect x={inset-10} y={inset-10} width={W-2*inset+20} height={H-2*inset+20} stroke="#706a59" fill="none" strokeWidth=".75"/>
-    <path d={'M '+inset+' '+(inset+26)+' H '+(W-inset)+' M '+inset+' '+(H-inset-16)+' H '+(W-inset)} stroke="#98927e" strokeWidth=".5"/>
+    <path d={'M '+inset+' '+(inset+26)+' H '+(W-inset)+' M '+inset+' '+(H-inset-16-footer)+' H '+(W-inset)} stroke="#98927e" strokeWidth=".5"/>
     <text fontSize="18" letterSpacing="3" x={inset} y={inset+16}>{title}</text>
     <text fontSize="10" x={W-inset} y={inset+15} textAnchor="end">{credit && '作成　'+credit+'　　 '}{date}</text>
     <g transform={'translate('+startX+' '+startY+') scale('+font+') translate('+(-left)+' '+(-top)+')'}>
       <TreeDrawing nodes={nodes} lines={lines}/>
     </g>
     <g fontSize="9">
-      {legend && <text x={inset} y={H-inset}>{lines.some(l=>l.mark?.kind==='neutral')?'横二重線　配偶者・パートナー':'横二重線　婚姻'+(lines.some(l=>l.mark?.kind==='partnership')?'　横一重線　内縁・事実婚':'')+(lines.some(l=>l.mark?.slash)?'　斜線　離婚・関係解消':'')+(lines.some(l=>l.mark?.sequence)?'　左｜右　各人の婚姻・パートナー順':'')}　縦一重線　親子{hasAdoption?'　子への縦二重線　養子縁組':''}</text>}
-      {legend && lines.some(l=>l.cross?.some(y=>y>l.y1 && y<l.y2)) &&
-        <text x={inset} y={H-inset+11}>跨ぎ線　交差のみ・つながりなし</text>}
+      {legend && entries.map(({x,row,symbol,label})=>
+        <g key={symbol} data-legend={symbol} transform={`translate(${inset+x} ${H-inset-footer+row*14})`}>
+          <LegendSample symbol={symbol}/><text x="20">{label}</text>
+        </g>)}
       {total>1 && <text x={W/2} y={H-inset} textAnchor="middle">{r>0?'↑ '+(index+1-cols)+'　':''}{c>0?'← '+index+'　':''}【 {index+1} / {total} 】{c+1<cols?'　'+(index+2)+' →':''}{r+1<rows?'　'+(index+1+cols)+' ↓':''}</text>}
       {brand && <text x={W-inset} y={H-inset} textAnchor="end">たて糸 ∞ よこ糸</text>}
     </g>
