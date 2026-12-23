@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_DPzViXUVnKimiLZua6QKXNy7VHhM",
-  "previousVercelDeploymentId": "dpl_5CNBAVw4vVVkvUgGKP3UZE8sWBnU",
-  "sourceBranch": "codex/hp-v60-release",
-  "sourceCommit": "6bb13cb0523aa4bcb3d9348de65c96fa5a6df519",
+  "vercelDeploymentId": "dpl_685M2ypV9u5a7356JMac5bq8i58k",
+  "previousVercelDeploymentId": "dpl_DPzViXUVnKimiLZua6QKXNy7VHhM",
+  "sourceBranch": "codex/hp-v60-tablet",
+  "sourceCommit": "5a97f5cefb586ed9edeb95d8ca6efa3470df8cd0",
   "mainJsAsset": "assets/app-BUIa7Ay3.js",
   "mainJsSha256": "84d0c2161ea53b898b4d5b19fbaad0f0f43390de7979cfeeb50304f233b094a0",
   "entryJsAsset": "assets/app-BUIa7Ay3.js",
@@ -1657,5 +1657,16 @@
     "changes": "HP v60 mobile and desktop, 8 purchase initial states, canonical SEO and scoped HP analytics. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
     "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
-  }
+  },
+  "hpV60TabletRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/204",
+    "testDeploymentId": "dpl_DxEP5GysXx6GFKuTyGnVjCq2iztM",
+    "rollbackDeploymentId": "dpl_DPzViXUVnKimiLZua6QKXNy7VHhM",
+    "rollbackSourceCommit": "6bb13cb0523aa4bcb3d9348de65c96fa5a6df519",
+    "changes": "Only center the single opening frame at 601-850px. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
+    "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
+    "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification. Live 601/768/820/844/850 single frame centered, 851 desktop columns. Live all 8 quotes with gift-only guarantee, 30s voice, video, family demo, legal, per-route indexing, OG and GA4 page_view initialization (collector intercepted)."
+  },
+  "hpV60LayoutAsset": "book-hp/pc.css",
+  "hpV60LayoutSha256": "0866a097b824d08f49e2dc49ed0328ce2d13d3be037ab08c7c521e2a2784b579"
 }
