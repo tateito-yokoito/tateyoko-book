@@ -647,3 +647,27 @@ test('nearby unrelated rails allow an intact couple and children to follow a par
   b.childIds.add('a');
   assert.equal(closeRails(plan).length,0);
 });
+
+import {refineKinSpacing,separateStemJoints} from '../../src/lib/familyTreeLayout.js';
+
+test('a through stem must not split at a foreign sibling rail',()=>{
+  const stem={x:100,left:100,right:100,trunkTop:10,y:70,children:[{entry:100,top:100}]};
+  const branch={left:30,right:140,y:70,children:[]};
+  separateStemJoints([stem,branch]);
+  assert.ok(Math.abs(stem.y-branch.y)>=10);
+  assert.equal(stem.x,stem.children[0].entry);
+  assert.equal(branch.y,70);
+});
+
+test('center parents and reduce excess spouse and sibling spacing without disturbing a straight stem',()=>{
+  const nodes=[['a',0,0],['b',2,0],['c',2,1],['d',3,1],['e',6,1],['f',3,2]]
+    .map(([id,x,y])=>({person:{id},x:24+x*134,y}));
+  const family=(parentIds,kids)=>({parentIds,childIds:new Set(kids)});
+  const x=refineKinSpacing({nodes,width:6*134+160,metrics:{personGap:22},
+    partnerPairs:[['a','b']],drawingJunctions:[family(['a','b'],['c','d','e']),family(['d'],['f'])]});
+  assert.ok(x.get('b')-x.get('a')<2*134);
+  assert.ok(x.get('e')-x.get('d')<3*134);
+  assert.ok(Math.abs(x.get('c')+x.get('e')-x.get('a')-x.get('b'))<6*134);
+  assert.equal(x.get('d'),x.get('f'));
+  assert.ok(x.get('d')-x.get('c')>=134-.001);
+});
