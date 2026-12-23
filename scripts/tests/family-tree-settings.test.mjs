@@ -8,8 +8,8 @@ test('separate screen and print defaults and round-trip per-style choices',()=>{
   const print=readPreferences(null,'formal');
   assert.equal(state.style,'photo');
   assert.equal(print.style,'formal');
-  assert.deepEqual(state.profiles.photo,{showUnion:true,birth:'off',death:'off',nameMode:'full',showAge:true,showMaiden:false,era:'gregorian'});
-  assert.deepEqual(state.profiles.formal,{showUnion:true,birth:'off',death:'off',nameMode:'auto',showAge:false,showMaiden:true,era:'japanese'});
+  assert.deepEqual(state.profiles.photo,{showUnion:false,birth:'date',death:'date',nameMode:'full',showAge:true,showMaiden:false,era:'gregorian'});
+  assert.deepEqual(state.profiles.formal,{showUnion:false,birth:'year',death:'year',nameMode:'auto',showAge:false,showMaiden:true,era:'japanese'});
   assert.equal(state.profiles.classic.birth,'year');
   for(const [k,v] of [['birth','date'],['style','formal'],['showAge',true],['death','year']])
     state=updatePreferences(state,k,v);

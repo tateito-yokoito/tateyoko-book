@@ -30,3 +30,6 @@
 .tp-board .ft-print-person{display:grid;position:absolute;width:112px;grid-template-rows:106px auto auto auto;justify-items:center;text-align:center}
 .tp-board .ft-print-avatar{display:block;width:92px;height:92px;border-radius:50%;align-self:center}
 .tp-board .family-avatar{width:100%;height:100%;border-radius:50%}
+.tp-advice{background:#edf4ea;color:#244d38;padding:12px;border-radius:10px;font-weight:600}
+.tp-adjust>summary{cursor:pointer;padding:12px 0;color:#205443}
+.tp-options label{min-width:0}

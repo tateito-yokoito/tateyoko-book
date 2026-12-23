@@ -255,3 +255,26 @@ export function choosePaper(trees,size,split=false) {
     (Math.abs(a.font-b.font)>.1?b.font-a.font:0) ||
     a.bends-b.bends || Number(b.tree.placement==='side')-Number(a.tree.placement==='side'))[0];
 }
+
+// Print choices never change the interactive board or the stored family data.
+export function fitSheet(trees,dimensions,{orientation='auto',placement='auto',split=false}={},photoFont) {
+  const options=trees.length>1 && placement!=='auto'?trees.filter(t=>t.placement===placement):trees;
+  const sizes=[dimensions];
+  if(orientation==='portrait') sizes[0]=[...dimensions].reverse();
+  if(orientation==='auto') sizes.push([...dimensions].reverse());
+  const fits=sizes.map(d=>photoFont
+    ? {w:d[0],h:d[1],font:photoFont(d),issues:[],pages:[],bends:0}
+    : choosePaper(options,d,split));
+  return fits.sort((a,b)=>a.issues.length-b.issues.length || a.pages.length-b.pages.length ||
+    b.font-a.font || a.bends-b.bends)[0];
+}
+
+export function recommendSheet(trees,settings={},photoFont) {
+  const hasInfo=trees.some(t=>t.nodes.some(n=>n.info.length));
+  const minFont=hasInfo?Math.max(9,6/(photoFont?11/16:lifeScale)):9;
+  for(const size of ['A4','A3','A2','A1','A0']){
+    const layout=fitSheet(trees,sheets[size],{...settings,split:false},photoFont);
+    if(!layout.issues.length && layout.font>=minFont) return {size,layout};
+  }
+  return null;
+}

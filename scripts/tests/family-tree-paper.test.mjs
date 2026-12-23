@@ -95,3 +95,25 @@ test('vertical dates stay outside couples, with space for former names and age',
   }
   assert.equal(formalCandidates(plan,'self','auto',true,{birth:'off',death:'off',showAge:false}).length,1);
 });
+
+import { fitSheet,recommendSheet,lifeScale } from '../../src/lib/treePaper.js';
+test('one sheet optimizes orientation and dates, respects overrides and minimum sizes',()=>{
+  const {people,relations}=scenarios.adoptive;
+  const dated=people.map(p=>({...p,birth_year:1912,death_year:1996,is_deceased:true}));
+  const plan=layoutTreeOverview(dated,relations,{selfId:'self',style:'formal'});
+  const trees=formalCandidates(plan,'self','auto',true,{birth:'year',death:'year',era:'japanese'});
+  const choices=[];
+  for(const orientation of ['landscape','portrait'])for(const placement of ['below','side']){
+    const result=fitSheet(trees,sheets.A4,{orientation,placement});
+    assert.equal(result.tree.placement,placement);
+    assert.equal(result.w<result.h,orientation==='portrait');
+    assert.equal(result.pages.length,1);
+    choices.push(result.font);
+  }
+  assert.ok(fitSheet(trees,sheets.A4).font>=Math.max(...choices)-.101);
+  const {layout,size}=recommendSheet(trees);
+  assert.ok(layout.font>=9 && layout.font*lifeScale>=6);
+  assert.equal(layout.pages.length,1);
+  for(const smaller of Object.keys(sheets).slice(0,Object.keys(sheets).indexOf(size)))
+    assert.ok(fitSheet(trees,sheets[smaller]).font*lifeScale<6);
+});
