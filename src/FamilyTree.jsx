@@ -1,6 +1,6 @@
 import {unionMark} from './lib/treeUnion.js';
 import {useTreePreferences} from './useTreePreferences.js';
-import { formalTree } from './lib/treePaper.js';
+import { formalCandidates, choosePaper, sheets } from './lib/treePaper.js';
 import TreePaper, { FormalBoard } from './TreePaper.jsx';
 import { treeNameLabels } from './lib/treeNameLabels.js';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -276,7 +276,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const nameMode = improved ? comparison.nameMode ?? 'auto' : 'full';
   const showMaiden = improved && comparison.showMaiden !== false;
   const vertical = useMemo(()=>style==='formal' && screenPlan.nodes.length
-    ? formalTree(screenPlan,centerId,nameMode,showMaiden,life) : null,[style,screenPlan,centerId,nameMode,showMaiden,life]);
+    ? choosePaper(formalCandidates(screenPlan,centerId,nameMode,showMaiden,life),sheets.A3).tree : null,[style,screenPlan,centerId,nameMode,showMaiden,life]);
   const plan = useMemo(()=>{
     if (!vertical || vertical.issues.length) return screenPlan;
     const unit=26;

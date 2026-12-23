@@ -63,3 +63,35 @@ test('the print dialog opens with a complete vertical preview', async()=>{
   assert.match(html,/縦書き家系図/);
   assert.equal(html.match(/data-paper-person=/g).length,people.length);
 });
+
+import { formalCandidates,choosePaper } from '../../src/lib/treePaper.js';
+test('vertical dates stay outside couples, with space for former names and age',()=>{
+  const {people,relations}=scenarios.adoptive;
+  const dated=people.map(p=>({...p,maiden_name:'別姓',birth_year:1902,birth_month:12,birth_day:18,
+    death_year:1985,death_month:11,death_day:21,is_deceased:true}));
+  const plan=layoutTreeOverview(dated,relations,{selfId:'self',style:'formal'});
+  const config={birth:'date',death:'date',era:'japanese',showAge:true};
+  const pair=formalCandidates(plan,'self','auto',true,config);
+  const [below,side]=pair;
+  assert.ok(side.height<below.height);
+  assert.ok(side.partners.length);
+  for(const [left,right] of side.partners){
+    assert.ok(left.infoX.every(x=>x<0));
+    assert.ok(right.infoX.every(x=>x>0));
+  }
+  for(const n of side.nodes){
+    assert.equal(n.infoX.length,3);
+    assert.ok(n.infoX.every(x=>Math.abs(x)>1.5));
+    assert.ok(n.x>=n.left && n.x+n.right<=side.width);
+    for(const m of side.nodes.filter(m=>m.row===n.row&&m.x>n.x))
+      assert.ok(m.x-m.left>n.x+n.right);
+  }
+  for(const size of [sheets.A4,sheets.A3]){
+    const best=choosePaper(pair,size);
+    assert.ok(best.font>=Math.max(...pair.map(t=>paperLayout(t,size).font))-.1);
+    const split=choosePaper(pair,size,true);
+    assert.deepEqual(split.issues,[]);
+    assert.equal(split.pages.flatMap(page=>page.nodes).length,people.length);
+  }
+  assert.equal(formalCandidates(plan,'self','auto',true,{birth:'off',death:'off',showAge:false}).length,1);
+});
