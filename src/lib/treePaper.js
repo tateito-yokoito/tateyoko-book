@@ -278,3 +278,43 @@ export function recommendSheet(trees,settings={},photoFont) {
   }
   return null;
 }
+
+// Coordinates are in name-height units for both the board and printed sheets.
+// Recompute clearance after fitting/clipping, which can change the neighbours.
+export function formalBridges(line,lines) {
+  if (!line.cross?.length) return [];
+  const {x,y1,y2}=line;
+  const ys=[...new Set(line.cross.filter(y=>y>y1 && y<y2))].sort((a,b)=>a-b);
+  return ys.map((y,i)=>{
+    const space=side=>{
+      let room=.52;
+      for (const other of lines) {
+        if (other.x!==undefined) {
+          const distance=(other.x-x)*side;
+          if (distance>0 && other.y1<y+.4 && other.y2>y-.4)
+            room=Math.min(room,distance-(other.kind==='adoptive' ? .075 : 0));
+        } else if (other.y===y && other.x1<x && other.x2>x) {
+          room=Math.min(room,side>0?other.x2-x:x-other.x1);
+        }
+      }
+      return room;
+    };
+    const left=space(-1),right=space(1);
+    const side=right>=left?1:-1;
+    const limit=Math.min(.39,Math.max(left,right)-.13,y-y1-.02,y2-y-.02,
+      (y-(ys[i-1]??-Infinity))*.45,((ys[i+1]??Infinity)-y)*.45);
+    return {y,side,radius:Math.max(0,limit)};
+  });
+}
+
+export function formalStem(line,bridges,offset=0) {
+  const x=line.x+offset;
+  let d='M '+x+' '+line.y1;
+  for (const {y,side,radius} of bridges) {
+    // Nest the two curves at the shoulders of an adoption.
+    const r=radius-Math.max(0,-side*offset)*2;
+    if (r<.06 || (offset && radius<.22)) continue;
+    d+=' V '+(y-r)+' A '+r+' '+r+' 0 0 '+(side>0?1:0)+' '+x+' '+(y+r);
+  }
+  return d+' V '+line.y2;
+}

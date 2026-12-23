@@ -117,3 +117,23 @@ test('one sheet optimizes orientation and dates, respects overrides and minimum 
   for(const smaller of Object.keys(sheets).slice(0,Object.keys(sheets).indexOf(size)))
     assert.ok(fitSheet(trees,sheets[smaller]).font*lifeScale<6);
 });
+
+import {formalBridges,formalStem} from '../../src/lib/treePaper.js';
+
+test('vertical bridges use only visible crossings, ordered and clear of adjacent stems',()=>{
+  const line={x:2,y1:1,y2:5,cross:[6,3,2.5,3,1,0]};
+  const arcs=formalBridges(line,[line,{x:2.2,y1:2,y2:4}]);
+  assert.deepEqual(arcs.map(a=>a.y),[2.5,3]);
+  assert.ok(arcs.every(a=>a.side===-1 && a.radius<.25));
+  assert.equal(formalStem(line,arcs).match(/ A /g).length,2);
+  assert.equal(formalStem(line,[]),'M 2 1 V 5');
+});
+
+test('adoptive crossings retain two nested arcs and leave true junctions intact',()=>{
+  const l={kind:'adoptive',x:1,y1:0,y2:3,cross:[0,1,3]};
+  const arcs=formalBridges(l,[l]);
+  const paths=[-.075,.075].map(offset=>formalStem(l,arcs,offset));
+  assert.ok(paths.every(d=>d.split(' A ').length===2));
+  assert.notEqual(paths[0],paths[1]);
+  assert.deepEqual(formalBridges({...l,cross:[3]},[]),[]);
+});
