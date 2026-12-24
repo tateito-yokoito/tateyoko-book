@@ -84,6 +84,7 @@ const personTrialQuestions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) =>
 const BookPurchaseJourney = React.lazy(() => import('./BookPurchaseJourneyPreview.jsx'));
 const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.jsx'));
 const FamilyHouseholdPicker = React.lazy(() => import('./FamilyHouseholdPicker.jsx'));
+const StudioRecordIntake = React.lazy(() => import('./admin/StudioRecordIntake.jsx'));
 const FamilyAccountRecords = React.lazy(() => import('./FamilyAccountRecords.jsx'));
 const FamilyRecordShelf = React.lazy(() => import('./FamilyRecordShelf.jsx'));
 const FamilyBookAccess = React.lazy(() => import('./FamilyBookAccess.jsx'));
@@ -2174,7 +2175,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onResumeBook={book => resumeBook(book.id,book.personId).catch(() => setError('BOOKを開けませんでした。'))}
       onSettings={publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true' ? null : () => setScreen('settings')}
       onOpenBook={publicDemo || !canManageFamily ? null : () => openBookIntroduction('home')}
-      onPickRecords={recordsEnabled && (accountRecords || publicDemo) && !renderRecords && (selfId || publicDemo && people.length) ? files => {
+      onPickRecords={recordsEnabled && (!dataClient.operator || (dataClient.operator==='studio' && dataClient.studioRecords)) && (accountRecords || publicDemo) && !renderRecords && (selfId || publicDemo && people.length) ? files => {
         const personId = selfId || (publicDemo ? people[0]?.id : null);
         if (!personId) return;
         openPerson(personId);
@@ -2358,7 +2359,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             timelineEvents={recordPickerEvents} eventEditingEnabled onTimelineChanged={reloadRecordEvents} store={demoRecordStore}/>
             : <FamilyAccountRecords key={id} client={dataClient} userId={user.id} familyId={familyId}
               existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialEditorId={id} onEditorDone={onEditorDone}
-              groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords}
+              groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords} allowEdits={!dataClient.operator}
               onTimelineChanged={reloadRecordEvents}/>}
         </React.Suspense> : null}
       recordsContent={activeTab === 'memories' && (renderRecords?.({
@@ -2372,7 +2373,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} eventEditingEnabled={contextualRecords}
-            onTimelineChanged={reloadRecordEvents} contextual={contextualRecords}
+            onTimelineChanged={reloadRecordEvents} contextual={contextualRecords} allowEdits={!dataClient.operator}
+            studioIntake={dataClient.studioRecords && person.id===selfId && <StudioRecordIntake key={person.id}
+              intake={dataClient.studioRecords} personId={person.id} editable={dataClient.operator==='studio'}
+              initialFiles={homeRecordDraft?.personId===person.id ? homeRecordDraft.files : null}/>}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
@@ -2421,7 +2425,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         if (canDiscardFactAttachments()) openHomeActivityEntry({ kind:'event', person_id:id, target:'birth-year' });
       }}
       childBirthMedia={birthMediaScope && childBirthMedia?.scope === birthMediaScope ? childBirthMedia.media : undefined}
-      onRegisterFuneral={contextualRecords && timelineRecordStore?.submitTimelineTargets ? () => {
+      onRegisterFuneral={!dataClient.operator && contextualRecords && timelineRecordStore?.submitTimelineTargets ? () => {
         if (!canDiscardFactAttachments()) return;
         setTimelineSourceRecord(null);
         setHomeActivityIntent(null);

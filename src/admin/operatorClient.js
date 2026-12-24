@@ -1,5 +1,5 @@
 // No customer credentials, refresh tokens, local drafts or global admin client in the app frame.
-export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky} = {}) {
+export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky,uploadStudioRecord} = {}) {
  const {recipient,mode,project}=session
  const assisted=mode==='support'&&!project&&session.assisted===true
  async function voice(op,file,duration,p){
@@ -331,7 +331,29 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
   const response=await fetch(signed.data.signedUrl)
   return response.ok?ok(await response.blob()):fail('読み込めません')
  }
- return {operator:mode,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
+ const studioRecords=project&&uploadStudioRecord ? {
+  async load(person){
+   const result=await call({op:'studioRecords',person})
+   if(result.error)throw Error(result.error.message)
+   return result.data
+  },
+  async save(person,asset,file){
+   if(mode!=='studio')throw Error('閲覧専用です。')
+   const mime=file.type.split(';')[0].trim().toLowerCase()
+   const title=file.name.replace(/\.[^./]+$/,'').trim()
+   const reservation=await call({op:'reserveStudioRecord',person,asset,title,mime,size:file.size})
+   if(reservation.error)throw Error('写真・動画をお預かりできませんでした。制作状況を確認してください。')
+   try {
+    if(!reservation.data.uploaded)await uploadStudioRecord(reservation.data.path,file)
+   }catch{
+    throw Error('写真・動画を送れませんでした。選んだファイルからもう一度お試しください。')
+   }
+   const saved=await call({op:'finishStudioRecord',person,asset})
+   if(saved.error)throw Error('保存を確認できませんでした。選んだファイルからもう一度お試しください。')
+   return saved.data
+  }
+ }:null
+ return {operator:mode,studioRecords,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
   storage:{from:bucket=>({createSignedUrl:path=>createSignedUrl(bucket,path),download:path=>download(bucket,path),upload:(path,file)=>upload(bucket,path,file),remove:blocked})},
   functions:{async invoke(name,{body}={}){
    if(name==='story-request'&&body?.action==='list_included'&&body.bookProjectId)
