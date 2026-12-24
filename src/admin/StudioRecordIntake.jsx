@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
+import { studioPreparationTitle } from '../StudioPreparationNotice.jsx';
 import { timelinePhotoAccept, validateFamilyMediaFiles } from '../lib/familyTimelinePhotos.js';
 
 export default function StudioRecordIntake({ intake, personId, initialFiles, editable }) {
@@ -48,8 +49,8 @@ export default function StudioRecordIntake({ intake, personId, initialFiles, edi
   }
 
   return <section className="frs-studio-intake" aria-label="お届けする記録">
-    <h3>思い出をお届けする準備をしています</h3>
-    <p className="frs-help">お預かりした写真・動画は、BOOKのお渡しと一緒に、ご本人の「記録」へお届けします。</p>
+    <h3>{studioPreparationTitle}</h3>
+    <p className="frs-help">お預かりした写真・動画は、BOOKと一緒にご本人へお届けします。</p>
     <p className="frs-help">お渡し前は非公開で、お渡し後はまずご本人だけが見られます。</p>
     {editable && <label className="frs-primary frs-file"><ImagePlus size={19} aria-hidden="true"/>写真・動画を選ぶ
       <input type="file" accept={timelinePhotoAccept} multiple disabled={busy || !items}

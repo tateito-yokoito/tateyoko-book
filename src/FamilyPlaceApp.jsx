@@ -1,3 +1,4 @@
+import StudioPreparationNotice, { isStudioPreparing } from './StudioPreparationNotice.jsx';
 import {unionFields,supportsUnionDetails} from './lib/treeUnion.js';
 import {attachPersonalAudio} from './lib/familyPlaceData.js'
 import {TimelinePublicationInbox,useFamilyTimelinePublication} from './FamilyTimelinePublication.jsx';
@@ -305,6 +306,25 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     : mediaCache?.get(timelinePhotosKey) || [];
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos, {people, relations}) : [];
   const [homeRecordDraft, setHomeRecordDraft] = useState(null);
+  const [preparingRecordScope,setPreparingRecordScope] = useState(null);
+  const ownRecordScope = !dataClient.operator && !publicDemo && !renderRecords && user?.id && selectedId === selfId
+    && familyId && activeTab === 'memories' ? JSON.stringify([user.id,familyId,selfId]) : null;
+  useEffect(() => {
+    if (!ownRecordScope) { setPreparingRecordScope(null); return; }
+    let active=true;
+    const update = async () => {
+      const {data,error} = await dataClient.from('book_projects').select('id')
+        .eq('owner_user_id',user.id).eq('family_id',familyId).eq('subject_person_id',selfId)
+        .eq('status','active').eq('access_status','paid').eq('production_method_v2','interview_staff');
+      if (error) throw error;
+      const statuses=await Promise.all((data || []).map(({id})=>dataClient.rpc('studio_status',{pid:id})));
+      if (active) setPreparingRecordScope(statuses.some(result=>!result.error && isStudioPreparing(result.data)) ? ownRecordScope : null);
+    };
+    const refresh = () => { void update().catch(()=>{if(active)setPreparingRecordScope(null);}); };
+    refresh();
+    window.addEventListener('focus',refresh);
+    return ()=>{active=false;window.removeEventListener('focus',refresh);};
+  },[dataClient,ownRecordScope,user?.id,familyId,selfId]);
   const [recordTimeline, setRecordTimeline] = useState(null);
   const [recordTimelineVersion, setRecordTimelineVersion] = useState(0);
   const birthSources = JSON.stringify(timelineEvents.flatMap(event => event.sourcePersonId ? [event.sourcePersonId] : []));
@@ -2377,6 +2397,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             studioIntake={dataClient.studioRecords && person.id===selfId && <StudioRecordIntake key={person.id}
               intake={dataClient.studioRecords} personId={person.id} editable={dataClient.operator==='studio'}
               initialFiles={homeRecordDraft?.personId===person.id ? homeRecordDraft.files : null}/>}
+            preparationNotice={ownRecordScope && preparingRecordScope===ownRecordScope &&
+              <section className="frs-studio-intake"><StudioPreparationNotice/></section>}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
