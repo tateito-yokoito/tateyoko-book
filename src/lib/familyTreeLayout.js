@@ -783,6 +783,161 @@ function familyOrders(plan,relations,mode) {
   return trials;
 }
 
+// Move the married ends of two sibling groups together, then re-rank their
+// ancestors bottom-up. Never separate an existing partnership or duplicate a person.
+function* branchAlternatives(plan) {
+  const links=plan.drawingJunctions, byChild=new Map(), mate=new Map();
+  const ids=plan.nodes.slice().sort((a,b)=>a.x-b.x).map(n=>n.person.id);
+  for(const [a,b] of plan.partnerPairs){
+    mate.set(a,mate.has(a)?null:b);
+    mate.set(b,mate.has(b)?null:a);
+  }
+  for(const j of links)for(const id of j.childIds)byChild.set(id,byChild.has(id)?null:j);
+  let budget=8;
+  for(const [a,b] of plan.partnerPairs){
+    const A=byChild.get(a),B=byChild.get(b);
+    if(!A||!B||A===B||A.childIds.size+B.childIds.size<3)continue;
+    const group=j=>ids.filter(id=>j.childIds.has(id)||j.childIds.has(mate.get(id)));
+    for(const [u,v,L,R] of [[a,b,A,B],[b,a,B,A]]){
+      const left=group(L),right=group(R);
+      const order=[...left.filter(id=>id!==u&&id!==v),u,v,...right.filter(id=>id!==u&&id!==v)];
+      if(new Set(order).size!==order.length)continue;
+      const row=plan.nodes.filter(n=>n.generation===plan.nodes.find(p=>p.person.id===u).generation).sort((x,y)=>x.x-y.x);
+      const start=row.findIndex(n=>order.includes(n.person.id));
+      if(!row.slice(start,start+order.length).every(n=>order.includes(n.person.id)) ||
+         order.some(id=>mate.has(id)&&(!mate.get(id)||!order.includes(mate.get(id)))))continue;
+      const x=new Map(plan.nodes.map(n=>[n.person.id,n.x]));
+      order.forEach((id,i)=>x.set(id,row[start+i].x));
+      yield {x,above:row[0].generation};
+      if(!--budget)return;
+    }
+  }
+}
+
+// Least-squares fit to child centres with minimum separation. Pool conflicting
+// neighbours instead of pushing every subsequent family to one side.
+function fitBranches(plan,mode,alternative) {
+  const minimum=TREE_NODE_WIDTH+22;
+  const x=alternative?.x??new Map(plan.nodes.map(n=>[n.person.id,n.x]));
+  const mate=new Map(),up=new Map(),down=new Map();
+  for(const [a,b] of plan.partnerPairs){
+    if(mate.has(a)||mate.has(b))return null;
+    mate.set(a,b);mate.set(b,a);
+  }
+  for(const j of plan.drawingJunctions){
+    for(const id of j.childIds)up.set(id,j);
+    for(const id of j.parentIds)down.set(id,down.has(id)?null:j);
+  }
+  const stride=TREE_NODE_WIDTH+plan.metrics.personGap;
+  const rows=new Map();
+  for(const n of plan.nodes){
+    if(!rows.has(n.generation))rows.set(n.generation,[]);
+    rows.get(n.generation).push(n.person.id);
+  }
+  for(const [g,row] of [...rows].sort(([a],[b])=>b-a)){
+    if(g>=(alternative?.above??0))continue;
+    const units=[];
+    row.sort((a,b)=>x.get(a)-x.get(b));
+    for(let i=0;i<row.length;i++){
+      const a=row[i],b=mate.get(a);
+      if(b && row[++i]!==b)return null;
+      const j=down.get(a);
+      const targets=j?[...j.childIds].map(id=>x.get(id)): [];
+      const width=b?Math.max(minimum,Math.min(TREE_NODE_WIDTH+FAMILY_GAP,x.get(b)-x.get(a))):0;
+      let center=b?(x.get(a)+x.get(b))/2:x.get(a);
+      if(targets.length && (!b||j===down.get(b))){
+        const target=(Math.min(...targets)+Math.max(...targets))/2;
+        if(j.singleEntry!=null)center=target+j.singleEntry-plan.nodes.find(n=>j.childIds.has(n.person.id)).x-TREE_NODE_WIDTH/2;
+        else if(targets.length===1||alternative)center=target;
+        else center+=.25*(target-center);
+      }
+      units.push({a,b,width,center,weight:targets.length===1?4:1});
+    }
+    if(alternative&&g<alternative.above){
+      // Retain satellite siblings alongside the unit carrying their descendants.
+      const score=u=>{
+        if(down.has(u.a))return u.center;
+        const anchor=units.find(v=>down.has(v.a)&&up.has(u.a)&&[v.a,v.b].some(id=>up.get(id)===up.get(u.a)));
+        return anchor?.center??u.center;
+      };
+      units.sort((a,b)=>score(a)-score(b));
+    }
+    const pools=[];
+    let offset=0,prev;
+    for(const u of units){
+      const sibling=prev&&up.get(u.a)&&up.get(u.a)===up.get(prev.b||prev.a);
+      if(prev){
+        const a=down.get(prev.a),b=down.get(u.a);
+        const inLaws=a?.childIds.size===1&&b?.childIds.size===1&&b.childIds.has(mate.get([...a.childIds][0]));
+        offset+=prev.width+(sibling?stride:inLaws?Math.max(minimum,Math.min(178,Math.abs(u.center-prev.center)+66-(prev.width+u.width)/2)):stride+22);
+      }
+      u.offset=offset;
+      prev=u;
+      const p={sum:(u.center-offset-u.width/2)*u.weight,w:u.weight,items:[u]};
+      while(pools.length && pools.at(-1).sum/pools.at(-1).w>p.sum/p.w){
+        const q=pools.pop();p.sum+=q.sum;p.w+=q.w;p.items.push(...q.items);
+      }
+      pools.push(p);
+    }
+    let floor=-Infinity;
+    for(const p of pools){
+      const anchor=p.items.find(v=>down.get(v.a)?.singleEntry!=null)??p.items.find(v=>v.weight===4);
+      for(const u of p.items.slice().reverse()){
+        const left=Math.max(floor,(anchor?anchor.center-anchor.width/2-anchor.offset:p.sum/p.w)+u.offset);
+        floor=left+u.width+minimum;
+        x.set(u.a,left);
+        if(u.b)x.set(u.b,left+u.width);
+      }
+    }
+    for(const u of units.slice().sort((a,b)=>Number(down.get(b.a)?.singleEntry!=null)-Number(down.get(a.a)?.singleEntry!=null))){
+      if(u.weight!==4)continue;
+      const i=units.indexOf(u),last=units[i-1],next=units[i+1];
+      const left=u.center-u.width/2;
+      if((last&&left-x.get(last.b||last.a)<minimum-.001)||(next&&x.get(next.a)-left-u.width<minimum-.001)){
+        const delta=x.get(u.a)-left;
+        if(Math.abs(delta)>=65||Math.abs(delta)<.001)continue;
+        const shift=Math.sign(delta)*66-delta;
+        if(shift>0&&next&&x.get(next.a)-x.get(u.b||u.a)-shift<minimum)continue;
+        if(shift<0&&last&&x.get(u.a)-x.get(last.b||last.a)+shift<minimum)continue;
+        x.set(u.a,x.get(u.a)+shift);if(u.b)x.set(u.b,x.get(u.b)+shift);
+        continue;
+      }
+      x.set(u.a,left);if(u.b)x.set(u.b,left+u.width);
+    }
+    // Revisit outside columns after neighbours have settled.
+    for(const direction of [1,-1])for(let i=direction===1?units.length-1:0;units[i];i-=direction){
+      const u=units[i];
+      if(u.b||u.weight!==4)continue;
+      const left=units[i-1],right=units[i+1];
+      if((!left||u.center-x.get(left.b||left.a)>=minimum)&&(!right||x.get(right.a)-u.center>=minimum))x.set(u.a,u.center);
+    }
+  }
+  // In the ancestor view, when a couple has two independent single-parent
+  // columns, use their free margin to line up both stems as a pair.
+  if(mode==='lineage')for(const row of rows.values()){
+    row.sort((a,b)=>x.get(a)-x.get(b));
+    for(const [i,a] of row.entries()){
+      const b=mate.get(a);
+      if(!b||row[i+1]!==b)continue;
+      const parents=[up.get(a),up.get(b)];
+      if(!parents.every(j=>j?.parentIds.length===1&&j.childIds.size===1))continue;
+      const [left,right]=parents.map(j=>x.get(j.parentIds[0]));
+      if(right-left<minimum||right-left>180)continue;
+      if((i&&left-x.get(row[i-1])<minimum)||(row[i+2]&&x.get(row[i+2])-right<minimum))continue;
+      x.set(a,left);x.set(b,right);
+    }
+  }
+  return x;
+}
+
+function losesStraightChain(base,trial) {
+  const childByParent=new Map();
+  for(const j of base.drawingJunctions)if(j.parentIds.length===1 && j.childIds.size===1 && Math.abs(j.right-j.left)<.001)
+    childByParent.set(j.parentIds[0],[...j.childIds][0]);
+  const positions=new Map(trial.nodes.map(n=>[n.person.id,n.x]));
+  return [...childByParent].some(([a,b])=>Math.abs(positions.get(a)-positions.get(b))>.001);
+}
+
 export function layoutWholeFamily(people, relations, options = {}) {
   const candidate = preferCurrent => {
     let placement = {side:'both'};
@@ -924,6 +1079,19 @@ export function layoutWholeFamily(people, relations, options = {}) {
       const trial=buildTree(people,relations,options,preferCurrent,new Map(),{...best.placement,refined});
       if(bridgeCount(trial)<=bridgeCount(best) && closeRails(trial).length<=closeRails(best).length
         && trial.shortBends<=best.shortBends && trial.width<=best.width*1.02)best=trial;
+    }
+    if(['whole','lineage'].includes(options.layoutMode) && !best.metrics.classic && best.metrics.personGap<54 && best.nodes.length>2){
+      const base=best;
+      const cost=p=>p.drawingJunctions.reduce((s,j)=>s+j.right-j.left,0)+p.width*.4;
+      for(const alt of [null,...(bridgeCount(base)?branchAlternatives(base):[])]){
+        const refined=fitBranches(base,options.layoutMode,alt);
+        if(!refined)continue;
+        const t=buildTree(people,relations,options,preferCurrent,new Map(),{...base.placement,refined});
+        const detours=p=>p.paths.filter(l=>l.detour&&!l.past).length;
+        if((bridgeCount(t)===bridgeCount(best)&&losesStraightChain(best,t))||bridgeCount(t)>bridgeCount(best)||t.shortBends>best.shortBends+Math.min(1,bridgeCount(best)-bridgeCount(t))||t.width>base.width*1.035||
+           closeRails(t).length>closeRails(best).length||detours(t)>detours(best))continue;
+        if(bridgeCount(t)<bridgeCount(best)||t.shortBends<best.shortBends||cost(t)<cost(best))best=t;
+      }
     }
     const {placement:usedPlacement,siblingGapCount,...result}=best;
     return result;
@@ -1744,7 +1912,10 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
       if (left === right) continue;
       if (occupied.some(other => other.generation === fork.generation && left < other.right+4
         && right > other.left-4 && Math.abs(other.y-fork.y) < parentLaneGap(fork,other)-.001)) {
-        const count = forks.filter(other => other.generation === fork.generation).length;
+        // Parallel families share a lane. Reserve height for overlapping spans only.
+        const spans=forks.filter(f=>f.generation===fork.generation && f.left!==f.right);
+        const count=classic ? forks.filter(f=>f.generation===fork.generation).length :
+          Math.max(2,...spans.map(a=>spans.filter(b=>b.left<=a.left && b.right+4>a.left).length));
         const gap = forks.some(other => other.generation === fork.generation
           && parentLaneGap(fork,other) === MIXED_PARENT_GAP) ? MIXED_PARENT_GAP : PARENT_LANE_GAP;
         rowPadding.set(fork.generation, Math.max(rowPadding.get(fork.generation) || 0, gap*count));

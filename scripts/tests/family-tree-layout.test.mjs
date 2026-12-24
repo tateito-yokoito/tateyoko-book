@@ -697,3 +697,30 @@ test('a shared ancestor occurs once, under a single continuous adoption for the 
       if(n!==m && n.generation===m.generation)assert.ok(Math.abs(n.x-m.x)>=TREE_NODE_WIDTH);
   }
 });
+
+test('adjacent sibling families keep separate stems through a shared pair of grandparents',()=>{
+  const people='root p q a b c d e f g h i j k l'.split(' ').map(id=>({id,display_name:id}));
+  const links=[];
+  function family(a,b,...children){
+    links.push(link(a+b,'spouse',a,b));
+    for(const id of children)for(const parent of [a,b])links.push(link(parent+id,'parent_child',parent,id));
+  }
+  family('p','q','root');
+  family('a','b','p');
+  family('c','d','q');
+  family('e','f','b','c');
+  family('g','h','a');
+  family('i','j','d');
+  links.push(link('kg','parent_child','k','g'),link('lh','parent_child','l','h'));
+  for(const layoutMode of ['lineage','whole']){
+    const plan=layoutWholeFamily(people,links,{layoutMode,style:'photo',centerId:'root',
+      branchOrder:ancestorBranchOrder(people,links,'root')});
+    const x=new Map(plan.nodes.map(n=>[n.person.id,n.x]));
+    assert.equal(x.size,people.length);
+    assert.equal(plan.paths.flatMap(p=>p.bridges??[]).length,0);
+    for(const n of plan.nodes)for(const m of plan.nodes)
+      if(n!==m && n.generation===m.generation)assert.ok(Math.abs(n.x-m.x)>=TREE_NODE_WIDTH);
+    assert.equal(x.get('k'),x.get('g'));
+    assert.equal(x.get('l'),x.get('h'));
+  }
+});

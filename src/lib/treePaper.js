@@ -105,12 +105,13 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings,placem
     const lanes=unique(links.filter(l=>l.children[0].row===row).map(l=>l.y));
     if (row!==rows[0]) {
       cuts.push(y+.32);
-      y+=.78;
+      const mixed=links.some(l=>l.children[0].row===row && (l.kind==='adoptive'||l.adopted?.size));
+      y+=mixed?1:.84;
       for (const level of lanes) {
         for (const l of links) if (l.y===level && l.children[0].row===row) l.rail=y;
         y+=.6;
       }
-      y+=.14;
+      y+=mixed ? .40 : .24;
     }
     for(const n of members) n.y=y+h/2;
     y+=h+Math.max(...members.map(n=>n.extra));
