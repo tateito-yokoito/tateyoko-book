@@ -255,3 +255,31 @@ test('studio records use scoped reservations and retry without sending the same 
   ['finishStudioRecord','subject','record'],
  ]);
 });
+
+test('operator shelf restores related people after reload, and view cannot add a photo',async()=>{
+ const {createFamilyRecordShelfStore}=await import('../../src/lib/familyRecordShelfData.js')
+ for(const mode of ['studio','support','view']){
+  const project=mode==='support'?null:'project'
+  const people=['self','spouse','child'],calls=[]
+  const client=createOperatorClient({mode,recipient:'owner',project},async b=>{
+   calls.push(b.op)
+   if(b.op==='draft')return {self:'self'}
+   if(b.op==='studioRecords')return [{id:'asset',ready:true,people}]
+   if(b.op==='rpc')return b.name==='family_record_shelf_for_person'?[{id:'asset',asset_type:'photo'}]:[]
+   if(b.op==='reserveStudioRecord')return {path:'owner/asset/original'}
+   return {}
+  },()=>{},{uploadStudioRecord:async()=>calls.push('upload')})
+  const store=createFamilyRecordShelfStore(client,'owner','family','self',true,client.studioRecords||client.accountRecordTools)
+  const [row]=await store.load()
+  assert.deepEqual(row.personIds,people)
+  assert.equal(row.canEdit,mode!=='view')
+  const add=store.save([{id:'new',kind:'photo',personIds:people,file:new File(['x'],'a.png',{type:'image/png'})}])
+  if(mode==='view'){
+   await assert.rejects(add,/閲覧専用/)
+   assert(!calls.includes('reserveStudioRecord'))
+  }else{
+   await add
+   assert.deepEqual(calls.slice(-4),['reserveStudioRecord','upload','finishStudioRecord','studioRecordRpc'])
+  }
+ }
+})

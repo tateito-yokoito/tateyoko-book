@@ -178,12 +178,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const demoRecordStore = useMemo(() => publicDemo && !renderRecords && selectedId
     ? demo.recordShelf(selectedId) : null, [publicDemo, renderRecords, selectedId, demo]);
   const studioRecords = selectedId && selectedId === selfId ? dataClient.studioRecords || null : null;
+  const accountRecordTools = selectedId && selectedId === selfId && canManageFamily ? dataClient.accountRecordTools || null : null;
+  const supportPhotos = Boolean(accountRecordTools && dataClient.operator === 'support');
   const studioCanEditRecords = Boolean(studioRecords && dataClient.operator === 'studio');
   const timelineRecordPersonId = contextualRecords ? selectedId : null;
   const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
     && (!contextualRecords || timelineRecordPersonId)
-    ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords, studioRecords) : null,
-  [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId, studioRecords]);
+    ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords, studioRecords || accountRecordTools) : null,
+  [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId, studioRecords, accountRecordTools]);
   const [attachmentRecordSettings, setAttachmentRecordSettings] = useState(null);
   useEffect(() => {
     if (!contextualRecords || !timelineRecordStore) return;
@@ -2222,7 +2224,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       onResumeBook={book => resumeBook(book.id,book.personId).catch(() => setError('BOOKを開けませんでした。'))}
       onSettings={publicDemo && import.meta.env.VITE_PUBLIC_TEST_MODE !== 'true' ? null : () => setScreen('settings')}
       onOpenBook={publicDemo || !canManageFamily ? null : () => openBookIntroduction('home')}
-      onPickRecords={recordsEnabled && (!dataClient.operator || (dataClient.operator==='studio' && dataClient.studioRecords)) && (accountRecords || publicDemo) && !renderRecords && (selfId || publicDemo && people.length) ? files => {
+      onPickRecords={recordsEnabled && (!dataClient.operator || (dataClient.operator==='support' && canManageFamily && dataClient.accountRecordTools) || (dataClient.operator==='studio' && dataClient.studioRecords)) && (accountRecords || publicDemo) && !renderRecords && (selfId || publicDemo && people.length) ? files => {
         const personId = selfId || (publicDemo ? people[0]?.id : null);
         if (!personId) return;
         openPerson(personId);
@@ -2406,7 +2408,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             timelineEvents={recordPickerEvents} eventEditingEnabled onTimelineChanged={reloadRecordEvents} store={demoRecordStore}/>
             : <FamilyAccountRecords key={id} client={dataClient} userId={user.id} familyId={familyId}
               existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialEditorId={id} onEditorDone={onEditorDone}
-              groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords} allowEdits={!dataClient.operator || studioCanEditRecords}
+              groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords} allowEdits={!dataClient.operator || studioCanEditRecords || supportPhotos}
               onTimelineChanged={reloadRecordEvents}/>}
         </React.Suspense> : null}
       recordsContent={activeTab === 'memories' && (renderRecords?.({
@@ -2420,7 +2422,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} eventEditingEnabled={contextualRecords}
-            onTimelineChanged={reloadRecordEvents} contextual={contextualRecords} allowEdits={!dataClient.operator || studioCanEditRecords}
+            onTimelineChanged={reloadRecordEvents} contextual={contextualRecords} allowEdits={!dataClient.operator || studioCanEditRecords || supportPhotos}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}

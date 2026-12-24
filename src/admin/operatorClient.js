@@ -335,7 +335,8 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
   const response=await fetch(signed.data.signedUrl)
   return response.ok?ok(await response.blob()):fail('読み込めません')
  }
- const studioRecords=project&&uploadStudioRecord ? {
+ const recordTools=uploadStudioRecord ? {
+  support:!project,
   async load(person){
    const result=await call({op:'studioRecords',person})
    if(result.error)throw Error(result.error.message)
@@ -366,7 +367,7 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    if(result.error)throw Error('補正した写真を確認できませんでした。')
   },
   async save(person,asset,file,commonForm=false){
-   if(mode!=='studio')throw Error('閲覧専用です。')
+   if(mode!=='studio'&&mode!=='support')throw Error('閲覧専用です。')
    const mime=file.type.split(';')[0].trim().toLowerCase()
    const title=file.name.replace(/\.[^./]+$/,'').trim()
    const reservation=await call({op:'reserveStudioRecord',person,asset,title,mime,size:file.size,commonForm})
@@ -381,7 +382,7 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    return saved.data
   }
  }:null
- return {operator:mode,studioRecords,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
+ return {operator:mode,studioRecords:project?recordTools:null,accountRecordTools:project?null:recordTools,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
   storage:{from:bucket=>({createSignedUrl:path=>createSignedUrl(bucket,path),download:path=>download(bucket,path),upload:(path,file)=>upload(bucket,path,file),remove:blocked})},
   functions:{async invoke(name,{body}={}){
    if(name==='story-request'&&body?.action==='list_included'&&body.bookProjectId)

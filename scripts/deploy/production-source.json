@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_9ZdR6Te4ZcCEWAc2qcfN3qSbX8gM",
-  "previousVercelDeploymentId": "dpl_Expy2pcBMqrHbbB7W4tB44Lg5VvY",
-  "sourceBranch": "codex/hp-book-b2",
-  "sourceCommit": "5054a1ce0e88dd7ac5e0e3999878739cb6f02bd5",
+  "vercelDeploymentId": "dpl_BVZu2tcN4i3zuB6tPJydrEBnph6E",
+  "previousVercelDeploymentId": "dpl_9ZdR6Te4ZcCEWAc2qcfN3qSbX8gM",
+  "sourceBranch": "codex/hp-omakase-five",
+  "sourceCommit": "689ffb7ea3cc63897d3de21c6cb029a1e375b686",
   "mainJsAsset": "assets/app-hsSXraen.js",
   "mainJsSha256": "31dc4765507461ac2718bbde7c1eaf656076ed24f1233f276081373cdaadcb42",
   "entryJsAsset": "assets/app-hsSXraen.js",
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "d498676d2153e44fc7a65bf46fd77f44d147b7ccff85d14973ebc4bb7b8437f4",
+  "hpV60HtmlSha256": "b5d2888e300c246acc767937e817497531f265a7f984d41621df1d4fd916551b",
   "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -1841,5 +1841,13 @@
     "migrations": [],
     "stripeChanged": false,
     "verification": "本番の対象案件を制作代行・閲覧専用の両方で開き、通常の参加者一覧に対象者が表示され、参加日・招待した人・家族グループの詳細と「人物ページを開く」が使えることをSafariで確認した。どちらも人物ページの記録・年表タブが表示された。確認は閲覧と移動のみで、お客様のデータは変更していない。TESTでは本人と一覧が一致し、制作対象外の家系図の取得が拒否されることを確認した。"
+  },
+  "hpOrderCssAsset": "book-hp/order.css",
+  "hpOrderCssSha256": "0fe094ce669b70adb7a41c556ebbc6622adae7204a20cc3f98a81a1fc1f4eea0",
+  "hpOmakaseStepsRelease": {
+    "testDeploymentId": "dpl_DLpH3NunNV4ukh3G7j7EsErdX613",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/222",
+    "dbEdgeOrStripeChanges": false,
+    "verification": "Chrome, TEST and production: five-step accordion opened and closed at 320/375/390/430/768/1440, consultation link and gift line break verified. Checked 8 purchase choices and URLs each at 390 and 1440, FAQ and free trial link. No payment or submission. Physical Safari not tested."
   }
 }

@@ -61,7 +61,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
   });
 
   return {
-    contextual, personId, mediaCache, studio:Boolean(studio),
+    contextual, personId, mediaCache, studio:Boolean(studio), supportPhotos:Boolean(studio?.support),
     async loadBirthRecords(factIds) {
       const [profile, events] = await Promise.all([
         loadProfileEventRecords(), factIds.length ? loadEventRecords() : [],
@@ -73,7 +73,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     peekTimeline:() => mediaCache.get(timelineKey),
     loadEventRecords,
     prepareOriginal,
-    remove:contextual ? async assetId => {
+    remove:contextual && !studio?.support ? async assetId => {
       await write('remove_authored_family_record',{input_asset:assetId});
       mediaCache.clear();
       // Referenced files stay available for their existing destinations.
@@ -123,7 +123,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       const pageSize = 100;
       const result = [];
       const studioRecords = studio ? await studio.load(personId) : [];
-      const studioIds = new Set(studioRecords.map(record => record.id));
+      const byAsset = new Map(studioRecords.map(record => [record.id,record]));
       const [firstPage, links] = contextual ? await Promise.all([
         rpc('family_record_shelf_for_person',{input_person:personId,input_offset:0}),
         loadEventRecords().then(rows => new Map(rows.map(row => [row.id,row.fact_id]))),
@@ -134,7 +134,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
           result.push(...rows.map(row=>({
             id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
             year:row.event_year, month:row.event_month, day:row.event_day, createdAt:row.created_at,
-            adjustmentId:row.adjustment_id, canEdit:studio ? studioIds.has(row.id) : row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:[personId],
+            adjustmentId:row.adjustment_id, canEdit:client.operator==='view' ? false : studio ? byAsset.has(row.id) && byAsset.get(row.id).editable !== false : row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:byAsset.get(row.id)?.people || [personId],
           })));
           if (rows.length < pageSize) break;
           continue;
@@ -155,7 +155,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       const listed = new Set(result.map(record => record.id));
       result.push(...studioRecords.filter(record => !record.ready && !listed.has(record.id)).map(record => ({
         id:record.id, kind:record.kind, title:record.title, createdAt:record.created_at,
-        canEdit:true, existing:true, personIds:[personId], individualScope:'private',
+        canEdit:client.operator!=='view', existing:true, personIds:[personId], individualScope:'private',
       })));
       mediaCache.set(listKey, result);
       return result;
@@ -260,7 +260,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       else await write(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',args);
       mediaCache.clear();
       for (const record of records) {
-        if (!record.existing) measureFamilyUsage(client, familyId, 'record_saved', 'record', record.id);
+        if (!client.operator && !record.existing) measureFamilyUsage(client, familyId, 'record_saved', 'record', record.id);
       }
       return records.map((record,index) => ({
         ...record, ...(event && event.mode !== 'profile' && {eventId:event.id}), file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
