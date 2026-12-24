@@ -1,3 +1,4 @@
+import { railJumps,jumpPath } from './treeCrossings.js';
 import {unionMark} from './treeUnion.js';
 import {personTreeLifeCaption} from './personAge.js';
 import { treeNameLabels } from './treeNameLabels.js';
@@ -136,6 +137,18 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings,placem
       start=Math.max(a.x+a.right+.18,Math.min(b.x-b.left-.18,start));
     }
     const top=from.y+(parents.length===1 ? from.h/2+from.extra+.1 : .075);
+    if(l.singleEntry!=null){
+      const entry=x(l.singleEntry),end=l.children[0].y-l.children[0].h/2-.12;
+      const dir=Math.sign(entry-start);
+      const pair=parents.length===2;
+      if(Math.abs(entry-start)<.18)lines.push({x:entry,y1:top,y2:end,kind:'adoptive',fromPair:pair});
+      else {
+        lines.push({x:start,y1:top,y2:l.rail,kind:'adoptive',fromPair:pair,turnOut:-dir},
+          {x1:Math.min(start,entry),x2:Math.max(start,entry),y:l.rail,kind:'adoptive',turn:-dir},
+          {x:entry,y1:l.rail,y2:end,kind:'adoptive',turnIn:-dir});
+      }
+      continue;
+    }
     const points=[start];
     lines.push({x:start,y1:top,y2:l.rail,kind,fromPair:parents.length===2});
     for(const n of l.children) {
@@ -284,45 +297,27 @@ export function recommendSheet(trees,settings={},photoFont) {
 // Coordinates are in name-height units for both the board and printed sheets.
 // Recompute clearance after fitting/clipping, which can change the neighbours.
 export function formalBridges(line,lines) {
-  if (!line.cross?.length) return [];
-  const {x,y1,y2}=line;
-  const ys=[...new Set(line.cross.filter(y=>y>y1 && y<y2))].sort((a,b)=>a-b);
-  return ys.map((y,i)=>{
-    const space=side=>{
-      let room=.52;
-      for (const other of lines) {
-        if (other.x!==undefined) {
-          const distance=(other.x-x)*side;
-          if (distance>0 && other.y1<y+.4 && other.y2>y-.4)
-            room=Math.min(room,distance-(other.kind==='adoptive' ? .075 : 0));
-        } else if (other.y===y && other.x1<x && other.x2>x) {
-          room=Math.min(room,side>0?other.x2-x:x-other.x1);
-        }
-      }
-      return room;
-    };
-    const left=space(-1),right=space(1);
-    const side=right>=left?1:-1;
-    const limit=Math.min(.39,Math.max(left,right)-.13,y-y1-.02,y2-y-.02,
-      (y-(ys[i-1]??-Infinity))*.45,((ys[i+1]??Infinity)-y)*.45);
-    return {y,side,radius:Math.max(0,limit)};
-  });
+  if(line.y===undefined || line.kind==='spouse')return [];
+  const {x1,x2,y}=line;
+  const stems=lines.filter(l=>l.x>x1+.01 && l.x<x2-.01 && l.y1<y-.01 && l.y2>y+.01)
+    .map(l=>({x:l.x,half:l.kind==='adoptive'?.075:0}));
+  return railJumps(y,x1,x2,stems,lines,.36);
 }
 
 export function formalStem(line,bridges,offset=0) {
-  const x=line.x+offset;
-  let d='M '+x+' '+line.y1;
-  for (const {y,side,radius} of bridges) {
-    // Nest the two curves at the shoulders of an adoption.
-    const r=radius-Math.max(0,-side*offset)*2;
-    if (r<.06 || (offset && radius<.22)) continue;
-    d+=' V '+(y-r)+' A '+r+' '+r+' 0 0 '+(side>0?1:0)+' '+x+' '+(y+r);
+  if(line.x!==undefined) {
+    const x=line.x+offset;
+    return 'M '+x+' '+(line.y1+(line.turnIn||0)*offset)+' V '+(line.y2+(line.turnOut||0)*offset);
   }
-  return d+' V '+line.y2;
+  const y=line.y+offset,dx=(line.turn||0)*offset;
+  let d='M '+(line.x1+dx)+' '+y;
+  for(const jump of bridges){
+    const arc=jumpPath(jump,y);
+    d+=' H '+(jump.x-jump.radius)+' '+arc.slice(arc.indexOf('A'));
+  }
+  return d+' H '+(line.x2+dx);
 }
 
-
-// Extra whitespace belongs between generations, never inside portraits.
 export function photoPrintGap(plan,settings) {
   const {orientation='auto',paperSize='auto',custom=[500,350]}=settings;
   const fixed=['BOOK','custom'].includes(paperSize);
