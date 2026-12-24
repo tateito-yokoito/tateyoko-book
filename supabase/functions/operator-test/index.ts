@@ -51,6 +51,28 @@ async function permittedRpc(tx:any,name:string,args:any){
  const [row]=await tx.unsafe(spec.multiple?'select coalesce(jsonb_agg(to_jsonb(t)),\'[]\') v from '+call+' t':'select to_jsonb('+call+') v',values)
  return row.v
 }
+const studioRecordBucket='family-record-media'
+const recordMime=/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime|webm))$/
+const recordUuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+async function readStudioMediaPrefix(path:string){
+ const secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+ const storagePath=[studioRecordBucket,...path.split('/')].map(encodeURIComponent).join('/')
+ const response=await fetch(url+'/storage/v1/object/authenticated/'+storagePath,{
+  headers:{apikey:secret,Authorization:'Bearer '+secret,Range:'bytes=0-31'},signal:AbortSignal.timeout(4500)
+ })
+ if(!response.ok||!response.body){await response.body?.cancel();throw Error('media')}
+ const reader=response.body.getReader(),prefix=new Uint8Array(32)
+ let length=0
+ try{
+  while(length<prefix.length){
+   const {value,done}=await reader.read()
+   if(done)break
+   const part=value.subarray(0,prefix.length-length)
+   prefix.set(part,length);length+=part.length
+  }
+ }finally{await reader.cancel().catch(()=>{})}
+ return prefix.subarray(0,length)
+}
 async function request(actor:string,b:any,put:any){
  return db.begin(async tx=>{
   await tx`set local statement_timeout='8s'`
@@ -115,6 +137,57 @@ async function request(actor:string,b:any,put:any){
   if(s.project){
    const [d]=await tx`select * from book_studio.drafts where project=${s.project} and account=${s.recipient} and stage<>'released' for update`
    check(d)
+   if(['studioRecords','reserveStudioRecord','finishStudioRecord'].includes(op)){
+    check(['studio','view'].includes(s.mode)&&b.person===d.subject)
+    if(op==='studioRecords'){
+     return await tx`select a.id,a.title,a.asset_type as kind
+       from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
+       where u.project=${d.project} and u.verified_at is not null and a.studio_pending
+       order by a.created_at desc,a.id`
+    }
+    check(s.mode==='studio'&&d.stage==='editing'&&typeof b.asset==='string'&&recordUuid.test(b.asset))
+    const [book]=await tx`select bp.family_id from public.book_projects bp
+      join public.user_person_links link on link.person_id=bp.subject_person_id
+        and link.user_id=bp.owner_user_id and link.role='self'
+      where bp.id=${d.project} and bp.owner_user_id=${d.account}
+        and bp.subject_person_id=${d.subject} and bp.access_status='paid'
+        and bp.production_method_v2='interview_staff' and bp.status='active'`
+    check(book)
+    const path=d.account+'/'+b.asset+'/original'
+    const [pending]=await tx`select u.*,a.asset_type,a.title from book_studio.record_uploads u
+      join public.family_record_assets a on a.id=u.asset_id
+      where u.project=${d.project} and u.asset_id=${b.asset} and a.studio_pending`
+    if(op==='reserveStudioRecord'){
+     check(typeof b.mime==='string'&&recordMime.test(b.mime)&&Number.isSafeInteger(b.size)&&b.size>0)
+     const kind=b.mime.startsWith('image/')?'photo':'video'
+     check(b.size<=(kind==='photo'?30_000_000:500_000_000))
+     if(pending)check(pending.reserved_by===actor&&pending.mime===b.mime&&Number(pending.expected_size)===b.size)
+     else {
+      const title=typeof b.title==='string'?b.title.trim().slice(0,100):''
+      await tx`insert into public.family_record_assets(id,owner_user_id,family_id,asset_type,title,studio_pending)
+        values(${b.asset},${d.account},${book.family_id},${kind},${title},true)`
+      await tx`insert into book_studio.record_uploads(asset_id,project,mime,expected_size,reserved_by)
+        values(${b.asset},${d.project},${b.mime},${b.size},${actor})`
+      await audit('reserveStudioRecord',b.asset)
+     }
+     const [existing]=await tx`select 1 from storage.objects where bucket_id=${studioRecordBucket} and name=${path}`
+     return {path,uploaded:!!existing}
+    }
+    check(pending&&pending.reserved_by===actor)
+    if(!pending.verified_at){
+     const [object]=await tx`select id,version,metadata from storage.objects
+       where bucket_id=${studioRecordBucket} and name=${path}`
+     check(object&&Number(object.metadata?.size)===Number(pending.expected_size)
+       &&object.metadata?.mimetype?.split(';')[0]===pending.mime)
+     check(hasMediaHeader(await readStudioMediaPrefix(path),pending.mime))
+     const [inspection]=await tx`select public.family_storage_confirm_upload_inspection(${object.id},${object.version}) verified`
+     check(inspection.verified)
+     await tx`select family_private.commit_family_media_reference(${studioRecordBucket},${path})`
+     await tx`update book_studio.record_uploads set verified_at=now() where asset_id=${b.asset}`
+     await audit('finishStudioRecord',b.asset)
+    }
+    return {id:b.asset,title:pending.title,kind:pending.asset_type}
+   }
    if(op==='ring'||op==='rpc'&&groups.includes(name)){
     check(s.mode==='studio'&&d.stage==='editing'&&b.revision===d.revision)
     await audit(op==='ring'?'ring':name,d.project,d.family_setup?.setup?.groups)

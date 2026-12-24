@@ -25,7 +25,7 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], eventEditingEnabled = false, onTimelineChanged, initialRecordId, initialEditorId, onEditorDone, initialUpload, samples = [], store = previewStore }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], eventEditingEnabled = false, onTimelineChanged, initialRecordId, initialEditorId, onEditorDone, initialUpload, allowEdits = true, studioIntake, preparationNotice, samples = [], store = previewStore }) {
   const [stored, setStored] = useState(() => store.peek?.() ?? null);
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState(null);
@@ -51,12 +51,12 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const pendingSubmission = useRef(null);
   useEffect(() => setRecentEvents([]), [person.id]);
   useEffect(() => {
-    if (!store.timelinePublicationOptions) return;
+    if (!allowEdits || !store.timelinePublicationOptions) return;
     let active=true;
     store.timelinePublicationOptions().then(value=>{if(active)setPublicationOptions(value);})
       .catch(()=>{if(active)setError('年表への掲載方法を確認できませんでした。');});
     return ()=>{active=false;};
-  },[store]);
+  },[allowEdits,store]);
   const editorHeading = useRef(null);
   const consumedUpload = useRef(null);
   const editorMode = draft?.mode;
@@ -82,14 +82,14 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       if (!targetId) return;
       const target = rows.find(row => row.id === targetId && row.personIds.includes(person.id));
       if (!target) { setError('この記録を開けませんでした。'); return; }
-      if (!initialEditorId || target.canEdit === false) { setReading(target); return; }
+      if (!allowEdits || !initialEditorId || target.canEdit === false) { setReading(target); return; }
       const editable = store.forEdit ? await store.forEdit(target) : target;
       if (active) setDraft({mode:'edit', personIds:editable.personIds, record:editable, sharing:editable.sharing});
     }).catch(() => {
       if (active) setError('記録を読み込めませんでした。');
     });
     return () => { active = false; };
-  }, [store, initialRecordId, initialEditorId, person.id, reload]);
+  }, [store, initialRecordId, initialEditorId, person.id, reload, allowEdits]);
 
   const record = draft?.record;
   const hasTimelineDate = Boolean(record?.title?.trim() && Number.isInteger(Number(record.year))
@@ -199,7 +199,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const eventGroup = eventEntries?.[0];
   const eventTitle = eventGroup?.event?.label || eventGroup?.record.title || '出来事';
   const visibleEvent = eventGroup && eventsById.get(eventGroup.eventId);
-  const canAddToEvent = commonEvents && visibleEvent;
+  const canAddToEvent = allowEdits && commonEvents && visibleEvent;
   const compact = compactView && !eventGroup;
   const overviewEntries = compact ? datedRecords : datedRecords.flatMap(entry => {
     const members = eventGroups.get(entry.eventId);
@@ -244,14 +244,14 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   }, [pageScope]);
 
   useEffect(() => {
-    if (!stored || !initialUpload || consumedUpload.current === initialUpload || (initialUpload.funeral && !pageScope)) return;
+    if (!allowEdits || !stored || !initialUpload || consumedUpload.current === initialUpload || (initialUpload.funeral && !pageScope)) return;
     consumedUpload.current = initialUpload;
     if (initialUpload.funeral) {
       setDraft({mode:'add',funeral:true,records:[],personIds:[person.id],timelineTargets:[person.id],
         sharing:{scope:pageScope.scope,groupIds:pageScope.groupIds,individual:false},
         eventChoice:{mode:'new',id:crypto.randomUUID(),label:`${person.display_name}の告別式`.slice(0,120),show_in_timeline:true}});
     } else beginUpload(initialUpload.files, [person.id]);
-  }, [stored, initialUpload, beginUpload, pageScope, person.id, person.display_name]);
+  }, [stored, initialUpload, beginUpload, pageScope, person.id, person.display_name, allowEdits]);
 
   const addFuneralFiles = event => {
     const files = Array.from(event.currentTarget.files || []);
@@ -294,7 +294,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
     setError('');
     setNotice('');
     setPublicationStatus(null);
-    if (record.canEdit === false) {
+    if (!allowEdits || record.canEdit === false) {
       setDraft({mode:'read',personIds:record.personIds,record});
       return;
     }
@@ -756,19 +756,20 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         </label>}
       </> : <><div className="frs-toolbar">
         <h2>記録</h2>
-        {pageScope && <button type="button" className="frs-scope-button"
+        {allowEdits && pageScope && <button type="button" className="frs-scope-button"
           aria-label={`記録の基本共有範囲 · ${recordScopeLabels[pageScope.scope]}`}
           onClick={() => setPageDraft(pageDraft ? null : pageScope)}><RecordScopeIcon scope={pageScope.scope}/></button>}
-        <label className="frs-primary frs-file"><ImagePlus size={19} aria-hidden="true"/>写真・動画を追加
+        {allowEdits && <label className="frs-primary frs-file"><ImagePlus size={19} aria-hidden="true"/>写真・動画を追加
           <input type="file" accept={timelinePhotoAccept} multiple onChange={event => pick(event)} disabled={!stored || saving || (store.contextual && !pageScope)}
             aria-label="写真・動画を追加"/>
-        </label>
+        </label>}
       </div>
       {pageDraft && <FamilyRecordSharing label="この人物ページの基本共有範囲"
         scopeLegend={null}
         value={pageDraft} onChange={setPageDraft} groups={pageScope.groups} canEdit={pageScope.canEdit}
         onSave={savePageScope} onClose={() => setPageDraft(null)} saving={saving}/>}
-      <p className="frs-help">年代やメモは、あとから追加できます。</p></>}
+      {preparationNotice}
+      {studioIntake || (allowEdits && <p className="frs-help">年代やメモは、あとから追加できます。</p>)}</>}
       {pageScopeError && !pageScope && <p className="frs-help" role="status">
         記録の共有設定を確認できませんでした。<button type="button" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>
       </p>}

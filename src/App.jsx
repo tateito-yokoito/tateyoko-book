@@ -1,5 +1,6 @@
 import BookNenrinSharing, { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
 import BookLoading from './BookLoading.jsx';
+import StudioPreparationNotice, { isStudioPreparing } from './StudioPreparationNotice.jsx';
 import BookParticipantRoles from './BookParticipantRoles.jsx';
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPolishedStoryVariants, joinStoryPassages } from "./lib/storyParagraphs.js";
@@ -1741,7 +1742,7 @@ export async function ensureUserFoundation(userId, profile, preferredProjectId =
 
   if (project.production_method_v2 === "interview_staff" && project.access_status === "paid") {
     const result = await supabaseClient.rpc('studio_status',{pid:project.id});
-    project = {...project, interviewReleased: !result.error && result.data === 'released'};
+    project = {...project, interviewReleased: !result.error && result.data === 'released', interviewPreparing: !result.error && isStudioPreparing(result.data)};
   }
   return {
     family,
@@ -8767,7 +8768,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
       )}
 
       {scene === "staff_contact_waiting" && (
-        <Scene_StaffContactWaiting />
+        <Scene_StaffContactWaiting preparing={foundation?.project?.interviewPreparing} />
       )}
 
       {scene === "gift_purchase_success" && (
@@ -12091,7 +12092,10 @@ export function Scene_TrialComplete({ status, error, familyInvitation, onPurchas
   );
 }
 
-function Scene_StaffContactWaiting() {
+function Scene_StaffContactWaiting({ preparing }) {
+  if (preparing) return <div className="h-full flex flex-col items-center justify-center gap-4 px-6 text-center">
+    <StudioPreparationNotice heading="h1"/>
+  </div>;
   return (
     <div className="h-full flex flex-col items-center justify-center fade-enter px-6 text-center">
       <p className="text-[0.9375rem] tracking-[0.08em] text-amber-100/78">お申し込みが完了しました</p>

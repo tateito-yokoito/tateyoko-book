@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
+import {resumableUpload} from '../lib/resumableMediaUpload.js'
 import {createOperatorClient} from './operatorClient.js'
 const testing=import.meta.env.VITE_PUBLIC_TEST_MODE==='true'
 export const sharedOperator=import.meta.env.VITE_SUPABASE_URL===(testing?'https://zpswxefgfabzvxdbtyvq.supabase.co':'https://wquxjeqkumossjxehdop.supabase.co')
@@ -49,7 +50,19 @@ export default function OperatorEntry({client,account,name,project,editing=true,
    const api=createOperatorClient(s,body=>{
     if(live.current!==s.id||performance.now()>=deadline)throw Error('expired')
     return request({...body,id:s.id})
-   },notice,{supabaseUrl:client.supabaseUrl, readDailySky:()=>client.rpc('get_daily_sky',{p_delivery_token:null})})
+   },notice,{supabaseUrl:client.supabaseUrl, readDailySky:()=>client.rpc('get_daily_sky',{p_delivery_token:null}),
+    uploadStudioRecord:async(path,file)=>{
+     const bucket='family-record-media'
+     if(file.size>6*1024*1024){
+      await resumableUpload({supabaseClient:client,bucket,path,file,cacheControl:'0'})
+      return
+     }
+     const {error}=await client.storage.from(bucket).upload(path,file,{
+      upsert:false,
+      contentType:file.type.split(';')[0].trim(),cacheControl:'0'
+     })
+     if(error)throw error
+    }})
    set({...s,api,deadline})
   }catch{notice('権限と制作状態を確認してください。引き渡し前は「制作代行」から開きます。')}
   finally{wait(false)}
