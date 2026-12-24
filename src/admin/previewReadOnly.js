@@ -50,7 +50,12 @@ export function createPreviewClient(snapshot, signMedia) {
       if(name==='list_owned_story_relationships')return ok(snapshot.relationships || []);
       return denied();
     },
-    functions:Object.freeze({invoke:denied}),
+    functions:Object.freeze({invoke(name, {body} = {}) {
+      // The legacy snapshot has no list of contributions selected for a draft BOOK.
+      if(name==='story-request' && body?.action==='list_included' && body.bookProjectId===snapshot.project.id)
+        return ok({success:true,contributions:[]});
+      return denied();
+    }}),
     auth:Object.freeze({updateUser:denied,signOut:denied,signInWithOtp:denied}),
     storage:Object.freeze({from:bucket=>Object.freeze({
       createSignedUrl:(path,seconds)=>allowedPaths.has(`${bucket}/${path}`)?signMedia(bucket,path,Math.min(seconds||1800,1800)):denied(),
