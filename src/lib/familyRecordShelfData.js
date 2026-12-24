@@ -30,7 +30,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     return data;
   }
 
-  const studioPublication = studio && (() => ({
+  const studioPublication = studio && (async () => ({
     active:false, is_self:false, can_publish:false, can_edit:false, can_approve:false,
   }));
   const privateScope = {scope:'private',groupIds:[],individual:true};
