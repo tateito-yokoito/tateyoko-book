@@ -199,7 +199,26 @@ async function request(actor:string,b:any,put:any){
        check(!payload.cover_photo_path||payload.cover_photo_path.startsWith('interview-work/'+d.project+'/')&&/^[a-z0-9/-]+[.]jpg$/.test(payload.cover_photo_path))
        doc.coverPath=payload.cover_photo_path
       }
-      Object.assign(doc,{title:payload.title,subtitle:payload.subtitle,footerText:payload.footer_text,color:payload.cloth_color,transform:payload.cover_photo_transform,choices:payload.paper_layout?.choices??doc.choices})
+      const {
+       include_web_book_qr, cover_style, cloth_color, print_color,
+       premium_hardcover_selected, standard_extra_copy_count, premium_copy_count, include_gift_package,
+       premium_title, premium_subtitle, premium_footer_text, premium_cover_style,
+       premium_cloth_color, premium_print_color, premium_cover_photo_mode,
+       premium_cover_photo_path, premium_cover_photo_transform, paper_layout
+      }=payload
+      if(premium_cover_photo_path!=null){
+       check(typeof premium_cover_photo_path==='string'&&premium_cover_photo_path.startsWith('interview-work/'+d.project+'/')
+        && /^interview-work\/[a-f0-9-]{36}\/[a-f0-9-]{36}[.]jpg$/.test(premium_cover_photo_path))
+      }
+      doc.coverSettings={...doc.coverSettings, ...Object.fromEntries(Object.entries({
+       include_web_book_qr, cover_style, cloth_color, print_color,
+       premium_hardcover_selected, standard_extra_copy_count, premium_copy_count, include_gift_package,
+       premium_title, premium_subtitle, premium_footer_text, premium_cover_style,
+       premium_cloth_color, premium_print_color, premium_cover_photo_mode,
+       premium_cover_photo_path, premium_cover_photo_transform, paper_layout
+      }).filter(([,value])=>value!==undefined))}
+      Object.assign(doc,{title:payload.title,subtitle:payload.subtitle,footerText:payload.footer_text,
+       color:payload.print_color??doc.color,transform:payload.cover_photo_transform,choices:paper_layout?.choices??doc.choices})
      }
      return (await tx`select public.studio_desk(${d.account},'save',${d.project},${d.revision},${tx.json(doc)}) v`)[0].v
     }

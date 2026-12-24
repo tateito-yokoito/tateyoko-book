@@ -47,8 +47,8 @@ export default function FamilyBookFlow({workspace,session,client,onOpenStories,o
           finishedBookHref={finishedBookHref || familyBookShelfHref(workspace.person_id)}
           project={{...bookContext,subject_name:workspace.name}}
           questionSet={workspace.questions||[]}
-          readOnly={viewer} matchCustomerView={viewer} mayFinalize={viewer ? customerMayFinalize : mayFinalize}
-          mayPay={viewer ? customerMayFinalize : mayFinalize}
+          readOnly={viewer} mayFinalize={mayFinalize} mayPay={mayFinalize}
+          mayViewShipping={customerMayFinalize && client.operator !== "studio"}
           productionContext onOpenStories={onOpenStories} onPurchase={purchase} onBack={onBack} adminPreviewClient={client}/>}
   </div>;
 }
