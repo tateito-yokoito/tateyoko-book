@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_BxbKbEPnxYxzYNVLjduQotYzPg2B",
-  "previousVercelDeploymentId": "dpl_685M2ypV9u5a7356JMac5bq8i58k",
-  "sourceBranch": "codex/hp-webbook-copy",
-  "sourceCommit": "638a1363db6f68d8b05f8f70ab5880ac53606203",
+  "vercelDeploymentId": "dpl_HKzTLqxRpzrodxnwHKZ3CwLX52YT",
+  "previousVercelDeploymentId": "dpl_BxbKbEPnxYxzYNVLjduQotYzPg2B",
+  "sourceBranch": "codex/hp-faq-wrapping",
+  "sourceCommit": "7c9a2c39a085eac4a05d1b832ffd0da748fd447e",
   "mainJsAsset": "assets/app-BUIa7Ay3.js",
   "mainJsSha256": "84d0c2161ea53b898b4d5b19fbaad0f0f43390de7979cfeeb50304f233b094a0",
   "entryJsAsset": "assets/app-BUIa7Ay3.js",
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "4a927f2b4eec3e2d10bf3610204470c7288796ba68afeb65b19aaafab5a19cbf",
+  "hpV60HtmlSha256": "932a9ea32d769b8a0969652b0a630fd23f58cb601b2159b416bcbd16893e7bc1",
   "hpV60JsSha256": "319d35dbfa346aba1821cd9da65cc70935914ed2bab1976d71950fe1a54d4226",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -1679,5 +1679,14 @@
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
   },
   "hpConceptCssAsset": "book-hp/concept.css",
-  "hpConceptCssSha256": "585e0c1bc5585277345936a2288cc25b7b87f0dcdc8d21ded4bebfbca95875a9"
+  "hpConceptCssSha256": "d6d42c19a0eecf795bc03d9a2d1ebfc5ce82736c01bcf9014339d9881d8377d2",
+  "hpFaqWrapRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/206",
+    "testDeploymentId": "dpl_GunRTCcHvwS7SfUTqsnDdiXtKv5V",
+    "rollbackDeploymentId": "dpl_BxbKbEPnxYxzYNVLjduQotYzPg2B",
+    "rollbackSourceCommit": "638a1363db6f68d8b05f8f70ab5880ac53606203",
+    "changes": "Wrap FAQ answers and interview staff wording at phrase boundaries. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
+    "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
+    "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
+  }
 }
