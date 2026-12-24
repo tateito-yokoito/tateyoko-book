@@ -56,3 +56,14 @@
  #faq .faq-columns{display:block}
  #faq .faq-topic>summary{min-height:54px;font-size:clamp(15px,4.25vw,18px)}
 }
+
+/* おまかせプランの流れ */
+#book .omakase-steps{list-style:none;margin:6px 0 0;padding:0;counter-reset:stage}
+#book .omakase-steps li{position:relative;padding:0 0 18px 36px;counter-increment:stage;text-align:left}
+#book .omakase-steps li::before{content:counter(stage,decimal-leading-zero);position:absolute;left:0;top:0;width:24px;text-align:center;color:#896837;font:500 18px/24px var(--serif)}
+#book .omakase-steps li:not(:last-child)::after{content:"";position:absolute;top:29px;bottom:5px;left:12px;border-left:1px solid #cfc2a9}
+#book .omakase-steps strong{display:block;color:var(--green);font-size:15px;line-height:24px;letter-spacing:0}
+#book .omakase-steps p{margin:4px 0 0;line-height:1.75;letter-spacing:0;line-break:strict}
+#book .omakase-steps .duration{margin:0}
+#book .omakase-steps small{display:block;margin-top:5px;font-size:12px;line-height:1.65;color:#635f54}
+#book .omakase-after{margin:0;padding-top:13px;border-top:1px solid var(--line)}
