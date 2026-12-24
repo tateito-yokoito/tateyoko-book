@@ -28,7 +28,7 @@ const json=(v:unknown,status=200)=>Response.json(v,{headers,status})
 const db=postgres(Deno.env.get('SUPABASE_DB_URL')!,{prepare:false,max:3,idle_timeout:10,connect_timeout:6})
 function check(ok:unknown){if(!ok)throw Error('denied')}
 const tables=new Set(('book_answer_photo_drafts persons user_person_links family_person_relations family_relation_suggestions family_person_profile_facts family_free_stories family_free_story_media family_ring_story_media family_timeline_photos book_projects answers questions user_questions media_assets video_stories voice_publications book_cover_settings').split(' '))
-const read=new Set(('family_story_sharing_choices family_place_access_allowed book_answer_lock_state family_timeline_publication_options family_record_timeline_status family_managed family_voice_edit_context family_profile_editor get_family_profile_portrait list_family_sharing_groups family_profile_edit_permissions get_supported_book_purchase_context list_family_place_households list_family_household_picker_registered_people read_family_tree_people list_family_home_groups read_own_family_relation_inputs family_home_growth list_supported_story_projects family_journey family_list_workspaces list_family_timeline_with_people list_contextual_family_place_person_books list_family_place_person_books family_ring_trial_unlinked family_ring_delegated_book_answers family_ring_edited_stories family_ring_mirrored_answers family_ring_delegated_answer_media get_book_work book_story_text_edit_context book_question_preparation_allowed book_visible_content_states book_story_deletion_allowed family_person_record_sharing_settings family_person_ring_area family_person_bookshelf_area family_person_timeline_area family_record_shelf_for_person list_family_record_timeline list_family_event_records list_family_profile_event_records book_record_photos_for_preview').split(' '))
+const read=new Set(('family_story_sharing_choices family_place_access_allowed book_answer_lock_state family_timeline_publication_options family_record_timeline_status family_managed family_voice_edit_context family_profile_editor get_family_profile_portrait list_family_sharing_groups family_profile_edit_permissions get_supported_book_purchase_context list_family_place_households list_family_household_picker_registered_people read_family_tree_people read_family_tree_participants list_family_home_groups read_own_family_relation_inputs family_home_growth list_supported_story_projects family_journey family_list_workspaces list_family_timeline_with_people list_contextual_family_place_person_books list_family_place_person_books family_ring_trial_unlinked family_ring_delegated_book_answers family_ring_edited_stories family_ring_mirrored_answers family_ring_delegated_answer_media get_book_work book_story_text_edit_context book_question_preparation_allowed book_visible_content_states book_story_deletion_allowed family_person_record_sharing_settings family_person_ring_area family_person_bookshelf_area family_person_timeline_area family_record_shelf_for_person list_family_record_timeline list_family_event_records list_family_profile_event_records book_record_photos_for_preview').split(' '))
 const groups=['create_family_sharing_group','manage_family_sharing_group','set_family_home_group_person']
  const recording=['family_finish_starting_chapter','family_commit_voice','family_revise_voice','save_shared_book_answer_with_lock','family_skip_question','family_theme_navigate','save_supported_story_text']
  const edits=new Set([...groups,...recording,'add_custom_story_question','create_family_tree_person_with_name_details','create_family_tree_person_with_spouse_end_reason','create_family_tree_person_with_union','family_edit_story','family_ring_update_book_story','save_book_selection','adjust_book_question'])
@@ -176,9 +176,78 @@ async function request(actor:string,b:any,put:any){
      where r.book_project_id=${b.p} and r.link_token_hash is not null and a.publication_status='included'
        and a.consent_at is not null order by r.created_at,a.created_at`
   }
+  if(!s.project && ['studioRecords','reserveStudioRecord','finishStudioRecord','studioRecordRpc','studioRecordDetails'].includes(op)){
+   const [owner]=await tx`select p.family_id from public.persons p
+     join public.families f on f.id=p.family_id and f.owner_user_id=${s.recipient}
+     join public.user_person_links l on l.person_id=p.id and l.user_id=${s.recipient} and l.role='self'
+     where p.id=${b.person}`
+   check(owner)
+   if(op==='studioRecords'){
+    return await tx`select a.id,a.ready,a.asset_type as kind,exists(select from book_studio.support_uploads where asset_id=a.id) editable,
+      array(select person_id from public.family_record_people where record_id=a.id) people
+      from public.family_record_assets a where a.owner_user_id=${s.recipient} and a.family_id=${owner.family_id}
+      and not a.studio_pending and a.ready and a.removed_at is null
+      and exists(select from public.family_record_people where record_id=a.id and person_id=${b.person})`
+   }
+   check(s.mode==='support')
+   if(op==='studioRecordRpc'||op==='studioRecordDetails'){
+    const ids=op==='studioRecordDetails'?[b.asset]:a.input_records?.map((r:any)=>r.id)
+    check(Array.isArray(ids)&&ids.length>0&&ids.length<=100&&ids.every((id:any)=>typeof id==='string'&&recordUuid.test(id)))
+    const allowed=await tx`select a.id,a.adjustment_id,a.timeline_person_id from public.family_record_assets a
+      join book_studio.support_uploads u on u.asset_id=a.id and u.verified_at is not null
+      where a.id in ${tx(ids)} and a.owner_user_id=${s.recipient} and a.family_id=${owner.family_id}
+      and not a.studio_pending and a.removed_at is null and (a.ready or u.session_id=${s.id}) for update of a`
+    check(allowed.length===ids.length)
+    if(op==='studioRecordDetails')return {...allowed[0],family_record_people:await tx`select person_id from public.family_record_people where record_id=${b.asset}`}
+    check(name==='save_family_record_shelf_with_scope'&&a.input_person===b.person&&Array.isArray(a.input_people)
+       &&a.input_people.includes(b.person)&&a.input_people.length<=100)
+    const persons=await tx`select id from public.persons where family_id=${owner.family_id} and id in ${tx(a.input_people)}`
+    check(persons.length===a.input_people.length)
+    a.input_records=a.input_records.map((r:any)=>({...r,sharing:{scope:'private',groupIds:[],individual:true}}))
+    await identity(tx,s.recipient)
+    const result=await studioRecordRpc(tx,name,a)
+    await tx`reset role`
+    for(const id of ids)await audit('support-save-record',id)
+    return result
+   }
+   check(typeof b.asset==='string'&&recordUuid.test(b.asset))
+   const path=s.recipient+'/'+b.asset+'/original'
+   const [pending]=await tx`select u.* from book_studio.support_uploads u join public.family_record_assets a on a.id=u.asset_id
+     where u.session_id=${s.id} and u.asset_id=${b.asset} and a.family_id=${owner.family_id}
+       and a.owner_user_id=${s.recipient} and a.removed_at is null and not a.studio_pending for update of a`
+   const [obj]=await tx`select id,version,metadata from storage.objects where bucket_id=${studioRecordBucket} and name=${path}`
+   if(op==='reserveStudioRecord'){
+    check(typeof b.mime==='string'&&recordMime.test(b.mime)&&b.mime.startsWith('image/')&&Number.isSafeInteger(b.size)&&b.size>0&&b.size<=30000000)
+    if(pending)check(pending.mime===b.mime&&Number(pending.expected_size)===b.size)
+    else{
+     check(!obj)
+     await tx`insert into public.family_record_assets(id,owner_user_id,family_id,asset_type)
+       values(${b.asset},${s.recipient},${owner.family_id},'photo')`
+     await tx`insert into book_studio.support_uploads(asset_id,session_id,mime,expected_size)
+       values(${b.asset},${s.id},${b.mime},${b.size})`
+     await audit(op,b.asset)
+    }
+    return {path,uploaded:!!obj}
+   }
+   check(pending&&obj&&Number(obj.metadata?.size)===Number(pending.expected_size)&&obj.metadata?.mimetype===pending.mime)
+   if(!pending.verified_at){
+    check(hasMediaHeader(await readStudioMediaPrefix(path),pending.mime))
+    const [inspection]=await tx`select public.family_storage_confirm_upload_inspection(${obj.id},${obj.version}) verified`
+    check(inspection.verified)
+    await tx`select family_private.commit_family_media_reference(${studioRecordBucket},${path})`
+    await tx`update book_studio.support_uploads set verified_at=now() where asset_id=${b.asset}`
+    await audit(op,b.asset)
+   }
+   return {id:b.asset,kind:'photo'}
+  }
   if(s.project){
    const [d]=await tx`select * from book_studio.drafts where project=${s.project} and account=${s.recipient} and stage<>'released' for update`
    check(d)
+   if(op==='rpc'&&name==='read_family_tree_participants'){
+    const [book]=await tx`select family_id from public.book_projects
+      where id=${d.project} and owner_user_id=${d.account} and subject_person_id=${d.subject}`
+    check(book?.family_id&&book.family_id===a.input_family)
+   }
    await tx`select set_config('book_studio.record_session',${s.id},true)`
    if(op==='studioRecordRpc'||op==='studioRecordDetails'){
     check(b.person===d.subject)
@@ -194,8 +263,9 @@ async function request(actor:string,b:any,put:any){
      check(allowed.length===new Set(requiredAssets).size)
     }
     if(op==='studioRecordDetails')return (await tx`select a.adjustment_id,a.timeline_person_id,
-      coalesce((select jsonb_agg(jsonb_build_object('person_id',p.person_id)) from public.family_record_people p
-        where p.record_id=a.id),jsonb_build_array(jsonb_build_object('person_id',${d.subject}::uuid))) family_record_people
+      coalesce((select jsonb_agg(jsonb_build_object('person_id',p.person_id)) from (
+        select person_id from public.family_record_people where record_id=a.id
+        union select unnest(draft_people) from book_studio.record_uploads where asset_id=a.id) p),jsonb_build_array(jsonb_build_object('person_id',${d.subject}::uuid))) family_record_people
       from public.family_record_assets a where a.id=${b.asset}`)[0]
     const event=a.input_event
     const fact=a.input_fact||event?.id
@@ -209,6 +279,17 @@ async function request(actor:string,b:any,put:any){
      check(a.input_person===undefined||a.input_person===d.subject)
      if(a.input_people)check(Array.isArray(a.input_people)&&a.input_people.includes(d.subject)&&a.input_people.length<=100)
      if(a.input_records){
+      check(Array.isArray(a.input_people)&&a.input_people.includes(d.subject)&&requiredAssets.length>0)
+      const tree=new Set([d.subject,...(d.family_setup?.people||[]).map((p:any)=>p.id)])
+      const family=await tx`select p.id from public.persons p join public.book_projects bp on bp.family_id=p.family_id
+        where bp.id=${d.project} and p.id in ${tx(a.input_people)}`
+      const live=new Set(family.map((p:any)=>p.id))
+      const pending=[...new Set(a.input_people.filter((id:string)=>!live.has(id)))]
+      check(pending.every(id=>tree.has(id)))
+      // Pending relatives have no persons row until write_family runs at handoff.
+      await tx`update book_studio.record_uploads set draft_people=array(select value::uuid from jsonb_array_elements_text(${tx.json(pending)}))
+        where project=${d.project} and asset_id in ${tx(requiredAssets)}`
+      a.input_people=a.input_people.filter((id:string)=>live.has(id))
       a.input_records=a.input_records.map((row:any)=>({...row,sharing:{scope:'private',groupIds:[],individual:true}}))
      }
      if(name==='save_family_event'){a.input_scope='private';a.input_groups=[]}
@@ -252,7 +333,8 @@ async function request(actor:string,b:any,put:any){
    if(['studioRecords','reserveStudioRecord','finishStudioRecord'].includes(op)){
     check(['studio','view'].includes(s.mode)&&b.person===d.subject)
     if(op==='studioRecords'){
-     return await tx`select a.id,a.title,a.asset_type as kind,a.ready,a.created_at
+     return await tx`select a.id,a.title,a.asset_type as kind,a.ready,a.created_at,
+       array(select person_id from public.family_record_people where record_id=a.id union select unnest(u.draft_people)) people
        from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
        where u.project=${d.project} and u.verified_at is not null and a.studio_pending and a.removed_at is null
          and (a.ready or u.deliver_on_release)
