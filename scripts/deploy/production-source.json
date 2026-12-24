@@ -1811,5 +1811,35 @@
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/220",
     "dbEdgeOrStripeChanges": false,
     "verification": "Mobile B2: Chrome video and sample audio playback verified. Mobile and desktop checked for 8 purchase totals and URL choices each, FAQ and free trial link. No payment, no physical Safari. Other tracked assets and legal pages compared."
+  },
+  "studioFamilyParticipantsRelease": {
+    "releasedAt": "2026-12-24T14:28:38.502193+00:00",
+    "sourceBranch": "codex/studio-family-participants",
+    "sourceCommit": "64387d94a9df8a0f2e9d52b55a2254f5173b8057",
+    "sourceFile": "supabase/functions/operator-test/index.ts",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/221",
+    "vercelDeploymentId": "dpl_9ZdR6Te4ZcCEWAc2qcfN3qSbX8gM",
+    "edge": {
+      "id": "9ca6532f-44bc-4118-ae74-5b8ebcdeeced",
+      "slug": "operator-workspace",
+      "version": 8,
+      "verify_jwt": true
+    },
+    "previousEdge": {
+      "id": "9ca6532f-44bc-4118-ae74-5b8ebcdeeced",
+      "slug": "operator-workspace",
+      "version": 7,
+      "verify_jwt": true
+    },
+    "edgeSha256": "d8c75ec70fafadc0d065fc60a3144798fcf79360e9ca7c82fe3803e9e9b8bd5d",
+    "testEdge": {
+      "slug": "operator-test",
+      "id": "8e8eed1a-b167-4a1f-94de-ccdb1f2f4303",
+      "version": 24,
+      "verify_jwt": true
+    },
+    "migrations": [],
+    "stripeChanged": false,
+    "verification": "本番の対象案件を制作代行・閲覧専用の両方で開き、通常の参加者一覧に対象者が表示され、参加日・招待した人・家族グループの詳細と「人物ページを開く」が使えることをSafariで確認した。どちらも人物ページの記録・年表タブが表示された。確認は閲覧と移動のみで、お客様のデータは変更していない。TESTでは本人と一覧が一致し、制作対象外の家系図の取得が拒否されることを確認した。"
   }
 }
