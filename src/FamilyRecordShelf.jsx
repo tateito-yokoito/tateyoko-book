@@ -25,7 +25,7 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], eventEditingEnabled = false, onTimelineChanged, initialRecordId, initialEditorId, onEditorDone, initialUpload, allowEdits = true, studioIntake, preparationNotice, samples = [], store = previewStore }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], eventEditingEnabled = false, onTimelineChanged, initialRecordId, initialEditorId, onEditorDone, initialUpload, allowEdits = true, studioIntake, samples = [], store = previewStore }) {
   const [stored, setStored] = useState(() => store.peek?.() ?? null);
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState(null);
@@ -768,7 +768,6 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         scopeLegend={null}
         value={pageDraft} onChange={setPageDraft} groups={pageScope.groups} canEdit={pageScope.canEdit}
         onSave={savePageScope} onClose={() => setPageDraft(null)} saving={saving}/>}
-      {preparationNotice}
       {studioIntake || (allowEdits && <p className="frs-help">年代やメモは、あとから追加できます。</p>)}</>}
       {pageScopeError && !pageScope && <p className="frs-help" role="status">
         記録の共有設定を確認できませんでした。<button type="button" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>

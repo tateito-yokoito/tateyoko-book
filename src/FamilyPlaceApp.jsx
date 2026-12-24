@@ -1,4 +1,4 @@
-import StudioPreparationNotice, { isStudioPreparing } from './StudioPreparationNotice.jsx';
+import { isStudioPreparing } from './StudioPreparationNotice.jsx';
 import {unionFields,supportsUnionDetails} from './lib/treeUnion.js';
 import {attachPersonalAudio} from './lib/familyPlaceData.js'
 import {TimelinePublicationInbox,useFamilyTimelinePublication} from './FamilyTimelinePublication.jsx';
@@ -306,25 +306,44 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     : mediaCache?.get(timelinePhotosKey) || [];
   const timelineEvents = person ? familyPlaceTimeline(person, facts, currentTimelinePhotos, {people, relations}) : [];
   const [homeRecordDraft, setHomeRecordDraft] = useState(null);
-  const [preparingRecordScope,setPreparingRecordScope] = useState(null);
-  const ownRecordScope = !dataClient.operator && !publicDemo && !renderRecords && user?.id && selectedId === selfId
-    && familyId && activeTab === 'memories' ? JSON.stringify([user.id,familyId,selfId]) : null;
+  const [personPreparation, setPersonPreparation] = useState(null);
+  const ownPreparationScope = screen === 'person' && !dataClient.operator && !publicDemo && !renderRecords
+    && user?.id && familyId && selectedId && selectedId === selfId ? personScope : null;
+  const personPreparationState = ownPreparationScope
+    ? (personPreparation?.scope === ownPreparationScope ? personPreparation.state : 'loading')
+    : null;
   useEffect(() => {
-    if (!ownRecordScope) { setPreparingRecordScope(null); return; }
-    let active=true;
-    const update = async () => {
-      const {data,error} = await dataClient.from('book_projects').select('id')
-        .eq('owner_user_id',user.id).eq('family_id',familyId).eq('subject_person_id',selfId)
-        .eq('status','active').eq('access_status','paid').eq('production_method_v2','interview_staff');
-      if (error) throw error;
-      const statuses=await Promise.all((data || []).map(({id})=>dataClient.rpc('studio_status',{pid:id})));
-      if (active) setPreparingRecordScope(statuses.some(result=>!result.error && isStudioPreparing(result.data)) ? ownRecordScope : null);
+    if (!ownPreparationScope) return;
+    let active = true;
+    let request = 0;
+    const refresh = async () => {
+      const current = ++request;
+      try {
+        const {data,error} = await dataClient.from('book_projects').select('id')
+          .eq('owner_user_id',user.id).eq('family_id',familyId).eq('subject_person_id',selfId)
+          .eq('status','active').eq('access_status','paid').eq('production_method_v2','interview_staff');
+        if (error) throw error;
+        const statuses = await Promise.all((data || []).map(({id}) => dataClient.rpc('studio_status',{pid:id})));
+        if (statuses.some(result => result.error)) throw new Error('BOOKの制作状況を確認できません');
+        if (active && current === request) setPersonPreparation({
+          scope:ownPreparationScope, state:statuses.some(result => isStudioPreparing(result.data)) ? 'preparing' : null,
+        });
+      } catch {
+        if (active && current === request) setPersonPreparation(previous => (
+          previous?.scope === ownPreparationScope && previous.state !== 'error'
+            ? previous : {scope:ownPreparationScope,state:'error'}
+        ));
+      }
     };
-    const refresh = () => { void update().catch(()=>{if(active)setPreparingRecordScope(null);}); };
-    refresh();
+    void refresh();
     window.addEventListener('focus',refresh);
-    return ()=>{active=false;window.removeEventListener('focus',refresh);};
-  },[dataClient,ownRecordScope,user?.id,familyId,selfId]);
+    window.addEventListener('online',refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('focus',refresh);
+      window.removeEventListener('online',refresh);
+    };
+  },[dataClient,ownPreparationScope,user?.id,familyId,selfId]);
   const [recordTimeline, setRecordTimeline] = useState(null);
   const [recordTimelineVersion, setRecordTimelineVersion] = useState(0);
   const birthSources = JSON.stringify(timelineEvents.flatMap(event => event.sourcePersonId ? [event.sourcePersonId] : []));
@@ -2054,7 +2073,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   </div>;
   const backFromPerson = personEntry === 'tree' ? returnToTree
     : personEntry === 'participants' ? () => setScreen('participants') : goHome;
-  const personContentAvailable = activeTab === 'memories'
+  const personContentAvailable = Boolean(personPreparationState) || activeTab === 'memories'
     || (loadedPersonScope === personScope && failedPersonScope !== personScope);
   const selfPerson = people.find(item => item.id === selfId);
   const accountName = !publicDemo && accountIdentity?.userId === user.id
@@ -2337,7 +2356,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <BookLoading message={failedPersonScope === personScope ? '人物ページを読み込めませんでした。' : '人物ページを読み込んでいます…'}
         onRetry={failedPersonScope === personScope ? () => retryPersonLoad(attempt => attempt + 1) : undefined}
         onBack={backFromPerson}/>}
-    {screen === 'person' && person && personContentAvailable && <FamilyPersonPage key={person.id} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={loadedPersonScope === personScope ? stories : []} bookStories={bookStories}
+    {screen === 'person' && person && personContentAvailable && <FamilyPersonPage key={person.id} preparationState={personPreparationState} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={loadedPersonScope === personScope ? stories : []} bookStories={bookStories}
       initialTimelineEventId={homeActivityIntent?.personId === person.id ? homeActivityIntent.eventId : null}
       initialStoryId={homeActivityIntent?.personId === person.id ? homeActivityIntent.storyId : null}
       ringStories={[
@@ -2397,8 +2416,6 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             studioIntake={dataClient.studioRecords && person.id===selfId && <StudioRecordIntake key={person.id}
               intake={dataClient.studioRecords} personId={person.id} editable={dataClient.operator==='studio'}
               initialFiles={homeRecordDraft?.personId===person.id ? homeRecordDraft.files : null}/>}
-            preparationNotice={ownRecordScope && preparingRecordScope===ownRecordScope &&
-              <section className="frs-studio-intake"><StudioPreparationNotice/></section>}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
@@ -2424,7 +2441,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       timelinePublicationStatus={contextualRecords && <>
         {publicationNotice && <p role="status">{publicationNotice}</p>}
-        {publicationOptions?.can_approve && timelineRecordStore && <TimelinePublicationInbox key={person.id + ':' + publicationCount}
+        {!dataClient.operator && publicationOptions?.can_approve && timelineRecordStore && <TimelinePublicationInbox key={person.id + ':' + publicationCount}
           client={dataClient} person={person} store={timelineRecordStore} onChanged={reloadRecordEvents}/>}
       </>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}

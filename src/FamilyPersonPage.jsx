@@ -2,6 +2,7 @@ import { historicalDateLabel } from './lib/historicalDates.js';
 import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import {FamilyMemberRelative} from './FamilyChangeReview.jsx';
 import FamilyPrivateNote from './FamilyPrivateNote.jsx';
+import StudioPreparationNotice from './StudioPreparationNotice.jsx';
 import FamilyBookShelfSharing from './FamilyBookShelfSharing.jsx';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Ellipsis, LockKeyhole, Network, Plus, UserRound } from 'lucide-react';
@@ -99,7 +100,7 @@ function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, re
 }
 
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
-  memories = [], onAddMemory = null, recordsPreview = false, recordsContent = null,
+  memories = [], preparationState = null, onAddMemory = null, recordsPreview = false, recordsContent = null,
   initialTimelineEventId, initialStoryId, timelineRecords = [], mediaCache, timelineRecordsError = false, loadTimelineRecord, openTimelineRecordVideo, renderTimelineRecordEditor,
   timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, attachmentSharingGroups = null, onUnlinkProfileRecord, canManageTimelineAttachments, timelineAreaSharing, timelinePublicationStatus,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
@@ -118,7 +119,8 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   const [showQuestions, setShowQuestions] = useState(false);
   const [ringDetailOpen, setRingDetailOpen] = useState(false);
   const [showResumeDialog, setShowResumeDialog] = useState(false);
-  const [editingEvent, setEditingEvent] = useState(null);
+  const [eventBeingEdited, setEditingEvent] = useState(null);
+  const editingEvent = preparationState ? null : eventBeingEdited;
   const [unlinkingProfileRecord, setUnlinkingProfileRecord] = useState(false);
   const [profileRecordError, setProfileRecordError] = useState('');
   const [linkedEditorId, setLinkedEditorId] = useState(null);
@@ -145,7 +147,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
   const photoEvents = recordsPreview ? [] : timeline.filter(event => (event.galleryPhotos || event.photos).length);
   const visibleTimeline = timeline.filter(event => event.showInTimeline !== false);
   const photoEvent = timeline.find(event => event.id === editingEvent?.id);
-  const detailEvent = eventDetail?.tab === activeTab && timeline.find(event => event.id === eventDetail.id);
+  const detailEvent = !preparationState && eventDetail?.tab === activeTab && timeline.find(event => event.id === eventDetail.id);
   const openEventDetail = (id,trigger) => {
     eventReturn.current = {trigger,scroll:window.scrollY};
     setEventDetail({id,tab:activeTab});
@@ -159,12 +161,12 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       trigger?.focus({preventScroll:true});
     }
   }, [detailEvent?.id]);
-  const initialEvent = timeline.find(event => initialTimelineEventId &&
+  const initialEvent = !preparationState && timeline.find(event => initialTimelineEventId &&
     (event.id === initialTimelineEventId || event.mergedFactIds?.includes(initialTimelineEventId)));
   useEffect(() => {
     if (initialEvent && activeTab === 'timeline') openEventDetail(initialEvent.id);
   }, [initialEvent?.id, initialTimelineEventId, activeTab]);
-  const galleryEvent = timeline.find(event => event.id === timelineViewer?.eventId);
+  const galleryEvent = !preparationState && timeline.find(event => event.id === timelineViewer?.eventId);
   const { age, status } = personLifeCaption(person);
   const birthDate = personDateCaption(person, 'birth', 'long');
   const deathDate = personDateCaption(person, 'death', 'long');
@@ -292,6 +294,10 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </div>}
     </div>
     <div className="fp-person-desktop-main">
+    {preparationState ? <section className="fp-person-content fp-person-story-empty" aria-live="polite">
+      {preparationState === 'preparing' ? <StudioPreparationNotice heading="h2"/>
+        : <p>{preparationState === 'error' ? '制作状況を確認できませんでした。画面を開き直してください。' : '制作状況を確認しています…'}</p>}
+    </section> : <>
     <div className="fp-person-tabs" role="tablist" aria-label="人物ページ">
       {(recordsPreview ? [['memories','記録'],['timeline','年表'],['ring','年輪'],['books','本棚']]
         : [['ring','年輪'],['books','本棚'],['memories','思い出'],['timeline','年表']]).map(([key,label]) =>
@@ -451,6 +457,7 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
       {!editingEvent && factEditor?.({})}
       {!factEditor && onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
+    </>}
     {showResumeDialog && <div className="fp-resume-dialog-backdrop" onClick={() => setShowResumeDialog(false)}>
       <section className="fp-resume-dialog" role="dialog" aria-modal="true" aria-labelledby="fp-resume-dialog-title"
         onClick={event => event.stopPropagation()}>
