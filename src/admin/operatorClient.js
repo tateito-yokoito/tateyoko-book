@@ -1,5 +1,5 @@
 // No customer credentials, refresh tokens, local drafts or global admin client in the app frame.
-export function createOperatorClient(session, send, notify) {
+export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky} = {}) {
  const {recipient,mode,project}=session
  const assisted=mode==='support'&&!project&&session.assisted===true
  async function voice(op,file,duration,p){
@@ -106,6 +106,9 @@ export function createOperatorClient(session, send, notify) {
   }catch(e){return fail(e.message)}
  }
  async function rpc(name,args={}){
+  // The sky is shared by all accounts. Use the operator's own authenticated
+  // client for this one RPC, with no delivery token or customer credentials.
+  if(name==='get_daily_sky' && readDailySky && args.p_delivery_token==null) return readDailySky()
   if(!assisted&&recording.includes(name))return blocked()
   if(mode==='view'&&edits.has(name))return blocked()
   if(['confirm_family_home_activity','record_family_self_registration_opened'].includes(name))return fail('運営中は既読にしません')
@@ -171,7 +174,12 @@ export function createOperatorClient(session, send, notify) {
     draft={...d,...out.data,locked:d.locked}
     return ok({body:args.input_body,text_revision:draft.revision,private:false})
    }
-   if(name==='get_supported_book_purchase_context'&&args.input_book_project_id===project)return ok({subject_name:d.name,title:d.doc.title})
+   if(name==='get_supported_book_purchase_context'&&args.input_book_project_id===project){
+    const result=await call({op:'rpc',name,args})
+    if(result.error && mode==='studio')return ok({subject_name:d.name,title:d.doc.title})
+    if(result.error)return result
+    return ok({...result.data,subject_name:d.name,title:d.doc.title})
+   }
    if(name==='book_visible_content_states'&&args.p===project)return ok([])
    if(name==='family_journey'&&args.p===project)return ok({project_id:project,role:'subject',person_id:d.self,name:d.name,subject_name:d.name,can_produce:true,access:{paid:true,can_create:true,main_started_at:true,production_started_at:true},questions:r.user_questions,answers:r.answers})
    if(name==='family_list_workspaces')return ok([{project_id:project,role:'subject',person_id:d.self,name:d.name,subject_name:d.name}])
@@ -320,7 +328,7 @@ export function createOperatorClient(session, send, notify) {
   const response=await fetch(signed.data.signedUrl)
   return response.ok?ok(await response.blob()):fail('読み込めません')
  }
- return {operator:mode,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
+ return {operator:mode,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
   storage:{from:bucket=>({createSignedUrl:path=>createSignedUrl(bucket,path),download:path=>download(bucket,path),upload:(path,file)=>upload(bucket,path,file),remove:blocked})},
   functions:{async invoke(name,{body}={}){
    if(name==='story-request'&&body?.action==='list_included'&&body.bookProjectId)
