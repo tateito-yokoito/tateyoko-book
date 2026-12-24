@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_Expy2pcBMqrHbbB7W4tB44Lg5VvY",
-  "previousVercelDeploymentId": "dpl_Efe3JdBw2X4dbk3yx2D9yjywsW9a",
-  "sourceBranch": "codex/studio-person-preparation-gate",
-  "sourceCommit": "87b57c3dd83188feef02723c9ce647ca346bb48f",
+  "vercelDeploymentId": "dpl_9ZdR6Te4ZcCEWAc2qcfN3qSbX8gM",
+  "previousVercelDeploymentId": "dpl_Expy2pcBMqrHbbB7W4tB44Lg5VvY",
+  "sourceBranch": "codex/hp-book-b2",
+  "sourceCommit": "5054a1ce0e88dd7ac5e0e3999878739cb6f02bd5",
   "mainJsAsset": "assets/app-hsSXraen.js",
   "mainJsSha256": "31dc4765507461ac2718bbde7c1eaf656076ed24f1233f276081373cdaadcb42",
   "entryJsAsset": "assets/app-hsSXraen.js",
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "9d570ce1af2aa718b9d5ac6dc50c5fc8a58c543e8bd3b5734bae881fbbd3e03d",
+  "hpV60HtmlSha256": "d498676d2153e44fc7a65bf46fd77f44d147b7ccff85d14973ebc4bb7b8437f4",
   "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -1668,7 +1668,7 @@
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification. Live 601/768/820/844/850 single frame centered, 851 desktop columns. Live all 8 quotes with gift-only guarantee, 30s voice, video, family demo, legal, per-route indexing, OG and GA4 page_view initialization (collector intercepted)."
   },
   "hpV60LayoutAsset": "book-hp/pc.css",
-  "hpV60LayoutSha256": "93614b7a49b72039968994e7884dae111eb1c4cc9ff3f19ea2211717c4af10b6",
+  "hpV60LayoutSha256": "ab9c127b41d3a62bb6f4a323d638076434c6f54bb088c98f61d5ae2d90f7584a",
   "hpWebBookCopyRelease": {
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/205",
     "testDeploymentId": "dpl_9TcXFw21egUPGnvhysrKiwpfT5gV",
@@ -1805,5 +1805,11 @@
     },
     "stripeChanged": false,
     "verification": "本番の制作代行をSafariで開き、対象人物ページの記録に「写真・動画を追加」、年表に「出来事を登録する」と通常の入力フォームが出ることを確認。保存・アップロード・引き渡しは実施せず終了。検証用BOOKで写真・動画・補正、公開前の家族ホームと直接リンクの遮断、引き渡し後の同じ記録と年表の表示を確認。公開 /・/app・/demo と本番Edgeの同一性、DBの両マイグレーション履歴を確認。 Deployed asset digests and public legal page parity verified."
+  },
+  "hpBookB2Release": {
+    "testDeploymentId": "dpl_EeSWaXv3yFxYw4SpqnGu6NctsAP2",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/220",
+    "dbEdgeOrStripeChanges": false,
+    "verification": "Mobile B2: Chrome video and sample audio playback verified. Mobile and desktop checked for 8 purchase totals and URL choices each, FAQ and free trial link. No payment, no physical Safari. Other tracked assets and legal pages compared."
   }
 }
