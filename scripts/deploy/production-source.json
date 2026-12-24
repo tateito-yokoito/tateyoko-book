@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_685M2ypV9u5a7356JMac5bq8i58k",
-  "previousVercelDeploymentId": "dpl_DPzViXUVnKimiLZua6QKXNy7VHhM",
-  "sourceBranch": "codex/hp-v60-tablet",
-  "sourceCommit": "5a97f5cefb586ed9edeb95d8ca6efa3470df8cd0",
+  "vercelDeploymentId": "dpl_BxbKbEPnxYxzYNVLjduQotYzPg2B",
+  "previousVercelDeploymentId": "dpl_685M2ypV9u5a7356JMac5bq8i58k",
+  "sourceBranch": "codex/hp-webbook-copy",
+  "sourceCommit": "638a1363db6f68d8b05f8f70ab5880ac53606203",
   "mainJsAsset": "assets/app-BUIa7Ay3.js",
   "mainJsSha256": "84d0c2161ea53b898b4d5b19fbaad0f0f43390de7979cfeeb50304f233b094a0",
   "entryJsAsset": "assets/app-BUIa7Ay3.js",
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "3a1c7eb7ae55ace9971548d2703401338bd1ff9ce2006064d88b7f93fc232f7e",
+  "hpV60HtmlSha256": "4a927f2b4eec3e2d10bf3610204470c7288796ba68afeb65b19aaafab5a19cbf",
   "hpV60JsSha256": "319d35dbfa346aba1821cd9da65cc70935914ed2bab1976d71950fe1a54d4226",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -1668,5 +1668,16 @@
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification. Live 601/768/820/844/850 single frame centered, 851 desktop columns. Live all 8 quotes with gift-only guarantee, 30s voice, video, family demo, legal, per-route indexing, OG and GA4 page_view initialization (collector intercepted)."
   },
   "hpV60LayoutAsset": "book-hp/pc.css",
-  "hpV60LayoutSha256": "0866a097b824d08f49e2dc49ed0328ce2d13d3be037ab08c7c521e2a2784b579"
+  "hpV60LayoutSha256": "0866a097b824d08f49e2dc49ed0328ce2d13d3be037ab08c7c521e2a2784b579",
+  "hpWebBookCopyRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/205",
+    "testDeploymentId": "dpl_9TcXFw21egUPGnvhysrKiwpfT5gV",
+    "rollbackDeploymentId": "dpl_685M2ypV9u5a7356JMac5bq8i58k",
+    "rollbackSourceCommit": "5a97f5cefb586ed9edeb95d8ca6efa3470df8cd0",
+    "changes": "Clarify the included Web BOOK and family tree in the opening, price and family copy. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
+    "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
+    "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
+  },
+  "hpConceptCssAsset": "book-hp/concept.css",
+  "hpConceptCssSha256": "585e0c1bc5585277345936a2288cc25b7b87f0dcdc8d21ded4bebfbca95875a9"
 }

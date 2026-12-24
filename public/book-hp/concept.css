@@ -54,3 +54,10 @@
   display:block;margin:4px 0 0;padding:0;border:0;line-height:1.45;color:#254c3f;font-weight:600;
 }
 #sample #web-book .voice-intro p,.hero .app-intro{text-wrap:balance}
+
+/* Wrap Japanese answers at phrase boundaries, including the repeated FAQ entries. */
+.sense{display:inline-block;vertical-align:baseline;max-width:100%;text-wrap:balance;line-break:strict}
+p:has(>.sense){text-wrap:balance}
+@media(max-width:850px){
+  .sentence{display:block}
+}
