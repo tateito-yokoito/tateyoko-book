@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_AuGzf55rRMNve6xod2nKZPR4m5Jk",
-  "previousVercelDeploymentId": "dpl_7ksRHwZLNrnia9mM6ySanpm2VuUu",
-  "sourceBranch": "codex/tree-kin-layout",
-  "sourceCommit": "bc85ae9f17483f819865586323694dce35a4c0d9",
+  "vercelDeploymentId": "dpl_CJ8XV7GtcqyZYzaSHycGFSdqFPZt",
+  "previousVercelDeploymentId": "dpl_AuGzf55rRMNve6xod2nKZPR4m5Jk",
+  "sourceBranch": "codex/hp-gift-wording",
+  "sourceCommit": "1255a818b1f8e6807262b7b06e7514b6e4069691",
   "mainJsAsset": "assets/app-DSfRNZuY.js",
   "mainJsSha256": "706f8ab0af1b98cd3915dd2de8af7faf7a42df40ee7b54ddec23e4a160faaac4",
   "entryJsAsset": "assets/app-DSfRNZuY.js",
@@ -1644,11 +1644,11 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "5fd2077f2db593800c5c5db72b175602a0253777352f814a7377298b5c1d27d2",
-  "hpV60JsSha256": "319d35dbfa346aba1821cd9da65cc70935914ed2bab1976d71950fe1a54d4226",
+  "hpV60HtmlSha256": "b8f646b006dddf9e0cf647d23696e9bcad61971bc93f125b7c3ca1c896f41699",
+  "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
-  "hpV60CssSha256": "b96335dfd71264d32353adfea88dbc8d61b7bb201d01969b73c1c3d912503d63",
+  "hpV60CssSha256": "08ca512c4e4563c41acf3ef893281a5a94ae600ced53e25c57c3e64b1673e55a",
   "hpV60Release": {
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/203",
     "testDeploymentId": "dpl_8ATf4Rm2vd5CJ4UQJ7RPNa1CCWPH",
@@ -1720,5 +1720,11 @@
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/210",
     "dbEdgeOrStripeChanges": false,
     "verification": "Live public demo opened photo and vertical family trees. Visible people per style: 9 TEST tree JS matched. 94 tests passed, isolated ancestor and whole tree screen and PDF comparisons across both styles and two datasets; deployed asset digests and public legal page parity verified."
+  },
+  "hpGiftWordingRelease": {
+    "testDeploymentId": "dpl_7kRcpsGd9Vgrq1Qg2bQQQ9LA2aSL",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/211",
+    "dbEdgeOrStripeChanges": false,
+    "verification": "Public /, /app and /demo asset checks passed. Live Chrome 390px and 1440px: approved gift text, FAQ and all 8 purchase link combinations and totals passed. Production build checks 17+94 passed. Physical iOS standalone mode unverified, no payments made."
   }
 }
