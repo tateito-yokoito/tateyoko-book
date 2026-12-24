@@ -233,16 +233,15 @@ test('crossing parent branches stay distinct even when a child sits directly und
   assert.ok(Math.abs(entry-(portrait.x+TREE_NODE_WIDTH/2))<=30);
   const horizontal = byEdge.get('branch:couple:spouse-father:spouse-mother|0');
   const vertical = byEdge.get('trunk:couple:cousins-partner:fathers-cousin|0');
-  assert.equal(horizontal.bridges,undefined);
-  assert.equal(vertical.bridges.length,1);
-  const [{d:arc,gap}] = vertical.bridges;
-  const arcTokens = arc.split(' ');
-  const [x,start,endX,endY] = [1,2,9,10].map(index => Number(arcTokens[index]));
-  assert.equal(x,tsumugi.x);
-  assert.equal(endX,x);
-  assert.ok(start < mizuno.y && mizuno.y < endY && endY < tsumugi.y);
-  assert.equal(Number(gap.split(' ')[2]),mizuno.y);
-  assert.ok(vertical.d.includes(arc.slice(arc.indexOf('A '))));
+  assert.equal(vertical.bridges,undefined);
+  assert.equal(horizontal.bridges.length,1);
+  const [{d:arc,gap}] = horizontal.bridges;
+  const [start,y,end,endY] = [1,2,9,10].map(index=>Number(arc.split(' ')[index]));
+  assert.equal(y,mizuno.y);
+  assert.equal(endY,y);
+  assert.ok(start<tsumugi.x && end>tsumugi.x);
+  assert.equal(gap,arc);
+  assert.ok(horizontal.d.includes(arc.slice(arc.indexOf('A '))));
   assert.ok(vertical.d.endsWith(`V ${tsumugi.y}`));
   assert.equal(byEdge.get('child:couple:cousins-partner:fathers-cousin|0:cousins-child').bridges,undefined);
 });
@@ -397,7 +396,7 @@ test('a third adoptive parent keeps the biological couple connected and has a se
   const biological=plan.paths.find(row=>row.id==='trunk:couple:father:mother|0');
   const adoptive=plan.paths.find(row=>row.id==='trunk:parent:adoptive:adoptive|0');
   assert.equal(biological.parentage,'biological');
-  assert.equal(adoptive.parentage,'standard');
+  assert.equal(adoptive,undefined);
   assert.equal(plan.adoptiveRoutes.length,1);
   assert.equal(plan.adoptiveRoutes[0].parentage,'adoptive');
   const childPaths=plan.paths.filter(row=>row.id.startsWith('child:'));
@@ -670,4 +669,31 @@ test('center parents and reduce excess spouse and sibling spacing without distur
   assert.ok(Math.abs(x.get('c')+x.get('e')-x.get('a')-x.get('b'))<6*134);
   assert.equal(x.get('d'),x.get('f'));
   assert.ok(x.get('d')-x.get('c')>=134-.001);
+});
+
+test('a shared ancestor occurs once, under a single continuous adoption for the only adopted child',()=>{
+  const people=['self','ma','pa','a','b','c','d','s','t','u','v'].map(id=>({id,display_name:id}));
+  const links=[];
+  function family(a,b,children,kind='biological'){
+    links.push(link(a+b,'spouse',a,b));
+    for(const child of children) for(const p of [a,b])
+      links.push({...link(p+child,'parent_child',p,child),parentage_kind:kind});
+  }
+  family('ma','pa',['self'],'adoptive');
+  family('a','b',['ma']);
+  family('c','d',['pa']);
+  family('s','t',['b','c']);
+  family('u','v',['s']);
+  for(const style of ['photo','formal'])for(const layoutMode of ['lineage','whole']){
+    const plan=layoutWholeFamily(people,links,{style,layoutMode,centerId:'self',branchOrder:ancestorBranchOrder(people,links,'self')});
+    assert.equal(new Set(plan.nodes.map(n=>n.person.id)).size,people.length);
+    assert.equal(plan.nodes.length,people.length);
+    assert.equal(plan.adoptiveRoutes.length,1);
+    const adoption=plan.adoptiveRoutes[0];
+    assert.equal(Number(adoption.d.split(' ')[2]),plan.paths.find(p=>p.id==='mapa').y);
+    assert.match(adoption.spouseD,/^M [\d.]+ [\d.]+ V /);
+    assert.ok(plan.paths.filter(p=>p.bridges?.length).every(p=>p.d.includes(' H ')));
+    for(const n of plan.nodes)for(const m of plan.nodes)
+      if(n!==m && n.generation===m.generation)assert.ok(Math.abs(n.x-m.x)>=TREE_NODE_WIDTH);
+  }
 });

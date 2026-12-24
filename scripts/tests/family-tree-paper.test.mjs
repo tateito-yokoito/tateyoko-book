@@ -120,22 +120,27 @@ test('one sheet optimizes orientation and dates, respects overrides and minimum 
 
 import {formalBridges,formalStem} from '../../src/lib/treePaper.js';
 
-test('vertical bridges use only visible crossings, ordered and clear of adjacent stems',()=>{
-  const line={x:2,y1:1,y2:5,cross:[6,3,2.5,3,1,0]};
-  const arcs=formalBridges(line,[line,{x:2.2,y1:2,y2:4}]);
-  assert.deepEqual(arcs.map(a=>a.y),[2.5,3]);
-  assert.ok(arcs.every(a=>a.side===-1 && a.radius<.25));
-  assert.equal(formalStem(line,arcs).match(/ A /g).length,2);
-  assert.equal(formalStem(line,[]),'M 2 1 V 5');
+test('horizontal jumps leave vertical lines straight and avoid junctions',()=>{
+  const rail={y:2,x1:1,x2:5};
+  const stems=[1,2,3,5].map(x=>({x,y1:1,y2:5}));
+  const lines=[rail,...stems,{x:4,y1:2,y2:5},{x1:1,x2:5,y:1.75}];
+  const jumps=formalBridges(rail,lines);
+  assert.deepEqual(jumps.map(j=>j.x),[2,3]);
+  assert.ok(jumps.every(j=>j.rise<.25));
+  assert.equal(formalStem(rail,jumps).match(/ A /g).length,2);
+  assert.equal(formalStem(stems[1],[]),'M 2 1 V 5');
 });
 
-test('adoptive crossings retain two nested arcs and leave true junctions intact',()=>{
+test('both strokes of an adoption pass under one arc',()=>{
   const l={kind:'adoptive',x:1,y1:0,y2:3,cross:[0,1,3]};
-  const arcs=formalBridges(l,[l]);
-  const paths=[-.075,.075].map(offset=>formalStem(l,arcs,offset));
-  assert.ok(paths.every(d=>d.split(' A ').length===2));
+  const rail={x1:0,x2:2,y:1};
+  const arcs=formalBridges(rail,[l,rail]);
+  assert.equal(arcs.length,1);
+  assert.ok(arcs[0].radius>.36);
+  const paths=[-.075,.075].map(offset=>formalStem(l,[],offset));
+  assert.ok(paths.every(d=>!d.includes(' A ')));
   assert.notEqual(paths[0],paths[1]);
-  assert.deepEqual(formalBridges({...l,cross:[3]},[]),[]);
+  assert.deepEqual(formalBridges(l,[rail]),[]);
 });
 
 import { photoPrintGap, treeLegend } from '../../src/lib/treePaper.js';

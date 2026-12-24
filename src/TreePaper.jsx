@@ -1,3 +1,4 @@
+import { jumpPath } from './lib/treeCrossings.js';
 import {StyleSelect,TreeSettings} from './TreeSettings.jsx';
 import {styleDefaults} from './lib/treeDisplay.js';
 import React, { useMemo, useState } from 'react';
@@ -18,18 +19,13 @@ function Column({text,x,y,size=1,life=false,primary=false}) {
 }
 
 function Stroke({line:l,lines}) {
-  const vertical=l.x!==undefined;
+
   const double=l.kind==='adoptive'||(l.kind==='spouse' && l.mark?.kind!=='partnership');
   const middle=(l.x1+l.x2)/2;
   const bridges=formalBridges(l,lines);
-  const strokes=(double ? [-.075,.075] : [0]).map(offset=>vertical
-    ? formalStem(l,bridges,offset) : 'M '+l.x1+' '+(l.y+offset)+' H '+l.x2);
+  const strokes=(double ? [-.075,.075] : [0]).map(offset=>formalStem(l,bridges,offset));
   return <g fill="none" data-formal-bridge={bridges.length || undefined}>
-    {bridges.map(({y,side,radius},i)=>{
-      const reach=radius < (double ? .22 : .06) ? 0 : radius-(double ? .075 : 0);
-      const tip=l.x+side*reach;
-      return <path key={i} d={'M '+tip+' '+(y-.13)+' v .26'} stroke="white" strokeWidth={double ? .51 : .23}/>;
-    })}
+    {bridges.map((jump,i)=><path key={i} d={jumpPath(jump,l.y)} stroke="white" strokeWidth={double?.34:.19}/>)}
     {strokes.map((d,i)=><path key={i} d={d} stroke="#282721" strokeLinecap="butt" strokeWidth=".057"/>)}
     {l.mark?.slash && <path d={'M '+(middle-.23)+' '+(l.y+.22)+' l .31 -.44'} stroke="#282721" strokeWidth=".075"/>}
     {l.mark?.label && <text x={middle} y={l.y-.32} textAnchor="middle" fill="#282721"
@@ -39,7 +35,7 @@ function Stroke({line:l,lines}) {
 
 function TreeDrawing({nodes,lines}) {
   return <>
-      {[...lines].sort((a,b)=>Number(a.x!==undefined)-Number(b.x!==undefined)).map((l,i)=><Stroke key={i} line={l} lines={lines}/>)}
+      {[...lines].sort((a,b)=>Number(b.x!==undefined)-Number(a.x!==undefined)).map((l,i)=><Stroke key={i} line={l} lines={lines}/>)}
       {nodes.map(n=><g key={n.id} data-paper-person={n.id}>
         <Column x={n.x} y={n.y-n.h/2} text={n.main} primary/>
         {n.old.length>0 && <Column x={n.x+(n.oldX??-.88)} y={n.y-n.h/2} text={n.old} size={.69}/>}
@@ -67,7 +63,7 @@ export function FormalBoard({tree,people,centerId,onPerson}) {
 const samples={
   pair:'M0 -5H14 M0 -2H14',single:'M0 -4H14',slash:'M0 -5H14 M0 -2H14 M4 1L10 -8',
   parent:'M7 -9V2',double:'M5.5 -9V2 M8.5 -9V2',
-  bridge:'M0 -4H7 M11 -4H15 M6 -10V-7 A3 3 0 0 1 6 -1V2'
+  bridge:'M7 -10V-9 M7 -5V2 M0 -4H4 A3 3 0 0 1 10 -4H15'
 };
 export function LegendSample({symbol}) {
   return symbol==='order'?<text y={0} fill="#282721">左|右</text>:<path d={samples[symbol]} stroke="#282721" fill="none" strokeWidth=".85"/>;

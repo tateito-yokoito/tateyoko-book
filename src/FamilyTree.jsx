@@ -56,9 +56,30 @@ function roleName(item) {
   return item.person.gender === 'female' ? '母' : item.person.gender === 'male' ? '父' : '親';
 }
 
+// Offset both sides of a single adoption around the same two corners.
+// A translated copy alone would collapse both horizontal strokes into one.
+function adoptionStroke(d,dx) {
+  const parts=d.split(' ');
+  if(parts[3]!=='V'||parts[5]!=='H')return null;
+  const sign=Math.sign(Number(parts.at(-3))-Number(parts[1]));
+  const dy=-sign*dx;
+  parts[1]=Number(parts[1])+dx;
+  parts[4]=Number(parts[4])+dy;
+  for(let i=5;i<parts.length-2;){
+    if(parts[i]==='A'){
+      parts[i+7]=Number(parts[i+7])+dy;
+      i+=8;
+    }else if(parts[i]==='H'){
+      if(i===parts.length-4)parts[i+1]=Number(parts[i+1])+dx;
+      i+=2;
+    }else return null;
+  }
+  return parts.join(' ');
+}
+
 function ParentageStroke({d, className, kind, ...props}) {
   if (kind==='adoptive') return <g {...props} data-adoptive-rails="">
-    {[-2.25,2.25].map(dx=><path key={dx} d={d} transform={`translate(${dx} 0)`}
+    {[-2.25,2.25].map(dx=><path key={dx} d={adoptionStroke(d,dx)||d} transform={adoptionStroke(d,dx)?undefined:`translate(${dx} 0)`}
       className={className} style={{strokeLinecap:'butt'}}/>)}
   </g>;
   return <path {...props} d={d} className={className + (kind === 'unconfirmed' ? ' ft-parentage-unconfirmed' : '')}/>;
@@ -90,8 +111,8 @@ function TreeConnections({ plan, improved, showUnion=true }) {
     {parentPaths.map(path => <path key={path.id} d={improved && path.spouseD || path.d} className="ft-crossing-gap"/>)}
     {parentPaths.map(path => <RelationLine key={path.id} path={path} improved={improved}/>)}
     {parentPaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
-      <path d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance"/>
-      <ParentageStroke d={bridge.d} className="ft-connection" kind={path.parentage}/>
+      <path d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance" style={path.parentage==='adoptive'?{strokeWidth:8}:undefined}/>
+      {(path.parentage==='adoptive'?[-2.25,2.25]:[0]).map(dy=><path key={dy} d={bridge.d} transform={`translate(0 ${dy})`} className="ft-connection"/>) }
     </g>) || [])}
     {pairs.map(path=>{
       const mark=marks.get(path.id);
