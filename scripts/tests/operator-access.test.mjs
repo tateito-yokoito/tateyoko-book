@@ -229,3 +229,29 @@ test('private tree keeps imported parentage, with relationships loaded before pe
   assert.deepEqual((await get('other')).data,[])
  }
 })
+
+test('studio records use scoped reservations and retry without sending the same file twice', async()=>{
+ const requests=[],uploads=[];
+ const sender=async request=>{
+  requests.push(request);
+  if(request.op==='studioRecords')return [];
+  if(request.op==='reserveStudioRecord')return {path:'recipient/record/original',uploaded:uploads.length>0};
+  return {id:request.asset,kind:'photo',title:'思い出'};
+ };
+ const file=new File([new Uint8Array([137,80,78,71])],'思い出.png',{type:'image/png'});
+ const options={uploadStudioRecord:async(path,blob)=>uploads.push({path,blob})};
+ const viewer=createOperatorClient({mode:'view',recipient:'recipient',project:'book'},sender,()=>{},options);
+ await viewer.studioRecords.load('subject');
+ await assert.rejects(viewer.studioRecords.save('subject','record',file),/閲覧専用/);
+ assert.deepEqual(requests.map(request=>request.op),['studioRecords']);
+ const studio=createOperatorClient({mode:'studio',recipient:'recipient',project:'book'},sender,()=>{},options);
+ await studio.studioRecords.save('subject','record',file);
+ await studio.studioRecords.save('subject','record',file);
+ assert.deepEqual(uploads,[{path:'recipient/record/original',blob:file}]);
+ assert.deepEqual(requests.slice(1).map(({op,person,asset})=>[op,person,asset]),[
+  ['reserveStudioRecord','subject','record'],
+  ['finishStudioRecord','subject','record'],
+  ['reserveStudioRecord','subject','record'],
+  ['finishStudioRecord','subject','record'],
+ ]);
+});
