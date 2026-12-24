@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_GzcmqKSC6r5pnMrdGL8rNi9HcJhQ",
-  "previousVercelDeploymentId": "dpl_GQKZdUGumwF5ftd7747KgD7ktZ8D",
-  "sourceBranch": "codex/studio-private-records-release",
-  "sourceCommit": "c89a2d3e0d8a10dffac750bb8401228f01b49c74",
+  "vercelDeploymentId": "dpl_Efe3JdBw2X4dbk3yx2D9yjywsW9a",
+  "previousVercelDeploymentId": "dpl_GzcmqKSC6r5pnMrdGL8rNi9HcJhQ",
+  "sourceBranch": "codex/letter-wish-final",
+  "sourceCommit": "f0da578bbcf913a6aba2f3f1d8342cff449abe31",
   "mainJsAsset": "assets/app-BNn_VVEz.js",
   "mainJsSha256": "f8f3f9846c6e9c54259caee95fe35d9f18b911a08cc0b7c160035d56c1a905cd",
   "entryJsAsset": "assets/app-BNn_VVEz.js",
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "e6ee27068a60cb290129bacfe646500ebde7a074b2dcb6ae4cf9f513e715270f",
+  "hpV60HtmlSha256": "9d570ce1af2aa718b9d5ac6dc50c5fc8a58c543e8bd3b5734bae881fbbd3e03d",
   "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -1668,7 +1668,7 @@
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification. Live 601/768/820/844/850 single frame centered, 851 desktop columns. Live all 8 quotes with gift-only guarantee, 30s voice, video, family demo, legal, per-route indexing, OG and GA4 page_view initialization (collector intercepted)."
   },
   "hpV60LayoutAsset": "book-hp/pc.css",
-  "hpV60LayoutSha256": "aa53ebc4f97fec3947b8662500b28aeab18a4c1266a480834bcfb7327bea9ea3",
+  "hpV60LayoutSha256": "93614b7a49b72039968994e7884dae111eb1c4cc9ff3f19ea2211717c4af10b6",
   "hpWebBookCopyRelease": {
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/205",
     "testDeploymentId": "dpl_9TcXFw21egUPGnvhysrKiwpfT5gV",
@@ -1779,5 +1779,11 @@
     },
     "stripeChanged": false,
     "verification": "Production Safari opened the interview project in Studio mode, navigated to the subject from the family tree, and found Records selected with the new preparation heading, delivery/privacy wording, and enabled photo/video file chooser. No file was selected; there was no upload, draft change or handoff of the customer project. Post-check draft status, digest, orders, and record reservations matched preflight. The integrated TEST candidate showed the customer-only waiting text during production, hid actual uploaded photo/video from the owner and a joined family member before handoff, and let the owner open both from Records after handoff with the waiting message gone; verified with a synthetic BOOK. Deployed asset digests and public legal page parity verified."
+  },
+  "hpLetterWishRelease": {
+    "testDeploymentId": "dpl_CKaYGw4TCp1fvkp65FR6MsbZJP6F",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/218",
+    "dbEdgeOrStripeChanges": false,
+    "verification": "Founder letter: all five pages on TEST and Production matched approved copy, heights, line counts and photo heights at ten browser sizes. Final page 15 lines at 390x844, 10 at 1440x900. 8 purchase combinations checked at both widths, app and demo assets and legal pages verified. No payments. Physical iOS not tested."
   }
 }
