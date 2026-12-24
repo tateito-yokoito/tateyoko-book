@@ -246,3 +246,38 @@
 @media (min-width:601px) and (max-width:850px){
  .hero{display:block;max-width:min(100%,max(390px,88svh));margin-inline:auto}
 }
+
+/* Founder letter: keep the desktop text column and mobile page controls aligned. */
+#story .revised span{display:inline-block}
+#story .revised span.ink{font-family:var(--serif)}
+@media(min-width:851px){
+#story.story{padding:clamp(24px,4vh,52px) 5%}
+#story .post{max-width:1280px}
+#story article{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:5%;row-gap:16px}
+#story .revised br.sp{display:none}
+#story .revised p{text-wrap:wrap;letter-spacing:.015em;line-height:1.8;margin-bottom:clamp(10px,1.6vh,17px)}
+#story .revised p:last-child{margin:0}
+#story .revised span.ink{margin-top:3px}
+#story .mast{margin-bottom:14px}
+#story .turns{margin-top:18px}
+}
+@media(max-width:850px){
+#story .revised p{line-height:1.56;margin-bottom:5px}
+#story .revised p:last-child{margin:0}
+#story .revised p.ink{line-height:1.52}
+}
+@media(min-width:360px) and (max-width:380px){#story.story{padding-inline:4%}}
+
+#story article:last-child .prose p { text-wrap:pretty; word-break:keep-all; overflow-wrap:anywhere }
+@media(min-width:851px){
+ #story article:last-child .prose p { line-height:1.72; margin-bottom: .7em; letter-spacing:.01em }
+ #story article:last-child .prose p:last-child { margin-bottom:0 }
+}
+@media(max-width:850px) and (orientation:portrait){
+ #story article:last-child .prose p { line-height:1.55; margin-bottom:5px; letter-spacing:-.01em }
+ #story article:last-child .prose p:last-child { margin-bottom:0 }
+}
+#story article:last-child .prose p:nth-child(-n+2) { text-wrap:balance }
+@media(min-width:375px) and (max-width:850px) and (orientation:portrait){
+ #story article:last-child .prose p:first-child {letter-spacing:-.032em;margin-right:-1.7vw}
+}
