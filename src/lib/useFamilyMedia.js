@@ -33,7 +33,8 @@ export function useFamilyMedia({ id, revision, file, source, load, openStream, e
     async function start() {
       try {
         if (file) return showFile(file);
-        const stream = !preferFile && actions.current.openStream?.();
+        const stream = !preferFile && await actions.current.openStream?.();
+        if (!active) { stream?.release?.(); return; }
         if (stream) {
           release = stream.release;
           show(stream.url, true);

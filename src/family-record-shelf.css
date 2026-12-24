@@ -113,7 +113,3 @@
   border:0;
   border-inline-start:1px solid var(--app-border, #d7dfd3);
 }
-
-.frs-studio-intake{padding:1rem;margin:0 0 1rem;border:1px solid #d7e1d3;border-radius:12px;background:#eff3eb;overflow-wrap:anywhere}
-.frs-studio-intake h3{margin:0;font-size:1rem}
-.frs-studio-intake ul{margin:.75rem 0;padding-inline-start:1.25rem}

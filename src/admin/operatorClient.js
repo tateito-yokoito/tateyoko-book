@@ -114,6 +114,10 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
   if(['confirm_family_home_activity','record_family_self_registration_opened'].includes(name))return fail('運営中は既読にしません')
   const d=await current()
   const id=args.input_person
+  if(project&&['save_family_event','remove_family_collaborative_fact','family_collaborative_fact_scope'].includes(name)){
+   if(name!=='family_collaborative_fact_scope'&&mode!=='studio')return blocked()
+   return call({op:'studioRecordRpc',person:d?.self,name,args})
+  }
   if(name==='write_family_profile_draft'){
    if(mode==='view')return blocked()
    if(!args.input_patch){localPatches.delete(id);return ok(null)}
@@ -337,11 +341,35 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    if(result.error)throw Error(result.error.message)
    return result.data
   },
-  async save(person,asset,file){
+  async rpc(person,name,args){
+   const result=await call({op:'studioRecordRpc',person,name,args})
+   if(result.error)throw Error(result.error.message)
+   return result.data
+  },
+  async details(person,asset){
+   const result=await call({op:'studioRecordDetails',person,asset})
+   if(result.error)throw Error(result.error.message)
+   return result.data
+  },
+  async media(person,id,original=false){
+   const result=await call({op:'attachment',args:{kind:'person-record',personId:person,id,original}})
+   if(result.error)throw Error(result.error.message)
+   return result.data.signedUrl
+  },
+  async adjust(person,asset,adjustment,file){
+   if(mode!=='studio')throw Error('閲覧専用です。')
+   const mime=file.type.split(';')[0].trim().toLowerCase()
+   const reservation=await call({op:'reserveStudioAdjustment',person,asset,adjustment,mime,size:file.size})
+   if(reservation.error)throw Error('補正した写真を保存できませんでした。')
+   if(!reservation.data.uploaded)await uploadStudioRecord(reservation.data.path,file)
+   const result=await call({op:'finishStudioAdjustment',person,asset,adjustment})
+   if(result.error)throw Error('補正した写真を確認できませんでした。')
+  },
+  async save(person,asset,file,commonForm=false){
    if(mode!=='studio')throw Error('閲覧専用です。')
    const mime=file.type.split(';')[0].trim().toLowerCase()
    const title=file.name.replace(/\.[^./]+$/,'').trim()
-   const reservation=await call({op:'reserveStudioRecord',person,asset,title,mime,size:file.size})
+   const reservation=await call({op:'reserveStudioRecord',person,asset,title,mime,size:file.size,commonForm})
    if(reservation.error)throw Error('写真・動画をお預かりできませんでした。制作状況を確認してください。')
    try {
     if(!reservation.data.uploaded)await uploadStudioRecord(reservation.data.path,file)

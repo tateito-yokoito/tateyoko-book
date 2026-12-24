@@ -214,7 +214,9 @@ export function TimelineAttachmentPicker({ client, queue, onChange, busy, savedC
     } catch (cause) { setError(cause.message); }
   };
   return <div className="fp-timeline-attachment-picker">
-    <p className="fp-event-photo-privacy">{savesRecords
+    <p className="fp-event-photo-privacy">{recordStore?.studio
+      ? <><Lock aria-hidden="true"/>引き渡し後、まずご本人が添付を見られます。</>
+      : savesRecords
       ? <><RecordScopeIcon scope="tree"/>新しく添付する写真・動画の初期共有範囲は家系図参加者です。</>
       : <><Lock aria-hidden="true"/>新しく添付する写真・動画は登録した人だけが見られます。</>}</p>
     <p className="fp-event-photo-limit">写真・動画 合計 {attachmentCount} / {TIMELINE_ATTACHMENT_LIMIT}件{isFull && '（上限）'}</p>

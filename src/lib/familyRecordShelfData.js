@@ -10,7 +10,7 @@ const shelfFields = 'id,asset_type,adjustment_id,timeline_person_id,title,captio
 const originalPath = id => id + '/original';
 const adjustmentPath = (id, adjustmentId) => id + '/adjusted-' + adjustmentId;
 
-export function createFamilyRecordShelfStore(client, userId, familyId, personId, contextual = false) {
+export function createFamilyRecordShelfStore(client, userId, familyId, personId, contextual = false, studio = null) {
   const mediaCache = familyMediaCache(client,userId,familyId);
   const listKey = JSON.stringify(['shelf',personId,contextual]);
   const timelineKey = JSON.stringify(['record-timeline',personId]);
@@ -30,7 +30,15 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     return data;
   }
 
+  const studioPublication = studio && (async () => ({
+    active:false, is_self:false, can_publish:false, can_edit:false, can_approve:false,
+  }));
+  const privateScope = {scope:'private',groupIds:[],individual:true};
+  const write = studio ? (name,args) => studio.rpc(personId,name,args) : rpc;
+
   async function prepareOriginal(record) {
+    if (studio) return studio.save(personId,record.id,record.file,true);
+
     const { error } = await client.from(table).upsert(
       { id:record.id, family_id:familyId, asset_type:record.kind },
       { onConflict:'id', ignoreDuplicates:true },
@@ -53,7 +61,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
   });
 
   return {
-    contextual, personId, mediaCache,
+    contextual, personId, mediaCache, studio:Boolean(studio),
     async loadBirthRecords(factIds) {
       const [profile, events] = await Promise.all([
         loadProfileEventRecords(), factIds.length ? loadEventRecords() : [],
@@ -66,20 +74,22 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     loadEventRecords,
     prepareOriginal,
     remove:contextual ? async assetId => {
-      await rpc('remove_authored_family_record',{input_asset:assetId});
+      await write('remove_authored_family_record',{input_asset:assetId});
       mediaCache.clear();
       // Referenced files stay available for their existing destinations.
-      await client.functions.invoke('family-storage-maintenance',{
+      if (!studio) await client.functions.invoke('family-storage-maintenance',{
         body:{ action:'discard-record', assetId },
       }).catch(() => {});
     } : undefined,
     async settings() {
+      if (studio) return { ...privateScope, canEdit:false, groups:[] };
       const value = await rpc('family_person_record_sharing_settings',{input_person:personId});
       if (!value) throw new Error('共有範囲を確認できません');
       return { ...mapScope(value), canEdit:value.can_edit, groups:value.groups };
     },
 
     async timelineSettings() {
+      if (studio) return {scope:'private',group_ids:[],groups:[]};
       return rpc('family_person_timeline_area',{input_person:personId});
     },
 
@@ -91,6 +101,12 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     },
 
     async forEdit(record) {
+      if (studio) {
+        const details = await studio.details(personId,record.id);
+        return { ...record, adjustmentId:details.adjustment_id,
+          personIds:details.family_record_people.map(row => row.person_id),
+          timelinePersonId:details.timeline_person_id, sharing:privateScope };
+      }
       if (!contextual) return record;
       const [result, scope] = await Promise.all([
         client.from(table).select('adjustment_id,timeline_person_id,family_record_people(person_id)')
@@ -106,6 +122,8 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     async load() {
       const pageSize = 100;
       const result = [];
+      const studioRecords = studio ? await studio.load(personId) : [];
+      const studioIds = new Set(studioRecords.map(record => record.id));
       const [firstPage, links] = contextual ? await Promise.all([
         rpc('family_record_shelf_for_person',{input_person:personId,input_offset:0}),
         loadEventRecords().then(rows => new Map(rows.map(row => [row.id,row.fact_id]))),
@@ -116,7 +134,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
           result.push(...rows.map(row=>({
             id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
             year:row.event_year, month:row.event_month, day:row.event_day, createdAt:row.created_at,
-            adjustmentId:row.adjustment_id, canEdit:row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:[personId],
+            adjustmentId:row.adjustment_id, canEdit:studio ? studioIds.has(row.id) : row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:[personId],
           })));
           if (rows.length < pageSize) break;
           continue;
@@ -134,6 +152,11 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         })));
         if (data.length < pageSize) break;
       }
+      const listed = new Set(result.map(record => record.id));
+      result.push(...studioRecords.filter(record => !record.ready && !listed.has(record.id)).map(record => ({
+        id:record.id, kind:record.kind, title:record.title, createdAt:record.created_at,
+        canEdit:true, existing:true, personIds:[personId], individualScope:'private',
+      })));
       mediaCache.set(listKey, result);
       return result;
     },
@@ -158,7 +181,12 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       measureFamilyUsage(client, familyId, 'media_opened', 'record', record.id, personId);
     },
 
-    loadOriginal(record) {
+    async loadOriginal(record) {
+      if (studio) {
+        const response = await fetch(await studio.media(personId,record.id,true));
+        if (!response.ok) throw new Error('元の写真を読み込めませんでした');
+        return response.blob();
+      }
       return download(originalPath(record.id)).catch(error=>{
         if (!contextual) throw error;
         return readFamilyAttachment(client,'person-record',record.id,personId);
@@ -170,7 +198,8 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       return download(record.adjustmentId ? adjustmentPath(record.id, record.adjustmentId) : originalPath(record.id));
     },
 
-    openVideo: contextual ? record => openFamilyVideo(client, {
+    openVideo: studio ? async record => ({url:await studio.media(personId,record.id),release(){}})
+      : contextual ? record => openFamilyVideo(client, {
       kind:'person-record', personId, id:record.id,
     }) : undefined,
 
@@ -179,7 +208,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       mediaCache.clear();
     },
 
-    timelinePublicationOptions:contextual ? () => rpc('family_timeline_publication_options',{input_person:personId}) : null,
+    timelinePublicationOptions:studioPublication || (contextual ? () => rpc('family_timeline_publication_options',{input_person:personId}) : null),
     timelinePublicationStatus:contextual ? assetId => rpc('family_record_timeline_status',{input_person:personId,input_asset:assetId}) : null,
     async submitTimeline(id,event,assets) {
       const result=await rpc('submit_family_timeline_publication',{
@@ -188,7 +217,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
       mediaCache.clear();
       return result;
     },
-    submitTimelineTargets:contextual ? async (targets,event,assets) => {
+    submitTimelineTargets:contextual && !studio ? async (targets,event,assets) => {
       const outcomes=await rpc('submit_family_record_timeline_targets',{
         input_person:personId,input_targets:targets,input_event:event,input_assets:assets,
       });
@@ -212,7 +241,8 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         let adjustmentId = record.adjustmentId || null;
         if (record.adjustedFile) {
           adjustmentId = crypto.randomUUID();
-          await uploadFamilyMedia(client, bucket, path(adjustmentPath(record.id,adjustmentId)), record.adjustedFile);
+          if (studio) await studio.adjust(personId,record.id,adjustmentId,record.adjustedFile);
+          else await uploadFamilyMedia(client, bucket, path(adjustmentPath(record.id,adjustmentId)), record.adjustedFile);
         }
         updates.push({
           id:record.id, title:record.title || '', caption:record.memo || '', adjustment_id:adjustmentId,
@@ -226,8 +256,8 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         await rpc('link_family_profile_event_record',{
           input_person:personId,input_event:event.id,input_asset:updates[0].id,input_records:updates,
         });
-      } else if (event) await rpc('save_family_records_with_event',{...args,input_event:event});
-      else await rpc(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',args);
+      } else if (event) await write('save_family_records_with_event',{...args,input_event:event});
+      else await write(personId ? 'save_family_record_shelf_with_scope' : 'save_family_record_shelf',args);
       mediaCache.clear();
       for (const record of records) {
         if (!record.existing) measureFamilyUsage(client, familyId, 'record_saved', 'record', record.id);
