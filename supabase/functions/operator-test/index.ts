@@ -38,6 +38,11 @@ async function identity(tx:any,id:string){
  await tx`select set_config('request.jwt.claims',${JSON.stringify({sub:id,role:'authenticated'})},true), set_config('request.jwt.claim.sub',${id},true)`
  await tx`set local role authenticated`
 }
+const studioRecordWrites=new Set([
+ 'save_family_record_shelf_with_scope','save_family_records_with_event','remove_authored_family_record',
+ 'save_family_event','remove_family_collaborative_fact',
+])
+const studioRecordReads=new Set(['family_record_asset_sharing_settings','family_collaborative_fact_scope'])
 async function permittedRpc(tx:any,name:string,args:any){
  check(read.has(name)||edits.has(name))
  const specs=await tx`select proargnames names,pronargs n,proretset multiple,oidvectortypes(proargtypes) types from pg_proc where pronamespace='public'::regnamespace and proname=${name}`
@@ -50,6 +55,43 @@ async function permittedRpc(tx:any,name:string,args:any){
  const call='public.'+name+'('+types.map((t:string,i:number)=>'$'+(i+1)+'::'+t).join(',')+')'
  const [row]=await tx.unsafe(spec.multiple?'select coalesce(jsonb_agg(to_jsonb(t)),\'[]\') v from '+call+' t':'select to_jsonb('+call+') v',values)
  return row.v
+}
+async function studioRecordRpc(tx:any,name:string,a:any) {
+ let rows;
+ switch(name){
+  case 'save_family_record_shelf_with_scope':
+   rows=await tx`select public.save_family_record_shelf_with_scope(
+     ${tx.json(a.input_records)},array(select value::uuid from jsonb_array_elements_text(${tx.json(a.input_people)})),${a.input_person}) v`;
+   break;
+  case 'save_family_records_with_event':
+   rows=await tx`select public.save_family_records_with_event(
+     ${a.input_person},array(select value::uuid from jsonb_array_elements_text(${tx.json(a.input_people)})),
+     ${tx.json(a.input_records)},${tx.json(a.input_event)}) v`;
+   break;
+  case 'save_family_event':
+   rows=await tx`select public.save_family_event(
+     input_person=>${a.input_person}::uuid,
+     input_people=>array(select value::uuid from jsonb_array_elements_text(${tx.json(a.input_people)})),
+     input_fact=>${a.input_fact}::uuid,input_kind=>${a.input_kind}::text,input_label=>${a.input_label}::text,
+     input_year=>${a.input_year}::integer,input_month=>${a.input_month}::smallint,input_day=>${a.input_day}::smallint,
+     input_detail=>${a.input_detail}::text,input_scope=>'private'::text,input_groups=>'{}'::uuid[],
+     input_show=>${a.input_show}::boolean) v`;
+   break;
+  case 'remove_authored_family_record':
+   rows=await tx`select public.remove_authored_family_record(${a.input_asset}) v`;
+   break;
+  case 'remove_family_collaborative_fact':
+   rows=await tx`select public.remove_family_collaborative_fact(${a.input_fact}) v`;
+   break;
+  case 'family_record_asset_sharing_settings':
+   rows=await tx`select public.family_record_asset_sharing_settings(${a.input_asset}) v`;
+   break;
+  case 'family_collaborative_fact_scope':
+   rows=await tx`select public.family_collaborative_fact_scope(${a.input_fact}) v`;
+   break;
+  default: throw Error('denied');
+ }
+ return rows[0]?.v;
 }
 const studioRecordBucket='family-record-media'
 const recordMime=/^(image\/(jpeg|png|webp)|video\/(mp4|quicktime|webm))$/
@@ -137,12 +179,83 @@ async function request(actor:string,b:any,put:any){
   if(s.project){
    const [d]=await tx`select * from book_studio.drafts where project=${s.project} and account=${s.recipient} and stage<>'released' for update`
    check(d)
+   await tx`select set_config('book_studio.record_session',${s.id},true)`
+   if(op==='studioRecordRpc'||op==='studioRecordDetails'){
+    check(b.person===d.subject)
+    const write=studioRecordWrites.has(name)
+    check(op==='studioRecordDetails'||write||studioRecordReads.has(name))
+    if(write)check(s.mode==='studio'&&d.stage==='editing')
+    const requiredAssets=op==='studioRecordDetails'?[b.asset]:a.input_records?.map((row:any)=>row.id)||(a.input_asset?[a.input_asset]:[])
+    check(Array.isArray(requiredAssets)&&requiredAssets.length<=100&&requiredAssets.every((id:any)=>typeof id==='string'&&recordUuid.test(id)))
+    if(requiredAssets.length){
+     const allowed=await tx`select a.id from public.family_record_assets a join book_studio.record_uploads u on u.asset_id=a.id
+       where u.project=${d.project} and a.id in ${tx(requiredAssets)} and a.studio_pending and a.removed_at is null
+         and u.verified_at is not null for update of a`
+     check(allowed.length===new Set(requiredAssets).size)
+    }
+    if(op==='studioRecordDetails')return (await tx`select a.adjustment_id,a.timeline_person_id,
+      coalesce((select jsonb_agg(jsonb_build_object('person_id',p.person_id)) from public.family_record_people p
+        where p.record_id=a.id),jsonb_build_array(jsonb_build_object('person_id',${d.subject}::uuid))) family_record_people
+      from public.family_record_assets a where a.id=${b.asset}`)[0]
+    const event=a.input_event
+    const fact=a.input_fact||event?.id
+    if(fact){
+     check(typeof fact==='string'&&recordUuid.test(fact))
+     const [existing]=await tx`select studio_project,person_id from public.family_person_profile_facts where id=${fact} for update`
+     if(existing)check(existing.studio_project===d.project&&existing.person_id===d.subject)
+     else check(name==='save_family_event'||(name==='save_family_records_with_event'&&event.mode==='new'))
+    }
+    if(write){
+     check(a.input_person===undefined||a.input_person===d.subject)
+     if(a.input_people)check(Array.isArray(a.input_people)&&a.input_people.includes(d.subject)&&a.input_people.length<=100)
+     if(a.input_records){
+      a.input_records=a.input_records.map((row:any)=>({...row,sharing:{scope:'private',groupIds:[],individual:true}}))
+     }
+     if(name==='save_family_event'){a.input_scope='private';a.input_groups=[]}
+     if(event?.mode==='new')a.input_event={...event,audience:{scope:'private',groupIds:[]}}
+    }
+    await identity(tx,s.recipient)
+    const result=await studioRecordRpc(tx,name,a)
+    await tx`reset role`
+    if(write)await audit(name,fact||requiredAssets[0]||d.subject)
+    return result
+   }
+   if(op==='reserveStudioAdjustment'||op==='finishStudioAdjustment'){
+    check(s.mode==='studio'&&d.stage==='editing'&&b.person===d.subject&&recordUuid.test(b.asset)&&recordUuid.test(b.adjustment))
+    const [record]=await tx`select u.asset_id from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
+      where u.project=${d.project} and u.asset_id=${b.asset} and u.verified_at is not null
+        and a.asset_type='photo' and a.studio_pending and a.removed_at is null`
+    check(record)
+    const path=d.account+'/'+b.asset+'/adjusted-'+b.adjustment
+    if(op==='reserveStudioAdjustment'){
+     check(typeof b.mime==='string'&&b.mime.startsWith('image/')&&recordMime.test(b.mime)&&Number.isSafeInteger(b.size)&&b.size>0&&b.size<=30_000_000)
+     await tx`insert into book_studio.record_adjustments(path,asset_id,actor,mime,expected_size)
+       values(${path},${b.asset},${actor},${b.mime},${b.size}) on conflict do nothing`
+    }
+    const [reservation]=await tx`select * from book_studio.record_adjustments where path=${path} and actor=${actor}`
+    check(reservation)
+    const [object]=await tx`select id,version,metadata from storage.objects
+      where bucket_id=${studioRecordBucket} and name=${path}`
+    if(op==='reserveStudioAdjustment'){
+     check(reservation.mime===b.mime&&Number(reservation.expected_size)===b.size)
+     return {path,uploaded:!!object}
+    }
+    check(object&&Number(object.metadata?.size)===Number(reservation.expected_size)
+      &&object.metadata?.mimetype?.split(';')[0]===reservation.mime)
+    check(hasMediaHeader(await readStudioMediaPrefix(path),reservation.mime))
+    const [inspection]=await tx`select public.family_storage_confirm_upload_inspection(${object.id},${object.version}) verified`
+    check(inspection.verified)
+    await tx`update book_studio.record_adjustments set verified_at=now() where path=${path}`
+    await audit(op,b.asset)
+    return true
+   }
    if(['studioRecords','reserveStudioRecord','finishStudioRecord'].includes(op)){
     check(['studio','view'].includes(s.mode)&&b.person===d.subject)
     if(op==='studioRecords'){
-     return await tx`select a.id,a.title,a.asset_type as kind
+     return await tx`select a.id,a.title,a.asset_type as kind,a.ready,a.created_at
        from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
-       where u.project=${d.project} and u.verified_at is not null and a.studio_pending
+       where u.project=${d.project} and u.verified_at is not null and a.studio_pending and a.removed_at is null
+         and (a.ready or u.deliver_on_release)
        order by a.created_at desc,a.id`
     }
     check(s.mode==='studio'&&d.stage==='editing'&&typeof b.asset==='string'&&recordUuid.test(b.asset))
@@ -166,8 +279,8 @@ async function request(actor:string,b:any,put:any){
       const title=typeof b.title==='string'?b.title.trim().slice(0,100):''
       await tx`insert into public.family_record_assets(id,owner_user_id,family_id,asset_type,title,studio_pending)
         values(${b.asset},${d.account},${book.family_id},${kind},${title},true)`
-      await tx`insert into book_studio.record_uploads(asset_id,project,mime,expected_size,reserved_by)
-        values(${b.asset},${d.project},${b.mime},${b.size},${actor})`
+      await tx`insert into book_studio.record_uploads(asset_id,project,mime,expected_size,reserved_by,deliver_on_release)
+        values(${b.asset},${d.project},${b.mime},${b.size},${actor},${b.commonForm!==true})`
       await audit('reserveStudioRecord',b.asset)
      }
      const [existing]=await tx`select 1 from storage.objects where bucket_id=${studioRecordBucket} and name=${path}`
@@ -187,6 +300,16 @@ async function request(actor:string,b:any,put:any){
      await audit('finishStudioRecord',b.asset)
     }
     return {id:b.asset,title:pending.title,kind:pending.asset_type}
+   }
+   if(op==='attachment'&&a.kind==='person-record'){
+    const [record]=await tx`select a.owner_user_id as owner,a.id,a.adjustment_id
+     from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
+     where u.project=${d.project} and u.verified_at is not null and a.id=${a.id}
+       and a.studio_pending and a.removed_at is null and (a.ready or u.deliver_on_release)
+       and ${a.personId}::uuid=${d.subject}`
+    if(record) return {bucket:studioRecordBucket,path:record.owner+'/'+record.id+'/'+
+      (record.adjustment_id&&!a.original?'adjusted-'+record.adjustment_id:'original')}
+    check(a.original!==true)
    }
    if(op==='ring'||op==='rpc'&&groups.includes(name)){
     check(s.mode==='studio'&&d.stage==='editing'&&b.revision===d.revision)
