@@ -14,7 +14,7 @@ toggle.onclick=()=>show(menu.hidden);document.addEventListener('click',e=>{if(!t
 function calc(){
 let f=new FormData(form),gift=f.get('who')==='gift';
 q('output').textContent=(+f.get('cover') + +f.get('help')).toLocaleString('ja-JP');
-q('#info').textContent=[f.get('cover')==='65000'?'プレミアム':'スタンダード',gift?'親に贈る':'自分のために',f.has('help')?'おまかせプラン':''].filter(Boolean).join('・');
+q('#info').textContent=[f.get('cover')==='65000'?'プレミアム':'スタンダード',gift?'ギフト用':'自分のために',f.has('help')?'おまかせプラン':''].filter(Boolean).join('・');
 if(!gift)q('#refund').open=false
 q('#refund').hidden=!gift
 buy.href='/?'+new URLSearchParams({app:1,entry:'purchase',purchase_for:gift?'gift':'self',edition:f.get('cover')==='65000'?'premium':'standard',production_method:f.get('help')==='30000'?'interview_staff':'self_or_family'})
@@ -57,7 +57,7 @@ z.onclick=()=>{z.textContent=dialog.classList.toggle('zoom')?'縮小 −':'拡�
 q('#close').onclick=()=>dialog.close()
 document.querySelectorAll('[data-zoom]').forEach(el=>el.onclick=()=>{dialog.classList.toggle("bookpage",!!el.closest(".spread"));pages=Array.from((el.closest('.spread')||el).querySelectorAll('img:not([hidden])'));pos=pages.indexOf(el.querySelector('img:not([hidden])'));displayPage();dialog.showModal()})
 
-function select(val){form.elements.who.value=val;document.querySelectorAll('[data-for]').forEach(b=>{let a=b.dataset.for===val;b.setAttribute('aria-pressed',a);q('#'+b.dataset.for).hidden=!a});q('#go').textContent=val==='gift'?'親に贈る本を選ぶ':'自分の本を選ぶ';calc()}
+function select(val){form.elements.who.value=val;document.querySelectorAll('[data-for]').forEach(b=>{let a=b.dataset.for===val;b.setAttribute('aria-pressed',a);q('#'+b.dataset.for).hidden=!a});q('#go').textContent=val==='gift'?'大切な人に贈る本を選ぶ':'自分の本を選ぶ';calc()}
 document.querySelectorAll('[data-for]').forEach(b=>b.onclick=()=>select(b.dataset.for))
 form.onchange=()=>select(form.elements.who.value)
 const film=q('#material'),filmButton=q('#texture')
