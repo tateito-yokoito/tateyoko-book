@@ -25,7 +25,7 @@ function dateLabel({ year, month, day }) {
   return year ? `${year}年${month ? `${month}月` : ''}${month && day ? `${day}日` : ''}` : '';
 }
 
-export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], eventEditingEnabled = false, onTimelineChanged, initialRecordId, initialEditorId, onEditorDone, initialUpload, allowEdits = true, studioIntake, samples = [], store = previewStore }) {
+export default function FamilyRecordShelf({ person, people, relations = [], groups = [], timelineEvents = [], eventEditingEnabled = false, onTimelineChanged, initialRecordId, initialEditorId, onEditorDone, initialUpload, allowEdits = true, samples = [], store = previewStore }) {
   const [stored, setStored] = useState(() => store.peek?.() ?? null);
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState(null);
@@ -136,7 +136,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const linkableEvents = [
     ...recentEvents.map(item => eventsById.get(item.factId)),
     ...[...eventsById.values()].filter(item=>!recentEventIds.has(item.factId)),
-  ];
+  ].filter(item => !store.studio || item.studioEditable);
   const matchingEvents = eventChoice?.mode === 'existing' ? linkableEvents.filter(item => {
     const searchable = `${item.label} ${dateLabel(item)}`.normalize('NFKC').toLowerCase();
     return item.factId === eventChoice.id || eventSearchTerms.every(term => searchable.includes(term));
@@ -199,7 +199,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const eventGroup = eventEntries?.[0];
   const eventTitle = eventGroup?.event?.label || eventGroup?.record.title || '出来事';
   const visibleEvent = eventGroup && eventsById.get(eventGroup.eventId);
-  const canAddToEvent = allowEdits && commonEvents && visibleEvent;
+  const canAddToEvent = allowEdits && commonEvents && visibleEvent && (!store.studio || visibleEvent.studioEditable);
   const compact = compactView && !eventGroup;
   const overviewEntries = compact ? datedRecords : datedRecords.flatMap(entry => {
     const members = eventGroups.get(entry.eventId);
@@ -487,7 +487,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           factId:newEvent.id, label:newEvent.label.trim(), year:Number(newEvent.event_year) || null,
           month:Number(newEvent.event_month) || null, day:Number(newEvent.event_day) || null,
           showInTimeline:Boolean(newEvent.show_in_timeline), confirmed_publication:publicationActive && publicationStatus==='published',
-          pendingPublication:publicationStatus==='pending',
+          pendingPublication:publicationStatus==='pending',studioEditable:store.studio,
         };
         setRecentEvents(current=>[event,...current.filter(item=>item.factId!==event.factId)]);
       }
@@ -631,7 +631,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           <option value="existing">既存の出来事に追加</option>
         </select></label>}
         {currentEvent && <p className="frs-help">{[currentEvent.label,dateLabel(currentEvent)].filter(Boolean).join('　')}</p>}
-        {!draft.fromEvent && eventChoice?.mode === 'existing' && (eventsById.size === 0
+        {!draft.fromEvent && eventChoice?.mode === 'existing' && (linkableEvents.length === 0
           ? <p role="status" className="frs-help">選べる出来事がありません。「新しい出来事を作る」から登録できます。</p>
           : <>
           <label>出来事を検索<input type="search" placeholder="出来事名や年" value={eventSearch}
@@ -666,7 +666,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         {needsEventScope && (eventScopeError
           ? <p role="alert">年表の基本共有範囲を読み込めませんでした。出来事の作成を選び直してください。</p>
           : <p className="frs-help" role="status">出来事の共有範囲を確認しています。</p>)}
-        {showEventAudience && eventChoice.audience && eventScopeSettings && <details className="frs-sharing-details">
+        {showEventAudience && !store.studio && eventChoice.audience && eventScopeSettings && <details className="frs-sharing-details">
           <summary><RecordScopeIcon scope={eventChoice.audience.scope}/>出来事の共有範囲 · {recordScopeLabels[eventChoice.audience.scope]}</summary>
           <FamilyRecordSharing label="出来事の共有範囲" help="初期値はこの人物ページの年表の設定です。非公開を除き、関連する本人もこの出来事を見られます。"
             value={eventChoice.audience} groups={eventScopeSettings.groups}
@@ -704,8 +704,8 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           この写真・動画を年表にも表示するには、年の入力が必要です。
         </small>}
         </>}/>}
-      {draft.sharing && <p className="frs-help">非公開を除き、家系図に参加している関連人物の本人も、この写真・動画を見られます。</p>}
-      {draft.sharing && <details className="frs-sharing-details">
+      {draft.sharing && !store.studio && <p className="frs-help">非公開を除き、家系図に参加している関連人物の本人も、この写真・動画を見られます。</p>}
+      {draft.sharing && !store.studio && <details className="frs-sharing-details">
         <summary><RecordScopeIcon scope={draft.sharing.scope}/> {draft.mode==='edit' ? '写真・動画の共有範囲' : '保存時の共有範囲'} · {recordScopeLabels[draft.sharing.scope]}</summary>
         <FamilyRecordSharing label="写真・動画自体の共有範囲" value={draft.sharing} groups={pageScope?.groups || groups}
           help={draft.mode==='edit' ? '変更は、紐づいているすべての人物ページに反映されます。'
@@ -756,7 +756,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         </label>}
       </> : <><div className="frs-toolbar">
         <h2>記録</h2>
-        {allowEdits && pageScope && <button type="button" className="frs-scope-button"
+        {allowEdits && pageScope && !store.studio && <button type="button" className="frs-scope-button"
           aria-label={`記録の基本共有範囲 · ${recordScopeLabels[pageScope.scope]}`}
           onClick={() => setPageDraft(pageDraft ? null : pageScope)}><RecordScopeIcon scope={pageScope.scope}/></button>}
         {allowEdits && <label className="frs-primary frs-file"><ImagePlus size={19} aria-hidden="true"/>写真・動画を追加
@@ -768,7 +768,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
         scopeLegend={null}
         value={pageDraft} onChange={setPageDraft} groups={pageScope.groups} canEdit={pageScope.canEdit}
         onSave={savePageScope} onClose={() => setPageDraft(null)} saving={saving}/>}
-      {studioIntake || (allowEdits && <p className="frs-help">年代やメモは、あとから追加できます。</p>)}</>}
+      {allowEdits && <p className="frs-help">年代やメモは、あとから追加できます。</p>}</>}
       {pageScopeError && !pageScope && <p className="frs-help" role="status">
         記録の共有設定を確認できませんでした。<button type="button" onClick={()=>setReload(reload+1)}>もう一度読み込む</button>
       </p>}

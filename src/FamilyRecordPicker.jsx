@@ -28,7 +28,7 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
     return () => { active = false; };
   }, [store]);
 
-  const visible = records?.filter(record => (!kind || record.kind===kind)
+  const visible = records?.filter(record => (!store.studio || record.canEdit) && (!kind || record.kind===kind)
     && (!relatedOnly || record.personIds.includes(personId)));
   const add=async()=>{
     setSaving(true);setSaveError('');

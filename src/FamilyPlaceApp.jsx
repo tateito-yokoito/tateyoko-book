@@ -85,7 +85,6 @@ const personTrialQuestions = CHILDHOOD_TRIAL_QUESTIONS.map((question, index) =>
 const BookPurchaseJourney = React.lazy(() => import('./BookPurchaseJourneyPreview.jsx'));
 const FamilyProductionEntry = React.lazy(() => import('./FamilyProductionEntry.jsx'));
 const FamilyHouseholdPicker = React.lazy(() => import('./FamilyHouseholdPicker.jsx'));
-const StudioRecordIntake = React.lazy(() => import('./admin/StudioRecordIntake.jsx'));
 const FamilyAccountRecords = React.lazy(() => import('./FamilyAccountRecords.jsx'));
 const FamilyRecordShelf = React.lazy(() => import('./FamilyRecordShelf.jsx'));
 const FamilyBookAccess = React.lazy(() => import('./FamilyBookAccess.jsx'));
@@ -178,11 +177,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [selectedId, setSelectedId] = useState(null);
   const demoRecordStore = useMemo(() => publicDemo && !renderRecords && selectedId
     ? demo.recordShelf(selectedId) : null, [publicDemo, renderRecords, selectedId, demo]);
+  const studioRecords = selectedId && selectedId === selfId ? dataClient.studioRecords || null : null;
+  const studioCanEditRecords = Boolean(studioRecords && dataClient.operator === 'studio');
   const timelineRecordPersonId = contextualRecords ? selectedId : null;
   const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
     && (!contextualRecords || timelineRecordPersonId)
-    ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords) : null,
-  [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId]);
+    ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords, studioRecords) : null,
+  [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId, studioRecords]);
   const [attachmentRecordSettings, setAttachmentRecordSettings] = useState(null);
   useEffect(() => {
     if (!contextualRecords || !timelineRecordStore) return;
@@ -285,7 +286,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     return params.get('tab') === 'books' ? params.get('publication') : null;
   })());
   const person = people.find(item => item.id === selectedId) || null;
-  const publicationOptions=useFamilyTimelinePublication(dataClient,person?.id,contextualRecords && !publicDemo);
+  const publicationOptions=useFamilyTimelinePublication(dataClient,person?.id,contextualRecords && !publicDemo && !dataClient.studioRecords);
   const [publicationNotice,setPublicationNotice]=useState('');
   const [publicationCount,setPublicationCount]=useState(0);
   const personAccountScope = JSON.stringify([user?.id, familyId]);
@@ -391,6 +392,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     ? addTimelineRecordMedia(timelineEvents.map(event => ({ ...event, photos:[] })), currentRecordTimeline.records)
     : timelineEvents).filter(event => !event.sourcePersonId).map(event => ({...event,
       factId:facts.some(fact => fact.id === event.id) ? event.id : event.mergedFactIds?.[0] || null,
+      studioEditable:studioCanEditRecords && facts.some(fact => fact.id === event.id && fact.studio_project),
     }));
   const draftTimelineEvent = factDraft?.id && (timelineEvents.find(item =>
     item.id === factDraft.id || item.mergedFactIds?.includes(factDraft.id)) || { id:factDraft.id });
@@ -1385,7 +1387,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     setFactSharingOpen(false);
     let audience=null;
     if(contextualRecords && !item && !publicationOptions?.active) {
-      const {data,error}=await dataClient.rpc('family_person_timeline_area',{input_person:person.id});
+      const {data,error}=studioCanEditRecords ? {data:{scope:'private',groups:[],group_ids:[]}}
+        : await dataClient.rpc('family_person_timeline_area',{input_person:person.id});
       if(error || !data) {setError('年表の基本共有範囲を読み込めませんでした。');return;}
       const groupIds=data.groups.filter(group=>group.can_select && data.group_ids.includes(group.id)).map(group=>group.id);
       audience={scope:data.scope,groupIds};
@@ -1455,9 +1458,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       measureUsage('timeline_saved', 'timeline', factId);
       setFactDraft(current => ({ ...current, id:factId, collaborative:Boolean(current.audience) }));
       for (const attachment of factDraft.attachments) {
-        if ((contextualRecords || demoRecordStore) && attachment.file) {
+        if (studioCanEditRecords && attachment.record) {
+          const linked = await timelineRecordStore.forEdit(attachment.record);
+          await timelineRecordStore.save([linked],{mode:'existing',id:factId});
+          refreshRecordTimeline();
+        } else if ((contextualRecords || demoRecordStore) && attachment.file) {
           const eventPerson = factDraft.person_id;
-          const store = demoRecordStore || createFamilyRecordShelfStore(dataClient,user.id,familyId,eventPerson,true);
+          const store = demoRecordStore || (eventPerson === selectedId ? timelineRecordStore : null)
+            || createFamilyRecordShelfStore(dataClient,user.id,familyId,eventPerson,true);
           await store.save([toAttachmentRecord(attachment,[...new Set([eventPerson,...factDraft.relatedPeople])])],
             {mode:'existing',id:factId});
           refreshRecordTimeline();
@@ -2398,7 +2406,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
             timelineEvents={recordPickerEvents} eventEditingEnabled onTimelineChanged={reloadRecordEvents} store={demoRecordStore}/>
             : <FamilyAccountRecords key={id} client={dataClient} userId={user.id} familyId={familyId}
               existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialEditorId={id} onEditorDone={onEditorDone}
-              groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords} allowEdits={!dataClient.operator}
+              groups={familyHomeDisplayGroups(homeGroups)} timelineEvents={recordPickerEvents} contextual={contextualRecords} eventEditingEnabled={contextualRecords} allowEdits={!dataClient.operator || studioCanEditRecords}
               onTimelineChanged={reloadRecordEvents}/>}
         </React.Suspense> : null}
       recordsContent={activeTab === 'memories' && (renderRecords?.({
@@ -2412,10 +2420,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           : <FamilyAccountRecords client={dataClient} userId={user.id} familyId={familyId}
             existingStore={contextualRecords ? timelineRecordStore : null} person={person} people={people} relations={relations} initialRecordId={timelineSourceRecord} groups={familyHomeDisplayGroups(homeGroups)}
             timelineEvents={recordPickerEvents} eventEditingEnabled={contextualRecords}
-            onTimelineChanged={reloadRecordEvents} contextual={contextualRecords} allowEdits={!dataClient.operator}
-            studioIntake={dataClient.studioRecords && person.id===selfId && <StudioRecordIntake key={person.id}
-              intake={dataClient.studioRecords} personId={person.id} editable={dataClient.operator==='studio'}
-              initialFiles={homeRecordDraft?.personId===person.id ? homeRecordDraft.files : null}/>}
+            onTimelineChanged={reloadRecordEvents} contextual={contextualRecords} allowEdits={!dataClient.operator || studioCanEditRecords}
             initialUpload={homeRecordDraft?.personId === person.id ? homeRecordDraft : null}/>}
       </React.Suspense>))} recordsPreview={recordsEnabled}
       supabaseClient={publicDemo ? supabaseClient : dataClient}
@@ -2437,7 +2442,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={demoRecordStore || timelineRecordStore}
       attachmentSharingGroups={attachmentSharingGroups}
       onUnlinkProfileRecord={(demoRecordStore || contextualRecords) ? unlinkProfileEventRecord : null}
-      timelineAreaSharing={contextualRecords && <FamilyPersonAreaSharing key={person.id} heading="人生の年表"
+      timelineAreaSharing={contextualRecords && !dataClient.studioRecords && <FamilyPersonAreaSharing key={person.id} heading="人生の年表"
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       timelinePublicationStatus={contextualRecords && <>
         {publicationNotice && <p role="status">{publicationNotice}</p>}
@@ -2445,7 +2450,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           client={dataClient} person={person} store={timelineRecordStore} onChanged={reloadRecordEvents}/>}
       </>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
-      onSaveTimelinePhoto={(canManageFamily || contextualRecords) && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
+      onSaveTimelinePhoto={(!dataClient.studioRecords && (canManageFamily || contextualRecords)) && timelinePhotos?.scope === timelinePhotoScope && !timelinePhotos.error ? addTimelinePhoto : null}
       canManageTimelineAttachments={item=>facts.some(fact=>fact.id===item.id && fact.collaborative)
         ? facts.some(fact=>fact.id===item.id && fact.created_by===user.id) : canManageFamily}
       onEditTimelineCaption={editTimelineCaption} onRemoveTimelinePhoto={deleteTimelinePhoto}
@@ -2472,8 +2477,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         setActiveTab('memories');
         return true;
       } : null}
-      onAddFact={canManageFamily || contextualRecords ? () => openFact() : null}
-      canEditFact={id=>facts.some(fact=>fact.id===id && (fact.confirmed_publication ? publicationOptions?.can_edit
+      onAddFact={(dataClient.studioRecords ? studioCanEditRecords : canManageFamily || contextualRecords) ? () => openFact() : null}
+      canEditFact={id=>facts.some(fact=>fact.id===id && (dataClient.studioRecords
+        ? studioCanEditRecords && Boolean(fact.studio_project)
+        : fact.confirmed_publication ? publicationOptions?.can_edit
         : fact.collaborative ? fact.created_by===user.id : canManageFamily))}
       onEditFact={id => openFact(facts.find(f=>f.id===id), true)}
       factEditorId={factDraft?.id}
@@ -2520,7 +2527,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
               </select></label>
             </fieldset>
           </details>
-          {factDraft.audience && <button className="frs-secondary" type="button"
+          {factDraft.audience && !studioRecords && <button className="frs-secondary" type="button"
             onClick={()=>setFactSharingOpen(value=>!value)}>出来事の共有範囲</button>}
           {factDraft.audience && factSharingOpen && <FamilyRecordSharing label="出来事の共有範囲"
             help="非公開を除き、家系図に参加している関連人物の本人も、この出来事を見られます。"
