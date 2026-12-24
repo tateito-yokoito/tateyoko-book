@@ -86,7 +86,8 @@ function spaceMarks(marks,plan,sideMarks) {
   // Reserve the parent stem before placing upward controls. Moving on
   // the same axis keeps the target unambiguous even in a dense tree.
   const rails = plan.paths.filter(path => path.id.startsWith('branch:')).map(path => {
-    const [,x,y,,end] = path.d.split(' ').map(Number);
+    const [,x,y] = path.d.split(' ').map(Number);
+    const end=Number(path.d.split(' ').at(-1));
     return { x,y,end };
   });
   const nearRail = (x,y) => rails.some(line => x >= line.x-14 && x <= line.end+14 && Math.abs(line.y-y)<17);

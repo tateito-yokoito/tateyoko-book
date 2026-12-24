@@ -179,5 +179,5 @@
 .fhg-growth-controls{position:relative}
 .fhg-participant-slot{visibility:hidden}
 .fhg-participant-target{position:absolute;inset:0 35px 0 12px;display:grid;pointer-events:none}
-.fhg-participant-target button{grid-column:2;pointer-events:auto;width:100%;padding:0;border:0;background:transparent;justify-content:center;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.fhg-participant-target button{grid-column:2;pointer-events:auto;width:100%;padding:0;border:0;background:transparent;justify-content:center;align-items:center;text-decoration:none}
 .fhg-participant-detail-link{background:transparent;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px}
