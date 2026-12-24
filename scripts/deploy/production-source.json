@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_GcHA53my1q45jmCpYzZDM61E1FY6",
-  "previousVercelDeploymentId": "dpl_6ZjJ4HdnDttG1Z7iUn8HYqmJpV9d",
-  "sourceBranch": "codex/tree-columns-release",
-  "sourceCommit": "008e9f0e482a46a486c3cbaf51b42e34848d10bc",
+  "vercelDeploymentId": "dpl_GQKZdUGumwF5ftd7747KgD7ktZ8D",
+  "previousVercelDeploymentId": "dpl_GcHA53my1q45jmCpYzZDM61E1FY6",
+  "sourceBranch": "codex/hp-letter-final",
+  "sourceCommit": "fb6b776c7074e516ef20def55f68f9f770e2ea65",
   "mainJsAsset": "assets/app-DRROc46o.js",
   "mainJsSha256": "7f4545028b7fa6958ba91a5e6736548a82be4c9a6ff744281bb9385f8f3d280a",
   "entryJsAsset": "assets/app-DRROc46o.js",
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "b8f646b006dddf9e0cf647d23696e9bcad61971bc93f125b7c3ca1c896f41699",
+  "hpV60HtmlSha256": "e6ee27068a60cb290129bacfe646500ebde7a074b2dcb6ae4cf9f513e715270f",
   "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -1668,7 +1668,7 @@
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification. Live 601/768/820/844/850 single frame centered, 851 desktop columns. Live all 8 quotes with gift-only guarantee, 30s voice, video, family demo, legal, per-route indexing, OG and GA4 page_view initialization (collector intercepted)."
   },
   "hpV60LayoutAsset": "book-hp/pc.css",
-  "hpV60LayoutSha256": "0866a097b824d08f49e2dc49ed0328ce2d13d3be037ab08c7c521e2a2784b579",
+  "hpV60LayoutSha256": "aa53ebc4f97fec3947b8662500b28aeab18a4c1266a480834bcfb7327bea9ea3",
   "hpWebBookCopyRelease": {
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/205",
     "testDeploymentId": "dpl_9TcXFw21egUPGnvhysrKiwpfT5gV",
@@ -1690,13 +1690,10 @@
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
   },
   "hpFounderLetterRelease": {
-    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/207",
-    "testDeploymentId": "dpl_HpbamKWcJZiVGpUYrRXTzpPAdVAs",
-    "rollbackDeploymentId": "dpl_HKzTLqxRpzrodxnwHKZ3CwLX52YT",
-    "rollbackSourceCommit": "7c9a2c39a085eac4a05d1b832ffd0da748fd447e",
-    "changes": "Update the title and two paragraphs of page one of the founder letter. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
-    "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
-    "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
+    "testDeploymentId": "dpl_6F8QRaF2xfBNwWk3RKfgkq7W5Sgo",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/215",
+    "dbEdgeOrStripeChanges": false,
+    "verification": "Public HP: five letter pages verified at ten viewport sizes against approved preview. Final body 12 to 16 lines at 390x844, 8 to 12 at 1440x900. Small 320x568 scrolls. Chrome purchase links and totals checked for all 8 variants on mobile and desktop. App/demo assets checked, build tests passed, no payments. Physical Safari unverified."
   },
   "hpLetterPhotosRelease": {
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/208",
@@ -1708,7 +1705,7 @@
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification. 1.8s simulated photo delay TEST/live: all five ready before the first turn in the test. TEST induced first request failure on page 2 recovered. Production letter.js byte comparison passed."
   },
   "hpLetterJsAsset": "book-hp/letter.js",
-  "hpLetterJsSha256": "db9d2573963819a8d2eac72604ea7c78655dde24e0052ad3b3888a01e4ffedc3",
+  "hpLetterJsSha256": "7c7fc4606e82d18a8ab544398e80501fbe2bbbb3e6aa9e6c0594918ae95a9f8f",
   "familyHomeParticipantUnderlineRelease": {
     "testDeploymentId": "dpl_EcM129AQcT1iUQGhb66scYVtyxzQ",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/209",
