@@ -1,5 +1,6 @@
 import {ownerWorkspace} from './lib/ownerWorkspace.js';
 import BookLoading from './BookLoading.jsx';
+import StudioPreparationNotice, { isStudioPreparing } from './StudioPreparationNotice.jsx';
 import React, { useEffect, useState } from 'react';
 import FamilyConnectionTest from './FamilyConnectionTest.jsx';
 import FamilyBookFlow from './FamilyBookFlow.jsx';
@@ -26,6 +27,13 @@ export default function FamilyProductionEntry({ client:source, projectId, return
     const verify = async () => {
       const project = await loadBookProductionProject(client,projectId);
       const shelf = returnHref || familyBookShelfHref(project.subject_person_id,project.family_id);
+      if (!source.operator && project.access_status==='paid' && project.production_method_v2==='interview_staff') {
+        const { data:stage, error:stageError } = await client.rpc('studio_status',{pid:projectId});
+        if (!stageError && isStudioPreparing(stage)) {
+          if (live) setReadyProject({id:projectId,shelf,preparing:true});
+          return;
+        }
+      }
       if (!isActivePurchasedBook(project) || await getBookProductionPhase(client,projectId) !== 'producing') {
         if (live) window.location.replace(shelf);
         return;
@@ -57,10 +65,14 @@ export default function FamilyProductionEntry({ client:source, projectId, return
     refresh();
     window.addEventListener('focus',refresh);
     return () => { live = false; window.removeEventListener('focus',refresh); };
-  }, [client,projectId,returnHref]);
+  }, [client,source.operator,projectId,returnHref]);
   if (!projectId || error) return <main className="fp-section"><p>{error || '作品を確認できませんでした。'}</p>
     <a href={returnHref || '/app'}>家族アプリへ</a></main>;
   if (readyProject?.id !== projectId) return <BookLoading/>;
+  if (readyProject.preparing) return <main className="book-loading">
+    <StudioPreparationNotice heading="h1"/>
+    <a href={readyProject.shelf}>家族アプリへ</a>
+  </main>;
   if (readyProject.legacy) return <App familyManagedBookId={projectId} familyManagedBookHref={readyProject.shelf}/>;
   return <FamilyConnectionTest client={client} allowProduction familyAppEntry supportRole={readyProject.supportRole} deliveryAllowed={readyProject.deliveryAllowed} selectedProjectId={projectId} returnDestination="家族アプリ"
     returnHref={readyProject.shelf} onOwnStory={() => location.assign(readyProject.shelf)}

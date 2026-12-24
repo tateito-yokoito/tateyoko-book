@@ -43,7 +43,7 @@ export function legacyFamilyBookHref(params) {
 
 export async function loadBookProductionProject(client, projectId) {
   const { data,error } = await client.from('book_projects')
-    .select('id,subject_person_id,family_id,owner_user_id,title,access_status,status')
+    .select('id,subject_person_id,family_id,owner_user_id,title,access_status,status,production_method_v2')
     .eq('id',projectId).eq('project_type','koebook').maybeSingle();
   if (error) throw error;
   if (data) return data;
