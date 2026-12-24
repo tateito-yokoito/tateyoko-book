@@ -724,3 +724,27 @@ test('adjacent sibling families keep separate stems through a shared pair of gra
     assert.equal(x.get('l'),x.get('h'));
   }
 });
+
+test('a shorter branch keeps headroom and neighbouring single-child stems share their child axis',()=>{
+  const people='x y z a b d e m f c'.split(' ').map(id=>({id,display_name:id}));
+  const links=[];
+  function family(a,b,child){
+    links.push(link(a+b,'spouse',a,b));
+    for(const id of [a,b])links.push(link(id+child,'parent_child',id,child));
+  }
+  family('m','f','c');
+  family('a','b','m');
+  family('d','e','f');
+  family('x','y','d');
+  links.push(link('ze','parent_child','z','e'));
+  for(const layoutMode of ['lineage','whole']){
+    const plan=layoutWholeFamily(people,links,{style:'photo',layoutMode,centerId:'c',
+      branchOrder:ancestorBranchOrder(people,links,'c')});
+    const x=id=>plan.nodes.find(n=>n.person.id===id).x;
+    assert.ok(x('x')-x('b')>=80);
+    assert.ok(Math.abs((x('x')+x('y'))/2-x('d'))<.001);
+    assert.ok(Math.abs(x('z')-x('e'))<.001);
+    assert.ok(Math.abs((x('m')+x('f'))/2-x('c'))<.001);
+    assert.ok(plan.paths.every(p=>!p.bridges?.length));
+  }
+});
