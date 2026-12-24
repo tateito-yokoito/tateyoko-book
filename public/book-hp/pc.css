@@ -281,3 +281,7 @@
 @media(min-width:375px) and (max-width:850px) and (orientation:portrait){
  #story article:last-child .prose p:first-child {letter-spacing:-.032em;margin-right:-1.7vw}
 }
+@media(min-width:1100px){#story article:last-child .prose p:first-child{letter-spacing:-.022em;margin-right:-1vw}}
+@media(min-width:1180px){#story .latest .fold{display:none}}
+#story article:last-child .latest p:nth-child(2){text-wrap:wrap}
+#story article:last-child .latest .ink{font-weight:600}
