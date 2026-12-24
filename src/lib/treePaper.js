@@ -31,7 +31,7 @@ export const lifeScale=.62;
 
 // Expand only the gaps that need room. Apply the same monotone mapping to
 // every generation and to all branch ports so aligned stems stay aligned.
-function reserveColumns(nodes,partners,width) {
+function reserveColumns(nodes,partners,width,side) {
   const adjacent=new Map(nodes.map(n=>[n,new Set()]));
   for(const [a,b] of partners){adjacent.get(a).add(b);adjacent.get(b).add(a);}
   const rows=new Map(),offsets=new Map();
@@ -39,10 +39,11 @@ function reserveColumns(nodes,partners,width) {
     const mates=[...adjacent.get(n)];
     const direction=mates.some(m=>m.x<n.x)&&!mates.some(m=>m.x>n.x)?1:-1;
     n.oldX=.88*direction;
-    n.infoX=n.info.map((_,i)=>direction*((n.old.length?1.61:.93)+.69*(direction<0?i:n.info.length-1-i)));
-    const outer=n.info.length?Math.max(...n.infoX.map(Math.abs))+.34:n.old.length?1.24:.52;
+    if(side)n.infoX=n.info.map((_,i)=>direction*((n.old.length?1.61:.93)+.69*(direction<0?i:n.info.length-1-i)));
+    const outer=n.infoX?.length?Math.max(...n.infoX.map(Math.abs))+.34:n.old.length?1.24:.52;
     n.left=direction<0?outer:.52;
     n.right=direction>0?outer:.52;
+    if(!side)continue;
     n.block=Math.max(n.nameHeight,n.infoHeight);
     n.extra=0;
   }
@@ -93,11 +94,11 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings,placem
   const byId=new Map(nodes.map(n=>[n.id,n]));
   const partners=plan.partnerPairs.map(([a,b])=>[byId.get(a),byId.get(b)].sort((u,v)=>u.x-v.x));
   const side=placement==='side' && nodes.some(n=>n.info.length);
-  const reserve=side?reserveColumns(nodes,partners,baseX(plan.width)):null;
-  // Reserve the outer maiden-name column even without side dates.
-  const inset=side?0:Math.max(0,...nodes.filter(n=>n.old.length).map(n=>1.27+.24-n.x));
-  if(inset)for(const n of nodes)n.x+=inset;
-  const x=px=>side?reserve.map(baseX(px)):baseX(px)+inset;
+  // Old surnames need their own outer column even when dates sit below
+  // the name (or are missing). Use the same bounds for both types of line.
+  const reserve=side||nodes.some(n=>n.old.length)
+    ?reserveColumns(nodes,partners,baseX(plan.width),side):null;
+  const x=px=>reserve?reserve.map(baseX(px)):baseX(px);
   const rows=unique(nodes.map(n=>n.row));
   const links=(plan.drawingJunctions??plan.childJunctions).map(j=>({...j,children:[...j.childIds].map(id=>byId.get(id))}));
   const lines=[],cuts=[];
@@ -129,14 +130,14 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings,placem
       continue;
     }
     const mark=unionMark(path?.union || {spouse_end_reason:path?.endReason},a.id,detailed);
-    lines.push({x1:a.x+(side?a.right+.08:.6),x2:b.x-(side?b.left+.08:b.old.length?1.26:.6),y:a.y,kind:'spouse',mark});
+    lines.push({x1:a.x+(reserve?a.right+.08:.6),x2:b.x-(reserve?b.left+.08:.6),y:a.y,kind:'spouse',mark});
   }
   for(const l of links) {
     const parents=l.parentIds.map(id=>byId.get(id));
     const from=parents[0], kind=l.kind==='adoptive'?'standard':l.kind;
     if(parents.some(p=>rows.indexOf(p.row)+1!==rows.indexOf(l.children[0].row))) issues.push('世代をまたぐ接続は画面と同じ形式で出力してください');
     let start=parents.length===1 ? from.x : x(l.originX);
-    if(side && parents.length===2){
+    if(reserve && parents.length===2){
       const [a,b]=[...parents].sort((u,v)=>u.x-v.x);
       start=Math.max(a.x+a.right+.18,Math.min(b.x-b.left-.18,start));
     }

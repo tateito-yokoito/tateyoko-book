@@ -39,16 +39,80 @@
    observer.observe(root)
  }else warmLetter()
  const portrait=matchMedia('(max-width:850px) and (orientation:portrait)')
+const patterns=[
+[null,'二十代の私は、/自分の力で/人生を/切りひらこうと、|夢中で/働いていました。|人一倍努力しました。/仕事も面白かった。','ところが、/実績を積み、|人から/認めてもらえる/ようになるにつれて、|心の中には、|言いようのない/虚しさや不安が/募っていきました。',null,'苦しい。こわい。|この先もずっと、|自分に/自信が持てない/ままなんだろうか。'],
+['父方の祖父と母方の祖母が、|そう遠くない時期に、|相次いで/天寿を全うしました。','それぞれのお通夜で、|みんなが語る/二人の人柄に/耳を/傾けながら、|私も/祖父や祖母のことを/思い出していました。','はっとしたのか、/じんわりと気づいたのか、|覚えていません。|必死に頑張って、/ようやく/自分の/強み/だと/思えるようになった、|いくつかのこと。','なんだ。/おじいちゃんと、|おばあちゃんの/人柄そのものじゃん。','自分のちっぽけさを/感じました。|同時に、/努力で得るものとは/まるで違う、|大きな力と/安心感が、/すっと入ってきました。'],
+['不思議なもので、/仕事のやり方は/何も/変えて/いないのに、|目に見えて/成果が出る/ようになりました。','何より、/一生埋まらないと/思っていた|自信のゲージが、|ぐんと上がった気がしました。','父がいて、母がいる。|その父にも母にも、/父と母がいる。|幾百、幾千もの人が、/それぞれの時代を/生きてきた。|その一人でも欠けていたら、/今の私はいない。','これだけのものを/受け取ってきたのだから、|私も、/誰かに手渡したい。','「自分は何をしたいのか」に加えて、|「自分は何を/担っていくのか」を/考えるようになりました。']
+]
+// Prefer sentence and phrase boundaries without increasing the measured height.
+// A content edit invalidates only the corresponding paragraph's hints.
+ const blocks=[]
+ patterns.forEach((hints,i)=>pages[i+1].querySelectorAll('.prose p').forEach((p,j)=>{
+   const hint=hints[j]
+   if(hint && hint.replace(/[|/]/g,'')===p.textContent)
+     blocks.push({p,parts:hint.split(/([|/])/),text:p.textContent})
+ }))
+ function resetFlow(){
+   for(const {p,text} of blocks){
+     if(p.childElementCount)p.textContent=text
+     p.style.removeProperty('letter-spacing')
+     p.style.removeProperty('margin-inline')
+   }
+ }
+ function flow(){
+   for(const {p,parts,text} of blocks){
+     const height=p.offsetHeight
+     if(!height)continue
+     const style=getComputedStyle(p)
+     const lines=Math.round(height/parseFloat(style.lineHeight))
+     if(lines<2)continue
+     const avg=text.length/lines, options=[]
+     function split(start,rows,cost){
+       const left=lines-rows.length
+       if(!left){
+         if(start>=parts.length)options.push({rows,cost})
+         return
+       }
+       let row=''
+       for(let j=start;j<=parts.length-1-2*(left-1);j+=2){
+         row+=parts[j]
+         if(left===1 && j<parts.length-1)continue
+         const weight=(!parts[j+1]||row.endsWith('。'))?0:parts[j+1]==='|'?0.6:row.endsWith('、')?1.2:3.8
+         split(j+2,rows.concat(row),cost+weight+18*((row.length-avg)/avg)**2)
+       }
+     }
+     split(0,[],0)
+     options.sort((a,b)=>a.cost-b.cost)
+     const fits=()=>{
+       const limit=Math.ceil(p.clientWidth/parseFloat(style.fontSize))+1
+       for(const {rows} of options){
+         if(rows.some(t=>t.length>limit))continue
+         p.replaceChildren(...rows.flatMap((line,i)=>i?[document.createElement('br'),line]:[line]))
+         if(p.offsetHeight===height && p.scrollWidth<=p.clientWidth)return true
+       }
+       return false
+     }
+     if(fits())continue
+     p.style.letterSpacing=portrait.matches?'-.018em':'0'
+     p.style.marginInline=portrait.matches?'-.7vw':'0 -1.6vw'
+     if(fits())continue
+     p.style.removeProperty('letter-spacing')
+     p.style.removeProperty('margin-inline')
+     p.textContent=text
+   }
+ }
  function fitLetter(){
+   resetFlow()
    root.classList.remove('tight','short')
    root.style.removeProperty('--photo')
-   if(!portrait.matches)return
+   if(!portrait.matches)return flow()
    const image=pages[index].querySelector('figure img')
    const limit=Math.min(window.innerHeight,window.visualViewport?.height||innerHeight)-6
    const available=()=>limit-root.offsetHeight+image.offsetHeight
    if(available()<122)root.classList.add('tight')
    if(available()<100)root.classList.add('short')
    else root.style.setProperty('--photo',Math.floor(Math.min(available(),image.offsetWidth*.53))+'px')
+   flow()
  }
  fitLetter()
  document.fonts.ready.then(fitLetter)
