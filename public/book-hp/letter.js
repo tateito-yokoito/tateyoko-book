@@ -5,6 +5,39 @@
  let index=0,start=null
  const hint=root.querySelector(".hint");hint.onclick=()=>turn(index+1)
  pages.forEach((p,i)=>{p.inert=i!==0;p.hidden=false})
+ // Hidden pages do not trigger native lazy loading on mobile. Start the
+ // first photo at low priority and warm the rest as the letter approaches.
+ const photos=pages.map(page=>page.querySelector('figure img'))
+ function preparePhoto(img){
+   img.loading='eager'
+   if(img.complete && !img.naturalWidth)retryPhoto(img)
+ }
+ const retried=new WeakSet()
+ function retryPhoto(img){
+   if(retried.has(img))return
+   retried.add(img)
+   const url=new URL(img.src)
+   url.searchParams.set('retry','1')
+   img.src=url.href
+ }
+ for(const img of [...photos,root.querySelector('.sig img')]){
+   img.addEventListener('error',()=>retryPhoto(img))
+ }
+ photos[0].fetchPriority='low'
+ preparePhoto(photos[0])
+ function warmLetter(){
+   preparePhoto(root.querySelector('.sig img'))
+   photos.forEach(preparePhoto)
+ }
+ if('IntersectionObserver' in window){
+   const observer=new IntersectionObserver(entries=>{
+     if(entries.some(entry=>entry.isIntersecting)){
+       observer.disconnect()
+       warmLetter()
+     }
+   },{rootMargin:'1500px 0px'})
+   observer.observe(root)
+ }else warmLetter()
  const portrait=matchMedia('(max-width:850px) and (orientation:portrait)')
  function fitLetter(){
    root.classList.remove('tight','short')
@@ -29,7 +62,8 @@
    const page=pages[index]
    page.inert=false
    const upcoming=pages[(index+1)%pages.length]
-   upcoming.querySelector('img').loading='eager'
+   preparePhoto(photos[index])
+   preparePhoto(photos[(index+1)%pages.length])
    prev.disabled=index===0
    count.textContent='0'+(index+1)+' / 0'+pages.length
    hint.textContent=count.textContent+(index===pages.length-1?" ↺":" →")

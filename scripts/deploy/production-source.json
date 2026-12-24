@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_HKzTLqxRpzrodxnwHKZ3CwLX52YT",
-  "previousVercelDeploymentId": "dpl_BxbKbEPnxYxzYNVLjduQotYzPg2B",
-  "sourceBranch": "codex/hp-faq-wrapping",
-  "sourceCommit": "7c9a2c39a085eac4a05d1b832ffd0da748fd447e",
+  "vercelDeploymentId": "dpl_3aQCdQkT56nGuc8YqkCrNvKd9dw2",
+  "previousVercelDeploymentId": "dpl_HKzTLqxRpzrodxnwHKZ3CwLX52YT",
+  "sourceBranch": "codex/hp-founder-letter",
+  "sourceCommit": "df0dc3ca1ff3da7e5ee7886ae5497e8c75abeb20",
   "mainJsAsset": "assets/app-BUIa7Ay3.js",
   "mainJsSha256": "84d0c2161ea53b898b4d5b19fbaad0f0f43390de7979cfeeb50304f233b094a0",
   "entryJsAsset": "assets/app-BUIa7Ay3.js",
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "932a9ea32d769b8a0969652b0a630fd23f58cb601b2159b416bcbd16893e7bc1",
+  "hpV60HtmlSha256": "5fd2077f2db593800c5c5db72b175602a0253777352f814a7377298b5c1d27d2",
   "hpV60JsSha256": "319d35dbfa346aba1821cd9da65cc70935914ed2bab1976d71950fe1a54d4226",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -1686,6 +1686,15 @@
     "rollbackDeploymentId": "dpl_BxbKbEPnxYxzYNVLjduQotYzPg2B",
     "rollbackSourceCommit": "638a1363db6f68d8b05f8f70ab5880ac53606203",
     "changes": "Wrap FAQ answers and interview staff wording at phrase boundaries. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
+    "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
+    "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
+  },
+  "hpFounderLetterRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/207",
+    "testDeploymentId": "dpl_HpbamKWcJZiVGpUYrRXTzpPAdVAs",
+    "rollbackDeploymentId": "dpl_HKzTLqxRpzrodxnwHKZ3CwLX52YT",
+    "rollbackSourceCommit": "7c9a2c39a085eac4a05d1b832ffd0da748fd447e",
+    "changes": "Update the title and two paragraphs of page one of the founder letter. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
     "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
   }
