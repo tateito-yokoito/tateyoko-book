@@ -48,3 +48,9 @@
   .concept-app-screens img{width:14.4vw}
   .app-benefits li{gap:.35em;letter-spacing:-.02em}
 }
+
+/* Both bindings include the same digital editions. */
+#sample .tax .app-included,.hero .binding-terms strong{
+  display:block;margin:4px 0 0;padding:0;border:0;line-height:1.45;color:#254c3f;font-weight:600;
+}
+#sample #web-book .voice-intro p,.hero .app-intro{text-wrap:balance}
