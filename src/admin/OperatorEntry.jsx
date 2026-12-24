@@ -49,7 +49,7 @@ export default function OperatorEntry({client,account,name,project,editing=true,
    const api=createOperatorClient(s,body=>{
     if(live.current!==s.id||performance.now()>=deadline)throw Error('expired')
     return request({...body,id:s.id})
-   },notice)
+   },notice,{supabaseUrl:client.supabaseUrl, readDailySky:()=>client.rpc('get_daily_sky',{p_delivery_token:null})})
    set({...s,api,deadline})
   }catch{notice('権限と制作状態を確認してください。引き渡し前は「制作代行」から開きます。')}
   finally{wait(false)}

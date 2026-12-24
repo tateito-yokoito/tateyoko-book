@@ -177,7 +177,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const approvedHomeData=workspace?familyApprovedHomeData(workspace,journey):null;
   const producer=canProduce(workspace);
   const reviewMode=Boolean(producer && renderBook && familyBookReviewMode(workspace, journey));
-  const confirmationProjectId=reviewMode && journey?.mainComplete && workspace.confirmation?.can_start
+  const confirmationProjectId=client.operator!=='view' && reviewMode && journey?.mainComplete && workspace.confirmation?.can_start
     && !workspace.confirmation?.started_at ? workspace.project_id : null;
   useEffect(()=>{
     if(!confirmationProjectId)return;

@@ -20,7 +20,9 @@ export default function FamilyBookFlow({workspace,session,client,onOpenStories,o
       }).catch(error=>{if(!cancelled)setContextError(error.message||'BOOKを開けませんでした');});
     return()=>{cancelled=true;};
   },[client,workspace?.project_id,workspace?.role,workspace?.can_produce]);
-  const mayFinalize=!client.operator&&bookContext?.can_finalize_book===true && bookContext.may_pay_for_book===true;
+  const viewer=client.operator==='view';
+  const customerMayFinalize=bookContext?.can_finalize_book===true && bookContext.may_pay_for_book===true;
+  const mayFinalize=!client.operator && customerMayFinalize;
   const purchase=async ({checkoutWindow,...options})=>{
     if(!mayFinalize)throw Error('BOOKの完成は制作管理者か共同管理者にご依頼ください。');
     const {data:fresh,error:accessError}=await client.rpc('family_journey',{p:workspace.project_id});
@@ -45,8 +47,8 @@ export default function FamilyBookFlow({workspace,session,client,onOpenStories,o
           finishedBookHref={finishedBookHref || familyBookShelfHref(workspace.person_id)}
           project={{...bookContext,subject_name:workspace.name}}
           questionSet={workspace.questions||[]}
-          readOnly={client.operator==='view'} mayFinalize={mayFinalize}
-          mayPay={mayFinalize}
+          readOnly={viewer} matchCustomerView={viewer} mayFinalize={viewer ? customerMayFinalize : mayFinalize}
+          mayPay={viewer ? customerMayFinalize : mayFinalize}
           productionContext onOpenStories={onOpenStories} onPurchase={purchase} onBack={onBack} adminPreviewClient={client}/>}
   </div>;
 }
