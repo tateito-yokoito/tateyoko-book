@@ -166,3 +166,11 @@ test('wide portraits use vertical slack without stretching portraits or shrinkin
   assert.equal(photoPrintGap(plan,{paperSize:'A3'}),118);
   assert.equal(photoPrintGap({...plan,width:1000,height:3000},{paperSize:'A4'}),0);
 });
+
+test('a maiden name on the outermost ancestor stays inside a single sheet',()=>{
+  const plan=layoutTreeOverview([{id:'root',display_name:'鈴木 花',family_name:'鈴木',maiden_name:'佐藤'}],[],{selfId:'root',style:'photo'});
+  const tree=formalTree(plan,'root','auto',true);
+  assert.ok(tree.nodes[0].old.length);
+  assert.ok(tree.nodes[0].x>=1.27);
+  assert.deepEqual(paperLayout(tree,'A4',false).issues,[]);
+});

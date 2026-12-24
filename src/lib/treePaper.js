@@ -94,7 +94,10 @@ export function formalTree(plan,centerId,mode='auto',maiden=true,settings,placem
   const partners=plan.partnerPairs.map(([a,b])=>[byId.get(a),byId.get(b)].sort((u,v)=>u.x-v.x));
   const side=placement==='side' && nodes.some(n=>n.info.length);
   const reserve=side?reserveColumns(nodes,partners,baseX(plan.width)):null;
-  const x=px=>side?reserve.map(baseX(px)):baseX(px);
+  // Reserve the outer maiden-name column even without side dates.
+  const inset=side?0:Math.max(0,...nodes.filter(n=>n.old.length).map(n=>1.27+.24-n.x));
+  if(inset)for(const n of nodes)n.x+=inset;
+  const x=px=>side?reserve.map(baseX(px)):baseX(px)+inset;
   const rows=unique(nodes.map(n=>n.row));
   const links=(plan.drawingJunctions??plan.childJunctions).map(j=>({...j,children:[...j.childIds].map(id=>byId.get(id))}));
   const lines=[],cuts=[];
