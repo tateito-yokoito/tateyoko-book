@@ -2441,7 +2441,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       timelinePublicationStatus={contextualRecords && <>
         {publicationNotice && <p role="status">{publicationNotice}</p>}
-        {!dataClient.operator && publicationOptions?.can_approve && timelineRecordStore && <TimelinePublicationInbox key={person.id + ':' + publicationCount}
+        {!dataClient.studioRecords && publicationOptions?.can_approve && timelineRecordStore && <TimelinePublicationInbox key={person.id + ':' + publicationCount}
           client={dataClient} person={person} store={timelineRecordStore} onChanged={reloadRecordEvents}/>}
       </>}
       timelinePhotosError={timelinePhotos?.scope === timelinePhotoScope && timelinePhotos.error}
