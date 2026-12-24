@@ -17755,6 +17755,7 @@ export function Scene_BookBuilder({
   finishedBookHref = null,
   onOpenStories = null,
   readOnly = false,
+  matchCustomerView = false,
   mayFinalize = true,
   mayPay = true,
   purchaseStatus = "idle",
@@ -17845,6 +17846,7 @@ export function Scene_BookBuilder({
   const completedBook = Boolean(bookWork?.confirmed_at || orderCompleted || orderCompletedAt);
 
   const addRecordPhoto=async entries=>{
+    if (readOnly) return;
     const selected=entries[0];
     if(!selected || !recordPhotoAnswer) return;
     const {error}=await supabaseClient.rpc('add_book_record_photo',{
@@ -17856,6 +17858,7 @@ export function Scene_BookBuilder({
     setWorkLoadAttempt(value=>value+1);
   };
   const removeRecordPhoto=async referenceId=>{
+    if (readOnly) return;
     const {error}=await supabaseClient.rpc('remove_book_record_photo',{input_reference:referenceId});
     if(error) setWorkError('記録から選んだ写真を外せませんでした。');
     else setWorkLoadAttempt(value=>value+1);
@@ -17887,7 +17890,7 @@ export function Scene_BookBuilder({
       window.location.replace(finishedBookHref);
     }
   }, [finishedBookHref,bookWork?.confirmed_at,orderCompleted]);
-  const viewerOnly = readOnly || completedBook || (Boolean(bookProjectId) && !bookWork);
+  const viewerOnly = (readOnly && !matchCustomerView) || completedBook || (Boolean(bookProjectId) && !bookWork);
   const steps = viewerOnly
     ? ["表紙", "収録", "紙面"]
     : mayPay ? ["表紙", "収録内容", "紙面確認", "オプション", "注文"]
@@ -17910,7 +17913,7 @@ export function Scene_BookBuilder({
   useBookHeaderGuard(() => workSaveLock.current || workSaving || coverPhotoSaving || v2AdditionalBusy ? 'busy' : null);
   const cancellationReleaseStarted = useRef(false);
   useEffect(() => {
-    if (!checkoutWasCancelled || !commerceV2Project || !bookProjectId || !user?.id
+    if (readOnly || !checkoutWasCancelled || !commerceV2Project || !bookProjectId || !user?.id
       || cancellationReleaseStarted.current) return;
     cancellationReleaseStarted.current = true;
     let mounted = true;
@@ -17927,7 +17930,7 @@ export function Scene_BookBuilder({
         error?.message || "決済の中止を確認できませんでした"));
     });
     return () => { mounted = false; };
-  }, [checkoutWasCancelled, commerceV2Project, bookProjectId, user?.id, supabaseClient]);
+  }, [readOnly, checkoutWasCancelled, commerceV2Project, bookProjectId, user?.id, supabaseClient]);
   useEffect(() => {
     if ((!commerceV2Project && import.meta.env.VITE_BOOK_PRODUCTION_V2_ENABLED !== "true") || !bookProjectId
       || !["paid", "zero_paid", "gifted"].includes(project?.access_status) && !orderCompleted && !orderCompletedAt) return undefined;
@@ -17943,7 +17946,7 @@ export function Scene_BookBuilder({
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [commerceV2Project, bookProjectId, project?.access_status, orderCompleted, orderCompletedAt]);
   const saveSelection = async ids => {
-    if (completedBook) throw new Error("完成したBOOKの収録内容は変更できません");
+    if (readOnly || completedBook) throw new Error("完成したBOOKの収録内容は変更できません");
     if (bookWork?.id && ids.length === (bookWork.answer_ids || []).length
       && ids.every((id, index) => id === bookWork.answer_ids[index])) return bookWork;
     const {data,error}=await supabaseClient.rpc("save_book_selection",{
@@ -17953,7 +17956,7 @@ export function Scene_BookBuilder({
     setBookWork(data);setIncludedStoryIds(data.answer_ids);return data;
   };
   useEffect(() => {
-    if (!commerceV2Project || !bookWork?.confirmed_at || !v2AdditionalOpen
+    if (readOnly || !commerceV2Project || !bookWork?.confirmed_at || !v2AdditionalOpen
       || v2AdditionalCounts.standard + v2AdditionalCounts.premium === 0) {
       setV2AdditionalQuote(null);
       return undefined;
@@ -17978,7 +17981,7 @@ export function Scene_BookBuilder({
     v2AdditionalOpen, v2AdditionalCounts.standard, v2AdditionalCounts.premium]);
 
   const checkoutCommerceV2Additional = async () => {
-    if (!mayPay || !v2AdditionalQuote || !shippingAddressComplete || v2AdditionalBusy) return;
+    if (readOnly || !mayPay || !v2AdditionalQuote || !shippingAddressComplete || v2AdditionalBusy) return;
     const checkoutWindow = prepareCheckoutWindow();
     setV2AdditionalBusy(true);
     setV2AdditionalError("");
@@ -18425,6 +18428,7 @@ export function Scene_BookBuilder({
   },[supabaseClient,user?.id,bookProjectId,initialBookStories,initialBookMediaByAnswerId,workLoadAttempt,recordPhotosEnabled]);
 
   const handleCoverPhotoSelect = async draft => {
+    if (readOnly) return;
     if (!draft?.url) return;
     const isPremiumTarget = coverPhotoCorrectionTarget === "premium";
     const previousPhoto = isPremiumTarget ? premiumCoverPhoto : coverPhoto;
@@ -18493,6 +18497,7 @@ export function Scene_BookBuilder({
   };
 
   const clearCoverPhoto = async () => {
+    if (readOnly) return;
     const isPremiumTarget = coverPhotoCorrectionTarget === "premium";
     const previousPhoto = isPremiumTarget ? premiumCoverPhoto : coverPhoto;
     try {
@@ -18535,7 +18540,7 @@ export function Scene_BookBuilder({
   ].every(value => String(value || "").trim());
 
   const submitBookOrder = async () => {
-    if (!mayPay || !shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
+    if (readOnly || !mayPay || !shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
       || (commerceV2Project && !mayFinalize) || workSaving || workError || !bookWork) return;
     if (commerceV2Project) {
       if (!previewEdition || bookWork.confirmed_at || !window.confirm(
@@ -18632,6 +18637,7 @@ export function Scene_BookBuilder({
   };
 
   const releaseCompletionCheckout = async () => {
+    if (readOnly) return;
     if (!commerceV2Project || !bookProjectId || workSaving) return;
     setWorkSaving(true);
     try {
@@ -18774,7 +18780,7 @@ export function Scene_BookBuilder({
 
   return (
     <div className="fixed inset-0 max-w-[760px] mx-auto min-h-0 bg-[#0f172a] flex flex-col fade-enter px-4 pt-0 pb-4 overflow-hidden">
-      {!viewerOnly && (
+      {!readOnly && !viewerOnly && (
         <CoverPhotoCorrectionFlow
           open={coverPhotoCorrectionOpen}
           photo={coverPhotoCorrectionTarget === "premium"
@@ -18800,9 +18806,9 @@ export function Scene_BookBuilder({
           <p className="text-white/90 text-[1.02rem] text-narrative">
             本に仕上げる
           </p>
-          {operatorDraft?.save && <button type="button" className="absolute right-0 rounded-lg bg-white px-3 py-2 text-green-950"
+          {!readOnly && operatorDraft?.save && <button type="button" className="absolute right-0 rounded-lg bg-white px-3 py-2 text-green-950"
             onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:{}})}>下書き保存</button>}
-          {viewerOnly && (
+          {(viewerOnly || readOnly) && (
             <p className="absolute right-0 text-[0.65rem] tracking-wider text-white/35">
               閲覧専用
             </p>
@@ -18877,7 +18883,7 @@ export function Scene_BookBuilder({
               />
             </div>
 
-            {!viewerOnly && <div className="glass-card p-5">
+            {!viewerOnly && <fieldset disabled={readOnly} className="glass-card p-5">
               <p className="text-white/82 text-[1.05rem] text-narrative mb-5">
                 基本パッケージ「スタンダード冊子」の表紙仕様
               </p>
@@ -18986,9 +18992,9 @@ export function Scene_BookBuilder({
                   </div>
                 )}
               </div>
-            </div>}
+            </fieldset>}
 
-            {!viewerOnly && (
+            {!readOnly && !viewerOnly && (
               <CoverSuggestionPicker
                 open={coverSuggestionPickerOpen}
                 suggestions={coverSuggestions}
@@ -19097,13 +19103,13 @@ export function Scene_BookBuilder({
                       )}
                       {!viewerOnly && recordPhotoStore && !answer.answer_personal_only && answer.access_override!=='private_forever'
                         && (bookMediaByAnswerId[answer.id]||[]).filter(item=>item.asset_type==='photo').length<STORY_PHOTO_LIMIT &&
-                        <button type="button" onClick={()=>setRecordPhotoAnswer(answer.id)}
+                        <button type="button" disabled={readOnly} onClick={()=>setRecordPhotoAnswer(answer.id)}
                           className="ml-4 mt-3 text-xs text-white/65 underline underline-offset-4">記録から写真を添える</button>}
                       {!viewerOnly && (bookMediaByAnswerId[answer.id]||[]).filter(item=>item.recordReference).map((item,index)=>
                         <div className="mt-3 flex items-center gap-2" key={item.id}>
                           {item.url && <img src={item.url} alt="" className="h-9 w-9 rounded object-cover"/>}
                           <span className="text-xs">{item.url ? (item.caption || `記録の写真 ${index+1}`) : '閲覧できない記録の写真'}</span>
-                          <button className="text-xs underline" type="button" onClick={()=>removeRecordPhoto(item.id)}>BOOKから外す</button>
+                          <button className="text-xs underline" type="button" disabled={readOnly} onClick={()=>removeRecordPhoto(item.id)}>BOOKから外す</button>
                         </div>)}
                       {included && <button type="button" onClick={() => { setPaperPreviewStoryId(answer.id); setPaperPreviewOpen(true); }}
                         className="ml-4 mt-3 text-xs text-white/65 underline underline-offset-4">この語りの紙面を見る</button>}
@@ -19116,7 +19122,7 @@ export function Scene_BookBuilder({
                         <button
                           type="button"
                           aria-pressed={included}
-                          disabled={workSaving || completedBook || answer.answer_personal_only || (!productionContext && answer.access_override === "private_forever")}
+                          disabled={readOnly || workSaving || completedBook || answer.answer_personal_only || (!productionContext && answer.access_override === "private_forever")}
                           onClick={() => toggleWorkStory(answer)}
                           className={`relative w-14 h-8 rounded-full transition ${
                             included
@@ -19136,11 +19142,11 @@ export function Scene_BookBuilder({
                           <span>本の中の順番 {includedStoryIds.indexOf(answer.id) + 1}</span>
                           <div className="flex gap-2">
                             <button type="button" onClick={() => moveWorkStory(answer.id, -1)}
-                              disabled={workSaving || includedStoryIds.indexOf(answer.id) === 0}
+                              disabled={readOnly || workSaving || includedStoryIds.indexOf(answer.id) === 0}
                               className="rounded-full border border-white/15 px-3 py-1.5 disabled:opacity-30"
                               aria-label={`語り ${includedStoryIds.indexOf(answer.id) + 1} を前へ`}>前へ</button>
                             <button type="button" onClick={() => moveWorkStory(answer.id, 1)}
-                              disabled={workSaving || includedStoryIds.indexOf(answer.id) === includedStoryIds.length - 1}
+                              disabled={readOnly || workSaving || includedStoryIds.indexOf(answer.id) === includedStoryIds.length - 1}
                               className="rounded-full border border-white/15 px-3 py-1.5 disabled:opacity-30"
                               aria-label={`語り ${includedStoryIds.indexOf(answer.id) + 1} を後へ`}>後へ</button>
                           </div>
@@ -19161,7 +19167,7 @@ export function Scene_BookBuilder({
           <div className="space-y-5">
             {!viewerOnly && mayPay && (
               <label className="glass-card flex gap-3 p-5 text-left cursor-pointer">
-                <input type="checkbox" checked={includeWebBookQr}
+                <input type="checkbox" disabled={readOnly} checked={includeWebBookQr}
                   onChange={event => setIncludeWebBookQr(event.target.checked)} className="mt-1" />
                 <span>
                   <span className="block text-sm text-white/80">紙の本にWebブックのQRを載せる</span>
@@ -19278,7 +19284,7 @@ export function Scene_BookBuilder({
         )}
 
         {stepIndex === 3 && !viewerOnly && (
-          <fieldset disabled={completedBook} className="space-y-5 disabled:opacity-75">
+          <fieldset disabled={readOnly || completedBook} className="space-y-5 disabled:opacity-75">
             <p className="px-1 text-white/82 text-[1.05rem] text-narrative">基本パッケージ</p>
 
             <div className="glass-card p-5">
@@ -19528,7 +19534,7 @@ export function Scene_BookBuilder({
               )}
             </div>
           ) : (
-            <div className="space-y-5">
+            <fieldset disabled={readOnly} className="space-y-5">
               {showCheckoutCancelled && (
                 <div className="rounded-2xl border border-amber-200/15 bg-amber-300/[0.04] px-4 py-3">
                   <p className="text-[0.68rem] leading-relaxed text-amber-50/62">
@@ -19646,9 +19652,10 @@ export function Scene_BookBuilder({
                     {!shippingAddressComplete && <p className="mt-3 text-center text-[0.62rem] text-white/28">お届け先を入力してください</p>}
                   </>
                 )}
+                {readOnly && <p className="text-sm text-white/65">閲覧専用では注文・決済を実行できません。</p>}
                 {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
               </div>
-            </div>
+            </fieldset>
           )
         )}
 
@@ -19665,9 +19672,9 @@ export function Scene_BookBuilder({
           <button
             type="button"
             onClick={() => setStepIndex(prev => Math.min(prev + 1, steps.length - 1))}
-            disabled={stepIndex >= steps.length - 1 || (stepIndex === 3 && orderQuoteStatus !== "ready")}
+            disabled={stepIndex >= steps.length - 1 || (stepIndex === 3 && !readOnly && orderQuoteStatus !== "ready")}
             className={`flex-1 btn-quiet bg-white/10 py-3 rounded-full text-white text-sm ${
-              stepIndex >= steps.length - 1 || (stepIndex === 3 && orderQuoteStatus !== "ready")
+              stepIndex >= steps.length - 1 || (stepIndex === 3 && !readOnly && orderQuoteStatus !== "ready")
                 ? "opacity-40"
                 : ""
             }`}
