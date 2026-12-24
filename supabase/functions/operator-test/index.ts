@@ -236,7 +236,8 @@ async function request(actor:string,b:any,put:any){
    }
    if(op==='sign'&&b.bucket==='family-person-portraits'&&Object.values(d.family_setup?.setup?.portraits||{}).includes(b.path)&&b.path.startsWith(d.project+'/'))return {bucket:b.bucket,path:b.path}
    if(op==='sign'&&(
-     b.bucket==='photos'&&d.doc.coverPath===b.path&&b.path.startsWith('interview-work/'+d.project+'/')||
+     b.bucket==='photos'&&[d.doc.coverPath,d.doc.coverSettings?.premium_cover_photo_path].includes(b.path)
+      &&b.path.startsWith('interview-work/'+d.project+'/')||
      d.doc.stories?.some((x:any)=>[...(x.audio||[]),...(x.photos||[])].some(m=>m.path===b.path))
       &&['audio','photos'].includes(b.bucket)&&b.path.startsWith('interview-work/'+s.project+'/')
       || b.bucket==='audio'&&d.locked?.path===b.path&&b.path.startsWith(s.recipient+'/'+d.locked.id+'/studio-'))){

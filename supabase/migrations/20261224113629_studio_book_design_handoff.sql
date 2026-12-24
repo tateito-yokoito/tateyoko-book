@@ -93,7 +93,7 @@ begin
    premium_footer_text,premium_cover_style,premium_cloth_color,premium_print_color,
    premium_cover_photo_mode,premium_cover_photo_path,premium_cover_photo_transform
  ) values(
-   pid,d.doc->>'title',coalesce(d.doc->>'subtitle',''),coalesce(cover.cover_style,'print'),
+   pid,d.doc->>'title',coalesce(d.doc->>'subtitle',''),coalesce(d.doc->>'footerText',''),coalesce(cover.cover_style,'print'),
    coalesce(cover.cloth_color,'#1f3a36'),coalesce(nullif(cover.print_color,''),nullif(d.doc->>'color',''),'#a9bcb6'),paper,
    coalesce(cover.include_web_book_qr,false),d.doc->>'coverPath',coalesce(nullif(d.doc->'transform','null'::jsonb),'{}'),
    coalesce(cover.standard_extra_copy_count,b.ordered_standard_extra_copy_count,0),
