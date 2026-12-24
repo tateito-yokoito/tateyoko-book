@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-24",
-  "vercelDeploymentId": "dpl_3aQCdQkT56nGuc8YqkCrNvKd9dw2",
-  "previousVercelDeploymentId": "dpl_HKzTLqxRpzrodxnwHKZ3CwLX52YT",
-  "sourceBranch": "codex/hp-founder-letter",
-  "sourceCommit": "df0dc3ca1ff3da7e5ee7886ae5497e8c75abeb20",
+  "vercelDeploymentId": "dpl_58YXp5B3xQwyhuSEQ9QpDJEH1AyK",
+  "previousVercelDeploymentId": "dpl_3aQCdQkT56nGuc8YqkCrNvKd9dw2",
+  "sourceBranch": "codex/hp-letter-photos",
+  "sourceCommit": "922f463419fc34f5a38d5345025cc027474faf80",
   "mainJsAsset": "assets/app-BUIa7Ay3.js",
   "mainJsSha256": "84d0c2161ea53b898b4d5b19fbaad0f0f43390de7979cfeeb50304f233b094a0",
   "entryJsAsset": "assets/app-BUIa7Ay3.js",
@@ -1697,5 +1697,16 @@
     "changes": "Update the title and two paragraphs of page one of the founder letter. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
     "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification."
-  }
+  },
+  "hpLetterPhotosRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/208",
+    "testDeploymentId": "dpl_EokVNtP4ueCnBtrGyEfFJsQy4gCa",
+    "rollbackDeploymentId": "dpl_3aQCdQkT56nGuc8YqkCrNvKd9dw2",
+    "rollbackSourceCommit": "df0dc3ca1ff3da7e5ee7886ae5497e8c75abeb20",
+    "changes": "Warm all five letter photos before page turns, retry image errors once. Stage original media via HP_V60_ASSET_DIR verified against scripts/deploy/hp-v60-media.json. RELEASE_HP_GA4_ID uses the configured public measurement ID.",
+    "services": "No changes to DB, Edge, Stripe, renderer, customer data or legal policy.",
+    "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification. 1.8s simulated photo delay TEST/live: all five ready before the first turn in the test. TEST induced first request failure on page 2 recovered. Production letter.js byte comparison passed."
+  },
+  "hpLetterJsAsset": "book-hp/letter.js",
+  "hpLetterJsSha256": "db9d2573963819a8d2eac72604ea7c78655dde24e0052ad3b3888a01e4ffedc3"
 }
