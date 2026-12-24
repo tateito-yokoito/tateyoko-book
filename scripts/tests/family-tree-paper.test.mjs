@@ -174,3 +174,21 @@ test('a maiden name on the outermost ancestor stays inside a single sheet',()=>{
   assert.ok(tree.nodes[0].x>=1.27);
   assert.deepEqual(paperLayout(tree,'A4',false).issues,[]);
 });
+
+test('a right-hand maiden name clears the marriage and child stem without side dates',()=>{
+  const people=['a','b','c'].map(id=>({id,display_name:'山田 '+id,family_name:'山田',maiden_name:'田中'}));
+  const relations=[['a','b','spouse'],['a','c','parent_child'],['b','c','parent_child']]
+    .map(([person_a_id,person_b_id,relation_type],i)=>({id:String(i),person_a_id,person_b_id,relation_type}));
+  const plan=layoutTreeOverview(people,relations,{selfId:'c',style:'photo'});
+  for(const placement of ['below','side']){
+    const tree=formalTree(plan,'c','auto',true,{},placement);
+    const [[left,right]]=tree.partners;
+    const marriage=tree.lines.find(l=>l.kind==='spouse');
+    const stem=tree.lines.find(l=>l.fromPair);
+    assert.equal(right.infoX,undefined);
+    assert.ok(left.oldX<0 && right.oldX>0 && right.old.length);
+    assert.ok(marriage.x1<stem.x && stem.x<marriage.x2);
+    assert.ok(right.x+right.oldX+.35<tree.width);
+    assert.deepEqual(paperLayout(tree,'A4',false).issues,[]);
+  }
+});

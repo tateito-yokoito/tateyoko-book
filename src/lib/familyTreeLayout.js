@@ -938,6 +938,138 @@ function losesStraightChain(base,trial) {
   return [...childByParent].some(([a,b])=>Math.abs(positions.get(a)-positions.get(b))>.001);
 }
 
+// Keep a clear strip over a couple whose family starts below the neighbouring
+// families. Join only single-child columns, leaving sibling rails flexible.
+function separatedColumns(plan,clearance) {
+  const minimum=TREE_NODE_WIDTH+22;
+  const rows=new Map(),byId=new Map(),mates=new Map(),incoming=new Map();
+  for(const [a,b] of plan.partnerPairs){
+    for(const [id,other] of [[a,b],[b,a]])mates.set(id,mates.has(id)?null:other);
+  }
+  for(const j of plan.drawingJunctions)for(const id of j.childIds){
+    incoming.set(id,incoming.has(id)?null:j);
+  }
+  for(const n of plan.nodes){
+    if(!rows.has(n.generation))rows.set(n.generation,[]);
+    rows.get(n.generation).push(n);
+  }
+  const levels=[...rows.keys()].sort((a,b)=>a-b);
+  const units=[];
+  for(const level of levels){
+    const row=rows.get(level).sort((a,b)=>a.x-b.x),groups=[];
+    for(let i=0;i<row.length;i++){
+      const n=row[i],id=n.person.id;
+      const next=row[i+1];
+      const paired=next&&mates.get(id)===next.person.id&&mates.get(next.person.id)===id;
+      const end=paired?row[++i]:n;
+      const u={level,ids:paired?[id,end.person.id]:[id],x:(n.x+end.x)/2,half:(end.x-n.x)/2,children:[]};
+      groups.push(u);units.push(u);
+      for(const key of u.ids)byId.set(key,u);
+    }
+    rows.set(level,groups);
+  }
+  const offset=(u,id)=>u.ids[0]===id?-u.half:u.half;
+  const sole=id=>{
+    const j=incoming.get(id);
+    if(!j||j.childIds.size!==1||j.kind==='adoptive'||j.adopted?.has(id))return null;
+    const u=byId.get(j.parentIds[0]);
+    return u && u.ids.length===j.parentIds.length&&j.parentIds.every(p=>byId.get(p)===u)?u:null;
+  };
+  for(const u of units)for(const id of u.ids){
+    const parent=sole(id);
+    if(!parent||parent.level+1!==u.level)continue;
+    // A lone descendant keeps the midpoint even if both parents have two parents.
+    const crowded=u.ids.length===2&&u.ids.every(key=>sole(key)?.ids.length===2)&&
+      rows.get(u.level+1)?.length===1;
+    const mixed=u.ids.some(key=>incoming.get(key)===null);
+    if((mixed||crowded)&&Math.abs(parent.x-(u.x+offset(u,id)))>=.01)continue;
+    parent.children.push(id);
+  }
+  // Upstream families need space for both inner names. Make that allowance
+  // before fastening the two single-child stems to the marriage below.
+  for(const u of units){
+    if(u.ids.length!==2)continue;
+    const [left,right]=u.ids.map(sole);
+    if(!left||!right||left===right||left.x>=right.x||left.level!==right.level)continue;
+    const required=left.half+right.half+minimum;
+    if(required<=minimum*1.75)u.half=Math.max(u.half,required/2);
+    const row=rows.get(u.level);
+    // A couple at the edge can use the empty ends of a long sibling rail.
+    if((row.at(-1)===u&&left.x>u.x+u.half)||(row[0]===u&&right.x<u.x-u.half)){
+      u.x=(left.x+right.x)/2;
+      u.half=Math.max(u.half,Math.min(minimum*.92,(right.x-left.x)/2));
+    }
+  }
+  for(const u of units.slice().reverse()){
+    const child=u.children.length===1&&u.children[0],below=child&&byId.get(child);
+    // Consecutive couples already stacked in the same two columns move together.
+    const stacked=below&&u.ids.length===2&&below.ids.length===2&&
+      Math.abs(u.x-below.x)<.001&&Math.abs(u.half-below.half)<.001;
+    const follow=below&&(u.ids.length===1||u.ids.every(id=>!incoming.has(id)));
+    u.root=stacked||follow?below.root:u;
+    u.dx=stacked?below.dx:follow?below.dx+offset(below,child):0;
+  }
+  const fixed=new Set();
+  for(const j of plan.drawingJunctions)if(j.singleEntry!=null&&Math.abs(j.originX-j.singleEntry)<.01){
+    for(const id of [...j.parentIds,...j.childIds])fixed.add(byId.get(id).root);
+  }
+  const rules=[];
+  function separate(a,b,gap){
+    const distance=a.dx-b.dx+a.half+b.half+gap;
+    if(a.root===b.root)return distance<.001;
+    rules.push({l:a.root,r:b.root,distance});
+    return true;
+  }
+  for(const [level,row] of rows){
+    for(let i=1;i<row.length;i++)if(!separate(row[i-1],row[i],minimum))return null;
+    const above=rows.get(level-1);
+    if(!above)continue;
+    for(const u of row){
+      if(u.ids.length!==2||u.ids.some(id=>incoming.has(id)))continue;
+      for(const v of above){
+        const child=v.children.length===1?byId.get(v.children[0]):null;
+        const left=(child??v).x<u.x;
+        if(!separate(left?v:u,left?u:v,clearance))return null;
+      }
+    }
+  }
+  // Project onto the separation constraints. Incompatible orders (including
+  // intertwined ancestors) retain the previously routed plan.
+  for(let pass=0;pass<100;pass++){
+    let error=0;
+    for(const {l,r,distance} of rules){
+      const gap=l.x+distance-r.x;
+      if(gap<=.00001)continue;
+      error=Math.max(error,gap);
+      if(fixed.has(l)&&fixed.has(r))return null;
+      if(fixed.has(l))r.x+=gap;
+      else if(fixed.has(r))l.x-=gap;
+      else {l.x-=gap/2;r.x+=gap/2;}
+    }
+    if(error<.0001)break;
+    if(pass===99)return null;
+  }
+  // If a free column remains slightly off axis, slide its entire chain.
+  const move=(root,dx)=>{
+    if(fixed.has(root)||rules.some(({l,r,distance})=>
+      (l===root||r===root)&&l.x+distance+(l===root?dx:-dx)>r.x+.001))return false;
+    root.x+=dx;
+    return true;
+  };
+  for(const j of [...plan.drawingJunctions].sort((a,b)=>a.y-b.y)){
+    if(j.childIds.size!==1)continue;
+    const id=[...j.childIds][0],parent=sole(id),child=byId.get(id);
+    if(!parent||parent.root===child.root)continue;
+    const dx=parent.root.x+parent.dx-child.root.x-child.dx-offset(child,id);
+    if(child.ids.length===1&&rows.get(child.level).length===1&&child.root===child)move(child,dx);
+    else if(Math.abs(dx)>.001&&Math.abs(dx)<65&&!move(parent.root,-dx))move(child.root,dx);
+  }
+  const refined=new Map();
+  for(const u of units)for(const id of u.ids)
+    refined.set(id,u.root.x+u.dx+offset(u,id));
+  return refined;
+}
+
 export function layoutWholeFamily(people, relations, options = {}) {
   const candidate = preferCurrent => {
     let placement = {side:'both'};
@@ -1091,6 +1223,18 @@ export function layoutWholeFamily(people, relations, options = {}) {
         if((bridgeCount(t)===bridgeCount(best)&&losesStraightChain(best,t))||bridgeCount(t)>bridgeCount(best)||t.shortBends>best.shortBends+Math.min(1,bridgeCount(best)-bridgeCount(t))||t.width>base.width*1.035||
            closeRails(t).length>closeRails(best).length||detours(t)>detours(best))continue;
         if(bridgeCount(t)<bridgeCount(best)||t.shortBends<best.shortBends||cost(t)<cost(best))best=t;
+      }
+    }
+    if(['whole','lineage'].includes(options.layoutMode)&&!best.metrics.classic&&best.metrics.personGap<54&&best.nodes.length>2){
+      const bends=p=>p.drawingJunctions.filter(j=>j.childIds.size===1 && j.right-j.left>5).length;
+      for(const gap of [120,88,60]){
+        const refined=separatedColumns(best,gap);
+        if(!refined)continue;
+        const t=buildTree(people,relations,options,preferCurrent,new Map(),{...best.placement,refined});
+        const detours=p=>p.paths.filter(l=>l.detour&&!l.past).length;
+        if(bends(t)>bends(best)||bridgeCount(t)>bridgeCount(best)||t.shortBends>best.shortBends||t.width>best.width*1.16||
+           closeRails(t).length>closeRails(best).length||detours(t)>detours(best))continue;
+        best=t;break;
       }
     }
     const {placement:usedPlacement,siblingGapCount,...result}=best;
