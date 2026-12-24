@@ -17755,9 +17755,9 @@ export function Scene_BookBuilder({
   finishedBookHref = null,
   onOpenStories = null,
   readOnly = false,
-  matchCustomerView = false,
   mayFinalize = true,
   mayPay = true,
+  mayViewShipping = mayPay,
   purchaseStatus = "idle",
   purchaseError = "",
   orderCompletedAt = null,
@@ -17883,21 +17883,15 @@ export function Scene_BookBuilder({
   const orderQuoteError = currentOrderQuote?.error || "";
   const orderQuoteStatus = orderQuoteError ? "error" : orderQuote ? "ready" : orderQuoteKey ? "loading" : "idle";
   const quoteAmountLabel = amount => amount == null
-    ? orderQuoteError ? "金額未確認" : "金額を確認中…"
+    ? !shouldLoadOrderQuote || orderQuoteError ? "金額未確認" : "金額を確認中…"
     : formatYen(amount);
   useEffect(() => {
     if (finishedBookHref && (bookWork?.confirmed_at || orderCompleted)) {
       window.location.replace(finishedBookHref);
     }
   }, [finishedBookHref,bookWork?.confirmed_at,orderCompleted]);
-  const viewerOnly = (readOnly && !matchCustomerView) || completedBook || (Boolean(bookProjectId) && !bookWork);
-  const steps = viewerOnly
-    ? ["表紙", "収録", "紙面"]
-    : mayPay ? ["表紙", "収録内容", "紙面確認", "オプション", "注文"]
-      : ["表紙", "収録内容", "紙面確認"];
-  useEffect(() => {
-    if (bookWork && viewerOnly && stepIndex > 2) setStepIndex(2);
-  }, [bookWork, viewerOnly, stepIndex]);
+  const viewerOnly = completedBook || (Boolean(bookProjectId) && !bookWork);
+  const steps = ["表紙", "収録内容", "紙面確認", "オプション", "注文"];
   const [workSaving, setWorkSaving] = useState(false);
   const [workError, setWorkError] = useState("");
   const [v2AdditionalCounts, setV2AdditionalCounts] = useState({ standard: 0, premium: 0 });
@@ -17913,7 +17907,7 @@ export function Scene_BookBuilder({
   useBookHeaderGuard(() => workSaveLock.current || workSaving || coverPhotoSaving || v2AdditionalBusy ? 'busy' : null);
   const cancellationReleaseStarted = useRef(false);
   useEffect(() => {
-    if (readOnly || !checkoutWasCancelled || !commerceV2Project || !bookProjectId || !user?.id
+    if (readOnly || !mayPay || !checkoutWasCancelled || !commerceV2Project || !bookProjectId || !user?.id
       || cancellationReleaseStarted.current) return;
     cancellationReleaseStarted.current = true;
     let mounted = true;
@@ -17930,7 +17924,7 @@ export function Scene_BookBuilder({
         error?.message || "決済の中止を確認できませんでした"));
     });
     return () => { mounted = false; };
-  }, [readOnly, checkoutWasCancelled, commerceV2Project, bookProjectId, user?.id, supabaseClient]);
+  }, [readOnly, mayPay, checkoutWasCancelled, commerceV2Project, bookProjectId, user?.id, supabaseClient]);
   useEffect(() => {
     if ((!commerceV2Project && import.meta.env.VITE_BOOK_PRODUCTION_V2_ENABLED !== "true") || !bookProjectId
       || !["paid", "zero_paid", "gifted"].includes(project?.access_status) && !orderCompleted && !orderCompletedAt) return undefined;
@@ -18637,7 +18631,7 @@ export function Scene_BookBuilder({
   };
 
   const releaseCompletionCheckout = async () => {
-    if (readOnly) return;
+    if (readOnly || !mayPay || !mayFinalize) return;
     if (!commerceV2Project || !bookProjectId || workSaving) return;
     setWorkSaving(true);
     try {
@@ -18683,7 +18677,7 @@ export function Scene_BookBuilder({
     project?.subject_name, project?.person_name, bookMediaByAnswerId, bookWork?.confirmed_at, bookWork?.snapshot, questionSet, paperPhotoSizes, paperPhotoChoices]);
   const previewPages = useMemo(() => previewEdition ? buildBookPages(previewEdition) : [], [previewEdition]);
   const layoutChoicesFor = storyId => {
-    if (viewerOnly || !coverSettingsReady || !bookProjectId) return null;
+    if (readOnly || viewerOnly || !coverSettingsReady || !bookProjectId) return null;
     const story = previewEdition?.stories.find(item => item.id === storyId);
     if (!story) return null;
     const references = story.sourceUserQuestionId
@@ -18807,7 +18801,7 @@ export function Scene_BookBuilder({
             本に仕上げる
           </p>
           {!readOnly && operatorDraft?.save && <button type="button" className="absolute right-0 rounded-lg bg-white px-3 py-2 text-green-950"
-            onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:{}})}>下書き保存</button>}
+            onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:paperPhotoChoices})}>下書き保存</button>}
           {(viewerOnly || readOnly) && (
             <p className="absolute right-0 text-[0.65rem] tracking-wider text-white/35">
               閲覧専用
@@ -18816,7 +18810,7 @@ export function Scene_BookBuilder({
         </div>
 
         <div>
-          <div className={`grid ${steps.length === 3 ? "grid-cols-3" : "grid-cols-5"} gap-2 pb-2`}>
+          <div className="grid grid-cols-5 gap-2 pb-2">
             {steps.map((step, index) => (
               <button
                 key={step}
@@ -19165,9 +19159,9 @@ export function Scene_BookBuilder({
 
         {stepIndex === 2 && (
           <div className="space-y-5">
-            {!viewerOnly && mayPay && (
+            {!viewerOnly && (
               <label className="glass-card flex gap-3 p-5 text-left cursor-pointer">
-                <input type="checkbox" disabled={readOnly} checked={includeWebBookQr}
+                <input type="checkbox" disabled={readOnly || !mayPay} checked={includeWebBookQr}
                   onChange={event => setIncludeWebBookQr(event.target.checked)} className="mt-1" />
                 <span>
                   <span className="block text-sm text-white/80">紙の本にWebブックのQRを載せる</span>
@@ -19283,8 +19277,8 @@ export function Scene_BookBuilder({
           </div>
         )}
 
-        {stepIndex === 3 && !viewerOnly && (
-          <fieldset disabled={readOnly || completedBook} className="space-y-5 disabled:opacity-75">
+        {stepIndex === 3 && (
+          <fieldset disabled={readOnly || viewerOnly || (!mayPay && supabaseClient?.operator !== "studio")} className="space-y-5 disabled:opacity-75">
             <p className="px-1 text-white/82 text-[1.05rem] text-narrative">基本パッケージ</p>
 
             <div className="glass-card p-5">
@@ -19516,7 +19510,7 @@ export function Scene_BookBuilder({
           </fieldset>
         )}
 
-        {stepIndex === 4 && !viewerOnly && (
+        {stepIndex === 4 && (
           orderCompleted || orderCompletedAt ? (
             <div className="glass-card p-7 text-center">
               <p className="text-white/82 text-[1.05rem] text-narrative">注文を受け付けました</p>
@@ -19534,7 +19528,7 @@ export function Scene_BookBuilder({
               )}
             </div>
           ) : (
-            <fieldset disabled={readOnly} className="space-y-5">
+            <fieldset disabled={readOnly || viewerOnly || !mayPay || !mayFinalize} className="space-y-5">
               {showCheckoutCancelled && (
                 <div className="rounded-2xl border border-amber-200/15 bg-amber-300/[0.04] px-4 py-3">
                   <p className="text-[0.68rem] leading-relaxed text-amber-50/62">
@@ -19542,7 +19536,7 @@ export function Scene_BookBuilder({
                   </p>
                 </div>
               )}
-              <div className="glass-card p-5">
+              {mayViewShipping && <div className="glass-card p-5">
                 <p className="text-white/82 text-[1.05rem] text-narrative">お届け先</p>
                 <div className="mt-5 space-y-3">
                   <input type="text" value={shippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} placeholder="お名前" className="quiet-input" />
@@ -19563,7 +19557,7 @@ export function Scene_BookBuilder({
                     </button>
                   </div>
                 )}
-              </div>
+              </div>}
 
               <div className="glass-card divide-y divide-white/[0.07] px-5">
                 <div className="flex items-start justify-between gap-4 py-4">
@@ -19576,7 +19570,7 @@ export function Scene_BookBuilder({
                 {!commerceV2Project && includeGiftPackage && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>ギフトパッケージ</span><span className="text-white/78">3,000円</span></div>}
               </div>
 
-              {!baseBookPurchased && (
+              {!baseBookPurchased && mayPay && (
                 <div className="px-1">
                   {!orderDiscountExpanded ? (
                     <button
@@ -19652,7 +19646,7 @@ export function Scene_BookBuilder({
                     {!shippingAddressComplete && <p className="mt-3 text-center text-[0.62rem] text-white/28">お届け先を入力してください</p>}
                   </>
                 )}
-                {readOnly && <p className="text-sm text-white/65">閲覧専用では注文・決済を実行できません。</p>}
+                {(readOnly || !mayPay) && <p className="text-sm text-white/65">{readOnly ? "閲覧専用では注文・決済を実行できません。" : "完成確定・注文・決済は制作管理者または共同管理者が行います。"}</p>}
                 {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
               </div>
             </fieldset>
@@ -19672,9 +19666,9 @@ export function Scene_BookBuilder({
           <button
             type="button"
             onClick={() => setStepIndex(prev => Math.min(prev + 1, steps.length - 1))}
-            disabled={stepIndex >= steps.length - 1 || (stepIndex === 3 && !readOnly && orderQuoteStatus !== "ready")}
+            disabled={stepIndex >= steps.length - 1 || (stepIndex === 3 && shouldLoadOrderQuote && orderQuoteStatus !== "ready")}
             className={`flex-1 btn-quiet bg-white/10 py-3 rounded-full text-white text-sm ${
-              stepIndex >= steps.length - 1 || (stepIndex === 3 && !readOnly && orderQuoteStatus !== "ready")
+              stepIndex >= steps.length - 1 || (stepIndex === 3 && shouldLoadOrderQuote && orderQuoteStatus !== "ready")
                 ? "opacity-40"
                 : ""
             }`}

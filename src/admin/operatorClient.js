@@ -58,7 +58,7 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
   const stories=d.doc?.stories||[]
   const questions=stories.map((s,i)=>({id:s.id,book_project_id:project,sequence_order:i+5,theme_code:s.themeCode||'interview',chapter:s.themeLabel,theme_label:s.themeLabel,theme_order:s.themeOrder,text:s.question,question_text_snapshot:s.question,available:true,answered:true,status:'answered'}))
   const answers=stories.map((s,i)=>({id:s.id,question_id:s.id,user_question_id:s.id,sequence_order:i+1,book_project_id:project,subject_person_id:d.self,text:s.body,transcript_edited:s.body,selected_style:'readable',text_revision:d.revision,media:['audio','photo'].flatMap(kind=>(s[kind==='audio'?'audio':'photos']||[]).map(m=>({...m,kind})))}))
-  const media_assets=answers.flatMap(a=>a.media.map(m=>({id:m.path,storage_path:m.path,asset_type:m.kind,answer_id:a.id,book_project_id:project,meta_json:m})))
+  const media_assets=answers.flatMap(a=>a.media.map(m=>({id:m.path,storage_path:m.path,asset_type:m.kind,answer_id:a.id,book_project_id:project,meta_json:{...m,book_layout:m.layout}})))
   const family_free_stories=d.locked?[{id:d.locked.id,person_id:d.self,question_text:d.locked.title,body:d.locked.body,visibility:'private',question_slot:1,revision:d.revision}]:[]
   for(const [i,ring] of (d.setup?.rings||[]).entries()){
    family_free_stories.push({id:ring.id||'ring-'+i,person_id:d.self,question_slot:ring.slot||i+(d.locked?2:1),question_text:ring.title,body:ring.body,visibility:'private',revision:d.revision})
@@ -226,7 +226,10 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
     if(mode==='view')return blocked()
     const id=filters.find(([k])=>k==='id')?.[1]
     if(name==='book_cover_settings'){
-     if(uploaded.has(payload.cover_photo_path))payload={...payload,cover_photo_path:uploaded.get(payload.cover_photo_path)}
+     payload={...payload}
+     for(const key of ['cover_photo_path','premium_cover_photo_path']){
+      if(uploaded.has(payload[key]))payload[key]=uploaded.get(payload[key])
+     }
      const pid=payload.book_project_id
      if(!covers.has(pid))return blocked()
      if(d){
@@ -283,7 +286,7 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    if(name==='book_cover_settings'){
     const pid=filters.find(([k])=>k==='book_project_id')?.[1]
     if(pid)covers.set(pid,data[0]?.updated_at??null)
-    if(d&&project===pid)data=[{book_project_id:pid,title:d.doc.title,subtitle:d.doc.subtitle,footer_text:d.doc.footerText,cloth_color:d.doc.color,cover_photo_path:d.doc.coverPath,cover_photo_transform:d.doc.transform,paper_layout:{choices:d.doc.choices}}]
+    if(d&&project===pid)data=[{...d.doc.coverSettings,book_project_id:pid,title:d.doc.title,subtitle:d.doc.subtitle,footer_text:d.doc.footerText,cloth_color:d.doc.coverSettings?.cloth_color ?? d.doc.color,cover_photo_path:d.doc.coverPath,cover_photo_transform:d.doc.transform,paper_layout:{...d.doc.coverSettings?.paper_layout,choices:d.doc.choices}}]
    }
    if(d&&name==='family_person_relations'){
     const family=filters.find(([key,,type])=>key==='family_id'&&type==='eq')?.[1]
