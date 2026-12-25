@@ -104,17 +104,18 @@ export async function start(paths) {
   const creating = new Map();
   const origin = "http://127.0.0.1:" + port;
   async function caseWorker(target) {
-    const prior = workers.get(target.orderId);
+    const caseKey = target.source === "cash" ? "cash-" + target.orderId : target.orderId;
+    const prior = workers.get(caseKey);
     if (prior && prior.bookId !== target.bookId) throw new Error("保存済みのBOOKと一致しません。");
     if (prior && await fetch(prior.worker + "identity", { signal: AbortSignal.timeout(1000) })
       .then(r => r.ok).catch(() => false)) return prior.worker;
-    if (creating.has(target.orderId)) {
-      const pending = creating.get(target.orderId);
+    if (creating.has(caseKey)) {
+      const pending = creating.get(caseKey);
       if (pending.bookId !== target.bookId) throw new Error("保存済みのBOOKと一致しません。");
       return pending.task;
     }
     const task = (async () => {
-      const path = join(data, target.orderId);
+      const path = join(data, caseKey);
       await privateDirectory(path).catch(error => { if (error.code !== "EEXIST") throw error; });
       await ensurePrivate(path);
       const meta = join(path, "case.json");
@@ -128,11 +129,11 @@ export async function start(paths) {
         if (saved.caseId !== target.orderId || saved.bookId !== target.bookId) throw new Error("保存済みのBOOKと一致しません。");
       }
       const worker = await openWorker(path, paths);
-      workers.set(target.orderId, { bookId: target.bookId, worker });
+      workers.set(caseKey, { bookId: target.bookId, worker });
       return worker;
     })();
-    creating.set(target.orderId, { bookId: target.bookId, task });
-    try { return await task; } finally { creating.delete(target.orderId); }
+    creating.set(caseKey, { bookId: target.bookId, task });
+    try { return await task; } finally { creating.delete(caseKey); }
   }
   const server = createServer(async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
