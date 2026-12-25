@@ -1,3 +1,4 @@
+import CashDesk from './CashDesk.jsx';
 import { isVersionedPurchaseConditions } from '../../supabase/functions/_shared/purchase-conditions.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApplicationCopy, paymentOptions } from '../BankTransferApplicationPreview.jsx';
@@ -344,6 +345,7 @@ export default function IndividualApplicationReview({ client, initialId }) {
   if (id) return <ApplicationDetail key={id} id={id} request={request} client={client} onBack={()=>setId(null)}/>;
   function goPage(next) { setResult(null); setPage(next); }
   return <div className="space-y-3">
+    <CashDesk client={client}/>
     {(candidate || liveQuotes) && <IndividualQuote request={request} />}
     <button type="button" className={button} onClick={()=>setReload(current=>current+1)}>再読み込み</button>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}

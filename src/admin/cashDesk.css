@@ -1,0 +1,88 @@
+.cashDesk {
+  background: white;
+  color: #173d34;
+  border: 1px solid #cbd8d0;
+  border-radius: 16px;
+  padding: clamp(12px, 3vw, 24px);
+  max-width: 660px;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  font-size: 15px;
+}
+.cashDesk fieldset,
+.cashDesk form {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.cashDesk h3 {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 12px 0;
+}
+.cashDesk p,
+.cashDesk label {
+  display: block;
+  margin: 10px 0;
+}
+.cashDesk section {
+  background: #f4f7f4;
+  padding: 14px;
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.cashDesk :is(input:not([type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid #acbdb6;
+  background: white;
+  color: #152f27;
+  border-radius: 9px;
+  margin-top: 4px;
+  padding: 10px;
+  font-size: 16px;
+}
+.cashDesk :is(button, a, summary) {
+  display: block;
+  border: 1px solid #ccd8d0;
+  border-radius: 10px;
+  padding: 11px 12px;
+  margin: 8px 0;
+  background: white;
+  color: #174433;
+  cursor: pointer;
+  min-height: 44px;
+  text-align: center;
+}
+.cashDesk summary,
+.cashDesk .row {
+  text-align: left;
+  width: 100%;
+}
+.cashDesk summary:after {
+  content: " ▾";
+}
+.cashDesk button.primary {
+  background: #19523e;
+  color: #fff;
+  width: 100%;
+  font-weight: bold;
+}
+.cashDesk .links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.cashDesk [role="status"]:not(:empty) {
+  padding: 10px;
+  background: #fff3d7;
+  color: #673d00;
+}
+.cashDesk button:disabled {
+  opacity: 0.6;
+}
