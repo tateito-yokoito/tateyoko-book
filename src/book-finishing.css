@@ -600,9 +600,11 @@
   .book-finishing--compact-cover .book-finishing__cover-switch button {
     min-width: 0;
     padding-inline: 4px;
-    white-space: normal;
+    white-space: nowrap;
     font-size: 11px;
+    gap: 3px;
   }
+  .book-finishing--compact-cover .book-finishing__edition-suffix { display: none; }
   .book-finishing--compact-cover .book-finishing__cover-switch small {
     white-space: nowrap;
     font-size: 9px;

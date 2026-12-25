@@ -18876,8 +18876,10 @@ export function Scene_BookBuilder({
                 <div className="book-finishing__cover-switch" role="group" aria-label="冊子を見比べる">
                   {["standard", "premium"].map(edition => <button type="button" key={edition} data-admin-read-action
                     className="book-finishing__control" aria-pressed={shownCover === edition}
+                    aria-label={`${coverNames[edition]}${purchasedCover === edition ? " 申込み済み" : ""}`}
                     onClick={() => setSelectedCover(edition)}>
-                    {coverNames[edition]}{purchasedCover === edition && <small>申込み済み</small>}
+                    <span>{coverNames[edition].slice(0, -2)}<span className="book-finishing__edition-suffix">冊子</span></span>
+                    {purchasedCover === edition && <small>申込み済み</small>}
                   </button>)}
                 </div>
                 <div className="book-finishing__cover-notes">
