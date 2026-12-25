@@ -126,6 +126,8 @@ for(const jwt of code.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g
  const claims=JSON.parse(Buffer.from(jwt.split('.')[1],'base64url').toString());assert.equal(claims.role,'anon');assert.equal(claims.ref,ref);
 }
 assert.ok(fs.readFileSync(path.join(outDir,'index.html'),'utf8').includes('noindex'));
+const {stagePublicHome}=await import('./public-home.mjs');
+stagePublicHome(outDir,config);
 const report={ref,files:files.length,bytes:files.reduce((n,p)=>n+fs.statSync(p).size,0),adminBundle:recoveryReview,sourceMaps:false,productionRef:false,noindex:true,deployed:false};
 fs.writeFileSync('output/family-test-build-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 // Vite clears the output folder. Restore the exact pre-existing test project

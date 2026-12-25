@@ -6,7 +6,7 @@ import { join } from 'node:path';
 const site = 'https://www.tateito-yokoito.jp';
 const stage = process.argv[2] || 'output/production-stage';
 const digest = value => createHash('sha256').update(value).digest('hex');
-const index = readFileSync(join(stage,'index.html'));
+const index = readFileSync(join(stage,'app-shell.html'));
 const routes = ['/','/app','/demo'];
 
 async function readLive(path) {
@@ -17,7 +17,7 @@ async function readLive(path) {
 }
 
 await Promise.all(routes.map(async path => {
-  assert.equal(digest(await readLive(path)),digest(index),`${path} differs from the staged app entrypoint`);
+  assert.equal(digest(await readLive(path)),digest(path==='/'?readFileSync(join(stage,'home.html')):index),`${path} differs from the staged app entrypoint`);
 }));
 
 const html = index.toString('utf8');
