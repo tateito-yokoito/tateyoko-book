@@ -201,13 +201,63 @@
 }
 .book-finishing__story-summary .book-finishing__heading { margin: 0; }
 
+.book-finishing__story-preview {
+  display: grid;
+  gap: 12px 20px;
+}
+.book-finishing__story-preview h3,
+.book-finishing__reprint h3 {
+  color: var(--book-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+.book-finishing__story-excerpt {
+  margin-top: 6px;
+  color: var(--book-muted);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.book-finishing__story-details:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--book-muted);
+  font-size: 13px;
+}
+.book-finishing__story-photos {
+  display: flex;
+  gap: 6px;
+}
+.book-finishing__story-photos img {
+  width: clamp(65px, 20vw, 92px);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.book-finishing__reprint {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.book-finishing__reprint-image {
+  overflow: hidden;
+  border: 1px solid var(--book-line);
+  border-radius: 6px;
+}
+.book-finishing__reprint select { max-width: 100%; }
+
 .book-finishing__paper-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 18px;
 }
-.book-finishing__paper-panel { grid-row: 1; }
 
 .book-finishing__extras > p { margin-top: 12px; }
 
@@ -230,6 +280,10 @@
   .book-finishing__title-fields > :nth-child(n+3) { grid-column: 1 / -1; }
   .book-finishing__paper-layout,
   .book-finishing__options { grid-template-columns: minmax(0, 1fr) minmax(0, .78fr); }
+  .book-finishing__story-preview:has(.book-finishing__story-photos) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
   .book-finishing__paper-panel { grid-area: 1 / 1; }
   .book-finishing__paper-layout > :nth-child(n+3),
   .book-finishing__wide { grid-column: 1 / -1; }
@@ -264,6 +318,13 @@
 @media (max-width: 360px) {
   .book-finishing__proof > svg:last-child { display: none; }
   .book-finishing__read-only { font-size: 11px; }
+  .book-finishing__reprint {
+    grid-template-columns: 62px minmax(0, 1fr);
+  }
+  .book-finishing__reprint select {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 /* The BOOK context header is fixed in the regular and operator journeys. */

@@ -17806,9 +17806,7 @@ export function Scene_BookBuilder({
   const [bookTitle, setBookTitle] = useState(operatorDraft?.title ?? "わたしの物語");
   const [bookSubtitle, setBookSubtitle] = useState(operatorDraft?.subtitle ?? "");
   const [bookFooterText, setBookFooterText] = useState(operatorDraft?.footerText ?? "");
-  const [includeWebBookQr, setIncludeWebBookQr] = useState(
-    import.meta.env.VITE_BOOK_PRODUCTION_V2_ENABLED !== "true"
-  );
+  const [includeWebBookQr, setIncludeWebBookQr] = useState(true);
   const [coverPhotoCorrectionOpen, setCoverPhotoCorrectionOpen] = useState(false);
   const [coverPhotoCorrectionTarget, setCoverPhotoCorrectionTarget] = useState("standard");
   const [shippingAddress, setShippingAddress] = useState(() => normalizeBookShippingAddress());
@@ -18180,11 +18178,11 @@ export function Scene_BookBuilder({
         const fixedCover=coverWork?.publication?.snapshot_metadata?.cover || coverWork?.snapshot?.cover;
         const data=fixedCover ? {...liveCover,...fixedCover} : liveCover;
         setPaperPhotoChoices(liveCover?.paper_layout?.choices || {});
+        setIncludeWebBookQr(data?.include_web_book_qr ?? !coverWork?.confirmed_at);
         if (data) {
           setBookTitle(data.title || "わたしの物語");
           setBookSubtitle(data.subtitle || "");
           setBookFooterText(data.footer_text || "");
-          setIncludeWebBookQr(Boolean(data.include_web_book_qr));
           setCoverStyle("print");
           setClothCoverColor(data.cloth_color || CLOTH_COVER_COLORS[0].value);
           setPrintCoverColor(data.print_color || PRINT_COVER_COLORS[0].value);
@@ -18985,10 +18983,8 @@ export function Scene_BookBuilder({
                   const question = getQuestionForAnswer(answer);
                   const body = getStoryBody(answer);
                   const media = bookMediaByAnswerId[answer.id] || [];
-                  const photo = media.find(item => item.asset_type === "photo" && item.url);
                   const printablePhotos = media.filter(item => item.asset_type === "photo" && item.url
                     && item.meta_json?.book_layout?.placement !== "excluded");
-                  const isShort = String(body || "").trim().length < 80;
 
                   return (
                     <div
@@ -18997,38 +18993,22 @@ export function Scene_BookBuilder({
                         included ? "" : "opacity-45 grayscale"
                       }`}
                     >
-                      <div className="flex gap-4">
-                        <div className="w-14 h-14 rounded-xl bg-white/5 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
-                          {photo ? (
-                            <img src={photo.url} alt="" className="w-full h-full object-cover" loading="lazy" />
-                          ) : (
-                            <Files size={22} className="text-white/25" strokeWidth={1.7} />
-                          )}
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white/78 text-[0.92rem] leading-relaxed text-narrative line-clamp-2">
-                            {question?.content || answer.ai_mirror || answer.snippet || `語り ${index + 1}`}
-                          </p>
-
-                          <div className="mt-2 space-y-1">
-                            <p className="text-white/45 text-xs">
-                              写真 {printablePhotos.length}枚
-                            </p>
-                            {!included && (
-                              <p className="text-white/35 text-xs">
-                                本には入りません
-                              </p>
-                            )}
-
-                            {isShort && included && (
-                              <p className="text-amber-300/75 text-xs">
-                                本文が短い可能性があります
-                              </p>
-                            )}
-
+                      <div className="book-finishing__story-preview">
+                        <div>
+                          <h3>{question?.content || answer.ai_mirror || answer.snippet || `語り ${index + 1}`}</h3>
+                          {body.trim() && <p className="book-finishing__story-excerpt line-clamp-3">{body}</p>}
+                          <div className="book-finishing__story-details">
+                            {printablePhotos.length > 0 && <span>写真 {printablePhotos.length}枚</span>}
+                            {!included && <span>本には入りません</span>}
                           </div>
                         </div>
+                        {printablePhotos.length > 0 && <ul className="book-finishing__story-photos" aria-label="収録する写真">
+                          {printablePhotos.slice(0, STORY_PHOTO_LIMIT).map((item, photoIndex) =>
+                            <li key={item.id || item.url}>
+                              <img src={item.url} alt={item.caption || `収録する写真 ${photoIndex + 1}`} loading="lazy" />
+                            </li>
+                          )}
+                        </ul>}
                       </div>
                       {!viewerOnly && onOpenStories && (
                         <button type="button" onClick={() => onOpenStories(answer.id,question)} className="mt-3 text-xs text-white/65 underline underline-offset-4">
@@ -19099,53 +19079,42 @@ export function Scene_BookBuilder({
 
         {stepIndex === 2 && (
           <div className="book-finishing__paper-layout">
+            <div className="glass-card book-finishing__paper-panel p-5">
+              <h2 className="book-finishing__heading">仕上がりを確認する</h2>
+              {previewEdition ? <>
+                <p className="text-sm text-white/50">B5・全{previewPages.length}ページ</p>
+                <div className="book-finishing__paper-actions">
+                  <button type="button" onClick={openPaperPreview} className="book-finishing__primary">
+                    紙面を見る
+                  </button>
+                  {canDownloadDraftPdf && <button type="button" onClick={downloadDraftPdf} disabled={draftPdfStatus === "loading"}
+                    className="book-finishing__control">
+                    {draftPdfStatus === "loading" ? "PDFを作成しています…" : "校正用PDFをダウンロード（入稿不可）"}
+                  </button>}
+                </div>
+              </> : <p className="text-sm text-white/45">
+                「収録内容」で語りを選ぶと、ここで紙面を確認できます。
+              </p>}
+              {draftPdfError && <p role="alert" className="mt-3 text-sm text-rose-200">{draftPdfError}</p>}
+            </div>
             {!viewerOnly && (
-              <label className="glass-card flex gap-3 p-5 text-left cursor-pointer">
+              <label className="glass-card flex gap-3 p-5 text-left">
                 <input type="checkbox" disabled={readOnly || !mayPay} checked={includeWebBookQr}
                   onChange={event => setIncludeWebBookQr(event.target.checked)} className="mt-1" />
                 <span>
-                  <span className="block text-sm text-white/80">紙の本にWebブックのQRを載せる</span>
+                  <span className="block text-sm font-semibold">紙の本にWebブックのQRを載せる</span>
                   <span className="mt-2 block text-xs leading-relaxed text-white/45">
-                    QRを載せると、リンクを知っている人がWebブックを開けます。載せない場合もWebブックは制作します。
+                    QRを読み取るとWebブックを開けます。QRを載せない場合は、WebブックのURLから開けます。
                   </span>
                 </span>
               </label>
             )}
-            <div className="glass-card book-finishing__paper-panel p-5">
-              <h2 className="book-finishing__heading">紙面を確認する</h2>
-
-              <p className="text-white/45 text-sm leading-loose">
-                語った言葉を省略せず、必要なページに分けて表示します。
-              </p>
-
-              {previewEdition && <p className="mt-4 text-white/58 text-xs leading-loose">
-                B5・全{previewPages.length}ページ。ここで見える紙面とPDFには同じページ構成を使います。
-              </p>}
-              {previewEdition && <div className="book-finishing__paper-actions">
-                <button type="button" onClick={openPaperPreview}
-                  className="book-finishing__primary">
-                  {"紙面を見る（PCは見開き・スマホは1ページずつ）"}
-                </button>
-                {canDownloadDraftPdf && <button type="button" onClick={downloadDraftPdf} disabled={draftPdfStatus === "loading"}
-                  className="book-finishing__control">
-                  {draftPdfStatus === "loading" ? "PDFを作成しています…" : "校正用PDFをダウンロード（入稿不可）"}
-                </button>}
-              </div>}
-              {draftPdfError && <p role="alert" className="mt-3 text-sm text-rose-200">{draftPdfError}</p>}
-            </div>
             {!viewerOnly && !mayFinalize && !completedBook && previewEdition && (
               <p className="glass-card p-5 text-sm leading-relaxed">
                 BOOKの完成確定は制作管理者か共同管理者にご依頼ください。
               </p>
             )}
 
-            {!previewEdition ? (
-              <div className="glass-card p-6 text-center">
-                <p className="text-white/40 text-sm leading-loose">
-                  収録する語りを選ぶと、紙面プレビューが表示されます。
-                </p>
-              </div>
-            ) : includeWebBookQr && <p className="px-2 text-center text-xs text-white/45">確認用の紙面です。QRは注文完了後に固定します。</p>}
             {commerceV2Project && !readOnly && bookWork?.confirmed_at && (
               <div className="glass-card p-5 space-y-4">
                 {bookWork?.confirmed_at ? (
@@ -19264,9 +19233,13 @@ export function Scene_BookBuilder({
               </button>}
 
               <div className="py-5">
-                <div className="flex items-center justify-between gap-4">
+                <div className="book-finishing__reprint">
+                  <div className="book-finishing__reprint-image">
+                    <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
+                      coverPhoto={coverPhoto} coverColor={printCoverColor} bindingType="softcover" />
+                  </div>
                   <div>
-                    <p className="text-[0.82rem] text-white/76">たて糸♾️よこ糸ブック-スタンダード冊子の増刷</p>
+                    <h3>スタンダード冊子の増刷</h3>
                     <p className="mt-1 text-[0.62rem] text-white/32">{commerceV2Project ? "1冊5,000円（税込）" : "増刷1〜2冊目は1冊5,000円、3冊目以降は1冊4,000円（税込）"}</p>
                   </div>
                   <select
@@ -19283,15 +19256,19 @@ export function Scene_BookBuilder({
                   </select>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[0.66rem] text-white/38">
-                  <span>{commerceV2Project ? `追加 ${standardExtraCopyCount}冊` : `合計 ${1 + standardExtraCopyCount}冊（基本の1冊を含む）`}</span>
+                  <span>{!commerceV2Project && `合計 ${1 + standardExtraCopyCount}冊（基本の1冊を含む）`}</span>
                   <span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : orderQuote?.standard_reprint_catalog_amount)}</span>
                 </div>
               </div>
 
               <div className="py-5">
-                <div className="flex items-center justify-between gap-4">
+                <div className="book-finishing__reprint">
+                  <div className="book-finishing__reprint-image">
+                    <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
+                      coverPhoto={premiumPreviewPhoto} coverColor={premiumCoverColor} coverStyle={premiumCoverStyle} />
+                  </div>
                   <div>
-                    <p className="text-[0.82rem] text-white/76">たて糸♾️よこ糸ブック-プレミアム冊子の増刷</p>
+                    <h3>プレミアム冊子の増刷</h3>
                     <p className="mt-1 text-[0.62rem] text-white/32">ハードカバー上製本・1冊 {commerceV2Project ? "35,000円" : "30,000円"}</p>
                   </div>
                   <select
