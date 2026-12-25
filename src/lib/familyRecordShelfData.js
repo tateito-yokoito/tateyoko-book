@@ -10,7 +10,7 @@ const shelfFields = 'id,asset_type,adjustment_id,timeline_person_id,title,captio
 const originalPath = id => id + '/original';
 const adjustmentPath = (id, adjustmentId) => id + '/adjusted-' + adjustmentId;
 
-export function createFamilyRecordShelfStore(client, userId, familyId, personId, contextual = false, studio = null) {
+export function createFamilyRecordShelfStore(client, userId, familyId, personId, contextual = false, studio = null, { relatedStudio = false } = {}) {
   const mediaCache = familyMediaCache(client,userId,familyId);
   const listKey = JSON.stringify(['shelf',personId,contextual]);
   const timelineKey = JSON.stringify(['record-timeline',personId]);
@@ -134,7 +134,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
           result.push(...rows.map(row=>({
             id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
             year:row.event_year, month:row.event_month, day:row.event_day, createdAt:row.created_at,
-            adjustmentId:row.adjustment_id, canEdit:client.operator==='view' ? false : studio ? byAsset.has(row.id) && byAsset.get(row.id).editable !== false : row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:byAsset.get(row.id)?.people || [personId],
+            adjustmentId:row.adjustment_id, canEdit:relatedStudio || client.operator==='view' ? false : studio ? byAsset.has(row.id) && byAsset.get(row.id).editable !== false : row.can_edit, individualScope:row.individual_scope, eventId:links.get(row.id), existing:true, personIds:byAsset.get(row.id)?.people || [personId],
           })));
           if (rows.length < pageSize) break;
           continue;
@@ -153,10 +153,15 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         if (data.length < pageSize) break;
       }
       const listed = new Set(result.map(record => record.id));
-      result.push(...studioRecords.filter(record => !record.ready && !listed.has(record.id)).map(record => ({
-        id:record.id, kind:record.kind, title:record.title, createdAt:record.created_at,
-        canEdit:client.operator!=='view', existing:true, personIds:[personId], individualScope:'private',
+      // A draft relative may not have a public persons row until handoff.
+      // The scoped studio list can already resolve the saved association.
+      result.push(...studioRecords.filter(record => !listed.has(record.id) && (relatedStudio || !record.ready)).map(record => ({
+        id:record.id, kind:record.kind, title:record.title, memo:record.caption, createdAt:record.created_at,
+        year:record.event_year, month:record.event_month, day:record.event_day, adjustmentId:record.adjustment_id,
+        canEdit:!relatedStudio && client.operator!=='view', existing:true,
+        personIds:record.people || [personId], individualScope:'private',
       })));
+      if (relatedStudio) result.sort((a,b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
       mediaCache.set(listKey, result);
       return result;
     },

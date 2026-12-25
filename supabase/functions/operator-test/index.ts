@@ -345,16 +345,21 @@ async function request(actor:string,b:any,put:any){
     return true
    }
    if(['studioRecords','reserveStudioRecord','finishStudioRecord'].includes(op)){
-    check(['studio','view'].includes(s.mode)&&b.person===d.subject)
+    check(['studio','view'].includes(s.mode)&&recordUuid.test(b.person))
     if(op==='studioRecords'){
-     return await tx`select a.id,a.title,a.asset_type as kind,a.ready,a.created_at,
-       array(select person_id from public.family_record_people where record_id=a.id union select unnest(u.draft_people)) people
+     return await tx`select a.id,a.title,a.caption,a.event_year,a.event_month,a.event_day,a.adjustment_id,
+       a.asset_type as kind,a.ready,a.created_at,associations.people
        from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
+       cross join lateral (
+         select array(select person_id from public.family_record_people where record_id=a.id
+           union select unnest(u.draft_people)) people
+       ) associations
        where u.project=${d.project} and u.verified_at is not null and a.studio_pending and a.removed_at is null
          and (a.ready or u.deliver_on_release)
+         and (${b.person}::uuid=${d.subject} or ${b.person}::uuid=any(associations.people))
        order by a.created_at desc,a.id`
     }
-    check(s.mode==='studio'&&d.stage==='editing'&&typeof b.asset==='string'&&recordUuid.test(b.asset))
+    check(b.person===d.subject&&s.mode==='studio'&&d.stage==='editing'&&typeof b.asset==='string'&&recordUuid.test(b.asset))
     const [book]=await tx`select bp.family_id from public.book_projects bp
       join public.user_person_links link on link.person_id=bp.subject_person_id
         and link.user_id=bp.owner_user_id and link.role='self'
@@ -398,11 +403,16 @@ async function request(actor:string,b:any,put:any){
     return {id:b.asset,title:pending.title,kind:pending.asset_type}
    }
    if(op==='attachment'&&a.kind==='person-record'){
+    check(recordUuid.test(a.personId))
     const [record]=await tx`select a.owner_user_id as owner,a.id,a.adjustment_id
      from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
      where u.project=${d.project} and u.verified_at is not null and a.id=${a.id}
        and a.studio_pending and a.removed_at is null and (a.ready or u.deliver_on_release)
-       and ${a.personId}::uuid=${d.subject}`
+       and (${a.personId}::uuid=${d.subject} or (${a.original!==true} and (
+         ${a.personId}::uuid=any(u.draft_people) or exists (
+           select 1 from public.family_record_people where record_id=a.id and person_id=${a.personId}::uuid
+         )
+       )))`
     if(record) return {bucket:studioRecordBucket,path:record.owner+'/'+record.id+'/'+
       (record.adjustment_id&&!a.original?'adjusted-'+record.adjustment_id:'original')}
     check(a.original!==true)

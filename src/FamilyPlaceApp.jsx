@@ -178,15 +178,17 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const [selectedId, setSelectedId] = useState(null);
   const demoRecordStore = useMemo(() => publicDemo && !renderRecords && selectedId
     ? demo.recordShelf(selectedId) : null, [publicDemo, renderRecords, selectedId, demo]);
-  const studioRecords = selectedId && selectedId === selfId ? dataClient.studioRecords || null : null;
+  const studioRecords = dataClient.studioRecords || null;
+  const studioRecordSubject = selectedId === selfId;
   const accountRecordTools = selectedId && selectedId === selfId && canManageFamily ? dataClient.accountRecordTools || null : null;
   const supportPhotos = Boolean(accountRecordTools && dataClient.operator === 'support');
-  const studioCanEditRecords = Boolean(studioRecords && dataClient.operator === 'studio');
+  const studioCanEditRecords = Boolean(studioRecords && studioRecordSubject && dataClient.operator === 'studio');
   const timelineRecordPersonId = contextualRecords ? selectedId : null;
   const timelineRecordStore = useMemo(() => accountRecords && user?.id && familyId
     && (!contextualRecords || timelineRecordPersonId)
-    ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords, studioRecords || accountRecordTools) : null,
-  [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId, studioRecords, accountRecordTools]);
+    ? createFamilyRecordShelfStore(dataClient, user.id, familyId, timelineRecordPersonId, contextualRecords, studioRecords || accountRecordTools,
+      { relatedStudio: Boolean(studioRecords && !studioRecordSubject) }) : null,
+  [accountRecords, contextualRecords, dataClient, user?.id, familyId, timelineRecordPersonId, studioRecords, studioRecordSubject, accountRecordTools]);
   const [attachmentRecordSettings, setAttachmentRecordSettings] = useState(null);
   useEffect(() => {
     if (!contextualRecords || !timelineRecordStore) return;

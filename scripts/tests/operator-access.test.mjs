@@ -305,6 +305,37 @@ test('operator shelf restores related people after reload, and view cannot add a
  }
 })
 
+test('linked draft relatives can open the same private record without relying on a public person row',async()=>{
+ const {createFamilyRecordShelfStore}=await import('../../src/lib/familyRecordShelfData.js')
+ const people=['self','spouse','child']
+ for(const mode of ['studio','view']){
+  const calls=[]
+  const client=createOperatorClient({mode,recipient:'owner',project:'project'},async b=>{
+   calls.push(b)
+   if(b.op==='draft')return {self:'self'}
+   if(b.op==='studioRecords')return people.includes(b.person) ? [{
+    id:'asset',kind:'video',ready:true,people,title:'Family memory',caption:'Saved caption',created_at:'2026-12-25',
+   }] : []
+   if(b.op==='rpc')return []
+   if(b.op==='attachment')return {signedUrl:'https://example.invalid/video'}
+   throw Error('Unexpected request: '+b.op)
+  },()=>{},{uploadStudioRecord:async()=>{throw Error('Unexpected write')}})
+  for(const person of ['spouse','child','unrelated']){
+   const store=createFamilyRecordShelfStore(client,'owner','family',person,true,client.studioRecords,{relatedStudio:true})
+   assert.equal((await store.settings()).canEdit,false)
+   const rows=await store.load()
+   if(person==='unrelated'){assert.deepEqual(rows,[]);continue}
+   assert.equal(rows.length,1)
+   assert.equal(rows[0].canEdit,false)
+   assert.equal(rows[0].memo,'Saved caption')
+   assert.deepEqual(rows[0].personIds,people)
+   assert.equal((await store.openVideo(rows[0])).url,'https://example.invalid/video')
+   assert.equal(calls.at(-1).args.personId,person)
+  }
+  assert(!calls.some(b=>b.name==='family_person_record_sharing_settings'))
+ }
+})
+
 test('private interview rows keep chapter position and never consume trial slots or mutate the book',async()=>{
  const {mergeInterviewRing}=await import('../../src/lib/privateInterviewRing.js')
  const answers=['A','B','B','B','B','C'].map((chapter,i)=>({chapter,id:i,book_project_id:'p'}))
