@@ -22,10 +22,15 @@
 .approved-home .ah-theme>span,.approved-home .ah-count,.approved-home .ah-theme>.ah-trial-progress{font-size:15px}
 .approved-home .ah-primary,.approved-home .ah-row,.approved-home .ah-own-actions button,.approved-home .ah-footer button{font-weight:500;letter-spacing:0}
 
-/* The same customer home is also rendered in the admin's read-only viewer. */
+/* The BOOK home uses the same desktop layout in both app entry points. */
 @media(min-width:1024px){
-  .approved-home .ah-sky{width:calc(100% - 64px);max-width:1200px;height:330px;margin:32px auto 0;border-radius:24px}
-  .app-container>.approved-home .ah-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:24px 30px;width:calc(100% - 80px);max-width:1050px;margin:-48px auto 0;padding:0 0 72px;position:relative}
+  .family-home:has(> .approved-home), .family-home > .approved-home{max-width:none}
+  :is(.app-container,.family-home) > .approved-home .ah-sky {
+    height: clamp(320px, 30vw, 440px);
+    mask-image: linear-gradient(to bottom, #000 50%, #000e 61%, #000b 72%, #0006 83%, #0002 93%, transparent);
+  }
+  :is(.app-container,.family-home) > .approved-home .ah-sky::after { content: none; }
+  :is(.app-container,.family-home)>.approved-home .ah-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:24px 30px;width:calc(100% - 80px);max-width:1050px;margin:-80px auto 0;padding:0 0 72px;position:relative}
   .approved-home .ah-content>.ah-journey{margin-bottom:0}
   .approved-home .ah-content>.ah-group{margin-top:0}
   .approved-home .ah-content>.ah-rows{align-self:start}
@@ -36,8 +41,7 @@
   .approved-home .ah-group h2{margin-bottom:14px}
 }
 @media(min-width:1024px) and (max-width:1200px){
-  .approved-home .ah-sky{width:calc(100% - 40px)}
-  .app-container>.approved-home .ah-content{width:calc(100% - 64px)}
+  :is(.app-container,.family-home)>.approved-home .ah-content{width:calc(100% - 64px)}
 }
 
 .approved-home .ah-question-actions > .ah-row:first-child{border-end-start-radius:0;border-end-end-radius:0}
