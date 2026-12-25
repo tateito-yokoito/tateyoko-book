@@ -141,7 +141,7 @@ create function public.family_household_management()
 returns jsonb language sql stable security definer set search_path='' as $$
   select jsonb_build_object(
     'active', coalesce((select jsonb_agg(jsonb_build_object(
-      'id',h.id,'block',family_private.household_archive_block(h.id)))
+      'id',h.id,'block',case when h.can_manage then family_private.household_archive_block(h.id) end))
       from public.list_family_place_households() h), '[]'::jsonb),
     'archived', coalesce((select jsonb_agg(jsonb_build_object(
       'id',f.id,'name',f.name,'restore_until',a.archived_at+interval '30 days')
@@ -150,7 +150,8 @@ returns jsonb language sql stable security definer set search_path='' as $$
       where f.owner_user_id=auth.uid() and a.archived_at+interval '30 days'>now()), '[]'::jsonb),
     'requests', coalesce((select jsonb_agg(jsonb_build_object(
       'id',r.id,'family_id',f.id,'name',f.name,'status',r.status,'can_decide',f.owner_user_id=auth.uid(),
-      'block',case when r.status='pending' then family_private.household_archive_block(f.id) end)
+      'block',case when r.status='pending' and f.owner_user_id=auth.uid()
+        then family_private.household_archive_block(f.id) end)
       order by r.created_at desc)
       from family_private.household_deletion_requests r join public.families f on f.id=r.family_id
       where (f.owner_user_id=auth.uid() or r.requested_by=auth.uid())
