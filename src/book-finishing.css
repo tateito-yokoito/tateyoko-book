@@ -302,9 +302,10 @@
     grid-template-areas: "cover actions" "cover settings";
     grid-template-rows: auto 1fr;
   }
+  .book-finishing__scroll:has(.book-finishing__cover-layout) { container-type: size; }
   .book-finishing__cover { position: sticky; top: 14px; }
   .book-finishing__cover .book-cover-preview {
-    width: min(100%, max(280px, calc((100dvh - 250px) * 1.32)));
+    width: min(100%, max(280px, calc((100cqh - clamp(15px, 2.8vw, 30px) - 12px) * 1.32)));
   }
   .book-finishing__paper-layout,
   .book-finishing__options { grid-template-columns: minmax(0, 1fr) minmax(0, .78fr); }
