@@ -453,9 +453,11 @@ export default function CashDesk({ client }) {
               <p>{row.details.memo}</p>
               {row.started && (
                 <p>
-                  {new Date(row.started.occurred).toLocaleString("ja-JP", {
-                    timeZone: "Asia/Tokyo",
-                  })}
+                  初回インタビュー　{row.started.occurred.length === 10
+                    ? row.started.occurred.replaceAll("-", "/") + "（時刻未登録）"
+                    : new Date(row.started.occurred).toLocaleString("ja-JP", {
+                        timeZone: "Asia/Tokyo",
+                      })}
                   　{row.started.consent}
                 </p>
               )}
@@ -473,14 +475,20 @@ export default function CashDesk({ client }) {
                         e.preventDefault();
                         const data = values(e);
                         act("start", {
-                          ...data,
-                          occurred: data.occurred + ":00+09:00",
+                          consent: data.consent,
+                          occurred: data.time
+                            ? data.occurred + "T" + data.time + ":00+09:00"
+                            : data.occurred,
                         });
                       }}
                     >
                       <label>
-                        初回インタビュー実施日時（日本時間）
-                        <input required name="occurred" type="datetime-local" />
+                        初回インタビュー実施日（必須・日本時間）
+                        <input required name="occurred" type="date" max={today()} />
+                      </label>
+                      <label>
+                        開始時刻（任意・日本時間）
+                        <input name="time" type="time" />
                       </label>
                       <label>
                         本人承諾の確認記録（10文字以上）
