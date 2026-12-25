@@ -54,6 +54,11 @@ async function capturePoster(openStream, file, source) {
   video.preload = 'metadata';
   video.muted = true;
   video.playsInline = true;
+  // Reading a frame from a signed storage URL requires a CORS-enabled video.
+  const mediaUrl = new URL(url, document.baseURI);
+  if ((mediaUrl.protocol === 'https:' || mediaUrl.protocol === 'http:') && mediaUrl.origin !== location.origin) {
+    video.crossOrigin = 'anonymous';
+  }
   return new Promise(resolve => {
     let finished = false;
     let frameRequested = false;
