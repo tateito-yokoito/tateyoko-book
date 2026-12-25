@@ -34,3 +34,25 @@ test('carries the retry reference only through ordinary expired login callbacks'
   assert.equal(canPrepareResumeEmailRetry(origin + '/login?return_trial=1'), false);
   assert.equal(canPrepareResumeEmailRetry(origin + '/login?purchase_handoff=value'), false);
 });
+
+test('only the verified recipient can reuse an existing session on expired email links', async () => {
+  const { confirmResumeEmailSession } = await import('../../src/lib/resumeEmailLink.js');
+  const ticket = '45ca4a43-22ed-4cf1-9f83-6443ba921372.' + (Math.floor(Date.now() / 1000) + 60);
+  const session = { access_token:'test-session', user:{ id:'account-a' } };
+  function client(status, sessions) {
+    return {
+      auth:{ getSession:async () => ({ data:{ session:sessions.shift() } }) },
+      functions:{ async invoke(name, request) {
+        assert.equal(name,'resume-email-retry');
+        assert.deepEqual(request.body,{ action:'match_session', ticket });
+        assert.equal(request.headers.Authorization,'Bearer test-session');
+        return { data:{ status } };
+      } },
+    };
+  }
+  assert.equal(await confirmResumeEmailSession(client('same_account',[session,session]),ticket),true);
+  assert.equal(await confirmResumeEmailSession(client('unavailable',[session]),ticket),false);
+  assert.equal(await confirmResumeEmailSession(client('same_account',[null]),ticket),false);
+  assert.equal(await confirmResumeEmailSession(client('same_account',[session,{user:{id:'account-b'}}]),ticket),false);
+  assert.equal(await confirmResumeEmailSession(client('same_account',[session]),'expired'),false);
+});

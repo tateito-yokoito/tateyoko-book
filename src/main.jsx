@@ -1,7 +1,7 @@
 import { hasLineIdentity } from "./lib/lineAuth.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient } from "./App.jsx";
+import App, { Scene_BookBuilder, Scene_Login, Scene_SupporterInviteReceived, supabaseClient as adminSupabaseClient, initialResumeEmailRecovery } from "./App.jsx";
 import { SupporterSmsEntry } from './SupporterSms.jsx';
 import { hpAnalyticsContext } from './lib/hpAnalytics.js';
 import { readLandingPurchase } from './lib/landingPurchase.js';
@@ -32,6 +32,7 @@ import FamilyPhotoStoryFlow from './FamilyPhotoStoryFlow.jsx';
 import FamilySubjectStories from './FamilySubjectStories.jsx';
 import FamilyThemeFlow from './FamilyThemeFlow.jsx';
 import FamilyDeliverySettings from './FamilyDeliverySettings.jsx';
+import { confirmResumeEmailSession } from './lib/resumeEmailLink.js';
 import { legacyFamilyBookHref } from './lib/bookProductionEntry.js';
 
 const isolatedAdminReview = import.meta.env.VITE_RECOVERY_ADMIN_TEST === 'true'
@@ -155,6 +156,43 @@ function PurchaseHandoffGate({ token }) {
     <p className="mt-5 text-sm leading-7 text-white/70">無料3問の回答は保存期限内であれば、同じブラウザーや再開URLから開けます。</p>
   </main>;
   return <main className="flex min-h-screen items-center justify-center text-white">購入内容を確認しています…</main>;
+}
+
+function ResumeEmailEntry() {
+  const [recovery, setRecovery] = useState(initialResumeEmailRecovery);
+  const [checking, setChecking] = useState(Boolean(recovery?.ticket));
+  const familyPlaceLogin = ['/app', '/login'].includes(window.location.pathname)
+    || new URLSearchParams(window.location.search).get('app') === 'family_place';
+
+  function clearRecovery() {
+    const state = { ...window.history.state };
+    delete state.resumeEmailRecovery;
+    window.history.replaceState(state, '');
+  }
+
+  useEffect(() => {
+    if (!initialResumeEmailRecovery?.ticket) return;
+    let active = true;
+    confirmResumeEmailSession(adminSupabaseClient, initialResumeEmailRecovery.ticket).then(matches => {
+      if (!active) return;
+      if (matches) {
+        clearRecovery();
+        setRecovery(null);
+      }
+      setChecking(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  if (checking) return <BookLoading message="ログイン先を確認しています…"/>;
+  if (!recovery) return <RootScreen/>;
+  return <main className={familyPlaceLogin ? 'fp-auth book-user-light' : 'book-user-light'}>
+    <div className="fp-auth-navigation"><a href="/">公式サイトへ戻る</a></div>
+    <Scene_Login resumeEmailRecovery={recovery} familyPlaceLogin={familyPlaceLogin} onLogin={() => {
+      clearRecovery();
+      setRecovery(null);
+    }}/>
+  </main>;
 }
 
 function RootScreen() {
@@ -348,7 +386,7 @@ createRoot(document.getElementById("root")).render(
       TEST専用・本番の記録には接続しません　<a href="/app" style={{textDecoration:'underline'}}>家族アプリを開く</a>
       {hpCheckoutTestEnabled && <a href="/?hp_checkout_test=1" style={{marginLeft:12,textDecoration:'underline'}}>BOOKの未認証購入を試す</a>}
     </aside>}
-    <RootScreen />
+    {initialResumeEmailRecovery && !adminSupabaseClient.operator ? <ResumeEmailEntry/> : <RootScreen/>}
   </React.StrictMode>
 );
 import FamilyBookFlow from './FamilyBookFlow.jsx';

@@ -35,3 +35,20 @@ export function expiredResumeEmailDestination(href) {
   url.hash = fragment.toString();
   return url.pathname + url.search + url.hash;
 }
+
+export async function confirmResumeEmailSession(client, ticket) {
+  if (!activeResumeEmailRetryTicket(ticket)) return false;
+  try {
+    const { data:{ session } } = await client.auth.getSession();
+    if (!session?.access_token || !session.user?.id) return false;
+    const { data, error } = await client.functions.invoke('resume-email-retry', {
+      body:{ action:'match_session', ticket },
+      headers:{ Authorization:'Bearer ' + session.access_token },
+    });
+    if (error || data?.status !== 'same_account') return false;
+    const current = await client.auth.getSession();
+    return current.data.session?.user?.id === session.user.id;
+  } catch {
+    return false;
+  }
+}

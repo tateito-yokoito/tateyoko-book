@@ -64,6 +64,21 @@ Deno.serve(async (request) => {
       return reply({ ticket: `${data.id}.${data.expiresAt}` });
     }
 
+    if (body?.action === 'match_session') {
+      if (typeof body.ticket !== 'string' || !ticketPattern.test(body.ticket)) {
+        return reply({ status:'unavailable' });
+      }
+      const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+      if (!token) return reply({ status:'unavailable' });
+      const { data:{ user }, error: userError } = await auth.getUser(token);
+      if (userError || !user?.email || !user.email_confirmed_at || user.is_anonymous) return reply({ status:'unavailable' });
+      const { data:ticket, error } = await service.from('resume_email_retries')
+        .select('return_url').eq('id', body.ticket.split('.')[0])
+        .eq('email', user.email.trim().toLowerCase())
+        .gt('expires_at', new Date().toISOString()).maybeSingle();
+      return reply({ status:!error && ordinaryReturnUrl(ticket?.return_url, origin) ? 'same_account' : 'unavailable' });
+    }
+
     if (body?.action !== 'resend' || typeof body.ticket !== 'string' || !ticketPattern.test(body.ticket)) {
       return reply({ status: 'unavailable' });
     }
