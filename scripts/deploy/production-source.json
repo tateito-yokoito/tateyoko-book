@@ -2037,5 +2037,29 @@
     "localService": "jp.tateito.interview-mac pinned to sourceCommit",
     "stripeChanged": false,
     "verification": "Production admin bundle matches, guest gated on mobile, API unauthenticated 401. Root/app/demo matched. TEST 390/1440 cash drafts, pre-start, non-owner and refunded denials. Synthetic M4A ingestion, transcription and local AI draft. No customer release."
+  },
+  "saltLightCorporate": {
+    "domain": "saltlight.co.jp",
+    "source": "independent local Git / corporate-v5",
+    "commit": "217574a631cc567fd6d4c6031795bcdc1e56f1d2",
+    "deployment": "dpl_9eWhYx4knHCxknpCZNc1xfjCKYz5",
+    "previous": "dpl_5SuCCEYywAhr4MLeX4Jip5cPx5jQ",
+    "test": "dpl_AZCLfyXz6g4jK9VVDFPJpEagg7jR",
+    "date": "2026-12-25",
+    "verified": "5 widths, original About, menu and links, SEO, no draft news, files byte-checked. No app, DB, auth or payment changes.",
+    "files": {
+      "saltlight-mark.svg": "311c654cd0c2a9b34a8c08956ae2ac9bcc3fa3fcf3f608242d0efc6063873857",
+      "index.html": "adca0b6cd29336db697f7001b7b1e0a98727963d4cfdfcf8c2902b371200ab0d",
+      "styles.css": "bd4fe04071d914088938c5ec4ddab44a29cf5291e5f4ef4dc82fe720b0ffa5b5",
+      "sitemap.xml": "b1809bf0b3177ff5bde50f376dbd22a718f40417e5d61f81e937f814a8e57dbe",
+      "site.js": "1a1ef1bc92d3964987996942c87053a6c6ed6c014db1998df2dc2c86cc9d4e5f",
+      "robots.txt": "1a8813c7ffaaecce27b2de9a30f68d6d03bf303017f9d2802ddea4cbb8610c79",
+      "og-saltlight.png": "4477e947f25f549630d3379178d13ff6c14242e941ae296428647b1e14378dba",
+      "DejaVuSerif-Bold.ttf": "c47b5527bcdc8dcf9ea8c77054454c5a884beaca2f44851a2a823ee639cbf07f",
+      "DejaVu-LICENSE.txt": "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93",
+      "assets/sugawara.webp": "67eda95ddeb267e49a07ebd20d2e5e782234955819e1321a867daea25fa082db",
+      "assets/book-web.webp": "adf876432a3acdfa2388e9b3fc734cee7e53afd9406c8ceab78b2e5894241027",
+      "assets/dawn.webp": "25635b099f2c74b7f3dfd8be37791faf40fe63d98a9a57e2540f01234d3ec2b6"
+    }
   }
 }
