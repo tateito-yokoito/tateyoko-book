@@ -37,6 +37,8 @@ import { editionFromBookWork } from "./lib/bookEditionAdapter.js";
 import { BOOK_PRINT_PROFILE, buildBookPages, selectedBookText } from "./lib/bookEdition.js";
 import { renderBookPrintHtml } from "./lib/bookPrintHtml.js";
 import saveDraftBookPdf from "./lib/saveDraftBookPdf.js";
+import { resolveBookTheme } from "./lib/bookTheme.js";
+import { STANDARD_REPRINT_COLORS, standardReprintColor, standardReprintsFromSettings, standardReprintCount } from "./lib/bookReprints.js";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import { BOOK_PHOTO_LAYOUT_LABELS, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, planBookStoryPhotos,
   selectedBookPhotoLayout } from "./lib/bookPhotoLayout.js";
@@ -17765,6 +17767,15 @@ export function Scene_BookBuilder({
 }) {
   const supabaseClient = adminPreviewClient || applicationSupabaseClient;
   const commerceV2Project = Boolean(project?.purchased_edition_v2);
+  const purchasedCover = project?.purchased_edition_v2 === "premium" ? "premium" : "standard";
+  const [selectedCover, setSelectedCover] = useState(null);
+  const shownCover = selectedCover ?? purchasedCover;
+  const [comparisonStandardColor, setComparisonStandardColor] = useState(null);
+  const [reprintTarget, setReprintTarget] = useState(null);
+  const [standardReprints, setStandardReprints] = useState([]);
+  const coverNames = { standard: "スタンダード冊子", premium: "プレミアム冊子" };
+  const standardPreviewColor = purchasedCover === "premium" && comparisonStandardColor
+    ? comparisonStandardColor : null;
   const recordPhotosEnabled=commerceV2Project && !supabaseClient?.adminReadOnly && (import.meta.env.VITE_FAMILY_SHARING_ENABLED==='true'
     || import.meta.env.VITE_PUBLIC_TEST_MODE==='true');
   const [recordPhotoAnswer,setRecordPhotoAnswer]=useState(null);
@@ -17790,9 +17801,10 @@ export function Scene_BookBuilder({
   const [premiumSubtitleOverride, setPremiumSubtitleOverride] = useState(null);
   const [premiumFooterOverride, setPremiumFooterOverride] = useState(null);
   const [premiumCoverPhotoMode, setPremiumCoverPhotoMode] = useState("inherit");
-  const [standardExtraCopyCount, setStandardExtraCopyCount] = useState(
+  const [legacyStandardExtraCount, setLegacyStandardExtraCount] = useState(
     commerceV2Project ? 0 : Number(project?.ordered_standard_extra_copy_count || 0)
   );
+  const standardExtraCopyCount = commerceV2Project ? standardReprintCount(standardReprints) : legacyStandardExtraCount;
   const [premiumCopyCount, setPremiumCopyCount] = useState(
     commerceV2Project ? 0 : Number(project?.ordered_premium_copy_count || 0)
   );
@@ -17828,6 +17840,14 @@ export function Scene_BookBuilder({
     if (stepPanelRef.current) stepPanelRef.current.scrollTop = 0;
     return scheduleScrollReset();
   }, [stepIndex]);
+  useEffect(() => {
+    if (stepIndex !== 3 || !reprintTarget) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`book-reprint-${reprintTarget}`)?.focus();
+      setReprintTarget(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [stepIndex, reprintTarget]);
 
   const [bookStories, setBookStories] = useState([]);
   const [bookContributions, setBookContributions] = useState([]);
@@ -18005,7 +18025,7 @@ export function Scene_BookBuilder({
     finally {workSaveLock.current=false;setWorkSaving(false);}
   };
 
-  const moveWorkStory = async (answerId, direction) => {
+  const moveWorkStory = async (answerId, neighborId) => {
     if (readOnly || bookWork?.confirmed_at || workSaveLock.current) return;
     const from = includedStoryIds.indexOf(answerId);
     const to = from + direction;
@@ -18081,6 +18101,9 @@ export function Scene_BookBuilder({
         + (overrides.premiumCopyCount ?? premiumCopyCount) > 0,
       standard_extra_copy_count: (commerceV2Project ? Number(project?.ordered_standard_extra_copy_count || 0) : 0)
         + (overrides.standardExtraCopyCount ?? standardExtraCopyCount),
+      ...(commerceV2Project ? { standard_reprints_by_color: standardExtraCopyCount
+        ? Object.fromEntries(standardReprints.filter(row => row.count > 0).map(row => [row.color, row.count]))
+        : null } : {}),
       premium_copy_count: (commerceV2Project ? Number(project?.ordered_premium_copy_count || 0) : 0)
         + (overrides.premiumCopyCount ?? premiumCopyCount),
       include_gift_package: commerceV2Project ? false : (overrides.includeGiftPackage ?? includeGiftPackage),
@@ -18167,7 +18190,7 @@ export function Scene_BookBuilder({
       try {
         const { data: liveCover, error } = await supabaseClient
           .from("book_cover_settings")
-          .select("title, subtitle, footer_text, include_web_book_qr, cover_style, cloth_color, print_color, cover_photo_path, cover_photo_transform, suggestions, standard_extra_copy_count, premium_copy_count, include_gift_package, premium_title, premium_subtitle, premium_footer_text, premium_cover_style, premium_cloth_color, premium_print_color, premium_cover_photo_mode, premium_cover_photo_path, premium_cover_photo_transform, shipping_address, paper_layout")
+          .select("title, subtitle, footer_text, include_web_book_qr, cover_style, cloth_color, print_color, cover_photo_path, cover_photo_transform, suggestions, standard_extra_copy_count, standard_reprints_by_color, premium_copy_count, include_gift_package, premium_title, premium_subtitle, premium_footer_text, premium_cover_style, premium_cloth_color, premium_print_color, premium_cover_photo_mode, premium_cover_photo_path, premium_cover_photo_transform, shipping_address, paper_layout")
           .eq("book_project_id", bookProjectId)
           .maybeSingle();
         if (error) throw error;
@@ -18186,9 +18209,10 @@ export function Scene_BookBuilder({
           setCoverStyle("print");
           setClothCoverColor(data.cloth_color || CLOTH_COVER_COLORS[0].value);
           setPrintCoverColor(data.print_color || PRINT_COVER_COLORS[0].value);
-          setStandardExtraCopyCount(commerceV2Project
-            ? Math.max(0, Number(data.standard_extra_copy_count || 0) - Number(project?.ordered_standard_extra_copy_count || 0))
-            : Number(data.standard_extra_copy_count || project?.ordered_standard_extra_copy_count || 0));
+          setStandardReprints(commerceV2Project ? standardReprintsFromSettings(data.standard_reprints_by_color,
+            Math.max(0, Number(data.standard_extra_copy_count || 0) - Number(project?.ordered_standard_extra_copy_count || 0)),
+            data.print_color) : []);
+          setLegacyStandardExtraCount(Number(data.standard_extra_copy_count || project?.ordered_standard_extra_copy_count || 0));
           setPremiumCopyCount(commerceV2Project
             ? Math.max(0, Number(data.premium_copy_count || 0) - Number(project?.ordered_premium_copy_count || 0))
             : Number(data.premium_copy_count || project?.ordered_premium_copy_count || 0));
@@ -18265,7 +18289,7 @@ export function Scene_BookBuilder({
     }
     if (supabaseClient?.operator) {
       const key = JSON.stringify([bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
-        coverStyle,clothCoverColor,printCoverColor,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,
+        coverStyle,clothCoverColor,printCoverColor,standardReprints,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,
         premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,premiumCoverStyle,premiumClothCoverColor,
         premiumPrintCoverColor,premiumCoverPhotoMode,premiumCoverPhoto,coverPhoto,shippingAddress]);
       if (operatorCoverInitial.current === null) operatorCoverInitial.current = key;
@@ -18294,6 +18318,7 @@ export function Scene_BookBuilder({
     clothCoverColor,
     printCoverColor,
     standardExtraCopyCount,
+    standardReprints,
     premiumCopyCount,
     includeGiftPackage,
     premiumTitleOverride,
@@ -18673,6 +18698,28 @@ export function Scene_BookBuilder({
   [includedStories, bookContributions, bookTitle, bookSubtitle, bookFooterText, includeWebBookQr,
     project?.subject_name, project?.person_name, bookMediaByAnswerId, bookWork?.confirmed_at, bookWork?.snapshot, questionSet, paperPhotoSizes, paperPhotoChoices]);
   const previewPages = useMemo(() => previewEdition ? buildBookPages(previewEdition) : [], [previewEdition]);
+  const paperStories = new Map((previewEdition?.stories ?? []).map((story, index) =>
+    [story.id, { story, position: index + 1 }]));
+  const storyGroups = [];
+  const arrangedStories = [...bookStories].sort((a, b) => {
+    const paperOrder = (paperStories.get(a.id)?.position ?? Infinity) - (paperStories.get(b.id)?.position ?? Infinity);
+    if (paperOrder) return paperOrder;
+    const ai = includedStoryIds.indexOf(a.id);
+    const bi = includedStoryIds.indexOf(b.id);
+    if (ai >= 0 && bi >= 0) return ai - bi;
+    if (ai >= 0) return -1;
+    if (bi >= 0) return 1;
+    return Number(a.sequence_order || 0) - Number(b.sequence_order || 0);
+  });
+  for (const answer of arrangedStories) {
+    const question = getQuestionForAnswer(answer) || {};
+    const theme = paperStories.get(answer.id)?.story || resolveBookTheme(question, answer);
+    const label = theme.themeLabel || question.theme_label || answer.meta_json?.theme_label || "その他の語り";
+    const identity = theme.themeCode || label;
+    const previous = storyGroups.at(-1);
+    if (previous?.identity === identity) previous.stories.push(answer);
+    else storyGroups.push({ key: answer.id, identity, label, stories: [answer] });
+  }
   const layoutChoicesFor = storyId => {
     if (readOnly || viewerOnly || !coverSettingsReady || !bookProjectId) return null;
     const story = previewEdition?.stories.find(item => item.id === storyId);
@@ -18734,6 +18781,40 @@ export function Scene_BookBuilder({
     } finally {
       setDraftPdfStatus("idle");
     }
+  };
+
+  const renderPaperViewer = inline => (<BookPaperViewer
+        inline={inline}
+        open={inline || paperPreviewOpen}
+        printHtml={previewPrintHtml}
+        pages={previewPages}
+        initialStoryId={inline ? null : paperPreviewStoryId}
+        onClose={() => setPaperPreviewOpen(false)}
+        onDownload={canDownloadDraftPdf ? downloadDraftPdf : null}
+        layoutLabel={storyId => {
+          const choice = layoutChoicesFor(storyId);
+          return choice ? BOOK_PHOTO_LAYOUT_LABELS[choice.current] : null;
+        }}
+        onCycleLayout={cyclePaperLayout}
+        layoutSaving={workSaving || draftPdfStatus === "loading"}
+        downloading={draftPdfStatus === "loading"}
+        downloadError={draftPdfError}
+      />);
+  const addStandardReprint = (color = printCoverColor) => {
+    const selected = standardReprintColor(color).value;
+    setStandardReprints(rows => {
+      if (!rows.some(row => row.color === selected)) return [...rows, { color: selected, count: 0 }];
+      const available = STANDARD_REPRINT_COLORS.find(entry => !rows.some(row => row.color === entry.value));
+      return available ? [...rows, { color: available.value, count: 0 }] : rows;
+    });
+  };
+  const openReprints = edition => {
+    if (edition === "standard" && commerceV2Project) {
+      const color = standardReprintColor(standardPreviewColor ?? printCoverColor).value;
+      setStandardReprints(rows => rows.some(row => row.color === color) ? rows : [...rows, {color, count: 0}]);
+    }
+    setReprintTarget(edition);
+    setStepIndex(3);
   };
 
   // A pending work request is not a read-only BOOK. Wait before rendering
@@ -18798,40 +18879,127 @@ export function Scene_BookBuilder({
         </nav>
       </header>
 
-      {previewEdition && <BookPaperViewer
-        open={paperPreviewOpen}
-        printHtml={previewPrintHtml}
-        pages={previewPages}
-        initialStoryId={paperPreviewStoryId}
-        onClose={() => setPaperPreviewOpen(false)}
-        onDownload={canDownloadDraftPdf ? downloadDraftPdf : null}
-        layoutLabel={storyId => {
-          const choice = layoutChoicesFor(storyId);
-          return choice ? BOOK_PHOTO_LAYOUT_LABELS[choice.current] : null;
-        }}
-        onCycleLayout={cyclePaperLayout}
-        layoutSaving={workSaving || draftPdfStatus === "loading"}
-        downloading={draftPdfStatus === "loading"}
-        downloadError={draftPdfError}
-      />}
+      {paperPreviewOpen && previewEdition && renderPaperViewer(false)}
 
       <div ref={stepPanelRef} className="book-finishing__scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
         <section className="book-finishing__width book-finishing__content" aria-label={steps[stepIndex]}>
         {stepIndex === 0 && (
-          <div className="book-finishing__cover-layout">
-            <div className="book-finishing__cover" aria-label="スタンダード冊子の完成イメージ">
-              <BookCoverPreview
-                title={bookTitle}
-                subtitle={bookSubtitle}
-                footerText={bookFooterText}
-                coverPhoto={coverPhoto}
-                coverColor={printCoverColor}
-                coverStyle="print"
-                bindingType="softcover"
-              />
+          <div className="book-finishing__cover-step">
+            <div className="book-finishing__cover-switch" role="group" aria-label="冊子を見比べる">
+              {["standard", "premium"].map(edition => <button type="button" key={edition}
+                className="book-finishing__control" aria-pressed={shownCover === edition}
+                onClick={() => setSelectedCover(edition)}>
+                {coverNames[edition]}{purchasedCover === edition && <small>申込み済み</small>}
+              </button>)}
             </div>
+            <div className="book-finishing__cover-layout">
+              <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
+                {shownCover === "premium" ? <BookCoverPreview
+                  title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
+                  coverPhoto={premiumPreviewPhoto} coverColor={premiumCoverColor} coverStyle={premiumCoverStyle}
+                  bindingType="hardcover" />
+                  : <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
+                    coverPhoto={coverPhoto} coverColor={standardPreviewColor ?? printCoverColor} bindingType="softcover" />}
+              </div>
 
-            {!viewerOnly && <fieldset disabled={readOnly} className="glass-card book-finishing__cover-settings p-5">
+            {shownCover === "premium" && !viewerOnly && (purchasedCover === "premium" || premiumCopyCount > 0) && (
+                <fieldset disabled={readOnly} className="glass-card book-finishing__cover-settings p-5">
+                  <h2 className="book-finishing__heading">プレミアム冊子の表紙</h2>
+
+                  <div className="mb-6 grid grid-cols-2 gap-2">
+                    {[
+                      { value: "cloth", label: "布張りハードカバー", detail: "布の質感と金の箔押し" },
+                      { value: "print", label: "プリントハードカバー", detail: "滑らかな表紙・写真は任意" }
+                    ].map(style => (
+                      <button
+                        key={style.value}
+                        type="button"
+                        onClick={() => setPremiumCoverStyle(style.value)}
+                        className={`rounded-2xl border px-2 py-4 text-center ${
+                          premiumCoverStyle === style.value
+                            ? "border-amber-100/35 bg-amber-50/[0.08]"
+                            : "border-white/[0.08] bg-white/[0.018]"
+                        }`}
+                      >
+                        <span className="block text-[0.76rem] leading-relaxed text-white/72">{style.label}</span>
+                        <span className="mt-1 block text-[0.58rem] leading-relaxed text-white/30">{style.detail}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {premiumCoverStyle === "print" && (
+                    <div className="mb-6">
+                      <p className="mb-3 text-xs tracking-widest text-white/40">表紙写真（任意）</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPremiumCoverPhotoMode("inherit")}
+                          className={`rounded-2xl border px-3 py-3 text-[0.68rem] ${premiumCoverPhotoMode === "inherit" ? "border-white/35 bg-white/[0.06] text-white/72" : "border-white/[0.08] text-white/38"}`}
+                        >
+                          スタンダードと同じ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPremiumCoverPhotoMode("custom");
+                            setCoverPhotoCorrectionTarget("premium");
+                            setCoverPhotoCorrectionOpen(true);
+                          }}
+                          className={`rounded-2xl border px-3 py-3 text-[0.68rem] ${premiumCoverPhotoMode === "custom" ? "border-white/35 bg-white/[0.06] text-white/72" : "border-white/[0.08] text-white/38"}`}
+                        >
+                          {premiumCoverPhoto ? "別の写真を調整" : "別の写真にする"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mb-6">
+                    <p className="mb-3 text-xs tracking-widest text-white/40">表紙の色</p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {premiumColors.map(color => (
+                        <button
+                          key={color.value}
+                          type="button"
+                          onClick={() => {
+                            if (premiumCoverStyle === "cloth") setPremiumClothCoverColor(color.value);
+                            else setPremiumPrintCoverColor(color.value);
+                          }}
+                          className={`flex min-w-0 flex-col items-center rounded-2xl border px-1 py-3 ${premiumCoverColor === color.value ? "border-white/55 bg-white/[0.06]" : "border-white/[0.08] bg-white/[0.015]"}`}
+                        >
+                          <span className="mb-2 h-9 w-9 rounded-full border border-white/20" style={{ backgroundColor: color.value }} />
+                          <span className="min-h-[1.7rem] text-center text-[0.56rem] leading-[1.35] text-white/48">{color.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 border-t border-white/[0.07] pt-5">
+                    <div>
+                      <p className="mb-2 text-xs tracking-widest text-white/40">タイトル</p>
+                      <input type="text" value={premiumTitle} onChange={event => setPremiumTitleOverride(event.target.value)} className="quiet-input" />
+                    </div>
+                    <div>
+                      <p className="mb-2 text-xs tracking-widest text-white/40">サブタイトル</p>
+                      <input type="text" value={premiumSubtitle} onChange={event => setPremiumSubtitleOverride(event.target.value)} placeholder="任意" className="quiet-input" />
+                    </div>
+                    <div>
+                      <p className="mb-2 text-xs tracking-widest text-white/40">表紙下部の一行（任意）</p>
+                      <input type="text" value={premiumFooterText} onChange={event => setPremiumFooterOverride(event.target.value)} placeholder="例：2026年8月" maxLength={30} className="quiet-input" />
+                    </div>
+                  </div>
+                </fieldset>
+            )}
+            {shownCover === "standard" && purchasedCover === "premium" && !viewerOnly && <div className="glass-card book-finishing__cover-settings p-5">
+              <h2 className="book-finishing__heading">スタンダード冊子の表紙</h2>
+              <div className="book-finishing__compare-colors" role="group" aria-label="スタンダード冊子の色を試す">
+                {colors.map(color => <button type="button" key={color.value} className="book-finishing__control"
+                  aria-pressed={(standardPreviewColor ?? printCoverColor) === color.value}
+                  onClick={() => setComparisonStandardColor(color.value)}>
+                  <span style={{backgroundColor:color.value}} aria-hidden="true"/>{color.label}
+                </button>)}
+              </div>
+            </div>}
+            {shownCover === "standard" && purchasedCover === "standard" && !viewerOnly && <fieldset disabled={readOnly} className="glass-card book-finishing__cover-settings p-5">
               <h2 className="book-finishing__heading">スタンダード冊子の表紙</h2>
               <div className="mb-4">
                 <p className="text-white/40 text-xs tracking-widest mb-3">表紙写真（任意）</p>
@@ -18928,6 +19096,11 @@ export function Scene_BookBuilder({
               </div>
             </fieldset>}
 
+            </div>
+            {!readOnly && !viewerOnly && (mayPay || supabaseClient?.operator === "studio") && (
+              <button type="button" className="book-finishing__control book-finishing__cover-reprint"
+                onClick={() => openReprints(shownCover)}>この冊子を増刷する</button>
+            )}
             {!readOnly && !viewerOnly && (
               <CoverSuggestionPicker
                 open={coverSuggestionPickerOpen}
@@ -18968,107 +19141,111 @@ export function Scene_BookBuilder({
                 </p>
               </div>
             ) : (
-                            [...bookStories]
-                .sort((a, b) => {
-                  const ai = includedStoryIds.indexOf(a.id);
-                  const bi = includedStoryIds.indexOf(b.id);
-                  if (ai >= 0 && bi >= 0) return ai - bi;
-                  if (ai >= 0) return -1;
-                  if (bi >= 0) return 1;
-                  return Number(a.sequence_order || 0) - Number(b.sequence_order || 0);
-                })
-                .map((answer, index) => {
+              storyGroups.map((group, groupIndex) => (
+                <details className="book-finishing__theme" key={group.key} open={groupIndex === 0}>
+                  <summary>
+                    <strong>{group.label}</strong>
+                    <span>{group.stories.filter(answer => includedStoryIds.includes(answer.id)).length}件収録</span>
+                  </summary>
+                  <div className="book-finishing__theme-stories">
+                    {group.stories.map((answer, index) => {
 
-                  const included = includedStoryIds.includes(answer.id);
-                  const question = getQuestionForAnswer(answer);
-                  const body = getStoryBody(answer);
-                  const media = bookMediaByAnswerId[answer.id] || [];
-                  const printablePhotos = media.filter(item => item.asset_type === "photo" && item.url
-                    && item.meta_json?.book_layout?.placement !== "excluded");
+                      const included = includedStoryIds.includes(answer.id);
+                      const position = paperStories.get(answer.id)?.position;
+                      const before = group.stories[index - 1]?.id;
+                      const after = group.stories[index + 1]?.id;
+                      const question = getQuestionForAnswer(answer);
+                      const body = getStoryBody(answer);
+                      const media = bookMediaByAnswerId[answer.id] || [];
+                      const printablePhotos = media.filter(item => item.asset_type === "photo" && item.url
+                        && item.meta_json?.book_layout?.placement !== "excluded");
 
-                  return (
-                    <div
-                      key={answer.id}
-                      className={`glass-card p-4 transition ${
-                        included ? "" : "opacity-45 grayscale"
-                      }`}
-                    >
-                      <div className="book-finishing__story-preview">
-                        <div>
-                          <h3>{question?.content || answer.ai_mirror || answer.snippet || `語り ${index + 1}`}</h3>
-                          {body.trim() && <p className="book-finishing__story-excerpt line-clamp-3">{body}</p>}
-                          <div className="book-finishing__story-details">
-                            {printablePhotos.length > 0 && <span>写真 {printablePhotos.length}枚</span>}
-                            {!included && <span>本には入りません</span>}
-                          </div>
-                        </div>
-                        {printablePhotos.length > 0 && <ul className="book-finishing__story-photos" aria-label="収録する写真">
-                          {printablePhotos.slice(0, STORY_PHOTO_LIMIT).map((item, photoIndex) =>
-                            <li key={item.id || item.url}>
-                              <img src={item.url} alt={item.caption || `収録する写真 ${photoIndex + 1}`} loading="lazy" />
-                            </li>
-                          )}
-                        </ul>}
-                      </div>
-                      {!viewerOnly && onOpenStories && (
-                        <button type="button" onClick={() => onOpenStories(answer.id,question)} className="mt-3 text-xs text-white/65 underline underline-offset-4">
-                          語り・添付素材を編集
-                        </button>
-                      )}
-                      {!viewerOnly && recordPhotoStore && !answer.answer_personal_only && answer.access_override!=='private_forever'
-                        && (bookMediaByAnswerId[answer.id]||[]).filter(item=>item.asset_type==='photo').length<STORY_PHOTO_LIMIT &&
-                        <button type="button" disabled={readOnly} onClick={()=>setRecordPhotoAnswer(answer.id)}
-                          className="ml-4 mt-3 text-xs text-white/65 underline underline-offset-4">記録から写真を添える</button>}
-                      {!viewerOnly && (bookMediaByAnswerId[answer.id]||[]).filter(item=>item.recordReference).map((item,index)=>
-                        <div className="mt-3 flex items-center gap-2" key={item.id}>
-                          {item.url && <img src={item.url} alt="" className="h-9 w-9 rounded object-cover"/>}
-                          <span className="text-xs">{item.url ? (item.caption || `記録の写真 ${index+1}`) : '閲覧できない記録の写真'}</span>
-                          <button className="text-xs underline" type="button" disabled={readOnly} onClick={()=>removeRecordPhoto(item.id)}>BOOKから外す</button>
-                        </div>)}
-                      {included && <button type="button" onClick={() => { setPaperPreviewStoryId(answer.id); setPaperPreviewOpen(true); }}
-                        className="ml-4 mt-3 text-xs text-white/65 underline underline-offset-4">この語りの紙面を見る</button>}
-
-                      {!viewerOnly && <div className="mt-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-4 py-3">
-                        <p className={`text-sm ${included ? "text-white/65" : "text-white/35"}`}>
-                          収録する
-                        </p>
-
-                        <button
-                          type="button"
-                          aria-pressed={included}
-                          disabled={readOnly || workSaving || completedBook || answer.answer_personal_only || (!productionContext && answer.access_override === "private_forever")}
-                          onClick={() => toggleWorkStory(answer)}
-                          className={`relative w-14 h-8 rounded-full transition ${
-                            included
-                              ? "bg-emerald-700/85"
-                              : "bg-white/12"
+                      return (
+                        <div
+                          key={answer.id}
+                          className={`glass-card p-4 transition ${
+                            included ? "" : "opacity-45 grayscale"
                           }`}
                         >
-                          <span
-                            className={`absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all ${
-                              included ? "left-7" : "left-1"
-                            }`}
-                          />
-                        </button>
-                      </div>}
-                      {!viewerOnly && included && (
-                        <div className="mt-2 flex items-center justify-between px-1 text-xs text-white/45">
-                          <span>本の中の順番 {includedStoryIds.indexOf(answer.id) + 1}</span>
-                          <div className="flex gap-2">
-                            <button type="button" onClick={() => moveWorkStory(answer.id, -1)}
-                              disabled={readOnly || workSaving || includedStoryIds.indexOf(answer.id) === 0}
-                              className="rounded-full border border-white/15 px-3 py-1.5 disabled:opacity-30"
-                              aria-label={`語り ${includedStoryIds.indexOf(answer.id) + 1} を前へ`}>前へ</button>
-                            <button type="button" onClick={() => moveWorkStory(answer.id, 1)}
-                              disabled={readOnly || workSaving || includedStoryIds.indexOf(answer.id) === includedStoryIds.length - 1}
-                              className="rounded-full border border-white/15 px-3 py-1.5 disabled:opacity-30"
-                              aria-label={`語り ${includedStoryIds.indexOf(answer.id) + 1} を後へ`}>後へ</button>
+                          <div className="book-finishing__story-preview">
+                            <div>
+                              <h3>{question?.content || answer.ai_mirror || answer.snippet || `語り ${index + 1}`}</h3>
+                              {body.trim() && <p className="book-finishing__story-excerpt line-clamp-3">{body}</p>}
+                              <div className="book-finishing__story-details">
+                                {printablePhotos.length > 0 && <span>写真 {printablePhotos.length}枚</span>}
+                                {!included && <span>本には入りません</span>}
+                              </div>
+                            </div>
+                            {printablePhotos.length > 0 && <ul className="book-finishing__story-photos" aria-label="収録する写真">
+                              {printablePhotos.slice(0, STORY_PHOTO_LIMIT).map((item, photoIndex) =>
+                                <li key={item.id || item.url}>
+                                  <img src={item.url} alt={item.caption || `収録する写真 ${photoIndex + 1}`} loading="lazy" />
+                                </li>
+                              )}
+                            </ul>}
                           </div>
+                          {!viewerOnly && onOpenStories && (
+                            <button type="button" onClick={() => onOpenStories(answer.id,question)} className="mt-3 text-xs text-white/65 underline underline-offset-4">
+                              語り・添付素材を編集
+                            </button>
+                          )}
+                          {!viewerOnly && recordPhotoStore && !answer.answer_personal_only && answer.access_override!=='private_forever'
+                            && (bookMediaByAnswerId[answer.id]||[]).filter(item=>item.asset_type==='photo').length<STORY_PHOTO_LIMIT &&
+                            <button type="button" disabled={readOnly} onClick={()=>setRecordPhotoAnswer(answer.id)}
+                              className="ml-4 mt-3 text-xs text-white/65 underline underline-offset-4">記録から写真を添える</button>}
+                          {!viewerOnly && (bookMediaByAnswerId[answer.id]||[]).filter(item=>item.recordReference).map((item,index)=>
+                            <div className="mt-3 flex items-center gap-2" key={item.id}>
+                              {item.url && <img src={item.url} alt="" className="h-9 w-9 rounded object-cover"/>}
+                              <span className="text-xs">{item.url ? (item.caption || `記録の写真 ${index+1}`) : '閲覧できない記録の写真'}</span>
+                              <button className="text-xs underline" type="button" disabled={readOnly} onClick={()=>removeRecordPhoto(item.id)}>BOOKから外す</button>
+                            </div>)}
+                          {included && <button type="button" onClick={() => { setPaperPreviewStoryId(answer.id); setPaperPreviewOpen(true); }}
+                            className="ml-4 mt-3 text-xs text-white/65 underline underline-offset-4">この語りの紙面を見る</button>}
+
+                          {!viewerOnly && <div className="mt-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-4 py-3">
+                            <p className={`text-sm ${included ? "text-white/65" : "text-white/35"}`}>
+                              収録する
+                            </p>
+
+                            <button
+                              type="button"
+                              aria-pressed={included}
+                              disabled={readOnly || workSaving || completedBook || answer.answer_personal_only || (!productionContext && answer.access_override === "private_forever")}
+                              onClick={() => toggleWorkStory(answer)}
+                              className={`relative w-14 h-8 rounded-full transition ${
+                                included
+                                  ? "bg-emerald-700/85"
+                                  : "bg-white/12"
+                              }`}
+                            >
+                              <span
+                                className={`absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all ${
+                                  included ? "left-7" : "left-1"
+                                }`}
+                              />
+                            </button>
+                          </div>}
+                          {!viewerOnly && included && (
+                            <div className="mt-2 flex items-center justify-between px-1 text-xs text-white/45">
+                              <span>{position ? `本の中の順番 ${position}` : "本文・写真を追加すると紙面に入ります"}</span>
+                              <div className="flex gap-2">
+                                <button type="button" onClick={() => moveWorkStory(answer.id, before)}
+                                  disabled={readOnly || workSaving || !includedStoryIds.includes(before)}
+                                  className="rounded-full border border-white/15 px-3 py-1.5 disabled:opacity-30"
+                                  aria-label={`語り ${position ?? index + 1} を前へ`}>前へ</button>
+                                <button type="button" onClick={() => moveWorkStory(answer.id, after)}
+                                  disabled={readOnly || workSaving || !includedStoryIds.includes(after)}
+                                  className="rounded-full border border-white/15 px-3 py-1.5 disabled:opacity-30"
+                                  aria-label={`語り ${position ?? index + 1} を後へ`}>後へ</button>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                })
+                      );
+                    })}
+                  </div>
+                </details>
+              ))
             )}
           </div>
         )}
@@ -19082,16 +19259,7 @@ export function Scene_BookBuilder({
             <div className="glass-card book-finishing__paper-panel p-5">
               <h2 className="book-finishing__heading">仕上がりを確認する</h2>
               {previewEdition ? <>
-                <p className="text-sm text-white/50">B5・全{previewPages.length}ページ</p>
-                <div className="book-finishing__paper-actions">
-                  <button type="button" onClick={openPaperPreview} className="book-finishing__primary">
-                    紙面を見る
-                  </button>
-                  {canDownloadDraftPdf && <button type="button" onClick={downloadDraftPdf} disabled={draftPdfStatus === "loading"}
-                    className="book-finishing__control">
-                    {draftPdfStatus === "loading" ? "PDFを作成しています…" : "校正用PDFをダウンロード（入稿不可）"}
-                  </button>}
-                </div>
+                {renderPaperViewer(true)}
               </> : <p className="text-sm text-white/45">
                 「収録内容」で語りを選ぶと、ここで紙面を確認できます。
               </p>}
@@ -19185,30 +19353,9 @@ export function Scene_BookBuilder({
 
         {stepIndex === 3 && (
           <fieldset disabled={readOnly || viewerOnly || (!mayPay && supabaseClient?.operator !== "studio")} className="book-finishing__options disabled:opacity-75">
-            <div className="book-finishing__package">
-            <h2 className="book-finishing__heading">基本パッケージ</h2>
-
-            <div className="glass-card p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-[0.82rem] text-white/76">たて糸♾️よこ糸ブック 基本パッケージ</p>
-                  <p className="mt-2 text-[0.64rem] leading-relaxed text-white/35">
-                    {commerceV2Project && project?.purchased_edition_v2 === "premium"
-                      ? "語り体験・プレミアム冊子1冊・Webブック"
-                      : "語り体験・スタンダード冊子1冊・Webブック・QR音声再生"}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-[0.78rem] text-white/78">{commerceV2Project ? "お支払い済み" : "49,800円"}</p>
-                  {baseBookPurchased && <p className="mt-1 text-[0.6rem] text-emerald-100/55">お支払い済み</p>}
-                </div>
-              </div>
-            </div>
-
-            </div>
             <div className="book-finishing__extras">
-            <h2 className="book-finishing__heading">オプション</h2>
-            <div className="glass-card divide-y divide-white/[0.07] px-5">
+            <h2 className="book-finishing__heading">冊子の増刷</h2>
+            <div className="glass-card book-finishing__reprint-panel divide-y divide-white/[0.07] px-5">
               {!commerceV2Project && <button
                 type="button"
                 onClick={() => {
@@ -19232,19 +19379,19 @@ export function Scene_BookBuilder({
                 </span>
               </button>}
 
-              <div className="py-5">
+              <div className="py-5" id="book-reprint-standard" tabIndex={-1}>
                 <div className="book-finishing__reprint">
                   <div className="book-finishing__reprint-image">
                     <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
                       coverPhoto={coverPhoto} coverColor={printCoverColor} bindingType="softcover" />
                   </div>
                   <div>
-                    <h3>スタンダード冊子の増刷</h3>
+                    <h3>スタンダード冊子</h3>
                     <p className="mt-1 text-[0.62rem] text-white/32">{commerceV2Project ? "1冊5,000円（税込）" : "増刷1〜2冊目は1冊5,000円、3冊目以降は1冊4,000円（税込）"}</p>
                   </div>
-                  <select
+                  {!commerceV2Project && <select
                     value={standardExtraCopyCount}
-                    onChange={event => setStandardExtraCopyCount(Number(event.target.value))}
+                    onChange={event => setLegacyStandardExtraCount(Number(event.target.value))}
                     className="rounded-xl border border-white/12 bg-[#111b30] px-3 py-2 text-[0.76rem] text-white/72"
                     aria-label="スタンダード冊子の増刷冊数"
                   >
@@ -19253,22 +19400,63 @@ export function Scene_BookBuilder({
                         {count === 0 ? "増刷なし" : `${count}冊増刷`}
                       </option>
                     ))}
-                  </select>
+                  </select>}
                 </div>
+                {commerceV2Project && <div className="book-finishing__reprint-colors">
+                  {(standardReprints.length ? standardReprints : [{color: standardReprintColor(printCoverColor).value, count: 0}])
+                    .map((row, index) => <div className="book-finishing__reprint-color" key={index}>
+                      <div className="book-finishing__reprint-image">
+                        <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
+                          coverPhoto={coverPhoto} coverColor={row.color} bindingType="softcover" />
+                      </div>
+                      <label>色
+                        <select aria-label={`スタンダード冊子の色 ${index + 1}`} value={row.color}
+                          onChange={event => {
+                            const color = event.target.value;
+                            setStandardReprints(rows => rows.length ? rows.map((item, i) => i === index ? {...item,color} : item) : [{...row,color}]);
+                          }}>
+                          {STANDARD_REPRINT_COLORS.map(color => <option key={color.value} value={color.value}
+                            disabled={standardReprints.some((item,i) => i !== index && item.color === color.value)}>{color.label}</option>)}
+                        </select>
+                      </label>
+                      <label>冊数
+                        <select aria-label={`${standardReprintColor(row.color).label}の増刷冊数`} value={row.count}
+                          onChange={event => {
+                            const count = Number(event.target.value);
+                            setStandardReprints(rows => rows.length ? rows.map((item,i) => i === index ? {...item,count} : item) : [{...row,count}]);
+                          }}>
+                          {Array.from({length:31-standardExtraCopyCount+row.count},(_,count) =>
+                            <option key={count} value={count}>{count}冊</option>)}
+                        </select>
+                      </label>
+                      {standardReprints.length > 1 && <button type="button" className="book-finishing__control"
+                        aria-label={`${standardReprintColor(row.color).label}を外す`}
+                        onClick={() => setStandardReprints(rows => rows.filter((_,i) => i !== index))}>外す</button>}
+                    </div>)}
+                  {standardReprints.length < STANDARD_REPRINT_COLORS.length &&
+                    <button type="button" className="book-finishing__control" onClick={() => {
+                      if (standardReprints.length) addStandardReprint();
+                      else {
+                        const color = standardReprintColor(printCoverColor).value;
+                        const next = STANDARD_REPRINT_COLORS.find(item => item.value !== color);
+                        setStandardReprints([{color,count:0},{color:next.value,count:0}]);
+                      }
+                    }}>色を追加</button>}
+                </div>}
                 <div className="mt-3 flex items-center justify-between text-[0.66rem] text-white/38">
                   <span>{!commerceV2Project && `合計 ${1 + standardExtraCopyCount}冊（基本の1冊を含む）`}</span>
                   <span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : orderQuote?.standard_reprint_catalog_amount)}</span>
                 </div>
               </div>
 
-              <div className="py-5">
+              <div className="py-5" id="book-reprint-premium" tabIndex={-1}>
                 <div className="book-finishing__reprint">
                   <div className="book-finishing__reprint-image">
                     <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
                       coverPhoto={premiumPreviewPhoto} coverColor={premiumCoverColor} coverStyle={premiumCoverStyle} />
                   </div>
                   <div>
-                    <h3>プレミアム冊子の増刷</h3>
+                    <h3>プレミアム冊子</h3>
                     <p className="mt-1 text-[0.62rem] text-white/32">ハードカバー上製本・1冊 {commerceV2Project ? "35,000円" : "30,000円"}</p>
                   </div>
                   <select
@@ -19302,111 +19490,28 @@ export function Scene_BookBuilder({
             </p>
 
             </div>
-            {premiumCopyCount > 0 && (
-              <div className="book-finishing__cover-layout book-finishing__wide">
-                <h2 className="book-finishing__heading book-finishing__wide">増刷プレミアム冊子の表紙</h2>
+            <div className="book-finishing__package">
+            <h2 className="book-finishing__heading">基本パッケージ</h2>
 
-                <div className="book-finishing__cover">
-                  <BookCoverPreview
-                    title={premiumTitle}
-                    subtitle={premiumSubtitle}
-                    footerText={premiumFooterText}
-                    coverPhoto={premiumPreviewPhoto}
-                    coverColor={premiumCoverColor}
-                    coverStyle={premiumCoverStyle}
-                    bindingType="hardcover"
-                  />
+            <div className="glass-card p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[0.64rem] leading-relaxed text-white/35">
+                    {commerceV2Project && project?.purchased_edition_v2 === "premium"
+                      ? "語り体験・プレミアム冊子1冊・Webブック"
+                      : "語り体験・スタンダード冊子1冊・Webブック・QR音声再生"}
+                  </p>
                 </div>
-
-                <div className="glass-card p-5">
-                  <div className="mb-5">
-                    <p className="text-white/82 text-[1rem] text-narrative">たて糸♾️よこ糸ブック-プレミアム冊子の設定</p>
-                  </div>
-
-                  <div className="mb-6 grid grid-cols-2 gap-2">
-                    {[
-                      { value: "cloth", label: "布張りハードカバー", detail: "布の質感と金の箔押し" },
-                      { value: "print", label: "プリントハードカバー", detail: "滑らかな表紙・写真は任意" }
-                    ].map(style => (
-                      <button
-                        key={style.value}
-                        type="button"
-                        onClick={() => setPremiumCoverStyle(style.value)}
-                        className={`rounded-2xl border px-2 py-4 text-center ${
-                          premiumCoverStyle === style.value
-                            ? "border-amber-100/35 bg-amber-50/[0.08]"
-                            : "border-white/[0.08] bg-white/[0.018]"
-                        }`}
-                      >
-                        <span className="block text-[0.76rem] leading-relaxed text-white/72">{style.label}</span>
-                        <span className="mt-1 block text-[0.58rem] leading-relaxed text-white/30">{style.detail}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {premiumCoverStyle === "print" && (
-                    <div className="mb-6">
-                      <p className="mb-3 text-xs tracking-widest text-white/40">表紙写真（任意）</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPremiumCoverPhotoMode("inherit")}
-                          className={`rounded-2xl border px-3 py-3 text-[0.68rem] ${premiumCoverPhotoMode === "inherit" ? "border-white/35 bg-white/[0.06] text-white/72" : "border-white/[0.08] text-white/38"}`}
-                        >
-                          スタンダードと同じ
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPremiumCoverPhotoMode("custom");
-                            setCoverPhotoCorrectionTarget("premium");
-                            setCoverPhotoCorrectionOpen(true);
-                          }}
-                          className={`rounded-2xl border px-3 py-3 text-[0.68rem] ${premiumCoverPhotoMode === "custom" ? "border-white/35 bg-white/[0.06] text-white/72" : "border-white/[0.08] text-white/38"}`}
-                        >
-                          {premiumCoverPhoto ? "別の写真を調整" : "別の写真にする"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="mb-6">
-                    <p className="mb-3 text-xs tracking-widest text-white/40">表紙の色</p>
-                    <div className="grid grid-cols-4 gap-2">
-                      {premiumColors.map(color => (
-                        <button
-                          key={color.value}
-                          type="button"
-                          onClick={() => {
-                            if (premiumCoverStyle === "cloth") setPremiumClothCoverColor(color.value);
-                            else setPremiumPrintCoverColor(color.value);
-                          }}
-                          className={`flex min-w-0 flex-col items-center rounded-2xl border px-1 py-3 ${premiumCoverColor === color.value ? "border-white/55 bg-white/[0.06]" : "border-white/[0.08] bg-white/[0.015]"}`}
-                        >
-                          <span className="mb-2 h-9 w-9 rounded-full border border-white/20" style={{ backgroundColor: color.value }} />
-                          <span className="min-h-[1.7rem] text-center text-[0.56rem] leading-[1.35] text-white/48">{color.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-4 border-t border-white/[0.07] pt-5">
-                    <div>
-                      <p className="mb-2 text-xs tracking-widest text-white/40">タイトル</p>
-                      <input type="text" value={premiumTitle} onChange={event => setPremiumTitleOverride(event.target.value)} className="quiet-input" />
-                    </div>
-                    <div>
-                      <p className="mb-2 text-xs tracking-widest text-white/40">サブタイトル</p>
-                      <input type="text" value={premiumSubtitle} onChange={event => setPremiumSubtitleOverride(event.target.value)} placeholder="任意" className="quiet-input" />
-                    </div>
-                    <div>
-                      <p className="mb-2 text-xs tracking-widest text-white/40">表紙下部の一行（任意）</p>
-                      <input type="text" value={premiumFooterText} onChange={event => setPremiumFooterOverride(event.target.value)} placeholder="例：2026年8月" maxLength={30} className="quiet-input" />
-                    </div>
-                  </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-[0.78rem] text-white/78">{commerceV2Project ? "お支払い済み" : "49,800円"}</p>
+                  {baseBookPurchased && !commerceV2Project && <p className="mt-1 text-[0.6rem] text-emerald-100/55">お支払い済み</p>}
                 </div>
               </div>
-            )}
+            </div>
+
+            </div>
+            {premiumCopyCount > 0 && <button type="button" className="book-finishing__control"
+              onClick={() => { setSelectedCover("premium"); setStepIndex(0); }}>プレミアム冊子の表紙を確認する</button>}
 
             <div className="glass-card book-finishing__wide p-5">
               {orderQuoteStatus === "loading" && <p className="py-3 text-center text-sm text-white/34 animate-pulse">金額を確認しています…</p>}
@@ -19486,7 +19591,15 @@ export function Scene_BookBuilder({
                     ? "プレミアム冊子1冊を含む" : "スタンダード冊子1冊を含む"}</p></div>
                   <p className="text-[0.7rem] text-white/78">{baseBookPurchased ? "お支払い済み" : "49,800円"}</p>
                 </div>
-                {standardExtraCopyCount > 0 && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>たて糸♾️よこ糸ブック-スタンダード冊子 増刷{standardExtraCopyCount}冊</span><span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : orderQuote?.standard_reprint_catalog_amount)}</span></div>}
+                {standardExtraCopyCount > 0 && <div className="py-4 text-sm">
+                  <div className="flex items-center justify-between gap-3"><span>スタンダード冊子の増刷 {standardExtraCopyCount}冊</span>
+                    <span>{quoteAmountLabel(orderQuote?.standard_reprint_catalog_amount)}</span></div>
+                  {commerceV2Project && <ul className="book-finishing__color-summary">
+                    {standardReprints.filter(row => row.count > 0).map(row =>
+                      <li key={row.color}><span style={{backgroundColor:row.color}} aria-hidden="true"/>
+                        {standardReprintColor(row.color).label} {row.count}冊</li>)}
+                  </ul>}
+                </div>}
                 {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">たて糸♾️よこ糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">{premiumCoverStyle === "cloth" ? "布張りハードカバー" : "プリントハードカバー"}</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(orderQuote?.premium_catalog_amount)}</span></div>}
                 {!commerceV2Project && includeGiftPackage && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>ギフトパッケージ</span><span className="text-white/78">3,000円</span></div>}
               </div>

@@ -1,3 +1,4 @@
+import { standardReprintsFromSettings, standardReprintColor } from "../lib/bookReprints.js";
 import { useCallback, useEffect, useState } from "react";
 
 const statusLabels = {
@@ -95,6 +96,10 @@ export default function BookOpsReview({ client, role, initialOrderId }) {
         <section className="rounded-xl bg-white p-5 space-y-3">
           <h3 className="text-lg font-semibold">注文・版・進行状況</h3>
           <p>注文 {detail.order.order_number || detail.order.id} ／ {statusLabels[detail.review.status]}</p>
+          {detail.order.design_snapshot?.standard_reprints_by_color && <ul className="mt-2 list-disc pl-5 text-sm" aria-label="スタンダード冊子の増刷内訳">
+            {standardReprintsFromSettings(detail.order.design_snapshot.standard_reprints_by_color, 0).map(row =>
+              <li key={row.color}>{standardReprintColor(row.color).label} {row.count}冊</li>)}
+          </ul>}
           <p>作品ID {detail.review.book_project_id}</p>
           <p>顧客確定版 v0 ／ 現在 v{detail.revisions.at(-1)?.version ?? 0}</p>
           <p>Webブック {detail.publication?.status === "published" ? "公開済み" : "管理者プレビューのみ"}</p>
