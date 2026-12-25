@@ -61,7 +61,7 @@ export default function InterviewMacReview({ client, projects, initialId, openPr
     setWorking(true);
     setError("");
     try {
-      const grant = await invoke(client, { action: "open", orderId: selected.orderId, bookId: selected.bookId });
+      const grant = await invoke(client, selected.cash ? { action: "openCash", id: selected.cash.id } : { action: "open", orderId: selected.orderId, bookId: selected.bookId });
       if (!/^[\w-]+\.[\w-]+$/.test(grant?.ticket || "")) throw new Error("運営用Macへの接続を確認できませんでした。");
       setTicket(grant);
     } catch (err) { setError(err.message); }
@@ -70,12 +70,27 @@ export default function InterviewMacReview({ client, projects, initialId, openPr
 
   const control = "rounded-lg border border-[#a7bcb0] bg-white px-3 py-2 text-sm text-[#244a3b] disabled:opacity-50";
   function goStage(next) { setStage(next); setSelectedId(null); setTicket(null); setError(""); }
+  const macControl = ticket ? <a className={control} href={`http://127.0.0.1:${macPort}/#${ticket.ticket}`}
+        target="_blank" rel="noopener noreferrer"
+        onClick={event => {
+          setTicket(null);
+          if (Date.now() >= ticket.expires * 1000) {
+            event.preventDefault(); setError("接続の有効期限が切れました。もう一度確認してください。");
+          }
+        }}>運営用Macで案件を開く</a> :
+        <button type="button" className={control} onClick={prepare} disabled={working}>{working ? "照合中…" : selected?.cash ? "音源取り込みの準備" : "対象者とBOOKを確認"}</button>;
   if (selected?.cash) {
     const row = selected.cash;
     return <div className="space-y-4">
       <button type="button" className={control} onClick={() => { goStage(selected.stage); setReload(n => n + 1); }}>案件一覧へ戻る</button>
       <div className="rounded-xl border border-[#c5d1c8] bg-white p-4">
         <p className="font-semibold">{selected.subject}　{selected.label}</p>
+        {row.stage === "editing" && <section className="my-4 space-y-2">
+          <h3 className="font-semibold">音源の取り込み・文字起こし・AI原稿作成</h3>
+          <p className="text-sm">録音（M4Aなど）は運営用Macで取り込みます。作成した校正用ZIPは下の非公開原稿に取り込めます。</p>
+          {macControl}
+          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+        </section>}
         <Suspense fallback="読み込み中…">
           <InterviewDesk key={selected.caseId} client={client} projectId={row.id} accountId={row.id}
             cash={{ row, request: (action, input) => requestCash(client, action, input, row.id),
@@ -110,15 +125,7 @@ export default function InterviewMacReview({ client, projects, initialId, openPr
       {selected.studio?.private && !selected.interviewCanOpen && <p>契約・制作権を確認してください</p>}
       {!selected.studio?.private && !selected.studio?.unavailable && selected.bookId && selected.stage === "制作中" && <BookCustomerConfirmation key={selected.bookId} client={client} bookId={selected.bookId}/>}
       {selected.studio ? null : selected.interviewCanOpen ? <><p className="my-4 text-sm text-slate-600">音源と原稿は運営用Macで扱います。反映先はMac内の作業用BOOKです。</p>
-      {ticket ? <a className={control} href={`http://127.0.0.1:${macPort}/#${ticket.ticket}`}
-        target="_blank" rel="noopener noreferrer"
-        onClick={event => {
-          setTicket(null);
-          if (Date.now() >= ticket.expires * 1000) {
-            event.preventDefault(); setError("接続の有効期限が切れました。もう一度確認してください。");
-          }
-        }}>運営用Macで案件を開く</a> :
-        <button type="button" className={control} onClick={prepare} disabled={working}>{working ? "照合中…" : "対象者とBOOKを確認"}</button>}</> :
+      {macControl}</> :
         <p className="mt-3 text-sm text-slate-600">{interviewStatus(selected)}</p>}
       {error && <p className="mt-2 text-sm text-rose-700" role="alert">{error}</p>}
     </div>

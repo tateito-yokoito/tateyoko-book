@@ -116,17 +116,33 @@ Deno.serve(async request => {
     if (body.action === "list" && Number.isSafeInteger(body.page) && body.page >= 0 && body.page <= 1000) {
       return json(await targets(db, mode, undefined, body.page));
     }
-    if (body.action !== "open" || !uuid.test(body.orderId || "") || !uuid.test(body.bookId || "")) {
-      return json({ error: "対象案件とBOOKを確認してください。" }, 400);
+    let target;
+    if (body.action === "openCash") {
+      if (typeof body.id !== "string" || !uuid.test(body.id)) return json({ error: "受注番号を確認してください。" }, 400);
+      const { data: row, error } = await db.rpc("cash_desk_v1", { who: auth.user.id, op: "get", cid: body.id, data: {} });
+      if (error || row?.id !== body.id || row.stage !== "editing" || row.refunded_at || !row.started?.occurred ||
+          !row.started?.consent?.trim() || !row.customer || !(row.amount > 0)) {
+        return json({ error: "入金・制作開始済みで編集中の現金受注のみ開けます。" }, 409);
+      }
+      target = { source: "cash", orderId: row.id, bookId: row.id, subject: row.customer,
+        bookTitle: row.customer + "さんのたて糸♾️よこ糸", curriculumVersion: "koebook_20261214" };
+    } else {
+      if (body.action !== "open" || !uuid.test(body.orderId || "") || !uuid.test(body.bookId || "")) {
+        return json({ error: "対象案件とBOOKを確認してください。" }, 400);
+      }
+      [target] = (await targets(db, mode, body.orderId)).cases;
+      if (!target || target.bookId !== body.bookId) return json({ error: "対象案件とBOOKの接続を確認できません。" }, 409);
     }
-    const { cases: [target] } = await targets(db, mode, body.orderId);
-    if (!target || target.bookId !== body.bookId) return json({ error: "対象案件とBOOKの接続を確認できません。" }, 409);
     const key = await crypto.subtle.importKey("jwk", JSON.parse(privateKey), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
     const expires = Math.floor(Date.now() / 1000) + 75;
     const payload = base64url(new TextEncoder().encode(JSON.stringify({
       ...target, expires, mode, audience: "tateyoko-interview-mac-v1", nonce: crypto.randomUUID(),
     })));
     const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(payload));
+    if (mode === "test" && body.action === "openCash" && body.includeTestPublicKey === true) {
+      const { kty, crv, x, y } = JSON.parse(privateKey);
+      return json({ kty, crv, x, y });
+    }
     return json({ ticket: payload + "." + base64url(new Uint8Array(signature)), expires });
   } catch {
     return json({ error: "案件を照合できませんでした。時間をおいてもう一度お試しください。" }, 503);
