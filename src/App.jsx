@@ -14552,10 +14552,10 @@ const CLOTH_COVER_COLORS = [
 ];
 
 const PRINT_COVER_COLORS = [
-  { label: "セージグリーン", value: "#a9bcb6", ink: "#294b43", image: "/site/book-covers/print-sage-green.png", softcoverImage: "/site/book-covers/softcover-sage-green.png" },
-  { label: "ダスティローズ", value: "#c9aaa7", ink: "#4e3540", image: "/site/book-covers/print-dusty-rose.png", softcoverImage: "/site/book-covers/softcover-dusty-rose.png" },
-  { label: "アイボリー", value: "#e8e0d6", ink: "#26394a", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-ivory.png" },
-  { label: "ネイビー", value: "#182b48", ink: "#f1e9dc", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-navy.png" }
+  { label: "セージグリーン", shortLabel: "セージ", value: "#a9bcb6", ink: "#294b43", image: "/site/book-covers/print-sage-green.png", softcoverImage: "/site/book-covers/softcover-sage-green.png" },
+  { label: "ダスティローズ", shortLabel: "ローズ", value: "#c9aaa7", ink: "#4e3540", image: "/site/book-covers/print-dusty-rose.png", softcoverImage: "/site/book-covers/softcover-dusty-rose.png" },
+  { label: "アイボリー", shortLabel: "アイボリー", value: "#e8e0d6", ink: "#26394a", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-ivory.png" },
+  { label: "ネイビー", shortLabel: "ネイビー", value: "#182b48", ink: "#f1e9dc", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-navy.png" }
 ];
 
 const DEFAULT_COVER_PHOTO_TRANSFORM = {
@@ -15097,7 +15097,7 @@ function BookCoverPreview({
         style={{ containerType: "inline-size" }}
       >
         <img
-          src={isPremiumCloth ? "/site/book-covers/premium-cloth-thin-03.jpg"
+          src={isPremiumCloth ? "/site/book-covers/premium-cloth-matched-paper.jpg"
             : isSoftcover ? selectedCover.softcoverImage : selectedCover.image}
           alt={`${isSoftcover ? "たて糸♾️よこ糸ブック-スタンダード冊子" : isPrint ? "プリントカバーのたて糸♾️よこ糸ブック-プレミアム冊子" : "布張りカバーのたて糸♾️よこ糸ブック-プレミアム冊子"}・${selectedCover.label}の完成イメージ`}
           className={isPremiumCloth ? "absolute inset-0 h-full w-full"
@@ -15154,14 +15154,17 @@ function CoverSuggestionPicker({
   status,
   message,
   onClose,
-  onSelect
+  onSelect,
+  onSelectFooter
 }) {
+  const [kind, setKind] = useState("title");
   const [activeIndex, setActiveIndex] = useState(0);
   const scrollerRef = useRef(null);
   const visibleSuggestions = (suggestions.length ? suggestions : ALL_DEFAULT_COVER_SUGGESTIONS).slice(0, 10);
 
   useEffect(() => {
     if (!open) return undefined;
+    setKind("title");
     setActiveIndex(0);
     window.requestAnimationFrame(() => {
       scrollerRef.current?.scrollTo({ left: 0, behavior: "auto" });
@@ -15195,15 +15198,27 @@ function CoverSuggestionPicker({
       >
         <div className="mb-4 flex items-center justify-between gap-3 md:gap-4">
           <div>
-            <h2 id="cover-suggestion-title" className="text-lg font-semibold">表紙タイトルの候補</h2>
-            <p className="book-cover-suggestions__hint mt-1 text-sm">タイトルとサブタイトルを選べます。</p>
+            <h2 id="cover-suggestion-title" className="text-lg font-semibold">表紙のおすすめ</h2>
           </div>
           <button type="button" onClick={onClose} className="book-cover-suggestions__control min-h-11 shrink-0 rounded-full border px-4 text-sm">
             閉じる
           </button>
         </div>
 
-        {status === "loading" ? (
+        <div className="book-finishing__suggestion-tabs" role="group" aria-label="おすすめの種類">
+          <button type="button" className="book-cover-suggestions__control" aria-pressed={kind === "title"}
+            onClick={() => { setKind("title"); setActiveIndex(0); }}>タイトルとサブタイトル</button>
+          <button type="button" className="book-cover-suggestions__control" aria-pressed={kind === "footer"}
+            onClick={() => setKind("footer")}>表紙下部の一行</button>
+        </div>
+        {kind === "footer" ? (
+          <div className="book-finishing__footer-suggestions">
+            {["大切な家族へ", "家族に残す一冊", "これからの世代へ"].map(line => (
+              <button type="button" className="book-cover-suggestions__card" key={line}
+                onClick={() => onSelectFooter(line)}>{line}</button>
+            ))}
+          </div>
+        ) : status === "loading" ? (
           <div className="book-cover-suggestions__card flex min-h-[10rem] items-center justify-center rounded-3xl border">
             <p className="book-cover-suggestions__hint text-sm" role="status">候補を考えています…</p>
           </div>
@@ -15262,7 +15277,7 @@ function CoverSuggestionPicker({
           </>
         )}
 
-        {message && <p className="book-cover-suggestions__message mt-2 text-center text-sm leading-relaxed">{message}</p>}
+        {kind === "title" && message && <p className="book-cover-suggestions__message mt-2 text-center text-sm leading-relaxed">{message}</p>}
       </div>
     </div>,
     document.body
@@ -18058,6 +18073,29 @@ export function Scene_BookBuilder({
   const premiumTitle = premiumTitleOverride ?? bookTitle;
   const premiumSubtitle = premiumSubtitleOverride ?? bookSubtitle;
   const premiumFooterText = premiumFooterOverride ?? bookFooterText;
+  const showingPremium = shownCover === "premium";
+  const setDisplayedCoverTitle = value => {
+    if (showingPremium) setPremiumTitleOverride(value);
+    else {
+      setPremiumTitleOverride(current => current ?? bookTitle);
+      setBookTitle(value);
+    }
+  };
+  const setDisplayedCoverSubtitle = value => {
+    if (showingPremium) setPremiumSubtitleOverride(value);
+    else {
+      setPremiumSubtitleOverride(current => current ?? bookSubtitle);
+      setBookSubtitle(value);
+    }
+  };
+  const setDisplayedCoverFooter = value => {
+    if (showingPremium) setPremiumFooterOverride(value);
+    else {
+      setPremiumFooterOverride(current => current ?? bookFooterText);
+      setBookFooterText(value);
+    }
+  };
+  const displayedStandardColor = standardPreviewColor ?? printCoverColor;
   const bulkReprintInquiryHref = `mailto:sugawara@saltlight.co.jp?subject=${encodeURIComponent(
     "たて糸♾️よこ糸ブック 31冊以上の増刷について"
   )}&body=${encodeURIComponent([
@@ -18834,162 +18872,78 @@ export function Scene_BookBuilder({
         <section className="book-finishing__width book-finishing__content" aria-label={steps[stepIndex]}>
         {stepIndex === 0 && (
           <div className="book-finishing__cover-step">
-            <div className="book-finishing__cover-switch" role="group" aria-label="冊子を見比べる">
-              {["standard", "premium"].map(edition => <button type="button" key={edition} data-admin-read-action
-                className="book-finishing__control" aria-pressed={shownCover === edition}
-                onClick={() => setSelectedCover(edition)}>
-                {coverNames[edition]}{purchasedCover === edition && <small>申込み済み</small>}
-              </button>)}
-            </div>
             <div className="book-finishing__cover-layout">
+              <div className="book-finishing__cover-actions">
+                <div className="book-finishing__cover-switch" role="group" aria-label="冊子を見比べる">
+                  {["standard", "premium"].map(edition => <button type="button" key={edition} data-admin-read-action
+                    className="book-finishing__control" aria-pressed={shownCover === edition}
+                    onClick={() => setSelectedCover(edition)}>
+                    {coverNames[edition]}{purchasedCover === edition && <small>申込み済み</small>}
+                  </button>)}
+                </div>
+                <button type="button" className="book-finishing__control book-finishing__binding-video-trigger" data-admin-read-action
+                  aria-haspopup="dialog" onClick={() => {
+                    bindingVideoDialog.current.showModal();
+                    setBindingVideoOpen(true);
+                  }}>
+                  <Play size={16} aria-hidden="true" />動画で実物を見る
+                </button>
+              </div>
               <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
-                {shownCover === "premium"
+                {showingPremium
                   ? <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle}
                     footerText={premiumFooterText} coverColor={PREMIUM_CLOTH_COLOR}
                     coverStyle="cloth" bindingType="hardcover" />
                   : <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
-                    coverPhoto={coverPhoto} coverColor={standardPreviewColor ?? printCoverColor} bindingType="softcover" />}
-                <div className="book-finishing__binding-video-actions">
-                  <button type="button" className="book-finishing__control" data-admin-read-action
-                    aria-haspopup="dialog" onClick={() => {
-                      bindingVideoDialog.current.showModal();
-                      setBindingVideoOpen(true);
-                    }}>
-                    <Play size={16} aria-hidden="true" />動画で実物を見る
-                  </button>
-                </div>
+                    coverPhoto={coverPhoto} coverColor={displayedStandardColor} bindingType="softcover" />}
               </div>
-
-            {shownCover === "premium" && !viewerOnly && (purchasedCover === "premium" || premiumCopyCount > 0) && (
-                <fieldset disabled={readOnly} className="glass-card book-finishing__cover-settings p-5">
-                  <h2 className="book-finishing__heading">プレミアム冊子の表紙</h2>
-
-                  <p className="mb-5 text-sm text-white/45">深緑の布張り・金の箔押し</p>
-                  <div className="book-finishing__title-fields">
-                    <label>タイトル
-                      <input type="text" value={premiumTitle} className="quiet-input"
-                        onChange={event => setPremiumTitleOverride(event.target.value)} />
-                    </label>
-                    <label>サブタイトル
-                      <input type="text" value={premiumSubtitle} placeholder="任意" className="quiet-input"
-                        onChange={event => setPremiumSubtitleOverride(event.target.value)} />
-                    </label>
-                    <label>表紙下部の一行（任意）
-                      <input type="text" value={premiumFooterText} placeholder="例：2026年8月" maxLength={30} className="quiet-input"
-                        onChange={event => setPremiumFooterOverride(event.target.value)} />
-                    </label>
-                  </div>
+              {!viewerOnly && <div className="glass-card book-finishing__cover-settings">
+                <div className="book-finishing__cover-settings-heading">
+                  <h2 className="book-finishing__heading">表紙の文字</h2>
+                  {!readOnly && <button type="button" className="book-finishing__control" aria-haspopup="dialog"
+                    onClick={() => setCoverSuggestionPickerOpen(true)}>おすすめから選ぶ</button>}
+                </div>
+                <fieldset disabled={readOnly} className="book-finishing__title-fields">
+                  <label>タイトル
+                    <input type="text" value={showingPremium ? premiumTitle : bookTitle} className="quiet-input"
+                      onChange={event => setDisplayedCoverTitle(event.target.value)} />
+                  </label>
+                  <label>サブタイトル
+                    <input type="text" value={showingPremium ? premiumSubtitle : bookSubtitle} className="quiet-input"
+                      placeholder="任意" onChange={event => setDisplayedCoverSubtitle(event.target.value)} />
+                  </label>
+                  <label>表紙下部の一行
+                    <input type="text" value={showingPremium ? premiumFooterText : bookFooterText} className="quiet-input"
+                      placeholder="任意" maxLength={30} onChange={event => setDisplayedCoverFooter(event.target.value)} />
+                  </label>
                 </fieldset>
-            )}
-            {shownCover === "standard" && purchasedCover === "premium" && !viewerOnly && <div className="glass-card book-finishing__cover-settings p-5">
-              <h2 className="book-finishing__heading">スタンダード冊子の表紙</h2>
-              <div className="book-finishing__compare-colors" role="group" aria-label="スタンダード冊子の色を試す">
-                {colors.map(color => <button type="button" key={color.value} className="book-finishing__control"
-                  aria-pressed={(standardPreviewColor ?? printCoverColor) === color.value}
-                  onClick={() => setComparisonStandardColor(color.value)}>
-                  <span style={{backgroundColor:color.value}} aria-hidden="true"/>{color.label}
-                </button>)}
-              </div>
-            </div>}
-            {shownCover === "standard" && purchasedCover === "standard" && !viewerOnly && <fieldset disabled={readOnly} className="glass-card book-finishing__cover-settings p-5">
-              <h2 className="book-finishing__heading">スタンダード冊子の表紙</h2>
-              <div className="mb-4">
-                <p className="text-white/40 text-xs tracking-widest mb-3">表紙写真（任意）</p>
-                <button
-                  type="button"
-                  onClick={() => setCoverPhotoCorrectionOpen(true)}
-                  className="btn-quiet w-full py-4 rounded-full text-white/80"
-                >
-                  {coverPhoto ? "写真を調整" : "写真を添える"}
-                </button>
-              </div>
-
-              <div className="mb-4">
-                <p className="text-white/40 text-xs tracking-widest mb-3">
-                  表紙の色
-                </p>
-
-                <div className="grid grid-cols-4 gap-2">
-                  {colors.map(color => (
-                    <button
-                      key={color.value}
-                      type="button"
-                      onClick={() => {
-                        setPrintCoverColor(color.value);
-                      }}
-                      className={`flex min-w-0 flex-col items-center rounded-2xl border px-1 py-3 transition ${
-                        printCoverColor === color.value
-                          ? "border-white/55 bg-white/[0.06]"
-                          : "border-white/[0.08] bg-white/[0.015]"
-                      }`}
-                      aria-label={color.label}
-                      aria-pressed={printCoverColor === color.value}
-                    >
-                      <span
-                        className="mb-2 h-9 w-9 rounded-full border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.18)]"
-                        style={{ backgroundColor: color.value }}
-                      />
-                      <span className="block min-h-[1.7rem] text-center text-[0.58rem] leading-[1.35] text-white/48">
-                        {color.label}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="book-finishing__title-fields">
-                <label>タイトル
-                  <input type="text" value={bookTitle}
-                    onChange={e => setBookTitle(e.target.value)} className="quiet-input" />
-                </label>
-                <label>サブタイトル
-                  <input
-                    type="text"
-                    value={bookSubtitle}
-                    onChange={e => setBookSubtitle(e.target.value)}
-                    placeholder="任意"
-                    className="quiet-input"
-                  />
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => setCoverSuggestionPickerOpen(true)}
-                  className="flex w-full items-center justify-between rounded-2xl border border-white/[0.08] bg-white/[0.018] px-4 py-3 text-left transition hover:bg-white/[0.04]"
-                >
-                  <span>
-                    <span className="block text-[0.75rem] text-white/62">タイトル/サブタイトルのおすすめを見る</span>
-                  </span>
-                  <ChevronRight size={16} className="shrink-0 text-white/30" />
-                </button>
-
-                <label>表紙下部の一行（任意）
-                  <input
-                    type="text"
-                    value={bookFooterText}
-                    onChange={e => setBookFooterText(e.target.value)}
-                    placeholder="例：2026年8月"
-                    maxLength={30}
-                    className="quiet-input"
-                  />
-                </label>
-
-                {coverSettingsSaveError && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200/15 bg-rose-300/[0.04] px-4 py-3">
-                    <p className="text-[0.65rem] text-rose-100/60">{coverSettingsSaveError}</p>
-                    <button type="button" onClick={retryCoverSettingsSave} className="shrink-0 text-[0.65rem] text-white/58">
-                      もう一度保存
-                    </button>
+                {!showingPremium && <div className="book-finishing__cover-colors">
+                  <p>表紙の色 <span>{colors.find(color => color.value === displayedStandardColor)?.label}</span></p>
+                  <div className="book-finishing__compare-colors" role="group" aria-label="スタンダード冊子の表紙色">
+                    {colors.map(color => <button type="button" key={color.value} className="book-finishing__control"
+                      aria-label={color.label} aria-pressed={displayedStandardColor === color.value}
+                      disabled={readOnly && purchasedCover === "standard"} onClick={() => {
+                        if (purchasedCover === "premium") setComparisonStandardColor(color.value);
+                        else setPrintCoverColor(color.value);
+                      }}>
+                      <span style={{backgroundColor: color.value}} aria-hidden="true" />{color.shortLabel}
+                    </button>)}
                   </div>
+                  {purchasedCover === "standard" && <button type="button" className="book-finishing__control mt-3"
+                    disabled={readOnly} onClick={() => setCoverPhotoCorrectionOpen(true)}>
+                    {coverPhoto ? "表紙写真を調整" : "表紙写真を添える"}
+                  </button>}
+                </div>}
+                {coverSettingsSaveError && !readOnly && <div className="mt-3 flex items-center justify-between gap-3">
+                  <p role="alert" className="text-sm text-rose-100/60">{coverSettingsSaveError}</p>
+                  <button type="button" className="book-finishing__control" onClick={retryCoverSettingsSave}>もう一度保存</button>
+                </div>}
+                {!readOnly && (mayPay || supabaseClient?.operator === "studio") && (
+                  <button type="button" className="book-finishing__control book-finishing__cover-reprint"
+                    onClick={() => openReprints(shownCover)}>この冊子を増刷する</button>
                 )}
-              </div>
-            </fieldset>}
-
+              </div>}
             </div>
-            {!readOnly && !viewerOnly && (mayPay || supabaseClient?.operator === "studio") && (
-              <button type="button" className="book-finishing__control book-finishing__cover-reprint"
-                onClick={() => openReprints(shownCover)}>この冊子を増刷する</button>
-            )}
             {!readOnly && !viewerOnly && (
               <CoverSuggestionPicker
                 open={coverSuggestionPickerOpen}
@@ -18998,8 +18952,12 @@ export function Scene_BookBuilder({
                 message={coverSuggestionMessage}
                 onClose={() => setCoverSuggestionPickerOpen(false)}
                 onSelect={suggestion => {
-                  setBookTitle(suggestion.title);
-                  setBookSubtitle(suggestion.subtitle);
+                  setDisplayedCoverTitle(suggestion.title);
+                  setDisplayedCoverSubtitle(suggestion.subtitle);
+                  setCoverSuggestionPickerOpen(false);
+                }}
+                onSelectFooter={line => {
+                  setDisplayedCoverFooter(line);
                   setCoverSuggestionPickerOpen(false);
                 }}
               />
