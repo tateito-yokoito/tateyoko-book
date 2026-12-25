@@ -1,3 +1,4 @@
+import { interviewRing, mergeInterviewRing } from './lib/privateInterviewRing.js';
 import { isStudioPreparing } from './StudioPreparationNotice.jsx';
 import {unionFields,supportsUnionDetails} from './lib/treeUnion.js';
 import {attachPersonalAudio} from './lib/familyPlaceData.js'
@@ -712,11 +713,19 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         return;
       }
       if (!isCurrent()) return;
+      if (!publicDemo && personId === selfId) {
+        try {
+          nextBookStories = mergeInterviewRing(nextBookStories, await interviewRing(dataClient, personId));
+        } catch {
+          if (isCurrent()) setProjectsStatus('error');
+        }
+        if (!isCurrent()) return;
+      }
       setBookStories(nextBookStories);
       setProjectsStatus('ready');
     }
     setLoadedPersonScope(scope);
-  }, [publicDemo,dataClient,demo,treePreview,personAccountScope,user?.id,contextualRecords,canPublishTsumugi]);
+  }, [selfId,publicDemo,dataClient,demo,treePreview,personAccountScope,user?.id,contextualRecords,canPublishTsumugi]);
   useEffect(() => {
     if (publicDemo) return undefined;
     let live = true;
@@ -1665,7 +1674,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     await loadPerson(person.id);
     return updated;
   };
-  const loadRingMedia = async story => story.source === 'published'
+  const loadRingMedia = async story => story.source === 'privateInterview'
+    ? await (async () => {
+      if (!story.audioPath) return [];
+      const {data,error} = await dataClient.storage.from('audio').createSignedUrl(story.audioPath,600);
+      if (error) throw error;
+      return [{id:story.id,kind:'audio',url:data.signedUrl}];
+    })()
+    : story.source === 'published'
     ? (await Promise.all([
       loadSampleWebBookAssets(supabaseClient, story, 'photo', story.item.photos || []),
       loadSampleWebBookAssets(supabaseClient, story, 'audio', story.item.audio || []),
@@ -2382,7 +2398,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       <BookLoading message={failedPersonScope === personScope ? '人物ページを読み込めませんでした。' : '人物ページを読み込んでいます…'}
         onRetry={failedPersonScope === personScope ? () => retryPersonLoad(attempt => attempt + 1) : undefined}
         onBack={backFromPerson}/>}
-    {screen === 'person' && person && personContentAvailable && <FamilyPersonPage key={person.id} preparationState={personPreparationState} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={loadedPersonScope === personScope ? stories : []} bookStories={bookStories}
+    {screen === 'person' && person && personContentAvailable && <FamilyPersonPage key={person.id} preparationState={personPreparationState} onMemberRelativeAdded={!publicDemo && !canManageFamily && !person.profile_read_only ? () => window.location.reload() : null} person={person} stories={loadedPersonScope === personScope ? stories : []} bookStories={bookStories.filter(row=>!row.privateInterview)}
       initialTimelineEventId={homeActivityIntent?.personId === person.id ? homeActivityIntent.eventId : null}
       initialStoryId={homeActivityIntent?.personId === person.id ? homeActivityIntent.storyId : null}
       ringStories={[
@@ -2394,7 +2410,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           visibility:row.visibility, revision:row.revision, hasAudio:row.has_audio,
           photoCount:row.photo_count, unlinkedTrial:row.unlinked_trial,
         })),
-        ...bookStories.map(row => ({ source:'book', id:row.id, projectId:row.book_project_id,
+        ...bookStories.map(row => ({ source:row.privateInterview?'privateInterview':'book', readOnly:row.privateInterview, audioPath:row.audioPath, id:row.id, projectId:row.book_project_id,
           questionId:row.question_id, canEdit:row.can_edit, canLock:row.can_lock, canDelete:row.can_delete,
           theme:row.chapter, question:row.question_text, body:row.body,
           sequenceOrder:row.sequence_order,
@@ -2409,7 +2425,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       ringCanEdit={person.id === selfId} onSaveRingStory={saveRingStory} onDeleteRingStory={publicDemo ? null : deleteRingStory}
       onLockRingStory={lockRingStory} onLoadRingMedia={loadRingMedia}
-      onRingUsage={(action, story) => story.source !== 'published' && measureUsage(action, story.source, story.id)}
+      onRingUsage={(action, story) => story.source !== 'published' && story.source !== 'privateInterview' && measureUsage(action, story.source, story.id)}
       renderRingStorySharing={contextualRecords && person.id===selfId ? selectedStory =>
         selectedStory.source==='free' ? <FamilyStorySharing key={selectedStory.id} client={dataClient}
           story={selectedStory} onSaved={()=>loadPerson(person.id)}/> : null : null}
