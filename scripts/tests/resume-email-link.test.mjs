@@ -8,6 +8,8 @@ test('returns to the same ordinary login route when the emailed link has expired
   assert.equal(expiredResumeEmailDestination(origin + '/login#error=access_denied&error_code=otp_expired&error_description=Expired'), '/login');
   assert.equal(expiredResumeEmailDestination(origin + '/?app=1&error_code=otp_expired'), '/?app=1');
   assert.equal(expiredResumeEmailDestination(origin + '/app?beta=1#error_code=otp_expired'), '/app?beta=1');
+  assert.equal(expiredResumeEmailDestination(origin + '/index.html?app=1#error_code=otp_expired'), '/?app=1');
+  assert.equal(expiredResumeEmailDestination(origin + '/index.html#error_code=otp_expired'), '/app');
 });
 
 test('leaves successful sign-ins and other purpose-specific authentication routes alone', () => {
