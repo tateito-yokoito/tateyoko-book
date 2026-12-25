@@ -158,7 +158,12 @@
 .photo-correction-family-tone > .glass-card :is(p, span) { color: var(--photo-muted); }
 .photo-correction-family-tone > .glass-card input[type="range"] { accent-color: var(--photo-green); }
 
-.book-cover-photo-tone { background: rgb(28 40 31 / 45%); }
+/* The BOOK cover editor is portaled outside the finishing screen. */
+.book-cover-photo-tone {
+  background: rgb(28 40 31 / 45%);
+  font-family: var(--book-ui-font);
+}
+.book-cover-photo-tone :is(.text-narrative, button, input) { font-family: inherit; }
 .book-cover-photo-tone .book-cover-photo-sheet { background: var(--photo-paper); border-color: var(--photo-line); }
 .book-cover-photo-tone .book-cover-photo-sheet :is(p, label, button, svg)[class*="text-white"] { color: var(--photo-ink); }
 .book-cover-photo-tone .book-cover-photo-sheet :is(.bg-black\/20,.bg-black\/55) { background-color: var(--photo-soft); border-color: var(--photo-line); }
