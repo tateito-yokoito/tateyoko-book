@@ -112,30 +112,26 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "https://wquxjeqkumoss
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 
 const expiredResumeDestination = typeof window === 'undefined' ? null : expiredResumeEmailDestination(window.location.href);
-let pendingResumeEmailRecovery = Boolean(expiredResumeDestination);
-let pendingResumeEmailTicket = null;
-if (typeof window !== 'undefined') {
+export const initialResumeEmailRecovery = (() => {
+  if (typeof window === 'undefined') return null;
   const url = new URL(window.location.href);
-  if (url.searchParams.has(resumeEmailRetryParam)) {
-    if (expiredResumeDestination) {
-      pendingResumeEmailTicket = activeResumeEmailRetryTicket(url.searchParams.get(resumeEmailRetryParam));
-    }
-    url.searchParams.delete(resumeEmailRetryParam);
-    window.history.replaceState(window.history.state, '', expiredResumeDestination || url.pathname + url.search + url.hash);
-  } else if (expiredResumeDestination) {
-    window.history.replaceState(window.history.state, '', expiredResumeDestination);
+  const state = window.history.state;
+  if (expiredResumeDestination) {
+    const recovery = { ticket:activeResumeEmailRetryTicket(url.searchParams.get(resumeEmailRetryParam)) };
+    window.history.replaceState({ ...state, resumeEmailRecovery:recovery }, '', expiredResumeDestination);
+    return recovery;
   }
-}
+  if (url.searchParams.has(resumeEmailRetryParam)) {
+    url.searchParams.delete(resumeEmailRetryParam);
+    const nextState = { ...state };
+    delete nextState.resumeEmailRecovery;
+    window.history.replaceState(nextState, '', url.pathname + url.search + url.hash);
+    return null;
+  }
+  return state?.resumeEmailRecovery || null;
+})();
 import {frameClient} from "./admin/operatorFrame.js";
 export const supabaseClient = frameClient() || createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-if (pendingResumeEmailRecovery) {
-  void supabaseClient.auth.getSession().then(({ data }) => {
-    if (data?.session) {
-      pendingResumeEmailRecovery = false;
-      pendingResumeEmailTicket = null;
-    }
-  }).catch(() => {});
-}
 configureSkyClient(supabaseClient);
 const applicationSupabaseClient = supabaseClient;
 const FamilyPhotoStoryFlow = React.lazy(() => import('./FamilyPhotoStoryFlow.jsx'));
@@ -10722,7 +10718,8 @@ function Scene_TokenInvalid({ onBack, issue = "invalid", onRetry }) {
 
 export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   existingAccountOnly = false, familyPlaceLogin = false, familyTrialSave = false,
-  familyLineInvite = false, authReturnUrlOverride = null, paidReceiptEmail = null }) {
+  familyLineInvite = false, authReturnUrlOverride = null, paidReceiptEmail = null, resumeEmailRecovery
+}) {
   const supporterInvitationUrl = getSupporterInvitationUrlFromCurrentLocation();
   const authReturnUrl = authReturnUrlOverride || getAuthReturnUrlFromCurrentLocation();
   const preferEmailCode = familyPlaceLogin &&
@@ -10740,16 +10737,9 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   // separate account-linking tests are complete.
   const lineAuthEnabled = import.meta.env.VITE_LINE_AUTH_ENABLED === "true"
     && !isTrialEntry && !isGiftEntry && !isFamilyInviteEntry && !isSupporterInviteLogin;
-  const [recoveringEmailLink, setRecoveringEmailLink] = useState(pendingResumeEmailRecovery
-    && !paidReceiptEmail && !familyTrialSave && !familyLineInvite && !isSupporterInviteLogin);
-  const [resumeEmailTicket, setResumeEmailTicket] = useState(recoveringEmailLink ? pendingResumeEmailTicket : null);
+  const [recoveringEmailLink, setRecoveringEmailLink] = useState(Boolean(resumeEmailRecovery));
+  const [resumeEmailTicket, setResumeEmailTicket] = useState(resumeEmailRecovery?.ticket || null);
   const [resumeEmailSent, setResumeEmailSent] = useState(false);
-  useEffect(() => {
-    if (recoveringEmailLink) {
-      pendingResumeEmailRecovery = false;
-      pendingResumeEmailTicket = null;
-    }
-  }, [recoveringEmailLink]);
   const [emailSendError, setEmailSendError] = useState('');
   const [mode, setMode] = useState(
     paidReceiptEmail ? "paid_receipt" : isSupporterInviteLogin ? "supporter"
@@ -11452,7 +11442,7 @@ if (isNewMode && !familyPlaceLogin) {
             <p className="ui-small">{resumeEmailSent
               ? "この端末で、いま届いたメールのボタンを押してください。"
               : resumeEmailTicket
-                ? "このリンクは使用済みか、有効期限が切れています。前のメールと同じアドレスに、新しいリンクを送れます。"
+                ? "このリンクは使用済みか、有効期限が切れています。元の宛先に新しいリンクを送れます。"
                 : "このリンクは使用済みか、有効期限が切れています。登録したメールアドレスに、新しいリンクを送ります。"}
             </p>
           </div> : <div className="space-y-4 text-narrative">
@@ -11511,7 +11501,7 @@ if (isNewMode && !familyPlaceLogin) {
             disabled={loading}
             className="w-full py-3 text-white/45 text-sm underline underline-offset-4"
           >
-            {recoveringEmailLink ? "ほかの方法でログインする" : "戻る"}
+            {recoveringEmailLink ? "ほかのアカウント・方法でログイン" : "戻る"}
           </button>}
         </form>
       )}

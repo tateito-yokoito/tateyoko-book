@@ -19,7 +19,7 @@ const credentials = ['access_token', 'refresh_token', 'code', 'token_hash'];
 
 export function expiredResumeEmailDestination(href) {
   const url = new URL(href);
-  if (!loginPaths.has(url.pathname)) return null;
+  if (!loginPaths.has(url.pathname) && url.pathname !== '/index.html') return null;
 
   const fragment = new URLSearchParams(url.hash.slice(1));
   const query = url.searchParams;
@@ -33,5 +33,25 @@ export function expiredResumeEmailDestination(href) {
   }
   query.delete(resumeEmailRetryParam);
   url.hash = fragment.toString();
+  // The public homepage relays callback fragments through the app shell.
+  if (url.pathname === '/index.html') url.pathname = '/';
+  if (url.pathname === '/' && !url.search) url.pathname = '/app';
   return url.pathname + url.search + url.hash;
+}
+
+export async function confirmResumeEmailSession(client, ticket) {
+  if (!activeResumeEmailRetryTicket(ticket)) return false;
+  try {
+    const { data:{ session } } = await client.auth.getSession();
+    if (!session?.access_token || !session.user?.id) return false;
+    const { data, error } = await client.functions.invoke('resume-email-retry', {
+      body:{ action:'match_session', ticket },
+      headers:{ Authorization:'Bearer ' + session.access_token },
+    });
+    if (error || data?.status !== 'same_account') return false;
+    const current = await client.auth.getSession();
+    return current.data.session?.user?.id === session.user.id;
+  } catch {
+    return false;
+  }
 }
