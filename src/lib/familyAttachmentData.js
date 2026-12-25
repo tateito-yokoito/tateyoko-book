@@ -7,6 +7,9 @@ function read(client, body, token) {
   }).then(({ data, error, response }) => {
     if (error) throw error;
     const mime = response?.headers.get('X-Media-Type');
+    // The operator client fetches media in the parent window. The preview and
+    // its cache expect a Blob created in the person page's own window.
+    if (client.operator) return new Blob([data], { type:mime || data.type });
     return mime ? data.slice(0, data.size, mime) : data;
   });
 }
