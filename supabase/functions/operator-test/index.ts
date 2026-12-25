@@ -402,11 +402,11 @@ async function request(actor:string,b:any,put:any){
     const group=setup.groups[Number(a.input_group)-1]
     if(op==='ring'){
      const {id,slot,title,body}=payload
-     check(typeof body==='string'&&typeof title==='string'&&typeof id==='string'&&Number.isInteger(slot)&&slot>=1&&slot<=3&&(!d.locked||slot!==1))
+     check(typeof body==='string'&&typeof title==='string'&&typeof id==='string'&&Number.isInteger(slot)&&slot>=1&&slot<=3)
      const index=setup.rings.findIndex((r:any,i:number)=>(r.id||'ring-'+i)===id)
      if(index>=0)setup.rings[index]={...setup.rings[index],id,slot,body}
      else{
-      check(/^[a-f0-9-]{36}$/.test(id)&&setup.rings.length<(d.locked?2:3)&&!setup.rings.some((r:any)=>r.slot===slot))
+      check(/^[a-f0-9-]{36}$/.test(id)&&setup.rings.length<3&&!setup.rings.some((r:any)=>r.slot===slot))
       setup.rings.push({id,slot,title,body})
      }
     }else if(name==='create_family_sharing_group')setup.groups.push({name:a.input_name.trim(),ids:[d.subject]})
@@ -518,7 +518,7 @@ async function request(actor:string,b:any,put:any){
       &&b.path.startsWith('interview-work/'+d.project+'/')||
      d.doc.stories?.some((x:any)=>[...(x.audio||[]),...(x.photos||[])].some(m=>m.path===b.path))
       &&['audio','photos'].includes(b.bucket)&&b.path.startsWith('interview-work/'+s.project+'/')
-      || b.bucket==='audio'&&d.locked?.path===b.path&&b.path.startsWith(s.recipient+'/'+d.locked.id+'/studio-'))){
+      || b.bucket==='audio'&&d.locked&&[d.locked,...(d.locked.additional||[])].some((r:any)=>r.path===b.path&&b.path.startsWith(s.recipient+'/'+r.id+'/studio-')))){
       check(!/[\\%?#]/.test(b.path)&&!b.path.split('/').some((x:string)=>!x||x==='.'||x==='..'))
       await audit('draft-media',d.project)
       return {bucket:b.bucket,path:b.path}
