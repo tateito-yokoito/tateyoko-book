@@ -1,3 +1,4 @@
+import { suggestCoverFromStories } from "../_shared/book-cover-suggestions.ts";
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireExperienceProcessing } from "../_shared/experience-access.ts";
@@ -47,6 +48,27 @@ serve(async (req) => {
     const serviceClient = createClient(supabaseUrl, serviceRoleKey);
     await requireProjectAccess(serviceClient, bookProjectId, user.id);
     await requireExperienceProcessing(serviceClient, bookProjectId, user.id);
+    if (body.wholeStory === true) {
+      const { data: work, error: workError } = await authClient.rpc("get_book_work", { input_project_id: bookProjectId });
+      if (workError) throw workError;
+      const answerIds: string[] = Array.isArray(work?.answer_ids) ? work.answer_ids : [];
+      const texts = new Map<string,string>();
+      for (let offset = 0; offset < answerIds.length; offset += 100) {
+        const { data: answers, error } = await serviceClient.from("answers")
+          .select("id, transcript_edited, transcript_readable, transcript_clean, transcript_raw, snippet")
+          .eq("book_project_id", bookProjectId)
+          .eq("answer_personal_only", false)
+          .or("access_override.is.null,access_override.neq.private_forever")
+          .in("id", answerIds.slice(offset, offset + 100));
+        if (error) throw error;
+        for (const answer of answers || []) {
+          texts.set(answer.id, answer.transcript_edited || answer.transcript_readable ||
+            answer.transcript_clean || answer.transcript_raw || answer.snippet || "");
+        }
+      }
+      const suggestions = await suggestCoverFromStories(answerIds.map(id => texts.get(id) || "")).catch(() => []);
+      return jsonResponse({ success: true, suggestions });
+    }
     const helper = await isStoryHelper(serviceClient, bookProjectId, user.id);
 
     const { data: stored } = await serviceClient

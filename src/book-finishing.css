@@ -182,8 +182,8 @@
   flex-wrap: wrap;
   min-width: 0;
 }
+.book-finishing__cover-stage { grid-area: cover; min-width: 0; }
 .book-finishing__cover {
-  grid-area: cover;
   overflow: hidden;
   border-radius: 14px;
   border: 1px solid var(--book-line);
@@ -303,9 +303,9 @@
     grid-template-rows: auto 1fr;
   }
   .book-finishing__scroll:has(.book-finishing__cover-layout) { container-type: size; }
-  .book-finishing__cover { position: sticky; top: 14px; }
+  .book-finishing__cover-stage { position: sticky; top: 10px; }
   .book-finishing__cover .book-cover-preview {
-    width: min(100%, max(280px, calc((100cqh - clamp(15px, 2.8vw, 30px) - 12px) * 1.32)));
+    width: min(100%, max(260px, calc((100cqh - 74px) * 1.32)));
   }
   .book-finishing__paper-layout,
   .book-finishing__options { grid-template-columns: minmax(0, 1fr) minmax(0, .78fr); }
@@ -334,7 +334,7 @@
   .book-finishing__steps button span { width: 18px; height: 18px; }
   .book-finishing__cover {
     width: calc(100% + 2 * var(--finishing-padding));
-    justify-self: center;
+    margin-inline: calc(-1 * var(--finishing-padding));
     border: 0;
     border-radius: 0;
   }
@@ -536,4 +536,87 @@
   width: 100%;
   max-height: calc(100dvh - 110px);
   background: #111;
+}
+
+.book-finishing--compact-cover .book-finishing__bar { padding-block: 4px; }
+.book-finishing--compact-cover .book-finishing__steps { padding-bottom: 4px; }
+.book-finishing--compact-cover .book-finishing__steps button { min-height: 36px; }
+.book-finishing--compact-cover .book-finishing__content { padding-block: 10px; }
+.book-finishing--compact-cover .book-finishing__cover-layout { gap: 8px clamp(12px, 2vw, 24px); }
+.book-finishing--compact-cover .book-finishing__cover-settings { padding: 12px; }
+.book-finishing--compact-cover .book-finishing__title-fields { gap: 7px; }
+.book-finishing--compact-cover .book-finishing__cover-settings-heading { margin-bottom: 6px; }
+.book-finishing--compact-cover .book-finishing__cover-colors { margin-top: 9px; padding-top: 7px; }
+.book-finishing--compact-cover .book-finishing__cover-reprint { margin-top: 8px; }
+.book-finishing__cover-copy { display: grid; padding: 0 2px 6px; font-size: 15px; line-height: 1.35; }
+.book-finishing__cover-copy span { font-size: 12px; color: var(--book-muted); }
+.book-finishing__cover-notes { display: grid; justify-items: end; text-align: right; }
+.book-finishing__cover-hint { color: #97511e; font-size: 11px; line-height: 1.35; margin: 2px 0 0; }
+.book-finishing__cover-colors .book-finishing__cover-hint { margin: 5px 0; }
+.book-cover-sample-label {
+  position: absolute;
+  right: 5%;
+  bottom: 6%;
+  padding: 0 .4em;
+  border-radius: 2px;
+  background: #26352fdd;
+  color: white;
+  font-size: clamp(8px, 2cqw, 12px);
+}
+.book-finishing__cover-photo-tools details { margin-top: 5px; }
+.book-finishing__cover-photo-tools summary { padding-block: 5px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.book-finishing__landscapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.book-finishing__landscapes button { display: grid; gap: 3px; padding: 3px; font-size: 11px; }
+.book-finishing__landscapes img { width: 100%; aspect-ratio: 1.65; object-fit: cover; border-radius: 5px; }
+
+.book-cover-editor-dialog { max-width: 520px; max-height: 100%; overflow-y: auto; padding: 12px; border-radius: 16px 16px 0 0; }
+.book-cover-editor-dialog__bar { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-block: 4px 8px; }
+.book-cover-editor-dialog__bar.justify-end { justify-content: flex-end; margin-bottom: 0; }
+.book-cover-editor-dialog__bar h2 { font-weight: 700; }
+.book-cover-editor-dialog :is(.book-cover-suggestions__control,.book-cover-suggestions__action) {
+  min-height: 40px; padding: 5px 9px; border: 1px solid currentColor; border-radius: 8px; font-size: 13px;
+}
+.book-cover-editor-dialog button:disabled { opacity: .55; }
+.book-cover-editor-dialog__choices { display: flex; gap: 5px; margin-block: 5px; }
+.book-cover-editor-dialog__choices > div { display: flex; min-width: 0; gap: 5px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
+.book-cover-editor-dialog__choices button { flex: none; white-space: nowrap; }
+.book-cover-editor-dialog__choices button[aria-pressed="true"] { font-weight: 700; outline: 1px solid currentColor; outline-offset: -2px; }
+.book-cover-editor-dialog__preview .book-cover-preview { max-width: min(100%, 315px, 48dvh); }
+.book-cover-editor-dialog__fields { display: flex; gap: 7px; margin-block: 6px; }
+.book-cover-editor-dialog__fields label { flex: 1; min-width: 0; font-size: 12px; }
+.book-cover-editor-dialog__fields input { display: block; width: 100%; margin-top: 3px; padding: 6px; border: 1px solid currentColor; border-radius: 6px; font-size: 16px; }
+@media (min-width: 768px) {
+  .book-cover-editor-dialog { border-radius: 16px; }
+}
+@media (max-width: 620px) {
+  .book-finishing--compact-cover .book-finishing__cover { background: #ebd6bd; }
+  .book-finishing--compact-cover .book-finishing__cover .book-cover-preview { width: min(100%, 40dvh); }
+  .book-finishing--compact-cover .book-finishing__cover-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(80px, auto);
+    gap: 3px;
+  }
+  .book-finishing--compact-cover .book-finishing__cover-switch { flex-wrap: nowrap; gap: 3px; }
+  .book-finishing--compact-cover .book-finishing__cover-switch button {
+    min-width: 0;
+    padding-inline: 4px;
+    white-space: nowrap;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .book-finishing--compact-cover .book-finishing__edition-suffix { display: none; }
+  .book-finishing--compact-cover .book-finishing__cover-switch small {
+    white-space: nowrap;
+    font-size: 9px;
+  }
+  .book-finishing--compact-cover .book-finishing__binding-video-trigger {
+    min-height: 30px;
+    padding: 2px 0;
+    gap: 3px;
+    border-color: transparent;
+    background: transparent;
+    font-size: 10px;
+  }
+  .book-finishing--compact-cover .book-finishing__binding-video-trigger svg { width: 12px; }
+  .book-finishing__cover-hint { font-size: 10px; }
 }
