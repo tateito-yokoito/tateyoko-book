@@ -143,17 +143,7 @@ for(const route of config.headers||[])for(const header of route.headers||[]){
 // Publish only the public homepage. The shared React entry also serves
 // private, query-based routes, which must retain their robots exclusion.
 await import('./stage-hp.mjs').then(m=>m.stageHp(outDir));
-for(const name of ['index.html','book-hp/index.html']){
- const file=path.join(outDir,name);
- const html=fs.readFileSync(file,'utf8').replace(/<meta name="robots" content="noindex,\s*nofollow"\s*\/?>/,'<meta name="robots" content="index, follow">');
- assert.ok(html.includes('content="index, follow"'));
- fs.writeFileSync(file,html);
-}
 const all=config.headers.find(rule=>rule.source==='/(.*)');
-const robots=all.headers.filter(h=>h.key==='X-Robots-Tag');
-assert.equal(robots.length,1);
-all.headers=all.headers.filter(h=>h.key!=='X-Robots-Tag');
-config.headers.push({source:'/((?!book-hp/index\\.html$).+)',headers:robots});
 const gaId=process.env.RELEASE_HP_GA4_ID;
 if (gaId) {
  assert.match(gaId,/^G-[A-Z0-9]+$/);
@@ -168,9 +158,8 @@ if (gaId) {
      .replace("connect-src 'self'", "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com")
      .replace("img-src 'self'", "img-src 'self' https://*.google-analytics.com https://www.googletagmanager.com")}]});
 }
-const privateKeys='app entry family family_connect gift_three beta dev token supporter_invite sharing_invite family_invite family_invite_checkout sequence family_tree_views family_ring_review family_person_review interview_addon_project session_id hp_checkout hp_checkout_test individual_application guest_trial guest_trial_claim checkout consultation gift purchase_for purchase_review purchase_handoff supporter_sms memory_request request_token admin info code access_token public_id voice book_family book_ui_review family_records_preview family_home_preview family_group_preview web_book book project invite'.split(' ');
-for(const key of privateKeys)config.headers.push({source:'/',has:[{type:'query',key}],headers:robots});
-fs.writeFileSync(path.join(outDir,'vercel.json'),JSON.stringify(config,null,2));
+const {stagePublicHome}=await import('./public-home.mjs');
+stagePublicHome(outDir,config,{production:!webBookPreview,gaId});
 const files=filesUnder(outDir);
 assert.ok(files.every(p=>!/(?:private|\.env|\.map$)/i.test(path.relative(outDir,p))));
 assert.ok(!files.some(p=>path.relative(outDir,p)==='answer-ui-review.html'),'Review-only page in production artifact');

@@ -112,6 +112,8 @@ if(process.env.QA_TREE_UNION_SAMPLE==='true'){
  fs.writeFileSync(path.join(outDir,'union-sample.html'),'<html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>婚姻関係の比較｜TEST</title><link rel="stylesheet" href="/union-sample.css"><div id="root"></div><script src="/union-sample.js"></script></html>');
 }
 await import('./stage-hp.mjs').then(m=>m.stageHp(outDir));
+const {stagePublicHome}=await import('./public-home.mjs');
+stagePublicHome(outDir,config);
 const files=filesUnder(outDir);
 assert.equal(files.some(p=>/AdminReview.*\.js$/.test(p)),recoveryReview);
 assert.ok(files.every(p=>!/(?:private|\.env|sourcemap|\.map$)/i.test(path.relative(outDir,p))));
@@ -125,7 +127,7 @@ assert.ok(!/(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}|whsec_[A-Za-z0-9]{10,}|sb_s
 for(const jwt of code.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g)||[]){
  const claims=JSON.parse(Buffer.from(jwt.split('.')[1],'base64url').toString());assert.equal(claims.role,'anon');assert.equal(claims.ref,ref);
 }
-assert.ok(fs.readFileSync(path.join(outDir,'index.html'),'utf8').includes('noindex'));
+assert.ok(fs.readFileSync(path.join(outDir,'app-shell.html'),'utf8').includes('noindex'));
 const report={ref,files:files.length,bytes:files.reduce((n,p)=>n+fs.statSync(p).size,0),adminBundle:recoveryReview,sourceMaps:false,productionRef:false,noindex:true,deployed:false};
 fs.writeFileSync('output/family-test-build-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 // Vite clears the output folder. Restore the exact pre-existing test project
