@@ -17792,6 +17792,8 @@ export function Scene_BookBuilder({
   ));
   const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
   const [premiumPersonalPreview, setPremiumPersonalPreview] = useState(false);
+  const bindingVideoDialog = useRef(null);
+  const [bindingVideoOpen, setBindingVideoOpen] = useState(false);
   const legacyPremiumPhotoPath = useRef(null);
   const [clothCoverColor, setClothCoverColor] = useState(CLOTH_COVER_COLORS[0].value);
   const [printCoverColor, setPrintCoverColor] = useState(operatorDraft?.color ?? PRINT_COVER_COLORS[0].value);
@@ -18812,13 +18814,25 @@ export function Scene_BookBuilder({
       </header>
 
       {paperPreviewOpen && previewEdition && renderPaperViewer(false)}
+      <dialog ref={bindingVideoDialog} className="book-finishing__binding-video"
+        aria-labelledby="book-binding-video-title" onClose={() => setBindingVideoOpen(false)}>
+        <div className="book-finishing__binding-video-header">
+          <h2 id="book-binding-video-title">冊子の実物を見る</h2>
+          <button type="button" className="book-finishing__control" data-admin-read-action
+            onClick={() => bindingVideoDialog.current.close()}>閉じる</button>
+        </div>
+        {bindingVideoOpen && <video playsInline controls autoPlay preload="none"
+          aria-label="スタンダード冊子とプレミアム冊子の実物を比較"
+          poster="/assets/product-plan-comparison-fallback.jpg"
+          src="/assets/product-plan-comparison.mp4" />}
+      </dialog>
 
       <div ref={stepPanelRef} className="book-finishing__scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
         <section className="book-finishing__width book-finishing__content" aria-label={steps[stepIndex]}>
         {stepIndex === 0 && (
           <div className="book-finishing__cover-step">
             <div className="book-finishing__cover-switch" role="group" aria-label="冊子を見比べる">
-              {["standard", "premium"].map(edition => <button type="button" key={edition}
+              {["standard", "premium"].map(edition => <button type="button" key={edition} data-admin-read-action
                 className="book-finishing__control" aria-pressed={shownCover === edition}
                 onClick={() => setSelectedCover(edition)}>
                 {coverNames[edition]}{purchasedCover === edition && <small>申込み済み</small>}
@@ -18831,18 +18845,28 @@ export function Scene_BookBuilder({
                     subtitle={premiumSubtitle} footerText={premiumFooterText}
                     coverColor={PREMIUM_CLOTH_COLOR} coverStyle="cloth" bindingType="hardcover" />
                     : <figure className="book-finishing__cover-sample">
-                      <img src="/site/book-covers/premium-cloth-sample.jpg" alt="深緑の布張りと金の箔押しのプレミアム冊子の実物" />
+                      <img src="/site/book-covers/binding-comparison-sample.jpg"
+                        alt="左は写真入りのスタンダード冊子、右は深緑の布張りと金の箔押しのプレミアム冊子" />
                       <figcaption>実物見本</figcaption>
                     </figure>}
                   <div className="book-finishing__sample-switch" role="group" aria-label="プレミアム冊子の表示">
-                    <button type="button" className="book-finishing__control" aria-pressed={!premiumPersonalPreview}
+                    <button type="button" className="book-finishing__control" data-admin-read-action aria-pressed={!premiumPersonalPreview}
                       onClick={() => setPremiumPersonalPreview(false)}>実物見本</button>
-                    <button type="button" className="book-finishing__control" aria-pressed={premiumPersonalPreview}
+                    <button type="button" className="book-finishing__control" data-admin-read-action aria-pressed={premiumPersonalPreview}
                       onClick={() => setPremiumPersonalPreview(true)}>自分の表紙</button>
                   </div>
                 </>
                   : <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
                     coverPhoto={coverPhoto} coverColor={standardPreviewColor ?? printCoverColor} bindingType="softcover" />}
+                <div className="book-finishing__binding-video-actions">
+                  <button type="button" className="book-finishing__control" data-admin-read-action
+                    aria-haspopup="dialog" onClick={() => {
+                      bindingVideoDialog.current.showModal();
+                      setBindingVideoOpen(true);
+                    }}>
+                    <Play size={16} aria-hidden="true" />動画で実物を見る
+                  </button>
+                </div>
               </div>
 
             {shownCover === "premium" && !viewerOnly && (purchasedCover === "premium" || premiumCopyCount > 0) && (
@@ -19256,7 +19280,7 @@ export function Scene_BookBuilder({
               <div className="py-5" id="book-reprint-standard" tabIndex={-1}>
                 <div className="book-finishing__reprint">
                   <div className="book-finishing__reprint-image book-finishing__product-sample book-finishing__product-sample--standard">
-                    <img src="/site/book-covers/standard-cover-example.png" alt="写真を入れたスタンダード冊子の仕上がり見本" loading="lazy" />
+                    <img src="/site/book-covers/binding-comparison-sample.jpg" alt="写真を入れたスタンダード冊子の仕上がり見本" loading="lazy" />
                   </div>
                   <div>
                     <h3>スタンダード冊子</h3>
@@ -19325,7 +19349,7 @@ export function Scene_BookBuilder({
               <div className="py-5" id="book-reprint-premium" tabIndex={-1}>
                 <div className="book-finishing__reprint">
                   <div className="book-finishing__reprint-image book-finishing__product-sample book-finishing__product-sample--premium">
-                    <img src="/site/book-covers/premium-cloth-detail.jpg" alt="プレミアム冊子の布張りと背の実物" loading="lazy" />
+                    <img src="/site/book-covers/binding-comparison-sample.jpg" alt="布張りのプレミアム冊子の仕上がり見本" loading="lazy" />
                   </div>
                   <div>
                     <h3>プレミアム冊子</h3>

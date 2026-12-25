@@ -1,6 +1,7 @@
 .book-finishing {
   --finishing-padding: clamp(14px, 3vw, 36px);
   background: var(--book-page);
+  font-family: var(--book-ui-font);
 }
 
 .book-finishing__width {
@@ -439,9 +440,9 @@
 .book-finishing__cover-sample img {
   display: block;
   width: 100%;
-  height: min(500px, 62dvh);
-  object-fit: cover;
-  object-position: center 53%;
+  max-height: min(500px, 62dvh);
+  object-fit: contain;
+  background: #fff;
 }
 .book-finishing__cover-sample figcaption {
   position: absolute;
@@ -464,10 +465,38 @@
   border-color: var(--book-primary);
   background: var(--book-edit-surface);
 }
-.book-finishing__product-sample img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.book-finishing__product-sample--standard img { object-position: center 60%; }
-.book-finishing__product-sample--premium img { object-position: center 53%; }
+.book-finishing__product-sample { background: #fff; overflow: hidden; }
+.book-finishing__product-sample img { display: block; width: 200%; max-width: none; height: auto; }
+.book-finishing__product-sample--premium img { transform: translateX(-50%); }
 
-@media (max-width: 620px) {
-  .book-finishing__cover-sample img { height: auto; max-height: none; }
+.book-finishing__binding-video-actions {
+  display: flex;
+  justify-content: center;
+  padding: 8px 12px 12px;
+  background: var(--book-surface);
+}
+
+.book-finishing__binding-video {
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 12px;
+  border: 1px solid var(--book-line);
+  border-radius: 14px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+}
+.book-finishing__binding-video::backdrop { background: rgb(22 32 25 / .72); }
+.book-finishing__binding-video-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.book-finishing__binding-video-header h2 { margin: 0; font-weight: 700; }
+.book-finishing__binding-video video {
+  display: block;
+  width: 100%;
+  max-height: calc(100dvh - 110px);
+  background: #111;
 }
