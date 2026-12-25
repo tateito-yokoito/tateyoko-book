@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { editionFromBookWork } from "../../src/lib/bookEditionAdapter.js";
+import { questionForStory } from "../../src/lib/storyPages.js";
 import { buildBookPages, createBookEdition } from "../../src/lib/bookEdition.js";
 import { renderBookPrintHtml } from "../../src/lib/bookPrintHtml.js";
 
@@ -75,3 +76,23 @@ assert.match(renderBookPrintHtml(photoOnly), /photo-onlyの問い/);
 assert.match(renderBookPrintHtml(photoOnly), /kept\.jpg/);
 assert.throws(() => createBookEdition({ title: "空回答", stories: [{ question: "空の問い" }] }), /no printable content/);
 console.log("book edition adapter: OK");
+
+const familyQuestions = [
+  { id: "question-one", sequence_order: 2, text: "初めての仕事は？", theme_code: "ty_theme_work" },
+  { id: "question-two", sequence_order: 1, text: "休日の楽しみは？" }
+];
+const familyAnswers = [
+  { id: "answer-one", user_question_id: "question-one", sequence_order: 1, transcript_edited: "修理工場で働きました。" },
+  { id: "answer-two", user_question_id: "question-two", sequence_order: 2, transcript_edited: "釣りに出かけました。" },
+  { id: "older", question_text_snapshot: "家族で過ごした日は？", transcript_edited: "家族で山へ行きました。" },
+  { id: "no-question", user_question_id: "removed", sequence_order: 1, transcript_edited: "縁側で夕日を眺めました。続きを語ります。" },
+];
+const familyEdition = editionFromBookWork({
+  title: "家族の本", answers: familyAnswers,
+  questionForAnswer: answer => questionForStory(answer, familyQuestions),
+});
+const contents = buildBookPages(familyEdition).filter(page => page.kind === "contents").flatMap(page => page.entries);
+assert.deepEqual(contents.map(row => row.question), [
+  "初めての仕事は？", "休日の楽しみは？", "家族で過ごした日は？", "縁側で夕日を眺めました",
+]);
+assert.equal(questionForStory(familyAnswers[3], familyQuestions), null);

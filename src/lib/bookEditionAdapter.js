@@ -18,10 +18,15 @@ export function editionFromBookWork({
       const theme = resolveBookTheme(question, answer);
       const heading = paper?.storyHeadings?.[answer.id];
       const body = selectedBookText(answer);
+      const questionText = [question.content, question.text, question.custom_question_text,
+        question.question_text_snapshot, answer.question_text, answer.question_text_snapshot]
+        .find(text => text?.trim());
+      const storyTitle = curriculumQuestion(question) || !questionText
+        ? curriculumStoryTitle(answer, body) : questionText;
       return {
         id: answer.id,
         sourceUserQuestionId: answer.user_question_id || question.user_question_id || "",
-        question: heading?.question ?? (curriculumQuestion(question) ? curriculumStoryTitle(answer,body) : question.content || answer.question_text || ""),
+        question: heading?.question ?? storyTitle,
         themeCode: heading?.themeCode ?? theme.themeCode,
         themeLabel: heading?.themeLabel ?? theme.themeLabel,
         themeOrder: heading ? heading.themeOrder : theme.themeOrder,
