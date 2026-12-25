@@ -15097,7 +15097,7 @@ function BookCoverPreview({
         style={{ containerType: "inline-size" }}
       >
         <img
-          src={isPremiumCloth ? "/site/book-covers/premium-cloth-thin-03.jpg"
+          src={isPremiumCloth ? "/site/book-covers/premium-cloth-matched-paper.jpg"
             : isSoftcover ? selectedCover.softcoverImage : selectedCover.image}
           alt={`${isSoftcover ? "たて糸♾️よこ糸ブック-スタンダード冊子" : isPrint ? "プリントカバーのたて糸♾️よこ糸ブック-プレミアム冊子" : "布張りカバーのたて糸♾️よこ糸ブック-プレミアム冊子"}・${selectedCover.label}の完成イメージ`}
           className={isPremiumCloth ? "absolute inset-0 h-full w-full"
