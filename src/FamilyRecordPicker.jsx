@@ -3,7 +3,7 @@ import { ChevronLeft } from 'lucide-react';
 import RecordMedia from './FamilyRecordMedia.jsx';
 import './family-record-shelf.css';
 
-export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null, onlyRelated = false }) {
+export default function FamilyRecordPicker({ store, personId, excludedIds, max, onAdd, onClose, kind = null, onlyRelated = false, allowReadOnlyRecords = false }) {
   const dialog = useRef(null);
   const title = useId();
   const [records, setRecords] = useState(null);
@@ -28,7 +28,7 @@ export default function FamilyRecordPicker({ store, personId, excludedIds, max, 
     return () => { active = false; };
   }, [store]);
 
-  const visible = records?.filter(record => (!store.studio || record.canEdit) && (!kind || record.kind===kind)
+  const visible = records?.filter(record => (!store.studio || allowReadOnlyRecords || record.canEdit) && (!kind || record.kind===kind)
     && (!relatedOnly || record.personIds.includes(personId)));
   const add=async()=>{
     setSaving(true);setSaveError('');
