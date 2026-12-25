@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-25",
-  "vercelDeploymentId": "dpl_8KifxiEenzgFgxkeo2wnV5Ei5xpf",
-  "previousVercelDeploymentId": "dpl_89KZeuBkTYdsT8DcdKEVK4vLpyTa",
-  "sourceBranch": "codex/hp-search-direct",
-  "sourceCommit": "a5c4a3bc5ad20cf9dda6852a7bb959a7e153f899",
-  "mainJsAsset": "assets/app-BVACueO-.js",
-  "mainJsSha256": "d55a0d7b55c6279618d849da48155c9d0af94c4050ad9b478e626eabe43237de",
-  "entryJsAsset": "assets/app-BVACueO-.js",
-  "entryJsSha256": "d55a0d7b55c6279618d849da48155c9d0af94c4050ad9b478e626eabe43237de",
-  "familyJsAsset": "assets/FamilyPlaceApp-BqxpXYQY.js",
-  "familyJsSha256": "725304fea14f44f0b19a02bff3a21ac5cff5f207073cb0d1ba134a0fcc9e4ebc",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-bw_nO6WS.js",
-  "bookProductionJsSha256": "6648d81b9896c0a6107a7c99d4f9923aacdb455b6652501da25ade2e55053488",
+  "vercelDeploymentId": "dpl_GDcEktJyPpPQFh7mgHptJLPhjD7R",
+  "previousVercelDeploymentId": "dpl_8KifxiEenzgFgxkeo2wnV5Ei5xpf",
+  "sourceBranch": "codex/family-account-households",
+  "sourceCommit": "9f3f1810015156f0f12ea031e9f3a6898f439143",
+  "mainJsAsset": "assets/app-DRHEk9qv.js",
+  "mainJsSha256": "d23856e35c1f80b4bb8f223fb5c9e6e843ef86a9adcf858557751b5ebda0091a",
+  "entryJsAsset": "assets/app-DRHEk9qv.js",
+  "entryJsSha256": "d23856e35c1f80b4bb8f223fb5c9e6e843ef86a9adcf858557751b5ebda0091a",
+  "familyJsAsset": "assets/FamilyPlaceApp-Ctqzo75o.js",
+  "familyJsSha256": "5a6c5b369edb57422384dd3ca6026d8db16a282d17bff0cdedb37c417546d2c7",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-Ctz8Y3YS.js",
+  "bookProductionJsSha256": "5a499aedce3dc1b8cff3b358c7a9f8902b08423c877833899f24e9641fa6dcb8",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-DME46NCI.js",
-  "adminJsSha256": "4bb90962f8e4051dea4f941cb7afb828b15756faad9effe3e757f61e5f41f240",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-BZyx34Mp.js",
-  "guestCheckoutJsSha256": "4541ca433b98d8b94fcb88bce2be4335d5a5552a4ad2547684f3a70df7223a27",
+  "adminJsAsset": "assets/AdminReview-iEV0f9z8.js",
+  "adminJsSha256": "dcbbdeb1e57bd5e1810ed5c314570124fd7db85912c9dfd3832b83bc95b5b9e3",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-AqTJVffI.js",
+  "guestCheckoutJsSha256": "f72eed22bbab3143b25a300716b85154543c4139a78247aee227ce7004d1fc13",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-DJ8Ljdo9.js",
-  "familyTreeJsSha256": "f14c54f2cbed199213ee52d1f2dc399e32ea12ef6fdcee29176ee528b2a7304f",
+  "familyTreeJsAsset": "assets/FamilyTree-DGJhhJi4.js",
+  "familyTreeJsSha256": "fb019d41e2e117cf80b5050a280d118cbf2890e1193df2678dba4118c36f05c7",
   "familyTreeCssAsset": "assets/FamilyTree-Di3gWQ-0.css",
   "familyTreeCssSha256": "a1f81090652fccfa1ce2aebf6d52430b069480f0bdd553e8cf78c3957f221a20",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,10 +442,10 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-Dolj2C9-.js",
-  "householdPickerJsSha256": "7a8709b56005067ec8ad1289ca5d887f904209d4d831bd88f27283f9fbd2f4f5",
-  "householdPickerCssAsset": "assets/FamilyHouseholdPicker-CEmsEDgA.css",
-  "householdPickerCssSha256": "15a79c583225fd65a0119b0d46edbb7d437f5ebfe15e057d95f66645af6e135c",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-D5nktM5_.js",
+  "householdPickerJsSha256": "5471052d169f9fa3c1ac04ba80c462421666af93fd73b93ad26ba8ef09364a88",
+  "householdPickerCssAsset": "assets/FamilyHouseholdPicker-dw4_tjLC.css",
+  "householdPickerCssSha256": "e0fc0e4fc54b06bc0c0f70e1fdc8fecdd33400f65b316a00c46778d273920363",
   "familyHouseholdParticipationLabel": {
     "testDeploymentId": "dpl_AifAckTs9TUdzh4aocYikEjSyKC3",
     "candidate": "https://tateyoko-book-5rcf9ubi2-tateito-yokoito.vercel.app",
@@ -1295,8 +1295,8 @@
     "edgeOrStripeChanges": false,
     "verification": "TEST single date and legacy date retention, default timeline selection, mixed direct/request outcomes, and separate deletion. Production responsive demo editor and rollback-only SQL verified on synthetic fixtures."
   },
-  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-BE-xNQqz.js",
-  "familyRecordShelfJsSha256": "a9f50afeb2f363a451555b6ceb6599a3b8d59096a40a5fd4070b66d7d212c8e3",
+  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-BhEmavJ3.js",
+  "familyRecordShelfJsSha256": "bb77eba836704c0b71fb97bcc3b4884b45df6fa2b478be36251c8f98ed72d79f",
   "familyTreeFocusSiblingCrossingsRelease": {
     "testDeploymentId": "dpl_7vk8f5pGEU98yoVxajx1vJdipB56",
     "candidate": "https://tateyoko-book-4qegbpw88-tateito-yokoito.vercel.app",
@@ -1345,8 +1345,8 @@
       ]
     }
   },
-  "studioJsAsset": "assets/InterviewDesk-BFtCO3Nb.js",
-  "studioJsSha256": "1816b5342a79b4d03652fed57953b1588b27583b76ef43216ffc334c719743af",
+  "studioJsAsset": "assets/InterviewDesk-C14EeCFH.js",
+  "studioJsSha256": "a77101205def8398e6df2675e4183cfa8e4ed72f88a2c631740674a0fdddf60c",
   "privateInterviewStudioRelease": {
     "testDeploymentId": "dpl_An9kZizbeFaQwmg162XMD62wqGVk",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/172",
@@ -1401,8 +1401,8 @@
     "edgePreviousVersion": 24,
     "edgeVersion": 25
   },
-  "guestTrialJsAsset": "assets/GuestTrialFlow-C4N8Wu2R.js",
-  "guestTrialJsSha256": "b234b691e91026264e86d2b2da5acf4346e87ff08cca266b8adc602a47b588c0",
+  "guestTrialJsAsset": "assets/GuestTrialFlow-CiGGK5Kn.js",
+  "guestTrialJsSha256": "1c5907fc06efb43acdb040f5444276e801ed4b1f8e22dd309ba11faf7fc64759",
   "familyRecordEventGalleryRelease": {
     "testDeploymentId": "dpl_9qeFjPJt9LJ33X9vNKYCxaBECRFk",
     "candidate": "https://tateyoko-book-2bs71adv4-tateito-yokoito.vercel.app",
@@ -1889,7 +1889,7 @@
     "verification": "Production Safari confirmed the existing uploaded video shows its thumbnail in the record list and playback time advances in both delegation and read-only modes. No customer records or settings were changed. Deployed asset digests and public legal page parity verified."
   },
   "appShellAsset": "app-shell.html",
-  "appShellSha256": "b668bfa0b122390b2a482479e0c16d5574630957d1ff26d7c09f9057340c30c5",
+  "appShellSha256": "e83bb913ce0c2d912905bb739ab52bac7525a9e101801177e9afa96326340871",
   "hpRootMeasureAsset": "book-hp/root-measure.js",
   "hpRootMeasureSha256": "26c3962d675c94f4cedabd3c9b1f6dd0e862dbd0152cea45acabb761f0b5aba8",
   "hpEntryAsset": "hp-entry.js",
@@ -1909,5 +1909,18 @@
       "test": "dpl_52sJrxLGhKAyJB9nMPJHBu62FETW"
     },
     "verification": "Live checks passed: 14 route, robots and CSP checks; 390 and 1440 CSS px, FAQ, trial anchor, all eight pricing and destination combinations at each width. Intercepted GA page_view only for root and allowed LINE campaign; none for dummy callback, app or unknown query. Both domains 200 identical HTML across 5 UA strings; robots and sitemap 200. Actual indexation and AI retrieval unconfirmed. No real payment."
+  },
+  "familyAccountHouseholdsRelease": {
+    "testDeploymentId": "dpl_9DUbNNLDjo7Yqf34sszGivhXRW1m",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/227",
+    "migrations": [
+      "20261225024205"
+    ],
+    "edgeChanged": [
+      "resume-email-retry"
+    ],
+    "edgeVersion": 2,
+    "stripeChanged": false,
+    "verification": "PASS production: expired links from /app and the homepage relay show account recovery on mobile width.\nProduction Safari confirmed account switching and tree list share one settings section, the active tree is marked, and BOOK-linked trees display the protection message. Production database permission checks passed. No production account data or trees were changed during verification. Deployed asset digests and public legal page parity verified."
   }
 }
