@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import InterviewDesk from "./InterviewDesk.jsx";
+const InterviewDesk = React.lazy(() => import("./InterviewDesk.jsx"));
 import "./cashDesk.css";
 const test = import.meta.env.VITE_PUBLIC_TEST_MODE === "true";
 const yen = (n) => Number(n).toLocaleString("ja-JP") + "円";
@@ -497,17 +497,23 @@ export default function CashDesk({ client }) {
                     </form>
                   </details>
                 ) : (
-                  <InterviewDesk
-                    key={row.id}
-                    client={client}
-                    projectId={row.id}
-                    accountId={row.id}
-                    cash={{
-                      row: { id: row.id, name: row.customer, stage: row.stage },
-                      request,
-                      refresh: () => act("get"),
-                    }}
-                  />
+                  <React.Suspense fallback={<p>制作画面を準備中…</p>}>
+                    <InterviewDesk
+                      key={row.id}
+                      client={client}
+                      projectId={row.id}
+                      accountId={row.id}
+                      cash={{
+                        row: {
+                          id: row.id,
+                          name: row.customer,
+                          stage: row.stage,
+                        },
+                        request,
+                        refresh: () => act("get"),
+                      }}
+                    />
+                  </React.Suspense>
                 )}
                 <details>
                   <summary>全額返金を記録</summary>
