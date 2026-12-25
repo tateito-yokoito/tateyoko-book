@@ -23,6 +23,8 @@ import postgres from 'npm:postgres@3.4.7'
 import {createClient} from 'npm:@supabase/supabase-js@2.50.0'
 import {draftPdfError,renderDraftBookProof} from '../book-pdf/draft-proof.ts'
 
+import {suggestCoverFromStories} from '../_shared/book-cover-suggestions.ts'
+
 const url=Deno.env.get('SUPABASE_URL')!
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Cache-Control':'no-store'}
 const json=(v:unknown,status=200)=>Response.json(v,{headers,status})
@@ -167,6 +169,19 @@ async function request(actor:string,b:any,put:any){
    }
   }
   if(name==='manage_family_sharing_group')check(a.input_action==='rename'&&a.input_user===null)
+  if(op==='coverSuggestions'){
+   check(s.mode==='studio'&&s.project&&b.projectId===s.project)
+   const [draft]=await tx`select doc from book_studio.drafts
+     where project=${s.project} and account=${s.recipient} and stage='editing' for share`
+   check(draft)
+   const stories=(draft.doc.stories||[]).filter((story:any)=>!story.answer_personal_only&&story.access_override!=='private_forever')
+   const byId=new Map(stories.map((story:any)=>[story.id,story.body]))
+   const ids=draft.doc.ids||stories.map((story:any)=>story.id)
+   const [usage]=await tx`select count(*)::int n from book_studio.operator_log where session_id=${s.id} and action='coverSuggestions'`
+   check(usage.n<30)
+   await audit('coverSuggestions',s.project)
+   return ids.map((id:string)=>byId.get(id)).filter((text:unknown)=>typeof text==='string')
+  }
   if(op==='draftBookProof'){
    check(s.mode==='studio'&&s.project&&b.projectId===s.project)
    const [draft]=await tx`select doc from book_studio.drafts
@@ -804,6 +819,10 @@ Deno.serve(async req=>{
   })
   uploaded.length=0
 
+  if(b.op==='coverSuggestions'){
+   const suggestions=await suggestCoverFromStories(data).catch(()=>[])
+   return json({success:true,suggestions})
+  }
   if(b.op==='draftBookProof'){
    const admin=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}})
    try{

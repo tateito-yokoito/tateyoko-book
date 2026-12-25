@@ -14589,6 +14589,20 @@ const ALL_DEFAULT_COVER_SUGGESTIONS = [
   ...ALTERNATE_COVER_SUGGESTIONS
 ];
 
+const standardLandscapeChoices = [
+  { label: "朝の入り江", url: "/site/book-covers/scene-bay.jpg" },
+  { label: "緑の丘", url: "/site/book-covers/scene-hill.jpg" },
+  { label: "雲の向こう", url: "/site/book-covers/scene-cloud.jpg" },
+  { label: "夕映えの水辺", url: "/site/book-covers/scene-sunset.jpg" }
+];
+const editionCoverCopy = {
+  standard: ["軽やかで、手に取りやすい一冊。", "上質なソフトカバー・表紙は4色"],
+  premium: ["想いをのせる、特別な装い。", "布貼り上製本・箔押し"]
+};
+const defaultCoverFooterMonth = () => new Intl.DateTimeFormat("ja-JP", {
+  year: "numeric", month: "long", timeZone: "Asia/Tokyo"
+}).format(new Date());
+
 const EMPTY_BOOK_SHIPPING_ADDRESS = {
   recipient_name: "",
   postal_code: "",
@@ -15044,6 +15058,7 @@ function BookCoverPreview({
   subtitle,
   footerText,
   coverPhoto,
+  samplePhoto = false,
   coverColor = CLOTH_COVER_COLORS[0].value,
   coverStyle = "cloth",
   bindingType = "hardcover"
@@ -15108,11 +15123,10 @@ function BookCoverPreview({
         <CoverPerspectivePlane bindingType={bindingType}
           planeClassName={isPremiumCloth ? "absolute left-[29.7%] top-[8.65%] h-[83.1%] w-[40.7%]" : undefined}>
           {isPrint && coverPhoto?.url && (
-            <CoverPhotoFrame
-              photo={coverPhoto}
-              backgroundColor="transparent"
-              className={`absolute left-[11%] top-[33.69%] w-[78%] ${isSoftcover ? "h-[42%]" : "h-[36%]"}`}
-            />
+            <div className={`absolute left-[11%] top-[33.69%] w-[78%] ${isSoftcover ? "h-[42%]" : "h-[36%]"}`}>
+              <CoverPhotoFrame photo={coverPhoto} backgroundColor="transparent" className="relative h-full w-full" />
+              {samplePhoto && <span className="book-cover-sample-label">sample</span>}
+            </div>
           )}
 
           <div
@@ -15148,136 +15162,85 @@ function BookCoverPreview({
   );
 }
 
-function CoverSuggestionPicker({
-  open,
-  suggestions,
-  status,
-  message,
-  onClose,
-  onSelect,
-  onSelectFooter
-}) {
+function CoverSuggestionPicker({ suggestions, status, message, footerOptions, preview, onClose, onGenerate, onSelect, onSelectFooter }) {
   const [kind, setKind] = useState("title");
   const [activeIndex, setActiveIndex] = useState(0);
-  const scrollerRef = useRef(null);
-  const visibleSuggestions = (suggestions.length ? suggestions : ALL_DEFAULT_COVER_SUGGESTIONS).slice(0, 10);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    setKind("title");
+  const [edits, setEdits] = useState({});
+  const scroller = useRef(null);
+  const visible = kind === "footer" ? footerOptions.map(line => ({ line })) : suggestions.slice(0, 10);
+  const index = Math.min(activeIndex, visible.length - 1);
+  const option = visible[index];
+  const key = kind + ":" + index;
+  const draft = edits[key] || option;
+  const change = (field, value) => setEdits(previous => ({ ...previous, [key]: { ...draft, [field]: value } }));
+  const selectKind = next => {
+    setKind(next);
     setActiveIndex(0);
-    window.requestAnimationFrame(() => {
-      scrollerRef.current?.scrollTo({ left: 0, behavior: "auto" });
-    });
-    const onKeyDown = event => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
-
-  if (!open) return null;
-
-  const moveTo = nextIndex => {
-    const normalizedIndex = Math.max(0, Math.min(nextIndex, visibleSuggestions.length - 1));
-    setActiveIndex(normalizedIndex);
-    const scroller = scrollerRef.current;
-    if (scroller) {
-      scroller.scrollTo({ left: scroller.clientWidth * normalizedIndex, behavior: "smooth" });
-    }
+    scroller.current?.scrollTo({ left: 0 });
   };
 
-  return createPortal(
-    <div className="book-cover-suggestions fixed inset-0 z-[10001] flex items-end justify-center p-0 md:items-center md:p-6" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cover-suggestion-title"
-        className="book-cover-suggestions__panel max-h-full w-full overflow-y-auto rounded-t-3xl border px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-xl md:max-w-[34rem] md:rounded-3xl md:p-7"
-        onMouseDown={event => event.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between gap-3 md:gap-4">
-          <div>
-            <h2 id="cover-suggestion-title" className="text-lg font-semibold">表紙のおすすめ</h2>
-          </div>
-          <button type="button" onClick={onClose} className="book-cover-suggestions__control min-h-11 shrink-0 rounded-full border px-4 text-sm">
-            閉じる
-          </button>
-        </div>
+  useEffect(() => {
+    const escape = event => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [onClose]);
 
+  return createPortal(
+    <div className="book-cover-suggestions fixed inset-0 z-[10001] flex items-end justify-center md:items-center md:p-4" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="cover-suggestion-title"
+        className="book-cover-suggestions__panel book-cover-editor-dialog w-full border shadow-xl"
+        onMouseDown={event => event.stopPropagation()}>
+        <div className="book-cover-editor-dialog__bar">
+          <h2 id="cover-suggestion-title">表紙のおすすめ</h2>
+          <button type="button" autoFocus className="book-cover-suggestions__control" onClick={onClose}>閉じる</button>
+        </div>
         <div className="book-finishing__suggestion-tabs" role="group" aria-label="おすすめの種類">
           <button type="button" className="book-cover-suggestions__control" aria-pressed={kind === "title"}
-            onClick={() => { setKind("title"); setActiveIndex(0); }}>タイトルとサブタイトル</button>
+            onClick={() => selectKind("title")}>タイトルとサブタイトル</button>
           <button type="button" className="book-cover-suggestions__control" aria-pressed={kind === "footer"}
-            onClick={() => setKind("footer")}>表紙下部の一行</button>
+            onClick={() => selectKind("footer")}>表紙下部の一行</button>
         </div>
-        {kind === "footer" ? (
-          <div className="book-finishing__footer-suggestions">
-            {["大切な家族へ", "家族に残す一冊", "これからの世代へ"].map(line => (
-              <button type="button" className="book-cover-suggestions__card" key={line}
-                onClick={() => onSelectFooter(line)}>{line}</button>
-            ))}
-          </div>
-        ) : status === "loading" ? (
-          <div className="book-cover-suggestions__card flex min-h-[10rem] items-center justify-center rounded-3xl border">
-            <p className="book-cover-suggestions__hint text-sm" role="status">候補を考えています…</p>
-          </div>
-        ) : (
-          <>
-            <div
-              ref={scrollerRef}
-              className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-3xl [&::-webkit-scrollbar]:hidden"
-              style={{ scrollbarWidth: "none" }}
-              onScroll={event => {
-                const element = event.currentTarget;
-                if (!element.clientWidth) return;
-                const nextIndex = Math.round(element.scrollLeft / element.clientWidth);
-                setActiveIndex(Math.max(0, Math.min(nextIndex, visibleSuggestions.length - 1)));
-              }}
-            >
-              {visibleSuggestions.map((suggestion, index) => (
-                <div key={`${suggestion.title}-${index}`} className="min-w-full snap-center px-px">
-                  <button
-                    type="button"
-                    onClick={() => onSelect(suggestion)}
-                    tabIndex={index === activeIndex ? 0 : -1}
-                    className="book-cover-suggestions__card flex min-h-[10rem] w-full flex-col items-center justify-center rounded-2xl border px-4 py-5 text-center transition md:px-8"
-                  >
-                    <span className="block text-xl font-semibold leading-relaxed">{suggestion.title}</span>
-                    <span className="book-cover-suggestions__hint mt-2 block text-sm leading-relaxed">{suggestion.subtitle}</span>
-                    <span className="book-cover-suggestions__action mt-4 block rounded-full px-4 py-2 text-sm font-medium">この組み合わせを使う</span>
-                  </button>
-                </div>
-              ))}
+        {kind === "title" && status === "loading" && <p role="status">語り全体から候補を考えています…</p>}
+        {kind === "title" && message && <p role="status">{message}</p>}
+        {kind === "title" && status !== "loading" && status !== "ready" &&
+          <button type="button" className="book-cover-suggestions__control" onClick={onGenerate}>語りから候補を作る</button>}
+        {draft && !(kind === "title" && status === "loading") && <>
+          <div className="book-cover-editor-dialog__choices">
+            <div ref={scroller} role="group" aria-label="おすすめ候補">
+              {visible.map((item, position) => <button type="button" key={position}
+                className="book-cover-suggestions__control" aria-pressed={position === index}
+                onClick={() => setActiveIndex(position)}>
+                {item.line || item.direction || item.title}
+              </button>)}
             </div>
-
-            <div className="mt-4 flex items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => moveTo(activeIndex - 1)}
-                disabled={activeIndex === 0}
-                aria-label="前の候補"
-                className="book-cover-suggestions__control flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-45"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <p className="book-cover-suggestions__hint min-w-[3.5rem] text-center text-sm tabular-nums" aria-live="polite">
-                {activeIndex + 1} / {visibleSuggestions.length}
-              </p>
-              <button
-                type="button"
-                onClick={() => moveTo(activeIndex + 1)}
-                disabled={activeIndex === visibleSuggestions.length - 1}
-                aria-label="次の候補"
-                className="book-cover-suggestions__control flex h-11 w-11 items-center justify-center rounded-full border disabled:opacity-45"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </>
-        )}
-
-        {kind === "title" && message && <p className="book-cover-suggestions__message mt-2 text-center text-sm leading-relaxed">{message}</p>}
+            {kind === "title" && visible.length > 3 && <button type="button" aria-label="候補を右にスクロール"
+              className="book-cover-suggestions__control" onClick={() => {
+                const element = scroller.current;
+                if (!element) return;
+                const atEnd = element.scrollLeft >= element.scrollWidth - element.clientWidth - 2;
+                element.scrollTo({ left: atEnd ? 0 : element.scrollLeft + element.clientWidth * .8,
+                  behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+              }}><ChevronRight size={16} /></button>}
+          </div>
+          <div className="book-cover-editor-dialog__preview">
+            <BookCoverPreview {...preview}
+              title={kind === "title" ? draft.title : preview.title}
+              subtitle={kind === "title" ? draft.subtitle : preview.subtitle}
+              footerText={kind === "footer" ? draft.line : preview.footerText} />
+          </div>
+          <div className="book-cover-editor-dialog__fields">
+            {kind === "footer"
+              ? <label>表紙下部の一行<input value={draft.line} maxLength={30} onChange={event => change("line", event.target.value)} /></label>
+              : <>
+                <label>タイトル<input value={draft.title} maxLength={40} onChange={event => change("title", event.target.value)} /></label>
+                <label>サブタイトル<input value={draft.subtitle} maxLength={60} onChange={event => change("subtitle", event.target.value)} /></label>
+              </>}
+          </div>
+          <div className="book-cover-editor-dialog__bar justify-end">
+            <button type="button" className="book-cover-suggestions__action" disabled={kind === "title" && !draft.title.trim()}
+              onClick={() => kind === "footer" ? onSelectFooter(draft.line) : onSelect(draft)}>採用する</button>
+          </div>
+        </>}
       </div>
     </div>,
     document.body
@@ -17810,6 +17773,10 @@ export function Scene_BookBuilder({
     Math.min(Number(initialStepIndex || 0), 4)
   ));
   const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
+  const [landscape, setLandscape] = useState(standardLandscapeChoices[0]);
+  const [previewLandscape, setPreviewLandscape] = useState(false);
+  const [landscapeSaving, setLandscapeSaving] = useState(false);
+  const showSamplePhoto = !coverPhoto || previewLandscape;
   const bindingVideoDialog = useRef(null);
   const [bindingVideoOpen, setBindingVideoOpen] = useState(false);
   const legacyPremiumPhotoPath = useRef(null);
@@ -17833,9 +17800,12 @@ export function Scene_BookBuilder({
   const [orderDiscountDraft, setOrderDiscountDraft] = useState("");
   const [orderDiscountCode, setOrderDiscountCode] = useState("");
   const [orderDiscountExpanded, setOrderDiscountExpanded] = useState(false);
-  const [bookTitle, setBookTitle] = useState(operatorDraft?.title ?? "わたしの物語");
-  const [bookSubtitle, setBookSubtitle] = useState(operatorDraft?.subtitle ?? "");
-  const [bookFooterText, setBookFooterText] = useState(operatorDraft?.footerText ?? "");
+  const [coverMonth] = useState(defaultCoverFooterMonth);
+  const [bookTitle, setBookTitle] = useState(operatorDraft?.title ?? ALL_DEFAULT_COVER_SUGGESTIONS[0].title);
+  const [bookSubtitle, setBookSubtitle] = useState(operatorDraft?.subtitle ?? ALL_DEFAULT_COVER_SUGGESTIONS[0].subtitle);
+  const [bookFooterText, setBookFooterText] = useState(operatorDraft?.footerText ?? coverMonth);
+  const useSuggestedDefaults = useRef(false);
+  const skipSuggestedDefaultSave = useRef(false);
   const [includeWebBookQr, setIncludeWebBookQr] = useState(true);
   const [coverPhotoCorrectionOpen, setCoverPhotoCorrectionOpen] = useState(false);
   const [shippingAddress, setShippingAddress] = useState(() => normalizeBookShippingAddress());
@@ -18075,6 +18045,7 @@ export function Scene_BookBuilder({
   const premiumFooterText = premiumFooterOverride ?? bookFooterText;
   const showingPremium = shownCover === "premium";
   const setDisplayedCoverTitle = value => {
+    useSuggestedDefaults.current = false;
     if (showingPremium) setPremiumTitleOverride(value);
     else {
       setPremiumTitleOverride(current => current ?? bookTitle);
@@ -18082,6 +18053,7 @@ export function Scene_BookBuilder({
     }
   };
   const setDisplayedCoverSubtitle = value => {
+    useSuggestedDefaults.current = false;
     if (showingPremium) setPremiumSubtitleOverride(value);
     else {
       setPremiumSubtitleOverride(current => current ?? bookSubtitle);
@@ -18089,6 +18061,7 @@ export function Scene_BookBuilder({
     }
   };
   const setDisplayedCoverFooter = value => {
+    useSuggestedDefaults.current = false;
     if (showingPremium) setPremiumFooterOverride(value);
     else {
       setPremiumFooterOverride(current => current ?? bookFooterText);
@@ -18096,6 +18069,12 @@ export function Scene_BookBuilder({
     }
   };
   const displayedStandardColor = standardPreviewColor ?? printCoverColor;
+  const displayedCoverPreview = showingPremium
+    ? { title: premiumTitle, subtitle: premiumSubtitle, footerText: premiumFooterText,
+      coverColor: PREMIUM_CLOTH_COLOR, coverStyle: "cloth", bindingType: "hardcover" }
+    : { title: bookTitle, subtitle: bookSubtitle, footerText: bookFooterText,
+      coverPhoto: showSamplePhoto ? landscape : coverPhoto, samplePhoto: showSamplePhoto,
+      coverColor: displayedStandardColor, bindingType: "softcover" };
   const bulkReprintInquiryHref = `mailto:sugawara@saltlight.co.jp?subject=${encodeURIComponent(
     "たて糸♾️よこ糸ブック 31冊以上の増刷について"
   )}&body=${encodeURIComponent([
@@ -18173,32 +18152,32 @@ export function Scene_BookBuilder({
   };
 
   const generateCoverSuggestions = async () => {
-    if (coverSuggestionStatus === "loading") return;
+    if (coverSuggestionStatus === "loading" || !bookProjectId || readOnly) return;
     setCoverSuggestionMessage("");
-    if (!bookProjectId) {
-      setCoverSuggestions(ALL_DEFAULT_COVER_SUGGESTIONS);
-      setCoverSuggestionStatus("ready");
-      return;
-    }
-
+    setCoverSuggestionStatus("loading");
     try {
-      setCoverSuggestionStatus("loading");
-      const { data, error } = await supabaseClient.functions.invoke("suggest-book-cover", {
-        body: {
-          bookProjectId
-        }
-      });
+      const { data, error } = await supabaseClient.functions.invoke("suggest-book-cover", { body: { bookProjectId, wholeStory: true } });
       if (error) throw error;
-      const suggestions = Array.isArray(data?.suggestions) && data.suggestions.length
-        ? data.suggestions.slice(0, 10)
-        : ALL_DEFAULT_COVER_SUGGESTIONS;
+      const suggestions = Array.isArray(data?.suggestions) ? data.suggestions.slice(0, 10) : [];
+      if (!suggestions.length) {
+        setCoverSuggestionStatus("fallback");
+        setCoverSuggestionMessage("語りに合わせた候補を用意できなかったため、標準の候補を表示しています。");
+        return;
+      }
       setCoverSuggestions(suggestions);
       setCoverSuggestionStatus("ready");
+      if (useSuggestedDefaults.current) {
+        useSuggestedDefaults.current = false;
+        if (bookTitle !== suggestions[0].title || bookSubtitle !== suggestions[0].subtitle) {
+          skipSuggestedDefaultSave.current = true;
+          setBookTitle(suggestions[0].title);
+          setBookSubtitle(suggestions[0].subtitle);
+        }
+      }
     } catch (error) {
-      console.warn("cover suggestions fallback", error);
-      setCoverSuggestionStatus("error");
-      setCoverSuggestionMessage("物語に合わせた候補を用意できなかったため、標準の候補を表示しています。");
-      setCoverSuggestions(ALL_DEFAULT_COVER_SUGGESTIONS);
+      console.warn("cover suggestion fallback", error);
+      setCoverSuggestionStatus("fallback");
+      setCoverSuggestionMessage("語りに合わせた候補を用意できなかったため、標準の候補を表示しています。");
     }
   };
 
@@ -18225,10 +18204,11 @@ export function Scene_BookBuilder({
         const data=fixedCover ? {...liveCover,...fixedCover} : liveCover;
         setPaperPhotoChoices(liveCover?.paper_layout?.choices || {});
         setIncludeWebBookQr(data?.include_web_book_qr ?? !coverWork?.confirmed_at);
+        useSuggestedDefaults.current = !data && !operatorDraft;
         if (data) {
-          setBookTitle(data.title || "わたしの物語");
-          setBookSubtitle(data.subtitle || "");
-          setBookFooterText(data.footer_text || "");
+          setBookTitle(data.title || ALL_DEFAULT_COVER_SUGGESTIONS[0].title);
+          setBookSubtitle(data.subtitle ?? ALL_DEFAULT_COVER_SUGGESTIONS[0].subtitle);
+          setBookFooterText(data.footer_text ?? coverMonth);
           setCoverStyle("print");
           setClothCoverColor(data.cloth_color || CLOTH_COVER_COLORS[0].value);
           setPrintCoverColor(data.print_color || PRINT_COVER_COLORS[0].value);
@@ -18247,7 +18227,9 @@ export function Scene_BookBuilder({
           setShippingAddress(normalizeBookShippingAddress(data.shipping_address));
           if (Array.isArray(data.suggestions) && data.suggestions.length) {
             setCoverSuggestions(data.suggestions.slice(0, 10));
-            coverSuggestionRequestedRef.current = data.suggestions.length >= 10;
+            const isWholeStory = data.suggestions.some(item => item.direction);
+            coverSuggestionRequestedRef.current = isWholeStory;
+            if (isWholeStory) setCoverSuggestionStatus("ready");
           }
 
           if (data.cover_photo_path) {
@@ -18280,10 +18262,11 @@ export function Scene_BookBuilder({
   }, [bookProjectId, project?.premium_hardcover_status, project?.premium_hardcover_purchased_at]);
 
   useEffect(() => {
-    if (supabaseClient?.operator || !coverSettingsReady || readOnly || !bookProjectId || coverSuggestionRequestedRef.current) return;
+    if (!coverSettingsReady || !useSuggestedDefaults.current || readOnly || !bookProjectId ||
+      loadedWorkProjectId !== bookProjectId || coverSuggestionRequestedRef.current) return;
     coverSuggestionRequestedRef.current = true;
     generateCoverSuggestions();
-  }, [coverSettingsReady, readOnly, bookProjectId]);
+  }, [coverSettingsReady, readOnly, bookProjectId, loadedWorkProjectId]);
 
   // Loading the customer's cover applies display defaults. Do not persist those on entry.
   const operatorCoverInitial = useRef(null);
@@ -18292,18 +18275,19 @@ export function Scene_BookBuilder({
       operatorCoverInitial.current = null;
       return undefined;
     }
-    if (supabaseClient?.operator) {
-      const key = JSON.stringify([bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
-        coverStyle,clothCoverColor,printCoverColor,standardReprints,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,
-        premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,coverPhoto,shippingAddress]);
-      if (operatorCoverInitial.current === null) operatorCoverInitial.current = key;
-      if (operatorCoverInitial.current === key) return undefined;
+    const key = JSON.stringify([bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
+      coverStyle,clothCoverColor,printCoverColor,standardReprints,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,
+      premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,coverPhoto?.storagePath,coverPhoto?.transform,shippingAddress]);
+    if (operatorCoverInitial.current === null || skipSuggestedDefaultSave.current) {
+      operatorCoverInitial.current = key;
+      skipSuggestedDefaultSave.current = false;
     }
+    if (operatorCoverInitial.current === key) return undefined;
     const timer = window.setTimeout(async () => {
       try {
         setCoverSettingsSaveError("");
         await persistCoverSettings();
-        if (supabaseClient?.operator) operatorCoverInitial.current = false;
+        operatorCoverInitial.current = key;
       } catch (error) {
         console.error("book cover settings save error", error);
         setCoverSettingsSaveError("入力内容を保存できませんでした。");
@@ -18330,8 +18314,7 @@ export function Scene_BookBuilder({
     premiumFooterOverride,
     coverPhoto?.storagePath,
     coverPhoto?.transform,
-    shippingAddress,
-    coverSuggestions
+    shippingAddress
   ]);
 
   useEffect(() => {
@@ -18471,6 +18454,7 @@ export function Scene_BookBuilder({
 
       await persistCoverSettings({ coverPhoto: nextPhoto, coverStyle: "print" });
       setCoverPhoto(nextPhoto);
+      setPreviewLandscape(false);
       setCoverStyle("print");
       setCoverPhotoCorrectionOpen(false);
 
@@ -18494,6 +18478,21 @@ export function Scene_BookBuilder({
       alert("表紙の写真を保存できませんでした。もう一度お試しください。");
     } finally {
       setCoverPhotoSaving(false);
+    }
+  };
+
+  const applyLandscape = async () => {
+    if (readOnly || landscapeSaving || coverPhotoSaving) return;
+    setLandscapeSaving(true);
+    try {
+      const response = await fetch(landscape.url);
+      if (!response.ok) throw new Error("Landscape unavailable");
+      const file = new File([await response.blob()], "landscape.jpg", { type: "image/jpeg" });
+      await handleCoverPhotoSelect({ file, url: landscape.url, name: landscape.label });
+    } catch {
+      setCoverSettingsSaveError("風景を読み込めませんでした。もう一度お試しください。");
+    } finally {
+      setLandscapeSaving(false);
     }
   };
 
@@ -18815,7 +18814,7 @@ export function Scene_BookBuilder({
   }
 
   return (
-    <div className="book-finishing book-user-light fixed inset-0 flex flex-col overflow-hidden">
+    <div className={`book-finishing book-user-light fixed inset-0 flex flex-col overflow-hidden ${stepIndex === 0 ? "book-finishing--compact-cover" : ""}`}>
       {!readOnly && !viewerOnly && (
         <CoverPhotoCorrectionFlow
           open={coverPhotoCorrectionOpen}
@@ -18881,27 +18880,38 @@ export function Scene_BookBuilder({
                     {coverNames[edition]}{purchasedCover === edition && <small>申込み済み</small>}
                   </button>)}
                 </div>
-                <button type="button" className="book-finishing__control book-finishing__binding-video-trigger" data-admin-read-action
-                  aria-haspopup="dialog" onClick={() => {
-                    bindingVideoDialog.current.showModal();
-                    setBindingVideoOpen(true);
-                  }}>
-                  <Play size={16} aria-hidden="true" />動画で実物を見る
-                </button>
+                <div className="book-finishing__cover-notes">
+                  <button type="button" className="book-finishing__control book-finishing__binding-video-trigger" data-admin-read-action
+                    aria-haspopup="dialog" onClick={() => {
+                      bindingVideoDialog.current.showModal();
+                      setBindingVideoOpen(true);
+                    }}>
+                    <Play size={16} aria-hidden="true" />動画で実物を見る
+                  </button>
+                  <p className="book-finishing__cover-hint" aria-hidden={shownCover === purchasedCover}
+                    style={{ visibility: shownCover === purchasedCover ? "hidden" : "visible" }}>4. オプションから増刷できます</p>
+                </div>
               </div>
-              <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
-                {showingPremium
-                  ? <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle}
-                    footerText={premiumFooterText} coverColor={PREMIUM_CLOTH_COLOR}
-                    coverStyle="cloth" bindingType="hardcover" />
-                  : <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
-                    coverPhoto={coverPhoto} coverColor={displayedStandardColor} bindingType="softcover" />}
+              <div className="book-finishing__cover-stage">
+                <div className="book-finishing__cover-copy" aria-live="polite">
+                  <strong>{editionCoverCopy[shownCover][0]}</strong>
+                  <span>{editionCoverCopy[shownCover][1]}</span>
+                </div>
+                <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
+                  <BookCoverPreview {...displayedCoverPreview} />
+                </div>
               </div>
               {!viewerOnly && <div className="glass-card book-finishing__cover-settings">
                 <div className="book-finishing__cover-settings-heading">
                   <h2 className="book-finishing__heading">表紙の文字</h2>
                   {!readOnly && <button type="button" className="book-finishing__control" aria-haspopup="dialog"
-                    onClick={() => setCoverSuggestionPickerOpen(true)}>おすすめから選ぶ</button>}
+                    onClick={() => {
+                      setCoverSuggestionPickerOpen(true);
+                      if (!coverSuggestionRequestedRef.current) {
+                        coverSuggestionRequestedRef.current = true;
+                        generateCoverSuggestions();
+                      }
+                    }}>おすすめから選ぶ</button>}
                 </div>
                 <fieldset disabled={readOnly} className="book-finishing__title-fields">
                   <label>タイトル
@@ -18929,10 +18939,27 @@ export function Scene_BookBuilder({
                       <span style={{backgroundColor: color.value}} aria-hidden="true" />{color.shortLabel}
                     </button>)}
                   </div>
-                  {purchasedCover === "standard" && <button type="button" className="book-finishing__control mt-3"
-                    disabled={readOnly} onClick={() => setCoverPhotoCorrectionOpen(true)}>
-                    {coverPhoto ? "表紙写真を調整" : "表紙写真を添える"}
-                  </button>}
+                  <p className="book-finishing__cover-hint">オプションで、ほかの色も追加できます。</p>
+                  {!readOnly && <div className="book-finishing__cover-photo-tools">
+                    <button type="button" className="book-finishing__control"
+                      onClick={() => setCoverPhotoCorrectionOpen(true)}>
+                      {coverPhoto ? "表紙写真を変更" : "写真をアップロード"}
+                    </button>
+                    <details>
+                      <summary>風景から選ぶ</summary>
+                      <div role="group" aria-label="表紙に使う風景" className="book-finishing__landscapes">
+                        {standardLandscapeChoices.map(choice => <button type="button" key={choice.url}
+                          className="book-finishing__control" aria-pressed={showSamplePhoto && landscape === choice}
+                          onClick={() => { setLandscape(choice); setPreviewLandscape(true); }}>
+                          <img src={choice.url} alt="" />{choice.label}
+                        </button>)}
+                      </div>
+                      <button type="button" className="book-finishing__control mt-2" disabled={landscapeSaving || coverPhotoSaving}
+                        onClick={applyLandscape}>この風景を表紙に使う</button>
+                      {coverPhoto && previewLandscape && <button type="button" className="book-finishing__control mt-2"
+                        onClick={() => setPreviewLandscape(false)}>写真に戻す</button>}
+                    </details>
+                  </div>}
                 </div>}
                 {coverSettingsSaveError && !readOnly && <div className="mt-3 flex items-center justify-between gap-3">
                   <p role="alert" className="text-sm text-rose-100/60">{coverSettingsSaveError}</p>
@@ -18944,10 +18971,12 @@ export function Scene_BookBuilder({
                 )}
               </div>}
             </div>
-            {!readOnly && !viewerOnly && (
+            {!readOnly && !viewerOnly && coverSuggestionPickerOpen && (
               <CoverSuggestionPicker
-                open={coverSuggestionPickerOpen}
-                suggestions={coverSuggestions}
+                suggestions={coverSuggestions.length ? coverSuggestions : ALL_DEFAULT_COVER_SUGGESTIONS}
+                preview={displayedCoverPreview}
+                footerOptions={[coverMonth, "大切な家族へ", "家族に残す一冊"]}
+                onGenerate={generateCoverSuggestions}
                 status={coverSuggestionStatus}
                 message={coverSuggestionMessage}
                 onClose={() => setCoverSuggestionPickerOpen(false)}
