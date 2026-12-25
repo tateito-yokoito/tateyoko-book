@@ -181,9 +181,9 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    }
    if(name==='get_supported_book_purchase_context'&&args.input_book_project_id===project){
     const result=await call({op:'rpc',name,args})
-    if(result.error && mode==='studio')return ok({subject_name:d.name,title:d.doc.title})
+    if(result.error && mode==='studio')return ok({subject_name:d.name,title:d.doc.title,purchased_edition_v2:d.purchasedEdition})
     if(result.error)return result
-    return ok({...result.data,subject_name:d.name,title:d.doc.title})
+    return ok({...result.data,subject_name:d.name,title:d.doc.title,purchased_edition_v2:result.data?.purchased_edition_v2 ?? d.purchasedEdition})
    }
    if(name==='book_visible_content_states'&&args.p===project)return ok([])
    if(name==='family_journey'&&args.p===project)return ok({project_id:project,role:'subject',person_id:d.self,name:d.name,subject_name:d.name,can_produce:true,access:{paid:true,can_create:true,main_started_at:true,production_started_at:true},questions:r.user_questions,answers:r.answers})
