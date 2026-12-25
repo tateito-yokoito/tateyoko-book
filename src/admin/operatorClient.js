@@ -1,5 +1,5 @@
 // No customer credentials, refresh tokens, local drafts or global admin client in the app frame.
-export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky,uploadStudioRecord} = {}) {
+export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky,uploadStudioRecord,saveDraftBookPdf} = {}) {
  const {recipient,mode,project}=session
  const canDownloadDraftBookPdf=mode==='studio'&&Boolean(project)
  const assisted=mode==='support'&&!project&&session.assisted===true
@@ -383,7 +383,8 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    return saved.data
   }
  }:null
- return {operator:mode,canDownloadDraftBookPdf,async privateInterviewRing(person){
+ return {operator:mode,canDownloadDraftBookPdf,saveDraftBookPdf:canDownloadDraftBookPdf?saveDraftBookPdf:undefined,
+ async privateInterviewRing(person){
   const d=await current()
   if(!d?.locked || d.self!==person)return []
   return [d.locked,...(d.locked.additional||[])].map(({id,title,body,path,themeLabel,position})=>
