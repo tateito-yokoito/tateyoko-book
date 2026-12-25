@@ -249,7 +249,13 @@
   .book-finishing__steps { gap: 3px; }
   .book-finishing__steps button { gap: 3px; flex-direction: column; padding-block: 4px; }
   .book-finishing__steps button span { width: 18px; height: 18px; }
-  .book-finishing__cover { width: min(100%, 420px); justify-self: center; }
+  .book-finishing__cover,
+  .book-finishing__cover-layout > .book-finishing__cover:only-child {
+    width: calc(100% + 2 * var(--finishing-padding));
+    justify-self: center;
+    border: 0;
+    border-radius: 0;
+  }
   .book-finishing__cover button,
   .book-finishing__paper-actions button,
   .book-finishing__footer-actions button { flex: 1; }
