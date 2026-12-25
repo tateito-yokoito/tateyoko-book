@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-25",
-  "vercelDeploymentId": "dpl_89KZeuBkTYdsT8DcdKEVK4vLpyTa",
-  "previousVercelDeploymentId": "dpl_7tHkpA5JozaQngXQqqdX3MtuvKu3",
-  "sourceBranch": "codex/operator-video-poster",
-  "sourceCommit": "74c41ca6cbb6312d16533fbeb48049b31170e02e",
+  "vercelDeploymentId": "dpl_8KifxiEenzgFgxkeo2wnV5Ei5xpf",
+  "previousVercelDeploymentId": "dpl_89KZeuBkTYdsT8DcdKEVK4vLpyTa",
+  "sourceBranch": "codex/hp-search-direct",
+  "sourceCommit": "a5c4a3bc5ad20cf9dda6852a7bb959a7e153f899",
   "mainJsAsset": "assets/app-BVACueO-.js",
   "mainJsSha256": "d55a0d7b55c6279618d849da48155c9d0af94c4050ad9b478e626eabe43237de",
   "entryJsAsset": "assets/app-BVACueO-.js",
@@ -122,8 +122,8 @@
       "name": "approved_book_purchase_gift_contract_release_and_support_price"
     }
   },
-  "htmlAsset": "index.html",
-  "htmlSha256": "1df95ef805e97c127a21377832baca5d904ba60360ab5cedf8cf941f70732223",
+  "htmlAsset": "home.html",
+  "htmlSha256": "e037160448d5be31fe0e809cca0d163b2f272bce9c5eb2283d86f1fe7e376699",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "b5d2888e300c246acc767937e817497531f265a7f984d41621df1d4fd916551b",
+  "hpV60HtmlSha256": "41aab444b39d543cc39ab25d96b9d8217deb59af0f91495d185a05bf7d8aa627",
   "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -1887,5 +1887,27 @@
     "edgeChanged": false,
     "stripeChanged": false,
     "verification": "Production Safari confirmed the existing uploaded video shows its thumbnail in the record list and playback time advances in both delegation and read-only modes. No customer records or settings were changed. Deployed asset digests and public legal page parity verified."
+  },
+  "appShellAsset": "app-shell.html",
+  "appShellSha256": "b668bfa0b122390b2a482479e0c16d5574630957d1ff26d7c09f9057340c30c5",
+  "hpRootMeasureAsset": "book-hp/root-measure.js",
+  "hpRootMeasureSha256": "26c3962d675c94f4cedabd3c9b1f6dd0e862dbd0152cea45acabb761f0b5aba8",
+  "hpEntryAsset": "hp-entry.js",
+  "hpEntrySha256": "3749b11aaf7415f976470645c57ff5f8e447430367c831e3b781264f41571ecc",
+  "robotsAsset": "robots.txt",
+  "robotsSha256": "f0756995c96e41f5e5fdad6a0bda7fb7113782311a3126e14a4d09ce6b652b51",
+  "sitemapAsset": "sitemap.xml",
+  "sitemapSha256": "56f25db9b09ac456c6561947395e9c6a648e59c94f283b4165fce4a4ed53db2d",
+  "hpSearchDirectRelease": {
+    "testDeploymentId": "dpl_14WSgmpAvZZfos2HwN33DE2V14d3",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/225",
+    "dbEdgeOrStripeChanges": false,
+    "routing": "/ maps to home.html; app query, login, /demo and /app serve app-shell.html; check htmlAsset for root.",
+    "saltLight": {
+      "deployment": "dpl_5SuCCEYywAhr4MLeX4Jip5cPx5jQ",
+      "previous": "dpl_55W1xguni6YhhboURJ5XxLivA5qc",
+      "test": "dpl_52sJrxLGhKAyJB9nMPJHBu62FETW"
+    },
+    "verification": "Live checks passed: 14 route, robots and CSP checks; 390 and 1440 CSS px, FAQ, trial anchor, all eight pricing and destination combinations at each width. Intercepted GA page_view only for root and allowed LINE campaign; none for dummy callback, app or unknown query. Both domains 200 identical HTML across 5 UA strings; robots and sitemap 200. Actual indexation and AI retrieval unconfirmed. No real payment."
   }
 }
