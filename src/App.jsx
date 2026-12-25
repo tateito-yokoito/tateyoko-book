@@ -36,6 +36,7 @@ import { loadBookWork, measureBookPhotos } from "./lib/bookWork.js";
 import { editionFromBookWork } from "./lib/bookEditionAdapter.js";
 import { BOOK_PRINT_PROFILE, buildBookPages, selectedBookText } from "./lib/bookEdition.js";
 import { renderBookPrintHtml } from "./lib/bookPrintHtml.js";
+import saveDraftBookPdf from "./lib/saveDraftBookPdf.js";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import { BOOK_PHOTO_LAYOUT_LABELS, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, planBookStoryPhotos,
   selectedBookPhotoLayout } from "./lib/bookPhotoLayout.js";
@@ -18728,17 +18729,8 @@ export function Scene_BookBuilder({
         body: { projectId: bookProjectId, edition: previewEdition }
       });
       if (error) throw new Error(await getFunctionInvokeErrorMessage(error, "PDFを作成できませんでした。"));
-      if (Object.prototype.toString.call(data) !== "[object Blob]" || data.type !== "application/pdf" || !data.size) {
-        throw new Error("PDFを作成できませんでした。");
-      }
-      const objectUrl = URL.createObjectURL(data);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = "たて糸♾️よこ糸BOOK-校正用-入稿不可.pdf";
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      const savePdf = supabaseClient.saveDraftBookPdf ?? saveDraftBookPdf;
+      savePdf(data);
     } catch (error) {
       setDraftPdfError(error.message || "PDFを作成できませんでした。");
     } finally {

@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {resumableUpload} from '../lib/resumableMediaUpload.js'
 import {createOperatorClient} from './operatorClient.js'
+import saveDraftBookPdf from '../lib/saveDraftBookPdf.js'
 const testing=import.meta.env.VITE_PUBLIC_TEST_MODE==='true'
 export const sharedOperator=import.meta.env.VITE_SUPABASE_URL===(testing?'https://zpswxefgfabzvxdbtyvq.supabase.co':'https://wquxjeqkumossjxehdop.supabase.co')
 const labels={studio:'制作代行',support:'代理編集',view:'閲覧専用'}
@@ -50,7 +51,12 @@ export default function OperatorEntry({client,account,name,project,editing=true,
    const api=createOperatorClient(s,body=>{
     if(live.current!==s.id||performance.now()>=deadline)throw Error('expired')
     return request({...body,id:s.id})
-   },notice,{supabaseUrl:client.supabaseUrl, readDailySky:()=>client.rpc('get_daily_sky',{p_delivery_token:null}),
+   },notice,{supabaseUrl:client.supabaseUrl,
+    saveDraftBookPdf:pdf=>{
+     if(live.current!==s.id||performance.now()>=deadline)throw Error('制作代行の画面を開き直してください。')
+     saveDraftBookPdf(pdf)
+    },
+    readDailySky:()=>client.rpc('get_daily_sky',{p_delivery_token:null}),
     uploadStudioRecord:async(path,file)=>{
      const bucket='family-record-media'
      if(file.size>6*1024*1024){
@@ -80,7 +86,7 @@ export default function OperatorEntry({client,account,name,project,editing=true,
  <button type="button" style={{padding:10,color:'#163a2e',textDecoration:'underline'}} onClick={close}>終了</button>
  {message&&<span role="alert">{message}</span>}
  </header>
- <iframe allow={session.assisted?"microphone 'self'":"microphone 'none'"} key={session.id} ref={node=>{if(node){frame.current=node;node.operatorClient=session.api}}} title="本人用アプリ" name="operator-workspace" sandbox={session.api.canDownloadDraftBookPdf ? "allow-same-origin allow-scripts allow-modals allow-downloads" : "allow-same-origin allow-scripts allow-modals"} src="/app" style={{flex:1,width:'100%',border:0}}/>
+ <iframe allow={session.assisted?"microphone 'self'":"microphone 'none'"} key={session.id} ref={node=>{if(node){frame.current=node;node.operatorClient=session.api}}} title="本人用アプリ" name="operator-workspace" sandbox="allow-same-origin allow-scripts allow-modals" src="/app" style={{flex:1,width:'100%',border:0}}/>
  </div>,document.body)}
  </>
 }
