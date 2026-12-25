@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Image, Play } from 'lucide-react';
 import { useFamilyMedia, useFamilyVideoPoster, useVisibleFamilyMedia } from './lib/useFamilyMedia.js';
 
-export default function FamilyRecordMedia({ record, full = false, loadMedia, openVideo, mediaCache, mediaScope, onViewed }) {
+export default function FamilyRecordMedia({ record, full = false, loadMedia, openVideo, mediaCache, mediaScope, onViewed, showPlayBadge = true, showPoster = false, autoPlay = false }) {
   const container = useRef(null);
   const file = record.adjustedFile || record.file;
   const video = record.kind === 'video';
@@ -10,7 +10,7 @@ export default function FamilyRecordMedia({ record, full = false, loadMedia, ope
   const preview = video && !full;
   const key = JSON.stringify(['record',mediaScope,record.id,record.adjustmentId]);
   const poster = useFamilyVideoPoster({
-    enabled:visible && preview, file, source:record.url, cache:mediaCache, cacheKey:key + ':poster',
+    enabled:visible && video && (preview || showPoster), file, source:record.url, cache:mediaCache, cacheKey:key + ':poster',
     openStream:openVideo ? () => openVideo(record) : null,
   });
   const { url, error, retry, handlePlaybackError } = useFamilyMedia({
@@ -24,12 +24,12 @@ export default function FamilyRecordMedia({ record, full = false, loadMedia, ope
   return <span ref={container} className="frs-media-content">
     {preview ? poster.url && !poster.error && <img src={poster.url} alt="" onError={poster.handlePlaybackError}/> : error ? full ? <span role="status">ファイルを開けませんでした。 <button type="button" onClick={retry}>もう一度試す</button></span>
       : <Image size={20} aria-hidden="true"/> :
-      url ? (video ? <video src={url} controls playsInline
+      url ? (video ? <video src={url} controls playsInline autoPlay={autoPlay} poster={showPoster && !poster.error ? poster.url || undefined : undefined}
         onPlaying={onViewed ? () => onViewed(record) : undefined} onError={handlePlaybackError}
         preload="metadata" aria-label={full ? label : undefined} aria-hidden={!full}/>
       : <img src={url} alt={full ? label : ''} onError={handlePlaybackError} onLoad={onViewed ? () => onViewed(record) : undefined}/>)
       : full ? <span role="status">{video ? '動画を準備しています…' : '写真を読み込んでいます…'}</span>
       : !video && <Image size={20} aria-hidden="true"/>}
-    {video && !full && <span className="frs-play"><Play size={18} fill="currentColor" aria-hidden="true"/></span>}
+    {video && !full && showPlayBadge && <span className="frs-play"><Play size={18} fill="currentColor" aria-hidden="true"/></span>}
   </span>;
 }
