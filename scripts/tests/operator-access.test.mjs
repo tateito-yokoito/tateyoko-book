@@ -49,6 +49,25 @@ test('read-only cannot attach to either app, even with a valid draft', async()=>
  assert.equal(requests.length,0)
 })
 
+test('only production delegation can request a proof for its own BOOK', async()=>{
+ const requested=[]
+ const proof=new Blob(['%PDF-'],{type:'application/pdf'})
+ const send=async body=>{requested.push(body);return proof}
+ const edition={schemaVersion:1,mode:'draft'}
+ const studio=createOperatorClient({mode:'studio',recipient:'guest',project:'book'},send,()=>{})
+ const view=createOperatorClient({mode:'view',recipient:'guest',project:'book'},send,()=>{})
+ const support=createOperatorClient({mode:'support',recipient:'guest'},send,()=>{})
+ const download=(client,projectId)=>client.functions.invoke('book-pdf',{body:{projectId,edition}})
+ assert.equal(studio.canDownloadDraftBookPdf,true)
+ assert.equal((await download(studio,'book')).data,proof)
+ for(const client of [view,support]){
+  assert.equal(client.canDownloadDraftBookPdf,false)
+  assert.ok((await download(client,'book')).error)
+ }
+ assert.ok((await download(studio,'different-book')).error)
+ assert.deepEqual(requested,[{op:'draftBookProof',projectId:'book',edition}])
+})
+
 test('draft and live audio attachments preserve text across a fresh operator session',async()=>{
  const audio=new Blob(['sample'],{type:'audio/mp4'})
  for(const mode of ['studio','support']){

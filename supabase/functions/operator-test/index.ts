@@ -21,6 +21,7 @@ function hasMediaHeader(bytes:Uint8Array, mime:string) {
 
 import postgres from 'npm:postgres@3.4.7'
 import {createClient} from 'npm:@supabase/supabase-js@2.50.0'
+import {draftPdfError,renderDraftBookProof} from '../book-pdf/draft-proof.ts'
 
 const url=Deno.env.get('SUPABASE_URL')!
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Cache-Control':'no-store'}
@@ -166,6 +167,19 @@ async function request(actor:string,b:any,put:any){
    }
   }
   if(name==='manage_family_sharing_group')check(a.input_action==='rename'&&a.input_user===null)
+  if(op==='draftBookProof'){
+   check(s.mode==='studio'&&s.project&&b.projectId===s.project)
+   const [draft]=await tx`select doc from book_studio.drafts
+    where project=${s.project} and account=${s.recipient} and stage='editing' for share`
+   check(draft)
+   const stories=draft.doc.stories||[]
+   const answerIds=draft.doc.ids||stories.map((story:any)=>story.id)
+   const photoRows=stories.flatMap((story:any)=>(story.photos||[])
+    .filter((photo:any)=>typeof photo.path==='string'&&photo.path.startsWith('interview-work/'+s.project+'/'))
+    .map(({path}:any)=>({id:path,answer_id:story.id,asset_type:'photo',storage_path:path})))
+   await audit('draftBookProof',s.project)
+   return {projectId:s.project,work:{answer_ids:answerIds},photoRows}
+  }
   if(op==='included'){
    check(!s.project||s.project===b.p)
    const [owned]=await tx`select id from public.book_projects where id=${b.p} and owner_user_id=${s.recipient}`
@@ -775,6 +789,16 @@ Deno.serve(async req=>{
   })
   uploaded.length=0
 
+  if(b.op==='draftBookProof'){
+   const admin=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}})
+   try{
+    return await renderDraftBookProof({supabaseUrl:url,admin,actorId:user!.id,projectId:data.projectId,
+     work:data.work,edition:b.edition,studioPhotoRows:data.photoRows})
+   }catch(error){
+    console.error('operator-workspace draftBookProof',error instanceof Error ? error.name : 'failed')
+    return draftPdfError(500,'校正用PDFを作成できませんでした。')
+   }
+  }
   if(b.op==='included'){
    const storage=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}})
    const contributions=await Promise.all(data.map(async({photo_paths,...item}:any)=>({

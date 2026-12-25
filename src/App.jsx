@@ -17824,7 +17824,11 @@ export function Scene_BookBuilder({
   const [coverSuggestionMessage, setCoverSuggestionMessage] = useState("");
   const coverSuggestionRequestedRef = useRef(false);
 
-  useEffect(() => scheduleScrollReset(), [stepIndex]);
+  const stepPanelRef = useRef(null);
+  useEffect(() => {
+    if (stepPanelRef.current) stepPanelRef.current.scrollTop = 0;
+    return scheduleScrollReset();
+  }, [stepIndex]);
 
   const [bookStories, setBookStories] = useState([]);
   const [bookContributions, setBookContributions] = useState([]);
@@ -18711,27 +18715,23 @@ export function Scene_BookBuilder({
       : "",
   [previewEdition, paperPreviewOpen, stepIndex]);
 
+  const canDownloadDraftPdf = Boolean(bookProjectId) && !readOnly && import.meta.env.VITE_BOOK_PDF_ENABLED === "true"
+    && (!supabaseClient.operator || supabaseClient.canDownloadDraftBookPdf);
+  const openPaperPreview = () => { setPaperPreviewStoryId(null); setPaperPreviewOpen(true); };
+
   const downloadDraftPdf = async () => {
-    if (!previewEdition || !bookProjectId || draftPdfStatus === "loading") return;
+    if (!canDownloadDraftPdf || !previewEdition || !bookProjectId || draftPdfStatus === "loading") return;
     setDraftPdfStatus("loading");
     setDraftPdfError("");
     try {
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (!session?.access_token) throw new Error("ログインし直してください。");
-      const response = await fetch(`${SUPABASE_URL}/functions/v1/book-pdf`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          apikey: SUPABASE_ANON_KEY,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ projectId: bookProjectId, edition: previewEdition })
+      const { data, error } = await supabaseClient.functions.invoke("book-pdf", {
+        body: { projectId: bookProjectId, edition: previewEdition }
       });
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({}));
-        throw new Error(error.error || "PDFを作成できませんでした。");
+      if (error) throw new Error(await getFunctionInvokeErrorMessage(error, "PDFを作成できませんでした。"));
+      if (Object.prototype.toString.call(data) !== "[object Blob]" || data.type !== "application/pdf" || !data.size) {
+        throw new Error("PDFを作成できませんでした。");
       }
-      const objectUrl = URL.createObjectURL(await response.blob());
+      const objectUrl = URL.createObjectURL(data);
       const link = document.createElement("a");
       link.href = objectUrl;
       link.download = "たて糸♾️よこ糸BOOK-校正用-入稿不可.pdf";
@@ -18767,7 +18767,7 @@ export function Scene_BookBuilder({
   }
 
   return (
-    <div className="fixed inset-0 max-w-[760px] mx-auto min-h-0 bg-[#0f172a] flex flex-col fade-enter px-4 pt-0 pb-4 overflow-hidden">
+    <div className="book-finishing book-user-light fixed inset-0 flex min-h-0 flex-col overflow-hidden">
       {!readOnly && !viewerOnly && (
         <CoverPhotoCorrectionFlow
           open={coverPhotoCorrectionOpen}
@@ -18780,65 +18780,33 @@ export function Scene_BookBuilder({
           busy={coverPhotoSaving}
         />
       )}
-      <div className="shrink-0 pb-3">
-        <div className="relative flex items-center justify-center mb-3 h-10">
-          <button
-            type="button"
-            onClick={onBack}
-            className="absolute left-0 w-10 h-10 rounded-full border border-white/10 bg-white/[0.04] flex items-center justify-center"
-            aria-label="戻る"
-          >
-            <ChevronLeft size={20} className="text-white/55" strokeWidth={1.8} />
+      <header className="book-finishing__header">
+        <div className="book-finishing__bar book-finishing__width">
+          <button type="button" onClick={onBack} aria-label="戻る" className="book-finishing__back">
+            <ChevronLeft size={19} aria-hidden="true" />
+            <span>BOOKホームへ</span>
           </button>
-
-          <p className="text-white/90 text-[1.02rem] text-narrative">
-            本に仕上げる
-          </p>
-          {!readOnly && operatorDraft?.save && <button type="button" className="absolute right-0 rounded-lg bg-white px-3 py-2 text-green-950"
+          <h1>BOOKを仕上げる</h1>
+          {(viewerOnly || readOnly) && <span className="book-finishing__read-only">閲覧専用</span>}
+          {!readOnly && operatorDraft?.save && <button type="button" className="book-finishing__control"
             onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:paperPhotoChoices})}>下書き保存</button>}
-          {(viewerOnly || readOnly) && (
-            <p className="absolute right-0 text-[0.65rem] tracking-wider text-white/35">
-              閲覧専用
-            </p>
-          )}
+          <button type="button" onClick={openPaperPreview} className="book-finishing__proof"
+            aria-label="現在の紙面プレビューを開く">
+            <BookOpen size={18} aria-hidden="true" />
+            <span>紙面プレビュー</span>
+            {previewEdition && <small>B5・{previewPages.length}ページ</small>}
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
         </div>
-
-        <div>
-          <div className="grid grid-cols-5 gap-2 pb-2">
-            {steps.map((step, index) => (
-              <button
-                key={step}
-                type="button"
-                data-admin-read-action
-                onClick={() => setStepIndex(index)}
-                className="min-w-0"
-              >
-                <p className={`text-center text-xs tracking-widest mb-2 ${
-                  index === stepIndex ? "text-white/78" : "text-white/28"
-                }`}>
-                  {index + 1}
-                </p>
-
-                <div className={`h-1.5 rounded-full ${
-                  index === stepIndex ? "bg-white/55" : "bg-white/12"
-                }`} />
-
-                <p className={`text-center text-xs mt-2 ${
-                  index === stepIndex ? "text-white/78" : "text-white/28"
-                }`}>
-                  {step}
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
-        <button type="button" onClick={() => { setPaperPreviewStoryId(null); setPaperPreviewOpen(true); }}
-          className="mt-2 flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left text-xs text-white/72"
-          aria-label="現在の紙面プレビューを開く">
-          <span>紙面プレビュー　{previewEdition ? `B5・${previewPages.length}ページ` : "収録する語りを選択してください"}</span>
-          <span className="text-white/45">開く ›</span>
-        </button>
-      </div>
+        <nav className="book-finishing__steps book-finishing__width" aria-label="BOOKを仕上げる工程">
+          {steps.map((step, index) => (
+            <button key={step} type="button" data-admin-read-action
+              onClick={() => setStepIndex(index)} aria-current={index === stepIndex ? "step" : undefined}>
+              <span aria-hidden="true">{index + 1}</span>{step}
+            </button>
+          ))}
+        </nav>
+      </header>
 
       {previewEdition && <BookPaperViewer
         open={paperPreviewOpen}
@@ -18846,7 +18814,7 @@ export function Scene_BookBuilder({
         pages={previewPages}
         initialStoryId={paperPreviewStoryId}
         onClose={() => setPaperPreviewOpen(false)}
-        onDownload={!readOnly && import.meta.env.VITE_BOOK_PDF_ENABLED === "true" ? downloadDraftPdf : null}
+        onDownload={canDownloadDraftPdf ? downloadDraftPdf : null}
         layoutLabel={storyId => {
           const choice = layoutChoicesFor(storyId);
           return choice ? BOOK_PHOTO_LAYOUT_LABELS[choice.current] : null;
@@ -18857,10 +18825,11 @@ export function Scene_BookBuilder({
         downloadError={draftPdfError}
       />}
 
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain pb-6">
+      <div ref={stepPanelRef} className="book-finishing__scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <section className="book-finishing__width book-finishing__content" aria-label={steps[stepIndex]}>
         {stepIndex === 0 && (
-          <div className="space-y-7">
-            <div className="relative overflow-hidden">
+          <div className="book-finishing__cover-layout">
+            <div className="book-finishing__cover" aria-label="スタンダード冊子の完成イメージ">
               <BookCoverPreview
                 title={bookTitle}
                 subtitle={bookSubtitle}
@@ -18872,11 +18841,9 @@ export function Scene_BookBuilder({
               />
             </div>
 
-            {!viewerOnly && <fieldset disabled={readOnly} className="glass-card p-5">
-              <p className="text-white/82 text-[1.05rem] text-narrative mb-5">
-                基本パッケージ「スタンダード冊子」の表紙仕様
-              </p>
-              <div className="mb-6">
+            {!viewerOnly && <fieldset disabled={readOnly} className="glass-card book-finishing__cover-settings p-5">
+              <h2 className="book-finishing__heading">スタンダード冊子の表紙</h2>
+              <div className="mb-4">
                 <p className="text-white/40 text-xs tracking-widest mb-3">表紙写真（任意）</p>
                 <button
                   type="button"
@@ -18890,7 +18857,7 @@ export function Scene_BookBuilder({
                 </button>
               </div>
 
-              <div className="mb-6">
+              <div className="mb-4">
                 <p className="text-white/40 text-xs tracking-widest mb-3">
                   表紙の色
                 </p>
@@ -18909,6 +18876,7 @@ export function Scene_BookBuilder({
                           : "border-white/[0.08] bg-white/[0.015]"
                       }`}
                       aria-label={color.label}
+                      aria-pressed={printCoverColor === color.value}
                     >
                       <span
                         className="mb-2 h-9 w-9 rounded-full border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.18)]"
@@ -18922,22 +18890,12 @@ export function Scene_BookBuilder({
                 </div>
               </div>
 
-              <div className="space-y-5">
-                <p className="text-white/40 text-xs tracking-widest mb-2">
-                  タイトル
-                </p>
-
-                <input
-                  type="text"
-                  value={bookTitle}
-                  onChange={e => setBookTitle(e.target.value)}
-                  className="quiet-input"
-                />
-
-                <div>
-                  <p className="text-white/40 text-xs tracking-widest mb-2">
-                    サブタイトル
-                  </p>
+              <div className="book-finishing__title-fields">
+                <label>タイトル
+                  <input type="text" value={bookTitle}
+                    onChange={e => setBookTitle(e.target.value)} className="quiet-input" />
+                </label>
+                <label>サブタイトル
                   <input
                     type="text"
                     value={bookSubtitle}
@@ -18945,7 +18903,7 @@ export function Scene_BookBuilder({
                     placeholder="任意"
                     className="quiet-input"
                   />
-                </div>
+                </label>
 
                 <button
                   type="button"
@@ -18958,10 +18916,7 @@ export function Scene_BookBuilder({
                   <ChevronRight size={16} className="shrink-0 text-white/30" />
                 </button>
 
-                <div className="border-t border-white/[0.07] pt-5">
-                  <p className="text-white/40 text-xs tracking-widest mb-2">
-                    表紙下部の一行（任意）
-                  </p>
+                <label>表紙下部の一行（任意）
                   <input
                     type="text"
                     value={bookFooterText}
@@ -18970,7 +18925,7 @@ export function Scene_BookBuilder({
                     maxLength={30}
                     className="quiet-input"
                   />
-                </div>
+                </label>
 
                 {coverSettingsSaveError && (
                   <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200/15 bg-rose-300/[0.04] px-4 py-3">
@@ -19001,11 +18956,9 @@ export function Scene_BookBuilder({
         )}
 
         {stepIndex === 1 && (
-          <div className="space-y-4">
-            <div className="glass-card p-5">
-              <p className="text-white/82 text-[1.05rem] text-narrative mb-2">
-                語りの確認
-              </p>
+          <div className="book-finishing__stories space-y-4">
+            <div className="glass-card book-finishing__story-summary">
+              <h2 className="book-finishing__heading">語りの確認</h2>
 
               <p className="text-white/40 text-xs tracking-widest">
                 {includedStoryIds.length} / {bookStories.length} 件の語りを収録
@@ -19153,7 +19106,7 @@ export function Scene_BookBuilder({
           onAdd={addRecordPhoto} onClose={()=>setRecordPhotoAnswer(null)}/>}
 
         {stepIndex === 2 && (
-          <div className="space-y-5">
+          <div className="book-finishing__paper-layout">
             {!viewerOnly && (
               <label className="glass-card flex gap-3 p-5 text-left cursor-pointer">
                 <input type="checkbox" disabled={readOnly || !mayPay} checked={includeWebBookQr}
@@ -19166,10 +19119,8 @@ export function Scene_BookBuilder({
                 </span>
               </label>
             )}
-            <div className="glass-card p-5 text-center">
-              <p className="text-white/82 text-[1.05rem] text-narrative mb-3">
-                紙面プレビュー
-              </p>
+            <div className="glass-card book-finishing__paper-panel p-5">
+              <h2 className="book-finishing__heading">紙面を確認する</h2>
 
               <p className="text-white/45 text-sm leading-loose">
                 語った言葉を省略せず、必要なページに分けて表示します。
@@ -19178,17 +19129,16 @@ export function Scene_BookBuilder({
               {previewEdition && <p className="mt-4 text-white/58 text-xs leading-loose">
                 B5・全{previewPages.length}ページ。ここで見える紙面とPDFには同じページ構成を使います。
               </p>}
-              {previewEdition && <button type="button"
-                onClick={() => { setPaperPreviewStoryId(null); setPaperPreviewOpen(true); }}
-                className="btn-quiet mt-5 rounded-full bg-white/10 px-6 py-3 text-sm text-white">
-                {"紙面を見る（PCは見開き・スマホは1ページずつ）"}
-              </button>}
-              {previewEdition && !readOnly && import.meta.env.VITE_BOOK_PDF_ENABLED === "true" && (
-                <button type="button" onClick={downloadDraftPdf} disabled={draftPdfStatus === "loading"}
-                  className="btn-quiet mt-5 rounded-full bg-white/10 px-6 py-3 text-sm text-white disabled:opacity-50">
-                  {draftPdfStatus === "loading" ? "PDFを作成しています…" : "校正用PDFをダウンロード（入稿不可）"}
+              {previewEdition && <div className="book-finishing__paper-actions">
+                <button type="button" onClick={openPaperPreview}
+                  className="book-finishing__primary">
+                  {"紙面を見る（PCは見開き・スマホは1ページずつ）"}
                 </button>
-              )}
+                {canDownloadDraftPdf && <button type="button" onClick={downloadDraftPdf} disabled={draftPdfStatus === "loading"}
+                  className="book-finishing__control">
+                  {draftPdfStatus === "loading" ? "PDFを作成しています…" : "校正用PDFをダウンロード（入稿不可）"}
+                </button>}
+              </div>}
               {draftPdfError && <p role="alert" className="mt-3 text-sm text-rose-200">{draftPdfError}</p>}
             </div>
             {!viewerOnly && !mayFinalize && !completedBook && previewEdition && (
@@ -19273,8 +19223,9 @@ export function Scene_BookBuilder({
         )}
 
         {stepIndex === 3 && (
-          <fieldset disabled={readOnly || viewerOnly || (!mayPay && supabaseClient?.operator !== "studio")} className="space-y-5 disabled:opacity-75">
-            <p className="px-1 text-white/82 text-[1.05rem] text-narrative">基本パッケージ</p>
+          <fieldset disabled={readOnly || viewerOnly || (!mayPay && supabaseClient?.operator !== "studio")} className="book-finishing__options disabled:opacity-75">
+            <div className="book-finishing__package">
+            <h2 className="book-finishing__heading">基本パッケージ</h2>
 
             <div className="glass-card p-5">
               <div className="flex items-start justify-between gap-4">
@@ -19293,8 +19244,9 @@ export function Scene_BookBuilder({
               </div>
             </div>
 
-            <p className="px-1 text-white/82 text-[1.05rem] text-narrative">オプション</p>
-
+            </div>
+            <div className="book-finishing__extras">
+            <h2 className="book-finishing__heading">オプション</h2>
             <div className="glass-card divide-y divide-white/[0.07] px-5">
               {!commerceV2Project && <button
                 type="button"
@@ -19380,11 +19332,12 @@ export function Scene_BookBuilder({
               </a>
             </p>
 
+            </div>
             {premiumCopyCount > 0 && (
-              <div className="space-y-5">
-                <p className="px-1 text-white/82 text-[1.05rem] text-narrative">「増刷プレミアム冊子」仕様</p>
+              <div className="book-finishing__cover-layout book-finishing__wide">
+                <h2 className="book-finishing__heading book-finishing__wide">増刷プレミアム冊子の表紙</h2>
 
-                <div className="relative overflow-hidden">
+                <div className="book-finishing__cover">
                   <BookCoverPreview
                     title={premiumTitle}
                     subtitle={premiumSubtitle}
@@ -19486,7 +19439,7 @@ export function Scene_BookBuilder({
               </div>
             )}
 
-            <div className="glass-card p-5">
+            <div className="glass-card book-finishing__wide p-5">
               {orderQuoteStatus === "loading" && <p className="py-3 text-center text-sm text-white/34 animate-pulse">金額を確認しています…</p>}
               {orderQuoteStatus === "error" && <p className="text-[0.72rem] leading-relaxed text-rose-100/68">{orderQuoteError}</p>}
               {orderQuoteStatus === "ready" && orderQuote && (
@@ -19523,7 +19476,8 @@ export function Scene_BookBuilder({
               )}
             </div>
           ) : (
-            <fieldset disabled={readOnly || viewerOnly || !mayPay || !mayFinalize} className="space-y-5">
+            <fieldset disabled={readOnly || viewerOnly || !mayPay || !mayFinalize} className="book-finishing__order">
+              <div className="book-finishing__order-address space-y-4">
               {showCheckoutCancelled && (
                 <div className="rounded-2xl border border-amber-200/15 bg-amber-300/[0.04] px-4 py-3">
                   <p className="text-[0.68rem] leading-relaxed text-amber-50/62">
@@ -19532,7 +19486,7 @@ export function Scene_BookBuilder({
                 </div>
               )}
               {mayViewShipping && <div className="glass-card p-5">
-                <p className="text-white/82 text-[1.05rem] text-narrative">お届け先</p>
+                <h2 className="book-finishing__heading">お届け先</h2>
                 <div className="mt-5 space-y-3">
                   <input type="text" value={shippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} placeholder="お名前" className="quiet-input" />
                   <div className="grid grid-cols-[0.8fr_1.2fr] gap-2">
@@ -19554,6 +19508,9 @@ export function Scene_BookBuilder({
                 )}
               </div>}
 
+              </div>
+              <div className="book-finishing__order-review space-y-4">
+              <h2 className="book-finishing__heading">注文内容</h2>
               <div className="glass-card divide-y divide-white/[0.07] px-5">
                 <div className="flex items-start justify-between gap-4 py-4">
                   <div><p className="text-[0.78rem] text-white/72">基本パッケージ</p><p className="mt-1 text-[0.6rem] text-white/30">{commerceV2Project && project?.purchased_edition_v2 === "premium"
@@ -19644,16 +19601,20 @@ export function Scene_BookBuilder({
                 {(readOnly || !mayPay) && <p className="text-sm text-white/65">{readOnly ? "閲覧専用では注文・決済を実行できません。" : "完成確定・注文・決済は制作管理者または共同管理者が行います。"}</p>}
                 {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
               </div>
+              </div>
             </fieldset>
           )
         )}
 
         {workError && <p role="alert" className="text-rose-200">{workError}</p>}
-        <div className="pt-5 border-t border-white/10 flex gap-3">
+        </section>
+      </div>
+      <footer className="book-finishing__footer">
+        <div className="book-finishing__width book-finishing__footer-actions">
           <button
             type="button"
             onClick={stepIndex === 0 ? onBack : () => setStepIndex(prev => Math.max(prev - 1, 0))}
-            className="flex-1 py-3 rounded-full border border-white/10 text-white/45 text-sm"
+            className="book-finishing__control"
           >
             戻る
           </button>
@@ -19662,17 +19623,12 @@ export function Scene_BookBuilder({
             type="button"
             onClick={() => setStepIndex(prev => Math.min(prev + 1, steps.length - 1))}
             disabled={stepIndex >= steps.length - 1 || (stepIndex === 3 && shouldLoadOrderQuote && orderQuoteStatus !== "ready")}
-            className={`flex-1 btn-quiet bg-white/10 py-3 rounded-full text-white text-sm ${
-              stepIndex >= steps.length - 1 || (stepIndex === 3 && shouldLoadOrderQuote && orderQuoteStatus !== "ready")
-                ? "opacity-40"
-                : ""
-            }`}
-            >
-              次へ
-            </button>
-          </div>
-
-      </div>
+            className="book-finishing__primary"
+          >
+            次へ
+          </button>
+        </div>
+      </footer>
 
     </div>
   );

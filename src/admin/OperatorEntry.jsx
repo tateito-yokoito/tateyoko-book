@@ -80,7 +80,7 @@ export default function OperatorEntry({client,account,name,project,editing=true,
  <button type="button" style={{padding:10,color:'#163a2e',textDecoration:'underline'}} onClick={close}>終了</button>
  {message&&<span role="alert">{message}</span>}
  </header>
- <iframe allow={session.assisted?"microphone 'self'":"microphone 'none'"} key={session.id} ref={node=>{if(node){frame.current=node;node.operatorClient=session.api}}} title="本人用アプリ" name="operator-workspace" sandbox="allow-same-origin allow-scripts allow-modals" src="/app" style={{flex:1,width:'100%',border:0}}/>
+ <iframe allow={session.assisted?"microphone 'self'":"microphone 'none'"} key={session.id} ref={node=>{if(node){frame.current=node;node.operatorClient=session.api}}} title="本人用アプリ" name="operator-workspace" sandbox={session.api.canDownloadDraftBookPdf ? "allow-same-origin allow-scripts allow-modals allow-downloads" : "allow-same-origin allow-scripts allow-modals"} src="/app" style={{flex:1,width:'100%',border:0}}/>
  </div>,document.body)}
  </>
 }
