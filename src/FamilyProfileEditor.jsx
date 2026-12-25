@@ -171,7 +171,7 @@ export default function FamilyProfileEditor({studio,client,person,userId,people,
           setCandidate({file,copyId:patch.portrait?.copyId,fromRecord:patch.portrait?.fromRecord});
         }catch(e){setError(e.message);}}}/>
         {recordStore && <small>新しく選んだ写真は記録にも追加され、最初は自分だけに表示されます。</small>}
-        {recordPicker && <FamilyRecordPicker store={recordStore} personId={person.id} max={1} kind="photo" onlyRelated
+        {recordPicker && <FamilyRecordPicker store={recordStore} personId={person.id} max={1} kind="photo" onlyRelated allowReadOnlyRecords
           excludedIds={new Set()} onClose={()=>setRecordPicker(false)} onAdd={async ([record])=>{
             const file=await recordStore.loadMedia(record);
             setCandidate({file,fromRecord:true});
