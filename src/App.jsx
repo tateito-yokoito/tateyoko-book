@@ -14742,7 +14742,7 @@ function getCoverPlaneTransform(width, height) {
   return `matrix3d(${scaleX / width},${scaleYFromX / width},0,${projectiveX / width},${skewX / height},${scaleY / height},0,${projectiveY / height},0,0,1,0,${topLeft.x},${topLeft.y},0,1)`;
 }
 
-function CoverPerspectivePlane({ children, bindingType = "hardcover" }) {
+function CoverPerspectivePlane({ children, bindingType = "hardcover", planeClassName }) {
   const frameRef = useRef(null);
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
 
@@ -14764,7 +14764,7 @@ function CoverPerspectivePlane({ children, bindingType = "hardcover" }) {
     : "absolute left-[32.15%] top-[9.77%] h-[83.71%] w-[38.67%]";
 
   return (
-    <div className={planeClass}>
+    <div className={planeClassName || planeClass}>
       <div
         ref={frameRef}
         className="absolute inset-0"
@@ -15055,6 +15055,7 @@ function BookCoverPreview({
   const selectedCover = coverOptions.find(
     ({ value }) => value.toLowerCase() === normalizedColor
   ) || coverOptions[0];
+  const isPremiumCloth = !isPrint && selectedCover.value === PREMIUM_CLOTH_COLOR;
   const printInk = selectedCover.ink || "#26394a";
   const coverTextStyle = !isPrint
     ? {
@@ -15092,21 +15093,20 @@ function BookCoverPreview({
   return (
     <div className="flex justify-center" aria-label="表紙プレビュー">
       <div
-        className="book-cover-preview relative aspect-[1067/809] w-full max-w-[760px] overflow-hidden"
+        className={`book-cover-preview relative w-full max-w-[760px] overflow-hidden ${isPremiumCloth ? "aspect-[4/3]" : "aspect-[1067/809]"}`}
         style={{ containerType: "inline-size" }}
       >
         <img
-          src={isSoftcover ? selectedCover.softcoverImage : selectedCover.image}
+          src={isPremiumCloth ? "/site/book-covers/premium-cloth-thin-03.jpg"
+            : isSoftcover ? selectedCover.softcoverImage : selectedCover.image}
           alt={`${isSoftcover ? "たて糸♾️よこ糸ブック-スタンダード冊子" : isPrint ? "プリントカバーのたて糸♾️よこ糸ブック-プレミアム冊子" : "布張りカバーのたて糸♾️よこ糸ブック-プレミアム冊子"}・${selectedCover.label}の完成イメージ`}
-          className="absolute left-[-20.34%] top-[-16.07%] h-[125.96%] w-[144.61%] max-w-none"
+          className={isPremiumCloth ? "absolute inset-0 h-full w-full"
+            : "absolute left-[-20.34%] top-[-16.07%] h-[125.96%] w-[144.61%] max-w-none"}
           loading="eager"
         />
 
-        <CoverPerspectivePlane bindingType={bindingType}>
-          {!isPrint && selectedCover.value === PREMIUM_CLOTH_COLOR && (
-            <img src="/site/book-covers/premium-cloth-texture.jpg" alt=""
-              className="book-cover-preview__cloth" />
-          )}
+        <CoverPerspectivePlane bindingType={bindingType}
+          planeClassName={isPremiumCloth ? "absolute left-[29.7%] top-[8.65%] h-[83.1%] w-[40.7%]" : undefined}>
           {isPrint && coverPhoto?.url && (
             <CoverPhotoFrame
               photo={coverPhoto}

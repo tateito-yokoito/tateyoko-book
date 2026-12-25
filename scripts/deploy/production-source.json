@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-25",
-  "vercelDeploymentId": "dpl_7AzvAYfscANn95AWrikaXNWjU7i9",
-  "previousVercelDeploymentId": "dpl_Wu2bLWwWktfK4d33npvGh7Jc8XhS",
-  "sourceBranch": "codex/book-production-home-desktop",
-  "sourceCommit": "8c56133324081819eb174e57d35763184b138e64",
-  "mainJsAsset": "assets/app-DNsnwDfg.js",
-  "mainJsSha256": "6534969c5a1483781795e9fba81c5308600ad936a43abfef976a40feed74eb58",
-  "entryJsAsset": "assets/app-DNsnwDfg.js",
-  "entryJsSha256": "6534969c5a1483781795e9fba81c5308600ad936a43abfef976a40feed74eb58",
-  "familyJsAsset": "assets/FamilyPlaceApp-D8KYPH2a.js",
-  "familyJsSha256": "c363281b70c5a5f62d04f16181214de633fcca6a4e4e1c20f5df61707033f0d0",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-D056vuZ1.js",
-  "bookProductionJsSha256": "19bc113cdaffde9234f43cc9ae494e76e53578a2a4afa471cb177598923e9abb",
+  "vercelDeploymentId": "dpl_DfHFZqbkRXigyZupsGKYr3RJqxMj",
+  "previousVercelDeploymentId": "dpl_7AzvAYfscANn95AWrikaXNWjU7i9",
+  "sourceBranch": "codex/book-finishing-cover-qr-contents",
+  "sourceCommit": "3ad3acb44a5814123c2ba028e3482c5bc600425d",
+  "mainJsAsset": "assets/app-DKPRufp9.js",
+  "mainJsSha256": "bc10bf4d90d91d8ae246e398b9d72f674238bb3d2c784b36ff9cbd19e59f3b58",
+  "entryJsAsset": "assets/app-DKPRufp9.js",
+  "entryJsSha256": "bc10bf4d90d91d8ae246e398b9d72f674238bb3d2c784b36ff9cbd19e59f3b58",
+  "familyJsAsset": "assets/FamilyPlaceApp-DiS2Li2r.js",
+  "familyJsSha256": "4bfc7fcb28f464fc156bca6bea31b482f268bb5aa116fb487ca2860d1b557cc3",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-Cc7HekvV.js",
+  "bookProductionJsSha256": "ddcb493ed690af0c1e85de18ed52d36f851ab7fc292d0059e76b2595d588c415",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-BWcTtuWy.js",
-  "adminJsSha256": "fb498646bf5cf0bd46e99c1539cd0bb4a27416827ae1387607ce5f82e19a5e64",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-BQ1QJiCG.js",
-  "guestCheckoutJsSha256": "5742b0b18eaafacde3dccf0d38e052a13fbd80df9c228a200db1b9ffa2d3e775",
+  "adminJsAsset": "assets/AdminReview-DxpFwVyj.js",
+  "adminJsSha256": "0cb268e84f0e30a2e9d24e65863d595e0e962594ce0f1df8fdc93a936180c6e6",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-D0JJERGR.js",
+  "guestCheckoutJsSha256": "02f7d4fd771d2ce9443a1dd9e3fba08a5e85d66f65745eb12e85ee27f4fd9d43",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-DMztsYEK.js",
-  "familyTreeJsSha256": "a299ee0069aa6d3b274babdc7ec4ceeab1acb3372958b0a367030677b3ce0918",
+  "familyTreeJsAsset": "assets/FamilyTree-BRSCBACQ.js",
+  "familyTreeJsSha256": "be34fd66a9ba3bd667da527592e878010b24da19263e796c2dcccbe14c35eb1a",
   "familyTreeCssAsset": "assets/FamilyTree-Di3gWQ-0.css",
   "familyTreeCssSha256": "a1f81090652fccfa1ce2aebf6d52430b069480f0bdd553e8cf78c3957f221a20",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-D-aIt4uC.js",
-  "householdPickerJsSha256": "df6ef0eb247e7857923d74bddac4f147ce16ffbfa210c1b6a0256578d7d5007b",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-C-4JrHa2.js",
+  "householdPickerJsSha256": "4d945d675fc757a8193f6d3ae6e3c9fb1d774a36bb1f5a842358f9cd9b7ad2f3",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-dw4_tjLC.css",
   "householdPickerCssSha256": "e0fc0e4fc54b06bc0c0f70e1fdc8fecdd33400f65b316a00c46778d273920363",
   "familyHouseholdParticipationLabel": {
@@ -576,8 +576,8 @@
       "production database function and migration record matched TEST"
     ]
   },
-  "openingThemeGuideCssAsset": "assets/app-DqT_PGjT.css",
-  "openingThemeGuideCssSha256": "765fb0a1b92345a96c6a8308f1a8446a3108b20539b111ffa16b874d96a9a25c",
+  "openingThemeGuideCssAsset": "assets/app-Bdkvo0-R.css",
+  "openingThemeGuideCssSha256": "be55360c49c8ce12a5f568f51bbeacda3e403a1e8c7600e72daf5eb3456cb812",
   "familyTreeConnectionRefinements": {
     "testDeploymentId": "dpl_ESdA913HRW68gd1ff2o447ZLkSqS",
     "candidate": "https://tateyoko-book-pwdeh8akk-tateito-yokoito.vercel.app",
@@ -1295,8 +1295,8 @@
     "edgeOrStripeChanges": false,
     "verification": "TEST single date and legacy date retention, default timeline selection, mixed direct/request outcomes, and separate deletion. Production responsive demo editor and rollback-only SQL verified on synthetic fixtures."
   },
-  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-B8dl6uRG.js",
-  "familyRecordShelfJsSha256": "7e85073bcc49650c5f8596ccc7f0b936ab45b39d8791c62aeb04ad945d3efa1a",
+  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-Cg1j5ilo.js",
+  "familyRecordShelfJsSha256": "e6e5cc048f68b6973134a0d78dc7c6719ef3327148e92bd4b1737ccca068ebfc",
   "familyTreeFocusSiblingCrossingsRelease": {
     "testDeploymentId": "dpl_7vk8f5pGEU98yoVxajx1vJdipB56",
     "candidate": "https://tateyoko-book-4qegbpw88-tateito-yokoito.vercel.app",
@@ -1345,8 +1345,8 @@
       ]
     }
   },
-  "studioJsAsset": "assets/InterviewDesk-DEzQcAOL.js",
-  "studioJsSha256": "b925a0aec8dc7d81571ea82881fc15c2ab60defe37d313e6e1d8c36f1485930a",
+  "studioJsAsset": "assets/InterviewDesk-CsO5cgPe.js",
+  "studioJsSha256": "813a4ac1670c56b62b688a0ed7db899db4032c8ece120f7618e1a07c84f713f9",
   "privateInterviewStudioRelease": {
     "testDeploymentId": "dpl_An9kZizbeFaQwmg162XMD62wqGVk",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/172",
@@ -1401,8 +1401,8 @@
     "edgePreviousVersion": 24,
     "edgeVersion": 25
   },
-  "guestTrialJsAsset": "assets/GuestTrialFlow-Crknkm46.js",
-  "guestTrialJsSha256": "e8a3e1d15899fd032b454dbd4ef24abed08357bdadec229593c3c209204cba4f",
+  "guestTrialJsAsset": "assets/GuestTrialFlow-C0Epixyl.js",
+  "guestTrialJsSha256": "b3aa4ef0ca8175598c303e572291592c20096c55b5d4f6600e237d9856dbcad6",
   "familyRecordEventGalleryRelease": {
     "testDeploymentId": "dpl_9qeFjPJt9LJ33X9vNKYCxaBECRFk",
     "candidate": "https://tateyoko-book-2bs71adv4-tateito-yokoito.vercel.app",
@@ -1503,8 +1503,8 @@
     "dbEdgeOrStripeChanges": false,
     "verification": "TEST and production: deployed photo component on mobile and desktop with synthetic image, confirming the family entry, styling, chooser, cancel, crop drag, rotate, perspective, adjustment and file completion."
   },
-  "familyStoryPhotoImportCssAsset": "assets/app-DqT_PGjT.css",
-  "familyStoryPhotoImportCssSha256": "765fb0a1b92345a96c6a8308f1a8446a3108b20539b111ffa16b874d96a9a25c",
+  "familyStoryPhotoImportCssAsset": "assets/app-Bdkvo0-R.css",
+  "familyStoryPhotoImportCssSha256": "be55360c49c8ce12a5f568f51bbeacda3e403a1e8c7600e72daf5eb3456cb812",
   "sharedOperatorRelease": {
     "reviews": [
       "https://github.com/tateito-yokoito/tateyoko-book/pull/187",
@@ -1889,7 +1889,7 @@
     "verification": "Production Safari confirmed the existing uploaded video shows its thumbnail in the record list and playback time advances in both delegation and read-only modes. No customer records or settings were changed. Deployed asset digests and public legal page parity verified."
   },
   "appShellAsset": "app-shell.html",
-  "appShellSha256": "9973fa1e71f88e0125564cdd6b7e753d9f1ef2519941f9bd8eb4d583fcedc5f4",
+  "appShellSha256": "b33e8f1f5d79249b4f7de7f80e3214a544f7eb8c60b69fc781735751805be937",
   "hpRootMeasureAsset": "book-hp/root-measure.js",
   "hpRootMeasureSha256": "26c3962d675c94f4cedabd3c9b1f6dd0e862dbd0152cea45acabb761f0b5aba8",
   "hpEntryAsset": "hp-entry.js",
@@ -2089,8 +2089,8 @@
     "productionCustomerWrites": "none",
     "verification": "In production delegation, both linked relative profiles showed the associated photo in the chooser and decoded that same record in the crop view. Cancelled before applying or saving. Read-only request guard and pre/post draft, profile, record, and association fingerprints matched. Integrated TEST rechecked both relatives."
   },
-  "bookProductionHomeCssAsset": "assets/app-DqT_PGjT.css",
-  "bookProductionHomeCssSha256": "765fb0a1b92345a96c6a8308f1a8446a3108b20539b111ffa16b874d96a9a25c",
+  "bookProductionHomeCssAsset": "assets/app-Bdkvo0-R.css",
+  "bookProductionHomeCssSha256": "be55360c49c8ce12a5f568f51bbeacda3e403a1e8c7600e72daf5eb3456cb812",
   "bookProductionHomeDesktopRelease": {
     "testDeploymentId": "dpl_6HB95XAAtq38Bek3vWrt9n8tscbg",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/237",
@@ -2099,5 +2099,16 @@
     "stripeChanged": false,
     "productionCustomerWrites": "none",
     "verification": "In TEST and live, loaded the deployed FamilyProductionEntry and CSS in Chromium using a synthetic read-only fixture in customer and operator modes. 1440px: full-viewport sky without rounded corners, graduated mask, two columns. 390px: existing one-column layout and gradient. Supabase requests were blocked during verification."
+  },
+  "bookFinishingCoverClothAsset": "site/book-covers/premium-cloth-texture.jpg",
+  "bookFinishingCoverClothSha256": "95d80edac894569df6613cbccff3407c3696b82c9854d813601ea1b1b7ea3529",
+  "bookFinishingCoverQrContentsRelease": {
+    "testDeploymentId": "dpl_5YSVQQcQMpzkWGoyfhV9D8KDPnVD",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/238",
+    "migrations": [],
+    "edgeChanged": false,
+    "stripeChanged": false,
+    "productionCustomerWrites": "none",
+    "verification": "In TEST and production, sample data passed personal covers, QR default and toggles, named TOC, and the option footer and transition to order at 1440px and 390px in studio and customer modes. Actual studio TOC verified against the saved questions with customer writes blocked. Before and after data digests matched."
   }
 }
