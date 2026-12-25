@@ -25,22 +25,24 @@ function schema() {
 export function stagePublicHome(out,config,{production=false,gaId}={}) {
   const file=name=>path.join(out,name);
   const keys='app entry family family_connect gift_three beta dev token supporter_invite sharing_invite family_invite family_invite_checkout sequence family_tree_views family_ring_review family_person_review interview_addon_project session_id hp_checkout hp_checkout_test individual_application guest_trial guest_trial_claim checkout consultation gift purchase_for purchase_review purchase_handoff supporter_sms memory_request request_token admin info code access_token public_id voice book_family book_ui_review family_records_preview family_home_preview family_group_preview web_book book project invite support_project book_participation family_project library trial_person refresh_token token_hash state error error_description type edition production_method'.split(' ');
-  const missing=keys.map(key=>({type:'query',key}));
+
   fs.renameSync(file('index.html'),file('app-shell.html'));
   for(const r of config.rewrites) if(r.destination==='/index.html') r.destination='/app-shell.html';
-  config.rewrites.push({source:'/',missing,destination:'/home.html'},
-    {source:'/',destination:'/app-shell.html'},{source:'/index.html',destination:'/app-shell.html'});
+  for(const key of keys) config.rewrites.push({source:'/',has:[{type:'query',key}],destination:'/app-shell.html'});
+  config.rewrites.push({source:'/',destination:'/home.html'},{source:'/index.html',destination:'/app-shell.html'});
   const all=config.headers.find(h=>h.source==='/(.*)');
   const robots=all.headers.filter(h=>h.key==='X-Robots-Tag');
   assert.equal(robots.length,1);
   if(production){
     all.headers=all.headers.filter(h=>h.key!=='X-Robots-Tag');
     config.headers.push({source:'/(.+)',headers:robots});
-    for(const key of keys)config.headers.push({source:'/',has:[{type:'query',key}],headers:robots});
+
     if(gaId){
       const policy=config.headers.find(h=>h.source==='/book-hp/index.html');
-      config.headers.push({source:'/',missing,headers:policy.headers});
+      config.headers.push({source:'/',headers:policy.headers});
     }
+    const appHeaders=[...robots,all.headers.find(h=>h.key==='Content-Security-Policy')];
+    for(const key of keys)config.headers.push({source:'/',has:[{type:'query',key}],headers:appHeaders});
   }
   const legacy=fs.readFileSync(file('book-hp/index.html'),'utf8');
   // Absolute media paths keep same-document anchors and query routes intact.
