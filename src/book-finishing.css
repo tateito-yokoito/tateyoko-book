@@ -589,9 +589,32 @@
   .book-cover-editor-dialog { border-radius: 16px; }
 }
 @media (max-width: 620px) {
-  .book-finishing--compact-cover .book-finishing__cover .book-cover-preview { max-height: 40dvh; }
-  .book-finishing--compact-cover .book-finishing__cover-actions { gap: 3px; }
-  .book-finishing--compact-cover .book-finishing__cover-switch button { font-size: 11px; }
-  .book-finishing--compact-cover .book-finishing__binding-video-trigger { font-size: 10px; padding-inline: 4px; }
+  .book-finishing--compact-cover .book-finishing__cover { background: #ebd6bd; }
+  .book-finishing--compact-cover .book-finishing__cover .book-cover-preview { width: min(100%, 40dvh); }
+  .book-finishing--compact-cover .book-finishing__cover-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(80px, auto);
+    gap: 3px;
+  }
+  .book-finishing--compact-cover .book-finishing__cover-switch { flex-wrap: nowrap; gap: 3px; }
+  .book-finishing--compact-cover .book-finishing__cover-switch button {
+    min-width: 0;
+    padding-inline: 4px;
+    white-space: normal;
+    font-size: 11px;
+  }
+  .book-finishing--compact-cover .book-finishing__cover-switch small {
+    white-space: nowrap;
+    font-size: 9px;
+  }
+  .book-finishing--compact-cover .book-finishing__binding-video-trigger {
+    min-height: 30px;
+    padding: 2px 0;
+    gap: 3px;
+    border-color: transparent;
+    background: transparent;
+    font-size: 10px;
+  }
+  .book-finishing--compact-cover .book-finishing__binding-video-trigger svg { width: 12px; }
   .book-finishing__cover-hint { font-size: 10px; }
 }
