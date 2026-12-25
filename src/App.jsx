@@ -15103,6 +15103,10 @@ function BookCoverPreview({
         />
 
         <CoverPerspectivePlane bindingType={bindingType}>
+          {!isPrint && selectedCover.value === PREMIUM_CLOTH_COLOR && (
+            <img src="/site/book-covers/premium-cloth-texture.jpg" alt=""
+              className="book-cover-preview__cloth" />
+          )}
           {isPrint && coverPhoto?.url && (
             <CoverPhotoFrame
               photo={coverPhoto}
@@ -17791,7 +17795,6 @@ export function Scene_BookBuilder({
     Math.min(Number(initialStepIndex || 0), 4)
   ));
   const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
-  const [premiumPersonalPreview, setPremiumPersonalPreview] = useState(false);
   const bindingVideoDialog = useRef(null);
   const [bindingVideoOpen, setBindingVideoOpen] = useState(false);
   const legacyPremiumPhotoPath = useRef(null);
@@ -18774,7 +18777,7 @@ export function Scene_BookBuilder({
   }
 
   return (
-    <div className="book-finishing book-user-light fixed inset-0 flex min-h-0 flex-col overflow-hidden">
+    <div className="book-finishing book-user-light fixed inset-0 flex flex-col overflow-hidden">
       {!readOnly && !viewerOnly && (
         <CoverPhotoCorrectionFlow
           open={coverPhotoCorrectionOpen}
@@ -18840,22 +18843,10 @@ export function Scene_BookBuilder({
             </div>
             <div className="book-finishing__cover-layout">
               <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
-                {shownCover === "premium" ? <>
-                  {premiumPersonalPreview ? <BookCoverPreview title={premiumTitle}
-                    subtitle={premiumSubtitle} footerText={premiumFooterText}
-                    coverColor={PREMIUM_CLOTH_COLOR} coverStyle="cloth" bindingType="hardcover" />
-                    : <figure className="book-finishing__cover-sample">
-                      <img src="/site/book-covers/binding-comparison-sample.jpg"
-                        alt="左は写真入りのスタンダード冊子、右は深緑の布張りと金の箔押しのプレミアム冊子" />
-                      <figcaption>実物見本</figcaption>
-                    </figure>}
-                  <div className="book-finishing__sample-switch" role="group" aria-label="プレミアム冊子の表示">
-                    <button type="button" className="book-finishing__control" data-admin-read-action aria-pressed={!premiumPersonalPreview}
-                      onClick={() => setPremiumPersonalPreview(false)}>実物見本</button>
-                    <button type="button" className="book-finishing__control" data-admin-read-action aria-pressed={premiumPersonalPreview}
-                      onClick={() => setPremiumPersonalPreview(true)}>自分の表紙</button>
-                  </div>
-                </>
+                {shownCover === "premium"
+                  ? <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle}
+                    footerText={premiumFooterText} coverColor={PREMIUM_CLOTH_COLOR}
+                    coverStyle="cloth" bindingType="hardcover" />
                   : <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
                     coverPhoto={coverPhoto} coverColor={standardPreviewColor ?? printCoverColor} bindingType="softcover" />}
                 <div className="book-finishing__binding-video-actions">
@@ -18877,15 +18868,15 @@ export function Scene_BookBuilder({
                   <div className="book-finishing__title-fields">
                     <label>タイトル
                       <input type="text" value={premiumTitle} className="quiet-input"
-                        onChange={event => { setPremiumTitleOverride(event.target.value); setPremiumPersonalPreview(true); }} />
+                        onChange={event => setPremiumTitleOverride(event.target.value)} />
                     </label>
                     <label>サブタイトル
                       <input type="text" value={premiumSubtitle} placeholder="任意" className="quiet-input"
-                        onChange={event => { setPremiumSubtitleOverride(event.target.value); setPremiumPersonalPreview(true); }} />
+                        onChange={event => setPremiumSubtitleOverride(event.target.value)} />
                     </label>
                     <label>表紙下部の一行（任意）
                       <input type="text" value={premiumFooterText} placeholder="例：2026年8月" maxLength={30} className="quiet-input"
-                        onChange={event => { setPremiumFooterOverride(event.target.value); setPremiumPersonalPreview(true); }} />
+                        onChange={event => setPremiumFooterOverride(event.target.value)} />
                     </label>
                   </div>
                 </fieldset>
@@ -19165,7 +19156,8 @@ export function Scene_BookBuilder({
             </div>
             {!viewerOnly && (
               <label className="glass-card flex gap-3 p-5 text-left">
-                <input type="checkbox" disabled={readOnly || !mayPay} checked={includeWebBookQr}
+                <input type="checkbox" disabled={readOnly || completedBook || (!mayPay && supabaseClient?.operator !== "studio")}
+                  checked={includeWebBookQr}
                   onChange={event => setIncludeWebBookQr(event.target.checked)} className="mt-1" />
                 <span>
                   <span className="block text-sm font-semibold">紙の本にWebブックのQRを載せる</span>
@@ -19279,8 +19271,9 @@ export function Scene_BookBuilder({
 
               <div className="py-5" id="book-reprint-standard" tabIndex={-1}>
                 <div className="book-finishing__reprint">
-                  <div className="book-finishing__reprint-image book-finishing__product-sample book-finishing__product-sample--standard">
-                    <img src="/site/book-covers/binding-comparison-sample.jpg" alt="写真を入れたスタンダード冊子の仕上がり見本" loading="lazy" />
+                  <div className="book-finishing__reprint-image">
+                    <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
+                      coverPhoto={coverPhoto} coverColor={printCoverColor} bindingType="softcover" />
                   </div>
                   <div>
                     <h3>スタンダード冊子</h3>
@@ -19348,8 +19341,9 @@ export function Scene_BookBuilder({
 
               <div className="py-5" id="book-reprint-premium" tabIndex={-1}>
                 <div className="book-finishing__reprint">
-                  <div className="book-finishing__reprint-image book-finishing__product-sample book-finishing__product-sample--premium">
-                    <img src="/site/book-covers/binding-comparison-sample.jpg" alt="布張りのプレミアム冊子の仕上がり見本" loading="lazy" />
+                  <div className="book-finishing__reprint-image">
+                    <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
+                      coverColor={PREMIUM_CLOTH_COLOR} coverStyle="cloth" bindingType="hardcover" />
                   </div>
                   <div>
                     <h3>プレミアム冊子</h3>

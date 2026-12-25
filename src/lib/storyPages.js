@@ -30,7 +30,7 @@ export function questionForStory(answer, questions = []) {
     || question.book_project_id === answer.book_project_id);
   const id = answer.user_question_id || answer.meta_json?.user_question_id;
   // An explicit association must never fall back to another question's sequence.
-  if (id) return candidates.find(question => question.user_question_id === id) || null;
+  if (id) return candidates.find(question => (question.user_question_id || question.id) === id) || null;
   const matches = candidates.filter(question => question.sequence_order != null && answer.sequence_order != null
     && Number(question.sequence_order) === Number(answer.sequence_order));
   return matches.length === 1 ? matches[0] : null;
