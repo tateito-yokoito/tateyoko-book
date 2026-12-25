@@ -2,7 +2,8 @@ import InterviewCustomerHandoff from "./InterviewCustomerHandoff.jsx";
 import BookCustomerConfirmation from "./BookCustomerConfirmation.jsx";
 import { lazy, Suspense, useEffect, useState } from "react";
 
-import { loadInterviewProgress } from "./interviewProgress.mjs";
+import { requestCash } from "./CashDesk.jsx";
+import { cashInterviews, loadInterviewProgress } from "./interviewProgress.mjs";
 const InterviewDesk = lazy(() => import("./InterviewDesk.jsx"));
 
 const test = import.meta.env.VITE_PUBLIC_TEST_MODE === "true";
@@ -22,7 +23,24 @@ export default function InterviewMacReview({ client, projects, initialId, openPr
   const [reload, setReload] = useState(0);
   const [catalog, setCatalog] = useState(null);
   const [selectedId, setSelectedId] = useState(initialId);
-  const selected = catalog?.find(row => row.caseId === selectedId);
+  const [cashCases, setCashCases] = useState([]);
+  const [cashError, setCashError] = useState("");
+  const rows = [...cashCases, ...(catalog || [])];
+  const selected = rows.find(row => row.caseId === selectedId);
+
+  useEffect(() => {
+    let active = true;
+    requestCash(client, "list").then(data => {
+      if (!active) return;
+      setCashCases(cashInterviews(data.rows));
+      setCashError("");
+    }).catch(() => {
+      if (!active) return;
+      setCashCases([]);
+      setCashError("現金受注を取得できません。更新してください。");
+    });
+    return () => { active = false; };
+  }, [client, reload]);
   const [ticket, setTicket] = useState(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -52,6 +70,20 @@ export default function InterviewMacReview({ client, projects, initialId, openPr
 
   const control = "rounded-lg border border-[#a7bcb0] bg-white px-3 py-2 text-sm text-[#244a3b] disabled:opacity-50";
   function goStage(next) { setStage(next); setSelectedId(null); setTicket(null); setError(""); }
+  if (selected?.cash) {
+    const row = selected.cash;
+    return <div className="space-y-4">
+      <button type="button" className={control} onClick={() => { goStage(selected.stage); setReload(n => n + 1); }}>案件一覧へ戻る</button>
+      <div className="rounded-xl border border-[#c5d1c8] bg-white p-4">
+        <p className="font-semibold">{selected.subject}　{selected.label}</p>
+        <Suspense fallback="読み込み中…">
+          <InterviewDesk key={selected.caseId} client={client} projectId={row.id} accountId={row.id}
+            cash={{ row, request: (action, input) => requestCash(client, action, input, row.id),
+              refresh: () => setReload(n => n + 1) }} />
+        </Suspense>
+      </div>
+    </div>;
+  }
   if (selected) return <div className="space-y-4">
     <div className="flex flex-wrap gap-2">
       <button type="button" className={control} disabled={working} onClick={() => { goStage(selected.stage); setReload(n => n + 1); }}>案件一覧へ戻る</button>
@@ -92,23 +124,24 @@ export default function InterviewMacReview({ client, projects, initialId, openPr
     </div>
   </div>;
 
-  const visible = catalog?.filter(row => row.stage === stage) || [];
+  const visible = rows.filter(row => row.stage === stage) || [];
   return <div className="space-y-4">
     <nav className="flex flex-wrap gap-2" aria-label="インタビュー制作の進捗">
       {["開始待ち","制作中","BOOK完成済み","終了"].map(label => <button key={label} type="button"
         aria-pressed={stage === label} className={stage === label ? "rounded-lg bg-[#24523f] px-3 py-2 text-sm text-white" : control}
-        onClick={()=>goStage(label)}>{label} {catalog?.filter(row=>row.stage===label).length ?? ""}</button>)}
+        onClick={()=>goStage(label)}>{label} {rows.filter(row=>row.stage===label).length ?? ""}</button>)}
       <button type="button" className={control} onClick={()=>{setError("");setReload(n=>n+1);}}>更新</button>
     </nav>
-    {error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : !catalog ? <p role="status">案件を取得中…</p> :
-      visible.length ? <ul className="divide-y overflow-hidden rounded-xl border border-[#c5d1c8] bg-white">
+    {cashError && <p role="alert" className="text-sm text-rose-700">{cashError}</p>}
+    {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+    {visible.length ? <ul className="divide-y overflow-hidden rounded-xl border border-[#c5d1c8] bg-white">
         {visible.map(row => <li key={row.caseId}>
           <button type="button" className="flex w-full flex-wrap justify-between gap-2 px-4 py-3 text-left hover:bg-[#f5f7f4]"
             onClick={() => { setSelectedId(row.caseId); setError(""); }}>
-            <span className="font-semibold">{row.subject}</span><span className="text-sm text-slate-600">{interviewStatus(row)}</span>
+            <span className="font-semibold">{row.subject}</span><span className="text-sm text-slate-600">{row.cash ? row.label : interviewStatus(row)}</span>
           </button>
         </li>)}
-      </ul> : <p>この段階の案件はありません。</p>}
+      </ul> : !catalog ? (error ? null : <p role="status">案件を取得中…</p>) : <p>この段階の案件はありません。</p>}
   </div>;
 }
 

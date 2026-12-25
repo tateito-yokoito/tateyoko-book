@@ -34,3 +34,15 @@ export async function loadInterviewProgress(client, cases, projects = []) {
     return { ...row, studio, stage: studio || row.interviewStarted ? "制作中" : "開始待ち" };
   }));
 }
+
+// The cash desk owns payment and consent. Only active manuscripts belong here.
+export function cashInterviews(rows) {
+  return rows.filter(r => !r.refund && ["editing", "ready"].includes(r.stage))
+    .map(r => ({
+      caseId: "cash:" + r.id,
+      subject: r.customer,
+      stage: "制作中",
+      cash: { id: r.id, name: r.customer, stage: r.stage },
+      label: "現金受注 C-" + r.number + "・" + labels[r.stage],
+    }));
+}
