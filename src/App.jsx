@@ -14543,8 +14543,9 @@ function BookPagePreview({
   );
 }
 
+const PREMIUM_CLOTH_COLOR = "#1f3a36";
 const CLOTH_COVER_COLORS = [
-  { label: "深緑", value: "#1f3a36", image: "/site/book-covers/cloth-deep-green.png" },
+  { label: "深緑", value: PREMIUM_CLOTH_COLOR, image: "/site/book-covers/cloth-deep-green.png" },
   { label: "紺", value: "#132b49", image: "/site/book-covers/cloth-navy.png" },
   { label: "ブラック", value: "#18191b", image: "/site/book-covers/cloth-black.png" },
   { label: "水", value: "#6c8fa3", image: "/site/book-covers/cloth-water.png" }
@@ -17790,17 +17791,14 @@ export function Scene_BookBuilder({
     Math.min(Number(initialStepIndex || 0), 4)
   ));
   const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
-  const [premiumCoverPhoto, setPremiumCoverPhoto] = useState(null);
+  const [premiumPersonalPreview, setPremiumPersonalPreview] = useState(false);
+  const legacyPremiumPhotoPath = useRef(null);
   const [clothCoverColor, setClothCoverColor] = useState(CLOTH_COVER_COLORS[0].value);
   const [printCoverColor, setPrintCoverColor] = useState(operatorDraft?.color ?? PRINT_COVER_COLORS[0].value);
   const [coverStyle, setCoverStyle] = useState("print");
-  const [premiumCoverStyle, setPremiumCoverStyle] = useState("print");
-  const [premiumClothCoverColor, setPremiumClothCoverColor] = useState(CLOTH_COVER_COLORS[0].value);
-  const [premiumPrintCoverColor, setPremiumPrintCoverColor] = useState(null);
   const [premiumTitleOverride, setPremiumTitleOverride] = useState(null);
   const [premiumSubtitleOverride, setPremiumSubtitleOverride] = useState(null);
   const [premiumFooterOverride, setPremiumFooterOverride] = useState(null);
-  const [premiumCoverPhotoMode, setPremiumCoverPhotoMode] = useState("inherit");
   const [legacyStandardExtraCount, setLegacyStandardExtraCount] = useState(
     commerceV2Project ? 0 : Number(project?.ordered_standard_extra_copy_count || 0)
   );
@@ -17820,7 +17818,6 @@ export function Scene_BookBuilder({
   const [bookFooterText, setBookFooterText] = useState(operatorDraft?.footerText ?? "");
   const [includeWebBookQr, setIncludeWebBookQr] = useState(true);
   const [coverPhotoCorrectionOpen, setCoverPhotoCorrectionOpen] = useState(false);
-  const [coverPhotoCorrectionTarget, setCoverPhotoCorrectionTarget] = useState("standard");
   const [shippingAddress, setShippingAddress] = useState(() => normalizeBookShippingAddress());
   const [showCheckoutCancelled, setShowCheckoutCancelled] = useState(checkoutWasCancelled);
   const [orderCompleted, setOrderCompleted] = useState(false);
@@ -18056,15 +18053,6 @@ export function Scene_BookBuilder({
   const premiumTitle = premiumTitleOverride ?? bookTitle;
   const premiumSubtitle = premiumSubtitleOverride ?? bookSubtitle;
   const premiumFooterText = premiumFooterOverride ?? bookFooterText;
-  const premiumPreviewPhoto = premiumCoverPhotoMode === "none"
-    ? null
-    : premiumCoverPhotoMode === "custom"
-      ? premiumCoverPhoto
-      : coverPhoto;
-  const premiumCoverColor = premiumCoverStyle === "cloth"
-    ? premiumClothCoverColor
-    : (premiumPrintCoverColor || printCoverColor);
-  const premiumColors = premiumCoverStyle === "cloth" ? CLOTH_COVER_COLORS : PRINT_COVER_COLORS;
   const bulkReprintInquiryHref = `mailto:sugawara@saltlight.co.jp?subject=${encodeURIComponent(
     "たて糸♾️よこ糸ブック 31冊以上の増刷について"
   )}&body=${encodeURIComponent([
@@ -18082,12 +18070,6 @@ export function Scene_BookBuilder({
     const nextPhoto = Object.prototype.hasOwnProperty.call(overrides, "coverPhoto")
       ? overrides.coverPhoto
       : coverPhoto;
-    const nextPremiumPhoto = Object.prototype.hasOwnProperty.call(overrides, "premiumCoverPhoto")
-      ? overrides.premiumCoverPhoto
-      : premiumCoverPhoto;
-    const nextPremiumPhotoMode = Object.prototype.hasOwnProperty.call(overrides, "premiumCoverPhotoMode")
-      ? overrides.premiumCoverPhotoMode
-      : premiumCoverPhotoMode;
     const payload = {
       book_project_id: bookProjectId,
       title: Object.prototype.hasOwnProperty.call(overrides, "title") ? overrides.title : bookTitle,
@@ -18110,12 +18092,10 @@ export function Scene_BookBuilder({
       premium_title: Object.prototype.hasOwnProperty.call(overrides, "premiumTitle") ? overrides.premiumTitle : premiumTitleOverride,
       premium_subtitle: Object.prototype.hasOwnProperty.call(overrides, "premiumSubtitle") ? overrides.premiumSubtitle : premiumSubtitleOverride,
       premium_footer_text: Object.prototype.hasOwnProperty.call(overrides, "premiumFooterText") ? overrides.premiumFooterText : premiumFooterOverride,
-      premium_cover_style: overrides.premiumCoverStyle ?? premiumCoverStyle,
-      premium_cloth_color: overrides.premiumClothColor ?? premiumClothCoverColor,
-      premium_print_color: overrides.premiumPrintColor ?? premiumPrintCoverColor,
-      premium_cover_photo_mode: nextPremiumPhotoMode,
-      premium_cover_photo_path: nextPremiumPhoto?.storagePath || null,
-      premium_cover_photo_transform: normalizeCoverPhotoTransform(nextPremiumPhoto?.transform),
+      premium_cover_style: "cloth",
+      premium_cloth_color: PREMIUM_CLOTH_COLOR,
+      premium_print_color: null,
+      premium_cover_photo_mode: "none",
       cover_photo_path: nextPhoto?.storagePath || null,
       cover_photo_transform: normalizeCoverPhotoTransform(nextPhoto?.transform),
       shipping_address: normalizeBookShippingAddress(
@@ -18190,7 +18170,7 @@ export function Scene_BookBuilder({
       try {
         const { data: liveCover, error } = await supabaseClient
           .from("book_cover_settings")
-          .select("title, subtitle, footer_text, include_web_book_qr, cover_style, cloth_color, print_color, cover_photo_path, cover_photo_transform, suggestions, standard_extra_copy_count, standard_reprints_by_color, premium_copy_count, include_gift_package, premium_title, premium_subtitle, premium_footer_text, premium_cover_style, premium_cloth_color, premium_print_color, premium_cover_photo_mode, premium_cover_photo_path, premium_cover_photo_transform, shipping_address, paper_layout")
+          .select("title, subtitle, footer_text, include_web_book_qr, cover_style, cloth_color, print_color, cover_photo_path, cover_photo_transform, suggestions, standard_extra_copy_count, standard_reprints_by_color, premium_copy_count, include_gift_package, premium_title, premium_subtitle, premium_footer_text, premium_cover_photo_path, shipping_address, paper_layout")
           .eq("book_project_id", bookProjectId)
           .maybeSingle();
         if (error) throw error;
@@ -18220,12 +18200,7 @@ export function Scene_BookBuilder({
           setPremiumTitleOverride(data.premium_title ?? null);
           setPremiumSubtitleOverride(data.premium_subtitle ?? null);
           setPremiumFooterOverride(data.premium_footer_text ?? null);
-          setPremiumCoverStyle(data.premium_cover_style === "cloth" ? "cloth" : "print");
-          setPremiumClothCoverColor(data.premium_cloth_color || data.cloth_color || CLOTH_COVER_COLORS[0].value);
-          setPremiumPrintCoverColor(data.premium_print_color ?? null);
-          setPremiumCoverPhotoMode(["inherit", "custom", "none"].includes(data.premium_cover_photo_mode)
-            ? data.premium_cover_photo_mode
-            : "inherit");
+          legacyPremiumPhotoPath.current = data.premium_cover_photo_path ?? null;
           setShippingAddress(normalizeBookShippingAddress(data.shipping_address));
           if (Array.isArray(data.suggestions) && data.suggestions.length) {
             setCoverSuggestions(data.suggestions.slice(0, 10));
@@ -18246,20 +18221,7 @@ export function Scene_BookBuilder({
               });
             }
           }
-          if (data.premium_cover_photo_path) {
-            const { data: signed, error: signedError } = await supabaseClient.storage
-              .from("photos")
-              .createSignedUrl(data.premium_cover_photo_path, 60 * 60 * 24);
-            if (signedError) throw signedError;
-            if (!cancelled && signed?.signedUrl) {
-              setPremiumCoverPhoto({
-                url: signed.signedUrl,
-                name: "premium-cover-photo",
-                storagePath: data.premium_cover_photo_path,
-                transform: normalizeCoverPhotoTransform(data.premium_cover_photo_transform)
-              });
-            }
-          }
+
         }
       } catch (error) {
         console.error("book cover settings load error", error);
@@ -18290,8 +18252,7 @@ export function Scene_BookBuilder({
     if (supabaseClient?.operator) {
       const key = JSON.stringify([bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
         coverStyle,clothCoverColor,printCoverColor,standardReprints,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,
-        premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,premiumCoverStyle,premiumClothCoverColor,
-        premiumPrintCoverColor,premiumCoverPhotoMode,premiumCoverPhoto,coverPhoto,shippingAddress]);
+        premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,coverPhoto,shippingAddress]);
       if (operatorCoverInitial.current === null) operatorCoverInitial.current = key;
       if (operatorCoverInitial.current === key) return undefined;
     }
@@ -18324,12 +18285,6 @@ export function Scene_BookBuilder({
     premiumTitleOverride,
     premiumSubtitleOverride,
     premiumFooterOverride,
-    premiumCoverStyle,
-    premiumClothCoverColor,
-    premiumPrintCoverColor,
-    premiumCoverPhotoMode,
-    premiumCoverPhoto?.storagePath,
-    premiumCoverPhoto?.transform,
     coverPhoto?.storagePath,
     coverPhoto?.transform,
     shippingAddress,
@@ -18446,8 +18401,7 @@ export function Scene_BookBuilder({
   const handleCoverPhotoSelect = async draft => {
     if (readOnly) return;
     if (!draft?.url) return;
-    const isPremiumTarget = coverPhotoCorrectionTarget === "premium";
-    const previousPhoto = isPremiumTarget ? premiumCoverPhoto : coverPhoto;
+    const previousPhoto = coverPhoto;
     let nextPhoto = {
       ...draft,
       transform: normalizeCoverPhotoTransform(draft.transform),
@@ -18463,7 +18417,7 @@ export function Scene_BookBuilder({
         const extension = rawExtension && /^[a-z0-9]{2,5}$/.test(rawExtension)
           ? rawExtension
           : (contentType.includes("png") ? "png" : "jpg");
-        const storagePath = `book-covers/${bookProjectId}/${isPremiumTarget ? "premium-cover" : "cover"}-${Date.now()}.${extension}`;
+        const storagePath = `book-covers/${bookProjectId}/cover-${Date.now()}.${extension}`;
         const { error: uploadError } = await supabaseClient.storage
           .from("photos")
           .upload(storagePath, draft.file, { contentType, upsert: false });
@@ -18472,26 +18426,14 @@ export function Scene_BookBuilder({
         nextPhoto = { ...nextPhoto, storagePath, file: null };
       }
 
-      if (isPremiumTarget) {
-        await persistCoverSettings({
-          premiumCoverPhoto: nextPhoto,
-          premiumCoverPhotoMode: "custom",
-          premiumCoverStyle: "print"
-        });
-        setPremiumCoverPhoto(nextPhoto);
-        setPremiumCoverPhotoMode("custom");
-        setPremiumCoverStyle("print");
-      } else {
-        await persistCoverSettings({ coverPhoto: nextPhoto, coverStyle: "print" });
-        setCoverPhoto(nextPhoto);
-        setCoverStyle("print");
-      }
+      await persistCoverSettings({ coverPhoto: nextPhoto, coverStyle: "print" });
+      setCoverPhoto(nextPhoto);
+      setCoverStyle("print");
       setCoverPhotoCorrectionOpen(false);
 
-      const sharedStoragePath = isPremiumTarget ? coverPhoto?.storagePath : premiumCoverPhoto?.storagePath;
       if (previousPhoto?.storagePath
         && previousPhoto.storagePath !== nextPhoto.storagePath
-        && previousPhoto.storagePath !== sharedStoragePath) {
+        && previousPhoto.storagePath !== legacyPremiumPhotoPath.current) {
         const { error: removeError } = await supabaseClient.storage
           .from("photos")
           .remove([previousPhoto.storagePath]);
@@ -18514,21 +18456,13 @@ export function Scene_BookBuilder({
 
   const clearCoverPhoto = async () => {
     if (readOnly) return;
-    const isPremiumTarget = coverPhotoCorrectionTarget === "premium";
-    const previousPhoto = isPremiumTarget ? premiumCoverPhoto : coverPhoto;
+    const previousPhoto = coverPhoto;
     try {
       setCoverPhotoSaving(true);
-      if (isPremiumTarget) {
-        await persistCoverSettings({ premiumCoverPhoto: null, premiumCoverPhotoMode: "none" });
-        setPremiumCoverPhoto(null);
-        setPremiumCoverPhotoMode("none");
-      } else {
-        await persistCoverSettings({ coverPhoto: null });
-        setCoverPhoto(null);
-      }
+      await persistCoverSettings({ coverPhoto: null });
+      setCoverPhoto(null);
       setCoverPhotoCorrectionOpen(false);
-      const sharedStoragePath = isPremiumTarget ? coverPhoto?.storagePath : premiumCoverPhoto?.storagePath;
-      if (previousPhoto?.storagePath && previousPhoto.storagePath !== sharedStoragePath) {
+      if (previousPhoto?.storagePath && previousPhoto.storagePath !== legacyPremiumPhotoPath.current) {
         const { error } = await supabaseClient.storage.from("photos").remove([previousPhoto.storagePath]);
         if (error) console.warn("cover photo cleanup error", error);
       }
@@ -18842,9 +18776,7 @@ export function Scene_BookBuilder({
       {!readOnly && !viewerOnly && (
         <CoverPhotoCorrectionFlow
           open={coverPhotoCorrectionOpen}
-          photo={coverPhotoCorrectionTarget === "premium"
-            ? (premiumCoverPhoto || (premiumCoverPhotoMode === "inherit" ? coverPhoto : null))
-            : coverPhoto}
+          photo={coverPhoto}
           onClose={() => setCoverPhotoCorrectionOpen(false)}
           onComplete={handleCoverPhotoSelect}
           onRemove={clearCoverPhoto}
@@ -18894,10 +18826,21 @@ export function Scene_BookBuilder({
             </div>
             <div className="book-finishing__cover-layout">
               <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
-                {shownCover === "premium" ? <BookCoverPreview
-                  title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
-                  coverPhoto={premiumPreviewPhoto} coverColor={premiumCoverColor} coverStyle={premiumCoverStyle}
-                  bindingType="hardcover" />
+                {shownCover === "premium" ? <>
+                  {premiumPersonalPreview ? <BookCoverPreview title={premiumTitle}
+                    subtitle={premiumSubtitle} footerText={premiumFooterText}
+                    coverColor={PREMIUM_CLOTH_COLOR} coverStyle="cloth" bindingType="hardcover" />
+                    : <figure className="book-finishing__cover-sample">
+                      <img src="/site/book-covers/premium-cloth-sample.jpg" alt="深緑の布張りと金の箔押しのプレミアム冊子の実物" />
+                      <figcaption>実物見本</figcaption>
+                    </figure>}
+                  <div className="book-finishing__sample-switch" role="group" aria-label="プレミアム冊子の表示">
+                    <button type="button" className="book-finishing__control" aria-pressed={!premiumPersonalPreview}
+                      onClick={() => setPremiumPersonalPreview(false)}>実物見本</button>
+                    <button type="button" className="book-finishing__control" aria-pressed={premiumPersonalPreview}
+                      onClick={() => setPremiumPersonalPreview(true)}>自分の表紙</button>
+                  </div>
+                </>
                   : <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
                     coverPhoto={coverPhoto} coverColor={standardPreviewColor ?? printCoverColor} bindingType="softcover" />}
               </div>
@@ -18906,86 +18849,20 @@ export function Scene_BookBuilder({
                 <fieldset disabled={readOnly} className="glass-card book-finishing__cover-settings p-5">
                   <h2 className="book-finishing__heading">プレミアム冊子の表紙</h2>
 
-                  <div className="mb-6 grid grid-cols-2 gap-2">
-                    {[
-                      { value: "cloth", label: "布張りハードカバー", detail: "布の質感と金の箔押し" },
-                      { value: "print", label: "プリントハードカバー", detail: "滑らかな表紙・写真は任意" }
-                    ].map(style => (
-                      <button
-                        key={style.value}
-                        type="button"
-                        onClick={() => setPremiumCoverStyle(style.value)}
-                        className={`rounded-2xl border px-2 py-4 text-center ${
-                          premiumCoverStyle === style.value
-                            ? "border-amber-100/35 bg-amber-50/[0.08]"
-                            : "border-white/[0.08] bg-white/[0.018]"
-                        }`}
-                      >
-                        <span className="block text-[0.76rem] leading-relaxed text-white/72">{style.label}</span>
-                        <span className="mt-1 block text-[0.58rem] leading-relaxed text-white/30">{style.detail}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {premiumCoverStyle === "print" && (
-                    <div className="mb-6">
-                      <p className="mb-3 text-xs tracking-widest text-white/40">表紙写真（任意）</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPremiumCoverPhotoMode("inherit")}
-                          className={`rounded-2xl border px-3 py-3 text-[0.68rem] ${premiumCoverPhotoMode === "inherit" ? "border-white/35 bg-white/[0.06] text-white/72" : "border-white/[0.08] text-white/38"}`}
-                        >
-                          スタンダードと同じ
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPremiumCoverPhotoMode("custom");
-                            setCoverPhotoCorrectionTarget("premium");
-                            setCoverPhotoCorrectionOpen(true);
-                          }}
-                          className={`rounded-2xl border px-3 py-3 text-[0.68rem] ${premiumCoverPhotoMode === "custom" ? "border-white/35 bg-white/[0.06] text-white/72" : "border-white/[0.08] text-white/38"}`}
-                        >
-                          {premiumCoverPhoto ? "別の写真を調整" : "別の写真にする"}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="mb-6">
-                    <p className="mb-3 text-xs tracking-widest text-white/40">表紙の色</p>
-                    <div className="grid grid-cols-4 gap-2">
-                      {premiumColors.map(color => (
-                        <button
-                          key={color.value}
-                          type="button"
-                          onClick={() => {
-                            if (premiumCoverStyle === "cloth") setPremiumClothCoverColor(color.value);
-                            else setPremiumPrintCoverColor(color.value);
-                          }}
-                          className={`flex min-w-0 flex-col items-center rounded-2xl border px-1 py-3 ${premiumCoverColor === color.value ? "border-white/55 bg-white/[0.06]" : "border-white/[0.08] bg-white/[0.015]"}`}
-                        >
-                          <span className="mb-2 h-9 w-9 rounded-full border border-white/20" style={{ backgroundColor: color.value }} />
-                          <span className="min-h-[1.7rem] text-center text-[0.56rem] leading-[1.35] text-white/48">{color.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-4 border-t border-white/[0.07] pt-5">
-                    <div>
-                      <p className="mb-2 text-xs tracking-widest text-white/40">タイトル</p>
-                      <input type="text" value={premiumTitle} onChange={event => setPremiumTitleOverride(event.target.value)} className="quiet-input" />
-                    </div>
-                    <div>
-                      <p className="mb-2 text-xs tracking-widest text-white/40">サブタイトル</p>
-                      <input type="text" value={premiumSubtitle} onChange={event => setPremiumSubtitleOverride(event.target.value)} placeholder="任意" className="quiet-input" />
-                    </div>
-                    <div>
-                      <p className="mb-2 text-xs tracking-widest text-white/40">表紙下部の一行（任意）</p>
-                      <input type="text" value={premiumFooterText} onChange={event => setPremiumFooterOverride(event.target.value)} placeholder="例：2026年8月" maxLength={30} className="quiet-input" />
-                    </div>
+                  <p className="mb-5 text-sm text-white/45">深緑の布張り・金の箔押し</p>
+                  <div className="book-finishing__title-fields">
+                    <label>タイトル
+                      <input type="text" value={premiumTitle} className="quiet-input"
+                        onChange={event => { setPremiumTitleOverride(event.target.value); setPremiumPersonalPreview(true); }} />
+                    </label>
+                    <label>サブタイトル
+                      <input type="text" value={premiumSubtitle} placeholder="任意" className="quiet-input"
+                        onChange={event => { setPremiumSubtitleOverride(event.target.value); setPremiumPersonalPreview(true); }} />
+                    </label>
+                    <label>表紙下部の一行（任意）
+                      <input type="text" value={premiumFooterText} placeholder="例：2026年8月" maxLength={30} className="quiet-input"
+                        onChange={event => { setPremiumFooterOverride(event.target.value); setPremiumPersonalPreview(true); }} />
+                    </label>
                   </div>
                 </fieldset>
             )}
@@ -19005,10 +18882,7 @@ export function Scene_BookBuilder({
                 <p className="text-white/40 text-xs tracking-widest mb-3">表紙写真（任意）</p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setCoverPhotoCorrectionTarget("standard");
-                    setCoverPhotoCorrectionOpen(true);
-                  }}
+                  onClick={() => setCoverPhotoCorrectionOpen(true)}
                   className="btn-quiet w-full py-4 rounded-full text-white/80"
                 >
                   {coverPhoto ? "写真を調整" : "写真を添える"}
@@ -19381,9 +19255,8 @@ export function Scene_BookBuilder({
 
               <div className="py-5" id="book-reprint-standard" tabIndex={-1}>
                 <div className="book-finishing__reprint">
-                  <div className="book-finishing__reprint-image">
-                    <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
-                      coverPhoto={coverPhoto} coverColor={printCoverColor} bindingType="softcover" />
+                  <div className="book-finishing__reprint-image book-finishing__product-sample book-finishing__product-sample--standard">
+                    <img src="/site/book-covers/standard-cover-example.png" alt="写真を入れたスタンダード冊子の仕上がり見本" loading="lazy" />
                   </div>
                   <div>
                     <h3>スタンダード冊子</h3>
@@ -19451,9 +19324,8 @@ export function Scene_BookBuilder({
 
               <div className="py-5" id="book-reprint-premium" tabIndex={-1}>
                 <div className="book-finishing__reprint">
-                  <div className="book-finishing__reprint-image">
-                    <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
-                      coverPhoto={premiumPreviewPhoto} coverColor={premiumCoverColor} coverStyle={premiumCoverStyle} />
+                  <div className="book-finishing__reprint-image book-finishing__product-sample book-finishing__product-sample--premium">
+                    <img src="/site/book-covers/premium-cloth-detail.jpg" alt="プレミアム冊子の布張りと背の実物" loading="lazy" />
                   </div>
                   <div>
                     <h3>プレミアム冊子</h3>
@@ -19600,7 +19472,7 @@ export function Scene_BookBuilder({
                         {standardReprintColor(row.color).label} {row.count}冊</li>)}
                   </ul>}
                 </div>}
-                {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">たて糸♾️よこ糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">{premiumCoverStyle === "cloth" ? "布張りハードカバー" : "プリントハードカバー"}</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(orderQuote?.premium_catalog_amount)}</span></div>}
+                {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">たて糸♾️よこ糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">布張りハードカバー</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(orderQuote?.premium_catalog_amount)}</span></div>}
                 {!commerceV2Project && includeGiftPackage && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>ギフトパッケージ</span><span className="text-white/78">3,000円</span></div>}
               </div>
 

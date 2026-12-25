@@ -434,3 +434,40 @@
   .book-finishing__reprint-panel > button { grid-column: 1 / -1; }
   .book-finishing__reprint-panel > div { border-top-width: 0; border-bottom-width: 0; }
 }
+
+.book-finishing__cover-sample { position: relative; margin: 0; }
+.book-finishing__cover-sample img {
+  display: block;
+  width: 100%;
+  height: min(500px, 62dvh);
+  object-fit: cover;
+  object-position: center 53%;
+}
+.book-finishing__cover-sample figcaption {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  font-size: 12px;
+}
+.book-finishing__sample-switch {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  background: var(--book-surface);
+}
+.book-finishing__sample-switch button[aria-pressed="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-edit-surface);
+}
+.book-finishing__product-sample img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.book-finishing__product-sample--standard img { object-position: center 60%; }
+.book-finishing__product-sample--premium img { object-position: center 53%; }
+
+@media (max-width: 620px) {
+  .book-finishing__cover-sample img { height: auto; max-height: none; }
+}
