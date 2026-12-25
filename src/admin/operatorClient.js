@@ -1,6 +1,7 @@
 // No customer credentials, refresh tokens, local drafts or global admin client in the app frame.
 export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky,uploadStudioRecord} = {}) {
  const {recipient,mode,project}=session
+ const canDownloadDraftBookPdf=mode==='studio'&&Boolean(project)
  const assisted=mode==='support'&&!project&&session.assisted===true
  async function voice(op,file,duration,p){
   if(!assisted)throw Error('対面収録を開始してください。')
@@ -382,7 +383,7 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    return saved.data
   }
  }:null
- return {operator:mode,async privateInterviewRing(person){
+ return {operator:mode,canDownloadDraftBookPdf,async privateInterviewRing(person){
   const d=await current()
   if(!d?.locked || d.self!==person)return []
   return [d.locked,...(d.locked.additional||[])].map(({id,title,body,path,themeLabel,position})=>
@@ -390,6 +391,11 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
  },studioRecords:project?recordTools:null,accountRecordTools:project?null:recordTools,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
   storage:{from:bucket=>({createSignedUrl:path=>createSignedUrl(bucket,path),download:path=>download(bucket,path),upload:(path,file)=>upload(bucket,path,file),remove:blocked})},
   functions:{async invoke(name,{body}={}){
+   if(name==='book-pdf'){
+    if(!canDownloadDraftBookPdf||body?.projectId!==project)return blocked()
+    try{return ok(await send({op:'draftBookProof',projectId:project,edition:body.edition}))}
+    catch(error){return {data:null,error}}
+   }
    if(name==='story-request'&&body?.action==='list_included'&&body.bookProjectId)
     return call({op:'included',p:body.bookProjectId})
    if(name==='read-family-story-attachment'){
