@@ -310,15 +310,7 @@ function Receipt({ row, act, request }) {
     </div>
   );
 }
-export default function CashDesk({ client }) {
-  const [page, setPage] = useState("closed"),
-    [list, setList] = useState(),
-    [row, setRow] = useState(),
-    [message, notice] = useState(""),
-    [busy, wait] = useState(false);
-  const key = useRef(null),
-    pending = useRef(false);
-  async function request(action, input = {}, id = row?.id) {
+export async function requestCash(client, action, input = {}, id) {
     const { data, error } = await client.functions.invoke("cash-desk", {
       body: { action, input, id },
     });
@@ -328,6 +320,16 @@ export default function CashDesk({ client }) {
     }
     return data;
   }
+
+export default function CashDesk({ client }) {
+  const [page, setPage] = useState("closed"),
+    [list, setList] = useState(),
+    [row, setRow] = useState(),
+    [message, notice] = useState(""),
+    [busy, wait] = useState(false);
+  const key = useRef(null),
+    pending = useRef(false);
+  const request = (action, input, id = row?.id) => requestCash(client, action, input, id);
   async function act(action, input, id) {
     if (pending.current) return;
     pending.current = true;
