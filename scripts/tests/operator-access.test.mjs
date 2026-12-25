@@ -28,7 +28,9 @@ test('studio revision checks, signed-in viewer, book and private ring are separa
  assert.equal(book.answers.length,1)
  assert.equal(book.answers[0].text,'before')
  const data=await client.from('family_free_stories').select('*').eq('person_id','a')
- assert.equal(data.data[0].visibility,'private')
+ assert.deepEqual(data.data,[])
+ assert.equal((await client.privateInterviewRing('a'))[0].body,'hidden')
+ assert.deepEqual(await client.privateInterviewRing('other'),[])
  assert.ok((await client.rpc('family_edit_story',{p:'p',answer_id:'s',expected:{body:'before'},body:'after'})).error)
  assert.equal(calls.at(-1).revision,2)
  assert.equal((await client.rpc('family_journey',{p:'p'})).data.answers[0].text,'before')
@@ -127,7 +129,7 @@ test('studio groups and rings persist without publishing or losing the private s
  assert.equal(saved.data.body,'思い出の本文')
  const reloaded=client()
  assert.equal((await reloaded.rpc('list_family_sharing_groups')).data[0].name,'家族')
- assert.deepEqual((await reloaded.from('family_free_stories').select().eq('person_id','p')).data.map(x=>x.body),['非公開','思い出の本文'])
+ assert.deepEqual((await reloaded.from('family_free_stories').select().eq('person_id','p')).data.map(x=>x.body),['思い出の本文'])
 })
 
 test('legacy assisted recording submits reviewed segments together, only after save',async()=>{
@@ -282,4 +284,14 @@ test('operator shelf restores related people after reload, and view cannot add a
    assert.deepEqual(calls.slice(-4),['reserveStudioRecord','upload','finishStudioRecord','studioRecordRpc'])
   }
  }
+})
+
+test('private interview rows keep chapter position and never consume trial slots or mutate the book',async()=>{
+ const {mergeInterviewRing}=await import('../../src/lib/privateInterviewRing.js')
+ const answers=['A','B','B','B','B','C'].map((chapter,i)=>({chapter,id:i,book_project_id:'p'}))
+ const privateRows=[1,3].map(position=>({position,project:'p',themeLabel:'B',id:'private'+position,path:'audio'}))
+ const result=mergeInterviewRing(answers,privateRows)
+ assert.deepEqual(result.map(r=>r.id),[0,'private1',1,'private3',2,3,4,5])
+ assert.equal(result[1].visibility,'private')
+ assert.equal(answers.length,6)
 })

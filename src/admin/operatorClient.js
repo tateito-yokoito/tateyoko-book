@@ -59,12 +59,12 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
   const questions=stories.map((s,i)=>({id:s.id,book_project_id:project,sequence_order:i+5,theme_code:s.themeCode||'interview',chapter:s.themeLabel,theme_label:s.themeLabel,theme_order:s.themeOrder,text:s.question,question_text_snapshot:s.question,available:true,answered:true,status:'answered'}))
   const answers=stories.map((s,i)=>({id:s.id,question_id:s.id,user_question_id:s.id,sequence_order:i+1,book_project_id:project,subject_person_id:d.self,text:s.body,transcript_edited:s.body,selected_style:'readable',text_revision:d.revision,media:['audio','photo'].flatMap(kind=>(s[kind==='audio'?'audio':'photos']||[]).map(m=>({...m,kind})))}))
   const media_assets=answers.flatMap(a=>a.media.map(m=>({id:m.path,storage_path:m.path,asset_type:m.kind,answer_id:a.id,book_project_id:project,meta_json:{...m,book_layout:m.layout}})))
-  const family_free_stories=d.locked?[{id:d.locked.id,person_id:d.self,question_text:d.locked.title,body:d.locked.body,visibility:'private',question_slot:1,revision:d.revision}]:[]
+  const family_free_stories=[]
   for(const [i,ring] of (d.setup?.rings||[]).entries()){
-   family_free_stories.push({id:ring.id||'ring-'+i,person_id:d.self,question_slot:ring.slot||i+(d.locked?2:1),question_text:ring.title,body:ring.body,visibility:'private',revision:d.revision})
+   family_free_stories.push({id:ring.id||'ring-'+i,person_id:d.self,question_slot:ring.slot||i+1,question_text:ring.title,body:ring.body,visibility:'private',revision:d.revision})
   }
   family_free_stories.push(...unsavedStories.values())
-  const family_free_story_media=d.locked?[{id:d.locked.id,story_id:d.locked.id,asset_type:'audio',storage_path:d.locked.path,storage_bucket:'audio'}]:[]
+  const family_free_story_media=[]
   return {answers,media_assets,user_questions:questions,family_free_stories,family_free_story_media}
  }
  async function attachMedia(target,file,source='book',extra={}){
@@ -165,7 +165,7 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    }
    if(name==='family_managed'&&args.p===project)return ok(true)
    const r=rows(d)
-   if(name==='family_story_sharing_choices'&&r.family_free_stories.some(x=>x.id===args.input_story))
+   if(name==='family_story_sharing_choices'&&[...r.family_free_stories,d.locked,...(d.locked?.additional||[])].some(x=>x && x.id===args.input_story))
     return ok({scope:'private',configured:true,groups:[],group_ids:[]})
    if(name==='book_answer_lock_state'&&args.p===project&&r.answers.some(x=>x.id===args.target))return ok(false)
    if(name==='book_record_photos_for_preview'&&args.input_project===project)return ok([])
@@ -215,7 +215,7 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
   }
   if(d&&name==='family_home_growth'&&out.data?.graph?.people?.some(p=>p.id===d.self)){
    const stats=out.data.stats
-   stats.stories={...stats.stories,total:(stats.stories?.total||0)+rows(d).answers.length+(d.locked?1:0)}
+   stats.stories={...stats.stories,total:(stats.stories?.total||0)+rows(d).answers.length+(d.locked?1+(d.locked.additional?.length||0):0)}
    stats.people={...stats.people,total:d.people.length}
   }
   return out
@@ -382,7 +382,12 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    return saved.data
   }
  }:null
- return {operator:mode,studioRecords:project?recordTools:null,accountRecordTools:project?null:recordTools,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
+ return {operator:mode,async privateInterviewRing(person){
+  const d=await current()
+  if(!d?.locked || d.self!==person)return []
+  return [d.locked,...(d.locked.additional||[])].map(({id,title,body,path,themeLabel,position})=>
+    ({id,title,body,path,project,themeLabel,position:position||1}))
+ },studioRecords:project?recordTools:null,accountRecordTools:project?null:recordTools,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
   storage:{from:bucket=>({createSignedUrl:path=>createSignedUrl(bucket,path),download:path=>download(bucket,path),upload:(path,file)=>upload(bucket,path,file),remove:blocked})},
   functions:{async invoke(name,{body}={}){
    if(name==='story-request'&&body?.action==='list_included'&&body.bookProjectId)

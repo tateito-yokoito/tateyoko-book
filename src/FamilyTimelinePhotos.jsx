@@ -139,10 +139,12 @@ function TimelineViewerMedia({ client, photo, mediaCache, mediaScope }) {
   </>;
 }
 
-export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, mediaCache, mediaScope, returnFocus, returnLabel = '年表へ戻る', onClose }) {
+export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, mediaCache, mediaScope,
+  returnFocus, returnLabel = '年表へ戻る', onClose, itemTitle, renderMedia, renderActions }) {
   const dialog = useRef(null);
   const title = useId();
   const [index, setIndex] = useState(() => Math.max(0, photos.findIndex(photo => photo.id === initialPhotoId)));
+  const [hasPaged, setHasPaged] = useState(false);
   const shown = Math.min(index, photos.length - 1);
   const current = photos[shown];
   useEffect(() => {
@@ -156,7 +158,10 @@ export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, me
     onClose();
   };
   function move(delta) {
-    setIndex(Math.min(Math.max(shown + delta, 0), photos.length - 1));
+    const next = Math.min(Math.max(shown + delta, 0), photos.length - 1);
+    if (next === shown) return;
+    setHasPaged(true);
+    setIndex(next);
   }
   return <dialog className="fp-timeline-viewer" ref={dialog} aria-labelledby={title}
     onCancel={event => { event.preventDefault(); close(); }}
@@ -169,11 +174,13 @@ export function FamilyTimelineViewer({ client, label, photos, initialPhotoId, me
     }}>
     <header>
       <button type="button" onClick={close} autoFocus><ChevronLeft aria-hidden="true"/>{returnLabel}</button>
-      <h2 id={title}>{label}</h2>
-      {photos.length > 1 && <span className="fp-timeline-viewer-position">{shown + 1} / {photos.length}</span>}
+      <h2 id={title}>{current && itemTitle ? itemTitle(current) : label}</h2>
+      {photos.length > 1 && <span className="fp-timeline-viewer-position" aria-live="polite">{shown + 1} / {photos.length}</span>}
+      {current && renderActions?.(current, close)}
     </header>
     <div className="fp-timeline-viewer-stage">
-      {current && <TimelineViewerMedia key={current.id} client={client} photo={current} mediaCache={mediaCache} mediaScope={mediaScope}/>}
+      {current && (renderMedia ? <React.Fragment key={current.id}>{renderMedia(current, close, !hasPaged && current.id === initialPhotoId)}</React.Fragment>
+        : <TimelineViewerMedia key={current.id} client={client} photo={current} mediaCache={mediaCache} mediaScope={mediaScope}/>)}
       {photos.length > 1 && <>
         <button type="button" className="fp-timeline-viewer-prev" aria-label="前の写真・動画" disabled={shown <= 0} onClick={() => move(-1)}><ChevronLeft aria-hidden="true"/></button>
         <button type="button" className="fp-timeline-viewer-next" aria-label="次の写真・動画" disabled={shown >= photos.length - 1} onClick={() => move(1)}><ChevronRight aria-hidden="true"/></button>
