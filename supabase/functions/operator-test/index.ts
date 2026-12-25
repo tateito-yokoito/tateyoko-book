@@ -21,6 +21,7 @@ function hasMediaHeader(bytes:Uint8Array, mime:string) {
 
 import postgres from 'npm:postgres@3.4.7'
 import {createClient} from 'npm:@supabase/supabase-js@2.50.0'
+import {draftPdfError,renderDraftBookProof} from '../book-pdf/draft-proof.ts'
 
 const url=Deno.env.get('SUPABASE_URL')!
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Cache-Control':'no-store'}
@@ -166,6 +167,19 @@ async function request(actor:string,b:any,put:any){
    }
   }
   if(name==='manage_family_sharing_group')check(a.input_action==='rename'&&a.input_user===null)
+  if(op==='draftBookProof'){
+   check(s.mode==='studio'&&s.project&&b.projectId===s.project)
+   const [draft]=await tx`select doc from book_studio.drafts
+    where project=${s.project} and account=${s.recipient} and stage='editing' for share`
+   check(draft)
+   const stories=draft.doc.stories||[]
+   const answerIds=draft.doc.ids||stories.map((story:any)=>story.id)
+   const photoRows=stories.flatMap((story:any)=>(story.photos||[])
+    .filter((photo:any)=>typeof photo.path==='string'&&photo.path.startsWith('interview-work/'+s.project+'/'))
+    .map(({path}:any)=>({id:path,answer_id:story.id,asset_type:'photo',storage_path:path})))
+   await audit('draftBookProof',s.project)
+   return {projectId:s.project,work:{answer_ids:answerIds},photoRows}
+  }
   if(op==='included'){
    check(!s.project||s.project===b.p)
    const [owned]=await tx`select id from public.book_projects where id=${b.p} and owner_user_id=${s.recipient}`
@@ -447,6 +461,7 @@ async function request(actor:string,b:any,put:any){
    if(['draft','saveDraft','savePerson','saveDesign'].includes(op)){
     check(op==='draft'||s.mode==='studio'&&d.stage==='editing'&&b.revision===d.revision)
     await audit(op,d.project)
+    const [book]=op==='draft' ? await tx`select purchased_edition_v2 from public.book_projects where id=${d.project} and owner_user_id=${d.account}` : []
     await identity(tx,actor)
     if(op==='savePerson'){
      const {portrait,profile={},...patch}=payload
@@ -479,18 +494,22 @@ async function request(actor:string,b:any,put:any){
       }
       const {
        include_web_book_qr, cover_style, cloth_color, print_color,
-       premium_hardcover_selected, standard_extra_copy_count, premium_copy_count, include_gift_package,
+       premium_hardcover_selected, standard_extra_copy_count, standard_reprints_by_color, premium_copy_count, include_gift_package,
        premium_title, premium_subtitle, premium_footer_text, premium_cover_style,
        premium_cloth_color, premium_print_color, premium_cover_photo_mode,
        premium_cover_photo_path, premium_cover_photo_transform, paper_layout
       }=payload
+      if(standard_reprints_by_color!=null){
+       const [validated]=await tx`select public.book_standard_reprint_total(${tx.json(standard_reprints_by_color)}) as count`
+       check(Number.isInteger(validated?.count)&&validated.count>=0&&validated.count<=30)
+      }
       if(premium_cover_photo_path!=null){
        check(typeof premium_cover_photo_path==='string'&&premium_cover_photo_path.startsWith('interview-work/'+d.project+'/')
         && /^interview-work\/[a-f0-9-]{36}\/[a-f0-9-]{36}[.]jpg$/.test(premium_cover_photo_path))
       }
       doc.coverSettings={...doc.coverSettings, ...Object.fromEntries(Object.entries({
        include_web_book_qr, cover_style, cloth_color, print_color,
-       premium_hardcover_selected, standard_extra_copy_count, premium_copy_count, include_gift_package,
+       premium_hardcover_selected, standard_extra_copy_count, standard_reprints_by_color, premium_copy_count, include_gift_package,
        premium_title, premium_subtitle, premium_footer_text, premium_cover_style,
        premium_cloth_color, premium_print_color, premium_cover_photo_mode,
        premium_cover_photo_path, premium_cover_photo_transform, paper_layout
@@ -510,7 +529,7 @@ async function request(actor:string,b:any,put:any){
     }
     const [r]=await tx`select public.studio_family(${d.project},${d.account},null) v`
     const [p]=await tx`select public.studio_desk(${d.account},'open',${d.project},null,'{}') v`
-    return {...r.v,...p.v,locked:d.locked,self:d.subject}
+    return {...r.v,...p.v,purchasedEdition:book?.purchased_edition_v2,locked:d.locked,self:d.subject}
    }
    if(op==='sign'&&b.bucket==='family-person-portraits'&&Object.values(d.family_setup?.setup?.portraits||{}).includes(b.path)&&b.path.startsWith(d.project+'/'))return {bucket:b.bucket,path:b.path}
    if(op==='sign'&&(
@@ -775,6 +794,16 @@ Deno.serve(async req=>{
   })
   uploaded.length=0
 
+  if(b.op==='draftBookProof'){
+   const admin=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}})
+   try{
+    return await renderDraftBookProof({supabaseUrl:url,admin,actorId:user!.id,projectId:data.projectId,
+     work:data.work,edition:b.edition,studioPhotoRows:data.photoRows})
+   }catch(error){
+    console.error('operator-workspace draftBookProof',error instanceof Error ? error.name : 'failed')
+    return draftPdfError(500,'校正用PDFを作成できませんでした。')
+   }
+  }
   if(b.op==='included'){
    const storage=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}})
    const contributions=await Promise.all(data.map(async({photo_paths,...item}:any)=>({

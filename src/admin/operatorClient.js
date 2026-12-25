@@ -1,6 +1,7 @@
 // No customer credentials, refresh tokens, local drafts or global admin client in the app frame.
-export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky,uploadStudioRecord} = {}) {
+export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky,uploadStudioRecord,saveDraftBookPdf} = {}) {
  const {recipient,mode,project}=session
+ const canDownloadDraftBookPdf=mode==='studio'&&Boolean(project)
  const assisted=mode==='support'&&!project&&session.assisted===true
  async function voice(op,file,duration,p){
   if(!assisted)throw Error('対面収録を開始してください。')
@@ -180,9 +181,9 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    }
    if(name==='get_supported_book_purchase_context'&&args.input_book_project_id===project){
     const result=await call({op:'rpc',name,args})
-    if(result.error && mode==='studio')return ok({subject_name:d.name,title:d.doc.title})
+    if(result.error && mode==='studio')return ok({subject_name:d.name,title:d.doc.title,purchased_edition_v2:d.purchasedEdition})
     if(result.error)return result
-    return ok({...result.data,subject_name:d.name,title:d.doc.title})
+    return ok({...result.data,subject_name:d.name,title:d.doc.title,purchased_edition_v2:result.data?.purchased_edition_v2 ?? d.purchasedEdition})
    }
    if(name==='book_visible_content_states'&&args.p===project)return ok([])
    if(name==='family_journey'&&args.p===project)return ok({project_id:project,role:'subject',person_id:d.self,name:d.name,subject_name:d.name,can_produce:true,access:{paid:true,can_create:true,main_started_at:true,production_started_at:true},questions:r.user_questions,answers:r.answers})
@@ -382,7 +383,8 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    return saved.data
   }
  }:null
- return {operator:mode,async privateInterviewRing(person){
+ return {operator:mode,canDownloadDraftBookPdf,saveDraftBookPdf:canDownloadDraftBookPdf?saveDraftBookPdf:undefined,
+ async privateInterviewRing(person){
   const d=await current()
   if(!d?.locked || d.self!==person)return []
   return [d.locked,...(d.locked.additional||[])].map(({id,title,body,path,themeLabel,position})=>
@@ -390,6 +392,11 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
  },studioRecords:project?recordTools:null,accountRecordTools:project?null:recordTools,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
   storage:{from:bucket=>({createSignedUrl:path=>createSignedUrl(bucket,path),download:path=>download(bucket,path),upload:(path,file)=>upload(bucket,path,file),remove:blocked})},
   functions:{async invoke(name,{body}={}){
+   if(name==='book-pdf'){
+    if(!canDownloadDraftBookPdf||body?.projectId!==project)return blocked()
+    try{return ok(await send({op:'draftBookProof',projectId:project,edition:body.edition}))}
+    catch(error){return {data:null,error}}
+   }
    if(name==='story-request'&&body?.action==='list_included'&&body.bookProjectId)
     return call({op:'included',p:body.bookProjectId})
    if(name==='read-family-story-attachment'){
