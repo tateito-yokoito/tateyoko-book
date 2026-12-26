@@ -392,6 +392,11 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
  },studioRecords:project?recordTools:null,accountRecordTools:project?null:recordTools,supabaseUrl,assisted,saveLegacyVoice,transcribe:(file,seconds)=>voice("transcribe",file,seconds),reserveVoice:(p,file,seconds)=>voice("voiceUpload",file,seconds,p),attachMedia,from,rpc,auth:{getSession:async()=>ok({session:{user}}),getUser:async()=>ok({user}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:blocked,updateUser:blocked},
   storage:{from:bucket=>({createSignedUrl:path=>createSignedUrl(bucket,path),download:path=>download(bucket,path),upload:(path,file)=>upload(bucket,path,file),remove:blocked})},
   functions:{async invoke(name,{body}={}){
+   if(name==='create-commerce-v2-additional-checkout'&&body?.action==='completion_quote'){
+    if(mode!=='studio'||!project||body.projectId!==project)return blocked()
+    return call({op:'completionQuote',projectId:project,standardExtraCount:body.standardExtraCount,
+      premiumExtraCount:body.premiumExtraCount})
+   }
    if(name==='suggest-book-cover'){
     if(mode!=='studio'||!project||body?.bookProjectId!==project)return blocked()
     return call({op:'coverSuggestions',projectId:project})

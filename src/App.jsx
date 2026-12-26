@@ -1,5 +1,6 @@
 import BookNenrinSharing, { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
 import BookLoading from './BookLoading.jsx';
+import BookShippingFields from './BookShippingFields.jsx';
 import StudioPreparationNotice, { isStudioPreparing } from './StudioPreparationNotice.jsx';
 import BookParticipantRoles from './BookParticipantRoles.jsx';
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -17908,7 +17909,8 @@ export function Scene_BookBuilder({
       '記録から添えた写真を固定できませんでした。紙面をご確認ください。'));
   };
 
-  const shouldLoadOrderQuote = !readOnly && mayPay && (onPurchase || commerceV2Project) && bookProjectId && !completedBook;
+  const shouldLoadOrderQuote = !readOnly && (mayPay || (commerceV2Project && studioShippingPreview)) &&
+    (onPurchase || commerceV2Project) && bookProjectId && !completedBook;
   const orderQuoteKey = shouldLoadOrderQuote ? JSON.stringify([
     bookProjectId, commerceV2Project, standardExtraCopyCount, premiumCopyCount,
     includeGiftPackage, orderDiscountCode, completionReleaseKey
@@ -17919,21 +17921,18 @@ export function Scene_BookBuilder({
   const orderQuoteStatus = orderQuoteError ? "error" : orderQuote ? "ready" : orderQuoteKey ? "loading" : "idle";
   const standardReprintUnitAmount = 5000;
   const premiumReprintUnitAmount = commerceV2Project ? 35000 : 30000;
-  const studioOrderEstimate = commerceV2Project && studioShippingPreview && !completedBook;
-  const standardReprintAmount = studioOrderEstimate
-    ? standardExtraCopyCount * standardReprintUnitAmount : orderQuote?.standard_reprint_catalog_amount;
-  const premiumReprintAmount = studioOrderEstimate
-    ? premiumCopyCount * premiumReprintUnitAmount : orderQuote?.premium_catalog_amount;
-  const displayedOrderAmount = studioOrderEstimate ? standardReprintAmount + premiumReprintAmount : orderQuote?.amount_total;
-  const orderAmountLabel = studioOrderEstimate ? "追加のお支払い目安" : "今回のお支払い";
+  const standardReprintAmount = orderQuote?.standard_reprint_catalog_amount;
+  const premiumReprintAmount = orderQuote?.premium_catalog_amount;
+  const displayedOrderAmount = orderQuote?.amount_total;
   const quoteAmountLabel = amount => amount == null
     ? !shouldLoadOrderQuote || orderQuoteError ? "金額未確認" : "金額を確認中…"
     : formatYen(amount);
+  const showOrderReceipt = orderCompleted || Boolean(orderCompletedAt);
   useEffect(() => {
-    if (finishedBookHref && (bookWork?.confirmed_at || orderCompleted)) {
+    if (finishedBookHref && bookWork?.confirmed_at && !showOrderReceipt) {
       window.location.replace(finishedBookHref);
     }
-  }, [finishedBookHref,bookWork?.confirmed_at,orderCompleted]);
+  }, [finishedBookHref,bookWork?.confirmed_at,showOrderReceipt]);
   const viewerOnly = completedBook || (Boolean(bookProjectId) && !bookWork);
   const steps = ["表紙", "収録内容", "紙面確認", "注文"];
   const [workSaving, setWorkSaving] = useState(false);
@@ -18610,8 +18609,7 @@ export function Scene_BookBuilder({
   };
 
   const updateShippingAddress = (key, value) => {
-    const setAddress = studioShippingPreview ? setPreviewShippingAddress : setShippingAddress;
-    setAddress(current => ({ ...current, [key]: value }));
+    setShippingAddress(current => ({ ...current, [key]: value }));
   };
 
   const displayedShippingAddress = studioShippingPreview ? previewShippingAddress : shippingAddress;
@@ -18624,7 +18622,7 @@ export function Scene_BookBuilder({
   ].every(value => String(value || "").trim());
 
   const reprintCount = standardExtraCopyCount + premiumCopyCount;
-  const canSubmitOrder = !readOnly && !viewerOnly && mayPay && mayFinalize;
+  const canSubmitOrder = !readOnly && !viewerOnly && !studioShippingPreview && mayPay && mayFinalize;
   const checkoutKey = bookProjectId && user?.id ? `${bookProjectId}:${user.id}` : null;
   const canCancelCheckout = canSubmitOrder && commerceV2Project && checkoutKey !== null && pendingCheckoutKey === checkoutKey;
 
@@ -18666,7 +18664,9 @@ export function Scene_BookBuilder({
       || (commerceV2Project && !mayFinalize) || workSaving || workError || !bookWork) return;
     if (commerceV2Project) {
       if (!previewEdition || bookWork.confirmed_at || !window.confirm(
-        "紙面・追加冊子・お届け先を確認しましたか？追加決済がある場合は、支払い完了時にBOOKを完成確定します。"
+        Number(orderQuote.amount_total) > 0
+          ? `紙面・装丁・お届け先を確認しましたか？次に${formatYen(orderQuote.amount_total)}のお支払い画面が開きます。`
+          : "紙面・装丁・お届け先を確認しましたか？追加決済なしで注文を受け付けます。"
       )) return;
       setWorkSaving(true);
       setShowCheckoutCancelled(false);
@@ -18930,7 +18930,7 @@ export function Scene_BookBuilder({
       onRetry={() => { setWorkError(""); setWorkLoadAttempt(attempt => attempt + 1); }} onBack={onBack}/>;
     return <BookLoading/>;
   }
-  if (finishedBookHref && (bookWork?.confirmed_at || orderCompleted)) return <BookLoading/>;
+  if (finishedBookHref && bookWork?.confirmed_at && !showOrderReceipt) return <BookLoading/>;
 
   if (!readOnly && productionJob?.webBookPublished) {
     return <div className="fixed inset-0 max-w-[760px] mx-auto bg-[#0f172a] px-6 py-12 text-white">
@@ -19362,7 +19362,9 @@ export function Scene_BookBuilder({
           orderCompleted || orderCompletedAt ? (
             <div className="glass-card p-7 text-center">
               <p className="text-white/82 text-[1.05rem] text-narrative">注文を受け付けました</p>
-              <p className="mt-5 text-sm leading-loose text-white/42">選んだ内容とお届け先を保存しました。</p>
+              <p className="mt-3 text-sm leading-relaxed">運営が仕上がりを確認し、承認後に家族アプリの本棚でWeb BOOKを読めるようになります。</p>
+              <p className="mt-2 text-sm leading-relaxed">冊子は制作内容の確定後、通常1か月程度でお届けします。</p>
+              {finishedBookHref && <a href={finishedBookHref} className="book-finishing__control mt-4">家族アプリの本棚へ</a>}
               {import.meta.env.VITE_BOOK_PRODUCTION_V2_ENABLED === "true" && (
                 <div className="mt-6 text-sm leading-loose text-white/65">
                   {productionJob?.state === "ready_review" ? <>
@@ -19521,25 +19523,16 @@ export function Scene_BookBuilder({
                 {(mayViewShipping || studioShippingPreview) && <fieldset
                   disabled={readOnly || viewerOnly || (!studioShippingPreview && (!mayPay || !mayFinalize))} className="glass-card book-finishing__shipping">
                   <h2 className="book-finishing__heading">お届け先</h2>
-                  <div className="book-finishing__shipping-fields">
-                    <input type="text" value={displayedShippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} aria-label="お名前" placeholder="お名前" className="quiet-input" />
-                    <input type="text" inputMode="numeric" value={displayedShippingAddress.postal_code} onChange={event => updateShippingAddress("postal_code", event.target.value)} aria-label="郵便番号" placeholder="郵便番号" className="quiet-input" />
-                    <input type="text" value={displayedShippingAddress.prefecture} onChange={event => updateShippingAddress("prefecture", event.target.value)} aria-label="都道府県" placeholder="都道府県" className="quiet-input" />
-                    <input type="text" value={displayedShippingAddress.city} onChange={event => updateShippingAddress("city", event.target.value)} aria-label="市区町村" placeholder="市区町村" className="quiet-input" />
-                    <input type="text" value={displayedShippingAddress.line1} onChange={event => updateShippingAddress("line1", event.target.value)} aria-label="番地" placeholder="番地" className="quiet-input" />
-                    <input type="text" value={displayedShippingAddress.line2} onChange={event => updateShippingAddress("line2", event.target.value)} aria-label="建物名・部屋番号（任意）" placeholder="建物名・部屋番号（任意）" className="quiet-input" />
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-white/45">
-                    {studioShippingPreview ? "確認用の入力欄です。入力した住所は保存されません。" : "選択した冊子を、このお届け先へ発送します。"}
-                  </p>
-                  {studioShippingPreview && <p className="mt-1 text-xs" role="status">
-                    {shippingAddressComplete ? "お届け先の必須項目を入力済み" : "お届け先の必須項目を入力してください"}
+                  <BookShippingFields address={displayedShippingAddress}
+                    setAddress={studioShippingPreview ? setPreviewShippingAddress : setShippingAddress} />
+                  {studioShippingPreview && <p className="mt-2 text-xs leading-relaxed text-white/45">
+                    確認用の入力欄です。入力した住所は保存されません。
                   </p>}
                 </fieldset>}
               </div>
               <div className="book-finishing__order-review space-y-4">
                 <h2 className="book-finishing__heading">注文内容</h2>
-                <div className="glass-card divide-y divide-white/[0.07] px-5">
+                <div className="glass-card book-finishing__order-card divide-y divide-white/[0.07] px-4">
                   <div className="flex items-start justify-between gap-4 py-4">
                     <div><p className="text-[0.78rem] text-white/72">基本パッケージ{project?.production_method_v2 === "interview_staff" ? "（おまかせ）" : ""}</p><p className="mt-1 text-[0.6rem] text-white/30">{commerceV2Project && project?.purchased_edition_v2 === "premium"
                       ? "プレミアム冊子1冊を含む" : "スタンダード冊子1冊を含む"}</p></div>
@@ -19565,80 +19558,78 @@ export function Scene_BookBuilder({
                   </div>}
                   {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">たて糸♾️よこ糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">布張りハードカバー</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(premiumReprintAmount)}</span></div>}
                   {!commerceV2Project && includeGiftPackage && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>ギフトパッケージ</span><span className="text-white/78">3,000円</span></div>}
-                </div>
-
-                {!baseBookPurchased && mayPay && (
-                  <div className="px-1">
-                    {!orderDiscountExpanded ? (
-                      <button
-                        type="button"
-                        onClick={() => setOrderDiscountExpanded(true)}
-                        className="text-[0.62rem] text-white/25 underline decoration-white/10 underline-offset-4 transition hover:text-white/42"
-                      >
-                        割引コードをお持ちの方
-                      </button>
-                    ) : (
-                      <div className="space-y-2">
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={orderDiscountDraft}
-                            onChange={event => setOrderDiscountDraft(event.target.value)}
-                            placeholder="割引コード"
-                            className="min-w-0 flex-1 border-b border-white/10 bg-transparent px-1 py-2 text-[0.72rem] text-white/62 outline-none placeholder:text-white/20 focus:border-white/22"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setOrderDiscountCode(orderDiscountDraft.trim())}
-                            className="shrink-0 rounded-full border border-white/10 px-4 text-[0.65rem] text-white/42"
-                          >
-                            適用
-                          </button>
+                  {!baseBookPurchased && mayPay && (
+                    <div className="px-1">
+                      {!orderDiscountExpanded ? (
+                        <button
+                          type="button"
+                          onClick={() => setOrderDiscountExpanded(true)}
+                          className="text-[0.62rem] text-white/25 underline decoration-white/10 underline-offset-4 transition hover:text-white/42"
+                        >
+                          割引コードをお持ちの方
+                        </button>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={orderDiscountDraft}
+                              onChange={event => setOrderDiscountDraft(event.target.value)}
+                              placeholder="割引コード"
+                              className="min-w-0 flex-1 border-b border-white/10 bg-transparent px-1 py-2 text-[0.72rem] text-white/62 outline-none placeholder:text-white/20 focus:border-white/22"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setOrderDiscountCode(orderDiscountDraft.trim())}
+                              className="shrink-0 rounded-full border border-white/10 px-4 text-[0.65rem] text-white/42"
+                            >
+                              適用
+                            </button>
+                          </div>
+                          {orderDiscountCode && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOrderDiscountDraft("");
+                                setOrderDiscountCode("");
+                              }}
+                              className="text-[0.62rem] text-white/30 underline decoration-white/10 underline-offset-4"
+                            >
+                              割引コードを外す
+                            </button>
+                          )}
                         </div>
-                        {orderDiscountCode && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOrderDiscountDraft("");
-                              setOrderDiscountCode("");
-                            }}
-                            className="text-[0.62rem] text-white/30 underline decoration-white/10 underline-offset-4"
-                          >
-                            割引コードを外す
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="glass-card p-5">
-                  {orderQuoteStatus === "loading" && <p className="py-4 text-center text-sm text-white/34 animate-pulse">金額を確認しています…</p>}
-                  {orderQuoteStatus === "error" && <div className="rounded-2xl border border-rose-200/15 bg-rose-300/[0.04] px-4 py-4"><p className="text-[0.72rem] leading-relaxed text-rose-100/68">{orderQuoteError}</p></div>}
-                  {displayedOrderAmount != null && (
-                    <>
-                      {Number(orderQuote?.discount_amount || 0) > 0 && <div className="mb-4 flex items-center justify-between text-[0.72rem] text-emerald-100/60"><span>割引</span><span>−{formatYen(orderQuote.discount_amount)}</span></div>}
-                      <div className="book-finishing__order-total" role="status">
-                        <div><p>{orderAmountLabel}</p><p className="text-xs text-white/45">
-                          {studioOrderEstimate ? "税込・確定額は注文時に確認" : "税込・国内送料込み"}
-                        </p></div>
-                        <strong>{formatYen(displayedOrderAmount)}</strong>
-                      </div>
-                    </>
-                  )}
-                  {canCancelCheckout && <button type="button" onClick={releaseCompletionCheckout}
-                    disabled={workSaving} className="mt-4 w-full text-sm text-white/55 underline underline-offset-4 disabled:opacity-40">
-                    決済を中止して編集に戻る
-                  </button>}
-                  {canSubmitOrder && orderQuote && !shippingAddressComplete && <p className="mt-3 text-xs text-white/45">お届け先を入力してください</p>}
-                  {coverSettingsSaveError && !readOnly && (
-                    <div className="mt-4 flex items-center justify-between gap-3">
-                      <p role="alert" className="text-sm text-rose-100/68">{coverSettingsSaveError}</p>
-                      <button type="button" onClick={retryCoverSettingsSave} className="book-finishing__control">もう一度保存</button>
+                      )}
                     </div>
                   )}
-                  {!canSubmitOrder && <p className="text-sm text-white/65">{readOnly ? "閲覧専用では注文・決済を実行できません。" : "完成確定・注文・決済は制作管理者または共同管理者が行います。"}</p>}
-                  {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
+
+                  <div className="book-finishing__order-payment pt-3 pb-3">
+                    {orderQuoteStatus === "loading" && <p role="status" className="text-sm">金額を確認しています…</p>}
+                    {orderQuoteStatus === "error" && <p role="alert" className="text-sm">{orderQuoteError}</p>}
+                    {displayedOrderAmount != null && (
+                      <>
+                        {Number(orderQuote?.discount_amount || 0) > 0 && <div className="mb-2 flex items-center justify-between text-sm"><span>割引</span><span>−{formatYen(orderQuote.discount_amount)}</span></div>}
+                        <div className="book-finishing__order-total" role="status">
+                          {displayedOrderAmount > 0 && <span>今回のお支払い合計</span>}
+                          <strong>{displayedOrderAmount === 0 ? "追加決済なし" : `${formatYen(displayedOrderAmount)}（税込）`}</strong>
+                        </div>
+                      </>
+                    )}
+                    <p className="mt-2 text-xs leading-relaxed text-white/45">冊子は制作内容の確定後、通常1か月程度でお届けします。</p>
+                    {canCancelCheckout && <button type="button" onClick={releaseCompletionCheckout}
+                      disabled={workSaving} className="mt-4 w-full text-sm text-white/55 underline underline-offset-4 disabled:opacity-40">
+                      決済を中止して編集に戻る
+                    </button>}
+                    {canSubmitOrder && orderQuote && !shippingAddressComplete && <p className="mt-3 text-xs text-white/45">お届け先を入力してください</p>}
+                    {coverSettingsSaveError && !readOnly && (
+                      <div className="mt-4 flex items-center justify-between gap-3">
+                        <p role="alert" className="text-sm text-rose-100/68">{coverSettingsSaveError}</p>
+                        <button type="button" onClick={retryCoverSettingsSave} className="book-finishing__control">もう一度保存</button>
+                      </div>
+                    )}
+                    {!canSubmitOrder && !studioShippingPreview && <p className="mt-2 text-xs">ご注文は制作管理者または共同管理者が行えます。</p>}
+                    {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
+                  </div>
                 </div>
               </div>
             </div>
@@ -19662,18 +19653,14 @@ export function Scene_BookBuilder({
             <button type="button" onClick={() => setStepIndex(prev => prev + 1)} className="book-finishing__primary">次へ</button>
           ) : !completedBook && (
             <div className="book-finishing__order-footer">
-              <p className="book-finishing__mobile-total">
-                <span>{orderAmountLabel}</span>
-                <strong>{quoteAmountLabel(displayedOrderAmount)}</strong>
-              </p>
-              {canSubmitOrder && <button type="button" className="book-finishing__primary"
-                disabled={orderActionDisabled}
-                onClick={purchaseStatus === "checkout_opened" ? onReopenCheckout : submitBookOrder}>
-                {purchaseStatus === "checkout_opened" ? "決済画面を開き直す"
-                  : purchaseStatus === "starting" || purchaseStatus === "checking" ? "注文を準備しています…"
-                  : !orderQuote ? "金額を確認して注文"
-                  : Number(orderQuote.amount_total) > 0 ? "内容を確認して支払いへ"
-                  : "追加のお支払いなしで完成を確定"}
+              {displayedOrderAmount > 0 && (canSubmitOrder || studioShippingPreview) &&
+                <p className="text-xs text-right">次にお支払い画面が開きます</p>}
+              {(canSubmitOrder || studioShippingPreview) && <button type="button" className="book-finishing__primary"
+                disabled={!canSubmitOrder || orderActionDisabled}
+                onClick={purchaseStatus === "checkout_opened" && onReopenCheckout ? onReopenCheckout : submitBookOrder}>
+                {canCancelCheckout || purchaseStatus === "checkout_opened" ? "決済画面を開き直す"
+                  : workSaving || purchaseStatus === "starting" || purchaseStatus === "checking" ? "注文を準備しています…"
+                  : "たて糸♾️よこ糸BOOKを注文する"}
               </button>}
             </div>
           )}
