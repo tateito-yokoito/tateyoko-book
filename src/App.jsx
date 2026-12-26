@@ -1,3 +1,4 @@
+import StandardBookCoverFace from './StandardBookCoverFace.jsx';
 import BookNenrinSharing, { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
 import BookLoading from './BookLoading.jsx';
 import BookShippingFields from './BookShippingFields.jsx';
@@ -14555,14 +14556,14 @@ const CLOTH_COVER_COLORS = [
 ];
 
 const PRINT_COVER_COLORS = [
-  { label: "セージグリーン", shortLabel: "セージ", value: "#a9bcb6", ink: "#294b43", image: "/site/book-covers/print-sage-green.png", softcoverImage: "/site/book-covers/softcover-paper-sage-green.jpg" },
-  { label: "ダスティローズ", shortLabel: "ローズ", value: "#c9aaa7", ink: "#4e3540", image: "/site/book-covers/print-dusty-rose.png", softcoverImage: "/site/book-covers/softcover-paper-dusty-rose.jpg" },
-  { ...STANDARD_MIST_LAVENDER, shortLabel: "ラベンダー", ink: "#283746", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-paper-mist-lavender.jpg" },
-  { label: "スモーキーネイビー", shortLabel: "ネイビー", value: "#182b48", ink: "#f1e9dc", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-paper-smoky-navy.jpg" }
+  { ...standardReprintColor("#a9bcb6"), shortLabel: "セージ", image: "/site/book-covers/print-sage-green.png", softcoverImage: "/site/book-covers/softcover-paper-sage-green.jpg" },
+  { ...standardReprintColor("#c9aaa7"), shortLabel: "ローズ", image: "/site/book-covers/print-dusty-rose.png", softcoverImage: "/site/book-covers/softcover-paper-dusty-rose.jpg" },
+  { ...STANDARD_MIST_LAVENDER, shortLabel: "ラベンダー", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-paper-mist-lavender.jpg" },
+  { ...standardReprintColor("#182b48"), shortLabel: "ネイビー", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-paper-smoky-navy.jpg" }
 ];
 
 const LEGACY_IVORY_COVER = {
-  ...LEGACY_STANDARD_IVORY, ink: "#26394a", image: "/site/book-covers/print-ivory.png",
+  ...LEGACY_STANDARD_IVORY, image: "/site/book-covers/print-ivory.png",
   softcoverImage: "/site/book-covers/softcover-paper-ivory.jpg"
 };
 
@@ -14740,13 +14741,17 @@ function CoverPhotoFrame({ photo, showGrid = false, backgroundColor = "rgba(0,0,
 function getCoverPlaneTransform(width, height, bindingType) {
   if (!width || !height) return "none";
 
-  // Match the photographed front-cover corners for each binding.
-  const points = [
-    { x: 0, y: height * 0.0075 },
-    { x: bindingType === "softcover" ? width * 0.997 : width, y: 0 },
-    { x: width, y: height },
-    { x: bindingType === "softcover" ? width * 0.004 : 0, y: height * 0.964 }
-  ];
+  // The softcover artwork uses a 1448 × 1086 photo. Use the front board
+  // edges rather than the outer edge of the visible page block.
+  const points = bindingType === "softcover"
+    ? [[433, 97], [1012, 93], [1013, 974], [434, 939]]
+      .map(([x, y]) => ({ x: (x - 432) * width / 580, y: (y - 92) * width / 580 }))
+    : [
+      { x: 0, y: height * 0.0075 },
+      { x: width, y: 0 },
+      { x: width, y: height },
+      { x: 0, y: height * 0.964 }
+    ];
   const [topLeft, topRight, bottomRight, bottomLeft] = points;
   const dx1 = topRight.x - bottomRight.x;
   const dx2 = bottomLeft.x - bottomRight.x;
@@ -14777,13 +14782,16 @@ function CoverPerspectivePlane({ children, bindingType = "hardcover", planeClass
       height: node.offsetHeight
     });
     update();
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setFrameSize({ width, height });
+    });
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
 
   const planeClass = bindingType === "softcover"
-    ? "absolute left-[29.84%] top-[8.47%] h-[81.03%] w-[40.06%]"
+    ? "book-cover-preview__standard-plane"
     : "absolute left-[32.15%] top-[9.77%] h-[83.71%] w-[38.67%]";
 
   return (
@@ -15149,40 +15157,45 @@ function BookCoverPreview({
 
         <CoverPerspectivePlane bindingType={bindingType}
           planeClassName={isPremiumCloth ? "absolute left-[29.7%] top-[8.65%] h-[83.1%] w-[40.7%]" : undefined}>
-          {isPrint && coverPhoto?.url && (
-            <div className={`absolute left-[11%] w-[78%] ${isSoftcover ? "top-[30.5%] h-[40%]" : "top-[33.69%] h-[36%]"}`}>
-              <CoverPhotoFrame photo={coverPhoto} backgroundColor="transparent" className="relative h-full w-full" />
-              {samplePhoto && <span className="book-cover-sample-label">sample</span>}
-            </div>
-          )}
+          {isSoftcover ? (
+            <StandardBookCoverFace title={title} subtitle={subtitle} footerText={footerText}
+              coverPhoto={coverPhoto} coverColor={selectedCover.value} samplePhoto={samplePhoto} />
+          ) : <>
+            {isPrint && coverPhoto?.url && (
+              <div className="absolute left-[11%] top-[33.69%] h-[36%] w-[78%]">
+                <CoverPhotoFrame photo={coverPhoto} backgroundColor="transparent" className="relative h-full w-full" />
+                {samplePhoto && <span className="book-cover-sample-label">sample</span>}
+              </div>
+            )}
 
-          <div
-            className={`absolute text-center ${isPrint ? "left-[2.64%] w-[97.23%]" : "left-[6.36%] w-[89.76%]"} ${isSoftcover ? "top-[16.5%]" : isPrint ? "top-[15.03%]" : "top-[30.82%]"}`}
-          >
-            <p
-              className="line-clamp-2 whitespace-pre-wrap text-balance text-narrative leading-[1.45] tracking-[0.08em]"
-              style={{ ...coverTextStyle, fontSize: titleFontSize }}
+            <div
+              className={`absolute text-center ${isPrint ? "left-[2.64%] w-[97.23%]" : "left-[6.36%] w-[89.76%]"} ${isPrint ? "top-[15.03%]" : "top-[30.82%]"}`}
             >
-              {titleValue}
-            </p>
-            {subtitle && (
               <p
-                className="line-clamp-2 whitespace-pre-wrap text-balance text-narrative leading-[1.45] tracking-[0.07em] opacity-85"
-                style={{ ...coverTextStyle, fontSize: subtitleFontSize, marginTop: ".9cqw" }}
+                className="line-clamp-2 whitespace-pre-wrap text-balance text-narrative leading-[1.45] tracking-[0.08em]"
+                style={{ ...coverTextStyle, fontSize: titleFontSize }}
               >
-                {subtitle}
+                {titleValue}
+              </p>
+              {subtitle && (
+                <p
+                  className="line-clamp-2 whitespace-pre-wrap text-balance text-narrative leading-[1.45] tracking-[0.07em] opacity-85"
+                  style={{ ...coverTextStyle, fontSize: subtitleFontSize, marginTop: ".9cqw" }}
+                >
+                  {subtitle}
+                </p>
+              )}
+            </div>
+
+            {footerText && (
+              <p
+                className={`absolute line-clamp-1 whitespace-nowrap text-center text-narrative leading-none tracking-[0.08em] opacity-85 ${isPrint ? "bottom-[12.4%] left-[2.64%] w-[97.23%]" : "bottom-[11.92%] left-[6.36%] w-[89.76%]"}`}
+                style={{ ...coverTextStyle, fontSize: footerFontSize }}
+              >
+                {footerText}
               </p>
             )}
-          </div>
-
-          {footerText && (
-            <p
-              className={`absolute line-clamp-1 whitespace-nowrap text-center text-narrative leading-none tracking-[0.08em] opacity-85 ${isPrint ? "bottom-[12.4%] left-[2.64%] w-[97.23%]" : "bottom-[11.92%] left-[6.36%] w-[89.76%]"}`}
-              style={{ ...coverTextStyle, fontSize: footerFontSize }}
-            >
-              {footerText}
-            </p>
-          )}
+          </>}
         </CoverPerspectivePlane>
         {sharedWebCover && (
           <span className="book-cover-preview__web-note">Web BOOKの<wbr />表紙にも使用</span>

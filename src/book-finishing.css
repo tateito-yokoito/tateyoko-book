@@ -664,6 +664,13 @@
 .book-cover-editor-dialog__choices > button { padding-inline: 6px; }
 .book-cover-editor-dialog__choices > div > button { flex: none; white-space: nowrap; }
 .book-cover-editor-dialog__choices button[aria-pressed="true"] { font-weight: 700; outline: 1px solid currentColor; outline-offset: -2px; }
+.book-cover-preview__standard-plane {
+  position: absolute;
+  left: 29.83425%;
+  top: 8.47145%;
+  width: 40.05525%;
+  aspect-ratio: 182 / 257;
+}
 .book-cover-preview__web-note {
   position: absolute;
   inset-inline-end: 2%;

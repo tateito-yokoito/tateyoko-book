@@ -1,0 +1,66 @@
+.standard-book-cover-face {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 182 / 257;
+  container-type: inline-size;
+  color: var(--standard-cover-ink, #294b43);
+  font-family: 'Noto Serif JP', 'Hiragino Mincho ProN', serif;
+  font-weight: 400;
+  text-align: center;
+}
+
+.standard-book-cover-face__copy,
+.standard-book-cover-face__photo,
+.standard-book-cover-face__footer {
+  position: absolute;
+}
+
+.standard-book-cover-face__copy {
+  inset: 16.5% 6% auto;
+}
+
+.standard-book-cover-face__title,
+.standard-book-cover-face__subtitle,
+.standard-book-cover-face__footer {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  text-wrap: balance;
+}
+
+.wb .standard-book-cover-face__title,
+.standard-book-cover-face__title {
+  -webkit-line-clamp: 2;
+  font-family: inherit;
+  font-size: var(--standard-cover-title-size);
+  line-height: 1.4;
+  letter-spacing: .08em;
+}
+
+.wb .standard-book-cover-face__subtitle,
+.standard-book-cover-face__subtitle {
+  -webkit-line-clamp: 2;
+  margin-top: 1.8cqw;
+  font-size: var(--standard-cover-subtitle-size);
+  line-height: 1.45;
+  letter-spacing: .07em;
+  opacity: .85;
+}
+
+.standard-book-cover-face__photo {
+  inset: 32% 11% auto;
+  height: 40%;
+}
+
+.standard-book-cover-face__footer {
+  -webkit-line-clamp: 1;
+  inset: auto 6% 12.4%;
+  font-size: var(--standard-cover-footer-size);
+  line-height: 1.2;
+  letter-spacing: .08em;
+  opacity: .85;
+  white-space: nowrap;
+}

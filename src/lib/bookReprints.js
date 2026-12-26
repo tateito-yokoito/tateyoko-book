@@ -1,9 +1,9 @@
-export const LEGACY_STANDARD_IVORY = { value: "#e8e0d6", label: "アイボリー" };
-export const STANDARD_MIST_LAVENDER = { value: "#9a99b2", label: "ミストラベンダー" };
+export const LEGACY_STANDARD_IVORY = { value: "#e8e0d6", label: "アイボリー", ink: "#26394a" };
+export const STANDARD_MIST_LAVENDER = { value: "#9a99b2", label: "ミストラベンダー", ink: "#283746" };
 
 export const STANDARD_REPRINT_COLORS = [
-  { value: "#a9bcb6", label: "セージグリーン" },
-  { value: "#c9aaa7", label: "ダスティローズ" },
+  { value: "#a9bcb6", label: "セージグリーン", ink: "#294b43" },
+  { value: "#c9aaa7", label: "ダスティローズ", ink: "#4e3540" },
   STANDARD_MIST_LAVENDER,
   { value: "#182b48", label: "スモーキーネイビー", swatch: "#46586e", ink: "#f1e9dc" }
 ];
