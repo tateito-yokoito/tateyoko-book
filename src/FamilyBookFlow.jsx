@@ -49,7 +49,7 @@ export default function FamilyBookFlow({workspace,session,client,onOpenStories,o
                     production_started_at:workspace.access?.production_started_at || bookContext.production_started_at}}
           questionSet={workspace.questions||[]}
           readOnly={viewer} mayFinalize={mayFinalize} mayPay={mayFinalize}
-          mayViewShipping={customerMayFinalize && client.operator !== "studio"}
+          mayViewShipping={customerMayFinalize || client.operator === "studio"}
           productionContext onOpenStories={onOpenStories} onPurchase={purchase} onBack={onBack} adminPreviewClient={client}/>}
   </div>;
 }

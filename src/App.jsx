@@ -17787,6 +17787,10 @@ export function Scene_BookBuilder({
   const [comparisonStandardColor, setComparisonStandardColor] = useState(null);
   const [standardReprints, setStandardReprints] = useState([]);
   const [reprintsExpanded, setReprintsExpanded] = useState(null);
+  const [unconfirmedReprints, setUnconfirmedReprints] = useState(null);
+  const paidStandardReprints = project?.ordered_standard_extra_copy_count;
+  const paidPremiumReprints = project?.ordered_premium_copy_count;
+  const studioShippingPreview = supabaseClient?.operator === "studio" && !readOnly;
   const coverNames = { standard: "スタンダード冊子", premium: "プレミアム冊子" };
   const standardPreviewColor = purchasedCover === "premium" && comparisonStandardColor
     ? comparisonStandardColor : null;
@@ -17840,6 +17844,7 @@ export function Scene_BookBuilder({
   const [includeWebBookQr, setIncludeWebBookQr] = useState(true);
   const [coverPhotoCorrectionOpen, setCoverPhotoCorrectionOpen] = useState(false);
   const [shippingAddress, setShippingAddress] = useState(() => normalizeBookShippingAddress());
+  const [previewShippingAddress, setPreviewShippingAddress] = useState(() => normalizeBookShippingAddress());
   const [showCheckoutCancelled, setShowCheckoutCancelled] = useState(checkoutWasCancelled);
   const [orderCompleted, setOrderCompleted] = useState(false);
   const [completionReleaseKey, setCompletionReleaseKey] = useState(0);
@@ -17912,7 +17917,7 @@ export function Scene_BookBuilder({
   const orderQuoteStatus = orderQuoteError ? "error" : orderQuote ? "ready" : orderQuoteKey ? "loading" : "idle";
   const standardReprintUnitAmount = 5000;
   const premiumReprintUnitAmount = commerceV2Project ? 35000 : 30000;
-  const studioOrderEstimate = commerceV2Project && supabaseClient?.operator === "studio" && !readOnly && !completedBook;
+  const studioOrderEstimate = commerceV2Project && studioShippingPreview && !completedBook;
   const standardReprintAmount = studioOrderEstimate
     ? standardExtraCopyCount * standardReprintUnitAmount : orderQuote?.standard_reprint_catalog_amount;
   const premiumReprintAmount = studioOrderEstimate
@@ -18137,13 +18142,15 @@ export function Scene_BookBuilder({
       print_color: Object.prototype.hasOwnProperty.call(overrides, "printColor") ? overrides.printColor : printCoverColor,
       premium_hardcover_selected: (commerceV2Project ? Number(project?.ordered_premium_copy_count || 0) : 0)
         + (overrides.premiumCopyCount ?? premiumCopyCount) > 0,
-      standard_extra_copy_count: (commerceV2Project ? Number(project?.ordered_standard_extra_copy_count || 0) : 0)
-        + (overrides.standardExtraCopyCount ?? standardExtraCopyCount),
+      standard_extra_copy_count: unconfirmedReprints?.standard ??
+        ((commerceV2Project ? Number(paidStandardReprints || 0) : 0)
+          + (overrides.standardExtraCopyCount ?? standardExtraCopyCount)),
       ...(commerceV2Project ? { standard_reprints_by_color: standardExtraCopyCount
         ? Object.fromEntries(standardReprints.filter(row => row.count > 0).map(row => [row.color, row.count]))
         : null } : {}),
-      premium_copy_count: (commerceV2Project ? Number(project?.ordered_premium_copy_count || 0) : 0)
-        + (overrides.premiumCopyCount ?? premiumCopyCount),
+      premium_copy_count: unconfirmedReprints?.premium ??
+        ((commerceV2Project ? Number(paidPremiumReprints || 0) : 0)
+          + (overrides.premiumCopyCount ?? premiumCopyCount)),
       include_gift_package: commerceV2Project ? false : (overrides.includeGiftPackage ?? includeGiftPackage),
       premium_title: Object.prototype.hasOwnProperty.call(overrides, "premiumTitle") ? overrides.premiumTitle : premiumTitleOverride,
       premium_subtitle: Object.prototype.hasOwnProperty.call(overrides, "premiumSubtitle") ? overrides.premiumSubtitle : premiumSubtitleOverride,
@@ -18154,11 +18161,9 @@ export function Scene_BookBuilder({
       premium_cover_photo_mode: "none",
       cover_photo_path: nextPhoto?.storagePath || null,
       cover_photo_transform: normalizeCoverPhotoTransform(nextPhoto?.transform),
-      shipping_address: normalizeBookShippingAddress(
-        Object.prototype.hasOwnProperty.call(overrides, "shippingAddress")
-          ? overrides.shippingAddress
-          : shippingAddress
-      ),
+      ...(studioShippingPreview ? {} : {
+        shipping_address: normalizeBookShippingAddress(overrides.shippingAddress ?? shippingAddress)
+      }),
       suggestions: Object.prototype.hasOwnProperty.call(overrides, "suggestions")
         ? overrides.suggestions
         : coverSuggestions,
@@ -18282,16 +18287,23 @@ export function Scene_BookBuilder({
           setCoverStyle("print");
           setClothCoverColor(data.cloth_color || CLOTH_COVER_COLORS[0].value);
           setPrintCoverColor(data.print_color || PRINT_COVER_COLORS[0].value);
-          setStandardReprints(commerceV2Project ? standardReprintsFromSettings(data.standard_reprints_by_color,
-            Math.max(0, Number(data.standard_extra_copy_count || 0) - Number(project?.ordered_standard_extra_copy_count || 0)),
-            data.print_color) : []);
-          setLegacyStandardExtraCount(Number(data.standard_extra_copy_count || project?.ordered_standard_extra_copy_count || 0));
+          const storedStandard = Number(data.standard_extra_copy_count || 0);
+          const storedPremium = Number(data.premium_copy_count || 0);
+          const unknownStandard = commerceV2Project && data.standard_reprints_by_color == null &&
+            storedStandard > Number(paidStandardReprints || 0);
+          const unknownPremium = commerceV2Project && paidPremiumReprints == null && storedPremium > 0;
+          setUnconfirmedReprints(unknownStandard || unknownPremium ? {
+            standard: unknownStandard ? storedStandard : null,
+            premium: unknownPremium ? storedPremium : null
+          } : null);
+          setStandardReprints(commerceV2Project ? standardReprintsFromSettings(data.standard_reprints_by_color, 0) : []);
+          setLegacyStandardExtraCount(Number(data.standard_extra_copy_count || paidStandardReprints || 0));
           setPremiumCopyCount(commerceV2Project
-            ? Math.max(0, Number(data.premium_copy_count || 0) - Number(project?.ordered_premium_copy_count || 0))
-            : Number(data.premium_copy_count || project?.ordered_premium_copy_count || 0));
+            ? (unknownPremium ? 0 : Math.max(0, storedPremium - Number(paidPremiumReprints || 0)))
+            : Number(data.premium_copy_count || paidPremiumReprints || 0));
           setIncludeGiftPackage(!commerceV2Project && Boolean(data.include_gift_package || project?.gift_package_purchased));
           legacyPremiumPhotoPath.current = data.premium_cover_photo_path ?? null;
-          setShippingAddress(normalizeBookShippingAddress(data.shipping_address));
+          if (!studioShippingPreview) setShippingAddress(normalizeBookShippingAddress(data.shipping_address));
           if (Array.isArray(data.suggestions) && data.suggestions.length) {
             setCoverSuggestions(data.suggestions.slice(0, 10));
             const isWholeStory = data.suggestions.some(item => item.direction);
@@ -18343,7 +18355,7 @@ export function Scene_BookBuilder({
       return undefined;
     }
     const key = JSON.stringify({bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
-      coverStyle,clothCoverColor,printCoverColor,standardReprints,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,
+      coverStyle,clothCoverColor,printCoverColor,standardReprints,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,unconfirmedReprints,
       premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,
       photoPath: coverPhoto?.storagePath, photoTransform: coverPhoto?.transform, shippingAddress });
     if (operatorCoverInitial.current === null) operatorCoverInitial.current = key;
@@ -18374,6 +18386,7 @@ export function Scene_BookBuilder({
     standardReprints,
     premiumCopyCount,
     includeGiftPackage,
+    unconfirmedReprints,
     premiumTitleOverride,
     premiumSubtitleOverride,
     premiumFooterOverride,
@@ -18585,15 +18598,17 @@ export function Scene_BookBuilder({
   };
 
   const updateShippingAddress = (key, value) => {
-    setShippingAddress(current => ({ ...current, [key]: value }));
+    const setAddress = studioShippingPreview ? setPreviewShippingAddress : setShippingAddress;
+    setAddress(current => ({ ...current, [key]: value }));
   };
 
+  const displayedShippingAddress = studioShippingPreview ? previewShippingAddress : shippingAddress;
   const shippingAddressComplete = [
-    shippingAddress.recipient_name,
-    shippingAddress.postal_code,
-    shippingAddress.prefecture,
-    shippingAddress.city,
-    shippingAddress.line1
+    displayedShippingAddress.recipient_name,
+    displayedShippingAddress.postal_code,
+    displayedShippingAddress.prefecture,
+    displayedShippingAddress.city,
+    displayedShippingAddress.line1
   ].every(value => String(value || "").trim());
 
   const reprintCount = standardExtraCopyCount + premiumCopyCount;
@@ -18632,11 +18647,11 @@ export function Scene_BookBuilder({
     };
   }, [stepIndex, canSubmitOrder, commerceV2Project, checkoutKey, bookProjectId, user?.id, workSaving, supabaseClient]);
 
-  const orderActionDisabled = !orderQuote || !shippingAddressComplete || workSaving || Boolean(workError) ||
+  const orderActionDisabled = !orderQuote || !shippingAddressComplete || Boolean(unconfirmedReprints) || workSaving || Boolean(workError) ||
     !bookWork || purchaseStatus === "starting" || purchaseStatus === "checking";
 
   const submitBookOrder = async () => {
-    if (readOnly || !mayPay || !shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
+    if (readOnly || studioShippingPreview || unconfirmedReprints || !mayPay || !shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
       || (commerceV2Project && !mayFinalize) || workSaving || workError || !bookWork) return;
     if (commerceV2Project) {
       if (!previewEdition || bookWork.confirmed_at || !window.confirm(
@@ -19344,12 +19359,17 @@ export function Scene_BookBuilder({
           ) : (
             <div className="book-finishing__order">
               <div className="book-finishing__order-inputs">
+                {unconfirmedReprints && <div className="glass-card space-y-2 p-4 text-sm">
+                  <p>旧設定に確認が必要な増刷冊数があります。今回の金額には含めていません。</p>
+                  {canSubmitOrder && <button type="button" className="book-finishing__control"
+                    onClick={() => setUnconfirmedReprints(null)}>旧設定を使わずに増刷を選ぶ</button>}
+                </div>}
                 <details open={showReprints} className="glass-card book-finishing__order-reprints">
                   <summary onClick={event => { event.preventDefault(); setReprintsExpanded(!showReprints); }}>
                     <span>冊子の増刷</span>
                     <span>{reprintCount > 0 ? `追加 ${reprintCount}冊` : "増刷なし"}</span>
                   </summary>
-                  <fieldset disabled={readOnly || viewerOnly || (!mayPay && supabaseClient?.operator !== "studio")}
+                  <fieldset disabled={readOnly || viewerOnly || Boolean(unconfirmedReprints) || (!mayPay && !studioShippingPreview)}
                     className="book-finishing__extras">
                     <div className="book-finishing__reprint-panel divide-y divide-white/[0.07] px-3">
                       {!commerceV2Project && <button
@@ -19499,29 +19519,44 @@ export function Scene_BookBuilder({
                     </p>
                   </div>
                 )}
-                {mayViewShipping && <fieldset disabled={readOnly || viewerOnly || !mayPay || !mayFinalize} className="glass-card p-4">
+                {(mayViewShipping || studioShippingPreview) && <fieldset
+                  disabled={readOnly || viewerOnly || (!studioShippingPreview && (!mayPay || !mayFinalize))} className="glass-card p-4">
                   <h2 className="book-finishing__heading">お届け先</h2>
                   <div className="mt-5 space-y-3">
-                    <input type="text" value={shippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} placeholder="お名前" className="quiet-input" />
+                    <input type="text" value={displayedShippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} placeholder="お名前" className="quiet-input" />
                     <div className="grid grid-cols-[0.8fr_1.2fr] gap-2">
-                      <input type="text" inputMode="numeric" value={shippingAddress.postal_code} onChange={event => updateShippingAddress("postal_code", event.target.value)} placeholder="郵便番号" className="quiet-input" />
-                      <input type="text" value={shippingAddress.prefecture} onChange={event => updateShippingAddress("prefecture", event.target.value)} placeholder="都道府県" className="quiet-input" />
+                      <input type="text" inputMode="numeric" value={displayedShippingAddress.postal_code} onChange={event => updateShippingAddress("postal_code", event.target.value)} placeholder="郵便番号" className="quiet-input" />
+                      <input type="text" value={displayedShippingAddress.prefecture} onChange={event => updateShippingAddress("prefecture", event.target.value)} placeholder="都道府県" className="quiet-input" />
                     </div>
-                    <input type="text" value={shippingAddress.city} onChange={event => updateShippingAddress("city", event.target.value)} placeholder="市区町村" className="quiet-input" />
-                    <input type="text" value={shippingAddress.line1} onChange={event => updateShippingAddress("line1", event.target.value)} placeholder="番地" className="quiet-input" />
-                    <input type="text" value={shippingAddress.line2} onChange={event => updateShippingAddress("line2", event.target.value)} placeholder="建物名・部屋番号（任意）" className="quiet-input" />
+                    <input type="text" value={displayedShippingAddress.city} onChange={event => updateShippingAddress("city", event.target.value)} placeholder="市区町村" className="quiet-input" />
+                    <input type="text" value={displayedShippingAddress.line1} onChange={event => updateShippingAddress("line1", event.target.value)} placeholder="番地" className="quiet-input" />
+                    <input type="text" value={displayedShippingAddress.line2} onChange={event => updateShippingAddress("line2", event.target.value)} placeholder="建物名・部屋番号（任意）" className="quiet-input" />
                   </div>
-                  <p className="mt-3 text-[0.62rem] leading-relaxed text-white/28">選択した冊子を、このお届け先へ発送します。</p>
+                  <p className="mt-3 text-xs leading-relaxed text-white/45">
+                    {studioShippingPreview ? "確認用の入力欄です。入力した住所は保存されません。" : "選択した冊子を、このお届け先へ発送します。"}
+                  </p>
+                  {studioShippingPreview && <p className="mt-2 text-xs" role="status">
+                    {shippingAddressComplete ? "お届け先の必須項目を入力済み" : "お届け先の必須項目を入力してください"}
+                  </p>}
                 </fieldset>}
               </div>
               <div className="book-finishing__order-review space-y-4">
                 <h2 className="book-finishing__heading">注文内容</h2>
                 <div className="glass-card divide-y divide-white/[0.07] px-5">
                   <div className="flex items-start justify-between gap-4 py-4">
-                    <div><p className="text-[0.78rem] text-white/72">基本パッケージ</p><p className="mt-1 text-[0.6rem] text-white/30">{commerceV2Project && project?.purchased_edition_v2 === "premium"
+                    <div><p className="text-[0.78rem] text-white/72">基本パッケージ{project?.production_method_v2 === "interview_staff" ? "（おまかせ）" : ""}</p><p className="mt-1 text-[0.6rem] text-white/30">{commerceV2Project && project?.purchased_edition_v2 === "premium"
                       ? "プレミアム冊子1冊を含む" : "スタンダード冊子1冊を含む"}</p></div>
                     <p className="text-[0.7rem] text-white/78">{baseBookPurchased ? "お支払い済み" : "49,800円"}</p>
                   </div>
+                  {commerceV2Project && (paidStandardReprints > 0 || paidPremiumReprints > 0) && (
+                    <div className="flex items-start justify-between gap-4 py-4 text-sm">
+                      <div>
+                        {paidStandardReprints > 0 && <p>購入済みのスタンダード冊子 {paidStandardReprints}冊</p>}
+                        {paidPremiumReprints > 0 && <p>購入済みのプレミアム冊子 {paidPremiumReprints}冊</p>}
+                      </div>
+                      <span className="shrink-0">お支払い済み</span>
+                    </div>
+                  )}
                   {standardExtraCopyCount > 0 && <div className="py-4 text-sm">
                     <div className="flex items-center justify-between gap-3"><span>スタンダード冊子の増刷 {standardExtraCopyCount}冊</span>
                       <span>{quoteAmountLabel(standardReprintAmount)}</span></div>
@@ -19641,7 +19676,7 @@ export function Scene_BookBuilder({
                   : purchaseStatus === "starting" || purchaseStatus === "checking" ? "注文を準備しています…"
                   : !orderQuote ? "金額を確認して注文"
                   : Number(orderQuote.amount_total) > 0 ? "内容を確認して支払いへ"
-                  : "内容を確認して完成を確定"}
+                  : "追加のお支払いなしで完成を確定"}
               </button>}
             </div>
           )}
