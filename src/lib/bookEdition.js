@@ -13,6 +13,21 @@ export const BOOK_PRINT_PROFILE = Object.freeze({
   bodyBottomMm: 24
 });
 
+export const BOOK_EDITORIAL_TYPOGRAPHY = "editorial-b5-v1";
+export const BOOK_EDITORIAL_PROFILE = Object.freeze({
+  ...BOOK_PRINT_PROFILE,
+  bodyCharsPerLine: 30,
+  bodyLinesPerPage: 27,
+  bodyLineMm: 20 * 25.4 / 72,
+  paragraphGap: 6 / 20,
+  questionCharsPerLine: 21,
+  editorial: true,
+});
+export function bookPrintProfile(edition) {
+  return edition?.typography === BOOK_EDITORIAL_TYPOGRAPHY && edition.paperLayout === PHOTO_FIRST_PAPER_LAYOUT
+    ? BOOK_EDITORIAL_PROFILE : BOOK_PRINT_PROFILE;
+}
+
 const text = value => String(value ?? "").trim();
 const named = value => text(value).endsWith("さん") ? text(value) : `${text(value)}さん`;
 
@@ -98,7 +113,8 @@ export function createBookEdition({
   mode = "draft",
   confirmed_at = null,
   confirmedAt = confirmed_at,
-  paperLayout = null
+  paperLayout = null,
+  typography = null
 }) {
   if (!["draft", "proof", "final"].includes(mode)) throw new Error("Unknown edition mode");
   if (mode !== "draft" && includeWebBookQr && !/^https:\/\/(?:www\.tateito-yokoito\.jp|tateyoko-book-test\.vercel\.app)\/\?voice=[a-f0-9]{48}$/.test(webBookUrl || "")) {
@@ -152,6 +168,7 @@ export function createBookEdition({
     schemaVersion: BOOK_EDITION_SCHEMA_VERSION,
     editionId,
     paperLayout: [PHOTO_FIRST_PAPER_LAYOUT, LEGACY_PAPER_LAYOUT].includes(paperLayout) ? paperLayout : null,
+    ...(typography === BOOK_EDITORIAL_TYPOGRAPHY && paperLayout === PHOTO_FIRST_PAPER_LAYOUT ? { typography } : {}),
     confirmedAt,
     title: text(title) || "わたしの物語",
     subtitle: text(subtitle),
@@ -170,7 +187,7 @@ function photoFirstStoryPages(story, profile, referenceCount, kind, attributes) 
     : profile.bodyBottomMm;
   const plans = planBookStoryPhotos(story, profile, bodyBottomMm);
   const layout = plans[selectedBookPhotoLayout(story, plans)];
-  const dividerTopMm = bookStoryDividerMm(story.question);
+  const dividerTopMm = bookStoryDividerMm(story.question, profile.questionCharsPerLine);
   const bodyTopMm = dividerTopMm + 13;
   const hasPhotos = Boolean(layout.opening || layout.continuation.length);
   const startsUnderPhoto = Boolean(layout.bodyTop);
@@ -178,7 +195,8 @@ function photoFirstStoryPages(story, profile, referenceCount, kind, attributes) 
   const firstPageLines = Math.max(1, Math.min(profile.bodyLinesPerPage,
     Math.floor((profile.heightMm - initialTop - bodyBottomMm) / profile.bodyLineMm)));
   const paragraphs = paginatePrintBody(bookBodyParagraphs(story.body), {
-    charsPerLine: profile.bodyCharsPerLine, linesPerPage: profile.bodyLinesPerPage, firstPageLines
+    charsPerLine: profile.bodyCharsPerLine, linesPerPage: profile.bodyLinesPerPage, firstPageLines,
+    paragraphGap: profile.paragraphGap, unindentedQuestions: profile.editorial
   });
   const pages = [{
     kind: kind + "-opener", question: story.question, photoFirst: true, ...attributes,
@@ -201,7 +219,7 @@ function photoFirstStoryPages(story, profile, referenceCount, kind, attributes) 
 
 export function buildBookPages(edition, profile) {
   if (edition?.paperLayout === LEGACY_PAPER_LAYOUT) return buildLegacyPages(edition, profile);
-  profile ??= BOOK_PRINT_PROFILE;
+  profile ??= bookPrintProfile(edition);
   if (edition?.schemaVersion !== BOOK_EDITION_SCHEMA_VERSION) throw new Error("Unsupported book edition schema");
   const photoFirst = edition.paperLayout === PHOTO_FIRST_PAPER_LAYOUT;
   const pages = [];
