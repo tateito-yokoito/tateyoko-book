@@ -15191,6 +15191,7 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
   const [kind, setKind] = useState("title");
   const [activeIndex, setActiveIndex] = useState(0);
   const [edits, setEdits] = useState({});
+  const choiceRow = useRef(null);
   const visible = kind === "footer" ? footerOptions.map(line => ({ line })) : suggestions.slice(0, 10);
   const index = Math.min(activeIndex, visible.length - 1);
   const option = visible[index];
@@ -15200,6 +15201,15 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
   const selectKind = next => {
     setKind(next);
     setActiveIndex(0);
+    choiceRow.current?.scrollTo({ left: 0 });
+  };
+
+  const scrollChoices = direction => {
+    const row = choiceRow.current;
+    row?.scrollBy({
+      left: direction * row.clientWidth * .8,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+    });
   };
 
   useEffect(() => {
@@ -15228,14 +15238,18 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
         {kind === "title" && status !== "loading" && status !== "ready" &&
           <button type="button" className="book-cover-suggestions__control" onClick={onGenerate}>語りから候補を作る</button>}
         {draft && !(kind === "title" && status === "loading") && <>
-          <div className="book-cover-editor-dialog__choices">
-            <div role="group" aria-label="おすすめ候補">
+          <div className="book-cover-editor-dialog__choices" data-scrollable={visible.length > 3}>
+            {visible.length > 3 && <button type="button" aria-label="候補を左にスクロール"
+              className="book-cover-suggestions__control" onClick={() => scrollChoices(-1)}><ChevronLeft size={16} /></button>}
+            <div ref={choiceRow} role="group" aria-label="おすすめ候補">
               {visible.map((item, position) => <button type="button" key={position}
                 className="book-cover-suggestions__control" aria-pressed={position === index}
                 onClick={() => setActiveIndex(position)}>
                 {item.line || item.direction || item.title}
               </button>)}
             </div>
+            {visible.length > 3 && <button type="button" aria-label="候補を右にスクロール"
+              className="book-cover-suggestions__control" onClick={() => scrollChoices(1)}><ChevronRight size={16} /></button>}
           </div>
           <div className="book-cover-editor-dialog__preview">
             <BookCoverPreview {...preview}
