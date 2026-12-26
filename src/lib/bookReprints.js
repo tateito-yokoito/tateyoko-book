@@ -5,7 +5,7 @@ export const STANDARD_REPRINT_COLORS = [
   { value: "#a9bcb6", label: "セージグリーン" },
   { value: "#c9aaa7", label: "ダスティローズ" },
   STANDARD_MIST_LAVENDER,
-  { value: "#182b48", label: "スモーキーネイビー", swatch: "#46586e" }
+  { value: "#182b48", label: "スモーキーネイビー", swatch: "#46586e", ink: "#f1e9dc" }
 ];
 
 const savedStandardReprintColors = [...STANDARD_REPRINT_COLORS, LEGACY_STANDARD_IVORY];

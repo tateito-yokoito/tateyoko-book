@@ -15086,6 +15086,7 @@ function BookCoverPreview({
   footerText,
   coverPhoto,
   samplePhoto = false,
+  sharedWebCover = false,
   priority = false,
   coverColor = CLOTH_COVER_COLORS[0].value,
   coverStyle = "cloth",
@@ -15183,6 +15184,9 @@ function BookCoverPreview({
             </p>
           )}
         </CoverPerspectivePlane>
+        {sharedWebCover && (
+          <span className="book-cover-preview__web-note">Web BOOKの<wbr />表紙にも使用</span>
+        )}
       </div>
     </div>
   );
@@ -19032,7 +19036,7 @@ export function Scene_BookBuilder({
                   <span>{editionCoverCopy[shownCover][1]}</span>
                 </div>
                 <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
-                  <BookCoverPreview {...displayedCoverPreview} priority />
+                  <BookCoverPreview {...displayedCoverPreview} sharedWebCover={!showingPremium} priority />
                 </div>
               </div>
               {!viewerOnly && <div className="glass-card book-finishing__cover-settings">
@@ -19067,7 +19071,7 @@ export function Scene_BookBuilder({
                     {colors.map(color => <button type="button" key={color.value} className="book-finishing__control"
                       aria-label={color.label} aria-pressed={displayedStandardColor === color.value}
                       disabled={readOnly && purchasedCover === "standard"} onClick={() => {
-                        if (purchasedCover === "premium") setComparisonStandardColor(color.value);
+                        if (readOnly) setComparisonStandardColor(color.value);
                         else setPrintCoverColor(color.value);
                       }}>
                       <span style={{backgroundColor: standardReprintColor(color.value).swatch ?? color.value}} aria-hidden="true" />{color.shortLabel}

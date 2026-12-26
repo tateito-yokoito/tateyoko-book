@@ -1,5 +1,6 @@
 import React from 'react';
 import CoverPhotoFrame from './CoverPhotoFrame.jsx';
+import { standardReprintColor } from './lib/bookReprints.js';
 import { SAMPLE_WEB_BOOK_ID } from './lib/sampleWebBookRing.js';
 import './web-book.css';
 
@@ -18,8 +19,14 @@ export default function WebBookCover({ publication, coverUrl = '', nameAudioButt
     <img src={publication.coverImageUrl} alt={`${publication.subjectName || publication.title}のブック表紙`}/>
   </section>;
   const photo = publication.coverUrl || coverUrl;
+  const coverColor = publication.coverColor?.toLowerCase();
+  const standard = standardReprintColor(coverColor);
+  const coverStyle = {
+    '--wb-cover-color': standard.swatch || coverColor || standard.value,
+    '--wb-cover-ink': standard.ink,
+  };
   return <section className={`wb-cover wb-cover-print${publication.sampleCover ? ' wb-cover-sample' : ''}`}
-    aria-label="ブックの表紙" style={{'--wb-cover-color':publication.coverColor || '#a9bcb6'}}>
+    aria-label="ブックの表紙" style={coverStyle}>
     <div className="wb-name"><h1>{publication.subjectName || publication.title}</h1>{!publication.sampleCover && nameAudioButton}</div>
     {publication.title && publication.title !== publication.subjectName && <p className="wb-book-title">{publication.title}</p>}
     {publication.subtitle && <p className="wb-subtitle">{publication.subtitle}</p>}
