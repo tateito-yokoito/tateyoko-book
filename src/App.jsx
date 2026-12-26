@@ -17900,13 +17900,17 @@ export function Scene_BookBuilder({
 
   const addRecordPhoto=async entries=>{
     if (readOnly) return;
-    const selected=entries[0];
-    if(!selected || !recordPhotoAnswer) return;
-    const {error}=await supabaseClient.rpc('add_book_record_photo',{
-      input_answer:recordPhotoAnswer,input_asset:selected.id,
-    });
-    if(error) throw new Error(error.code==='42501' ? 'この写真を添えられません。閲覧できる写真を選び直してください。'
-      : error.message || '写真を添えられませんでした。');
+    if (!recordPhotoAnswer || !entries.length) return;
+    for (const selected of entries) {
+      const {error}=await supabaseClient.rpc('add_book_record_photo',{
+        input_answer:recordPhotoAnswer,input_asset:selected.id,
+      });
+      if(error) {
+        setWorkLoadAttempt(value=>value+1);
+        throw new Error(error.code==='42501' ? 'この写真を添えられません。閲覧できる写真を選び直してください。'
+          : error.message || '写真を添えられませんでした。');
+      }
+    }
     setRecordPhotoAnswer(null);
     setWorkLoadAttempt(value=>value+1);
   };
@@ -19276,7 +19280,8 @@ export function Scene_BookBuilder({
         )}
 
         {recordPhotoAnswer && recordPhotoStore && <FamilyRecordPicker store={recordPhotoStore} personId={project.subject_person_id}
-          kind="photo" max={1} onlyRelated excludedIds={new Set((bookMediaByAnswerId[recordPhotoAnswer]||[]).map(item=>item.recordAssetId).filter(Boolean))}
+          kind="photo" max={Math.max(0, STORY_PHOTO_LIMIT - (bookMediaByAnswerId[recordPhotoAnswer] || []).filter(item=>item.asset_type==='photo').length)}
+          onlyRelated excludedIds={new Set((bookMediaByAnswerId[recordPhotoAnswer]||[]).map(item=>item.recordAssetId).filter(Boolean))}
           onAdd={addRecordPhoto} onClose={()=>setRecordPhotoAnswer(null)}/>}
 
         {stepIndex === 2 && (
@@ -22089,6 +22094,9 @@ export function PhotoCorrectionFlow({
   open,
   title = "写真を添える",
   initialFile = null,
+  initialFiles = null,
+  selectionLimit = 1,
+  onPickRecords = null,
   bookPlacement = null,
   answerGutters = false,
   onUseOriginal = null,
@@ -22105,6 +22113,9 @@ export function PhotoCorrectionFlow({
   const [originalError, setOriginalError] = useState('');
   const originalFileRef = useRef(null);
   const initializedFileRef = useRef(null);
+  const remainingFiles = useRef([]);
+  const [batchProgress, setBatchProgress] = useState(null);
+  const [selectionError, setSelectionError] = useState('');
   const confirmationLock = useRef(false);
   const [scanPreview, setScanPreview] = useState(null);
   const [bookFit, setBookFit] = useState("contain");
@@ -22133,12 +22144,18 @@ export function PhotoCorrectionFlow({
   const closeFlow = () => {
     releasePreviewUrls(scanPreview);
     setScanPreview(null);
+    remainingFiles.current = [];
+    setBatchProgress(null);
+    setSelectionError('');
     onClose?.();
   };
 
   useEffect(() => {
     if (!open) {
       initializedFileRef.current = null;
+      remainingFiles.current = [];
+      setBatchProgress(null);
+      setSelectionError('');
       originalFileRef.current = null;
       setOriginalError('');
       setScanPreview(prev => {
@@ -22231,20 +22248,44 @@ export function PhotoCorrectionFlow({
           processing: false
         };
       });
+      return true;
     } catch (e) {
       console.error(e);
       alert(e.message || "写真の読み込みに失敗しました。");
+      return false;
     } finally {
       if (inputRef.current) inputRef.current.value = "";
     }
   };
 
-  useEffect(() => {
-    if (!open || !initialFile || initializedFileRef.current === initialFile) return;
+  const loadNextPhoto = async () => {
+    while (remainingFiles.current.length) {
+      const next = remainingFiles.current.shift();
+      if (await handleSourceSelect([next], { current: null })) return true;
+      setBatchProgress(progress => progress && { ...progress, current: progress.current + 1 });
+    }
+    return false;
+  };
 
-    initializedFileRef.current = initialFile;
-    handleSourceSelect([initialFile], { current: null });
-  }, [open, initialFile]);
+  const chooseLibraryPhotos = async files => {
+    const images = Array.from(files || []).filter(file => file.type.startsWith('image/'));
+    if (!images.length) return;
+    if (images.length > selectionLimit) {
+      setSelectionError(`選べる写真はあと${selectionLimit}枚です。`);
+      return;
+    }
+    setSelectionError('');
+    remainingFiles.current = images;
+    setBatchProgress(images.length > 1 ? { current: 1, total: images.length } : null);
+    if (!await loadNextPhoto()) setBatchProgress(null);
+  };
+
+  useEffect(() => {
+    const selection = initialFiles || initialFile;
+    if (!open || !selection || initializedFileRef.current === selection) return;
+    initializedFileRef.current = selection;
+    void chooseLibraryPhotos(initialFiles || [initialFile]);
+  }, [open, initialFile, initialFiles]);
 
   const updateScanPreview = async (nextValues = {}) => {
     const current = scanPreview;
@@ -22424,10 +22465,19 @@ export function PhotoCorrectionFlow({
         confirmationLock.current = false;
         return;
       }
-      releasePreviewUrls(scanPreview);
-      setScanPreview(null);
+      setScanPreview(previous => {
+        releasePreviewUrls(previous);
+        return null;
+      });
+      if (remainingFiles.current.length) {
+        setBatchProgress(progress => progress && { ...progress, current: progress.current + 1 });
+        if (await loadNextPhoto()) {
+          confirmationLock.current = false;
+          return;
+        }
+      }
       confirmationLock.current = false;
-      onClose?.();
+      closeFlow();
       return;
     }
     releasePreviewUrls(scanPreview);
@@ -22463,7 +22513,12 @@ export function PhotoCorrectionFlow({
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(event) => handleSourceSelect(event.target.files, libraryInputRef)}
+        multiple={selectionLimit > 1}
+        onChange={event => {
+          const files = Array.from(event.currentTarget.files || []);
+          event.currentTarget.value = '';
+          void chooseLibraryPhotos(files);
+        }}
       />
       <input
         ref={cameraInputRef}
@@ -22503,8 +22558,13 @@ export function PhotoCorrectionFlow({
                 onClick={() => libraryInputRef.current?.click()}
                 className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
               >
-                画像を選んで補正する
+                {onPickRecords || selectionLimit > 1 ? '端末から写真を選ぶ' : '画像を選んで補正する'}
               </button>
+              {onPickRecords && <button type="button" disabled={savingOriginal} onClick={onPickRecords}
+                className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white">
+                自分の記録から写真を選ぶ
+              </button>}
+              {selectionError && <p role="alert">{selectionError}</p>}
 
               {!isDesktopBrowser && (
                 <button
@@ -22530,6 +22590,9 @@ export function PhotoCorrectionFlow({
         </div>
       ) : (
         <div className={`fixed inset-0 z-[10000] w-[100dvw] h-[100dvh] max-w-none bg-slate-950 pt-0 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col fade-enter overscroll-none photo-correction-family-tone ${answerGutters && !bookPlacement ? 'answer-flow-gutters' : 'px-4'} ${bookPlacement && scanPreview.step === "adjust" ? "overflow-y-auto" : "overflow-hidden"}`}>
+          {batchProgress && <p className="text-center py-2 shrink-0" role="status">
+            写真 {batchProgress.current} / {batchProgress.total}枚
+          </p>}
           {scanPreview.step === "crop" ? (
             <>
               <CropPreview
