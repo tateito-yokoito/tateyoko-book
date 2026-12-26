@@ -1,4 +1,5 @@
 import InterviewCustomerHandoff from "./InterviewCustomerHandoff.jsx";
+import InterviewCaseMenu from "./InterviewCaseMenu.jsx";
 import BookCustomerConfirmation from "./BookCustomerConfirmation.jsx";
 import { lazy, Suspense, useEffect, useState } from "react";
 
@@ -79,25 +80,20 @@ export default function InterviewMacReview({ client, projects, initialId, openPr
           }
         }}>運営用Macで案件を開く</a> :
         <button type="button" className={control} onClick={prepare} disabled={working}>{working ? "照合中…" : selected?.cash ? "音源取り込みの準備" : "対象者とBOOKを確認"}</button>;
-  if (selected?.cash) {
-    const row = selected.cash;
-    return <div className="space-y-4">
-      <button type="button" className={control} onClick={() => { goStage(selected.stage); setReload(n => n + 1); }}>案件一覧へ戻る</button>
-      <div className="rounded-xl border border-[#c5d1c8] bg-white p-4">
-        <p className="font-semibold">{selected.subject}　{selected.label}</p>
-        {row.stage === "editing" && <section className="my-4 space-y-2">
-          <h3 className="font-semibold">音源の取り込み・文字起こし・AI原稿作成</h3>
-          <p className="text-sm">録音（M4Aなど）は運営用Macで取り込みます。作成した校正用ZIPは下の非公開原稿に取り込めます。</p>
-          {macControl}
-          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-        </section>}
-        <Suspense fallback="読み込み中…">
-          <InterviewDesk key={selected.caseId} client={client} projectId={row.id} accountId={row.id}
-            cash={{ row, request: (action, input) => requestCash(client, action, input, row.id),
-              refresh: () => setReload(n => n + 1) }} />
-        </Suspense>
-      </div>
-    </div>;
+  if (selected && (selected.cash || (!selected.isClosed && (selected.studio?.private || selected.interviewCanOpen)))) {
+    return <InterviewCaseMenu key={selected.caseId} client={client} row={selected} macPort={macPort}
+      openMacTicket={() => invoke(client, selected.cash ? { action: "openCash", id: selected.cash.id }
+        : { action: "open", orderId: selected.orderId, bookId: selected.bookId })}
+      onBack={() => { goStage(selected.stage); setReload(n => n + 1); }}
+      onRelease={() => setReload(n => n + 1)}
+      openProgress={() => openProgress(selected.caseId)}
+      openCompleted={selected.completedOrderId ? () => openCompleted(selected.completedOrderId) : undefined}
+      openCustomer={selected.bookId ? () => openCustomer(selected.bookId, selected.subject) : undefined}>
+      {needsCustomerHandoff(selected) && <InterviewCustomerHandoff client={client} caseId={selected.caseId}
+        applicant={selected.applicant || selected.subject} control={control} />}
+      {!selected.studio?.private && !selected.studio?.unavailable && selected.bookId && selected.stage === "制作中" &&
+        <BookCustomerConfirmation client={client} bookId={selected.bookId} />}
+    </InterviewCaseMenu>;
   }
   if (selected) return <div className="space-y-4">
     <div className="flex flex-wrap gap-2">

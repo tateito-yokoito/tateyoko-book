@@ -24,12 +24,12 @@ async function jpeg(file){
  if(!blob)throw Error('写真を変換できません');
  return {blob,width:c.width,height:c.height};
 }
-export default function InterviewDesk({client,accountId,projectId,onRelease,cash}){
+export default function InterviewDesk({client,accountId,projectId,onRelease,cash,menuRequest,onMenuBack}){
  const useOperator=sharedOperator&&!cash;
  const [returnTab,setReturnTab]=useState('stories');
  const [page,setPage]=useState('desk');
  const [family,setFamily]=useState(null);
- const [list,setList]=useState([]),[work,setWork]=useState(),[busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[urls,setUrls]=useState({});
+ const [list,setList]=useState([]),[work,setWork]=useState(menuRequest?.work),[busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[urls,setUrls]=useState({});
  const [selected,setSelected]=useState(0),[placing,setPlacing]=useState(false),[dirty,setDirty]=useState(false);
  const doc=work?.doc, stories=doc?.stories||[],story=stories[selected],editing=work?.stage==='editing';
  const call=async(cmd,payload={},row=work)=>{
@@ -47,7 +47,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
   try{await fn()}catch(e){setError(e.message||'操作できませんでした')}finally{setBusy('')}
  };
  const refresh=async()=>setList(await call('list',{},null));
- useEffect(()=>{refresh().catch(e=>{if(e.message!=='permission denied')setError(e.message)})},[accountId,cash?.row.stage]);
+ useEffect(()=>{if(!menuRequest)refresh().catch(e=>{if(e.message!=='permission denied')setError(e.message)})},[accountId,cash?.row.stage,menuRequest]);
  const upload=async(kind,blob)=>{
    const path=(cash?'cash-work/':'interview-work/')+work.id+'/'+crypto.randomUUID()+(kind==='audio'?'.m4a':'.jpg');
    const {error}=await client.storage.from(cash?'cash-studio':kind==='audio'?'audio':'photos').upload(path,blob,{cacheControl:'0'});
@@ -102,7 +102,11 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
    setSelected(i);setReturnTab(page);setPage('review');
  });
  const assets=files=>files.map(f=>({id:f.path,url:urls[f.path]}));
- const close=()=>{if(dirty&&!confirm('未保存の修正を破棄しますか？'))return;setWork(null);setError('');setUrls({});run(refresh);cash?.refresh()};
+ const close=()=>{
+   if(dirty&&!confirm('未保存の修正を破棄しますか？'))return;
+   if(menuRequest){onMenuBack();return;}
+   setWork(null);setError('');setUrls({});run(refresh);cash?.refresh();
+ };
  const finish=async v=>{
    let coverPath=v.cover?.path||null;
    if(v.cover?.file)coverPath=await upload('photo',(await jpeg(v.cover.file)).blob);
@@ -112,9 +116,36 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
     stories:[...order,...stories.filter(s=>!v.ids.includes(s.id))],ids:v.ids,choices:v.choices});
    setSelected(0);setPreview(false);
  };
+ const canRelease=!cash&&work?.stage==='ready'&&work.canRelease&&import.meta.env.VITE_PUBLIC_TEST_MODE!=='true';
+ const release=()=>run(async()=>{
+    if(!confirm(work.name+' の本人アカウントにBOOK・顔写真・年輪・家族グループを一緒に反映しますか？ 引き渡し後は代行を終了します。'))return;
+    if(prompt('本人に公開されます。解禁するには対象者名を入力してください')!==work.name)return;
+    const {error}=await client.rpc('studio_release',{pid:work.id,recipient:accountId,rev:work.revision});
+    if(error)throw Error(error.message);
+    setWork(null);setUrls({});onRelease?.();
+    if(menuRequest)onMenuBack();else await refresh();
+ });
+ if(menuRequest?.destination==='handoff')return createPortal(
+  <div className="fixed inset-0 z-[9100] grid place-items-center overflow-auto bg-black/40 p-4">
+   <section role="dialog" aria-modal="true" aria-labelledby="interview-handoff-title" className="w-full max-w-lg space-y-4 rounded-xl bg-white p-6 text-slate-900">
+    <h2 id="interview-handoff-title" className="text-xl font-semibold">引き渡し内容の確認</h2>
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
+     <dt>対象者</dt><dd>{work.name}</dd>
+     <dt>BOOK</dt><dd>{doc?.title || doc?.displayName || work.name}</dd>
+     <dt>収録</dt><dd>{doc?.ids?.length ?? stories.length}話</dd>
+     <dt>現在の公開範囲</dt><dd>運営のみ・本人未公開</dd>
+     <dt>引き渡し先</dt><dd>{cash?'本人への引き渡し先は未設定':'本人アカウント'}</dd>
+     {!cash&&<><dt>対象</dt><dd>BOOK・顔写真・年輪・家族グループ</dd></>}
+    </dl>
+    {import.meta.env.VITE_PUBLIC_TEST_MODE==='true'&&<p className="text-sm text-slate-600">TESTでは引き渡し内容の確認まで行えます。</p>}
+    {canRelease&&<button type="button" className={btn} disabled={!!busy} onClick={release}>本人への引き渡しを開始する</button>}
+    {error&&<p role="alert">{error}</p>}
+    <button type="button" className={btn} onClick={close}>案件詳細に戻る</button>
+   </section>
+  </div>,document.body);
  if(!list.length&&!error&&!work)return null;
  return <section className="rounded-2xl bg-white border p-4 text-sm">
- <b>おまかせプラン　運営専用</b>
+ {!menuRequest&&<b>おまかせプラン　運営専用</b>}
  {list.filter(row=>!projectId||row.id===projectId).map(row=><div key={row.id} className="mt-3">{row.name}　{row.title}　{labels[row.stage]}
  <button className={btn} disabled={!!busy||row.stage==='released'} onClick={()=>run(()=>open(row))}>{cash?'非公開の原稿を開く':useOperator?'原稿の取込・引き渡し':'制作を代行する'}</button>
  {!cash&&(useOperator ? ['editing','ready'].includes(row.stage)&&<OperatorEntry client={client} account={accountId} name={row.name} project={row.id} editing={row.stage==='editing'} onClose={refresh}/> : <button className={btn} disabled={!!busy||row.stage==='new'||row.stage==='released'} onClick={()=>setFamily(row)}>家族アプリを代行する</button>)}
@@ -159,8 +190,10 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
    })}/>}
  </>:!preview?<main style={{maxWidth:1120,margin:'auto',padding:20,lineHeight:1.8}}>
  <button disabled={!!busy} onClick={close}>‹ 戻る</button>
- <h1 className="text-xl font-bold my-4">{work.name}　{labels[work.stage]}　<span className="text-sm">本人・家族には非公開</span></h1>
- {!cash&&<StudioStoryReview client={client} pid={work.id} recipient={accountId}/>}
+ <h1 className="text-xl font-bold my-4">{menuRequest?(story?'非公開BOOKの確認':'校正用ZIPの取り込み')+'　'+work.name:work.name+'　'+labels[work.stage]}　<span className="text-sm">本人・家族には非公開</span></h1>
+ {!cash&&(menuRequest
+  ? <details><summary>BOOKの収録・校正の詳細</summary><StudioStoryReview client={client} pid={work.id} recipient={accountId}/></details>
+  : <StudioStoryReview client={client} pid={work.id} recipient={accountId}/>)}
  {!story?<div className="p-6 bg-white rounded-xl"><b>校正用一式を取り込む</b>
  <p>インタビュー制作の「入稿前の確認」で保存した本人校正用ZIPを選びます。本人限定の語りは含めません。</p>
  <input type="file" accept=".zip" disabled={!!busy} onChange={e=>{const f=e.target.files[0];e.target.value='';run(()=>importBook(f))}}/></div>:
@@ -172,7 +205,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  <div className="studio-actions">
    {!useOperator&&<button className={btn} disabled={!!busy||dirty} onClick={()=>setPage('home')}>BOOKホームへ</button>}
    {dirty && <button className="studio-action" disabled={!!busy||!editing} onClick={()=>run(()=>save(doc))}>変更を保存</button>}
-   <button className="studio-action" disabled={!!busy||dirty} onClick={showBuilder}>BOOKを仕上げる</button>
+   <button className="studio-action" disabled={!!busy||dirty} onClick={showBuilder}>{menuRequest?'非公開BOOKをプレビュー':'BOOKを仕上げる'}</button>
    <button className="studio-action studio-action--outline" disabled={!!busy||dirty} onClick={()=>run(async()=>{if(confirm(editing?'準備完了にしますか？ 本人にはまだ公開されません。':'編集に戻しますか？'))setWork(await call(editing?'ready':'edit'))})}>{editing?'引き渡し準備を完了する':'編集に戻す'}</button>
  </div>
  {!useOperator&&<><div className="grid md:grid-cols-[minmax(240px,1fr)_2fr] gap-4">
@@ -191,13 +224,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  onSave={({file,layout})=>run(async()=>{const {blob,width,height}=await jpeg(file);const path=await upload('photo',blob);change({photos:[...story.photos,{path,width,height,layout}]});setPlacing(false);await loadUrls([path])})}/>
  </>}
  </>}
- {!cash&&work.stage==='ready'&& work.canRelease &&<button className={btn} disabled={!!busy} onClick={()=>run(async()=>{
-    if(!confirm(work.name+' の本人アカウントにBOOK・顔写真・年輪・家族グループを一緒に反映しますか？ 引き渡し後は代行を終了します。'))return;
-    if(prompt('本人に公開されます。解禁するには対象者名を入力してください')!==work.name)return;
-    const {error}=await client.rpc('studio_release',{pid:work.id,recipient:accountId,rev:work.revision});
-    if(error)throw Error(error.message);
-    setWork(null);setUrls({});onRelease?.();await refresh();
- })}>BOOKと家族アプリを一緒に解禁</button>}
+ {!menuRequest&&canRelease&&<button className={btn} disabled={!!busy} onClick={release}>BOOKと家族アプリを一緒に解禁</button>}
  <p className="mt-6 text-sm">解禁するまで本人には見えません。通知・決済は行いません。</p>
  </main>:<Scene_BookBuilder operatorDraft={{...doc,cover:doc.coverPath?{url:urls[doc.coverPath],path:doc.coverPath,transform:doc.transform}:null,save:editing?v=>run(()=>finish(v)):null}}
  project={{subject_name:doc.displayName}} initialBookStories={builder.rows} questionSet={builder.qs} initialBookMediaByAnswerId={builder.assets}
