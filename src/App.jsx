@@ -14576,7 +14576,7 @@ const DEFAULT_COVER_PHOTO_TRANSFORM = {
 };
 
 const DEFAULT_COVER_SUGGESTIONS = [
-  { title: "わたしの物語", subtitle: "これまでの時間を、家族へ" },
+  { title: "未来へつなぐ記憶", subtitle: "これまでの歩みを、次の世代へ" },
   { title: "ここまで、これから", subtitle: "歩んできた日々の記録" },
   { title: "受け継いでいくこと", subtitle: "家族へ残す人生のことば" },
   { title: "日々を織る", subtitle: "出会いと選択の軌跡" },
@@ -14606,9 +14606,12 @@ const editionCoverCopy = {
   standard: ["軽やかで、手に取りやすい一冊。", "上質なソフトカバー・表紙は4色"],
   premium: ["想いをのせる、特別な装い。", "布貼り上製本・箔押し"]
 };
-const defaultCoverFooterMonth = () => new Intl.DateTimeFormat("ja-JP", {
-  year: "numeric", month: "long", timeZone: "Asia/Tokyo"
-}).format(new Date());
+const defaultCoverFooterMonth = productionStartedAt => {
+  const started = typeof productionStartedAt === "string" ? new Date(productionStartedAt) : null;
+  return new Intl.DateTimeFormat("ja-JP", {
+    year: "numeric", month: "long", timeZone: "Asia/Tokyo"
+  }).format(started && !Number.isNaN(started.getTime()) ? started : new Date());
+};
 
 const EMPTY_BOOK_SHIPPING_ADDRESS = {
   recipient_name: "",
@@ -15139,7 +15142,7 @@ function BookCoverPreview({
       >
         <BookCoverBackdrop key={coverImage} src={coverImage} priority={priority}
           alt={`${isSoftcover ? "たて糸♾️よこ糸ブック-スタンダード冊子" : isPrint ? "プリントカバーのたて糸♾️よこ糸ブック-プレミアム冊子" : "布張りカバーのたて糸♾️よこ糸ブック-プレミアム冊子"}・${selectedCover.label}の完成イメージ`}
-          className={isPremiumCloth || isSoftcover ? "absolute inset-0 h-full w-full"
+          className={isPremiumCloth || isSoftcover ? "absolute inset-0 h-full w-full object-contain"
             : "absolute left-[-20.34%] top-[-16.07%] h-[125.96%] w-[144.61%] max-w-none"} />
 
         <CoverPerspectivePlane bindingType={bindingType}
@@ -15188,7 +15191,6 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
   const [kind, setKind] = useState("title");
   const [activeIndex, setActiveIndex] = useState(0);
   const [edits, setEdits] = useState({});
-  const scroller = useRef(null);
   const visible = kind === "footer" ? footerOptions.map(line => ({ line })) : suggestions.slice(0, 10);
   const index = Math.min(activeIndex, visible.length - 1);
   const option = visible[index];
@@ -15198,7 +15200,6 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
   const selectKind = next => {
     setKind(next);
     setActiveIndex(0);
-    scroller.current?.scrollTo({ left: 0 });
   };
 
   useEffect(() => {
@@ -15228,21 +15229,13 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
           <button type="button" className="book-cover-suggestions__control" onClick={onGenerate}>語りから候補を作る</button>}
         {draft && !(kind === "title" && status === "loading") && <>
           <div className="book-cover-editor-dialog__choices">
-            <div ref={scroller} role="group" aria-label="おすすめ候補">
+            <div role="group" aria-label="おすすめ候補">
               {visible.map((item, position) => <button type="button" key={position}
                 className="book-cover-suggestions__control" aria-pressed={position === index}
                 onClick={() => setActiveIndex(position)}>
                 {item.line || item.direction || item.title}
               </button>)}
             </div>
-            {kind === "title" && visible.length > 3 && <button type="button" aria-label="候補を右にスクロール"
-              className="book-cover-suggestions__control book-cover-editor-dialog__scroll-next" onClick={() => {
-                const element = scroller.current;
-                if (!element) return;
-                const atEnd = element.scrollLeft >= element.scrollWidth - element.clientWidth - 2;
-                element.scrollTo({ left: atEnd ? 0 : element.scrollLeft + element.clientWidth * .8,
-                  behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-              }}><ChevronRight size={16} /></button>}
           </div>
           <div className="book-cover-editor-dialog__preview">
             <BookCoverPreview {...preview}
@@ -17824,12 +17817,12 @@ export function Scene_BookBuilder({
   const [orderDiscountDraft, setOrderDiscountDraft] = useState("");
   const [orderDiscountCode, setOrderDiscountCode] = useState("");
   const [orderDiscountExpanded, setOrderDiscountExpanded] = useState(false);
-  const [coverMonth] = useState(defaultCoverFooterMonth);
+  const [coverMonth] = useState(() => defaultCoverFooterMonth(project?.production_started_at));
   const [bookTitle, setBookTitle] = useState(operatorDraft?.title ?? ALL_DEFAULT_COVER_SUGGESTIONS[0].title);
   const [bookSubtitle, setBookSubtitle] = useState(operatorDraft?.subtitle ?? ALL_DEFAULT_COVER_SUGGESTIONS[0].subtitle);
   const [bookFooterText, setBookFooterText] = useState(operatorDraft?.footerText ?? coverMonth);
-  const useSuggestedDefaults = useRef(false);
-  const skipSuggestedDefaultSave = useRef(false);
+  const useSuggestedDefaults = useRef(null);
+  const operatorCoverInitial = useRef(null);
   const [includeWebBookQr, setIncludeWebBookQr] = useState(true);
   const [coverPhotoCorrectionOpen, setCoverPhotoCorrectionOpen] = useState(false);
   const [shippingAddress, setShippingAddress] = useState(() => normalizeBookShippingAddress());
@@ -18069,7 +18062,7 @@ export function Scene_BookBuilder({
   const premiumFooterText = premiumFooterOverride ?? bookFooterText;
   const showingPremium = shownCover === "premium";
   const setDisplayedCoverTitle = value => {
-    useSuggestedDefaults.current = false;
+    useSuggestedDefaults.current = null;
     if (showingPremium) setPremiumTitleOverride(value);
     else {
       setPremiumTitleOverride(current => current ?? bookTitle);
@@ -18077,7 +18070,7 @@ export function Scene_BookBuilder({
     }
   };
   const setDisplayedCoverSubtitle = value => {
-    useSuggestedDefaults.current = false;
+    useSuggestedDefaults.current = null;
     if (showingPremium) setPremiumSubtitleOverride(value);
     else {
       setPremiumSubtitleOverride(current => current ?? bookSubtitle);
@@ -18085,7 +18078,7 @@ export function Scene_BookBuilder({
     }
   };
   const setDisplayedCoverFooter = value => {
-    useSuggestedDefaults.current = false;
+    useSuggestedDefaults.current = null;
     if (showingPremium) setPremiumFooterOverride(value);
     else {
       setPremiumFooterOverride(current => current ?? bookFooterText);
@@ -18190,13 +18183,24 @@ export function Scene_BookBuilder({
       }
       setCoverSuggestions(suggestions);
       setCoverSuggestionStatus("ready");
-      if (useSuggestedDefaults.current) {
-        useSuggestedDefaults.current = false;
-        if (bookTitle !== suggestions[0].title || bookSubtitle !== suggestions[0].subtitle) {
-          skipSuggestedDefaultSave.current = true;
-          setBookTitle(suggestions[0].title);
-          setBookSubtitle(suggestions[0].subtitle);
+      const defaults = useSuggestedDefaults.current;
+      const purpose = suggestions.find(item => item.direction === "残す目的から");
+      useSuggestedDefaults.current = null;
+      if (defaults && purpose) {
+        // Advance only the auto-filled fields in the saved baseline. A color or
+        // photo edit made while suggestions are loading still needs saving.
+        const filled = {};
+        if (defaults.bookTitle) filled.bookTitle = purpose.title;
+        if (defaults.bookSubtitle) filled.bookSubtitle = purpose.subtitle;
+        if (defaults.premiumTitleOverride) filled.premiumTitleOverride = purpose.title;
+        if (defaults.premiumSubtitleOverride) filled.premiumSubtitleOverride = purpose.subtitle;
+        if (operatorCoverInitial.current) {
+          operatorCoverInitial.current = JSON.stringify({ ...JSON.parse(operatorCoverInitial.current), ...filled });
         }
+        if (defaults.bookTitle) setBookTitle(purpose.title);
+        if (defaults.bookSubtitle) setBookSubtitle(purpose.subtitle);
+        if (defaults.premiumTitleOverride) setPremiumTitleOverride(purpose.title);
+        if (defaults.premiumSubtitleOverride) setPremiumSubtitleOverride(purpose.subtitle);
       }
     } catch (error) {
       console.warn("cover suggestion fallback", error);
@@ -18228,11 +18232,36 @@ export function Scene_BookBuilder({
         const data=fixedCover ? {...liveCover,...fixedCover} : liveCover;
         setPaperPhotoChoices(liveCover?.paper_layout?.choices || {});
         setIncludeWebBookQr(data?.include_web_book_qr ?? !coverWork?.confirmed_at);
-        useSuggestedDefaults.current = !data && !operatorDraft;
+        const hasFinalCover = Boolean(fixedCover || coverWork?.confirmed_at || orderCompletedAt);
+        const canFill = !hasFinalCover && !readOnly && !operatorDraft;
+        const name = project?.subject_name?.trim();
+        const shouldFillTitle = (title, subtitle, footer) => {
+          if (!title?.trim()) return true;
+          if (subtitle?.trim() || footer?.trim()) return false;
+          return title === "わたしの物語" ||
+            (name && title.replace(/\s+/g, "") === `${name.replace(/\s+/g, "")}の物語`);
+        };
+        const fillTitle = canFill && shouldFillTitle(data?.title, data?.subtitle, data?.footer_text);
+        const fillSubtitle = canFill && !data?.subtitle?.trim();
+        const fillPremiumTitle = canFill && data?.premium_title != null &&
+          shouldFillTitle(data.premium_title, data.premium_subtitle, data.premium_footer_text);
+        const fillPremiumSubtitle = canFill && data?.premium_subtitle != null && !data.premium_subtitle.trim();
+        const savedPurpose = data?.suggestions?.find?.(item => item.direction === "残す目的から");
+        const purpose = savedPurpose || ALL_DEFAULT_COVER_SUGGESTIONS[0];
+        useSuggestedDefaults.current = !savedPurpose && (fillTitle || fillSubtitle || fillPremiumTitle || fillPremiumSubtitle)
+          ? { bookTitle: fillTitle, bookSubtitle: fillSubtitle, premiumTitleOverride: fillPremiumTitle,
+            premiumSubtitleOverride: fillPremiumSubtitle }
+          : null;
+        if (data || canFill) {
+          setBookTitle(fillTitle ? purpose.title : data?.title ?? purpose.title);
+          setBookSubtitle(fillSubtitle ? purpose.subtitle : data?.subtitle ?? "");
+          setBookFooterText(canFill && !data?.footer_text?.trim() ? coverMonth : data?.footer_text ?? "");
+          setPremiumTitleOverride(fillPremiumTitle ? purpose.title : data?.premium_title ?? null);
+          setPremiumSubtitleOverride(fillPremiumSubtitle ? purpose.subtitle : data?.premium_subtitle ?? null);
+          setPremiumFooterOverride(canFill && data?.premium_footer_text?.trim() === ""
+            ? coverMonth : data?.premium_footer_text ?? null);
+        }
         if (data) {
-          setBookTitle(data.title || ALL_DEFAULT_COVER_SUGGESTIONS[0].title);
-          setBookSubtitle(data.subtitle ?? ALL_DEFAULT_COVER_SUGGESTIONS[0].subtitle);
-          setBookFooterText(data.footer_text ?? coverMonth);
           setCoverStyle("print");
           setClothCoverColor(data.cloth_color || CLOTH_COVER_COLORS[0].value);
           setPrintCoverColor(data.print_color || PRINT_COVER_COLORS[0].value);
@@ -18244,15 +18273,12 @@ export function Scene_BookBuilder({
             ? Math.max(0, Number(data.premium_copy_count || 0) - Number(project?.ordered_premium_copy_count || 0))
             : Number(data.premium_copy_count || project?.ordered_premium_copy_count || 0));
           setIncludeGiftPackage(!commerceV2Project && Boolean(data.include_gift_package || project?.gift_package_purchased));
-          setPremiumTitleOverride(data.premium_title ?? null);
-          setPremiumSubtitleOverride(data.premium_subtitle ?? null);
-          setPremiumFooterOverride(data.premium_footer_text ?? null);
           legacyPremiumPhotoPath.current = data.premium_cover_photo_path ?? null;
           setShippingAddress(normalizeBookShippingAddress(data.shipping_address));
           if (Array.isArray(data.suggestions) && data.suggestions.length) {
             setCoverSuggestions(data.suggestions.slice(0, 10));
             const isWholeStory = data.suggestions.some(item => item.direction);
-            coverSuggestionRequestedRef.current = isWholeStory;
+            coverSuggestionRequestedRef.current = isWholeStory && !useSuggestedDefaults.current;
             if (isWholeStory) setCoverSuggestionStatus("ready");
           }
 
@@ -18281,6 +18307,7 @@ export function Scene_BookBuilder({
 
     setCoverSettingsReady(false);
     coverSuggestionRequestedRef.current = false;
+    useSuggestedDefaults.current = null;
     loadCoverSettings();
     return () => { cancelled = true; };
   }, [bookProjectId, project?.premium_hardcover_status, project?.premium_hardcover_purchased_at]);
@@ -18293,19 +18320,16 @@ export function Scene_BookBuilder({
   }, [coverSettingsReady, readOnly, bookProjectId, loadedWorkProjectId]);
 
   // Loading the customer's cover applies display defaults. Do not persist those on entry.
-  const operatorCoverInitial = useRef(null);
   useEffect(() => {
     if (!coverSettingsReady || readOnly || !bookProjectId) {
       operatorCoverInitial.current = null;
       return undefined;
     }
-    const key = JSON.stringify([bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
+    const key = JSON.stringify({bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
       coverStyle,clothCoverColor,printCoverColor,standardReprints,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,
-      premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,coverPhoto?.storagePath,coverPhoto?.transform,shippingAddress]);
-    if (operatorCoverInitial.current === null || skipSuggestedDefaultSave.current) {
-      operatorCoverInitial.current = key;
-      skipSuggestedDefaultSave.current = false;
-    }
+      premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,
+      photoPath: coverPhoto?.storagePath, photoTransform: coverPhoto?.transform, shippingAddress });
+    if (operatorCoverInitial.current === null) operatorCoverInitial.current = key;
     if (operatorCoverInitial.current === key) return undefined;
     const timer = window.setTimeout(async () => {
       try {
