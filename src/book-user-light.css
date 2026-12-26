@@ -1,4 +1,6 @@
 .book-cover-preview {
+  align-self: flex-start;
+  height: auto;
   /* Crop inside the dark corners, then restore the original display width. */
   clip-path: inset(2%);
   transform: scale(1.04167);

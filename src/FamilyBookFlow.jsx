@@ -45,7 +45,8 @@ export default function FamilyBookFlow({workspace,session,client,onOpenStories,o
       ? <BookLoading/>
       : <Scene_BookBuilder key={workspace.project_id} user={session.user} bookProjectId={workspace.project_id}
           finishedBookHref={finishedBookHref || familyBookShelfHref(workspace.person_id)}
-          project={{...bookContext,subject_name:workspace.name}}
+          project={{...bookContext,subject_name:workspace.name,
+                    production_started_at:workspace.access?.production_started_at || bookContext.production_started_at}}
           questionSet={workspace.questions||[]}
           readOnly={viewer} mayFinalize={mayFinalize} mayPay={mayFinalize}
           mayViewShipping={customerMayFinalize && client.operator !== "studio"}
