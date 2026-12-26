@@ -17786,7 +17786,7 @@ export function Scene_BookBuilder({
   const shownCover = selectedCover ?? purchasedCover;
   const [comparisonStandardColor, setComparisonStandardColor] = useState(null);
   const [standardReprints, setStandardReprints] = useState([]);
-  const [reprintsExpanded, setReprintsExpanded] = useState(null);
+  const [reprintsExpanded, setReprintsExpanded] = useState(true);
   const [unconfirmedReprints, setUnconfirmedReprints] = useState(null);
   const paidStandardReprints = project?.ordered_standard_extra_copy_count;
   const paidPremiumReprints = project?.ordered_premium_copy_count;
@@ -17842,6 +17842,8 @@ export function Scene_BookBuilder({
   const useSuggestedDefaults = useRef(null);
   const operatorCoverInitial = useRef(null);
   const [includeWebBookQr, setIncludeWebBookQr] = useState(true);
+  const [webBookQrChoice, setWebBookQrChoice] = useState(null);
+  const savedPaperLayout = useRef(null);
   const [coverPhotoCorrectionOpen, setCoverPhotoCorrectionOpen] = useState(false);
   const [shippingAddress, setShippingAddress] = useState(() => normalizeBookShippingAddress());
   const [previewShippingAddress, setPreviewShippingAddress] = useState(() => normalizeBookShippingAddress());
@@ -18167,11 +18169,15 @@ export function Scene_BookBuilder({
       suggestions: Object.prototype.hasOwnProperty.call(overrides, "suggestions")
         ? overrides.suggestions
         : coverSuggestions,
-      ...(overrides.paperLayout ? { paper_layout: {
+      ...(overrides.paperLayout || webBookQrChoice !== null ? { paper_layout: {
+        ...savedPaperLayout.current,
         ...overrides.paperLayout,
-        storyHeadings: Object.fromEntries((previewEdition?.stories || []).map(story => [story.id, {
-          question: story.question, themeCode: story.themeCode, themeLabel: story.themeLabel, themeOrder: story.themeOrder
-        }]))
+        ...(webBookQrChoice !== null ? { webBookQrChoice } : {}),
+        ...(overrides.paperLayout ? {
+          storyHeadings: Object.fromEntries((previewEdition?.stories || []).map(story => [story.id, {
+            question: story.question, themeCode: story.themeCode, themeLabel: story.themeLabel, themeOrder: story.themeOrder
+          }]))
+        } : {})
       } } : {}),
       updated_at: new Date().toISOString()
     };
@@ -18187,6 +18193,7 @@ export function Scene_BookBuilder({
       .upsert(payload, { onConflict: "book_project_id" })
       .select("*").single();
     if (error) throw error;
+    if (payload.paper_layout) savedPaperLayout.current = payload.paper_layout;
     return savedCover;
   };
 
@@ -18252,9 +18259,13 @@ export function Scene_BookBuilder({
         if(coverWorkError)throw coverWorkError;
         const fixedCover=coverWork?.publication?.snapshot_metadata?.cover || coverWork?.snapshot?.cover;
         const data=fixedCover ? {...liveCover,...fixedCover} : liveCover;
+        savedPaperLayout.current = liveCover?.paper_layout ?? null;
         setPaperPhotoChoices(liveCover?.paper_layout?.choices || {});
-        setIncludeWebBookQr(data?.include_web_book_qr ?? !coverWork?.confirmed_at);
         const hasFinalCover = Boolean(fixedCover || coverWork?.confirmed_at || orderCompletedAt);
+        const savedQrChoice = liveCover?.paper_layout?.webBookQrChoice;
+        const qrChoice = typeof savedQrChoice === "boolean" ? savedQrChoice : null;
+        setWebBookQrChoice(qrChoice);
+        setIncludeWebBookQr(hasFinalCover ? (data?.include_web_book_qr ?? false) : (qrChoice ?? true));
         const canFill = !hasFinalCover && !readOnly && !operatorDraft;
         const name = project?.subject_name?.trim();
         const shouldFillTitle = (title, subtitle, footer) => {
@@ -18354,7 +18365,7 @@ export function Scene_BookBuilder({
       operatorCoverInitial.current = null;
       return undefined;
     }
-    const key = JSON.stringify({bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,
+    const key = JSON.stringify({bookProjectId,bookTitle,bookSubtitle,bookFooterText,includeWebBookQr,webBookQrChoice,
       coverStyle,clothCoverColor,printCoverColor,standardReprints,standardExtraCopyCount,premiumCopyCount,includeGiftPackage,unconfirmedReprints,
       premiumTitleOverride,premiumSubtitleOverride,premiumFooterOverride,
       photoPath: coverPhoto?.storagePath, photoTransform: coverPhoto?.transform, shippingAddress });
@@ -18379,6 +18390,7 @@ export function Scene_BookBuilder({
     bookSubtitle,
     bookFooterText,
     includeWebBookQr,
+    webBookQrChoice,
     coverStyle,
     clothCoverColor,
     printCoverColor,
@@ -18612,7 +18624,6 @@ export function Scene_BookBuilder({
   ].every(value => String(value || "").trim());
 
   const reprintCount = standardExtraCopyCount + premiumCopyCount;
-  const showReprints = reprintsExpanded ?? (reprintCount > 0 || includeGiftPackage);
   const canSubmitOrder = !readOnly && !viewerOnly && mayPay && mayFinalize;
   const checkoutKey = bookProjectId && user?.id ? `${bookProjectId}:${user.id}` : null;
   const canCancelCheckout = canSubmitOrder && commerceV2Project && checkoutKey !== null && pendingCheckoutKey === checkoutKey;
@@ -19255,7 +19266,10 @@ export function Scene_BookBuilder({
               <aside className="book-finishing__paper-settings">
                 <label className="glass-card book-finishing__paper-qr">
                   <input type="checkbox" disabled={readOnly} checked={includeWebBookQr}
-                    onChange={event => setIncludeWebBookQr(event.target.checked)} />
+                    onChange={event => {
+                      setIncludeWebBookQr(event.target.checked);
+                      setWebBookQrChoice(event.target.checked);
+                    }} />
                   <span>
                     <span className="block text-sm font-semibold">紙の本にWebブックのQRを載せる</span>
                     <span className="block text-xs leading-relaxed text-white/45">
@@ -19364,8 +19378,8 @@ export function Scene_BookBuilder({
                   {canSubmitOrder && <button type="button" className="book-finishing__control"
                     onClick={() => setUnconfirmedReprints(null)}>旧設定を使わずに増刷を選ぶ</button>}
                 </div>}
-                <details open={showReprints} className="glass-card book-finishing__order-reprints">
-                  <summary onClick={event => { event.preventDefault(); setReprintsExpanded(!showReprints); }}>
+                <details open={reprintsExpanded} className="glass-card book-finishing__order-reprints">
+                  <summary onClick={event => { event.preventDefault(); setReprintsExpanded(expanded => !expanded); }}>
                     <span>冊子の増刷</span>
                     <span>{reprintCount > 0 ? `追加 ${reprintCount}冊` : "増刷なし"}</span>
                   </summary>
@@ -19395,7 +19409,7 @@ export function Scene_BookBuilder({
                         </span>
                       </button>}
 
-                      <div className="py-5">
+                      <div className="book-finishing__reprint-section">
                         <div className="book-finishing__reprint">
                           <div className="book-finishing__reprint-image">
                             <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
@@ -19462,13 +19476,13 @@ export function Scene_BookBuilder({
                               }
                             }}>色を追加</button>}
                         </div>}
-                        <div className="mt-3 flex items-center justify-between text-[0.66rem] text-white/38">
-                          <span>{!commerceV2Project && `合計 ${1 + standardExtraCopyCount}冊（基本の1冊を含む）`}</span>
-                          <span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : standardReprintAmount)}</span>
-                        </div>
+                        {(!commerceV2Project || standardExtraCopyCount > 0) && <div className="book-finishing__reprint-subtotal">
+                          {!commerceV2Project && <span>合計 {1 + standardExtraCopyCount}冊（基本の1冊を含む）</span>}
+                          {standardExtraCopyCount > 0 && <span>{quoteAmountLabel(standardReprintAmount)}</span>}
+                        </div>}
                       </div>
 
-                      <div className="py-5">
+                      <div className="book-finishing__reprint-section">
                         <div className="book-finishing__reprint">
                           <div className="book-finishing__reprint-image">
                             <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
@@ -19491,14 +19505,14 @@ export function Scene_BookBuilder({
                             ))}
                           </select>
                         </div>
-                        <div className="mt-3 text-right text-[0.66rem] text-white/78">
-                          {quoteAmountLabel(premiumCopyCount === 0 ? 0 : premiumReprintAmount)}
-                        </div>
+                        {premiumCopyCount > 0 && <div className="book-finishing__reprint-subtotal">
+                          <span>{quoteAmountLabel(premiumReprintAmount)}</span>
+                        </div>}
                       </div>
 
                     </div>
 
-                    <p className="px-1 text-[0.62rem] leading-relaxed text-white/30">
+                    <p className="book-finishing__reprint-inquiry text-xs leading-relaxed text-white/45">
                       31冊以上をご希望の場合は、お気軽にご連絡ください。
                       <a
                         href={bulkReprintInquiryHref}
