@@ -9943,7 +9943,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
           mayFinalize={canFinalizeBookAsSupportRole(supportContext.project.support_role)}
           mayPay={canPayForBookAsSupportRole(supportContext.project.support_role)}
           orderCompletedAt={bookBuilderOrderCompletedAt}
-          initialStepIndex={getCheckoutReturnFromUrl().status === 'cancelled' ? 4 : bookBuilderResumeStep}
+          initialStepIndex={getCheckoutReturnFromUrl().status === 'cancelled' ? 3 : bookBuilderResumeStep}
           checkoutWasCancelled={getCheckoutReturnFromUrl().status === 'cancelled'}
           onOpenStories={supportContext.project.can_operate_recording ? (id,q)=>{if(!q)return;setSupportReviewEntry({id,questionId:q.user_question_id,origin:'support_book_builder'});setSupportQuestionId(q.user_question_id);setScene('support_recording_assist');}:undefined}
           onBack={() => setScene("support_project_home")}
@@ -9977,7 +9977,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
           initialStepIndex={
             getCheckoutReturnFromUrl().status === "cancelled" &&
             getCheckoutReturnFromUrl().context === "book_builder"
-              ? 4
+              ? 3
               : bookBuilderResumeStep
           }
           checkoutWasCancelled={
@@ -17786,6 +17786,7 @@ export function Scene_BookBuilder({
   const shownCover = selectedCover ?? purchasedCover;
   const [comparisonStandardColor, setComparisonStandardColor] = useState(null);
   const [standardReprints, setStandardReprints] = useState([]);
+  const [reprintsExpanded, setReprintsExpanded] = useState(null);
   const coverNames = { standard: "スタンダード冊子", premium: "プレミアム冊子" };
   const standardPreviewColor = purchasedCover === "premium" && comparisonStandardColor
     ? comparisonStandardColor : null;
@@ -17796,11 +17797,11 @@ export function Scene_BookBuilder({
     ? createFamilyRecordShelfStore(supabaseClient,user.id,project.family_id,project.subject_person_id,true) : null,
   [recordPhotosEnabled,supabaseClient,user?.id,project?.family_id,project?.subject_person_id]);
 
-  // A purchased V2 story uses the same five existing BOOK screens regardless
+  // A purchased V2 story uses the same BOOK screens regardless
   // of whether its creator bought it for themselves or received it as a gift.
   const [stepIndex, setStepIndex] = useState(() => Math.max(
     0,
-    Math.min(Number(initialStepIndex || 0), 4)
+    Math.min(Number(initialStepIndex || 0), 3)
   ));
   const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
   const [landscape, setLandscape] = useState(standardLandscapeChoices[0]);
@@ -17908,6 +17909,15 @@ export function Scene_BookBuilder({
   const orderQuote = currentOrderQuote?.value || null;
   const orderQuoteError = currentOrderQuote?.error || "";
   const orderQuoteStatus = orderQuoteError ? "error" : orderQuote ? "ready" : orderQuoteKey ? "loading" : "idle";
+  const standardReprintUnitAmount = 5000;
+  const premiumReprintUnitAmount = commerceV2Project ? 35000 : 30000;
+  const studioOrderEstimate = commerceV2Project && supabaseClient?.operator === "studio" && !readOnly && !completedBook;
+  const standardReprintAmount = studioOrderEstimate
+    ? standardExtraCopyCount * standardReprintUnitAmount : orderQuote?.standard_reprint_catalog_amount;
+  const premiumReprintAmount = studioOrderEstimate
+    ? premiumCopyCount * premiumReprintUnitAmount : orderQuote?.premium_catalog_amount;
+  const displayedOrderAmount = studioOrderEstimate ? standardReprintAmount + premiumReprintAmount : orderQuote?.amount_total;
+  const orderAmountLabel = studioOrderEstimate ? "追加のお支払い目安" : "今回のお支払い";
   const quoteAmountLabel = amount => amount == null
     ? !shouldLoadOrderQuote || orderQuoteError ? "金額未確認" : "金額を確認中…"
     : formatYen(amount);
@@ -17917,7 +17927,7 @@ export function Scene_BookBuilder({
     }
   }, [finishedBookHref,bookWork?.confirmed_at,orderCompleted]);
   const viewerOnly = completedBook || (Boolean(bookProjectId) && !bookWork);
-  const steps = ["表紙", "収録内容", "紙面確認", "オプション", "注文"];
+  const steps = ["表紙", "収録内容", "紙面確認", "注文"];
   const [workSaving, setWorkSaving] = useState(false);
   const [workError, setWorkError] = useState("");
   const [v2AdditionalCounts, setV2AdditionalCounts] = useState({ standard: 0, premium: 0 });
@@ -18584,6 +18594,12 @@ export function Scene_BookBuilder({
     shippingAddress.line1
   ].every(value => String(value || "").trim());
 
+  const reprintCount = standardExtraCopyCount + premiumCopyCount;
+  const showReprints = reprintsExpanded ?? (reprintCount > 0 || includeGiftPackage);
+  const canSubmitOrder = !readOnly && !viewerOnly && mayPay && mayFinalize;
+  const orderActionDisabled = !orderQuote || !shippingAddressComplete || workSaving || Boolean(workError) ||
+    !bookWork || purchaseStatus === "starting" || purchaseStatus === "checking";
+
   const submitBookOrder = async () => {
     if (readOnly || !mayPay || !shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
       || (commerceV2Project && !mayFinalize) || workSaving || workError || !bookWork) return;
@@ -18936,7 +18952,7 @@ export function Scene_BookBuilder({
                     <Play size={16} aria-hidden="true" />動画で実物を見る
                   </button>
                   <p className="book-finishing__cover-hint" aria-hidden={shownCover === purchasedCover}
-                    style={{ visibility: shownCover === purchasedCover ? "hidden" : "visible" }}>4. オプションから増刷できます</p>
+                    style={{ visibility: shownCover === purchasedCover ? "hidden" : "visible" }}>4. 注文で増刷できます</p>
                 </div>
               </div>
               <div className="book-finishing__cover-stage">
@@ -19271,190 +19287,6 @@ export function Scene_BookBuilder({
         )}
 
         {stepIndex === 3 && (
-          <fieldset disabled={readOnly || viewerOnly || (!mayPay && supabaseClient?.operator !== "studio")} className="book-finishing__options disabled:opacity-75">
-            <div className="book-finishing__extras">
-            <h2 className="book-finishing__heading">冊子の増刷</h2>
-            <div className="glass-card book-finishing__reprint-panel divide-y divide-white/[0.07] px-5">
-              {!commerceV2Project && <button
-                type="button"
-                onClick={() => {
-                  if (project?.gift_package_purchased) return;
-                  setIncludeGiftPackage(current => !current);
-                }}
-                className="flex w-full items-start justify-between gap-4 py-5 text-left"
-                aria-pressed={includeGiftPackage}
-              >
-                <span>
-                  <span className="block text-[0.82rem] text-white/76">ギフトパッケージ</span>
-                  <span className="mt-1 block text-[0.62rem] leading-relaxed text-white/32">
-                    コンセプトブック・使い方・メッセージカード・包装
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-3">
-                  <span className="text-[0.7rem] text-white/78">3,000円</span>
-                  <span className={`flex h-6 w-6 items-center justify-center rounded-full border text-[0.72rem] ${
-                    includeGiftPackage ? "border-emerald-200/25 bg-emerald-300/15 text-emerald-100" : "border-white/18 text-transparent"
-                  }`}>✓</span>
-                </span>
-              </button>}
-
-              <div className="py-5">
-                <div className="book-finishing__reprint">
-                  <div className="book-finishing__reprint-image">
-                    <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
-                      coverPhoto={coverPhoto} coverColor={printCoverColor} bindingType="softcover" />
-                  </div>
-                  <div>
-                    <h3>スタンダード冊子</h3>
-                    <p className="mt-1 text-[0.62rem] text-white/32">{commerceV2Project ? "1冊5,000円（税込）" : "増刷1〜2冊目は1冊5,000円、3冊目以降は1冊4,000円（税込）"}</p>
-                  </div>
-                  {!commerceV2Project && <select
-                    value={standardExtraCopyCount}
-                    onChange={event => setLegacyStandardExtraCount(Number(event.target.value))}
-                    className="rounded-xl border border-white/12 bg-[#111b30] px-3 py-2 text-[0.76rem] text-white/72"
-                    aria-label="スタンダード冊子の増刷冊数"
-                  >
-                    {Array.from({ length: 31 }, (_, index) => index).map(count => (
-                      <option key={count} value={count} disabled={count < Number(orderQuote?.standard_extra_copy_count_already_purchased || 0)}>
-                        {count === 0 ? "増刷なし" : `${count}冊増刷`}
-                      </option>
-                    ))}
-                  </select>}
-                </div>
-                {commerceV2Project && <div className="book-finishing__reprint-colors">
-                  {(standardReprints.length ? standardReprints : [{color: newStandardReprintColor(printCoverColor), count: 0}])
-                    .map((row, index) => <div className="book-finishing__reprint-color" key={index}>
-                      <div className="book-finishing__reprint-image">
-                        <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
-                          coverPhoto={coverPhoto} coverColor={row.color} bindingType="softcover" />
-                      </div>
-                      <label>色
-                        <select aria-label={`スタンダード冊子の色 ${index + 1}`} value={row.color}
-                          onChange={event => {
-                            const color = event.target.value;
-                            setStandardReprints(rows => rows.length ? rows.map((item, i) => i === index ? {...item,color} : item) : [{...row,color}]);
-                          }}>
-                          {row.color === LEGACY_STANDARD_IVORY.value && <option value={LEGACY_STANDARD_IVORY.value}>
-                            {LEGACY_STANDARD_IVORY.label}
-                          </option>}
-                          {STANDARD_REPRINT_COLORS.map(color => <option key={color.value} value={color.value}
-                            disabled={standardReprints.some((item,i) => i !== index && item.color === color.value)}>{color.label}</option>)}
-                        </select>
-                      </label>
-                      <label>冊数
-                        <select aria-label={`${standardReprintColor(row.color).label}の増刷冊数`} value={row.count}
-                          onChange={event => {
-                            const count = Number(event.target.value);
-                            setStandardReprints(rows => rows.length ? rows.map((item,i) => i === index ? {...item,count} : item) : [{...row,count}]);
-                          }}>
-                          {Array.from({length:31-standardExtraCopyCount+row.count},(_,count) =>
-                            <option key={count} value={count}>{count}冊</option>)}
-                        </select>
-                      </label>
-                      {standardReprints.length > 1 && <button type="button" className="book-finishing__control"
-                        aria-label={`${standardReprintColor(row.color).label}を外す`}
-                        onClick={() => setStandardReprints(rows => rows.filter((_,i) => i !== index))}>外す</button>}
-                    </div>)}
-                  {STANDARD_REPRINT_COLORS.some(color => !standardReprints.some(row => row.color === color.value)) &&
-                    <button type="button" className="book-finishing__control" onClick={() => {
-                      if (standardReprints.length) addStandardReprint();
-                      else {
-                        const color = newStandardReprintColor(printCoverColor);
-                        const next = STANDARD_REPRINT_COLORS.find(item => item.value !== color);
-                        setStandardReprints([{color,count:0},{color:next.value,count:0}]);
-                      }
-                    }}>色を追加</button>}
-                </div>}
-                <div className="mt-3 flex items-center justify-between text-[0.66rem] text-white/38">
-                  <span>{!commerceV2Project && `合計 ${1 + standardExtraCopyCount}冊（基本の1冊を含む）`}</span>
-                  <span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : orderQuote?.standard_reprint_catalog_amount)}</span>
-                </div>
-              </div>
-
-              <div className="py-5">
-                <div className="book-finishing__reprint">
-                  <div className="book-finishing__reprint-image">
-                    <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
-                      coverColor={PREMIUM_CLOTH_COLOR} coverStyle="cloth" bindingType="hardcover" />
-                  </div>
-                  <div>
-                    <h3>プレミアム冊子</h3>
-                    <p className="mt-1 text-[0.62rem] text-white/32">ハードカバー上製本・1冊 {commerceV2Project ? "35,000円" : "30,000円"}</p>
-                  </div>
-                  <select
-                    value={premiumCopyCount}
-                    onChange={event => setPremiumCopyCount(Number(event.target.value))}
-                    className="rounded-xl border border-white/12 bg-[#111b30] px-3 py-2 text-[0.76rem] text-white/72"
-                    aria-label="プレミアム冊子の冊数"
-                  >
-                    {Array.from({ length: 31 }, (_, count) => count).map(count => (
-                      <option key={count} value={count} disabled={count < Number(orderQuote?.premium_copy_count_already_purchased || 0)}>
-                        {count === 0 ? "追加なし" : `${count}冊`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="mt-3 text-right text-[0.66rem] text-white/78">
-                  {quoteAmountLabel(premiumCopyCount === 0 ? 0 : orderQuote?.premium_catalog_amount)}
-                </div>
-              </div>
-
-            </div>
-
-            <p className="px-1 text-[0.62rem] leading-relaxed text-white/30">
-              31冊以上をご希望の場合は、お気軽にご連絡ください。
-              <a
-                href={bulkReprintInquiryHref}
-                className="ml-2 text-white/55 underline decoration-white/25 underline-offset-4"
-              >
-                メール
-              </a>
-            </p>
-
-            </div>
-            <div className="book-finishing__package">
-            <h2 className="book-finishing__heading">基本パッケージ</h2>
-
-            <div className="glass-card p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-[0.64rem] leading-relaxed text-white/35">
-                    {commerceV2Project && project?.purchased_edition_v2 === "premium"
-                      ? "語り体験・プレミアム冊子1冊・Webブック"
-                      : "語り体験・スタンダード冊子1冊・Webブック・QR音声再生"}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-[0.78rem] text-white/78">{commerceV2Project ? "お支払い済み" : "49,800円"}</p>
-                  {baseBookPurchased && !commerceV2Project && <p className="mt-1 text-[0.6rem] text-emerald-100/55">お支払い済み</p>}
-                </div>
-              </div>
-            </div>
-
-            </div>
-            {premiumCopyCount > 0 && <button type="button" className="book-finishing__control"
-              onClick={() => { setSelectedCover("premium"); setStepIndex(0); }}>プレミアム冊子の表紙を確認する</button>}
-
-            <div className="glass-card book-finishing__wide p-5">
-              {orderQuoteStatus === "loading" && <p className="py-3 text-center text-sm text-white/34 animate-pulse">金額を確認しています…</p>}
-              {orderQuoteStatus === "error" && <p className="text-[0.72rem] leading-relaxed text-rose-100/68">{orderQuoteError}</p>}
-              {orderQuoteStatus === "ready" && orderQuote && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-[0.7rem] text-white/42"><span>選択内容の合計</span><span>{formatYen(orderQuote.configuration_total)}</span></div>
-                  <div className="flex items-end justify-between border-t border-white/[0.08] pt-4">
-                    <div>
-                      <p className="text-[0.68rem] text-white/38">今回のお支払い</p>
-                      <p className="mt-1 text-[0.62rem] text-white/28">購入済みの内容を差し引いています</p>
-                    </div>
-                    <p className="text-[1.15rem] text-white/86">{formatYen(orderQuote.amount_total)}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </fieldset>
-        )}
-
-        {stepIndex === 4 && (
           orderCompleted || orderCompletedAt ? (
             <div className="glass-card p-7 text-center">
               <p className="text-white/82 text-[1.05rem] text-narrative">注文を受け付けました</p>
@@ -19472,141 +19304,274 @@ export function Scene_BookBuilder({
               )}
             </div>
           ) : (
-            <fieldset disabled={readOnly || viewerOnly || !mayPay || !mayFinalize} className="book-finishing__order">
-              <div className="book-finishing__order-address space-y-4">
-              {showCheckoutCancelled && (
-                <div className="rounded-2xl border border-amber-200/15 bg-amber-300/[0.04] px-4 py-3">
-                  <p className="text-[0.68rem] leading-relaxed text-amber-50/62">
-                    決済は確定していません。内容を確認して、いつでも再開できます。
-                  </p>
-                </div>
-              )}
-              {mayViewShipping && <div className="glass-card p-5">
-                <h2 className="book-finishing__heading">お届け先</h2>
-                <div className="mt-5 space-y-3">
-                  <input type="text" value={shippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} placeholder="お名前" className="quiet-input" />
-                  <div className="grid grid-cols-[0.8fr_1.2fr] gap-2">
-                    <input type="text" inputMode="numeric" value={shippingAddress.postal_code} onChange={event => updateShippingAddress("postal_code", event.target.value)} placeholder="郵便番号" className="quiet-input" />
-                    <input type="text" value={shippingAddress.prefecture} onChange={event => updateShippingAddress("prefecture", event.target.value)} placeholder="都道府県" className="quiet-input" />
-                  </div>
-                  <input type="text" value={shippingAddress.city} onChange={event => updateShippingAddress("city", event.target.value)} placeholder="市区町村" className="quiet-input" />
-                  <input type="text" value={shippingAddress.line1} onChange={event => updateShippingAddress("line1", event.target.value)} placeholder="番地" className="quiet-input" />
-                  <input type="text" value={shippingAddress.line2} onChange={event => updateShippingAddress("line2", event.target.value)} placeholder="建物名・部屋番号（任意）" className="quiet-input" />
-                </div>
-                <p className="mt-3 text-[0.62rem] leading-relaxed text-white/28">選択した冊子を、このお届け先へ発送します。</p>
-                {coverSettingsSaveError && (
-                  <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-rose-200/15 bg-rose-300/[0.04] px-4 py-3">
-                    <p className="text-[0.65rem] text-rose-100/60">{coverSettingsSaveError}</p>
-                    <button type="button" onClick={retryCoverSettingsSave} className="shrink-0 text-[0.65rem] text-white/58">
-                      もう一度保存
-                    </button>
+            <div className="book-finishing__order">
+              <div className="book-finishing__order-inputs">
+                <details open={showReprints} className="glass-card book-finishing__order-reprints">
+                  <summary onClick={event => { event.preventDefault(); setReprintsExpanded(!showReprints); }}>
+                    <span>冊子の増刷</span>
+                    <span>{reprintCount > 0 ? `追加 ${reprintCount}冊` : "増刷なし"}</span>
+                  </summary>
+                  <fieldset disabled={readOnly || viewerOnly || (!mayPay && supabaseClient?.operator !== "studio")}
+                    className="book-finishing__extras">
+                    <div className="book-finishing__reprint-panel divide-y divide-white/[0.07] px-3">
+                      {!commerceV2Project && <button
+                        type="button"
+                        onClick={() => {
+                          if (project?.gift_package_purchased) return;
+                          setIncludeGiftPackage(current => !current);
+                        }}
+                        className="flex w-full items-start justify-between gap-4 py-5 text-left"
+                        aria-pressed={includeGiftPackage}
+                      >
+                        <span>
+                          <span className="block text-[0.82rem] text-white/76">ギフトパッケージ</span>
+                          <span className="mt-1 block text-[0.62rem] leading-relaxed text-white/32">
+                            コンセプトブック・使い方・メッセージカード・包装
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-3">
+                          <span className="text-[0.7rem] text-white/78">3,000円</span>
+                          <span className={`flex h-6 w-6 items-center justify-center rounded-full border text-[0.72rem] ${
+                            includeGiftPackage ? "border-emerald-200/25 bg-emerald-300/15 text-emerald-100" : "border-white/18 text-transparent"
+                          }`}>✓</span>
+                        </span>
+                      </button>}
+
+                      <div className="py-5">
+                        <div className="book-finishing__reprint">
+                          <div className="book-finishing__reprint-image">
+                            <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
+                              coverPhoto={coverPhoto} coverColor={printCoverColor} bindingType="softcover" />
+                          </div>
+                          <div>
+                            <h3>スタンダード冊子</h3>
+                            <p className="mt-1 text-[0.62rem] text-white/32">{commerceV2Project ? `1冊${formatYen(standardReprintUnitAmount)}（税込）` : "増刷1〜2冊目は1冊5,000円、3冊目以降は1冊4,000円（税込）"}</p>
+                          </div>
+                          {!commerceV2Project && <select
+                            value={standardExtraCopyCount}
+                            onChange={event => setLegacyStandardExtraCount(Number(event.target.value))}
+                            className="rounded-xl border border-white/12 bg-[#111b30] px-3 py-2 text-[0.76rem] text-white/72"
+                            aria-label="スタンダード冊子の増刷冊数"
+                          >
+                            {Array.from({ length: 31 }, (_, index) => index).map(count => (
+                              <option key={count} value={count} disabled={count < Number(orderQuote?.standard_extra_copy_count_already_purchased || 0)}>
+                                {count === 0 ? "増刷なし" : `${count}冊増刷`}
+                              </option>
+                            ))}
+                          </select>}
+                        </div>
+                        {commerceV2Project && <div className="book-finishing__reprint-colors">
+                          {(standardReprints.length ? standardReprints : [{color: newStandardReprintColor(printCoverColor), count: 0}])
+                            .map((row, index) => <div className="book-finishing__reprint-color" key={index}>
+                              <div className="book-finishing__reprint-image">
+                                <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
+                                  coverPhoto={coverPhoto} coverColor={row.color} bindingType="softcover" />
+                              </div>
+                              <label>色
+                                <select aria-label={`スタンダード冊子の色 ${index + 1}`} value={row.color}
+                                  onChange={event => {
+                                    const color = event.target.value;
+                                    setStandardReprints(rows => rows.length ? rows.map((item, i) => i === index ? {...item,color} : item) : [{...row,color}]);
+                                  }}>
+                                  {row.color === LEGACY_STANDARD_IVORY.value && <option value={LEGACY_STANDARD_IVORY.value}>
+                                    {LEGACY_STANDARD_IVORY.label}
+                                  </option>}
+                                  {STANDARD_REPRINT_COLORS.map(color => <option key={color.value} value={color.value}
+                                    disabled={standardReprints.some((item,i) => i !== index && item.color === color.value)}>{color.label}</option>)}
+                                </select>
+                              </label>
+                              <label>冊数
+                                <select aria-label={`${standardReprintColor(row.color).label}の増刷冊数`} value={row.count}
+                                  onChange={event => {
+                                    const count = Number(event.target.value);
+                                    setStandardReprints(rows => rows.length ? rows.map((item,i) => i === index ? {...item,count} : item) : [{...row,count}]);
+                                  }}>
+                                  {Array.from({length:31-standardExtraCopyCount+row.count},(_,count) =>
+                                    <option key={count} value={count}>{count}冊</option>)}
+                                </select>
+                              </label>
+                              {standardReprints.length > 1 && <button type="button" className="book-finishing__control"
+                                aria-label={`${standardReprintColor(row.color).label}を外す`}
+                                onClick={() => setStandardReprints(rows => rows.filter((_,i) => i !== index))}>外す</button>}
+                            </div>)}
+                          {STANDARD_REPRINT_COLORS.some(color => !standardReprints.some(row => row.color === color.value)) &&
+                            <button type="button" className="book-finishing__control" onClick={() => {
+                              if (standardReprints.length) addStandardReprint();
+                              else {
+                                const color = newStandardReprintColor(printCoverColor);
+                                const next = STANDARD_REPRINT_COLORS.find(item => item.value !== color);
+                                setStandardReprints([{color,count:0},{color:next.value,count:0}]);
+                              }
+                            }}>色を追加</button>}
+                        </div>}
+                        <div className="mt-3 flex items-center justify-between text-[0.66rem] text-white/38">
+                          <span>{!commerceV2Project && `合計 ${1 + standardExtraCopyCount}冊（基本の1冊を含む）`}</span>
+                          <span>{quoteAmountLabel(standardExtraCopyCount === 0 ? 0 : standardReprintAmount)}</span>
+                        </div>
+                      </div>
+
+                      <div className="py-5">
+                        <div className="book-finishing__reprint">
+                          <div className="book-finishing__reprint-image">
+                            <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
+                              coverColor={PREMIUM_CLOTH_COLOR} coverStyle="cloth" bindingType="hardcover" />
+                          </div>
+                          <div>
+                            <h3>プレミアム冊子</h3>
+                            <p className="mt-1 text-[0.62rem] text-white/32">ハードカバー上製本・1冊 {formatYen(premiumReprintUnitAmount)}</p>
+                          </div>
+                          <select
+                            value={premiumCopyCount}
+                            onChange={event => setPremiumCopyCount(Number(event.target.value))}
+                            className="rounded-xl border border-white/12 bg-[#111b30] px-3 py-2 text-[0.76rem] text-white/72"
+                            aria-label="プレミアム冊子の冊数"
+                          >
+                            {Array.from({ length: 31 }, (_, count) => count).map(count => (
+                              <option key={count} value={count} disabled={count < Number(orderQuote?.premium_copy_count_already_purchased || 0)}>
+                                {count === 0 ? "追加なし" : `${count}冊`}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="mt-3 text-right text-[0.66rem] text-white/78">
+                          {quoteAmountLabel(premiumCopyCount === 0 ? 0 : premiumReprintAmount)}
+                        </div>
+                      </div>
+
+                    </div>
+
+                    <p className="px-1 text-[0.62rem] leading-relaxed text-white/30">
+                      31冊以上をご希望の場合は、お気軽にご連絡ください。
+                      <a
+                        href={bulkReprintInquiryHref}
+                        className="ml-2 text-white/55 underline decoration-white/25 underline-offset-4"
+                      >
+                        メール
+                      </a>
+                    </p>
+
+                    {premiumCopyCount > 0 && <button type="button" className="book-finishing__control"
+                      onClick={() => { setSelectedCover("premium"); setStepIndex(0); }}>プレミアム冊子の表紙を確認する</button>}
+                  </fieldset>
+                </details>
+                {showCheckoutCancelled && (
+                  <div className="rounded-2xl border border-amber-200/15 bg-amber-300/[0.04] px-4 py-3">
+                    <p className="text-[0.68rem] leading-relaxed text-amber-50/62">
+                      決済は確定していません。内容を確認して、いつでも再開できます。
+                    </p>
                   </div>
                 )}
-              </div>}
-
+                {mayViewShipping && <fieldset disabled={readOnly || viewerOnly || !mayPay || !mayFinalize} className="glass-card p-4">
+                  <h2 className="book-finishing__heading">お届け先</h2>
+                  <div className="mt-5 space-y-3">
+                    <input type="text" value={shippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} placeholder="お名前" className="quiet-input" />
+                    <div className="grid grid-cols-[0.8fr_1.2fr] gap-2">
+                      <input type="text" inputMode="numeric" value={shippingAddress.postal_code} onChange={event => updateShippingAddress("postal_code", event.target.value)} placeholder="郵便番号" className="quiet-input" />
+                      <input type="text" value={shippingAddress.prefecture} onChange={event => updateShippingAddress("prefecture", event.target.value)} placeholder="都道府県" className="quiet-input" />
+                    </div>
+                    <input type="text" value={shippingAddress.city} onChange={event => updateShippingAddress("city", event.target.value)} placeholder="市区町村" className="quiet-input" />
+                    <input type="text" value={shippingAddress.line1} onChange={event => updateShippingAddress("line1", event.target.value)} placeholder="番地" className="quiet-input" />
+                    <input type="text" value={shippingAddress.line2} onChange={event => updateShippingAddress("line2", event.target.value)} placeholder="建物名・部屋番号（任意）" className="quiet-input" />
+                  </div>
+                  <p className="mt-3 text-[0.62rem] leading-relaxed text-white/28">選択した冊子を、このお届け先へ発送します。</p>
+                </fieldset>}
               </div>
               <div className="book-finishing__order-review space-y-4">
-              <h2 className="book-finishing__heading">注文内容</h2>
-              <div className="glass-card divide-y divide-white/[0.07] px-5">
-                <div className="flex items-start justify-between gap-4 py-4">
-                  <div><p className="text-[0.78rem] text-white/72">基本パッケージ</p><p className="mt-1 text-[0.6rem] text-white/30">{commerceV2Project && project?.purchased_edition_v2 === "premium"
-                    ? "プレミアム冊子1冊を含む" : "スタンダード冊子1冊を含む"}</p></div>
-                  <p className="text-[0.7rem] text-white/78">{baseBookPurchased ? "お支払い済み" : "49,800円"}</p>
+                <h2 className="book-finishing__heading">注文内容</h2>
+                <div className="glass-card divide-y divide-white/[0.07] px-5">
+                  <div className="flex items-start justify-between gap-4 py-4">
+                    <div><p className="text-[0.78rem] text-white/72">基本パッケージ</p><p className="mt-1 text-[0.6rem] text-white/30">{commerceV2Project && project?.purchased_edition_v2 === "premium"
+                      ? "プレミアム冊子1冊を含む" : "スタンダード冊子1冊を含む"}</p></div>
+                    <p className="text-[0.7rem] text-white/78">{baseBookPurchased ? "お支払い済み" : "49,800円"}</p>
+                  </div>
+                  {standardExtraCopyCount > 0 && <div className="py-4 text-sm">
+                    <div className="flex items-center justify-between gap-3"><span>スタンダード冊子の増刷 {standardExtraCopyCount}冊</span>
+                      <span>{quoteAmountLabel(standardReprintAmount)}</span></div>
+                    {commerceV2Project && <ul className="book-finishing__color-summary">
+                      {standardReprints.filter(row => row.count > 0).map(row =>
+                        <li key={row.color}><span style={{backgroundColor:standardReprintColor(row.color).swatch ?? row.color}} aria-hidden="true"/>
+                          {standardReprintColor(row.color).label} {row.count}冊</li>)}
+                    </ul>}
+                  </div>}
+                  {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">たて糸♾️よこ糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">布張りハードカバー</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(premiumReprintAmount)}</span></div>}
+                  {!commerceV2Project && includeGiftPackage && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>ギフトパッケージ</span><span className="text-white/78">3,000円</span></div>}
                 </div>
-                {standardExtraCopyCount > 0 && <div className="py-4 text-sm">
-                  <div className="flex items-center justify-between gap-3"><span>スタンダード冊子の増刷 {standardExtraCopyCount}冊</span>
-                    <span>{quoteAmountLabel(orderQuote?.standard_reprint_catalog_amount)}</span></div>
-                  {commerceV2Project && <ul className="book-finishing__color-summary">
-                    {standardReprints.filter(row => row.count > 0).map(row =>
-                      <li key={row.color}><span style={{backgroundColor:standardReprintColor(row.color).swatch ?? row.color}} aria-hidden="true"/>
-                        {standardReprintColor(row.color).label} {row.count}冊</li>)}
-                  </ul>}
-                </div>}
-                {premiumCopyCount > 0 && <div className="flex items-start justify-between gap-4 py-4"><div><p className="text-[0.72rem] text-white/58">たて糸♾️よこ糸ブック-プレミアム冊子 {premiumCopyCount}冊</p><p className="mt-1 text-[0.58rem] text-white/28">布張りハードカバー</p></div><span className="text-[0.7rem] text-white/78">{quoteAmountLabel(orderQuote?.premium_catalog_amount)}</span></div>}
-                {!commerceV2Project && includeGiftPackage && <div className="flex items-center justify-between py-4 text-[0.72rem] text-white/58"><span>ギフトパッケージ</span><span className="text-white/78">3,000円</span></div>}
-              </div>
 
-              {!baseBookPurchased && mayPay && (
-                <div className="px-1">
-                  {!orderDiscountExpanded ? (
-                    <button
-                      type="button"
-                      onClick={() => setOrderDiscountExpanded(true)}
-                      className="text-[0.62rem] text-white/25 underline decoration-white/10 underline-offset-4 transition hover:text-white/42"
-                    >
-                      割引コードをお持ちの方
-                    </button>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={orderDiscountDraft}
-                          onChange={event => setOrderDiscountDraft(event.target.value)}
-                          placeholder="割引コード"
-                          className="min-w-0 flex-1 border-b border-white/10 bg-transparent px-1 py-2 text-[0.72rem] text-white/62 outline-none placeholder:text-white/20 focus:border-white/22"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setOrderDiscountCode(orderDiscountDraft.trim())}
-                          className="shrink-0 rounded-full border border-white/10 px-4 text-[0.65rem] text-white/42"
-                        >
-                          適用
-                        </button>
+                {!baseBookPurchased && mayPay && (
+                  <div className="px-1">
+                    {!orderDiscountExpanded ? (
+                      <button
+                        type="button"
+                        onClick={() => setOrderDiscountExpanded(true)}
+                        className="text-[0.62rem] text-white/25 underline decoration-white/10 underline-offset-4 transition hover:text-white/42"
+                      >
+                        割引コードをお持ちの方
+                      </button>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={orderDiscountDraft}
+                            onChange={event => setOrderDiscountDraft(event.target.value)}
+                            placeholder="割引コード"
+                            className="min-w-0 flex-1 border-b border-white/10 bg-transparent px-1 py-2 text-[0.72rem] text-white/62 outline-none placeholder:text-white/20 focus:border-white/22"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setOrderDiscountCode(orderDiscountDraft.trim())}
+                            className="shrink-0 rounded-full border border-white/10 px-4 text-[0.65rem] text-white/42"
+                          >
+                            適用
+                          </button>
+                        </div>
+                        {orderDiscountCode && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOrderDiscountDraft("");
+                              setOrderDiscountCode("");
+                            }}
+                            className="text-[0.62rem] text-white/30 underline decoration-white/10 underline-offset-4"
+                          >
+                            割引コードを外す
+                          </button>
+                        )}
                       </div>
-                      {orderDiscountCode && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOrderDiscountDraft("");
-                            setOrderDiscountCode("");
-                          }}
-                          className="text-[0.62rem] text-white/30 underline decoration-white/10 underline-offset-4"
-                        >
-                          割引コードを外す
-                        </button>
-                      )}
+                    )}
+                  </div>
+                )}
+
+                <div className="glass-card p-5">
+                  {orderQuoteStatus === "loading" && <p className="py-4 text-center text-sm text-white/34 animate-pulse">金額を確認しています…</p>}
+                  {orderQuoteStatus === "error" && <div className="rounded-2xl border border-rose-200/15 bg-rose-300/[0.04] px-4 py-4"><p className="text-[0.72rem] leading-relaxed text-rose-100/68">{orderQuoteError}</p></div>}
+                  {displayedOrderAmount != null && (
+                    <>
+                      {Number(orderQuote?.discount_amount || 0) > 0 && <div className="mb-4 flex items-center justify-between text-[0.72rem] text-emerald-100/60"><span>割引</span><span>−{formatYen(orderQuote.discount_amount)}</span></div>}
+                      <div className="book-finishing__order-total" role="status">
+                        <div><p>{orderAmountLabel}</p><p className="text-xs text-white/45">
+                          {studioOrderEstimate ? "税込・確定額は注文時に確認" : "税込・国内送料込み"}
+                        </p></div>
+                        <strong>{formatYen(displayedOrderAmount)}</strong>
+                      </div>
+                    </>
+                  )}
+                  {canSubmitOrder && commerceV2Project && orderQuote && <button type="button" onClick={releaseCompletionCheckout}
+                    disabled={workSaving} className="mt-4 w-full text-sm text-white/55 underline underline-offset-4 disabled:opacity-40">
+                    決済を中止して編集に戻る
+                  </button>}
+                  {canSubmitOrder && orderQuote && !shippingAddressComplete && <p className="mt-3 text-xs text-white/45">お届け先を入力してください</p>}
+                  {coverSettingsSaveError && !readOnly && (
+                    <div className="mt-4 flex items-center justify-between gap-3">
+                      <p role="alert" className="text-sm text-rose-100/68">{coverSettingsSaveError}</p>
+                      <button type="button" onClick={retryCoverSettingsSave} className="book-finishing__control">もう一度保存</button>
                     </div>
                   )}
+                  {!canSubmitOrder && <p className="text-sm text-white/65">{readOnly ? "閲覧専用では注文・決済を実行できません。" : "完成確定・注文・決済は制作管理者または共同管理者が行います。"}</p>}
+                  {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
                 </div>
-              )}
-
-              <div className="glass-card p-5">
-                {orderQuoteStatus === "loading" && <p className="py-4 text-center text-sm text-white/34 animate-pulse">金額を確認しています…</p>}
-                {orderQuoteStatus === "error" && <div className="rounded-2xl border border-rose-200/15 bg-rose-300/[0.04] px-4 py-4"><p className="text-[0.72rem] leading-relaxed text-rose-100/68">{orderQuoteError}</p></div>}
-                {orderQuoteStatus === "ready" && orderQuote && (
-                  <>
-                    {Number(orderQuote.discount_amount || 0) > 0 && <div className="mb-4 flex items-center justify-between text-[0.72rem] text-emerald-100/60"><span>割引</span><span>−{formatYen(orderQuote.discount_amount)}</span></div>}
-                    <div className="flex items-end justify-between gap-4 border-t border-white/[0.08] pt-4">
-                      <div><p className="text-[0.68rem] text-white/38">今回のお支払い</p><p className="mt-1 text-[0.62rem] text-white/28">税込・国内送料込み</p></div>
-                      <p className="text-[1.25rem] text-white/88">{formatYen(orderQuote.amount_total)}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={purchaseStatus === "checkout_opened" ? onReopenCheckout : submitBookOrder}
-                      disabled={!mayFinalize || !shippingAddressComplete || workSaving || Boolean(workError) || !bookWork || purchaseStatus === "starting" || purchaseStatus === "checking"}
-                      className="btn-quiet mt-5 w-full rounded-full bg-white/10 py-4 text-white/88 disabled:opacity-40"
-                    >
-                      {purchaseStatus === "checkout_opened"
-                        ? "決済画面を開き直す"
-                        : purchaseStatus === "starting" || purchaseStatus === "checking"
-                        ? "注文を準備しています…"
-                        : Number(orderQuote.amount_total || 0) > 0
-                          ? `${formatYen(orderQuote.amount_total)}の購入手続きへ`
-                          : "注文を確定"}
-                    </button>
-                    {commerceV2Project && <button type="button" onClick={releaseCompletionCheckout}
-                      disabled={workSaving} className="mt-4 w-full text-sm text-white/55 underline underline-offset-4 disabled:opacity-40">
-                      決済を中止して編集に戻る
-                    </button>}
-                    {!shippingAddressComplete && <p className="mt-3 text-center text-[0.62rem] text-white/28">お届け先を入力してください</p>}
-                  </>
-                )}
-                {(readOnly || !mayPay) && <p className="text-sm text-white/65">{readOnly ? "閲覧専用では注文・決済を実行できません。" : "完成確定・注文・決済は制作管理者または共同管理者が行います。"}</p>}
-                {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
               </div>
-              </div>
-            </fieldset>
+            </div>
           )
         )}
 
@@ -19623,14 +19588,25 @@ export function Scene_BookBuilder({
             戻る
           </button>
 
-          <button
-            type="button"
-            onClick={() => setStepIndex(prev => Math.min(prev + 1, steps.length - 1))}
-            disabled={stepIndex >= steps.length - 1 || (stepIndex === 3 && shouldLoadOrderQuote && orderQuoteStatus !== "ready")}
-            className="book-finishing__primary"
-          >
-            次へ
-          </button>
+          {stepIndex < steps.length - 1 ? (
+            <button type="button" onClick={() => setStepIndex(prev => prev + 1)} className="book-finishing__primary">次へ</button>
+          ) : !completedBook && (
+            <div className="book-finishing__order-footer">
+              <p className="book-finishing__mobile-total">
+                <span>{orderAmountLabel}</span>
+                <strong>{quoteAmountLabel(displayedOrderAmount)}</strong>
+              </p>
+              {canSubmitOrder && <button type="button" className="book-finishing__primary"
+                disabled={orderActionDisabled}
+                onClick={purchaseStatus === "checkout_opened" ? onReopenCheckout : submitBookOrder}>
+                {purchaseStatus === "checkout_opened" ? "決済画面を開き直す"
+                  : purchaseStatus === "starting" || purchaseStatus === "checking" ? "注文を準備しています…"
+                  : !orderQuote ? "金額を確認して注文"
+                  : Number(orderQuote.amount_total) > 0 ? "内容を確認して支払いへ"
+                  : "内容を確認して完成を確定"}
+              </button>}
+            </div>
+          )}
         </div>
       </footer>
 
