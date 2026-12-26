@@ -18786,14 +18786,16 @@ export function Scene_BookBuilder({
     .sort((a, b) => includedStoryIds.indexOf(a.id) - includedStoryIds.indexOf(b.id)),
   [bookStories, includedStoryIds]);
 
+  const { title: displayedCoverTitle, subtitle: displayedCoverSubtitle,
+    footerText: displayedCoverFooter } = displayedCoverPreview;
   const previewEdition = useMemo(() => includedStories.some(answer => getStoryBody(answer).trim()
       || (bookMediaByAnswerId[answer.id] || []).some(media => media.asset_type === 'photo'
         && media.url && media.meta_json?.book_layout?.placement !== 'excluded'))
     ? editionFromBookWork({
-        title: bookTitle,
-        subtitle: bookSubtitle,
+        title: displayedCoverTitle,
+        subtitle: displayedCoverSubtitle,
         subjectName: project?.subject_name || project?.person_name || "",
-        footerText: bookFooterText,
+        footerText: displayedCoverFooter,
         includeWebBookQr,
         answers: includedStories,
         contributions: bookContributions,
@@ -18804,7 +18806,7 @@ export function Scene_BookBuilder({
           : paperSettings
       })
     : null,
-  [includedStories, bookContributions, bookTitle, bookSubtitle, bookFooterText, includeWebBookQr,
+  [includedStories, bookContributions, displayedCoverTitle, displayedCoverSubtitle, displayedCoverFooter, includeWebBookQr,
     project?.subject_name, project?.person_name, bookMediaByAnswerId, bookWork?.confirmed_at, bookWork?.snapshot, questionSet, paperPhotoSizes, paperPhotoChoices]);
   const previewPages = useMemo(() => previewEdition ? buildBookPages(previewEdition) : [], [previewEdition]);
   const paperStories = new Map((previewEdition?.stories ?? []).map((story, index) =>
@@ -19047,15 +19049,15 @@ export function Scene_BookBuilder({
                 </div>
                 <fieldset disabled={readOnly} className="book-finishing__title-fields">
                   <label>タイトル
-                    <input type="text" value={showingPremium ? premiumTitle : bookTitle} className="quiet-input"
+                    <input type="text" value={displayedCoverTitle} className="quiet-input"
                       onChange={event => setDisplayedCoverTitle(event.target.value)} />
                   </label>
                   <label>サブタイトル
-                    <input type="text" value={showingPremium ? premiumSubtitle : bookSubtitle} className="quiet-input"
+                    <input type="text" value={displayedCoverSubtitle} className="quiet-input"
                       placeholder="任意" onChange={event => setDisplayedCoverSubtitle(event.target.value)} />
                   </label>
                   <label>表紙下部の一行
-                    <input type="text" value={showingPremium ? premiumFooterText : bookFooterText} className="quiet-input"
+                    <input type="text" value={displayedCoverFooter} className="quiet-input"
                       placeholder="任意" maxLength={30} onChange={event => setDisplayedCoverFooter(event.target.value)} />
                   </label>
                 </fieldset>

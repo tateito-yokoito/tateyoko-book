@@ -111,7 +111,10 @@ serve(async request => {
           status: orderResult.data.status, order_type: orderResult.data.order_type,
           product_code: orderResult.data.product_code,
           total_amount: orderResult.data.amount_total,
-          shipping_address: orderResult.data.shipping_address },
+          shipping_address: orderResult.data.shipping_address,
+          design_snapshot: {
+            standard_reprints_by_color: orderResult.data.design_snapshot?.standard_reprints_by_color ?? null,
+          } },
         coverShippingAddress: coverResult.data?.shipping_address || null,
         pdfUrl, printPdfUrl, publication, items });
     }

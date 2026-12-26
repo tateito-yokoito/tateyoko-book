@@ -52,7 +52,7 @@ serve(async request => {
   let currentStage = "paid_order";
   try {
     const { data: order, error: orderError } = await admin.from("commerce_orders")
-      .select("id,status,book_project_id").eq("id", orderId).single();
+      .select("id,status,book_project_id,edition_v2").eq("id", orderId).single();
     if (orderError || !order || !["paid", "zero_paid"].includes(order.status)
       || order.book_project_id !== job.book_project_id) throw new Error("Paid order mismatch");
     const { data: opsCase, error: opsError } = await admin.from("book_ops_cases")
@@ -140,12 +140,16 @@ serve(async request => {
     }
     const questions = new Map((Array.isArray(snapshot.questions) ? snapshot.questions : [])
       .map((question: Record<string, any>) => [question.id, question]));
+    // The production job renders the primary purchased edition's interior.
+    const cover = snapshot.cover || {};
+    const premiumCover = (order.edition_v2 ?? snapshot.project?.purchased_edition_v2) === "premium";
     const edition = {
       schemaVersion: 1, mode: "proof", paperLayout: photoFirst ? paper.version : "legacy-v1", editionId: opsCase?.current_revision_id || work.id,
-      title: snapshot.cover?.title || snapshot.project?.title || "わたしの物語",
-      subtitle: snapshot.cover?.subtitle || "",
+      title: (premiumCover ? cover.premium_title ?? cover.title : cover.title)
+        ?? snapshot.project?.title ?? "わたしの物語",
+      subtitle: (premiumCover ? cover.premium_subtitle ?? cover.subtitle : cover.subtitle) ?? "",
       subjectName: snapshot.subject?.display_name || snapshot.subject?.preferred_name || "",
-      footerText: snapshot.cover?.footer_text || "",
+      footerText: (premiumCover ? cover.premium_footer_text ?? cover.footer_text : cover.footer_text) ?? "",
       includeWebBookQr: snapshot.cover?.include_web_book_qr === true,
       webBookUrl: snapshot.cover?.include_web_book_qr === true ? permanentUrl : null,
       stories: stories.map(story => {

@@ -121,7 +121,7 @@ export function buildBookPages(edition, profile = BOOK_PRINT_PROFILE) {
   if (edition?.schemaVersion !== BOOK_EDITION_SCHEMA_VERSION) throw new Error("Unsupported book edition schema");
   const pages = [];
   const add = page => pages.push({ ...page, pageNumber: pages.length + 1 });
-  add({ kind: "title", title: edition.title, subtitle: edition.subtitle, subjectName: edition.subjectName });
+  add({ kind: "title", title: edition.title, subtitle: edition.subtitle, footerText: edition.footerText });
   if (edition.includeWebBookQr) add({ kind: "web-entry", webBookUrl: edition.webBookUrl });
 
   // Reserve the contents pages before pagination. Their entries are filled
