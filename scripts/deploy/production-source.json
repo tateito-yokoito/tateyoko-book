@@ -2453,5 +2453,14 @@
     "migrations": [],
     "productionCustomerWrites": "none",
     "verification": "TEST and production browser; editorial B5 12 pt proof, continued historical 16 pt rendering, production operator preview and actual proof agree on all seven themes and all 25 story opening page numbers."
+  },
+  "studioDraftPortraitRetentionRelease": {
+    "sourceCommit": "8e0f9a86f451bbb11e4513d9592b943d295e6eb0",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/259",
+    "migrations": [
+      "20261226230912"
+    ],
+    "testMigration": "20261226230529",
+    "verification": "TEST and production function and trigger inspection. TEST verified editing and ready portraits protected, unattached/detached portraits eligible and claimed objects rejected. No change to Vercel, Edge, Stripe or customer data by this migration."
   }
 }
