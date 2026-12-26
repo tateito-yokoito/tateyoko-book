@@ -96,3 +96,48 @@ assert.deepEqual(contents.map(row => row.question), [
   "初めての仕事は？", "休日の楽しみは？", "家族で過ごした日は？", "縁側で夕日を眺めました",
 ]);
 assert.equal(questionForStory(familyAnswers[3], familyQuestions), null);
+
+// Interview drafts expose the chapter fields directly. Handover stores the
+// same fields in question metadata. Neither form uses a curriculum code.
+const importedChapters = [
+  { code: "chapter-a1111111", label: "本を残す理由", count: 2 },
+  { code: "chapter-b2222222", label: "幼い頃", count: 5 },
+  { code: "chapter-c3333333", label: "夢中になったこと", count: 4 },
+  { code: "chapter-d4444444", label: "学びの記憶", count: 4 },
+  { code: "chapter-e5555555", label: "働いてきた日々", count: 4 },
+  { code: "chapter-f6666666", label: "家族との暮らし", count: 4 },
+  { code: "chapter-a7777777", label: "次の世代へ", count: 2 },
+];
+const importedStories = importedChapters.flatMap(({ code, label, count }, index) =>
+  Array.from({ length: count }, (_, storyIndex) => ({
+    id: `${code}-${storyIndex}`,
+    label,
+    code,
+    order: index + 1,
+    title: `サンプルの語り ${index + 1}-${storyIndex + 1}`,
+  })));
+for (const handedOver of [false, true]) {
+  const questions = importedStories.map(story => {
+    const fields = { theme_code: story.code, theme_label: story.label, theme_order: story.order };
+    return { id: story.id, text: story.title,
+      ...(handedOver ? { meta_json: { ...fields, interview: true } } : fields) };
+  });
+  const importedEdition = editionFromBookWork({
+    title: "テーマ別目次のサンプル",
+    answers: importedStories.map(story => ({
+      id: story.id, user_question_id: story.id, transcript_edited: "目次確認用のサンプル本文です。",
+    })),
+    questionForAnswer: answer => questionForStory(answer, questions),
+  });
+  assert.deepEqual(importedEdition.stories.map(story => [story.themeCode, story.themeLabel, story.themeOrder]),
+    importedStories.map(story => [story.code, story.label, story.order]));
+  const importedPages = buildBookPages(importedEdition);
+  const importedContents = importedPages.filter(page => page.kind === "contents").flatMap(page => page.entries);
+  assert.deepEqual(importedContents.filter(row => row.startsTheme).map(row => row.themeLabel),
+    importedChapters.map(chapter => chapter.label));
+  const openers = new Map(importedPages.filter(page => page.kind === "story-opener")
+    .map(page => [page.storyId, page.pageNumber]));
+  assert.deepEqual(importedContents.map(row => row.pageNumber), importedStories.map(story => openers.get(story.id)));
+  const importedHtml = renderBookPrintHtml(importedEdition);
+  for (const { label } of importedChapters) assert.ok(importedHtml.includes(`class="contents-theme">${label}</li>`));
+}
