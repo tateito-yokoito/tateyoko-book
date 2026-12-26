@@ -90,6 +90,8 @@ export default function WebBook({ publication, resolveAsset, previewLabel, onClo
   const button = (item,index=0,video=null,label='声を聴く',small=false) => <button type="button" className={`wb-play ${small?'wb-name-play':''}`} aria-label={label} onClick={() => play(item,index,video)}>{playing === (video?`v${video.videoIndex}`:`a${item.order}`) ? <Pause size={small?17:20}/> : small ? <Volume2 size={17}/> : <Play size={20}/>}</button>;
   const openStory = item => {setVideoStart(null);setStory(item);window.scrollTo?.({top:0});};
   const toggleChapter = key => setOpened(old => { const next = new Set(old); next.has(key) ? next.delete(key) : next.add(key); return next; });
+  const nameAudioButton = !publication.sampleCover && !publication.coverImageUrl && sections.name?.audio?.length
+    ? button(sections.name,0,null,'名前の声を聴く',true) : null;
   const videoView=storyVideo?<WebBookVideoPlayer key={storyVideo.videoIndex} ref={videoPlayer} video={storyVideo} resolve={()=>mediaAsset('video',story,0,storyVideo)} autoStart={videoStart===storyVideo.videoIndex} onPlay={()=>{player.current?.pause();setPlaying(null);}}/>:null;
   const milestone = (item, closing=false) => {
     if(!item)return null;
@@ -129,10 +131,10 @@ export default function WebBook({ publication, resolveAsset, previewLabel, onClo
         {nextEntry&&<section className="wb-next-story" aria-label="次の語りへの案内"><p className="wb-eyebrow">{nextEntry.chapterKey===storyEntry?.chapterKey?'次の語り':<>次の章　<span>{nextEntry.chapterLabel}</span></>}</p><button onClick={()=>openStory(nextEntry.item)}><span>{nextEntry.title}</span><span aria-hidden="true">→</span></button></section>}
         {previousEntry&&<button className="wb-back wb-previous-story" onClick={()=>openStory(previousEntry.item)}>← 前の語り</button>}
       </article> : <>
-        <WebBookCover publication={publication} coverUrl={cover}
-          nameAudioButton={sections.name?.audio?.length ? button(sections.name,0,null,'名前の声を聴く',true):null}/>
-        {(publication.subjectName || createdOn) && <div className="wb-cover-meta">
-          {publication.subjectName}{publication.subjectName && createdOn && '｜'}{createdOn && `${createdOn} 作成`}
+        <WebBookCover publication={publication} coverUrl={cover} />
+        {(publication.subjectName || createdOn || nameAudioButton) && <div className="wb-cover-meta">
+          <span>{publication.subjectName}{publication.subjectName && createdOn && '｜'}{createdOn && `${createdOn} 作成`}</span>
+          {nameAudioButton}
         </div>}
         {!!audioSequence.length&&<div className="wb-listen-book-entry"><button className="wb-listen-book" onClick={()=>startContinuous()}><Play size={18} aria-hidden="true"/>声で、この人生を辿る</button></div>}
         {sections.now.some(Boolean)&&<section className="wb-now"><h2>今の私</h2>{sections.now.map((item,i)=>item&&<div className="wb-now-row" key={item.order}><div><button className="wb-title-button" onClick={()=>openStory(item)}>{i===0?'最近の暮らし':'日々の楽しみ'}</button>{item.transcript&&<p>{item.transcript}</p>}</div>{item.audio?.length?button(item,0,null,`${i===0?'最近の暮らし':'日々の楽しみ'}を聴く`):null}</div>)}</section>}

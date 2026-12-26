@@ -664,6 +664,29 @@
 .book-cover-editor-dialog__choices > button { padding-inline: 6px; }
 .book-cover-editor-dialog__choices > div > button { flex: none; white-space: nowrap; }
 .book-cover-editor-dialog__choices button[aria-pressed="true"] { font-weight: 700; outline: 1px solid currentColor; outline-offset: -2px; }
+.book-cover-preview__standard-plane {
+  position: absolute;
+  left: 29.83425%;
+  top: 8.47145%;
+  width: 40.05525%;
+  aspect-ratio: 182 / 257;
+}
+.book-cover-preview__web-note {
+  position: absolute;
+  inset-inline-end: 2%;
+  inset-block-end: 4%;
+  max-inline-size: 24%;
+  padding: 4px clamp(4px, 1.5cqw, 8px);
+  border-radius: 6px;
+  background: #fffdf4f5;
+  color: #264539;
+  font-size: clamp(11px, 2.65cqw, 13px);
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 1px 5px #24190d23;
+}
 .book-cover-editor-dialog__preview .book-cover-preview { max-width: min(100%, 315px, 48dvh); }
 .book-cover-editor-dialog__fields { display: flex; gap: 7px; margin-block: 6px; }
 .book-cover-editor-dialog__fields label { flex: 1; min-width: 0; font-size: 12px; }
