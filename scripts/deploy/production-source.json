@@ -2462,5 +2462,16 @@
     ],
     "testMigration": "20261226230529",
     "verification": "TEST and production function and trigger inspection. TEST verified editing and ready portraits protected, unattached/detached portraits eligible and claimed objects rejected. No change to Vercel, Edge, Stripe or customer data by this migration."
+  },
+  "macEditorialWorkspaceEntry": {
+    "date": "2026-12-27",
+    "sourceCommit": "c9263f0b1a263740ffddbfafd4859d922d3aed3a",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/260",
+    "service": "jp.tateito.interview-mac",
+    "previousServiceSource": "438f1b9406228f37f9a1b7a1c6cb4ce2da7277d5",
+    "verification": "本番運営管理にログイン済みのSafariで、インタビュー制作 → 現金受注 C-1（本人未公開）→ Macで制作を開くを実行。保存済みの作業画面で6テーマ、全18話入稿可、選挙の話と3段階比較への入口を確認。テストで停止後の起動と案件不一致の拒否を確認。原稿編集、BOOKへの反映、本人への引き渡しは実行していない。",
+    "vercelChanged": false,
+    "supabaseChanged": false,
+    "stripeChanged": false
   }
 }
