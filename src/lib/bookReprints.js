@@ -2,7 +2,7 @@ export const STANDARD_REPRINT_COLORS = [
   { value: "#a9bcb6", label: "セージグリーン" },
   { value: "#c9aaa7", label: "ダスティローズ" },
   { value: "#e8e0d6", label: "アイボリー" },
-  { value: "#182b48", label: "ネイビー" }
+  { value: "#182b48", label: "スモーキーネイビー", swatch: "#46586e" }
 ];
 
 export const standardReprintColor = value =>

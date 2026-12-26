@@ -39,6 +39,7 @@ import { renderBookPrintHtml } from "./lib/bookPrintHtml.js";
 import saveDraftBookPdf from "./lib/saveDraftBookPdf.js";
 import { resolveBookTheme } from "./lib/bookTheme.js";
 import { STANDARD_REPRINT_COLORS, standardReprintColor, standardReprintsFromSettings, standardReprintCount } from "./lib/bookReprints.js";
+import { bookCoverFirstPaint } from "./lib/bookCoverFirstPaint.js";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import { BOOK_PHOTO_LAYOUT_LABELS, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, planBookStoryPhotos,
   selectedBookPhotoLayout } from "./lib/bookPhotoLayout.js";
@@ -14555,7 +14556,7 @@ const PRINT_COVER_COLORS = [
   { label: "セージグリーン", shortLabel: "セージ", value: "#a9bcb6", ink: "#294b43", image: "/site/book-covers/print-sage-green.png", softcoverImage: "/site/book-covers/softcover-paper-sage-green.jpg" },
   { label: "ダスティローズ", shortLabel: "ローズ", value: "#c9aaa7", ink: "#4e3540", image: "/site/book-covers/print-dusty-rose.png", softcoverImage: "/site/book-covers/softcover-paper-dusty-rose.jpg" },
   { label: "アイボリー", shortLabel: "アイボリー", value: "#e8e0d6", ink: "#26394a", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-paper-ivory.jpg" },
-  { label: "ネイビー", shortLabel: "ネイビー", value: "#182b48", ink: "#f1e9dc", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-paper-navy.jpg" }
+  { label: "スモーキーネイビー", shortLabel: "ネイビー", value: "#182b48", ink: "#f1e9dc", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-paper-smoky-navy.jpg" }
 ];
 
 const DEFAULT_COVER_PHOTO_TRANSFORM = {
@@ -15051,12 +15052,31 @@ function CoverPhotoCorrectionFlow({
   );
 }
 
+function BookCoverBackdrop({ src, alt, className, priority }) {
+  const poster = bookCoverFirstPaint[src];
+  const [decoded, setDecoded] = useState(false);
+
+  return <>
+    {poster && <img src={poster} alt={alt} className={className} data-cover-poster="" />}
+    <img src={src} alt={poster ? "" : alt} aria-hidden={poster ? true : undefined}
+      className={className} fetchPriority={priority ? "high" : "auto"}
+      loading="eager" decoding="async" data-cover-full="" data-cover-decoded={decoded}
+      style={poster && !decoded ? { opacity: 0 } : undefined}
+      onLoad={async event => {
+        const image = event.currentTarget;
+        try { await image.decode(); } catch { return; }
+        setDecoded(true);
+      }} />
+  </>;
+}
+
 function BookCoverPreview({
   title,
   subtitle,
   footerText,
   coverPhoto,
   samplePhoto = false,
+  priority = false,
   coverColor = CLOTH_COVER_COLORS[0].value,
   coverStyle = "cloth",
   bindingType = "hardcover"
@@ -15069,6 +15089,8 @@ function BookCoverPreview({
     ({ value }) => value.toLowerCase() === normalizedColor
   ) || coverOptions[0];
   const isPremiumCloth = !isPrint && selectedCover.value === PREMIUM_CLOTH_COLOR;
+  const coverImage = isPremiumCloth ? "/site/book-covers/premium-cloth-matched-paper.jpg"
+    : isSoftcover ? selectedCover.softcoverImage : selectedCover.image;
   const printInk = selectedCover.ink || "#26394a";
   const coverTextStyle = !isPrint
     ? {
@@ -15109,14 +15131,10 @@ function BookCoverPreview({
         className={`book-cover-preview relative w-full max-w-[760px] overflow-hidden ${isPremiumCloth || isSoftcover ? "aspect-[4/3]" : "aspect-[1067/809]"}`}
         style={{ containerType: "inline-size" }}
       >
-        <img
-          src={isPremiumCloth ? "/site/book-covers/premium-cloth-matched-paper.jpg"
-            : isSoftcover ? selectedCover.softcoverImage : selectedCover.image}
+        <BookCoverBackdrop key={coverImage} src={coverImage} priority={priority}
           alt={`${isSoftcover ? "たて糸♾️よこ糸ブック-スタンダード冊子" : isPrint ? "プリントカバーのたて糸♾️よこ糸ブック-プレミアム冊子" : "布張りカバーのたて糸♾️よこ糸ブック-プレミアム冊子"}・${selectedCover.label}の完成イメージ`}
           className={isPremiumCloth || isSoftcover ? "absolute inset-0 h-full w-full"
-            : "absolute left-[-20.34%] top-[-16.07%] h-[125.96%] w-[144.61%] max-w-none"}
-          loading="eager"
-        />
+            : "absolute left-[-20.34%] top-[-16.07%] h-[125.96%] w-[144.61%] max-w-none"} />
 
         <CoverPerspectivePlane bindingType={bindingType}
           planeClassName={isPremiumCloth ? "absolute left-[29.7%] top-[8.65%] h-[83.1%] w-[40.7%]" : undefined}>
@@ -18898,7 +18916,7 @@ export function Scene_BookBuilder({
                   <span>{editionCoverCopy[shownCover][1]}</span>
                 </div>
                 <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
-                  <BookCoverPreview {...displayedCoverPreview} />
+                  <BookCoverPreview {...displayedCoverPreview} priority />
                 </div>
               </div>
               {!viewerOnly && <div className="glass-card book-finishing__cover-settings">
@@ -18936,7 +18954,7 @@ export function Scene_BookBuilder({
                         if (purchasedCover === "premium") setComparisonStandardColor(color.value);
                         else setPrintCoverColor(color.value);
                       }}>
-                      <span style={{backgroundColor: color.value}} aria-hidden="true" />{color.shortLabel}
+                      <span style={{backgroundColor: standardReprintColor(color.value).swatch ?? color.value}} aria-hidden="true" />{color.shortLabel}
                     </button>)}
                   </div>
                   <p className="book-finishing__cover-hint">オプションで、ほかの色も追加できます。</p>
@@ -19473,7 +19491,7 @@ export function Scene_BookBuilder({
                     <span>{quoteAmountLabel(orderQuote?.standard_reprint_catalog_amount)}</span></div>
                   {commerceV2Project && <ul className="book-finishing__color-summary">
                     {standardReprints.filter(row => row.count > 0).map(row =>
-                      <li key={row.color}><span style={{backgroundColor:row.color}} aria-hidden="true"/>
+                      <li key={row.color}><span style={{backgroundColor:standardReprintColor(row.color).swatch ?? row.color}} aria-hidden="true"/>
                         {standardReprintColor(row.color).label} {row.count}冊</li>)}
                   </ul>}
                 </div>}
