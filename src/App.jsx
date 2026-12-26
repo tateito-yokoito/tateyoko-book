@@ -14552,10 +14552,10 @@ const CLOTH_COVER_COLORS = [
 ];
 
 const PRINT_COVER_COLORS = [
-  { label: "セージグリーン", shortLabel: "セージ", value: "#a9bcb6", ink: "#294b43", image: "/site/book-covers/print-sage-green.png", softcoverImage: "/site/book-covers/softcover-sage-green.png" },
-  { label: "ダスティローズ", shortLabel: "ローズ", value: "#c9aaa7", ink: "#4e3540", image: "/site/book-covers/print-dusty-rose.png", softcoverImage: "/site/book-covers/softcover-dusty-rose.png" },
-  { label: "アイボリー", shortLabel: "アイボリー", value: "#e8e0d6", ink: "#26394a", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-ivory.png" },
-  { label: "ネイビー", shortLabel: "ネイビー", value: "#182b48", ink: "#f1e9dc", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-navy.png" }
+  { label: "セージグリーン", shortLabel: "セージ", value: "#a9bcb6", ink: "#294b43", image: "/site/book-covers/print-sage-green.png", softcoverImage: "/site/book-covers/softcover-paper-sage-green.jpg" },
+  { label: "ダスティローズ", shortLabel: "ローズ", value: "#c9aaa7", ink: "#4e3540", image: "/site/book-covers/print-dusty-rose.png", softcoverImage: "/site/book-covers/softcover-paper-dusty-rose.jpg" },
+  { label: "アイボリー", shortLabel: "アイボリー", value: "#e8e0d6", ink: "#26394a", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-paper-ivory.jpg" },
+  { label: "ネイビー", shortLabel: "ネイビー", value: "#182b48", ink: "#f1e9dc", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-paper-navy.jpg" }
 ];
 
 const DEFAULT_COVER_PHOTO_TRANSFORM = {
@@ -14726,17 +14726,15 @@ function CoverPhotoFrame({ photo, showGrid = false, backgroundColor = "rgba(0,0,
   );
 }
 
-function getCoverPlaneTransform(width, height) {
+function getCoverPlaneTransform(width, height, bindingType) {
   if (!width || !height) return "none";
 
-  // The generated mockups share one photographed cover plane. Mapping every
-  // overlay through this quadrilateral keeps photos and all typography on the
-  // same physical surface instead of giving each element an independent tilt.
+  // Match the photographed front-cover corners for each binding.
   const points = [
     { x: 0, y: height * 0.0075 },
-    { x: width, y: 0 },
+    { x: bindingType === "softcover" ? width * 0.997 : width, y: 0 },
     { x: width, y: height },
-    { x: 0, y: height * 0.964 }
+    { x: bindingType === "softcover" ? width * 0.004 : 0, y: height * 0.964 }
   ];
   const [topLeft, topRight, bottomRight, bottomLeft] = points;
   const dx1 = topRight.x - bottomRight.x;
@@ -14774,7 +14772,7 @@ function CoverPerspectivePlane({ children, bindingType = "hardcover", planeClass
   }, []);
 
   const planeClass = bindingType === "softcover"
-    ? "absolute left-[29.7%] top-[11.1%] h-[79.9%] w-[43.5%]"
+    ? "absolute left-[29.84%] top-[8.47%] h-[81.03%] w-[40.06%]"
     : "absolute left-[32.15%] top-[9.77%] h-[83.71%] w-[38.67%]";
 
   return (
@@ -14783,7 +14781,7 @@ function CoverPerspectivePlane({ children, bindingType = "hardcover", planeClass
         ref={frameRef}
         className="absolute inset-0"
         style={{
-          transform: getCoverPlaneTransform(frameSize.width, frameSize.height),
+          transform: getCoverPlaneTransform(frameSize.width, frameSize.height, bindingType),
           transformOrigin: "0 0",
           willChange: "transform"
         }}
@@ -15108,14 +15106,14 @@ function BookCoverPreview({
   return (
     <div className="flex justify-center" aria-label="表紙プレビュー">
       <div
-        className={`book-cover-preview relative w-full max-w-[760px] overflow-hidden ${isPremiumCloth ? "aspect-[4/3]" : "aspect-[1067/809]"}`}
+        className={`book-cover-preview relative w-full max-w-[760px] overflow-hidden ${isPremiumCloth || isSoftcover ? "aspect-[4/3]" : "aspect-[1067/809]"}`}
         style={{ containerType: "inline-size" }}
       >
         <img
           src={isPremiumCloth ? "/site/book-covers/premium-cloth-matched-paper.jpg"
             : isSoftcover ? selectedCover.softcoverImage : selectedCover.image}
           alt={`${isSoftcover ? "たて糸♾️よこ糸ブック-スタンダード冊子" : isPrint ? "プリントカバーのたて糸♾️よこ糸ブック-プレミアム冊子" : "布張りカバーのたて糸♾️よこ糸ブック-プレミアム冊子"}・${selectedCover.label}の完成イメージ`}
-          className={isPremiumCloth ? "absolute inset-0 h-full w-full"
+          className={isPremiumCloth || isSoftcover ? "absolute inset-0 h-full w-full"
             : "absolute left-[-20.34%] top-[-16.07%] h-[125.96%] w-[144.61%] max-w-none"}
           loading="eager"
         />
@@ -15123,14 +15121,14 @@ function BookCoverPreview({
         <CoverPerspectivePlane bindingType={bindingType}
           planeClassName={isPremiumCloth ? "absolute left-[29.7%] top-[8.65%] h-[83.1%] w-[40.7%]" : undefined}>
           {isPrint && coverPhoto?.url && (
-            <div className={`absolute left-[11%] top-[33.69%] w-[78%] ${isSoftcover ? "h-[42%]" : "h-[36%]"}`}>
+            <div className={`absolute left-[11%] w-[78%] ${isSoftcover ? "top-[30.5%] h-[40%]" : "top-[33.69%] h-[36%]"}`}>
               <CoverPhotoFrame photo={coverPhoto} backgroundColor="transparent" className="relative h-full w-full" />
               {samplePhoto && <span className="book-cover-sample-label">sample</span>}
             </div>
           )}
 
           <div
-            className={`absolute text-center ${isPrint ? "left-[2.64%] top-[15.03%] w-[97.23%]" : "left-[6.36%] top-[30.82%] w-[89.76%]"}`}
+            className={`absolute text-center ${isPrint ? "left-[2.64%] w-[97.23%]" : "left-[6.36%] w-[89.76%]"} ${isSoftcover ? "top-[16.5%]" : isPrint ? "top-[15.03%]" : "top-[30.82%]"}`}
           >
             <p
               className="line-clamp-2 whitespace-pre-wrap text-balance text-narrative leading-[1.45] tracking-[0.08em]"
