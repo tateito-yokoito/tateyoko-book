@@ -15236,7 +15236,7 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
               </button>)}
             </div>
             {kind === "title" && visible.length > 3 && <button type="button" aria-label="候補を右にスクロール"
-              className="book-cover-suggestions__control" onClick={() => {
+              className="book-cover-suggestions__control book-cover-editor-dialog__scroll-next" onClick={() => {
                 const element = scroller.current;
                 if (!element) return;
                 const atEnd = element.scrollLeft >= element.scrollWidth - element.clientWidth - 2;
@@ -15250,17 +15250,19 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
               subtitle={kind === "title" ? draft.subtitle : preview.subtitle}
               footerText={kind === "footer" ? draft.line : preview.footerText} />
           </div>
-          <div className="book-cover-editor-dialog__fields">
-            {kind === "footer"
-              ? <label>表紙下部の一行<input value={draft.line} maxLength={30} onChange={event => change("line", event.target.value)} /></label>
-              : <>
-                <label>タイトル<input value={draft.title} maxLength={40} onChange={event => change("title", event.target.value)} /></label>
-                <label>サブタイトル<input value={draft.subtitle} maxLength={60} onChange={event => change("subtitle", event.target.value)} /></label>
-              </>}
-          </div>
-          <div className="book-cover-editor-dialog__bar justify-end">
-            <button type="button" className="book-cover-suggestions__action" disabled={kind === "title" && !draft.title.trim()}
-              onClick={() => kind === "footer" ? onSelectFooter(draft.line) : onSelect(draft)}>採用する</button>
+          <div className="book-cover-editor-dialog__edit">
+            <div className="book-cover-editor-dialog__fields">
+              {kind === "footer"
+                ? <label>表紙下部の一行<input value={draft.line} maxLength={30} onChange={event => change("line", event.target.value)} /></label>
+                : <>
+                  <label>タイトル<input value={draft.title} maxLength={40} onChange={event => change("title", event.target.value)} /></label>
+                  <label>サブタイトル<input value={draft.subtitle} maxLength={60} onChange={event => change("subtitle", event.target.value)} /></label>
+                </>}
+            </div>
+            <div className="book-cover-editor-dialog__bar justify-end">
+              <button type="button" className="book-cover-suggestions__action" disabled={kind === "title" && !draft.title.trim()}
+                onClick={() => kind === "footer" ? onSelectFooter(draft.line) : onSelect(draft)}>採用する</button>
+            </div>
           </div>
         </>}
       </div>
@@ -18971,17 +18973,19 @@ export function Scene_BookBuilder({
                     </button>
                     <details>
                       <summary>風景から選ぶ</summary>
-                      <div role="group" aria-label="表紙に使う風景" className="book-finishing__landscapes">
-                        {standardLandscapeChoices.map(choice => <button type="button" key={choice.url}
-                          className="book-finishing__control" aria-pressed={showSamplePhoto && landscape === choice}
-                          onClick={() => { setLandscape(choice); setPreviewLandscape(true); }}>
-                          <img src={choice.url} alt="" />{choice.label}
-                        </button>)}
+                      <div className="book-finishing__landscape-panel">
+                        <div role="group" aria-label="表紙に使う風景" className="book-finishing__landscapes">
+                          {standardLandscapeChoices.map(choice => <button type="button" key={choice.url}
+                            className="book-finishing__control" aria-pressed={showSamplePhoto && landscape === choice}
+                            onClick={() => { setLandscape(choice); setPreviewLandscape(true); }}>
+                            <img src={choice.url} alt="" />{choice.label}
+                          </button>)}
+                        </div>
+                        <button type="button" className="book-finishing__control mt-2" disabled={landscapeSaving || coverPhotoSaving}
+                          onClick={applyLandscape}>この風景を表紙に使う</button>
+                        {coverPhoto && previewLandscape && <button type="button" className="book-finishing__control mt-2"
+                          onClick={() => setPreviewLandscape(false)}>写真に戻す</button>}
                       </div>
-                      <button type="button" className="book-finishing__control mt-2" disabled={landscapeSaving || coverPhotoSaving}
-                        onClick={applyLandscape}>この風景を表紙に使う</button>
-                      {coverPhoto && previewLandscape && <button type="button" className="book-finishing__control mt-2"
-                        onClick={() => setPreviewLandscape(false)}>写真に戻す</button>}
                     </details>
                   </div>}
                 </div>}
