@@ -36,7 +36,7 @@ import { logActivity } from "./lib/activityLog.js";
 import { createSupportJourney } from './lib/supportJourney.js';
 import { loadBookWork, measureBookPhotos } from "./lib/bookWork.js";
 import { editionFromBookWork } from "./lib/bookEditionAdapter.js";
-import { BOOK_PRINT_PROFILE, buildBookPages, selectedBookText } from "./lib/bookEdition.js";
+import { BOOK_EDITORIAL_TYPOGRAPHY, BOOK_PRINT_PROFILE, buildBookPages, selectedBookText } from "./lib/bookEdition.js";
 import { renderBookPrintHtml } from "./lib/bookPrintHtml.js";
 import saveDraftBookPdf from "./lib/saveDraftBookPdf.js";
 import { resolveBookTheme } from "./lib/bookTheme.js";
@@ -17890,7 +17890,7 @@ export function Scene_BookBuilder({
   const [bookMediaByAnswerId, setBookMediaByAnswerId] = useState({});
   const [paperPhotoSizes, setPaperPhotoSizes] = useState({});
   const [paperPhotoChoices, setPaperPhotoChoices] = useState({});
-  const paperSettings = { version: PHOTO_FIRST_PAPER_LAYOUT, choices: paperPhotoChoices, photoSizes: paperPhotoSizes };
+  const paperSettings = { version: PHOTO_FIRST_PAPER_LAYOUT, typography: BOOK_EDITORIAL_TYPOGRAPHY, choices: paperPhotoChoices, photoSizes: paperPhotoSizes };
   const [storiesLoading, setStoriesLoading] = useState(false);
   const [includedStoryIds, setIncludedStoryIds] = useState([]);
   const [bookWork, setBookWork] = useState(null);

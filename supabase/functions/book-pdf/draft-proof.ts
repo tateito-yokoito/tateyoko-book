@@ -41,6 +41,8 @@ export async function renderDraftBookProof({
   if (work.confirmed_at) {
     edition.paperLayout = work.snapshot?.cover?.paper_layout?.version === "photo-first-v1"
       ? "photo-first-v1" : "legacy-v1";
+    edition.typography = work.snapshot?.cover?.paper_layout?.typography === "editorial-b5-v1"
+      ? "editorial-b5-v1" : null;
   } else if (edition.paperLayout !== "photo-first-v1") {
     // Cached pre-release clients request proofs without a layout version.
     edition.paperLayout = "legacy-v1";

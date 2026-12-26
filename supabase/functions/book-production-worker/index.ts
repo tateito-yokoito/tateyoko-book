@@ -145,6 +145,7 @@ serve(async request => {
     const premiumCover = (order.edition_v2 ?? snapshot.project?.purchased_edition_v2) === "premium";
     const edition = {
       schemaVersion: 1, mode: "proof", paperLayout: photoFirst ? paper.version : "legacy-v1", editionId: opsCase?.current_revision_id || work.id,
+      typography: photoFirst ? paper?.typography ?? null : null,
       title: (premiumCover ? cover.premium_title ?? cover.title : cover.title)
         ?? snapshot.project?.title ?? "わたしの物語",
       subtitle: (premiumCover ? cover.premium_subtitle ?? cover.subtitle : cover.subtitle) ?? "",

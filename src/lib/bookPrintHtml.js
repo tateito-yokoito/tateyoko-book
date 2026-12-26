@@ -1,6 +1,6 @@
 import { renderBookPrintHtml as renderLegacyPrintHtml } from "./bookPrintHtmlLegacy.js";
 import { LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT } from "./bookPhotoLayout.js";
-import { BOOK_PRINT_PROFILE, buildBookPages } from "./bookEdition.js";
+import { bookPrintProfile, buildBookPages } from "./bookEdition.js";
 
 import { bookQuestionLines } from "./bookPagination.js";
 export { bookQuestionLines } from "./bookPagination.js";
@@ -20,8 +20,8 @@ const imageTag = (photo, className = "story-photo", eagerImages = false, pageNum
   return `<figure class="${className}"><img src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}" style="object-fit:${fit};object-position:${x}% ${y}%" />${photo.caption
     ? `<figcaption>${escapeHtml(photo.caption)}</figcaption>` : ""}</figure>`;
 };
-const bodyMarkup = ({ paragraphs, continuesParagraph }) => `<div class="body-copy">${paragraphs.map((paragraph, index) =>
-  `<p${index === 0 && continuesParagraph ? ' class="continued"' : ""}>${escapeHtml(paragraph)}</p>`).join("")}</div>`;
+const bodyMarkup = ({ paragraphs, continuesParagraph }, editorial) => `<div class="body-copy">${paragraphs.map((paragraph, index) =>
+  `<p${index === 0 && continuesParagraph ? ' class="continued"' : editorial && paragraph.startsWith("――") ? ' class="interview-question"' : ""}>${escapeHtml(paragraph)}</p>`).join("")}</div>`;
 
 function paperPhotoMarkup(page, eagerImages) {
   return `<div class="paper-photos ${page.direction}" style="top:${page.top}mm">${page.figures.map(({ photo, width, height }) =>
@@ -42,7 +42,7 @@ const READER_MESSAGE = [
   "この一冊も、その灯となりますように。"
 ];
 
-const questionMarkup = question => bookQuestionLines(question)
+const questionMarkup = (question, charsPerLine) => bookQuestionLines(question, charsPerLine)
   .map(line => `<span class="question-line">${escapeHtml(line)}</span>`).join("");
 
 export function renderBookPrintHtml(edition, { qrSvg = "", profile,
@@ -50,7 +50,8 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
   if (edition.paperLayout === LEGACY_PAPER_LAYOUT) {
     return renderLegacyPrintHtml(edition, { qrSvg, profile, eagerImages, bleedMm, cmykProfileUrl });
   }
-  profile ??= BOOK_PRINT_PROFILE;
+  profile ??= bookPrintProfile(edition);
+  const editorial = Boolean(profile.editorial);
   if (!Number.isFinite(bleedMm) || bleedMm < 0 || bleedMm > 10) {
     throw new RangeError("Bleed must be between 0 and 10 mm");
   }
@@ -98,22 +99,22 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
          <li class="contents-row${entry.themeLabel ? " themed" : ""}"><span class="contents-question">${escapeHtml(entry.question || "この語り")}</span><span class="contents-page">${entry.pageNumber}</span></li>`
       ).join("")}</ol></div>`;
     } else if (page.photoFirst) {
-      content = `<div class="story-heading"><h2>${questionMarkup(page.question)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.photoPage
-        ? paperPhotoMarkup(page.photoPage, eagerImages) : (page.paragraphs?.length ? bodyMarkup(page) : "")}`;
+      content = `<div class="story-heading"><h2>${questionMarkup(page.question, profile.questionCharsPerLine)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.photoPage
+        ? paperPhotoMarkup(page.photoPage, eagerImages) : (page.paragraphs?.length ? bodyMarkup(page, editorial) : "")}`;
     } else if (page.kind === "story-photos") {
-      content = `<span class="photo-running-title">${escapeHtml(page.question)}</span>${paperPhotoMarkup(page.photoPage, eagerImages)}${page.paragraphs?.length ? bodyMarkup(page) : ""}`;
+      content = `<span class="photo-running-title">${escapeHtml(page.question)}</span>${paperPhotoMarkup(page.photoPage, eagerImages)}${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
     } else if (page.kind === "story-opener") {
-      content = `<div class="story-heading"><h2>${questionMarkup(page.question)}</h2></div>${page.photo ? "" : '<div class="story-divider" aria-hidden="true"></div>'}${imageTag(page.photo, "story-photo", eagerImages, page.pageNumber)}${page.paragraphs?.length ? bodyMarkup(page) : ""}`;
+      content = `<div class="story-heading"><h2>${questionMarkup(page.question, profile.questionCharsPerLine)}</h2></div>${page.photo ? "" : '<div class="story-divider" aria-hidden="true"></div>'}${imageTag(page.photo, "story-photo", eagerImages, page.pageNumber)}${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
     } else if (page.kind === "contribution-divider") {
       content = `<div class="contributor-divider">大切な人たちの語り</div>`;
     } else if (page.kind === "contributor-title") {
       content = `<div class="contributor-title"><span>大切な人たちの語り</span><h2>${escapeHtml(page.responderName)}</h2>${page.relationship ? `<p>${escapeHtml(page.relationship)}</p>` : ""}</div>`;
     } else if (page.kind === "contribution-opener") {
-      content = `<div class="story-heading"><h2>${questionMarkup(page.question)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.paragraphs?.length ? bodyMarkup(page) : ""}`;
+      content = `<div class="story-heading"><h2>${questionMarkup(page.question, profile.questionCharsPerLine)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
     } else if (page.kind === "contribution-body") {
-      content = bodyMarkup(page);
+      content = bodyMarkup(page, editorial);
     } else if (page.kind === "story-body") {
-      content = bodyMarkup(page);
+      content = bodyMarkup(page, editorial);
     } else if (page.kind === "photo") {
       content = imageTag(page.photo, "full-photo", eagerImages, page.pageNumber);
     } else if (page.kind === "photo-half") {
@@ -150,8 +151,8 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .book-page { position: relative; width: ${mediaWidthMm}mm; height: ${mediaHeightMm}mm; overflow: hidden; background: #fff; break-after: page; page-break-after: always; margin: 0 auto 12px; }
     .trim-area { position: absolute; left: ${trimOffsetMm}mm; top: ${trimOffsetMm}mm; width: ${profile.widthMm}mm; height: ${profile.heightMm}mm; overflow: hidden; }
     .title-block { position: absolute; inset: 0; text-align: center; }
-    .title-block h1 { position: absolute; top: 43mm; left: 19mm; right: 19mm; font-size: 20pt; font-weight: 400; letter-spacing: .2em; line-height: 1.7; margin: 0; }
-    .subtitle { position: absolute; top: 73mm; left: 19mm; right: 19mm; font-size: 11pt; line-height: 1.8; margin: 0; }
+    .title-block h1 { position: absolute; top: 43mm; left: 19mm; right: 19mm; font-size: ${editorial ? 24 : 20}pt; font-weight: 400; letter-spacing: ${editorial ? ".12em" : ".2em"}; line-height: 1.7; margin: 0; }
+    .subtitle { position: absolute; top: 73mm; left: 19mm; right: 19mm; font-size: ${editorial ? 13 : 11}pt; line-height: 1.8; margin: 0; }
     .title-footer { position: absolute; top: 81%; left: 19mm; right: 19mm; transform: translateY(-50%); font-size: 12pt; letter-spacing: .18em; margin: 0; }
     .brand-front-logo { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); display: block; width: 53mm; height: auto; }
     .entry-block { position: absolute; top: 60mm; left: 18mm; right: 30mm; text-align: center; }
@@ -164,7 +165,7 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .qr svg { display: block; width: 100%; height: 100%; }
     .qr-placeholder { display: grid; place-items: center; width: 100%; height: 100%; border: .4pt solid #b1bbb5; font-size: 6.5pt; color: #6e8176; }
     .entry-label { margin-top: 3mm; font: 9pt/1.5 sans-serif; letter-spacing: .12em; }
-    .reader-message { position: absolute; top: 46.5mm; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 40mm); font-size: 12pt; line-height: 1.9; text-align: left; white-space: pre-line; }
+    .reader-message { position: absolute; top: 46.5mm; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 40mm); font-size: ${editorial ? 13 : 12}pt; line-height: 1.9; text-align: left; white-space: pre-line; }
     .reader-message p { margin: 0; }
     .reader-message p + p { margin-top: 5mm; }
     .reader-message p:last-child { margin-top: 8mm; }
@@ -181,13 +182,13 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .contents-page { text-align: right; font: 10pt/1.55 sans-serif; color: #6e8176; }
     .contents-question { min-width: 0; font-size: 11pt; line-height: 1.55; overflow-wrap: anywhere; }
     .story-heading { position: absolute; inset: 0; text-align: center; }
-    .theme-heading { position: absolute; top: 13mm; font-size: 10pt; letter-spacing: .08em; color: #6e8176; }
+    .theme-heading { position: absolute; top: 13mm; font-size: ${editorial ? 9 : 10}pt; letter-spacing: .08em; color: #6e8176; }
     .book-page.page-odd .theme-heading { right: 20mm; }
     .book-page.page-even .theme-heading { left: 20mm; }
     .theme-index-mark { position: absolute; width: 2mm; height: 11mm; background: #81918a; }
     .book-page.page-odd .theme-index-mark { right: 6mm; }
     .book-page.page-even .theme-index-mark { left: 6mm; }
-    .story-heading h2 { position: absolute; top: 62mm; left: 29mm; right: 29mm; transform: translateY(-50%); font-size: 17pt; font-weight: 400; line-height: 1.75; margin: 0; }
+    .story-heading h2 { position: absolute; top: 62mm; left: 29mm; right: 29mm; transform: translateY(-50%); font-size: ${editorial ? 16 : 17}pt; font-weight: 400; line-height: 1.75; margin: 0; }
     .book-page.page-odd .story-heading h2 { left: 39mm; right: 23mm; }
     .book-page.page-even .story-heading h2 { left: 23mm; right: 39mm; }
     .question-line { display: block; white-space: nowrap; }
@@ -199,8 +200,8 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .book-page.page-odd .story-photo { left: 30mm; width: 134mm; }
     .book-page.page-even .story-photo { left: 18mm; width: 134mm; }
     .story-photo img, .half-photo img { width: 100%; flex: 1; min-height: 0; object-fit: contain; }
-    figcaption { font-size: 8pt; line-height: 1.6; margin-top: 3mm; align-self: center; text-align: center; max-width: 100%; }
-    .body-copy { position: absolute; top: 25mm; left: 20mm; right: 20mm; bottom: 24mm; overflow: hidden; font-size: 16pt; line-height: 1.65; overflow-wrap: anywhere; }
+    figcaption { font-size: ${editorial ? 9 : 8}pt; line-height: 1.6; margin-top: 3mm; align-self: center; text-align: center; max-width: 100%; }
+    .body-copy { position: absolute; top: 25mm; left: 20mm; right: 20mm; bottom: 24mm; overflow: hidden; font-size: ${editorial ? 12 : 16}pt; line-height: ${editorial ? "20pt" : "1.65"}; overflow-wrap: anywhere;${editorial ? " line-break: strict;" : ""} }
     .book-page.body-only-inset .body-copy { top: 30mm; }
     .book-page.page-odd .body-copy { left: 30mm; right: 18mm; }
     .book-page.page-even .body-copy { left: 18mm; right: 30mm; }
@@ -214,8 +215,9 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
       transform: translateY(-50%);
     }
     .body-copy p { white-space: pre-wrap; text-indent: 1em; margin: 0; }
-    .body-copy p + p { margin-top: 4mm; }
+    .body-copy p + p { margin-top: ${editorial ? "6pt" : "4mm"}; }
     .body-copy p.continued { text-indent: 0; }
+    ${editorial ? ".body-copy p.interview-question { text-indent: 0; }" : ""}
     .full-photo { position: absolute; left: 20mm; right: 20mm; top: 29mm; bottom: 28mm; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .book-page.page-odd .full-photo { left: 30mm; right: 18mm; }
     .book-page.page-even .full-photo { left: 18mm; right: 30mm; }
@@ -251,7 +253,7 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .colophon dd { margin: 0; }
     .colophon-logo { border-top: .35pt solid #b7c0ba; margin-top: 5mm; padding-top: 4mm; }
     .colophon-wordmark { display: block; width: 36mm; height: auto; margin-left: -3mm; }
-    .page-number { position: absolute; bottom: 12mm; font: 11pt sans-serif; color: #83908a; }
+    .page-number { position: absolute; bottom: 12mm; font: ${editorial ? 8 : 11}pt sans-serif; color: #83908a; }
     .book-page.page-odd .page-number { right: 18mm; }
     .book-page.page-even .page-number { left: 18mm; }
     .draft-mark { position: absolute; bottom: 3mm; right: 6mm; font: 7pt sans-serif; color: #a1aaa5; }

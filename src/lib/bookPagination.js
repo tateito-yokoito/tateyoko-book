@@ -172,7 +172,7 @@ function preferPrintBreak(lines, end, earliest, charsPerLine, linesPerPage) {
   return row + 1;
 }
 
-export function paginatePrintBody(paragraphs, { charsPerLine, linesPerPage, firstPageLines, paragraphGap = .5 }) {
+export function paginatePrintBody(paragraphs, { charsPerLine, linesPerPage, firstPageLines, paragraphGap = .5, unindentedQuestions = false }) {
   const lines = paragraphs.flatMap((paragraph, paragraphIndex) => {
     const rows = [];
     const hardLines = paragraph.split("\n");
@@ -180,7 +180,8 @@ export function paginatePrintBody(paragraphs, { charsPerLine, linesPerPage, firs
       const chars = graphemes(hardLine + (index < hardLines.length - 1 ? "\n" : ""));
       while (chars.length) {
         const starts = rows.length === 0;
-        const limit = charsPerLine - (starts ? 1 : 0);
+        const hangingQuestion = unindentedQuestions && paragraph.startsWith("――");
+        const limit = charsPerLine - (starts && !hangingQuestion ? 1 : 0);
         rows.push({ text: chars.splice(0, limit).join(""), paragraphIndex, starts });
       }
     }
@@ -213,6 +214,17 @@ export function paginatePrintBody(paragraphs, { charsPerLine, linesPerPage, firs
       }
       if (!lines[end].starts) {
         end = preferPrintBreak(lines, end, Math.min(earliest, end), charsPerLine, linesPerPage);
+      }
+    }
+    if (unindentedQuestions && end < lines.length && !lines[end].starts && /^[、。，．？！）」』】〉》〕］]/u.test(lines[end].text)) {
+      // Keep the glyph before closing punctuation with its continuation.
+      const previous = lines[end - 1];
+      const glyphs = graphemes(previous.text);
+      let carry = glyphs.pop();
+      if (glyphs.length && carry !== "\n") {
+        while (glyphs.length > 1 && /^[、。，．？！）」』】〉》〕］]/u.test(carry)) carry = glyphs.pop() + carry;
+        previous.text = glyphs.join("");
+        lines[end].text = carry + lines[end].text;
       }
     }
     const runs = [];

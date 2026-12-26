@@ -154,14 +154,14 @@ function portraitRow(photos, top, maxHeight) {
 const paperPhotos = story => (story.photos || [])
   .filter((photo, index) => photoBookLayout(photo, index).placement !== BOOK_PHOTO_PLACEMENTS.EXCLUDED);
 
-export const bookStoryDividerMm = question => Math.max(80, 39 + bookQuestionLines(question).length * 9.6);
+export const bookStoryDividerMm = (question, charsPerLine) => Math.max(80, 39 + bookQuestionLines(question, charsPerLine).length * 9.6);
 
 export function planBookStoryPhotos(story, profile, bodyBottomMm = profile.bodyBottomMm) {
   const photos = paperPhotos(story);
   const standard = { opening: null, continuation: [] };
   const plans = { standard };
   if (!photos.length) return plans;
-  const openerTop = bookStoryDividerMm(story.question) + 12;
+  const openerTop = bookStoryDividerMm(story.question, profile.questionCharsPerLine) + 12;
   const openerHeight = Math.max(20, Math.min(132, profile.heightMm - bodyBottomMm - openerTop - 5));
   standard.opening = singlePhoto(photos[0], openerTop, openerHeight);
   for (let index = 1; index < photos.length;) {
