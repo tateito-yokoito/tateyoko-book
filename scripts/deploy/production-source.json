@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-26",
-  "vercelDeploymentId": "dpl_54vxEVehVGePPuiCzTKNnWu1DByS",
-  "previousVercelDeploymentId": "dpl_3BDq9JtJN2EbLNL8KYyXUM7UXrrP",
-  "sourceBranch": "codex/book-order-show-cancel-after-checkout",
-  "sourceCommit": "6f20f4924414f45aec183ea20b9fd5f0c0d495d9",
-  "mainJsAsset": "assets/app-DXQ_dI69.js",
-  "mainJsSha256": "35941a32d81e7709e9ab667ec36eb488c5f136de3297a7bfba33e5e9d7b76fc5",
-  "entryJsAsset": "assets/app-DXQ_dI69.js",
-  "entryJsSha256": "35941a32d81e7709e9ab667ec36eb488c5f136de3297a7bfba33e5e9d7b76fc5",
-  "familyJsAsset": "assets/FamilyPlaceApp-DNzQ5JGx.js",
-  "familyJsSha256": "7a633c539037e18cde4d2c99384eb3e8186bf34b38e3cb543be0bae759080c1d",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-BK2Jp5Jm.js",
-  "bookProductionJsSha256": "56d55d12f69fe931ed6416fafb9502fc5c864bd8b843bf664dd9cc4515fa6c15",
+  "vercelDeploymentId": "dpl_CewRa9fitHi7tBBPY98aBVyvQM6E",
+  "previousVercelDeploymentId": "dpl_54vxEVehVGePPuiCzTKNnWu1DByS",
+  "sourceBranch": "codex/interview-phase-menu-production",
+  "sourceCommit": "0ac416a7e6314e9c41ab236f446ece4ef1573616",
+  "mainJsAsset": "assets/app-Du_5EI8M.js",
+  "mainJsSha256": "d8ca61f9cc70ef6bd4ec1c3087b23ea6cbba87292de72d83e23484dd787f7d58",
+  "entryJsAsset": "assets/app-Du_5EI8M.js",
+  "entryJsSha256": "d8ca61f9cc70ef6bd4ec1c3087b23ea6cbba87292de72d83e23484dd787f7d58",
+  "familyJsAsset": "assets/FamilyPlaceApp-CDAI6BPd.js",
+  "familyJsSha256": "16b7af377d05897a2c20f039248c1cbfb061366e3063aebb35e2552ca2de54a3",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-DU3p1elN.js",
+  "bookProductionJsSha256": "ed69b0413579ccfd81487ecb12cbf8caf9da3b09bfe11e1ab0939101c821c940",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -160,10 +160,10 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-B9JosSti.js",
-  "adminJsSha256": "5e39f5edffb2ff2cea62eaebb095e481500a02ed8165dd323ef33414b233fb84",
-  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-gatXZSJu.js",
-  "guestCheckoutJsSha256": "8c87aaa1601e9fa15673e2b05d20df7dabc5e7783e76ba9af9a4d64bb9aa9f98",
+  "adminJsAsset": "assets/AdminReview-DtKoqybx.js",
+  "adminJsSha256": "eb1f8c999152518b40b82fbe0795f8a3c6066a45d32a7b2bd05ceee7858fb820",
+  "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CPR1GfJM.js",
+  "guestCheckoutJsSha256": "d380f5314dce634c081bb39f0b2fce373f737f82f50e06db82cb19d80b91190c",
   "familyDesktopRelease": {
     "testDeploymentId": "dpl_HuwyjWfmsacFdNqCqgiCbwBZWiv5",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/87",
@@ -426,8 +426,8 @@
     "migrationVersion": "20261212224639",
     "edgeOrStripeChanges": false
   },
-  "familyTreeJsAsset": "assets/FamilyTree-B_ewF4cA.js",
-  "familyTreeJsSha256": "70cdaacc7b79f5773b41aec67e8e8c5167150c98db937f2e0b480d8a740aa67d",
+  "familyTreeJsAsset": "assets/FamilyTree-CyCrZv8A.js",
+  "familyTreeJsSha256": "67dd669261579ccb4d9000a78ab2a9906e15b90a769db35282555775b68365bc",
   "familyTreeCssAsset": "assets/FamilyTree-Di3gWQ-0.css",
   "familyTreeCssSha256": "a1f81090652fccfa1ce2aebf6d52430b069480f0bdd553e8cf78c3957f221a20",
   "familyHouseholdInvitedParticipantCounts": {
@@ -442,8 +442,8 @@
     "migrationVersion": "20261212232217",
     "edgeOrStripeChanges": false
   },
-  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-BstN6C4l.js",
-  "householdPickerJsSha256": "49e8261b92d234aaeba2f419610dfd4448b3aebdf23f1dd69f75ca309c6f88a0",
+  "householdPickerJsAsset": "assets/FamilyHouseholdPicker-9aX4vATJ.js",
+  "householdPickerJsSha256": "7e24a1fbe480afa460b0200e1bbb8b628558b9bbfdd08293e388e288a99851bd",
   "householdPickerCssAsset": "assets/FamilyHouseholdPicker-dw4_tjLC.css",
   "householdPickerCssSha256": "e0fc0e4fc54b06bc0c0f70e1fdc8fecdd33400f65b316a00c46778d273920363",
   "familyHouseholdParticipationLabel": {
@@ -610,8 +610,8 @@
     ],
     "databaseEdgeOrStripeChanges": false
   },
-  "bookPreferencesSpacingCssAsset": "assets/index-CKLZXWb_.css",
-  "bookPreferencesSpacingCssSha256": "1313919302e9ccb2fe6394729fdcebe09ceb719c6700f904d46149553d3558c3",
+  "bookPreferencesSpacingCssAsset": "assets/index-CQIfJV-F.css",
+  "bookPreferencesSpacingCssSha256": "8170ca65252c0f3e63db990320fc881cba3d8c2b5f9b949305c4e988f1bf11e7",
   "bookPreferencesThemeStepRelease": {
     "testDeploymentId": "dpl_72fweo1deEFn66sNnEiWAifXVmcj",
     "candidate": "https://tateyoko-book-9y2maxcaq-tateito-yokoito.vercel.app",
@@ -1295,8 +1295,8 @@
     "edgeOrStripeChanges": false,
     "verification": "TEST single date and legacy date retention, default timeline selection, mixed direct/request outcomes, and separate deletion. Production responsive demo editor and rollback-only SQL verified on synthetic fixtures."
   },
-  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-CzAJsYj2.js",
-  "familyRecordShelfJsSha256": "a94a7320f7957946d8bad57882a37065ec3330972ce202ab27ad5ff87db70887",
+  "familyRecordShelfJsAsset": "assets/FamilyRecordShelf-CSr9tQLo.js",
+  "familyRecordShelfJsSha256": "c8588b7415e19f4d5e065eda042310af25677eb97a8bf97baf09f0edf33aff3a",
   "familyTreeFocusSiblingCrossingsRelease": {
     "testDeploymentId": "dpl_7vk8f5pGEU98yoVxajx1vJdipB56",
     "candidate": "https://tateyoko-book-4qegbpw88-tateito-yokoito.vercel.app",
@@ -1345,8 +1345,8 @@
       ]
     }
   },
-  "studioJsAsset": "assets/InterviewDesk-CPATj0sl.js",
-  "studioJsSha256": "fec661a5ec1af3a5f1a782005432b8ea6d19454a6b40f50c925d4a3f4cd4894b",
+  "studioJsAsset": "assets/InterviewDesk-BwqyHZs3.js",
+  "studioJsSha256": "4b8056b2e4257fa2beb050b86ada93c9c64481c55e956dfc742cb50d303e1a36",
   "privateInterviewStudioRelease": {
     "testDeploymentId": "dpl_An9kZizbeFaQwmg162XMD62wqGVk",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/172",
@@ -1401,8 +1401,8 @@
     "edgePreviousVersion": 24,
     "edgeVersion": 25
   },
-  "guestTrialJsAsset": "assets/GuestTrialFlow-VfWfhP9M.js",
-  "guestTrialJsSha256": "54663cbf82da1eedc4aba212eb3ace947e8b36cf005eb407c753d79c70366ef4",
+  "guestTrialJsAsset": "assets/GuestTrialFlow-O3uh7Gmp.js",
+  "guestTrialJsSha256": "0efb0c25e550a8c38f47bb086a96f31c18acf4a5243e0d3e3ef6ca571e0613ad",
   "familyRecordEventGalleryRelease": {
     "testDeploymentId": "dpl_9qeFjPJt9LJ33X9vNKYCxaBECRFk",
     "candidate": "https://tateyoko-book-2bs71adv4-tateito-yokoito.vercel.app",
@@ -1889,7 +1889,7 @@
     "verification": "Production Safari confirmed the existing uploaded video shows its thumbnail in the record list and playback time advances in both delegation and read-only modes. No customer records or settings were changed. Deployed asset digests and public legal page parity verified."
   },
   "appShellAsset": "app-shell.html",
-  "appShellSha256": "825afddb50b21155aa1ba569a1c02e166774cea28fcb63abaa1e66c7600e619b",
+  "appShellSha256": "23a6bb2c645b15afd58b59eb6abf62d96848a14494a56dfbcda51a0480adc1a8",
   "hpRootMeasureAsset": "book-hp/root-measure.js",
   "hpRootMeasureSha256": "26c3962d675c94f4cedabd3c9b1f6dd0e862dbd0152cea45acabb761f0b5aba8",
   "hpEntryAsset": "hp-entry.js",
@@ -2237,5 +2237,14 @@
     "stripeChanged": false,
     "productionCustomerWrites": "none",
     "verification": "Production and TEST PC/mobile with intercepted sample operations: action hidden before checkout, visible after mock linked checkout and reload, hidden after mock release, unavailable to studio. No real order, payment or customer data writes."
+  },
+  "interviewPhaseMenuRelease": {
+    "testDeploymentId": "dpl_7X5t3osrifd2XZjqVKQyGzP7Uk5m",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/248",
+    "migrations": [],
+    "edgeChanged": false,
+    "stripeChanged": false,
+    "productionCustomerWrites": "none",
+    "verification": "Production Safari admin verified both private interview cases end to end. Cash case displayed Mac production as the primary action, opened the live Mac working BOOK with 28 stories, and opened the admin private BOOK ZIP-import screen; no ZIP was imported. Standard case displayed private BOOK review as the primary action, opened the live Mac working case from secondary actions, and showed the private preview with 25 stories and 31 audio recordings. Both subjects remained unpublished. The isolated shared TEST deployment also verified pre-handoff confirmation; no production handoff, customer data write, or customer notification was made."
   }
 }
