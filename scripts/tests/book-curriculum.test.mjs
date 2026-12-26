@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import catalog from '../../supabase/functions/_shared/book-curriculum-20261214.json' with {type:'json'};
-import { BOOK_APPENDIX, BOOK_FREE_QUESTIONS, BOOK_MAIN_THEMES, BOOK_OPENING, curriculumExtraGroups, curriculumExtraOptions, curriculumRequestOptions, storyThemesFor } from '../../src/lib/bookCurriculum.js';
+import { BOOK_APPENDIX, BOOK_FREE_QUESTIONS, BOOK_MAIN_THEMES, BOOK_OPENING, currentBookThemeLabel, curriculumExtraGroups, curriculumExtraOptions, curriculumRequestOptions, storyThemesFor } from '../../src/lib/bookCurriculum.js';
 import { resolveBookTheme } from '../../src/lib/bookTheme.js';
 import { editionFromBookWork } from '../../src/lib/bookEditionAdapter.js';
 import { familyJourney } from '../../src/home/familyHomeModel.js';
@@ -18,7 +18,7 @@ test('versioned question master is complete and seeding is deterministic', () =>
   assert.ok(catalog.questions.every(q => q.title && q.question && q.hint.length && q.version===catalog.version));
   assert.deepEqual(BOOK_FREE_QUESTIONS.map(q=>q.title),['好きなこと、人生の楽しみ','生まれ育った場所','家族との思い出']);
   const migration = new URL('../../supabase/migrations/20261213173528_seed_book_curriculum_20261214.sql',import.meta.url);
-  assert.equal(execFileSync(process.execPath,['scripts/render-book-curriculum-migration.mjs'],{encoding:'utf8'}),readFileSync(migration,'utf8'));
+  assert.equal(execFileSync(process.execPath,['scripts/render-book-curriculum-migration.mjs','--initial-seed'],{encoding:'utf8'}),readFileSync(migration,'utf8'));
 });
 
 test('only the full-book picker offers the appendix and excludes answered choices',()=>{
@@ -63,4 +63,22 @@ test('family home ends the opening after exactly three prompts and counts only b
     theme_navigation: {code:BOOK_MAIN_THEMES[0].code} };
   assert.equal(familyJourney(first).model.theme.total, 3);
   assert.equal(familyJourney(first).model.theme.label, '幼い頃');
+});
+
+test('turning points preserve the chapter ID and use the new heading with older question snapshots', () => {
+  const code = 'ty_20261214_turning_points';
+  const oldLabel = '人生の転機と出会い';
+  const label = '人生の苦難と転機';
+  const question = { question_id: 'BOOK_20261214_TURNING_POINTS_CHANGE', theme_code: code, theme_label: oldLabel };
+  assert.equal(BOOK_MAIN_THEMES[3].label, label);
+  assert.equal(BOOK_MAIN_THEMES[3].code, code);
+  assert.equal(resolveBookTheme(question).themeLabel, label);
+  assert.equal(resolveBookTheme({chapter:oldLabel}).themeCode, code);
+  assert.equal(currentBookThemeLabel('custom-chapter', oldLabel), oldLabel);
+  const print = editionFromBookWork({ answers:[{id:'1', transcript_edited:'会社を引き継いだときの話です。'}],
+    questionForAnswer:() => question });
+  assert.equal(print.stories[0].themeLabel, label);
+  const web = webBookSections({items:[{chapterTitle:oldLabel,transcript:'あのときのことを思い出します。'},
+    {questionId:'BOOK_20261214_CHILDHOOD_HOME',themeCode:BOOK_MAIN_THEMES[0].code,transcript:'幼い頃の思い出です。'}]});
+  assert.equal(web.themes.find(theme=>theme.code===code)?.label, label);
 });

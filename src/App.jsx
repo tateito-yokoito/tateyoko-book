@@ -83,7 +83,7 @@ import { experienceRollout } from "./lib/experienceRollout.js";
 import { answerEntryScene } from "./lib/answerEntryScene.js";
 import { needsMainExperienceIntroduction, requiresMainExperienceStart } from "./lib/mainExperienceEntry.js";
 import { STORY_THEMES } from "./lib/storyThemes.js";
-import { BOOK_CURRICULUM_VERSION, curriculumQuestion, curriculumTheme, curriculumExtraGroups, storyThemesFor } from './lib/bookCurriculum.js';
+import { BOOK_CURRICULUM_VERSION, curriculumQuestion, curriculumTheme, curriculumExtraGroups, storyThemesFor, currentBookThemeLabel } from './lib/bookCurriculum.js';
 import BookCurriculumExtras from './BookCurriculumExtras.jsx';
 import { themeExtraOptions } from "./lib/themeExtras.js";
 import ThemeMorePicker from "./ThemeMorePicker.jsx";
@@ -1248,7 +1248,7 @@ function getStoryThemeProgress(questionSet, currentIndex = 0) {
     question => ["answered", "skipped"].includes(question?.status)
   ).length;
   const currentTheme = themes.find(theme => theme.order === currentThemeOrder) || {
-    label: currentQuestion?.theme_label || currentQuestion?.chapter_label || "物語",
+    label: currentBookThemeLabel(currentQuestion?.theme_code, currentQuestion?.theme_label || currentQuestion?.chapter_label || "物語"),
     order: currentThemeOrder
   };
   const nextTheme = themes.find(theme => theme.order === currentThemeOrder + 1) || null;
@@ -19751,7 +19751,7 @@ function RecordingStartButton({ onClick, label = "録音を始める" }) {
 function recordingSectionLabel(question) {
   if (!isFormalOnboardingQuestion(question)) {
     const theme = curriculumTheme(question.theme_code) || STORY_THEMES.find(item => item.code === question.theme_code || item.order === Number(question.theme_order));
-    return theme?.label || question.theme_label || question.chapter_label || "物語";
+    return theme?.label || currentBookThemeLabel(question.theme_code, question.theme_label || question.chapter_label || "物語");
   }
   if (question.onboarding_group === "trial_experience") return "体験の一頁";
   if (question.onboarding_group === "starting_motivation") return "門出の声";

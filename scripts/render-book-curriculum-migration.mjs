@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 
 const catalog = JSON.parse(readFileSync(new URL('../supabase/functions/_shared/book-curriculum-20261214.json', import.meta.url)));
+if (process.argv.includes('--initial-seed')) {
+  catalog.themes = catalog.themes.map(theme => theme.initialPurpose
+    ? {...theme, label: theme.previousLabels[0], purpose: theme.initialPurpose}
+    : theme);
+}
+
 const quote = value => "'" + String(value).replaceAll("'", "''") + "'";
 const chapterId = theme => 'ty_20261214_' + theme;
 const values = rows => rows.map(row => '  (' + row.join(', ') + ')').join(',\n');

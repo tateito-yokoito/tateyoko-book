@@ -1,3 +1,4 @@
+import {currentBookThemeLabel} from "../lib/bookCurriculum.js";
 // The delivery console writes ZIP_STORED. Only read the known printable edition
 // and its checksum-verified tracks, never private stories or unlisted files.
 export async function readInterviewBundle(file) {
@@ -33,7 +34,7 @@ export async function readInterviewBundle(file) {
       files.add(t.file);audio.push({blob:blob.slice(0,blob.size,'audio/mp4'),seconds:t.seconds});
     }
     chapters.add(s.themeCode);
-    stories.push({id:s.id,question:s.question,body:s.body,themeCode:s.themeCode,themeLabel:s.themeLabel,themeOrder:[...chapters].indexOf(s.themeCode)+1,audio,photos:[]});
+    stories.push({id:s.id,question:s.question,body:s.body,themeCode:s.themeCode,themeLabel:currentBookThemeLabel(s.themeCode,s.themeLabel),themeOrder:[...chapters].indexOf(s.themeCode)+1,audio,photos:[]});
   }
   return {title:doc.title,subtitle:doc.subtitle||'',footerText:doc.footerText||'',displayName:doc.subjectName,stories};
 }

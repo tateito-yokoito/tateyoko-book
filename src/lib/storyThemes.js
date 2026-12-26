@@ -1,3 +1,5 @@
+import catalog from "../../supabase/functions/_shared/book-curriculum-20261214.json" with {type:"json"};
+
 export const STORY_THEMES = [
   {
     code: "ty_theme_childhood",
@@ -85,7 +87,7 @@ export const STORY_THEMES = [
   },
   {
     code: "ty_theme_turning_points",
-    label: "人生の転機",
+    label: catalog.themes.find(theme => theme.id === "turning_points").label,
     order: 8,
     summary: "決断や変化、乗り越えてきた出来事をたどります。",
     opening: "振り返ると、道が大きく動いた瞬間があります。",

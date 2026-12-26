@@ -1,3 +1,4 @@
+import {currentBookThemeLabel} from "../lib/bookCurriculum.js";
 import OperatorEntry,{sharedOperator} from './OperatorEntry.jsx';
 import StudioStoryReview from './StudioStoryReview.jsx';
 import './interview-actions.css';
@@ -82,7 +83,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  };
  const builder=useMemo(()=>!stories.length?null:{
     rows:stories.map((s,i)=>({id:s.id,user_question_id:s.id,sequence_order:i+1,question_text:s.question,transcript_edited:s.body})),
-    qs:stories.map((s,i)=>({id:s.id,user_question_id:s.id,sequence_order:i+1,content:s.question,chapter:s.themeLabel,theme_code:s.themeCode,theme_label:s.themeLabel,theme_order:s.themeOrder})),
+    qs:stories.map((s,i)=>({id:s.id,user_question_id:s.id,sequence_order:i+1,content:s.question,chapter:currentBookThemeLabel(s.themeCode,s.themeLabel),theme_code:s.themeCode,theme_label:currentBookThemeLabel(s.themeCode,s.themeLabel),theme_order:s.themeOrder})),
     assets:Object.fromEntries(stories.map(s=>[s.id,s.photos.map(f=>({id:f.path,url:urls[f.path],asset_type:'photo',meta_json:{book_layout:f.layout,width:f.width,height:f.height}}))]))
  },[stories,urls]);
  const studioRows=useMemo(()=>builder?.rows.map((row,i)=>({
@@ -166,7 +167,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
    onReviewContents={()=>setPage('stories')} onAddFromQuestions={()=>setPage('questions')}
    onOpenBookBuilder={showBuilder} supportedActions={{book:true,stories:true}}/>:
  page==='review'?<Scene1_MyPage key={story.id} lightMode question={{...builder.qs[selected],text:story.question}}
-   userName={doc.displayName} sectionLabel={story.themeLabel} progress={{currentIndex:selected,total:stories.length}}
+   userName={doc.displayName} sectionLabel={currentBookThemeLabel(story.themeCode,story.themeLabel)} progress={{currentIndex:selected,total:stories.length}}
    savedAnswer={{answer:builder.rows[selected],photos:assets(story.photos),audio:assets(story.audio)}}
    onWrite={editing?()=>setPage('write'):undefined}
    onPhoto={editing?()=>setPlacing(true):undefined}
@@ -212,7 +213,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  <aside className="rounded-xl bg-white p-4">
  <label>家族アプリの表示名案<input className={field} disabled={!editing||!!busy} value={doc.displayName} onChange={e=>patch({displayName:e.target.value})}/></label>
  {stories.map((s,i)=><button key={s.id} disabled={!!busy} onClick={()=>setSelected(i)} className={'text-left w-full p-2 border-b '+(i===selected?'bg-green-100':'')}>{i+1}. {s.question} {doc.ids&&!doc.ids.includes(s.id)?'（収録外）':''}</button>)}</aside>
- <section className="bg-white p-5 rounded-xl"><p>{story.themeLabel}</p>
+ <section className="bg-white p-5 rounded-xl"><p>{currentBookThemeLabel(story.themeCode,story.themeLabel)}</p>
  <input aria-label="タイトル" className={field} disabled={!editing||!!busy} value={story.question} onChange={e=>change({question:e.target.value})}/>
  <button className={btn} disabled={!!busy} onClick={()=>run(()=>loadUrls([...story.audio,...story.photos].map(f=>f.path)))}>肉声・写真を開く</button>
  {story.audio.map(f=>urls[f.path]&&<audio key={f.path} controls preload="none" src={urls[f.path]}/>)}

@@ -1,4 +1,4 @@
-import { BOOK_OPENING, BOOK_APPENDIX, BOOK_MAIN_THEMES, curriculumQuestion, curriculumStoryTitle, curriculumThemeForQuestion } from './bookCurriculum.js';
+import { BOOK_OPENING, BOOK_APPENDIX, BOOK_MAIN_THEMES, curriculumQuestion, curriculumStoryTitle, curriculumThemeForQuestion, currentBookThemeLabel } from './bookCurriculum.js';
 import { STORY_THEMES } from './storyThemes.js';
 import {compareMediaChronologically} from './mediaOrder.js';
 
@@ -24,7 +24,7 @@ export function snapshotToWebBook(snapshot = {}) {
     const hasVideo = (snapshot.videos || []).some(v => v.source_answer_id === a.id && (v.video_storage_path || v.url));
     if (q.status === 'skipped' || !(transcript || audio.length || photos.length || hasVideo)) return [];
     return [{ order: index + 1, sourceSequenceOrder: a.sequence_order ?? q.sequence_order, sourceAnswerId: a.id, mainFormat: a.meta_json?.main_response_format || 'audio', ...questionIdentity(q),
-      chapterTitle: q.chapter_title_snapshot || q.chapter || '',
+      chapterTitle: currentBookThemeLabel(questionIdentity(q).themeCode, q.chapter_title_snapshot || q.chapter || ''),
       question: curriculumQuestion(q) ? curriculumStoryTitle(a, transcript) : q.custom_question_text || q.question_text_snapshot || '', transcript,
       audio, photos }];
   });
@@ -86,7 +86,7 @@ export function webBookSections(publication) {
   const contributors = [...contributorsByName].map(([name, rows]) => ({name, items: rows}));
   const hasCurriculum = ownerItems.some(item => curriculumQuestion(item));
   const sourceThemes = hasCurriculum ? [BOOK_OPENING, ...BOOK_MAIN_THEMES, BOOK_APPENDIX] : STORY_THEMES;
-  const themes = sourceThemes.map(t => ({ ...t, items: remaining.filter(i => i.themeCode === t.code || (!i.themeCode && [t.label, t.order === 1 ? '幼い頃' : ''].filter(Boolean).includes(i.chapterTitle))) })).filter(t => t.items.length);
+  const themes = sourceThemes.map(t => ({ ...t, items: remaining.filter(i => i.themeCode === t.code || (!i.themeCode && [t.label, t.order === 1 ? '幼い頃' : ''].filter(Boolean).includes(currentBookThemeLabel('', i.chapterTitle)))) })).filter(t => t.items.length);
   const grouped = new Set(themes.flatMap(t => t.items));
   return { name: byId('TY_ONB01'), now: [byId('TY_ONB02'), byId('TY_ONB03')], opening, closing, themes, contributors,
     // Legacy publications without identity must remain accessible, not guessed into a theme.
