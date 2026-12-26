@@ -28,3 +28,40 @@ test("期限外・別の宛先・不正な案件ID・書き換えた許可を拒
   const altered = (signature[0] === "A" ? "B" : "A") + signature.slice(1);
   assert.equal(consumeTicket(payload + "." + altered, publicKey, "test", new Map(), now), null);
 });
+
+test("registered production workspace restarts only the matched local case", async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { openRegisteredEditorialWorker } = await import("../maintenance/book-interview/mac-handoff.mjs");
+  const root = await mkdtemp(join(tmpdir(), "interview-handoff-"));
+  const target = { orderId: "order", bookId: "book" };
+  const worker = "http://127.0.0.1:4999/" + "a".repeat(32) + "/";
+  const paths = { mode: "live", root, python: "/test/python" };
+  let ready = false;
+  let starts = 0;
+  const dependencies = {
+    fetchWorker: async url => {
+      assert.equal(url.href, worker + "identity");
+      if (!ready) throw Error("Not running");
+      return { ok: true, json: async () => ({ caseId: "order", bookId: "book" }) };
+    },
+    startWorker: async () => { starts++; ready = true; },
+  };
+  try {
+    await mkdir(join(root, "live"));
+    await writeFile(join(root, "live", "editorial-workspaces.json"),
+      JSON.stringify({ "cash-order": { bookId: "book", worker, launcher: "/test/reopen.py" } }), { mode: 0o600 });
+    assert.equal(await openRegisteredEditorialWorker({ ...paths, mode: "test" }, target, "cash-order", dependencies), null);
+    assert.equal(await openRegisteredEditorialWorker(paths, target, "other", dependencies), null);
+    assert.equal(await openRegisteredEditorialWorker(paths, target, "cash-order", dependencies), worker);
+    assert.equal(starts, 1);
+    await assert.rejects(openRegisteredEditorialWorker(paths, { ...target, bookId: "wrong" }, "cash-order", dependencies));
+    await assert.rejects(openRegisteredEditorialWorker(paths, target, "cash-order", {
+      ...dependencies, fetchWorker: async () => ({ ok: true, json: async () => ({ caseId: "wrong", bookId: "book" }) }),
+    }));
+    assert.equal(starts, 1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
