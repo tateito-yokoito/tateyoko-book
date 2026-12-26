@@ -17843,6 +17843,7 @@ export function Scene_BookBuilder({
   const [showCheckoutCancelled, setShowCheckoutCancelled] = useState(checkoutWasCancelled);
   const [orderCompleted, setOrderCompleted] = useState(false);
   const [completionReleaseKey, setCompletionReleaseKey] = useState(0);
+  const [pendingCheckoutKey, setPendingCheckoutKey] = useState(null);
   const [productionJob, setProductionJob] = useState(null);
   const [coverSettingsReady, setCoverSettingsReady] = useState(false);
   const [coverSettingsSaveError, setCoverSettingsSaveError] = useState("");
@@ -17953,6 +17954,7 @@ export function Scene_BookBuilder({
       if (!mounted) return;
       if (error || !data?.success) throw error || new Error(data?.error || "決済状態を確認できませんでした");
       setShowCheckoutCancelled(false);
+      setPendingCheckoutKey(null);
       setCompletionReleaseKey(value => value + 1);
       setStepIndex(0);
     }).catch(async error => {
@@ -18597,6 +18599,39 @@ export function Scene_BookBuilder({
   const reprintCount = standardExtraCopyCount + premiumCopyCount;
   const showReprints = reprintsExpanded ?? (reprintCount > 0 || includeGiftPackage);
   const canSubmitOrder = !readOnly && !viewerOnly && mayPay && mayFinalize;
+  const checkoutKey = bookProjectId && user?.id ? `${bookProjectId}:${user.id}` : null;
+  const canCancelCheckout = canSubmitOrder && commerceV2Project && checkoutKey !== null && pendingCheckoutKey === checkoutKey;
+
+  useEffect(() => {
+    if (stepIndex !== 3 || !canSubmitOrder || !commerceV2Project || !checkoutKey || workSaving) return;
+    let active = true;
+    let request = 0;
+    const refreshPendingCheckout = async () => {
+      const sequence = ++request;
+      try {
+        const { data, error } = await supabaseClient.from("commerce_orders")
+          .select("id")
+          .eq("book_project_id", bookProjectId)
+          .eq("purchaser_user_id", user.id)
+          .eq("status", "checkout_pending")
+          .contains("metadata", { order_kind: "initial_completion" })
+          .not("stripe_checkout_session_id", "is", null)
+          .limit(1)
+          .maybeSingle();
+        if (error) throw error;
+        if (active && sequence === request) setPendingCheckoutKey(data ? checkoutKey : null);
+      } catch (error) {
+        if (active && sequence === request) console.error("completion checkout status error", error);
+      }
+    };
+    refreshPendingCheckout();
+    window.addEventListener("focus", refreshPendingCheckout);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshPendingCheckout);
+    };
+  }, [stepIndex, canSubmitOrder, commerceV2Project, checkoutKey, bookProjectId, user?.id, workSaving, supabaseClient]);
+
   const orderActionDisabled = !orderQuote || !shippingAddressComplete || workSaving || Boolean(workError) ||
     !bookWork || purchaseStatus === "starting" || purchaseStatus === "checking";
 
@@ -18629,10 +18664,13 @@ export function Scene_BookBuilder({
         if (data.completed) {
           setOrderCompleted(true);
           setStepIndex(steps.length - 1);
+        } else if (data.url) {
+          setPendingCheckoutKey(checkoutKey);
+          if (checkoutWindow) checkoutWindow.location.replace(data.url);
+          else window.location.assign(data.url);
+        } else {
+          throw new Error("決済画面を開けませんでした");
         }
-        else if (data.url && checkoutWindow) checkoutWindow.location.replace(data.url);
-        else if (data.url) window.location.assign(data.url);
-        else throw new Error("決済画面を開けませんでした");
       } catch (error) {
         closeCheckoutWindow(checkoutWindow);
         setCoverSettingsSaveError(await getFunctionInvokeErrorMessage(error,
@@ -18698,8 +18736,7 @@ export function Scene_BookBuilder({
   };
 
   const releaseCompletionCheckout = async () => {
-    if (readOnly || !mayPay || !mayFinalize) return;
-    if (!commerceV2Project || !bookProjectId || workSaving) return;
+    if (!canCancelCheckout || workSaving) return;
     setWorkSaving(true);
     try {
       const { data, error } = await supabaseClient.functions.invoke("create-commerce-v2-additional-checkout", {
@@ -18707,6 +18744,7 @@ export function Scene_BookBuilder({
       });
       if (error || !data?.success) throw error || new Error(data?.error || "決済状態を確認できませんでした");
       setShowCheckoutCancelled(false);
+      setPendingCheckoutKey(null);
       setCompletionReleaseKey(value => value + 1);
       setStepIndex(0);
     } catch (error) {
@@ -19556,7 +19594,7 @@ export function Scene_BookBuilder({
                       </div>
                     </>
                   )}
-                  {canSubmitOrder && commerceV2Project && orderQuote && <button type="button" onClick={releaseCompletionCheckout}
+                  {canCancelCheckout && <button type="button" onClick={releaseCompletionCheckout}
                     disabled={workSaving} className="mt-4 w-full text-sm text-white/55 underline underline-offset-4 disabled:opacity-40">
                     決済を中止して編集に戻る
                   </button>}
