@@ -38,7 +38,8 @@ import { BOOK_PRINT_PROFILE, buildBookPages, selectedBookText } from "./lib/book
 import { renderBookPrintHtml } from "./lib/bookPrintHtml.js";
 import saveDraftBookPdf from "./lib/saveDraftBookPdf.js";
 import { resolveBookTheme } from "./lib/bookTheme.js";
-import { STANDARD_REPRINT_COLORS, standardReprintColor, standardReprintsFromSettings, standardReprintCount } from "./lib/bookReprints.js";
+import { LEGACY_STANDARD_IVORY, STANDARD_MIST_LAVENDER, STANDARD_REPRINT_COLORS, newStandardReprintColor,
+  standardReprintColor, standardReprintsFromSettings, standardReprintCount } from "./lib/bookReprints.js";
 import { bookCoverFirstPaint } from "./lib/bookCoverFirstPaint.js";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import { BOOK_PHOTO_LAYOUT_LABELS, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, planBookStoryPhotos,
@@ -14555,9 +14556,14 @@ const CLOTH_COVER_COLORS = [
 const PRINT_COVER_COLORS = [
   { label: "セージグリーン", shortLabel: "セージ", value: "#a9bcb6", ink: "#294b43", image: "/site/book-covers/print-sage-green.png", softcoverImage: "/site/book-covers/softcover-paper-sage-green.jpg" },
   { label: "ダスティローズ", shortLabel: "ローズ", value: "#c9aaa7", ink: "#4e3540", image: "/site/book-covers/print-dusty-rose.png", softcoverImage: "/site/book-covers/softcover-paper-dusty-rose.jpg" },
-  { label: "アイボリー", shortLabel: "アイボリー", value: "#e8e0d6", ink: "#26394a", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-paper-ivory.jpg" },
+  { ...STANDARD_MIST_LAVENDER, shortLabel: "ラベンダー", ink: "#283746", image: "/site/book-covers/print-ivory.png", softcoverImage: "/site/book-covers/softcover-paper-mist-lavender.jpg" },
   { label: "スモーキーネイビー", shortLabel: "ネイビー", value: "#182b48", ink: "#f1e9dc", image: "/site/book-covers/print-navy.png", softcoverImage: "/site/book-covers/softcover-paper-smoky-navy.jpg" }
 ];
+
+const LEGACY_IVORY_COVER = {
+  ...LEGACY_STANDARD_IVORY, ink: "#26394a", image: "/site/book-covers/print-ivory.png",
+  softcoverImage: "/site/book-covers/softcover-paper-ivory.jpg"
+};
 
 const DEFAULT_COVER_PHOTO_TRANSFORM = {
   pan_x: 0,
@@ -15084,7 +15090,7 @@ function BookCoverPreview({
   const isSoftcover = bindingType === "softcover";
   const isPrint = isSoftcover || coverStyle === "print";
   const normalizedColor = String(coverColor || "").toLowerCase();
-  const coverOptions = isPrint ? PRINT_COVER_COLORS : CLOTH_COVER_COLORS;
+  const coverOptions = isPrint ? [...PRINT_COVER_COLORS, LEGACY_IVORY_COVER] : CLOTH_COVER_COLORS;
   const selectedCover = coverOptions.find(
     ({ value }) => value.toLowerCase() === normalizedColor
   ) || coverOptions[0];
@@ -18793,7 +18799,7 @@ export function Scene_BookBuilder({
         downloadError={draftPdfError}
       />);
   const addStandardReprint = (color = printCoverColor) => {
-    const selected = standardReprintColor(color).value;
+    const selected = newStandardReprintColor(color);
     setStandardReprints(rows => {
       if (!rows.some(row => row.color === selected)) return [...rows, { color: selected, count: 0 }];
       const available = STANDARD_REPRINT_COLORS.find(entry => !rows.some(row => row.color === entry.value));
@@ -18802,7 +18808,7 @@ export function Scene_BookBuilder({
   };
   const openReprints = edition => {
     if (edition === "standard" && commerceV2Project) {
-      const color = standardReprintColor(standardPreviewColor ?? printCoverColor).value;
+      const color = newStandardReprintColor(standardPreviewColor ?? printCoverColor);
       setStandardReprints(rows => rows.some(row => row.color === color) ? rows : [...rows, {color, count: 0}]);
     }
     setReprintTarget(edition);
@@ -18946,7 +18952,7 @@ export function Scene_BookBuilder({
                   </label>
                 </fieldset>
                 {!showingPremium && <div className="book-finishing__cover-colors">
-                  <p>表紙の色 <span>{colors.find(color => color.value === displayedStandardColor)?.label}</span></p>
+                  <p>表紙の色 <span>{standardReprintColor(displayedStandardColor).label}</span></p>
                   <div className="book-finishing__compare-colors" role="group" aria-label="スタンダード冊子の表紙色">
                     {colors.map(color => <button type="button" key={color.value} className="book-finishing__control"
                       aria-label={color.label} aria-pressed={displayedStandardColor === color.value}
@@ -19298,7 +19304,7 @@ export function Scene_BookBuilder({
                   </select>}
                 </div>
                 {commerceV2Project && <div className="book-finishing__reprint-colors">
-                  {(standardReprints.length ? standardReprints : [{color: standardReprintColor(printCoverColor).value, count: 0}])
+                  {(standardReprints.length ? standardReprints : [{color: newStandardReprintColor(printCoverColor), count: 0}])
                     .map((row, index) => <div className="book-finishing__reprint-color" key={index}>
                       <div className="book-finishing__reprint-image">
                         <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
@@ -19310,6 +19316,9 @@ export function Scene_BookBuilder({
                             const color = event.target.value;
                             setStandardReprints(rows => rows.length ? rows.map((item, i) => i === index ? {...item,color} : item) : [{...row,color}]);
                           }}>
+                          {row.color === LEGACY_STANDARD_IVORY.value && <option value={LEGACY_STANDARD_IVORY.value}>
+                            {LEGACY_STANDARD_IVORY.label}
+                          </option>}
                           {STANDARD_REPRINT_COLORS.map(color => <option key={color.value} value={color.value}
                             disabled={standardReprints.some((item,i) => i !== index && item.color === color.value)}>{color.label}</option>)}
                         </select>
@@ -19328,11 +19337,11 @@ export function Scene_BookBuilder({
                         aria-label={`${standardReprintColor(row.color).label}を外す`}
                         onClick={() => setStandardReprints(rows => rows.filter((_,i) => i !== index))}>外す</button>}
                     </div>)}
-                  {standardReprints.length < STANDARD_REPRINT_COLORS.length &&
+                  {STANDARD_REPRINT_COLORS.some(color => !standardReprints.some(row => row.color === color.value)) &&
                     <button type="button" className="book-finishing__control" onClick={() => {
                       if (standardReprints.length) addStandardReprint();
                       else {
-                        const color = standardReprintColor(printCoverColor).value;
+                        const color = newStandardReprintColor(printCoverColor);
                         const next = STANDARD_REPRINT_COLORS.find(item => item.value !== color);
                         setStandardReprints([{color,count:0},{color:next.value,count:0}]);
                       }
