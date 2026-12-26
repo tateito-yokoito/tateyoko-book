@@ -18744,6 +18744,7 @@ export function Scene_BookBuilder({
       });
       if (error || !data?.success) throw error || new Error(data?.error || "決済状態を確認できませんでした");
       setShowCheckoutCancelled(false);
+      setPendingCheckoutKey(null);
       setCompletionReleaseKey(value => value + 1);
       setStepIndex(0);
     } catch (error) {
