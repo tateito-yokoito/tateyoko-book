@@ -24,6 +24,7 @@ import {createClient} from 'npm:@supabase/supabase-js@2.50.0'
 import {draftPdfError,renderDraftBookProof} from '../book-pdf/draft-proof.ts'
 
 import {suggestCoverFromStories} from '../_shared/book-cover-suggestions.ts'
+import {calculateCommerceV2CompletionQuote} from '../_shared/commerce-v2.ts'
 
 const url=Deno.env.get('SUPABASE_URL')!
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Cache-Control':'no-store'}
@@ -169,6 +170,20 @@ async function request(actor:string,b:any,put:any){
    }
   }
   if(name==='manage_family_sharing_group')check(a.input_action==='rename'&&a.input_user===null)
+  if(op==='completionQuote'){
+   check(s.mode==='studio'&&s.project&&b.projectId===s.project)
+   const [draft]=await tx`select project from book_studio.drafts
+     where project=${s.project} and account=${s.recipient} and stage='editing'`
+   check(draft)
+   const catalog=await tx`select product_code,amount_jpy,currency,tax_included,is_active
+     from public.commerce_products where product_code in ('standard_extra_v2','premium_extra_v2')`
+   const quote=calculateCommerceV2CompletionQuote(b.standardExtraCount,b.premiumExtraCount,
+     catalog.map(row=>({product_code:row.product_code,amount_jpy:Number(row.amount_jpy),currency:row.currency,
+       tax_included:row.tax_included,is_active:row.is_active})))
+   return {success:true,quote:{amount_total:quote.totalJpy,lines:quote.lines.map(line=>({
+     product_code:line.productCode,unit_amount_jpy:line.unitAmountJpy
+   }))}}
+  }
   if(op==='coverSuggestions'){
    check(s.mode==='studio'&&s.project&&b.projectId===s.project)
    const [draft]=await tx`select doc from book_studio.drafts
