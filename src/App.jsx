@@ -17785,7 +17785,6 @@ export function Scene_BookBuilder({
   const [selectedCover, setSelectedCover] = useState(null);
   const shownCover = selectedCover ?? purchasedCover;
   const [comparisonStandardColor, setComparisonStandardColor] = useState(null);
-  const [reprintTarget, setReprintTarget] = useState(null);
   const [standardReprints, setStandardReprints] = useState([]);
   const coverNames = { standard: "スタンダード冊子", premium: "プレミアム冊子" };
   const standardPreviewColor = purchasedCover === "premium" && comparisonStandardColor
@@ -17858,14 +17857,6 @@ export function Scene_BookBuilder({
     if (stepPanelRef.current) stepPanelRef.current.scrollTop = 0;
     return scheduleScrollReset();
   }, [stepIndex]);
-  useEffect(() => {
-    if (stepIndex !== 3 || !reprintTarget) return;
-    const frame = requestAnimationFrame(() => {
-      document.getElementById(`book-reprint-${reprintTarget}`)?.focus();
-      setReprintTarget(null);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [stepIndex, reprintTarget]);
 
   const [bookStories, setBookStories] = useState([]);
   const [bookContributions, setBookContributions] = useState([]);
@@ -18846,14 +18837,6 @@ export function Scene_BookBuilder({
       return available ? [...rows, { color: available.value, count: 0 }] : rows;
     });
   };
-  const openReprints = edition => {
-    if (edition === "standard" && commerceV2Project) {
-      const color = newStandardReprintColor(standardPreviewColor ?? printCoverColor);
-      setStandardReprints(rows => rows.some(row => row.color === color) ? rows : [...rows, {color, count: 0}]);
-    }
-    setReprintTarget(edition);
-    setStepIndex(3);
-  };
 
   // A pending work request is not a read-only BOOK. Wait before rendering
   // steps or the cover so neither flashes in its provisional state.
@@ -19031,10 +19014,6 @@ export function Scene_BookBuilder({
                   <p role="alert" className="text-sm text-rose-100/60">{coverSettingsSaveError}</p>
                   <button type="button" className="book-finishing__control" onClick={retryCoverSettingsSave}>もう一度保存</button>
                 </div>}
-                {!readOnly && (mayPay || supabaseClient?.operator === "studio") && (
-                  <button type="button" className="book-finishing__control book-finishing__cover-reprint"
-                    onClick={() => openReprints(shownCover)}>この冊子を増刷する</button>
-                )}
               </div>}
             </div>
             {!readOnly && !viewerOnly && coverSuggestionPickerOpen && (
@@ -19319,7 +19298,7 @@ export function Scene_BookBuilder({
                 </span>
               </button>}
 
-              <div className="py-5" id="book-reprint-standard" tabIndex={-1}>
+              <div className="py-5">
                 <div className="book-finishing__reprint">
                   <div className="book-finishing__reprint-image">
                     <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
@@ -19392,7 +19371,7 @@ export function Scene_BookBuilder({
                 </div>
               </div>
 
-              <div className="py-5" id="book-reprint-premium" tabIndex={-1}>
+              <div className="py-5">
                 <div className="book-finishing__reprint">
                   <div className="book-finishing__reprint-image">
                     <BookCoverPreview title={premiumTitle} subtitle={premiumSubtitle} footerText={premiumFooterText}
