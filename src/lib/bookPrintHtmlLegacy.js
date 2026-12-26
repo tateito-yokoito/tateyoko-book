@@ -96,7 +96,8 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
     let content = "";
     if (page.kind === "title") {
       content = `<div class="title-block"><h1>${escapeHtml(page.title)}</h1>${page.subtitle
-        ? `<p class="subtitle">${escapeHtml(page.subtitle)}</p>` : ""}<p class="subject">${escapeHtml(page.subjectName)}</p></div>`;
+        ? `<p class="subtitle">${escapeHtml(page.subtitle)}</p>` : ""}${page.footerText
+        ? `<p class="title-footer">${escapeHtml(page.footerText)}</p>` : ""}</div>`;
     } else if (page.kind === "web-entry") {
       content = `<div class="entry-block"><div class="brand">たて糸♾️よこ糸</div><div class="rule"></div><p>この物語を、</p><p>声とともに。</p><div class="qr">${page.webBookUrl && qrSvg
         ? qrSvg : `<span class="qr-placeholder">QR未確定</span>`}</div></div>`;
@@ -147,7 +148,7 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile = BOOK_PRINT_
     .title-block { position: absolute; inset: 0; text-align: center; }
     .title-block h1 { position: absolute; top: 43mm; left: 19mm; right: 19mm; font-size: 20pt; font-weight: 400; letter-spacing: .2em; line-height: 1.7; margin: 0; }
     .subtitle { position: absolute; top: 73mm; left: 19mm; right: 19mm; font-size: 11pt; line-height: 1.8; margin: 0; }
-    .subject { position: absolute; bottom: 25mm; left: 19mm; right: 19mm; font-size: 10pt; letter-spacing: .18em; margin: 0; }
+    .title-footer { position: absolute; bottom: 25mm; left: 19mm; right: 19mm; font-size: 10pt; letter-spacing: .18em; margin: 0; }
     .entry-block { position: absolute; top: 54mm; left: 0; width: 100%; text-align: center; }
     .brand { font-size: 13pt; letter-spacing: .2em; }
     .rule { width: 18mm; border-top: .35pt solid #81918a; margin: 13mm auto 20mm; }

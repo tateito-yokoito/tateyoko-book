@@ -206,7 +206,7 @@ export function buildBookPages(edition, profile) {
   const photoFirst = edition.paperLayout === PHOTO_FIRST_PAPER_LAYOUT;
   const pages = [];
   const add = page => pages.push({ ...page, pageNumber: pages.length + 1 });
-  add({ kind: "title", title: edition.title, subtitle: edition.subtitle, subjectName: edition.subjectName });
+  add({ kind: "title", title: edition.title, subtitle: edition.subtitle, footerText: edition.footerText });
   if (edition.includeWebBookQr) {
     // The combined brand and QR page faces the reader message.
     add({ kind: "web-entry", webBookUrl: edition.webBookUrl,

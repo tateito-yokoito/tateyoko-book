@@ -22,6 +22,17 @@ assert.equal(pages.find(page => page.storyId === "b" && page.kind === "story-ope
 assert.deepEqual(pages.find(page => page.storyId === "b" && page.kind === "story-opener").paragraphs, ["今も元気です。"]);
 assert.equal(pages.some(page => page.storyId === "b" && page.kind === "story-body"), false);
 assert.equal(pages.length % 4, 0);
+for (const paperLayout of ["photo-first-v1", "legacy-v1"]) {
+  const coverText = createBookEdition({ ...edition, paperLayout, title: "新しい表紙",
+    subtitle: "表紙の副題", footerText: "家族への一行", subjectName: "語り手の名前" });
+  const titlePage = value => renderBookPrintHtml(value)
+    .match(/data-kind="title"[\s\S]*?<\/section>/)[0];
+  assert.match(titlePage(coverText), /<h1>新しい表紙<\/h1>/);
+  assert.match(titlePage(coverText), /<p class="subtitle">表紙の副題<\/p>/);
+  assert.match(titlePage(coverText), /<p class="title-footer">家族への一行<\/p>/);
+  assert.doesNotMatch(titlePage({ ...coverText, subtitle: "", footerText: "" }),
+    /class="(?:subtitle|title-footer)"|語り手の名前/);
+}
 const themedEdition = createBookEdition({ title: "テーマ索引", stories: [
   { id: "theme", question: "家族の思い出は？", body: first, themeCode: "ty_theme_family",
     themeLabel: "家族の記憶", themeOrder: 7 }

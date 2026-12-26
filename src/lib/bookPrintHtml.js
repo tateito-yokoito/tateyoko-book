@@ -83,7 +83,8 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     let content = "";
     if (page.kind === "title") {
       content = `<div class="title-block"><h1>${escapeHtml(page.title)}</h1>${page.subtitle
-        ? `<p class="subtitle">${escapeHtml(page.subtitle)}</p>` : ""}<p class="subject">${escapeHtml(page.subjectName)}</p></div>`;
+        ? `<p class="subtitle">${escapeHtml(page.subtitle)}</p>` : ""}${page.footerText
+        ? `<p class="title-footer">${escapeHtml(page.footerText)}</p>` : ""}</div>`;
     } else if (page.kind === "brand-front") {
       content = brandLogo("brand-front-logo");
     } else if (page.kind === "web-entry") {
@@ -151,7 +152,7 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .title-block { position: absolute; inset: 0; text-align: center; }
     .title-block h1 { position: absolute; top: 43mm; left: 19mm; right: 19mm; font-size: 20pt; font-weight: 400; letter-spacing: .2em; line-height: 1.7; margin: 0; }
     .subtitle { position: absolute; top: 73mm; left: 19mm; right: 19mm; font-size: 11pt; line-height: 1.8; margin: 0; }
-    .subject { position: absolute; top: 81%; left: 19mm; right: 19mm; transform: translateY(-50%); font-size: 12pt; letter-spacing: .18em; margin: 0; }
+    .title-footer { position: absolute; top: 81%; left: 19mm; right: 19mm; transform: translateY(-50%); font-size: 12pt; letter-spacing: .18em; margin: 0; }
     .brand-front-logo { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); display: block; width: 53mm; height: auto; }
     .entry-block { position: absolute; top: 60mm; left: 18mm; right: 30mm; text-align: center; }
     .entry-logo { display: block; width: 53mm; height: auto; margin: 0 auto; }
