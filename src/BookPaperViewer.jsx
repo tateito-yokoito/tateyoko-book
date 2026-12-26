@@ -79,7 +79,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
     if (!open || !anchorRef.current) return;
     const anchor = anchorRef.current;
     const found = pages.find(item => item.storyId === anchor.storyId && item.kind === anchor.kind && item.partIndex === anchor.partIndex)
-      || pages.find(item => item.storyId === anchor.storyId);
+      || (anchor.storyId && pages.find(item => item.storyId === anchor.storyId));
     if (found) setPage(found.pageNumber);
   }, [pages, printHtml, open]);
 

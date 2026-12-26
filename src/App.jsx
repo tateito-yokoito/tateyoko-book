@@ -18876,7 +18876,7 @@ export function Scene_BookBuilder({
   }
 
   return (
-    <div className={`book-finishing book-user-light fixed inset-0 flex flex-col overflow-hidden ${stepIndex === 0 ? "book-finishing--compact-cover" : ""}`}>
+    <div className={`book-finishing book-user-light fixed inset-0 flex flex-col overflow-hidden ${stepIndex === 0 ? "book-finishing--compact-cover" : stepIndex === 2 ? "book-finishing--paper-check" : ""}`}>
       {!readOnly && !viewerOnly && (
         <CoverPhotoCorrectionFlow
           open={coverPhotoCorrectionOpen}
@@ -19003,7 +19003,7 @@ export function Scene_BookBuilder({
                       <span style={{backgroundColor: standardReprintColor(color.value).swatch ?? color.value}} aria-hidden="true" />{color.shortLabel}
                     </button>)}
                   </div>
-                  <p className="book-finishing__cover-hint">オプションで、ほかの色も追加できます。</p>
+                  <p className="book-finishing__cover-hint">増刷時に、複数の色も追加できます。</p>
                   {!readOnly && <div className="book-finishing__cover-photo-tools">
                     <button type="button" className="book-finishing__control"
                       onClick={() => setCoverPhotoCorrectionOpen(true)}>
@@ -19198,32 +19198,29 @@ export function Scene_BookBuilder({
 
         {stepIndex === 2 && (
           <div className="book-finishing__paper-layout">
-            <div className="glass-card book-finishing__paper-panel p-5">
-              <h2 className="book-finishing__heading">仕上がりを確認する</h2>
-              {previewEdition ? <>
-                {renderPaperViewer(true)}
-              </> : <p className="text-sm text-white/45">
+            <div className="book-finishing__paper-panel">
+              {previewEdition ? renderPaperViewer(true) : <p className="text-sm text-white/45">
                 「収録内容」で語りを選ぶと、ここで紙面を確認できます。
               </p>}
-              {draftPdfError && <p role="alert" className="mt-3 text-sm text-rose-200">{draftPdfError}</p>}
             </div>
             {!viewerOnly && (
-              <label className="glass-card flex gap-3 p-5 text-left">
-                <input type="checkbox" disabled={readOnly || completedBook || (!mayPay && supabaseClient?.operator !== "studio")}
-                  checked={includeWebBookQr}
-                  onChange={event => setIncludeWebBookQr(event.target.checked)} className="mt-1" />
-                <span>
-                  <span className="block text-sm font-semibold">紙の本にWebブックのQRを載せる</span>
-                  <span className="mt-2 block text-xs leading-relaxed text-white/45">
-                    QRを読み取るとWebブックを開けます。QRを載せない場合は、WebブックのURLから開けます。
+              <aside className="book-finishing__paper-settings">
+                <label className="glass-card book-finishing__paper-qr">
+                  <input type="checkbox" disabled={readOnly} checked={includeWebBookQr}
+                    onChange={event => setIncludeWebBookQr(event.target.checked)} />
+                  <span>
+                    <span className="block text-sm font-semibold">紙の本にWebブックのQRを載せる</span>
+                    <span className="block text-xs leading-relaxed text-white/45">
+                      QRを読み取るとWebブックを開けます。
+                    </span>
                   </span>
-                </span>
-              </label>
-            )}
-            {!viewerOnly && !mayFinalize && !completedBook && previewEdition && (
-              <p className="glass-card p-5 text-sm leading-relaxed">
-                BOOKの完成確定は制作管理者か共同管理者にご依頼ください。
-              </p>
+                </label>
+                {!mayFinalize && previewEdition && (
+                  <p className="text-xs leading-relaxed text-white/45">
+                    BOOKの完成確定は制作管理者か共同管理者にご依頼ください。
+                  </p>
+                )}
+              </aside>
             )}
 
             {commerceV2Project && !readOnly && bookWork?.confirmed_at && (
