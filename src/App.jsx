@@ -18909,13 +18909,18 @@ export function Scene_BookBuilder({
         downloading={draftPdfStatus === "loading"}
         downloadError={draftPdfError}
       />);
-  const addStandardReprint = (color = printCoverColor) => {
-    const selected = newStandardReprintColor(color);
-    setStandardReprints(rows => {
-      if (!rows.some(row => row.color === selected)) return [...rows, { color: selected, count: 0 }];
-      const available = STANDARD_REPRINT_COLORS.find(entry => !rows.some(row => row.color === entry.value));
-      return available ? [...rows, { color: available.value, count: 0 }] : rows;
+  const firstStandardReprint = {color: newStandardReprintColor(printCoverColor), count: 0};
+  const addStandardReprint = () => {
+    setStandardReprints(current => {
+      const rows = current.length ? current : [firstStandardReprint];
+      const available = STANDARD_REPRINT_COLORS.find(color => !rows.some(row => row.color === color.value));
+      return available ? [...rows, {color: available.value, count: 0}] : rows;
     });
+  };
+  const updateStandardReprint = (index, changes) => {
+    setStandardReprints(current => (current.length ? current : [firstStandardReprint]).map(
+      (row, rowIndex) => rowIndex === index ? {...row, ...changes} : row
+    ));
   };
 
   // A pending work request is not a read-only BOOK. Wait before rendering
@@ -19385,7 +19390,7 @@ export function Scene_BookBuilder({
                   </summary>
                   <fieldset disabled={readOnly || viewerOnly || Boolean(unconfirmedReprints) || (!mayPay && !studioShippingPreview)}
                     className="book-finishing__extras">
-                    <div className="book-finishing__reprint-panel divide-y divide-white/[0.07] px-3">
+                    <div className="book-finishing__reprint-panel divide-y divide-white/[0.07]">
                       {!commerceV2Project && <button
                         type="button"
                         onClick={() => {
@@ -19410,72 +19415,53 @@ export function Scene_BookBuilder({
                       </button>}
 
                       <div className="book-finishing__reprint-section">
-                        <div className="book-finishing__reprint">
-                          <div className="book-finishing__reprint-image">
-                            <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
-                              coverPhoto={coverPhoto} coverColor={printCoverColor} bindingType="softcover" />
-                          </div>
-                          <div>
-                            <h3>スタンダード冊子</h3>
-                            <p className="mt-1 text-[0.62rem] text-white/32">{commerceV2Project ? `1冊${formatYen(standardReprintUnitAmount)}（税込）` : "増刷1〜2冊目は1冊5,000円、3冊目以降は1冊4,000円（税込）"}</p>
-                          </div>
-                          {!commerceV2Project && <select
-                            value={standardExtraCopyCount}
-                            onChange={event => setLegacyStandardExtraCount(Number(event.target.value))}
-                            className="rounded-xl border border-white/12 bg-[#111b30] px-3 py-2 text-[0.76rem] text-white/72"
-                            aria-label="スタンダード冊子の増刷冊数"
-                          >
-                            {Array.from({ length: 31 }, (_, index) => index).map(count => (
-                              <option key={count} value={count} disabled={count < Number(orderQuote?.standard_extra_copy_count_already_purchased || 0)}>
-                                {count === 0 ? "増刷なし" : `${count}冊増刷`}
-                              </option>
-                            ))}
-                          </select>}
-                        </div>
-                        {commerceV2Project && <div className="book-finishing__reprint-colors">
-                          {(standardReprints.length ? standardReprints : [{color: newStandardReprintColor(printCoverColor), count: 0}])
-                            .map((row, index) => <div className="book-finishing__reprint-color" key={index}>
-                              <div className="book-finishing__reprint-image">
-                                <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
-                                  coverPhoto={coverPhoto} coverColor={row.color} bindingType="softcover" />
-                              </div>
-                              <label>色
-                                <select aria-label={`スタンダード冊子の色 ${index + 1}`} value={row.color}
-                                  onChange={event => {
-                                    const color = event.target.value;
-                                    setStandardReprints(rows => rows.length ? rows.map((item, i) => i === index ? {...item,color} : item) : [{...row,color}]);
-                                  }}>
-                                  {row.color === LEGACY_STANDARD_IVORY.value && <option value={LEGACY_STANDARD_IVORY.value}>
-                                    {LEGACY_STANDARD_IVORY.label}
-                                  </option>}
-                                  {STANDARD_REPRINT_COLORS.map(color => <option key={color.value} value={color.value}
-                                    disabled={standardReprints.some((item,i) => i !== index && item.color === color.value)}>{color.label}</option>)}
+                        {(commerceV2Project && standardReprints.length ? standardReprints : [firstStandardReprint])
+                          .map((row, index) => (
+                            <div className={index === 0 ? "book-finishing__reprint" : "book-finishing__reprint-more"} key={index}>
+                              {index === 0 && <>
+                                <div className="book-finishing__reprint-image">
+                                  <BookCoverPreview title={bookTitle} subtitle={bookSubtitle} footerText={bookFooterText}
+                                    coverPhoto={coverPhoto} coverColor={commerceV2Project ? row.color : printCoverColor} bindingType="softcover" />
+                                </div>
+                                <div>
+                                  <h3>スタンダード冊子</h3>
+                                  <p className="text-xs text-white/45">{commerceV2Project ? `1冊${formatYen(standardReprintUnitAmount)}（税込）` : "増刷1〜2冊目は1冊5,000円、3冊目以降は1冊4,000円（税込）"}</p>
+                                </div>
+                              </>}
+                              {commerceV2Project ? (
+                                <div className="book-finishing__reprint-fields">
+                                  <select aria-label={`スタンダード冊子の色 ${index + 1}`} value={row.color}
+                                    onChange={event => updateStandardReprint(index, {color: event.target.value})}>
+                                    {row.color === LEGACY_STANDARD_IVORY.value && <option value={LEGACY_STANDARD_IVORY.value}>
+                                      {LEGACY_STANDARD_IVORY.label}
+                                    </option>}
+                                    {STANDARD_REPRINT_COLORS.map(color => <option key={color.value} value={color.value}
+                                      disabled={standardReprints.some((item, i) => i !== index && item.color === color.value)}>{color.label}</option>)}
+                                  </select>
+                                  <select aria-label={`${standardReprintColor(row.color).label}の増刷冊数`} value={row.count}
+                                    onChange={event => updateStandardReprint(index, {count: Number(event.target.value)})}>
+                                    {Array.from({length: 31 - standardExtraCopyCount + row.count}, (_, count) =>
+                                      <option key={count} value={count}>{count}冊</option>)}
+                                  </select>
+                                  {standardReprints.length > 1 && <button type="button" className="book-finishing__reprint-link"
+                                    aria-label={`${standardReprintColor(row.color).label}を外す`}
+                                    onClick={() => setStandardReprints(rows => rows.filter((_, i) => i !== index))}>外す</button>}
+                                </div>
+                              ) : (
+                                <select value={standardExtraCopyCount} aria-label="スタンダード冊子の増刷冊数"
+                                  onChange={event => setLegacyStandardExtraCount(Number(event.target.value))}>
+                                  {Array.from({length: 31}, (_, count) => (
+                                    <option key={count} value={count} disabled={count < Number(orderQuote?.standard_extra_copy_count_already_purchased || 0)}>
+                                      {count === 0 ? "増刷なし" : `${count}冊増刷`}
+                                    </option>
+                                  ))}
                                 </select>
-                              </label>
-                              <label>冊数
-                                <select aria-label={`${standardReprintColor(row.color).label}の増刷冊数`} value={row.count}
-                                  onChange={event => {
-                                    const count = Number(event.target.value);
-                                    setStandardReprints(rows => rows.length ? rows.map((item,i) => i === index ? {...item,count} : item) : [{...row,count}]);
-                                  }}>
-                                  {Array.from({length:31-standardExtraCopyCount+row.count},(_,count) =>
-                                    <option key={count} value={count}>{count}冊</option>)}
-                                </select>
-                              </label>
-                              {standardReprints.length > 1 && <button type="button" className="book-finishing__control"
-                                aria-label={`${standardReprintColor(row.color).label}を外す`}
-                                onClick={() => setStandardReprints(rows => rows.filter((_,i) => i !== index))}>外す</button>}
-                            </div>)}
-                          {STANDARD_REPRINT_COLORS.some(color => !standardReprints.some(row => row.color === color.value)) &&
-                            <button type="button" className="book-finishing__control" onClick={() => {
-                              if (standardReprints.length) addStandardReprint();
-                              else {
-                                const color = newStandardReprintColor(printCoverColor);
-                                const next = STANDARD_REPRINT_COLORS.find(item => item.value !== color);
-                                setStandardReprints([{color,count:0},{color:next.value,count:0}]);
-                              }
-                            }}>色を追加</button>}
-                        </div>}
+                              )}
+                            </div>
+                          ))}
+                        {commerceV2Project && STANDARD_REPRINT_COLORS.some(color => !standardReprints.some(row => row.color === color.value)) &&
+                          <button type="button" className="book-finishing__reprint-link book-finishing__reprint-add"
+                            onClick={addStandardReprint}><span aria-hidden="true">＋ </span>他の色を追加</button>}
                         {(!commerceV2Project || standardExtraCopyCount > 0) && <div className="book-finishing__reprint-subtotal">
                           {!commerceV2Project && <span>合計 {1 + standardExtraCopyCount}冊（基本の1冊を含む）</span>}
                           {standardExtraCopyCount > 0 && <span>{quoteAmountLabel(standardReprintAmount)}</span>}
@@ -19490,17 +19476,16 @@ export function Scene_BookBuilder({
                           </div>
                           <div>
                             <h3>プレミアム冊子</h3>
-                            <p className="mt-1 text-[0.62rem] text-white/32">ハードカバー上製本・1冊 {formatYen(premiumReprintUnitAmount)}</p>
+                            <p className="text-xs text-white/45">ハードカバー上製本・<span className="whitespace-nowrap">1冊 {formatYen(premiumReprintUnitAmount)}</span></p>
                           </div>
                           <select
                             value={premiumCopyCount}
                             onChange={event => setPremiumCopyCount(Number(event.target.value))}
-                            className="rounded-xl border border-white/12 bg-[#111b30] px-3 py-2 text-[0.76rem] text-white/72"
                             aria-label="プレミアム冊子の冊数"
                           >
                             {Array.from({ length: 31 }, (_, count) => count).map(count => (
                               <option key={count} value={count} disabled={count < Number(orderQuote?.premium_copy_count_already_purchased || 0)}>
-                                {count === 0 ? "追加なし" : `${count}冊`}
+                                {count}冊
                               </option>
                             ))}
                           </select>
@@ -19534,22 +19519,20 @@ export function Scene_BookBuilder({
                   </div>
                 )}
                 {(mayViewShipping || studioShippingPreview) && <fieldset
-                  disabled={readOnly || viewerOnly || (!studioShippingPreview && (!mayPay || !mayFinalize))} className="glass-card p-4">
+                  disabled={readOnly || viewerOnly || (!studioShippingPreview && (!mayPay || !mayFinalize))} className="glass-card book-finishing__shipping">
                   <h2 className="book-finishing__heading">お届け先</h2>
-                  <div className="mt-5 space-y-3">
-                    <input type="text" value={displayedShippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} placeholder="お名前" className="quiet-input" />
-                    <div className="grid grid-cols-[0.8fr_1.2fr] gap-2">
-                      <input type="text" inputMode="numeric" value={displayedShippingAddress.postal_code} onChange={event => updateShippingAddress("postal_code", event.target.value)} placeholder="郵便番号" className="quiet-input" />
-                      <input type="text" value={displayedShippingAddress.prefecture} onChange={event => updateShippingAddress("prefecture", event.target.value)} placeholder="都道府県" className="quiet-input" />
-                    </div>
-                    <input type="text" value={displayedShippingAddress.city} onChange={event => updateShippingAddress("city", event.target.value)} placeholder="市区町村" className="quiet-input" />
-                    <input type="text" value={displayedShippingAddress.line1} onChange={event => updateShippingAddress("line1", event.target.value)} placeholder="番地" className="quiet-input" />
-                    <input type="text" value={displayedShippingAddress.line2} onChange={event => updateShippingAddress("line2", event.target.value)} placeholder="建物名・部屋番号（任意）" className="quiet-input" />
+                  <div className="book-finishing__shipping-fields">
+                    <input type="text" value={displayedShippingAddress.recipient_name} onChange={event => updateShippingAddress("recipient_name", event.target.value)} aria-label="お名前" placeholder="お名前" className="quiet-input" />
+                    <input type="text" inputMode="numeric" value={displayedShippingAddress.postal_code} onChange={event => updateShippingAddress("postal_code", event.target.value)} aria-label="郵便番号" placeholder="郵便番号" className="quiet-input" />
+                    <input type="text" value={displayedShippingAddress.prefecture} onChange={event => updateShippingAddress("prefecture", event.target.value)} aria-label="都道府県" placeholder="都道府県" className="quiet-input" />
+                    <input type="text" value={displayedShippingAddress.city} onChange={event => updateShippingAddress("city", event.target.value)} aria-label="市区町村" placeholder="市区町村" className="quiet-input" />
+                    <input type="text" value={displayedShippingAddress.line1} onChange={event => updateShippingAddress("line1", event.target.value)} aria-label="番地" placeholder="番地" className="quiet-input" />
+                    <input type="text" value={displayedShippingAddress.line2} onChange={event => updateShippingAddress("line2", event.target.value)} aria-label="建物名・部屋番号（任意）" placeholder="建物名・部屋番号（任意）" className="quiet-input" />
                   </div>
-                  <p className="mt-3 text-xs leading-relaxed text-white/45">
+                  <p className="mt-2 text-xs leading-relaxed text-white/45">
                     {studioShippingPreview ? "確認用の入力欄です。入力した住所は保存されません。" : "選択した冊子を、このお届け先へ発送します。"}
                   </p>
-                  {studioShippingPreview && <p className="mt-2 text-xs" role="status">
+                  {studioShippingPreview && <p className="mt-1 text-xs" role="status">
                     {shippingAddressComplete ? "お届け先の必須項目を入力済み" : "お届け先の必須項目を入力してください"}
                   </p>}
                 </fieldset>}
