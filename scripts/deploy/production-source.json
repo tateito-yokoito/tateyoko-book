@@ -2319,5 +2319,35 @@
     "stripeChanged": false,
     "productionCustomerWrites": "none",
     "verification": "Verified live release asset hashes, public /, /app and /demo, chapter identity and label, six catalogue questions and three assignment templates, and local Mac naming. Shared TEST SQL was validated and rolled back. No customer draft, confirmed edition, publication status, Edge function or payment setting was changed."
+  },
+  "bookOpsColorDetailRelease": {
+    "sourceCommit": "077ae8cc9743f66247d920c167cee9313fbf305f",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/254",
+    "edge": {
+      "active": {
+        "slug": "book-ops",
+        "version": 17,
+        "verify_jwt": true,
+        "status": "ACTIVE"
+      },
+      "previous": {
+        "slug": "book-ops",
+        "version": 16,
+        "verify_jwt": true,
+        "status": "ACTIVE"
+      },
+      "sourceBlob": "2b1e898d92d845c25a9cb75dc363a1db52322f91",
+      "previousSourceBlob": "d0f56f5cb203fa46832ee802eaa66ef32467e6f3"
+    },
+    "testEdge": {
+      "slug": "book-ops",
+      "status": "ACTIVE",
+      "version": 15,
+      "verify_jwt": true
+    },
+    "frontendDeploymentId": "dpl_Fz3ymqip7jKE1Bg3PizfS2L5DkyG",
+    "migrations": [],
+    "verification": "Downloaded live Edge code with in-memory order fixture. Matched Navy 2 and Lavender 1 against the rendered completed-book order detail at PC and mobile widths.",
+    "productionCustomerWrites": "none"
   }
 }
