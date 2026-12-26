@@ -25,6 +25,19 @@ export function curriculumTheme(code) {
   return [BOOK_OPENING, ...BOOK_MAIN_THEMES, BOOK_APPENDIX].find(theme => theme.code === code);
 }
 
+export function renamedCurriculumThemeForLabel(label) {
+  const record = catalog.themes.find(theme => theme.previousLabels &&
+    (theme.label === label || theme.previousLabels.includes(label)));
+  return record ? curriculumTheme(themeCode(record.id)) : undefined;
+}
+
+export function currentBookThemeLabel(code, label) {
+  const renamed = themeById.get('turning_points');
+  if (code === themeCode(renamed.id) || code === 'ty_theme_turning_points' ||
+      (!code && renamed.previousLabels?.includes(label))) return renamed.label;
+  return label;
+}
+
 export function storyThemesFor(questions = []) {
   return questions.some(question => curriculumQuestion(question)) ? BOOK_MAIN_THEMES : STORY_THEMES;
 }

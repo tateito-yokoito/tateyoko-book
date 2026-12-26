@@ -1,4 +1,4 @@
-import { curriculumQuestion, curriculumStoryTitle, sortCurriculumStories } from './bookCurriculum.js';
+import { curriculumQuestion, curriculumStoryTitle, currentBookThemeLabel, sortCurriculumStories } from './bookCurriculum.js';
 import { createBookEdition, selectedBookText } from "./bookEdition.js";
 import { bookPhotoDimensions, compareBookPhotoOrder, PHOTO_FIRST_PAPER_LAYOUT, photoBookLayout } from "./bookPhotoLayout.js";
 import { resolveBookTheme } from "./bookTheme.js";
@@ -28,7 +28,9 @@ export function editionFromBookWork({
         sourceUserQuestionId: answer.user_question_id || question.user_question_id || "",
         question: heading?.question ?? storyTitle,
         themeCode: heading?.themeCode ?? theme.themeCode,
-        themeLabel: heading?.themeLabel ?? theme.themeLabel,
+        themeLabel: mode === "draft"
+          ? currentBookThemeLabel(heading?.themeCode ?? theme.themeCode, heading?.themeLabel ?? theme.themeLabel)
+          : heading?.themeLabel ?? theme.themeLabel,
         themeOrder: heading ? heading.themeOrder : theme.themeOrder,
         body,
         hasAudio: media.some(item => item.asset_type === "audio" && (item.storage_path || item.url)),
