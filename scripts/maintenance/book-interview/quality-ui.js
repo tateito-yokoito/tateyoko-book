@@ -293,6 +293,7 @@ function renderDraftOutline(){
  const quality=qualityView?.baseRevision===state.review.revision?qualityView:null;
  if(quality)void showDraftPageCount(quality.bookRevision);
  const approved=!!quality?.approved&&!state.proposedReview&&!state.running&&!quality.pending;
+ const scores=quality?.chiefReview?.scores||{};
  const themes=storiesByTheme(stories,state.themes||[]);
  const problems=new Map(stories.map(story=>[story.id,draftOutputProblems(quality,story.id)]));
  const titles=new Map(stories.map((story,index)=>[story.id,
@@ -331,7 +332,7 @@ function renderDraftOutline(){
   return [story.id,{label:'再点検が必要',reason:assessment?.reason||prior.reason}];
  }));
  const version=JSON.stringify([selectedDraftStory,approved,themes.map(([theme,group])=>
-  [theme,group.map(story=>[story.id,titles.get(story.id),statuses.get(story.id),!!story.spans?.length])])]);
+  [theme,group.map(story=>[story.id,titles.get(story.id),statuses.get(story.id),scores[story.id]?.total,!!quality,!!story.spans?.length])])]);
  if(version===draftOutlineVersion)return;
  draftOutlineVersion=version;
  const ok=[...statuses.values()].filter(status=>['掲載OK','入稿可'].includes(status.label)).length;
@@ -361,8 +362,16 @@ function renderDraftOutline(){
    if(selectedDraftStory===story.id)control.setAttribute('aria-current','true');
    const badge=el('strong',label);badge.title=reason;
    badge.className=['掲載OK','入稿可'].includes(label)?'book-verdict-ready':'book-verdict-waiting';
-   control.setAttribute('aria-label',titles.get(story.id)+'、'+label+'、'+reason);
-   control.append(el('span',titles.get(story.id)),badge);
+   const total=scores[story.id]?.total;
+   const scoreLabel=total===undefined?'未採点':total+'点';
+   const indicators=el('span');indicators.className='draft-outline-indicators';
+   if(quality){
+    const score=el('span',scoreLabel);score.className='draft-outline-score';
+    indicators.append(score);
+   }
+   indicators.append(badge);
+   control.setAttribute('aria-label',[titles.get(story.id),quality&&(total===undefined?scoreLabel:total+'／100点'),label,reason].filter(Boolean).join('、'));
+   control.append(el('span',titles.get(story.id)),indicators);
    const row=el('li');row.append(control);entries.append(row);
   }
   block.append(themeRow,entries);return block;
