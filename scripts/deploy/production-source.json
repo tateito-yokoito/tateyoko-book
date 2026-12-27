@@ -2473,5 +2473,17 @@
     "vercelChanged": false,
     "supabaseChanged": false,
     "stripeChanged": false
+  },
+  "macWordChoiceRelease": {
+    "date": "2026-12-27",
+    "service": "jp.tateito.interview-mac",
+    "sourceCommit": "4c5e51b874fe0475bea69573dd3bd1a2499ee664",
+    "registeredRuntimeCommit": "88f1ca543c9165a4cc62da4a1c9c1893bef6a4b4",
+    "previousServiceSource": "c9263f0b1a263740ffddbfafd4859d922d3aed3a",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/262",
+    "verification": "署名付きの本番運営管理で、C-1は本人未公開、Macで制作を開くと全18話が入稿可。Safariで次男さんの話の変更前後を実際に開き、指定の一文を確認。Macの非公開APIで18話の比較情報を読み取り、今回変更した原稿と対応する差分を照合。公開・引き渡し・クラウド反映なし。",
+    "vercelChanged": false,
+    "supabaseChanged": false,
+    "stripeChanged": false
   }
 }
