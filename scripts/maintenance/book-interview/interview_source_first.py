@@ -2,9 +2,6 @@
 import re
 import unicodedata
 
-from interview_reference_terms import editor_text
-
-FILLER = re.compile(r"(?:え[っー]*と|えー+|あの[ー]*|うーん|まあ)[…。、\s]*")
 PUNCTUATION = re.compile(r"[\s。、．，,！？!?…「」『』（）()]")
 CUES = (
     ("理由", re.compile(r"わけだから|(?:思い|理由)があっ[たて]ので|(?:なん|だ)から(?:[、。\s]|$)")),
@@ -16,17 +13,6 @@ CUES = (
 def literal_key(value):
     """Ignore layout and Japanese punctuation. Keep the words and their order."""
     return PUNCTUATION.sub("", unicodedata.normalize("NFKC", value))
-
-
-def source_draft(rows):
-    fragments = []
-    for row in rows:
-        if row["speaker"] != "narrator":
-            continue
-        text = editor_text(row).strip()
-        if text and not FILLER.fullmatch(text) and (not fragments or fragments[-1] != text):
-            fragments.append(text)
-    return "\n".join(fragments)
 
 
 def cue_windows(rows):

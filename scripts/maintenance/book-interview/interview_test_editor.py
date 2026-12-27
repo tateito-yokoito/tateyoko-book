@@ -313,11 +313,12 @@ def episode_inventory_request(group):
 
 
 def edit_request(group, theme, title, notes, inventory=None):
-    from interview_source_first import source_draft
+    from interview_source_finish import finished_text, prepared_rows
 
-    text = source_draft(group)
+    group = prepared_rows(group)
+    text = finished_text(group)
     instruction = PRESERVE_NARRATOR_VOICE + PRESERVE_NARRATIVE_ORDER + (
-        "「確定文字起こしから作った下書き」をそのまま本文の起点にします。語順と語句を変えず、句読点・段落・空白だけを整えます。"
+        "「確定文字起こしから作った下書き」をそのまま本文の起点にします。語順と語句を変えず、句読点・段落・空白だけを整えます。理由の『ので』『わけだから』と続きの文を同じ段落に置きます。"
         "本人がそう考えた理由、何を願ったか、誰や何を指したか、評価の強さ、言い切りや留保まで元の語で保ちます。"
         "この語りの一部を本人の一人称で読みやすく整えてください。"
         "発言の具体性、談話調、曖昧さ、事実、想いをすべて残し、要約や創作はしないでください。"
@@ -374,11 +375,14 @@ def parse_edit(result, text, group, inventory=None):
               if any(term in row["text"] for row in group)]
     # A readable but semantically different answer is not an acceptable first draft.
     if (not isinstance(body, str) or not body.strip() or literal_key(body) != literal_key(text)
+            or re.search(r"(?:ので|わけだから|だけども)[。！？]|(?:ので|わけだから|だけども)、?\s*\n\s*\n", body)
             or contains_editing_instructions(body)):
         return {"body": text, "sourceIds": [r["id"] for r in group],
-                "check": checks, "episodeLedger": generated_points(None, group, text, inventory)}
+                "check": checks, "finishMode": "確かめられた文字起こしから整形",
+                "episodeLedger": generated_points(None, group, text, inventory)}
     body = replace_names(body.strip(), paragraph_names(group))
     return {"body": body, "sourceIds": [r["id"] for r in group], "check": checks,
+            "finishMode": "モデル案の語句を照合して採用",
             "episodeLedger": generated_points(result, group, body, inventory)}
 
 
@@ -425,6 +429,8 @@ def manuscript(case, rows, ask, notes, version):
     key = version if themes is THEMES else hashlib.sha256(json.dumps([version, themes], ensure_ascii=False).encode()).hexdigest()
     by_id = {row["id"]: row for row in rows}
     episodes, reviews = [], {}
+    from interview_source_finish import finish_paragraphs, prepared_rows
+
     groups = [group for group in blocks(rows) if any(row["speaker"] == "narrator" for row in group)]
     for start in range(0, len(groups), 3):
         stage(case, "extract", block=start + 1, count=len(groups))
@@ -456,7 +462,7 @@ def manuscript(case, rows, ask, notes, version):
         inventory_jobs = []
         for order, item in enumerate(planned, 1):
             sources = sorted((by_id[id_] for id_ in item["ids"]), key=lambda row: (row["part"], row["start"]))
-            sections = list(blocks(sources, 1450))
+            sections = list(finish_paragraphs(prepared_rows(sources), 1450))
             names = [f"edit-{number}-{order}-{section}.json" for section in range(1, len(sections) + 1)]
             prepared.append((item, sources, sections, names))
             if theme != "テーマ確認":

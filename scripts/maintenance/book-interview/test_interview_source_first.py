@@ -1,7 +1,7 @@
 import unittest
 
 from interview_editorial_round import excerpts, source_review
-from interview_source_first import source_draft
+from interview_source_finish import finished_text
 from interview_test_editor import edit_request
 
 
@@ -14,7 +14,7 @@ class SourceFirstTest(unittest.TestCase):
                  ))]
         _, parse = edit_request(rows, "今とこれから", "孫の話", "", [])
         self.assertEqual(parse({"body": "日本や世界の誰かの役に立てたらうれしいですね。"})["body"],
-                         source_draft(rows))
+                         finished_text(rows))
         punctuated = "日本国民として生を受けてるわけだから、日本国に、あるいは世界に貢献するような人間になってほしいなと。"
         self.assertEqual(parse({"body": punctuated})["body"], punctuated)
 
