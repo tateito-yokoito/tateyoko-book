@@ -62,11 +62,13 @@ async function ensurePrivate(path) {
   if (!info.isDirectory() || info.mode & 0o077) throw new Error("案件フォルダのアクセス権を確認してください。");
 }
 
-async function openWorker(caseDir, paths) {
+async function openWorker(caseDir, paths, editorialWorkflow) {
   return new Promise((resolveWorker, reject) => {
-    const child = spawn(paths.python, [
-      join(room, "interview_test_admin.py"), "--case", caseDir, "--models", paths.models,
-    ], { detached: true, stdio: ["ignore", "pipe", "ignore"], env: {
+    const editor = !editorialWorkflow && paths.legacyEditor
+      ? paths.legacyEditor : join(room, "interview_test_admin.py");
+    const args = [editor, "--case", caseDir, "--models", paths.models];
+    if (editorialWorkflow) args.push("--transcript-confirmation");
+    const child = spawn(paths.python, args, { detached: true, stdio: ["ignore", "pipe", "ignore"], env: {
       PATH: process.env.PATH, LANG: "ja_JP.UTF-8", BOOK_CHROME_BINARY: process.env.BOOK_CHROME_BINARY,
     } });
     const timeout = setTimeout(() => {
@@ -164,16 +166,18 @@ export async function start(paths) {
       await privateDirectory(path).catch(error => { if (error.code !== "EEXIST") throw error; });
       await ensurePrivate(path);
       const meta = join(path, "case.json");
+      let editorialWorkflow = Boolean(paths.legacyEditor);
       try {
-        await writeFile(meta, JSON.stringify({ caseId: target.orderId, bookId: target.bookId, batch: "main",
+        await writeFile(meta, JSON.stringify({ editorialWorkflow, caseId: target.orderId, bookId: target.bookId, batch: "main",
           label: target.subject, bookTitle: target.bookTitle, curriculumVersion: target.curriculumVersion, targetLabel: "運営用Macの作業用BOOK" }),
         { mode: 0o600, flag: "wx" });
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
         const saved = JSON.parse(await readFile(meta, "utf8"));
         if (saved.caseId !== target.orderId || saved.bookId !== target.bookId) throw new Error("保存済みのBOOKと一致しません。");
+        editorialWorkflow = saved.editorialWorkflow === true;
       }
-      const worker = await openWorker(path, paths);
+      const worker = await openWorker(path, paths, editorialWorkflow);
       workers.set(caseKey, { bookId: target.bookId, worker });
       return worker;
     })();
@@ -212,8 +216,11 @@ export async function start(paths) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [mode, root, publicKey, python, models] = process.argv.slice(2);
+  const [mode, root, publicKey, python, models, legacyEditor] = process.argv.slice(2);
   if (!models) throw new Error("引数は環境、案件フォルダ、公開鍵JWK、Python、モデルフォルダの順です。");
-  const result = await start({ mode, root: resolve(root), publicKey: resolve(publicKey), python: resolve(python), models: resolve(models) });
+  const result = await start({
+    mode, root: resolve(root), publicKey: resolve(publicKey), python: resolve(python), models: resolve(models),
+    legacyEditor: legacyEditor && resolve(legacyEditor),
+  });
   result.on("listening", () => console.log("運営用Macの案件接続を開始しました。"));
 }
