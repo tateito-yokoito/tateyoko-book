@@ -17916,7 +17916,7 @@ export function Scene_BookBuilder({
   const [paperEditError, setPaperEditError] = useState("");
   const [paperPickingRecords, setPaperPickingRecords] = useState(false);
   const [paperAdding, setPaperAdding] = useState(false);
-  const paperEditorHost = useRef(null);
+  const [paperEditView, setPaperEditView] = useState("editor");
   const paperLocalUrls = useRef([]);
   const stagedPaperPhotos = useRef(new Map());
   useEffect(() => () => paperLocalUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
@@ -18926,9 +18926,7 @@ export function Scene_BookBuilder({
       setPaperEditError("");
       setPaperEdit({storyId, photos: story.photos, sourceIds: story.photos.map(photo => photo.id),
         variant: story.photoLayout?.variant || "standard"});
-      requestAnimationFrame(() => {
-        if (window.matchMedia("(max-width: 859px)").matches) paperEditorHost.current?.scrollIntoView({block:"start"});
-      });
+      setPaperEditView("editor");
     } };
   };
   const addPaperFiles = async (files, records = []) => {
@@ -19146,7 +19144,7 @@ export function Scene_BookBuilder({
           {(viewerOnly || readOnly) && <span className="book-finishing__read-only">閲覧専用</span>}
           {!readOnly && operatorDraft?.save && <button type="button" className="book-finishing__control"
             onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:paperPhotoChoices})}>下書き保存</button>}
-          <button type="button" onClick={openPaperPreview} className="book-finishing__proof"
+          <button type="button" onClick={openPaperPreview} disabled={Boolean(paperEdit)} className="book-finishing__proof"
             aria-label="現在の紙面プレビューを開く">
             <BookOpen size={18} aria-hidden="true" />
             <span>紙面プレビュー</span>
@@ -19443,7 +19441,12 @@ export function Scene_BookBuilder({
           onAdd={addRecordPhoto} onClose={()=>setRecordPhotoAnswer(null)}/>}
 
         {stepIndex === 2 && (
-          <div className="book-finishing__paper-layout">
+          <>
+          {paperEdit && <div className="book-finishing__paper-edit-switch" role="group" aria-label="写真編集中の表示">
+            <button type="button" aria-pressed={paperEditView === "paper"} onClick={() => setPaperEditView("paper")}>紙面を見る</button>
+            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>写真を調整</button>
+          </div>}
+          <div className="book-finishing__paper-layout" data-edit-view={paperEdit ? paperEditView : undefined}>
             <div className="book-finishing__paper-panel">
               {previewEdition ? renderPaperViewer(true) : <p className="text-sm text-white/45">
                 「収録内容」で語りを選ぶと、ここで紙面を確認できます。
@@ -19451,13 +19454,13 @@ export function Scene_BookBuilder({
             </div>
             {!viewerOnly && (
               <aside className="book-finishing__paper-settings">
-                {paperEdit && editStory && <div ref={paperEditorHost}><BookPaperPhotoEditor
+                {paperEdit && editStory && <BookPaperPhotoEditor
                   story={editStory} photos={paperEdit.photos} previewUrl={photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url} variant={selectedBookPhotoLayout(editStory, editVariants)}
                   variants={Object.keys(editVariants)} busy={workSaving || paperAdding} error={paperEditError}
                   onChange={(photos, variant) => setPaperEdit(current => ({ ...current, photos, variant }))}
                   onCancel={() => setPaperEdit(null)} onSave={savePaperEdit} onFiles={addPaperFiles}
                   onRecords={recordPhotoStore ? () => setPaperPickingRecords(true) : null}
-                /></div>}
+                />}
                 {paperEdit && paperPickingRecords && recordPhotoStore && <FamilyRecordPicker store={recordPhotoStore} personId={project.subject_person_id}
                   kind="photo" max={STORY_PHOTO_LIMIT - paperEdit.photos.length} onlyRelated
                   excludedIds={new Set([...(bookMediaByAnswerId[paperEdit.storyId] || []).map(item => item.recordAssetId),
@@ -19556,6 +19559,7 @@ export function Scene_BookBuilder({
               </div>
             )}
           </div>
+          </>
         )}
 
         {stepIndex === 3 && (
