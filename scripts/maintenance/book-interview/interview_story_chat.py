@@ -1,4 +1,5 @@
 """Local TEST conversation for the currently selected manuscript story."""
+from difflib import SequenceMatcher
 import json
 import re
 import subprocess
@@ -338,7 +339,8 @@ def submit(console, data):
         entries.append(entry)
     reviewed = (verified_proposal(console.case, story, material, body, eligible)
                 or opening_restoration(work, story, body, eligible)
-                or source_reply(work, story, body) or order_reply(console.case, work, story, material, body))
+                or source_reply(work, story, body) or order_reply(console.case, work, story, material, body)
+                or source_wording_proposal(story, material, body))
     if reviewed:
         entry.update(reviewed, status="answered")
         write(path, history)
@@ -457,13 +459,38 @@ def exact_wording_proposal(message, story):
     return candidate if candidate.get("proposal") else None
 
 
+def source_wording_proposal(story, material, message):
+    """Restore a quoted phrase only when a near-exact source match is unique."""
+    if (not re.search(r"録音|元発言|本人", message) or "戻" not in message
+            or not re.search(r"口調|言い回し|言葉|表現", message)):
+        return None
+    quotes = re.findall(r"「([^」\n]{10,45})」", message)
+    if len(quotes) != 1:
+        return None
+    old = quotes[0]
+    blocks = material["段落別の資料"]
+    matches = [(i, block) for i, block in enumerate(blocks, 1) if old in block["本文"]]
+    if len(matches) != 1 or matches[0][1]["本文"].count(old) != 1:
+        return None
+    index, block = matches[0]
+    pattern = re.compile(re.escape(old[:3]) + r"[^。！？\n]{0,45}?" + re.escape(old[-3:]))
+    candidates = {m.group() for row in block["本人の元発言"] for m in pattern.finditer(row["発言"])}
+    if len(candidates) != 1:
+        return None
+    [wording] = candidates
+    if wording == old or SequenceMatcher(None, old, wording).ratio() < .86:
+        return None
+    return parse_answer({"reply": f"確定済みの元発言にある「{wording}」に戻す案です。",
+                         "edits": [{"paragraph": index, "before": old, "after": wording}]}, story)
+
+
 def parse_answer(answer, story, eligible=None):
     from interview_test_editor import contains_editing_instructions
 
     if not isinstance(answer, dict) or not isinstance(answer.get("reply"), str) or not answer["reply"].strip():
         return {"status": "failed", "reply": "編集モデルの回答を所定の形式で読み取れませんでした。コメントは保存済みです。"}
     reply = {"reply": answer["reply"].strip()[:1000]}
-    if reply["reply"] in {"日本語の短い回答", "実際の回答", "回答", "string"}:
+    if reply["reply"] in {"日本語の短い回答", "実際の回答", "回答", "変更理由を一文で説明", "string"}:
         return {"status": "failed", "reply": "内容に沿った回答を取得できませんでした。コメントは保存済みです。"}
     edits = answer.get("edits")
     if not isinstance(edits, list) or not edits or len(edits) > 12:
@@ -645,7 +672,7 @@ def model_answer(data, ask):
         "配列の各要素は paragraph（1から始まる段落番号）、before（変更箇所の原文そのもの）、"
         "after（置き換える文字列）を持ちます。指示文や項目の説明を回答本文に写さないでください。"
         '修正が不要なら edits は空の配列です。短い回答と必要な箇所だけを返します。'
-        '形式の例 {"reply":"変更理由を一文で説明","edits":[{"paragraph":1,"before":"原稿中の一文","after":"修正後の一文"}]}。'
+        '改稿を依頼されたら、実際に変更できる内容を edits に入れます。根拠が足りなければ、足りない資料を reply に書きます。'
     )
     if data.get("book"):
         instruction += (

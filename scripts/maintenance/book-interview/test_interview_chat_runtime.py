@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 from interview_book_chat import BookModel, ask_story
 from interview_chat_runtime import ChatStalled, chat_clock, wait_for_output
+from interview_story_chat import source_wording_proposal
 from interview_test_worker import write
 
 
@@ -50,6 +51,18 @@ class ChatRuntimeTest(unittest.TestCase):
             with patch("interview_chat_runtime.chat_clock", return_value=330):
                 with self.assertRaisesRegex(ChatStalled, "回答の生成.*90秒"):
                     wait_for_output(process, output, {"queued": 0, "progress": progress})
+
+    def test_precise_wording_uses_the_unique_narrator_source(self):
+        previous = "少しは人の役に立つ人間になれ"
+        actual = "少しはお役に立つ人間になれ"
+        body = "父は、" + previous + "という思いだったのかな。"
+        story = {"title": "名前", "body": body, "sourceIds": ["1:1"]}
+        sources = [{"発言": actual + "ということだったのかなと"}]
+        material = {"段落別の資料": [{"本文": body, "本人の元発言": sources}]}
+        message = f"「{previous}」を録音での本人の口調に戻してください。"
+        self.assertIn(actual, source_wording_proposal(story, material, message)["proposal"]["paragraphs"][0])
+        sources.append({"発言": "少しはうちの役に立つ人間になれと言いました。"})
+        self.assertIsNone(source_wording_proposal(story, material, message))
 
     def test_invalid_model_output_is_unreviewed(self):
         model = Mock(fail_reason=None)
