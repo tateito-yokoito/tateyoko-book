@@ -52,9 +52,11 @@ def score_stories(case, targets, materials, inputs, model):
         if previous.get("input") == inputs[key] and validated_score(previous):
             continue
         material = excerpts(reading_material(materials[key]))
-        payload = {"本文": story["body"], "出典の抜粋": material}
+        payload = {"見出し": story["title"], "段落": [
+            {"本文": part["本文"], "元発言": [row["発言"] for row in part["本人の元発言"]]}
+            for part in material["段落別の資料"]]}
         try:
-            score = validated_score(model()(PROMPT, payload, 210))
+            score = validated_score(model()(PROMPT, payload, 480))
         except (OSError, RuntimeError, ValueError):
             continue
         if score:
