@@ -71,7 +71,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   const total = viewerPages.length;
   const editingRange = useMemo(() => editingPhotos ? photoEditingPages(pages, editingPhotos) : null,
     [pages, editingPhotos]);
-  const desktop = size.width >= (embedded ? 680 : 1000);
+  const desktop = size.width >= (embedded ? (editingPhotos ? 560 : 680) : 1000);
   const spreadStart = n => n <= 1 ? 1 : Math.floor(n / 2) * 2;
   const first = desktop ? spreadStart(page) : page;
   const last = desktop && first > 1 ? Math.min(total, first + 1) : first;
