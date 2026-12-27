@@ -3,7 +3,7 @@ from difflib import SequenceMatcher
 import re
 
 from interview_source_first import literal_key, source_claims
-from interview_polish_review import (AGENCY, MEANING, PASSIVE_WISH, classify_claim, hearing_flags, source_phrase_key)
+from interview_polish_review import (AGENCY, MEANING, PASSIVE_WISH, classify_claim, concession_parts, hearing_flags, source_phrase_key)
 
 # Keep dialogue and sentence separators intact while editing narrative sentences.
 SENTENCE = re.compile(r'(?:「[^」]*」|『[^』]*』|[^。！？「」『』])+[。！？]?')
@@ -138,6 +138,31 @@ def _paired_wish(material, rows, paragraphs, reason, wish):
     return index,sentence,why.rstrip("、。")+"、"+want.rstrip("、。")+"。"
 
 
+def _restore_concession(material, paragraphs, item):
+    parts = concession_parts(item["source"])
+    if parts is None:
+        return None
+    topic, premise, outcome = parts
+    choices = []
+    for index in _indices(material,item):
+        for sentence in _sentences(paragraphs[index]):
+            before = sentence.group()
+            if "「" in before or "にとって" not in before or "もちろん" not in before:
+                continue
+            if not re.search(re.escape(topic)+r"(?:ということ|の問題)はない",before):
+                continue
+            if len(_bigrams(outcome) & _bigrams(before)) < 6:
+                continue
+            choices.append((index,sentence))
+    if len(choices)!=1:
+        return None
+    index,sentence=choices[0]
+    before=sentence.group()
+    after=before[:before.index("もちろん")]+premise+"、"+outcome+"。"
+    paragraphs[index]=paragraphs[index][:sentence.start()]+after+paragraphs[index][sentence.end():]
+    return {"items":[item],"before":before,"after":after,"method":"concession"}
+
+
 def _causal_link(material, rows, paragraphs, item):
     matched = _find_sentence(item["anchor"],paragraphs,_indices(material,item),.83)
     source = _exact_fragment(rows,item)
@@ -211,7 +236,8 @@ def _restore_agency(material, paragraphs, item):
     # only the speaker's intent comes from the source. A dubious kanji
     # in the transcript does not become an automatic spelling choice.
     amount = passive[2]
-    replacement = passive[1]+"を、"+amount+"育てることも、"+agency[1]+"。"
+    verb = "輩出する" if "輩出できるか" in agency.group() else "育てる"
+    replacement = passive[1]+"を、"+amount+verb+"ことも、"+agency[1]+"。"
     paragraphs[index]=paragraphs[index][:sentence.start()]+replacement+paragraphs[index][sentence.end():]
     return {"items":[item],"before":before,"after":replacement,"method":"initiative"}
 
@@ -245,7 +271,8 @@ def polish_story(story, material, first_draft=None):
             edits.append(initiative)
             continue
         if item["kind"]=="理由":
-            if causal := _causal_link(material,rows,paragraphs,item):
+            if causal := (_restore_concession(material,paragraphs,item)
+                          or _causal_link(material,rows,paragraphs,item)):
                 edits.append(causal)
             continue
         if item["kind"]=="留保":

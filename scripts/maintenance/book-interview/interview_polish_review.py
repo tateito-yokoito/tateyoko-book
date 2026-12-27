@@ -14,6 +14,16 @@ RECOMMENDATION_IN_BODY = re.compile(r"(?:聞きました|教えてもらいま�
 WISH_WITH_SAME_SENSE = re.compile(r"(?:それぞれ|自分の).{0,15}人生を歩ん(?:でほしい|でもらえたら)")
 
 
+def concession_parts(source):
+    # A concession and the following perspective belong together. Keep
+    # both when the draft turns the concession into a flat denial.
+    match = re.search(r"(もちろん)?(?P<topic>[一-龯々]{2,6})(?P<accept>の問題はあるかもしれないけど)[、。]?／"
+                      r"(?P<effect>(?:みんなみんな[、,])?それぞれの人にとって[^／。]{2,45}?と思う)", source)
+    if not match:
+        return None
+    return match["topic"], (match[1] or "")+match["topic"]+match["accept"], match["effect"]
+
+
 def source_phrase_key(item):
     return item["part"], item["cueStart"], item["kind"]
 
@@ -37,6 +47,9 @@ def classify_claim(item, material):
             return VOICE
         return MEANING
     if item["kind"] == "理由":
+        if (parts := concession_parts(item["source"])) and any(
+                all(literal_key(clause) in literal_key(text) for clause in parts[1:]) for text in contexts):
+            return VOICE
         if REPORTED_RECOMMENDATION.search(item["source"]) and any(
                 RECOMMENDATION_IN_BODY.search(text) for text in contexts):
             return VOICE

@@ -19,6 +19,18 @@ class PolishReviewTest(unittest.TestCase):
         self.assertTrue(hearing_flags(material)[0]["required"])
         self.assertEqual(proposal["edits"][0]["items"][0]["category"],MEANING)
 
+    def test_restores_concession_without_flipping_the_original_point(self):
+        body="もちろん相談者にとっては大きな問題ですから、大小ということはないんだけれども。"
+        words=[row(0,"だから、相談をお受けするんだけども"),
+               row(1,"もちろん大小の問題はあるかもしれないけど、"),
+               row(2,"みんなみんな、それぞれの人にとって大きな問題だと思う")]
+        material={"段落別の資料":[{"本文":body,"本人の元発言":words}]}
+        source="".join(r["発言"] for r in words)
+        draft=polish_story({"body":body},material,source)
+        self.assertIn("大小の問題はあるかもしれないけど",draft["body"])
+        self.assertIn("それぞれの人にとって大きな問題だと思う",draft["body"])
+        self.assertNotIn("大小ということはない",draft["body"])
+
     def test_a_reason_already_expressed_in_the_linked_paragraph_is_voice(self):
         source="いい学校だよって教えてもらったもんだから"
         body="良い学校だと聞きました。「それいいね」と思って子に紹介したんです。"
