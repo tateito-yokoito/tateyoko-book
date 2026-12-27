@@ -133,5 +133,10 @@ def story_comparison(case, work, story):
                           "destinationTitle": "、".join(titles),
                           "reason": "収録先または移動・見送りの理由を確認できません。",
                           "sourceIds": [row["id"]]})
+    review = read(case / "source-first-review.json", {})
+    scoped = review.get("stories", {}).get(story["id"])
+    if scoped and (scoped.get("baseBody", scoped["before"]) != story["body"] or review.get("revision") != source_revision):
+        scoped = None
     return {"confirmed": bool(saved), "rows": comparisons, "body": story["body"],
-            "paragraphs": story.get("paragraphs", []), "dispositions": dispositions + other}
+            "paragraphs": story.get("paragraphs", []), "dispositions": dispositions + other,
+            "sourceFirst": scoped}

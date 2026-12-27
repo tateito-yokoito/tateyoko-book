@@ -944,6 +944,45 @@ function storyEditionComparison(story){
    }
    if(!data.paragraphs.length){const body=el('p',data.body);body.className='body';book.append(body);}
    columns.append(source,book);content.append(columns);
+   if(data.sourceFirst){
+    const report=el('section');report.className='reference-group';
+    report.append(el('h5','元発言からの再点検'),el('p',data.sourceFirst.summary));
+    if(data.sourceFirst.scores){
+     const scores=el('div');scores.append(el('strong','同じ基準での採点'));
+     for(const score of data.sourceFirst.scores)scores.append(el('p',score.label+'　'+score.before+' → '+score.after+'／'+score.max));
+     report.append(scores);
+    }
+    if(data.sourceFirst.after){
+     const comparison=el('details');comparison.open=true;
+     const finishing=data.sourceFirst.stage==='polish';
+     comparison.append(el('summary',finishing?'仕上げ案の変更前後':'作り直した初稿の変更前後'));
+     const columns=el('div');columns.className='comparison-pair';
+     for(const [label,text] of [['変更前',data.sourceFirst.before],[finishing?'元発言を戻した仕上げ案':'確定文字起こしから作り直した初稿',data.sourceFirst.after]]){
+      const column=el('div');const body=el('p',text);body.className='body';
+      column.append(el('h5',label),body);columns.append(column);
+     }
+     comparison.append(columns);report.append(comparison);
+    }
+    const categoryOrder=data.sourceFirst.categories||[];
+    const renderFinding=(item)=>{
+     const entry=el('div');const audio=el('div');
+     entry.append(el('strong',item.label),el('p','元発言　'+item.source),
+      el('p',item.note),button(interviewClock(item.start)+'から試聴',()=>
+       play(audio,item.part,item.start,item.end)),audio);
+     return entry;
+    };
+    if(categoryOrder.length){
+     for(const category of categoryOrder){
+      const findings=data.sourceFirst.findings.filter(item=>item.category===category);
+      const group=el('details');group.open=category!=='意味は残っているが語り口が変わる';
+      group.append(el('summary',category+'（'+findings.length+'件）'));
+      group.append(...findings.map(renderFinding));report.append(group);
+     }
+    }else{
+     report.append(...data.sourceFirst.findings.map(renderFinding));
+    }
+    content.append(report);
+   }
    const labels={retained:'本文に残した',moved:'別の話へ移動',omitted:'見送り',pending:'要確認',confirmed:'担当者確認済み'};
    const ledger=el('div');ledger.append(el('h5','本文への反映とその理由'));
    for(const status of ['pending','moved','omitted','retained','confirmed']){
@@ -1423,6 +1462,16 @@ function renderChiefReview(){
   const title=el('h4',selected.title);title.tabIndex=-1;
   storyPanel.append(title,el('p',selected.theme+' ／ '+(review?.result||(inProgress?'再点検待ち':'判定保留'))),
    el('p',review?.reason||''),el('p',chief.stories[selected.id].improvement));
+  const grade=chief.scores?.[selected.id];
+  if(grade){
+   const score=el('details');
+   const total=grade.previousTotal===undefined?grade.total+'／100点':grade.previousTotal+' → '+grade.total+'／100点';
+   score.append(el('summary','仕上がり '+total),el('p',grade.reason));
+   const criteria=el('ul');
+   for(const item of grade.criteria)criteria.append(el('li',item.label+' '+item.points+'／'+item.max+'点'));
+   score.append(criteria);
+   storyPanel.append(score);
+  }
   addProposalButtons(storyPanel,chief.stories[selected.id].proposals);
   const manual=button('見出し・本文を編集',()=>showChiefProposal('edit-'+selected.id));
   manual.className='quality-link';storyPanel.append(manual);

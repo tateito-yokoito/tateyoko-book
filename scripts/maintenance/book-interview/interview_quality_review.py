@@ -298,6 +298,7 @@ def view(console):
         for target in item["targets"] if not target["resolved"]
     ]
     from interview_chief_review import accepted_reviews, sections
+    from interview_story_scores import display_scores
 
     chief = None
     if console.transcript_confirmation and review_round and review_round.get("current"):
@@ -308,6 +309,7 @@ def view(console):
     episodes = audited_items(work)
     summary = ledger_summary(episodes)
     if chief:
+        chief["scores"] = display_scores(console.case, review_round)
         chief["episodes"] = summary
         for key, items in episodes.items():
             pending_sources = [{"id": item["confirmationId"], "label": item["label"],

@@ -7,6 +7,7 @@ from pathlib import Path
 from interview_quality_review import load_workspace, paragraphs, read, signature
 from interview_test_worker import write
 from interview_test_editor import PRESERVE_NARRATIVE_ORDER, PRESERVE_NARRATOR_VOICE
+from interview_source_first import cue_windows, source_claims
 
 REPORT = "editorial-round.json"
 CACHE = "editorial-story-assessments.json"
@@ -40,6 +41,7 @@ BOOK_ASSESS = (
 RECHECK = PRESERVE_NARRATOR_VOICE + PRESERVE_NARRATIVE_ORDER + (
     "改稿後の回想を、本人の元発言の抜粋に照らして再点検してください。見出しの一致、文章の流れ、"
     "付け足した事実や断定と、抜けた具体的な出来事・行動・会話・金額を確認します。判断の根拠が抜粋にない場合は判定保留。"
+    "先に元発言の理由・願い・留保を確認し、本文に同じ対象、強さ、つながりが残っているか一件ずつ照合します。"
     "本人の特徴的な語句や数字の強調・留保の抜け、連続した語りの不必要な順序変更も確認してください。"
     "同義語への変更で本人の動詞・返し・結びが失われていないかを、場面の収録有無とは別に確認します。"
 
@@ -51,7 +53,7 @@ RECHECK = PRESERVE_NARRATOR_VOICE + PRESERVE_NARRATIVE_ORDER + (
 
 
 def excerpts(material):
-    """Prioritize source passages with words in common with the revised paragraph."""
+    """Keep source-led claims even when their words no longer appear in the draft."""
     entries = []
     for entry in material["段落別の資料"]:
         text = entry["本文"]
@@ -62,7 +64,8 @@ def excerpts(material):
             return sum(term in source["発言"] for term in terms)
 
         ranked = sorted(range(len(sources)), key=lambda i: overlap(sources[i]), reverse=True)
-        chosen = sorted(ranked[:6])
+        claimed = {index for _, _, _, window in cue_windows(sources) for index in window}
+        chosen = sorted(claimed | set(ranked[:6]))
         entries.append({"本文": text, "本人の元発言": [sources[i] for i in chosen]})
     return {**material, "段落別の資料": entries}
 
@@ -101,7 +104,7 @@ def story_material(work, story, original_rows):
                 and by_id[key]["speaker"] == "narrator"]
         sources = []
         for row in sorted(rows, key=lambda item: (item["part"], item["start"])):
-            source = {"発言": editor_text(row), "音源": row["part"], "秒": row["start"]}
+            source = {"発言": editor_text(row), "音源": row["part"], "秒": row["start"], "終秒": row["end"]}
             if not any(zone["part"] == row["part"] and zone["start"] < row["end"]
                        and row["start"] < zone["end"] for zone in playback):
                 source["音声"] = "通し再生の範囲外"
@@ -147,8 +150,32 @@ def original_transcript_rows(case):
             for row in read(path, {}).get("segments", [])}
 
 
+def source_review(material):
+    from interview_polish_review import MEANING, classify_claim, hearing_flags
+
+    items = [{**item, "category": classify_claim(item, material)} for item in source_claims(material)]
+    hearing = hearing_flags(material)
+    if any(not item["retained"] and item["category"] == MEANING for item in items):
+        return {"result": "要修正", "reason": "本人の理由・願い・留保に、意味や意志が変わる可能性のある差分が残っています。",
+                "improvement": "本人の言葉と前後のつながりを確認し、本文に戻すか編集理由を記録してください。",
+                "sourceClaims": items, "hearing": hearing}
+    if any(item["required"] for item in hearing):
+        return {"result": "判定保留", "reason": "中心となる本人の発言に、聞き取りや表記を原音で確かめたい語があります。",
+                "improvement": "該当音声を確認し、残す語を確定してください。",
+                "sourceClaims": items, "hearing": hearing}
+    return None
+
+
+def reading_material(material):
+    return {**material, "段落別の資料": [
+        {**block, "本人の元発言": [{k: v for k, v in row.items() if k != "終秒"}
+                                  for row in block["本人の元発言"]]}
+        for block in material["段落別の資料"]
+    ]}
+
+
 def review_inputs(work, stories, materials):
-    return {story["id"]: fingerprint([story, materials[story["id"]],
+    return {story["id"]: fingerprint([story, reading_material(materials[story["id"]]),
                                       work.get("chiefDecisions", {}).get(story["id"])])
             for story in stories}
 
@@ -232,12 +259,20 @@ def assess(case, models, expected=None, ask=None, task=None, output=None):
                 if story["id"] in run["stories"]:
                     continue
                 data = materials[story["id"]]
+                if source_check := source_review(data):
+                    from interview_source_polish import polish_story
+
+                    polished = polish_story(story, data)
+                    if polished["edits"] and len(polished["paragraphs"]) == len(story.get("paragraphs", [])):
+                        source_check["proposal"] = {"title": story["title"], "paragraphs": polished["paragraphs"]}
+                    run["stories"][story["id"]] = source_check
+                    continue
                 curated = editorial_seed.get("stories", {}).get(story["id"], {})
                 legacy = {**data, "段落別の資料": [
-                    {**block, "本人の元発言": [{k: v for k, v in source.items() if k not in {"音源", "秒", "音声"}}
+                    {**block, "本人の元発言": [{k: v for k, v in source.items() if k not in {"音源", "秒", "終秒", "音声"}}
                                           for source in block["本人の元発言"]]}
                     for block in data["段落別の資料"]]}
-                if curated.get("material") in {fingerprint(data), fingerprint(legacy)}:
+                if curated.get("material") in {fingerprint(reading_material(data)), fingerprint(legacy)}:
                     run["stories"][story["id"]] = curated["assessment"]
                     continue
                 if not all(part["本人の元発言"] for part in data["段落別の資料"]):
@@ -245,7 +280,7 @@ def assess(case, models, expected=None, ask=None, task=None, output=None):
                     continue
                 checking_change = bool(work.get("chiefLastChange"))
                 instruction = RECHECK if checking_change else ASSESS
-                payload = excerpts(data) if checking_change else data
+                payload = excerpts(reading_material(data)) if checking_change else reading_material(data)
                 if len(json.dumps(payload, ensure_ascii=False)) > 7200:
                     run["stories"][story["id"]] = {"result": "判定保留", "reason": "原稿と元発言が長いため、段落単位での確認が必要です。"}
                     continue
@@ -265,6 +300,9 @@ def assess(case, models, expected=None, ask=None, task=None, output=None):
                 write(case / CACHE, cache)
             run["done"] = len(run["stories"])
             save("running")
+        from interview_story_scores import score_stories
+
+        score_stories(case, targets, materials, inputs, model)
         for story in stories:
             if story["id"] not in run["stories"]:
                 continue
