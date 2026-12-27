@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { BOOK_EDITORIAL_TYPOGRAPHY, buildBookPages, createBookEdition } from "../../src/lib/bookEdition.js";
+import { normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle } from "../../src/lib/bookPhotoLayout.js";
+import { renderBookPrintHtml } from "../../src/lib/bookPrintHtml.js";
+
+const photo = id => ({ id, url:`https://example.test/${id}.jpg`, width:1200, height:1600 });
+const framing = { x:64, y:45, zoom:1.2, angle:-4, corners:[[3,8],[96,1],[100,95],[6,100]] };
+const source = {
+  title:"写真を添える", includeWebBookQr:false, paperLayout:"photo-first-v1", typography:BOOK_EDITORIAL_TYPOGRAPHY,
+  stories:[{
+    id:"a", question:"出かけた日", body:"写真といっしょに残す思い出です。".repeat(60), photos:["a","b","c","d"].map(photo),
+    photoLayout:{ variant:"one_plus_two", photoIds:["c","a","d"], order:["c","a","d"], hiddenIds:["b"],
+      adjustments:{a:framing} }
+  }]
+};
+
+test("saved exclusions, order, layout and photo framing survive renderer normalization", () => {
+  const edition = createBookEdition(source);
+  const final = createBookEdition({...source, mode:"final", confirmedAt:"2026-12-26T00:00:00Z"});
+  const pdf = createBookEdition(JSON.parse(JSON.stringify(edition)));
+  for (const candidate of [edition, final, pdf]) {
+    assert.deepEqual(candidate.stories[0].photos.map(photo => photo.id),["c","a","d"]);
+    assert.deepEqual(candidate.stories[0].photos[1].adjustment,framing);
+    const pages = buildBookPages(candidate);
+    const gallery = pages.find(page => page.photoPage?.direction === "one-plus-two");
+    assert.deepEqual(gallery.photoPage.figures.map(figure => figure.photo.id),["c","a","d"]);
+    const html = renderBookPrintHtml(candidate);
+    assert.match(html,/matrix3d\(/);
+    assert.match(html,/rotate\(-4deg\)/);
+    assert.doesNotMatch(html,/example\.test\/b\.jpg/);
+    assert.equal(pages.find(page => page.kind === "contents").entries[0].pageNumber,
+      pages.find(page => page.storyId === "a").pageNumber);
+  }
+  assert.equal(source.stories[0].photos.length,4);
+});
+
+test("malformed values are normalized before entering the print stylesheet", () => {
+  const adjustment = normalizePaperPhotoAdjustment({ angle:"bad", zoom:Infinity, corners:[[999,-10]] });
+  const style = paperPhotoAdjustmentStyle(adjustment, 400, 500);
+  assert.equal(adjustment.angle,0);
+  assert.deepEqual(adjustment.corners[0],[40,0]);
+  assert.doesNotMatch(style.perspective,/NaN|Infinity/);
+  assert.match(paperPhotoAdjustmentStyle(undefined,400,500).perspective,/matrix3d\(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1\)/);
+});

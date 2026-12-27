@@ -304,8 +304,16 @@ serve(async (req) => {
       const sourceMedia = audioByAnswerId.get(answer.id) || [];
       // The ordered Web Book carries the same chosen photos as the paper book.
       // A photo kept only as a private story attachment stays out of both.
+      const paperChoice = cover?.paper_layout?.choices?.[answer.id];
+      const hidden = new Set(Array.isArray(paperChoice?.hiddenIds) ? paperChoice.hiddenIds : []);
+      const order = new Map<string, number>(Array.isArray(paperChoice?.order)
+        ? paperChoice.order.map((id: string, index: number) => [id, index]) : []);
       const sourcePhotos = (photosByAnswerId.get(answer.id) || [])
-        .filter((media: any) => media.meta_json?.book_layout?.placement !== "excluded");
+        .filter((media: any) => media.meta_json?.book_layout?.placement !== "excluded" && !hidden.has(media.id));
+      if (order.size) {
+        sourcePhotos.sort((a: any, b: any) => (order.get(a.id) ?? sourcePhotos.length)
+          - (order.get(b.id) ?? sourcePhotos.length));
+      }
       if (cover?.paper_layout?.version !== "photo-first-v1") {
         sourcePhotos.sort((a: any, b: any) => {
           const rank = (media: any) => ({ opener: 0, after_full: 1, after_half: 2 }[

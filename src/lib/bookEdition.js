@@ -1,7 +1,7 @@
 import { buildBookPages as buildLegacyPages } from "./bookEditionLegacy.js";
 import { bookQuestionLines, paginatePrintBody } from "./bookPagination.js";
 import { bookPhotoDimensions, bookPhotoSlots, photoBookLayout, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT,
-  bookStoryDividerMm, planBookStoryPhotos, selectedBookPhotoLayout } from "./bookPhotoLayout.js";
+  applyPaperPhotoChoice, bookStoryDividerMm, normalizePaperPhotoAdjustment, planBookStoryPhotos, selectedBookPhotoLayout } from "./bookPhotoLayout.js";
 
 export const BOOK_EDITION_SCHEMA_VERSION = 1;
 export const BOOK_PRINT_PROFILE = Object.freeze({
@@ -126,13 +126,15 @@ export function createBookEdition({
   }
   const normalizedStories = stories.map((story, index) => {
     const body = text(story.body);
-    const photos = (story.photos || []).filter(photo => photo?.url || photo?.path).map((photo, photoIndex) => ({
+    const sourcePhotos = (story.photos || []).filter(photo => photo?.url || photo?.path).map((photo, photoIndex) => ({
       id: text(photo.id) || `photo-${photoIndex + 1}`,
       url: text(photo.url || photo.path),
       caption: text(photo.caption),
       ...bookPhotoDimensions(photo.width, photo.height),
-      bookLayout: photoBookLayout(photo, photoIndex)
+      bookLayout: photoBookLayout(photo, photoIndex),
+      ...(photo.adjustment ? { adjustment: normalizePaperPhotoAdjustment(photo.adjustment) } : {})
     }));
+    const photos = applyPaperPhotoChoice(sourcePhotos, story.photoLayout);
     if (!body && !photos.some(photo => photo.bookLayout.placement !== "excluded")) {
       throw new Error(`Story ${index + 1} has no printable content`);
     }
