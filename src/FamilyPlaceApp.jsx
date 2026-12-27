@@ -362,14 +362,43 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     if (!sourceIds.length) return;
     let active = true;
     Promise.allSettled(sourceIds.map(async id => {
-      const store = accountRecords ? createFamilyRecordShelfStore(dataClient,user.id,familyId,id,true) : null;
+      const store = accountRecords ? createFamilyRecordShelfStore(dataClient,user.id,familyId,id,true,studioRecords,{relatedStudio:Boolean(studioRecords)}) : null;
       return [id,await familyBirthTimelineMedia(dataClient,id,store)];
     })).then(results => {
       if (active) setChildBirthMedia({scope:birthMediaScope,media:new Map(results.flatMap(result =>
         result.status === 'fulfilled' ? [result.value] : []))});
     });
     return () => { active = false; };
-  }, [birthMediaScope,birthSources,accountRecords,dataClient,user?.id,familyId]);
+  }, [birthMediaScope,birthSources,accountRecords,dataClient,user?.id,familyId,studioRecords]);
+  const [hiddenBirths, setHiddenBirths] = useState(null);
+  const birthVisibilityKey = contextualRecords && selectedId && user?.id
+    ? JSON.stringify([user.id,familyId,selectedId,dataClient.operator || 'customer']) : null;
+  const birthStorageKey = 'family-birth-timeline:'+birthVisibilityKey;
+  useEffect(() => {
+    if (!birthVisibilityKey || screen!=='person' || activeTab!=='timeline') return;
+    let live=true;
+    const load=async()=>{
+      if (dataClient.operator) return JSON.parse(localStorage.getItem(birthStorageKey) || '[]');
+      const {data,error}=await dataClient.from('family_birth_timeline_hidden').select('birth_person').eq('timeline_person',selectedId);
+      if (error) throw error;
+      return data.map(row=>row.birth_person);
+    };
+    load().then(ids=>{if(live)setHiddenBirths({key:birthVisibilityKey,ids});}).catch(()=>{});
+    return ()=>{live=false;};
+  },[birthVisibilityKey,birthStorageKey,dataClient,selectedId,screen,activeTab]);
+  const setBirthHidden = async (birthPerson, hidden) => {
+    if (hiddenBirths?.key!==birthVisibilityKey) return;
+    const ids = hidden ? [...new Set([...hiddenBirths.ids,birthPerson])] : hiddenBirths.ids.filter(id=>id!==birthPerson);
+    if (dataClient.operator) {
+      localStorage.setItem(birthStorageKey,JSON.stringify(ids));
+    } else {
+      const query=dataClient.from('family_birth_timeline_hidden');
+      const {error}=hidden ? await query.insert({timeline_person:selectedId,birth_person:birthPerson})
+        : await query.delete().eq('timeline_person',selectedId).eq('birth_person',birthPerson);
+      if (error) throw error;
+    }
+    setHiddenBirths({key:birthVisibilityKey,ids});
+  };
   const refreshRecordTimeline = () => {
     mediaCache?.clear();
     setRecordTimelineVersion(version => version + 1);
@@ -1542,7 +1571,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     updateTimelinePhotos(photos => [...photos.filter(item => item.id !== photo.id), photo]);
   };
   const unlinkProfileEventRecord = async (event, recordId) => {
-    await (demoRecordStore || timelineRecordStore).unlinkProfileEvent(event.profileEvent,recordId);
+    const source = event.sourcePersonId;
+    const store = source ? createFamilyRecordShelfStore(dataClient,user.id,familyId,source,true,studioRecords)
+      : demoRecordStore || timelineRecordStore;
+    await store.unlinkProfileEvent(event.profileEvent || 'birth-year',recordId);
     refreshRecordTimeline();
   };
   const editTimelineCaption = async (photo, caption) => {
@@ -2477,7 +2509,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       loadTimelineRecord={timelineSource?.loadMedia} openTimelineRecordVideo={timelineSource?.openVideo}
       timelinePhotos={currentTimelinePhotos} timelinePhotoClient={dataClient} timelineRecordStore={demoRecordStore || timelineRecordStore}
       attachmentSharingGroups={attachmentSharingGroups}
-      onUnlinkProfileRecord={(demoRecordStore || contextualRecords) ? unlinkProfileEventRecord : null}
+      onUnlinkProfileRecord={(demoRecordStore || contextualRecords) && canManageFamily && dataClient.operator!=='view' ? unlinkProfileEventRecord : null}
+      onLinkBirthRecords={!dataClient.operator && contextualRecords && canManageFamily && timelineRecordStore ? async items=>{
+        try { for(const item of items) await timelineRecordStore.linkProfileEvent('birth-year',item.id); }
+        finally { refreshRecordTimeline(); }
+      } : null}
+      hiddenBirthPersonIds={birthVisibilityKey && hiddenBirths?.key===birthVisibilityKey ? hiddenBirths.ids : []}
+      onSetBirthHidden={birthVisibilityKey && hiddenBirths?.key===birthVisibilityKey && dataClient.operator!=='view' ? setBirthHidden : null}
       timelineAreaSharing={contextualRecords && !dataClient.studioRecords && <FamilyPersonAreaSharing key={person.id} heading="人生の年表"
         client={dataClient} personId={person.id} onSaved={()=>loadPerson(person.id)}/>}
       timelinePublicationStatus={contextualRecords && <>

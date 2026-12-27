@@ -338,6 +338,15 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
  }
  const recordTools=uploadStudioRecord ? {
   support:!project,
+  async birthRecords(person){
+   const result=await call({op:'studioBirthRecords',person});
+   if(result.error)throw Error(result.error.message);
+   return result.data;
+  },
+  async unlinkBirth(person,asset){
+   const result=await call({op:'studioUnlinkBirth',person,asset});
+   if(result.error)throw Error(result.error.message);
+  },
   async load(person){
    const result=await call({op:'studioRecords',person})
    if(result.error)throw Error(result.error.message)

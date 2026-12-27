@@ -1,3 +1,4 @@
+import FamilyRecordPicker from './FamilyRecordPicker.jsx';
 import { historicalDateLabel } from './lib/historicalDates.js';
 import {BookParticipantEntry} from './BookParticipantRoles.jsx';
 import {FamilyMemberRelative} from './FamilyChangeReview.jsx';
@@ -70,7 +71,7 @@ function timelineLinkedRecords(photos) {
   }))];
 }
 
-function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, returnLabel, onClose, onOpenMedia, onEdit, onOpenBirthRecord, onRegisterFuneral }) {
+function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, returnLabel, onClose, onOpenMedia, onEdit, onOpenBirthRecord, onRegisterFuneral, birthActions }) {
   const title = useId();
   const heading = useRef(null);
   const relatedNames = timelineEventPeople(event,people);
@@ -90,6 +91,7 @@ function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, re
         onClick={() => onOpenBirthRecord(event.sourcePersonId)}>本人の誕生の記録を見る</button>}
       {event.profileEvent === 'death-year' && onRegisterFuneral && <button type="button" className="fp-outline"
         onClick={onRegisterFuneral}>告別式などの出来事を登録</button>}
+      {birthActions}
       {event.detail && <p className="fp-timeline-detail-note">{event.detail}</p>}
       {photos.length > 0 && <section aria-label="添付の写真・動画">
         <h2>添付の写真・動画</h2>
@@ -102,7 +104,7 @@ function TimelineEventDetail({ event, people, client, mediaCache, mediaScope, re
 export default function FamilyPersonPage({ person, onMemberRelativeAdded, stories = [], bookStories = [], books = [], bookshelfAreaSharing, booksStatus = 'ready',
   memories = [], preparationState = null, onAddMemory = null, recordsPreview = false, recordsContent = null,
   initialTimelineEventId, initialStoryId, timelineRecords = [], mediaCache, timelineRecordsError = false, loadTimelineRecord, openTimelineRecordVideo, renderTimelineRecordEditor,
-  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, attachmentSharingGroups = null, onUnlinkProfileRecord, canManageTimelineAttachments, timelineAreaSharing, timelinePublicationStatus,
+  timelinePhotos = [], timelinePhotoClient, timelinePhotosError = false, timelineRecordStore = null, attachmentSharingGroups = null, onUnlinkProfileRecord, hiddenBirthPersonIds = [], onSetBirthHidden, onLinkBirthRecords, canManageTimelineAttachments, timelineAreaSharing, timelinePublicationStatus,
   onSaveTimelinePhoto = null, onEditTimelineCaption, onRemoveTimelinePhoto,
   publishedPublication = null, publicDemo = false, demoPeople = [],
   visibleBookProjects = [], projectsStatus = 'ready',
@@ -145,7 +147,21 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     timelineRecords, loadTimelineRecord, openTimelineRecordVideo,
   );
   const photoEvents = recordsPreview ? [] : timeline.filter(event => (event.galleryPhotos || event.photos).length);
-  const visibleTimeline = timeline.filter(event => event.showInTimeline !== false);
+  const birthPerson = event => event.sourcePersonId || (event.profileEvent==='birth-year' ? person.id : null);
+  const birthHidden = event => hiddenBirthPersonIds.includes(birthPerson(event));
+  const visibleTimeline = timeline.filter(event => event.showInTimeline !== false && !birthHidden(event));
+  const hiddenBirthEvents = timeline.filter(birthHidden);
+  const [birthActionError,setBirthActionError] = useState('');
+  const [birthPicker,setBirthPicker] = useState(false);
+  const [birthActionBusy,setBirthActionBusy] = useState(false);
+  const changeBirthVisibility = async (event, hidden) => {
+    setBirthActionBusy(true);setBirthActionError('');
+    try {
+      await onSetBirthHidden(birthPerson(event),hidden);
+      if (hidden) setEventDetail(null);
+    } catch { setBirthActionError('年表の表示設定を保存できませんでした。'); }
+    finally { setBirthActionBusy(false); }
+  };
   const photoEvent = timeline.find(event => event.id === editingEvent?.id);
   const detailEvent = !preparationState && eventDetail?.tab === activeTab && timeline.find(event => event.id === eventDetail.id);
   const openEventDetail = (id,trigger) => {
@@ -227,7 +243,10 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     onEditCaption={onEditTimelineCaption} onRemovePhoto={onRemoveTimelinePhoto}/>;
   const attachLinks = editLinks.filter(([id]) => !manageAttachments || !photoEvent.photos.some(photo => photo.record_asset_id === id));
   const unlinkProfileRecord = async id => {
-    if (!window.confirm('この出来事から添付を外しますか？ 写真・動画は記録に残ります。')) return;
+    const shared = birthPerson(photoEvent);
+    if (!window.confirm(shared
+      ? 'この出来事から写真・動画を外しますか？ 同じ誕生を表示している年表すべてから外れます。写真・動画は記録に残ります。'
+      : 'この出来事から添付を外しますか？ 写真・動画は記録に残ります。')) return;
     setUnlinkingProfileRecord(true);
     setProfileRecordError('');
     try { await onUnlinkProfileRecord(photoEvent,id); }
@@ -454,6 +473,12 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
           {item.detail && <p>{item.detail}</p>}
         </article>;
       })}</div> : <div className="fp-person-story-empty">生まれた年や家族との出来事から、年表が育っていきます。<br/>思い出したことから少しずつ残せます。</div>}
+      {onSetBirthHidden && hiddenBirthEvents.length > 0 && <details className="fp-note">
+        <summary>この年表で非表示の出来事</summary>
+        {hiddenBirthEvents.map(item=><p key={item.id}>{item.label} <button type="button" className="frs-secondary"
+          disabled={birthActionBusy} onClick={()=>void changeBirthVisibility(item,false)}>この年表に再表示する</button></p>)}
+      </details>}
+      {birthActionError && !detailEvent && <p role="alert" className="fp-error">{birthActionError}</p>}
       {!editingEvent && factEditor?.({})}
       {!factEditor && onAddFact && <button type="button" className="fp-person-add-story" onClick={onAddFact}><Plus aria-hidden="true"/>出来事を登録する</button>}
     </section>}
@@ -472,6 +497,26 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     </div>
   </main>
   <div hidden={Boolean(editingEvent)}>{detailEvent && <TimelineEventDetail mediaCache={mediaCache} mediaScope={person.id} event={detailEvent} people={timelinePeople} client={timelinePhotoClient}
+    birthActions={birthPerson(detailEvent) && <div className="frs-save-actions">
+      {onSetBirthHidden && <button type="button" className="frs-secondary" disabled={birthActionBusy}
+        onClick={()=>void changeBirthVisibility(detailEvent,true)}>この年表で非表示にする</button>}
+      {onLinkBirthRecords && detailEvent.profileEvent==='birth-year' && timelineRecordStore && <button type="button" className="frs-secondary"
+        onClick={()=>setBirthPicker(true)}>記録から写真を添える</button>}
+      {onUnlinkProfileRecord && !publicDemo && (detailEvent.galleryPhotos || detailEvent.photos).filter(photo=>photo.profile_record_link)
+        .map((photo,index)=><button type="button" key={photo.record_asset_id} className="frs-secondary" disabled={birthActionBusy}
+          onClick={async ()=>{
+            if(!window.confirm('この出来事から写真・動画を外しますか？ 同じ誕生を表示している年表すべてから外れます。写真・動画は記録に残ります。'))return;
+            setBirthActionBusy(true);setBirthActionError('');
+            try { await onUnlinkProfileRecord(detailEvent,photo.record_asset_id); }
+            catch { setBirthActionError('この出来事から添付を外せませんでした。'); }
+            finally {setBirthActionBusy(false);}
+          }}>{index+1}件目の添付をこの出来事から外す</button>)}
+      {birthActionError && <p role="alert" className="fp-error">{birthActionError}</p>}
+      {birthPicker && <FamilyRecordPicker store={timelineRecordStore} personId={person.id} onlyRelated kind="photo"
+        excludedIds={new Set((detailEvent.galleryPhotos || detailEvent.photos).map(photo=>photo.record_asset_id).filter(Boolean))}
+        max={Math.max(0,10-(detailEvent.galleryPhotos || detailEvent.photos).length)}
+        onClose={()=>setBirthPicker(false)} onAdd={async items=>{await onLinkBirthRecords(items);setBirthPicker(false);}}/>}
+    </div>}
     onOpenBirthRecord={onOpenBirthRecord} onRegisterFuneral={onRegisterFuneral && (() => {
       if (!onRegisterFuneral()) return;
       eventReturn.current = null;

@@ -354,8 +354,10 @@ export function familyPlaceTimeline(person, facts, photos = [], { people = [], r
       : (child.gender === 'female' ? '娘' : child.gender === 'male' ? '息子' : '子ども');
     events.push({
       id:'child-birth:' + child.id, year:child.birth_year,
-      month:child.birth_month, day:child.birth_day, historicalDate:child.birth_historical_date,
-      label:`${role}・${child.display_name}の誕生`, detail:'',
+      month:child.birth_month, day:child.birth_day,
+      ...(child.birth_historical_date && {historicalDate:child.birth_historical_date}),
+      label:person.gender==='female' && relation.parentage_kind !== 'adoptive'
+        ? `${child.display_name}さんを出産` : `${role}・${child.display_name}の誕生`, detail:'',
       relatedPersonIds:[child.id], sourcePersonId:child.id,
     });
   }
