@@ -976,7 +976,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const returnToTree = () => { restoreTreeScrollRef.current = true; setScreen('tree'); };
   const openPerson = (id, entry = 'home') => {
     if (entry === 'tree' && screen === 'tree') rememberTreeView();
-    personLoadEpoch.current++;
+    // The same selection reuses its pending load. Only a new load advances the epoch.
     setProfileReturnToTree(false);
     setHomeRecordDraft(null);
     setHomeActivityIntent(null);
