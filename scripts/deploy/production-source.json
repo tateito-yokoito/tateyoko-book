@@ -2533,5 +2533,18 @@
       "imageDigest": "sha256:b8269d4f71b9b0a672c52360bcfba4e0acf5510dc62ab2ca1975aff44ab38f3e"
     },
     "verification": "Synthetic customer and studio at desktop and mobile; production assets and image digest verified; TEST correction proof/print gallery pixels matched; handoff ID remapping, archived originals and active cap verified in a rollback-only TEST transaction."
+  },
+  "macEditingChatProgressRelease": {
+    "date": "2026-12-27",
+    "service": "jp.tateito.interview-mac",
+    "sourceCommit": "d1af830e24edce1bc6236ccbf09c90af3009f03d",
+    "previousServiceSource": "4c5e51b874fe0475bea69573dd3bd1a2499ee664",
+    "previousRegisteredRuntimeCommit": "88f1ca543c9165a4cc62da4a1c9c1893bef6a4b4",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/265",
+    "verification": "署名付きTESTで新規案件と既存案件の起動を確認。本人の元発言に基づく1話の改稿案と差分を確認。3話の点検では失敗後に後続へ進行し、未点検2話・要確認1話。稼働中の本番Macで全18話、入稿判定、本人未公開、校正PDF、原稿・BOOK・チャット履歴の内容一致を確認。",
+    "vercelChanged": false,
+    "supabaseChanged": false,
+    "stripeChanged": false,
+    "productionCustomerWrites": "none"
   }
 }
