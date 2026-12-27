@@ -177,7 +177,7 @@ def run_book_chat(console, data):
     console.book_chat_job = report["id"]
 
     def run():
-        from interview_story_chat import order_reply, source_reply, source_signature
+        from interview_story_chat import order_reply, source_reply, source_signature, voice_preserving_proposal
 
         model = BookModel(console)
         try:
@@ -199,6 +199,11 @@ def run_book_chat(console, data):
                     if reviewed:
                         item = {"note": reviewed["reply"], "blocks": reviewed.get("proposal", {}).get("blocks"),
                                 "sources": reviewed.get("sources", [])}
+                    elif voice := voice_preserving_proposal(story, material, message):
+                        item = {"note": voice["reply"], "blocks": [
+                            {**block, "body": text, "check": [] if text != block["body"] else block.get("check", [])}
+                            for block, text in zip(paragraphs(story), voice["proposal"]["paragraphs"])
+                        ]}
                     else:
                         item = ask_story(model, story, material, message)
                 blocks = checked_blocks(story, item.get("blocks"))
