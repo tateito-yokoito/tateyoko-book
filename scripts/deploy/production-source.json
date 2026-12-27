@@ -2546,5 +2546,18 @@
     "supabaseChanged": false,
     "stripeChanged": false,
     "productionCustomerWrites": "none"
+  },
+  "macVoiceFaithfulChatRelease": {
+    "date": "2026-12-27",
+    "service": "jp.tateito.interview-mac",
+    "sourceCommit": "16fe863258a187befd388838ee246c118904cea0",
+    "previousServiceSource": "d1af830e24edce1bc6236ccbf09c90af3009f03d",
+    "previousRegisteredRuntimeCommit": "d1af830e24edce1bc6236ccbf09c90af3009f03d",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/266",
+    "verification": "TESTで保存された失敗コメントを再試行し、孫の話で元発言に沿った2か所の差分を確認。本番の同じコメントにも同じ改稿提案を作成。現行の原稿、全18話、入稿判定、非公開BOOK、校正PDFが一致することを確認。本文への採用・本人への公開なし。",
+    "vercelChanged": false,
+    "supabaseChanged": false,
+    "stripeChanged": false,
+    "productionCustomerWrites": "none"
   }
 }
