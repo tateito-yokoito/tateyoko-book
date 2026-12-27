@@ -34,7 +34,7 @@ function PageFrame({ html, scale, blank = false }) {
   </div>;
 }
 
-function photoEditingPages(pages, storyId) {
+function storyEditingPages(pages, storyId) {
   const storyIndex = pages.findIndex(item => item.storyId === storyId);
   if (storyIndex < 0) return null;
   const story = pages[storyIndex];
@@ -56,7 +56,7 @@ function photoEditingPages(pages, storyId) {
 }
 
 export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, onClose, onDownload, downloading, downloadError,
-  onEditPhotos, onPreviewStories, editingPhotos, inline = false }) {
+  onEditPhotos, onEditStory, onPreviewStories, editingPhotos, editingStory, inline = false }) {
   const stageRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const embedded = inline && !expanded;
@@ -69,13 +69,15 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   const [size, setSize] = useState({ width: 1000, height: 1000 });
   const viewerPages = useMemo(() => open ? bookViewerPages(printHtml) : [], [open, printHtml]);
   const total = viewerPages.length;
-  const editingRange = useMemo(() => editingPhotos ? photoEditingPages(pages, editingPhotos) : null,
-    [pages, editingPhotos]);
-  const desktop = size.width >= (embedded ? (editingPhotos ? 560 : 680) : 1000);
+  const editingId = editingStory || editingPhotos;
+  const editingRange = useMemo(() => editingId ? storyEditingPages(pages, editingId) : null,
+    [pages, editingId]);
+  const desktop = size.width >= (embedded ? (editingId ? 560 : 680) : 1000);
   const spreadStart = n => n <= 1 ? 1 : Math.floor(n / 2) * 2;
   const first = desktop ? spreadStart(page) : page;
   const last = desktop && first > 1 ? Math.min(total, first + 1) : first;
-  const visibleStoryIds = [...new Set(pages.slice(first - 1, last).map(item => item.storyId).filter(Boolean))];
+  const visiblePages = pages.slice(first - 1, last);
+  const visibleStoryIds = [...new Set(visiblePages.map(item => item.storyId).filter(Boolean))];
   const photoStoryScope = JSON.stringify([...new Set([...visibleStoryIds, editingPhotos].filter(Boolean))]);
   useEffect(() => {
     if (open) onPreviewStories?.(JSON.parse(photoStoryScope));
@@ -133,7 +135,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   }, [open, page]);
 
   const pageInDirection = (current, delta) => {
-    if (zoom > 1 || (editingPhotos && !editingRange)) return null;
+    if (zoom > 1 || (editingId && !editingRange)) return null;
     const spread = spreadStart(current);
     const next = desktop ? spread + (delta > 0 ? (spread === 1 ? 1 : 2) : (spread <= 2 ? -1 : -2))
       : current + delta;
@@ -151,7 +153,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   };
 
   useEffect(() => {
-    if (!open || embedded || editingPhotos) return;
+    if (!open || embedded || editingId) return;
     const keydown = event => {
       if (event.key === "Escape") close();
       if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
@@ -159,13 +161,13 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [open, embedded, desktop, total, zoom, onClose, editingPhotos]);
+  }, [open, embedded, desktop, total, zoom, onClose, editingId]);
 
   if (!open) return null;
   const viewer = <div className={embedded ? "book-paper-embedded flex flex-col book-user-light" : "fixed inset-0 z-[10001] flex flex-col book-user-light pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"}
     role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-label="本の紙面を見る">
     <header className="flex flex-wrap items-center gap-3 border-b border-[var(--book-line)] px-4 py-3">
-      <button type="button" disabled={editingPhotos} onClick={embedded ? () => setExpanded(true) : close}
+      <button type="button" disabled={Boolean(editingId)} onClick={embedded ? () => setExpanded(true) : close}
         className="rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">{embedded ? "全画面" : "閉じる"}</button>
       <span className="flex-1 text-center text-sm" aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>
       <button type="button" onClick={() => setZoom(value => Math.max(1, value - .5))} aria-label="縮小" className="px-2">−</button>
@@ -186,8 +188,16 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
       <button type="button" disabled={pageInDirection(page, -1) === null} onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
       <button type="button" disabled={pageInDirection(page, 1) === null} onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
     </div>
-    {(onDownload || onEditPhotos && embedded && visibleStoryIds.length > 0 || downloadError) && <footer className="border-t border-[var(--book-line)] p-3 text-center">
-      {onEditPhotos && embedded && !editingPhotos && visibleStoryIds.map(storyId => {
+    {(onDownload || (onEditPhotos || onEditStory) && embedded && visibleStoryIds.length > 0 && !editingId || downloadError) && <footer className="border-t border-[var(--book-line)] p-3 text-center">
+      {onEditStory && embedded && !editingId && visibleStoryIds.map(storyId => {
+        const edit = onEditStory(storyId);
+        const side = visiblePages[0]?.storyId === storyId ? "左ページ" : "右ページ";
+        return edit && <button type="button" key={storyId} onClick={edit.open} className="story-preview__pick">
+          <small>{visibleStoryIds.length > 1 ? side : "この語りを編集"}</small>
+          <span>{edit.title}</span>
+        </button>;
+      })}
+      {onEditPhotos && embedded && !editingId && visibleStoryIds.map(storyId => {
         const edit = onEditPhotos(storyId);
         return edit && <button type="button" key={storyId} onClick={edit.open}
           className="m-1 rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">

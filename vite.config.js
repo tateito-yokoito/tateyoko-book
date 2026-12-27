@@ -8,6 +8,9 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       input: mode === 'hp-preview' ? { hpPreview: 'hp-nov8-full-preview.html' } : {
         app: 'index.html',
+        ...(process.env.VITE_PUBLIC_TEST_MODE === 'true' && process.env.QA_BOOK_STORY_EDITOR_PREVIEW === 'true' ? {
+          bookStoryEditorPreview: 'book-story-editor-preview.html'
+        } : {}),
         giftThreeQuestions: 'gift-three-questions.html',
         supportConsultation: 'support-consultation/index.html',
         generalInquiry: 'contact/index.html',
