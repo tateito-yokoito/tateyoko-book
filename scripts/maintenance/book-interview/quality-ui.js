@@ -944,6 +944,28 @@ function storyEditionComparison(story){
    }
    if(!data.paragraphs.length){const body=el('p',data.body);body.className='body';book.append(body);}
    columns.append(source,book);content.append(columns);
+   if(data.sourceFirst){
+    const report=el('section');report.className='reference-group';
+    report.append(el('h5','元発言からの再点検'),el('p',data.sourceFirst.summary));
+    if(data.sourceFirst.after){
+     const comparison=el('details');comparison.open=true;
+     comparison.append(el('summary','作り直した初稿の変更前後'));
+     const columns=el('div');columns.className='comparison-pair';
+     for(const [label,text] of [['変更前',data.sourceFirst.before],['確定文字起こしから作り直した初稿',data.sourceFirst.after]]){
+      const column=el('div');const body=el('p',text);body.className='body';
+      column.append(el('h5',label),body);columns.append(column);
+     }
+     comparison.append(columns);report.append(comparison);
+    }
+    for(const item of data.sourceFirst.findings){
+     const entry=el('div');const audio=el('div');
+     entry.append(el('strong',item.label),el('p','元発言　'+item.source),
+      el('p',item.note),button(interviewClock(item.start)+'から試聴',()=>
+       play(audio,item.part,item.start,item.end)),audio);
+     report.append(entry);
+    }
+    content.append(report);
+   }
    const labels={retained:'本文に残した',moved:'別の話へ移動',omitted:'見送り',pending:'要確認',confirmed:'担当者確認済み'};
    const ledger=el('div');ledger.append(el('h5','本文への反映とその理由'));
    for(const status of ['pending','moved','omitted','retained','confirmed']){

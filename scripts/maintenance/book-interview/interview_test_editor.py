@@ -313,8 +313,12 @@ def episode_inventory_request(group):
 
 
 def edit_request(group, theme, title, notes, inventory=None):
-    text = "\n".join(editor_text(row) for row in group)
+    from interview_source_first import source_draft
+
+    text = source_draft(group)
     instruction = PRESERVE_NARRATOR_VOICE + PRESERVE_NARRATIVE_ORDER + (
+        "「確定文字起こしから作った下書き」をそのまま本文の起点にします。語順と語句を変えず、句読点・段落・空白だけを整えます。"
+        "本人がそう考えた理由、何を願ったか、誰や何を指したか、評価の強さ、言い切りや留保まで元の語で保ちます。"
         "この語りの一部を本人の一人称で読みやすく整えてください。"
         "発言の具体性、談話調、曖昧さ、事実、想いをすべて残し、要約や創作はしないでください。"
         "場面を支える行動・会話・金額・数や時期を一般化して落とさないでください。"
@@ -340,7 +344,8 @@ def edit_request(group, theme, title, notes, inventory=None):
         "行き先か理由が付けられない項目はpending。段落の出典に含むだけで採用済みとしない。"
     )
     request = (instruction, {"theme": theme, "title": title, "地域・訛りの背景メモ": notes,
-                             "確認済み・発言ID別": reviewed_context(group), "発言": [compact(row) for row in group]},
+                             "確認済み・発言ID別": reviewed_context(group), "発言": [compact(row) for row in group],
+                             "確定文字起こしから作った下書き": text},
                max(700, min(2900, round(len(text) * 1.85) + 350)))
     if inventory is not None:
         instruction += "抽出済み項目を一つずつ扱い、episodeLedgerに同じunit番号を返してください。voiceQuoteの本人の語句は本文に保持します。"
@@ -357,6 +362,7 @@ def edit_request(group, theme, title, notes, inventory=None):
 
 def parse_edit(result, text, group, inventory=None):
     from interview_episode_ledger import generated_points
+    from interview_source_first import literal_key
 
     body = result.get("body") if isinstance(result, dict) else None
     checks = result.get("check") if isinstance(result, dict) else []
@@ -366,12 +372,11 @@ def parse_edit(result, text, group, inventory=None):
                   and item.get("reason") == reasons[item["kind"]]] if isinstance(checks, list) else []
     checks = [{"term": term, "kind": kind} for term, kind in dict.fromkeys(item for item in candidates if item)
               if any(term in row["text"] for row in group)]
-    # Preserve the source when the model times out, returns invalid JSON, or produces a markedly short summary.
-    if (not isinstance(body, str) or not body.strip() or len(body) < len(text) * .55
+    # A readable but semantically different answer is not an acceptable first draft.
+    if (not isinstance(body, str) or not body.strip() or literal_key(body) != literal_key(text)
             or contains_editing_instructions(body)):
         return {"body": text, "sourceIds": [r["id"] for r in group],
-                "check": checks + ["自動編集の候補を検証できなかったため元発言を保持しています"],
-                "episodeLedger": generated_points(None, group, text, inventory)}
+                "check": checks, "episodeLedger": generated_points(None, group, text, inventory)}
     body = replace_names(body.strip(), paragraph_names(group))
     return {"body": body, "sourceIds": [r["id"] for r in group], "check": checks,
             "episodeLedger": generated_points(result, group, body, inventory)}
