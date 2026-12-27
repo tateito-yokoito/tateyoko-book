@@ -31,11 +31,22 @@ def name_cues(text):
         yield term, "company", "地名の表記と、会社の正式な支店名が異なる場合があります。"
 
 
+def spelling_cues(row):
+    yield from name_cues(row["text"])
+    if not row.get("iphone") or not .52 <= row["agreement"] < 1:
+        return
+    for match in re.finditer(r"[一-龥々髙ァ-ヶー]{2,9}(?:さん|先生|氏|駅|市|村|町|高校|大学|銀行|工業|商事|株式会社)",row["text"]):
+        term = match.group()
+        if term not in row["iphone"] and not GENERIC_NAME.fullmatch(term):
+            kind = "person" if term.endswith(("さん","先生","氏")) else "place" if term.endswith(("駅","市","村","町")) else "company"
+            yield term,kind,"iPhone版と表記が異なります。原音でご確認ください。参考　" + row["iphone"][:100]
+
+
 def reference_term_candidates(transcripts):
     candidates = {}
     for item in transcripts:
         for row in item["segments"]:
-            for term, kind, reason in name_cues(row["text"]):
+            for term, kind, reason in spelling_cues(row):
                 if not normalize_check(term, "name"):
                     continue
                 # Stable institutional names can share a decision; tentative personal names cannot.
@@ -46,6 +57,42 @@ def reference_term_candidates(transcripts):
                 if not any(clip["id"] == row["id"] for clip in candidate["clips"]):
                     candidate["clips"].append({field: row[field] for field in ("id", "part", "start", "end", "text")})
     return list(candidates.values())
+
+
+# A known name is evidence only when it matches the aligned alternate at the same
+# explicit reference to the interview subject. Never infer a reading from kanji.
+SUBJECT_NAME_QUESTION = re.compile(r"([ァ-ヶー]{2,12})さん(?=というお名前)")
+PARENTS_QUESTION = re.compile(r"^ご親子(?=のことをお聞きしたので)")
+
+
+def contextual_corrections(row, subject):
+    original = row["text"]
+    alternate = row.get("iphone", "")
+    if not alternate or row.get("agreement", 0) < .88 or row.get("boundaryReview"):
+        return {}
+    corrections = {}
+    if PARENTS_QUESTION.search(original) and alternate.startswith("ご両親のことをお聞きしたので"):
+        corrections["ご親子"] = "ご両親"
+    names = (subject or "").split()
+    if len(names) == 2 and re.fullmatch(r"[一-龥々髙﨑]{1,8}", names[-1]):
+        known = names[-1] + "さん"
+        matches = list(SUBJECT_NAME_QUESTION.finditer(original))
+        if len(matches) == 1 and alternate.count(known + "というお名前") == 1:
+            corrections[matches[0][1] + "さん"] = known
+    return corrections
+
+
+def contextual_spelling_decisions(transcripts, subject):
+    corrections = {
+        row["id"]: contextual_corrections(row, subject)
+        for track in transcripts for row in track["segments"]
+    }
+    return {
+        item["key"]: {"status": "confirmed", "spelling": next(iter(spellings)), "automatic": True}
+        for item in reference_term_candidates(transcripts)
+        if None not in (spellings := {corrections[clip["id"]].get(item["term"]) for clip in item["clips"]})
+        and len(spellings) == 1
+    }
 
 
 def attach_confirmed_names(rows, confirmations):
@@ -68,7 +115,7 @@ def replace_names(text, replacements):
 
 
 def editor_text(row):
-    return replace_names(row["text"], row.get("confirmedNames", {}))
+    return row["cleanedText"] if "cleanedText" in row else replace_names(row["text"], row.get("confirmedNames", {}))
 
 
 def paragraph_names(rows):
