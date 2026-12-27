@@ -3,6 +3,7 @@ from difflib import SequenceMatcher
 import re
 
 from interview_source_first import literal_key, source_claims
+from interview_polish_review import (AGENCY, MEANING, PASSIVE_WISH, classify_claim, hearing_flags, source_phrase_key)
 
 # Keep dialogue and sentence separators intact while editing narrative sentences.
 SENTENCE = re.compile(r'(?:「[^」]*」|『[^』]*』|[^。！？「」『』])+[。！？]?')
@@ -165,7 +166,6 @@ def _causal_link(material, rows, paragraphs, item):
         if target.start()!=0 or not paragraphs[index+1][target.end():].strip():
             return None
         preceding=paragraphs[index][:sentence.start()]+paragraphs[index][sentence.end():]
-        preceding=re.sub(r"(けれども|けども|けど)。$",r"\1、",preceding)
         replacement=source+"、"+target.group()
         paragraphs[index]=preceding+replacement
         paragraphs[index+1]=paragraphs[index+1][target.end():].lstrip()
@@ -195,24 +195,54 @@ def _restore_qualification(material, rows, paragraphs, item):
     return {"items":[item],"before":original,"after":changed}
 
 
+def _restore_agency(material, paragraphs, item):
+    agency = AGENCY.search(item["source"])
+    if not agency:
+        return None
+    found = _find_sentence(item["anchor"],paragraphs,_indices(material,item),.54)
+    if not found:
+        return None
+    index, sentence = found
+    before = sentence.group()
+    passive = PASSIVE_WISH.fullmatch(before)
+    if not passive or len(_bigrams(passive[1]) & _bigrams(item["anchor"])) < 5:
+        return None
+    # Reuse the existing manuscript's established verb for the action;
+    # only the speaker's intent comes from the source. A dubious kanji
+    # in the transcript does not become an automatic spelling choice.
+    amount = passive[2]
+    replacement = passive[1]+"を、"+amount+"育てることも、"+agency[1]+"。"
+    paragraphs[index]=paragraphs[index][:sentence.start()]+replacement+paragraphs[index][sentence.end():]
+    return {"items":[item],"before":before,"after":replacement,"method":"initiative"}
+
+
+def _category(item, material):
+    result = dict(item)
+    result["category"] = classify_claim(item, material)
+    return result
+
+
 def polish_story(story, material, first_draft=None):
     """Propose localized edits; ambiguous anchors stay in the review."""
     paragraphs = [p["本文"] for p in material["段落別の資料"]]
     rows = _rows(material)
     draft_words = literal_key(first_draft) if first_draft is not None else None
-    missing = [item for item in source_claims(material) if not item["retained"]
+    missing = [_category(item, material) for item in source_claims(material) if not item["retained"]
                and (draft_words is None or item["anchor"] in draft_words)]
     edits, handled = [], set()
     for reason, wish in zip(missing,missing[1:]):
-        if reason["kind"] != "理由" or wish["kind"] != "願い":
+        if reason["kind"] != "理由" or wish["kind"] != "願い" or reason["category"] != MEANING:
             continue
         if pair := _paired_wish(material,rows,paragraphs,reason,wish):
             index,sentence,new = pair
             paragraphs[index]=paragraphs[index][:sentence.start()]+new+paragraphs[index][sentence.end():]
             edits.append({"items":[reason,wish],"before":sentence.group(),"after":new})
             handled.update((entry["part"],entry["cueStart"]) for entry in (reason,wish))
-    for item in missing:
+    for item in sorted(missing, key=lambda row: row["category"] != MEANING):
         if (item["part"],item["cueStart"]) in handled:
+            continue
+        if item["category"] == MEANING and (initiative := _restore_agency(material,paragraphs,item)):
+            edits.append(initiative)
             continue
         if item["kind"]=="理由":
             if causal := _causal_link(material,rows,paragraphs,item):
@@ -241,4 +271,7 @@ def polish_story(story, material, first_draft=None):
             edited=value[:start]+source+value[end:]
             paragraphs[index]=paragraphs[index][:sentence.start()]+edited+paragraphs[index][sentence.end():]
             edits.append({"items":[item],"before":value,"after":edited})
-    return {"before":story["body"],"paragraphs":paragraphs,"body":"\n\n".join(paragraphs),"edits":edits}
+    restored = {source_phrase_key(item) for edit in edits for item in edit["items"]}
+    differences = [{**item,"addressed":source_phrase_key(item) in restored} for item in missing]
+    return {"before":story["body"],"paragraphs":paragraphs,"body":"\n\n".join(paragraphs),
+            "edits":edits,"differences":differences+hearing_flags(material)}

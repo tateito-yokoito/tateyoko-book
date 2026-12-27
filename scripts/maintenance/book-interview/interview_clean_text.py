@@ -135,7 +135,7 @@ def story_comparison(case, work, story):
                           "sourceIds": [row["id"]]})
     review = read(case / "source-first-review.json", {})
     scoped = review.get("stories", {}).get(story["id"])
-    if scoped and (scoped["before"] != story["body"] or review.get("revision") != source_revision):
+    if scoped and (scoped.get("baseBody", scoped["before"]) != story["body"] or review.get("revision") != source_revision):
         scoped = None
     return {"confirmed": bool(saved), "rows": comparisons, "body": story["body"],
             "paragraphs": story.get("paragraphs", []), "dispositions": dispositions + other,

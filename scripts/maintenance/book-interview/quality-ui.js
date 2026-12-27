@@ -963,12 +963,23 @@ function storyEditionComparison(story){
      }
      comparison.append(columns);report.append(comparison);
     }
-    for(const item of data.sourceFirst.findings){
+    const categoryOrder=data.sourceFirst.categories||[];
+    const renderFinding=(item)=>{
      const entry=el('div');const audio=el('div');
      entry.append(el('strong',item.label),el('p','元発言　'+item.source),
       el('p',item.note),button(interviewClock(item.start)+'から試聴',()=>
        play(audio,item.part,item.start,item.end)),audio);
-     report.append(entry);
+     return entry;
+    };
+    if(categoryOrder.length){
+     for(const category of categoryOrder){
+      const findings=data.sourceFirst.findings.filter(item=>item.category===category);
+      const group=el('details');group.open=category!=='意味は残っているが語り口が変わる';
+      group.append(el('summary',category+'（'+findings.length+'件）'));
+      group.append(...findings.map(renderFinding));report.append(group);
+     }
+    }else{
+     report.append(...data.sourceFirst.findings.map(renderFinding));
     }
     content.append(report);
    }

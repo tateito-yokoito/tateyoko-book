@@ -151,13 +151,19 @@ def original_transcript_rows(case):
 
 
 def source_review(material):
-    items = source_claims(material)
-    missing = [item for item in items if not item["retained"]]
-    if not missing:
-        return None
-    return {"result": "要修正", "reason": "元発言の理由・願い・留保の言い回しに、本文との照合が必要です。",
-            "improvement": "本人の言葉と前後のつながりを確認し、本文に戻すか編集理由を記録してください。",
-            "sourceClaims": items}
+    from interview_polish_review import MEANING, classify_claim, hearing_flags
+
+    items = [{**item, "category": classify_claim(item, material)} for item in source_claims(material)]
+    hearing = hearing_flags(material)
+    if any(not item["retained"] and item["category"] == MEANING for item in items):
+        return {"result": "要修正", "reason": "本人の理由・願い・留保に、意味や意志が変わる可能性のある差分が残っています。",
+                "improvement": "本人の言葉と前後のつながりを確認し、本文に戻すか編集理由を記録してください。",
+                "sourceClaims": items, "hearing": hearing}
+    if any(item["required"] for item in hearing):
+        return {"result": "判定保留", "reason": "中心となる本人の発言に、聞き取りや表記を原音で確かめたい語があります。",
+                "improvement": "該当音声を確認し、残す語を確定してください。",
+                "sourceClaims": items, "hearing": hearing}
+    return None
 
 
 def reading_material(material):
