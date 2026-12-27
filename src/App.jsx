@@ -34,7 +34,7 @@ import { Bell, BookOpen, Camera, Check, ChevronLeft, ChevronRight, Files, Home, 
 import { createClient } from "@supabase/supabase-js";
 import { logActivity } from "./lib/activityLog.js";
 import { createSupportJourney } from './lib/supportJourney.js';
-import { loadBookWork, measureBookPhotos } from "./lib/bookWork.js";
+import { inlineBookPhotoPreview, loadBookWork, measureBookPhotos } from "./lib/bookWork.js";
 import { editionFromBookWork } from "./lib/bookEditionAdapter.js";
 import { BOOK_EDITORIAL_TYPOGRAPHY, bookPrintProfile, buildBookPages, selectedBookText } from "./lib/bookEdition.js";
 import { renderBookPrintHtml } from "./lib/bookPrintHtml.js";
@@ -18924,10 +18924,12 @@ export function Scene_BookBuilder({
         if (!file.type.startsWith("image/") || file.size > 25_000_000 || !file.size) throw Error("25MB以下の画像を選んでください。");
         const bitmap = await createImageBitmap(file);
         const { width, height } = bitmap;
-        bitmap.close();
+        let paperPreviewUrl;
+        try { paperPreviewUrl = await inlineBookPhotoPreview(file, bitmap); }
+        finally { bitmap.close(); }
         const url = URL.createObjectURL(file);
         paperLocalUrls.current.push(url);
-        photos.push({ id: crypto.randomUUID(), url, width, height, file, record: records[index], caption: records[index]?.caption || "" });
+        photos.push({ id: crypto.randomUUID(), url, paperPreviewUrl, width, height, file, record: records[index], caption: records[index]?.caption || "" });
       }
       setPaperEdit(current => current?.storyId === paperEdit.storyId ? { ...current, photos: [...current.photos, ...photos] } : current);
       return photos[0].id;
@@ -18963,7 +18965,7 @@ export function Scene_BookBuilder({
           if (photo.record && !supabaseClient.operator) {
             const { data, error } = await supabaseClient.rpc("add_book_record_photo", { input_answer: storyId, input_asset: photo.record.id });
             if (error || !data) throw error || Error("記録の写真を保存できませんでした。");
-            saved = { id: data, asset_type:"photo", url:photo.url, recordReference:true, recordAssetId:photo.record.id, caption:photo.caption };
+            saved = { id: data, asset_type:"photo", url:photo.url, paperPreviewUrl:photo.paperPreviewUrl, recordReference:true, recordAssetId:photo.record.id, caption:photo.caption };
           } else if (supabaseClient.attachMedia) {
             const result = await supabaseClient.attachMedia(storyId, photo.file);
             const path = result.path || result.doc?.stories?.find(item => item.id === storyId)?.photos?.at(-1)?.path;
@@ -19016,11 +19018,16 @@ export function Scene_BookBuilder({
       setWorkSaving(false);
     }
   };
-  const previewPrintHtml = useMemo(() =>
-    editedEdition && (paperPreviewOpen || stepIndex === 2)
-      ? renderBookPrintHtml(editedEdition, {allowPreviewImages:true})
-      : "",
-  [editedEdition, paperPreviewOpen, stepIndex]);
+  const previewPrintHtml = useMemo(() => {
+    if (!editedEdition || (!paperPreviewOpen && stepIndex !== 2)) return "";
+    const urls = new Map();
+    for (const item of [...Object.values(bookMediaByAnswerId).flat(), ...(paperEdit?.photos || [])]) {
+      if (item.url?.startsWith("blob:") && item.paperPreviewUrl) urls.set(item.url, item.paperPreviewUrl);
+    }
+    return renderBookPrintHtml(editedEdition, {allowPreviewImages:true}).replace(
+      /src="(blob:[^"]+)"/g, (attribute, url) => urls.has(url) ? `src="${urls.get(url)}"` : attribute
+    );
+  }, [editedEdition, paperPreviewOpen, stepIndex, bookMediaByAnswerId, paperEdit]);
 
   const canDownloadDraftPdf = Boolean(bookProjectId) && !readOnly && import.meta.env.VITE_BOOK_PDF_ENABLED === "true"
     && (!supabaseClient.operator || supabaseClient.canDownloadDraftBookPdf);
