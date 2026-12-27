@@ -2590,5 +2590,18 @@
     "supabaseChanged": false,
     "stripeChanged": false,
     "productionCustomerWrites": "none; operator-only Mac working book and proof updated"
+  },
+  "macInterviewOutlineScoresRelease": {
+    "date": "2026-12-27",
+    "service": "jp.tateito.interview-mac",
+    "sourceCommit": "d41821e7ce32a2fc15d02a0455285896412aeae1",
+    "previousServiceSource": "42ea2a9a4a4d4a44e09fc156b274bf5f49187387",
+    "previousRegisteredRuntimeCommit": "42ea2a9a4a4d4a44e09fc156b274bf5f49187387",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/271",
+    "verification": "非公開の運営Mac制作画面で、右一覧の18話すべてに見出し・点数・入稿可否が表示されることをTESTで確認。本番の原稿、点数、校正PDF、公開状態は更新なし。",
+    "vercelChanged": false,
+    "supabaseChanged": false,
+    "stripeChanged": false,
+    "productionCustomerWrites": "none"
   }
 }
