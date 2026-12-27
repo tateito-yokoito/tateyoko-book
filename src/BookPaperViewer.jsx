@@ -35,7 +35,7 @@ function PageFrame({ html, scale, blank = false }) {
 }
 
 export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, onClose, onDownload, downloading, downloadError,
-  onEditPhotos, editingPhotos, inline = false }) {
+  onEditPhotos, onPreviewStories, editingPhotos, inline = false }) {
   const stageRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const embedded = inline && !expanded;
@@ -52,6 +52,10 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   const first = desktop ? spreadStart(page) : page;
   const last = desktop && first > 1 ? Math.min(total, first + 1) : first;
   const visibleStoryIds = [...new Set(pages.slice(first - 1, last).map(item => item.storyId).filter(Boolean))];
+  const photoStoryScope = JSON.stringify([...new Set([...visibleStoryIds, editingPhotos].filter(Boolean))]);
+  useEffect(() => {
+    if (open) onPreviewStories?.(JSON.parse(photoStoryScope));
+  }, [open, photoStoryScope, onPreviewStories]);
   const count = desktop ? 2 : 1;
   const fit = Math.min(.98, (size.width - 32 - (count - 1) * GAP) / (PAGE_WIDTH * count), (size.height - 24) / PAGE_HEIGHT);
   const scale = Math.max(.2, fit * zoom);
