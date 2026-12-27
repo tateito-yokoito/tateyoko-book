@@ -34,24 +34,52 @@ function PageFrame({ html, scale, blank = false }) {
   </div>;
 }
 
+function photoEditingPages(pages, storyId) {
+  const storyIndex = pages.findIndex(item => item.storyId === storyId);
+  if (storyIndex < 0) return null;
+  const story = pages[storyIndex];
+  const belongsToTheme = item => item.storyId === storyId || (Boolean(item.storyId) && (
+    story.themeCode && item.themeCode ? story.themeCode === item.themeCode
+      : Boolean(story.themeLabel && item.themeLabel === story.themeLabel)
+  ));
+  const edge = direction => {
+    let boundary = storyIndex;
+    for (let index = storyIndex + direction; pages[index]; index += direction) {
+      const item = pages[index];
+      if (item.kind === "blank") continue;
+      if (!belongsToTheme(item)) break;
+      boundary = index;
+    }
+    return boundary + 1;
+  };
+  return { first: edge(-1), last: edge(1) };
+}
+
 export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, onClose, onDownload, downloading, downloadError,
-  onEditPhotos, editingPhotos, inline = false }) {
+  onEditPhotos, onPreviewStories, editingPhotos, inline = false }) {
   const stageRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const embedded = inline && !expanded;
   const close = () => inline ? setExpanded(false) : onClose();
   const anchorRef = useRef(null);
+  const editingStoryRef = useRef(null);
   const touchRef = useRef(null);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(1);
   const [size, setSize] = useState({ width: 1000, height: 1000 });
   const viewerPages = useMemo(() => open ? bookViewerPages(printHtml) : [], [open, printHtml]);
   const total = viewerPages.length;
-  const desktop = size.width >= (embedded ? 680 : 1000);
+  const editingRange = useMemo(() => editingPhotos ? photoEditingPages(pages, editingPhotos) : null,
+    [pages, editingPhotos]);
+  const desktop = size.width >= (embedded ? (editingPhotos ? 560 : 680) : 1000);
   const spreadStart = n => n <= 1 ? 1 : Math.floor(n / 2) * 2;
   const first = desktop ? spreadStart(page) : page;
   const last = desktop && first > 1 ? Math.min(total, first + 1) : first;
   const visibleStoryIds = [...new Set(pages.slice(first - 1, last).map(item => item.storyId).filter(Boolean))];
+  const photoStoryScope = JSON.stringify([...new Set([...visibleStoryIds, editingPhotos].filter(Boolean))]);
+  useEffect(() => {
+    if (open) onPreviewStories?.(JSON.parse(photoStoryScope));
+  }, [open, photoStoryScope, onPreviewStories]);
   const count = desktop ? 2 : 1;
   const fit = Math.min(.98, (size.width - 32 - (count - 1) * GAP) / (PAGE_WIDTH * count), (size.height - 24) / PAGE_HEIGHT);
   const scale = Math.max(.2, fit * zoom);
@@ -74,33 +102,52 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   }, [open, initialStoryId]);
 
   useEffect(() => {
-    if (!open || !anchorRef.current) return;
-    if (editingPhotos) {
+    if (!open) return;
+    const previousEditingStory = editingStoryRef.current;
+    editingStoryRef.current = editingPhotos;
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    if (editingPhotos && editingPhotos !== previousEditingStory) {
       const visible = pages.slice(first - 1, last);
       if (!visible.some(item => item.storyId === editingPhotos && item.photoPage?.figures?.length)) {
         const withPhotos = pages.find(item => item.storyId === editingPhotos && item.photoPage?.figures?.length);
-        if (withPhotos) setPage(withPhotos.pageNumber);
+        if (withPhotos) {
+          setPage(withPhotos.pageNumber);
+          return;
+        }
       }
+      if (editingRange) setPage(current => Math.max(editingRange.first, Math.min(editingRange.last, current)));
       return;
     }
-    const anchor = anchorRef.current;
-    const found = pages.find(item => item.storyId === anchor.storyId && item.kind === anchor.kind && item.partIndex === anchor.partIndex)
-      || (anchor.storyId && pages.find(item => item.storyId === anchor.storyId));
+    const found = anchor.storyId && (pages.find(item => item.storyId === anchor.storyId
+      && item.kind === anchor.kind && item.partIndex === anchor.partIndex)
+      || pages.find(item => item.storyId === anchor.storyId));
     if (found) setPage(found.pageNumber);
-  }, [pages, printHtml, open, editingPhotos]);
+    else if (editingRange) setPage(current => Math.max(editingRange.first, Math.min(editingRange.last, current)));
+  }, [pages, open, editingPhotos, editingRange]);
 
   useEffect(() => {
     if (!open) return;
     const item = pages[page - 1];
     if (item) anchorRef.current = { storyId: item.storyId, kind: item.kind, partIndex: item.partIndex };
-  }, [open, page, pages]);
+  }, [open, page]);
+
+  const pageInDirection = (current, delta) => {
+    if (zoom > 1 || (editingPhotos && !editingRange)) return null;
+    const spread = spreadStart(current);
+    const next = desktop ? spread + (delta > 0 ? (spread === 1 ? 1 : 2) : (spread <= 2 ? -1 : -2))
+      : current + delta;
+    if (next < 1 || next > total) return null;
+    if (!editingRange) return next;
+    const nextEnd = desktop && next > 1 ? Math.min(total, next + 1) : next;
+    if (nextEnd < editingRange.first || next > editingRange.last) return null;
+    // At the chapter boundary a spread can straddle two themes. Anchor to the
+    // page in the edited theme so resizing still lands in that theme.
+    return Math.max(next, editingRange.first);
+  };
 
   const move = delta => {
-    if (zoom > 1 || editingPhotos) return;
-    setPage(current => {
-      const next = desktop ? (delta > 0 ? (current === 1 ? 2 : spreadStart(current) + 2) : (current <= 2 ? 1 : spreadStart(current) - 2)) : current + delta;
-      return next >= 1 && next <= total ? next : current;
-    });
+    setPage(current => pageInDirection(current, delta) ?? current);
   };
 
   useEffect(() => {
@@ -136,8 +183,8 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
         <PageFrame html={viewerPages[first - 1]?.html || ""} scale={scale} />
         {desktop && first > 1 && last > first && <PageFrame html={viewerPages[last - 1]?.html || ""} scale={scale} />}
       </div>
-      <button type="button" disabled={editingPhotos} onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
-      <button type="button" disabled={editingPhotos} onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
+      <button type="button" disabled={pageInDirection(page, -1) === null} onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
+      <button type="button" disabled={pageInDirection(page, 1) === null} onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
     </div>
     {(onDownload || onEditPhotos && embedded && visibleStoryIds.length > 0 || downloadError) && <footer className="border-t border-[var(--book-line)] p-3 text-center">
       {onEditPhotos && embedded && !editingPhotos && visibleStoryIds.map(storyId => {

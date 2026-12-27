@@ -6,7 +6,9 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 const {chromium}=createRequire(import.meta.url)(process.env.QA_PLAYWRIGHT_PATH||'playwright')
 const stage=process.env.QA_PUBLIC_TEST_OUTDIR
-assert(fs.readFileSync(stage+'/index.html','utf8').includes('content="test"'))
+const appShell=fs.existsSync(stage+'/app-shell.html')?'/app-shell.html':'/index.html'
+assert(fs.readFileSync(stage+appShell,'utf8').includes('content="test"'))
+const personReopen=process.env.QA_PERSON_REOPEN_ONLY==='true'
 const js=await build({stdin:{resolveDir:process.cwd(),loader:'jsx',contents:`
 import React from 'react'
 import {createRoot} from 'react-dom/client'
@@ -20,6 +22,9 @@ const answers=stories.map((s,i)=>({id:s.id,question_id:s.id,user_question_id:s.i
 const tables={user_person_links:[{person_id:'p'}],book_projects:[project],user_questions:questions,answers}
 const rpc={get_family_profile_portrait:{mode:"self",proposals:[],history:[]},family_profile_editor:{person:people[1],base:'base'},family_list_workspaces:[{project_id:'b',person_id:'p',role:'subject'}],family_journey:{project_id:'b',person_id:'p',role:'subject',questions,answers,access:{paid:true,can_create:true,main_started_at:true,production_started_at:true}},get_book_work:{revision:1,answer_ids:stories.map(s=>s.id)},list_family_household_picker_registered_people:[{id:'f',can_manage:true}],read_family_tree_people:people,family_home_growth:{stats:{people:{total:2},participants:{total:1},stories:{total:25}},news:[],graph:{people:people.map(p=>({id:p.id,at:'2026-01-01'})),links:[]},asOf:new Date().toISOString()}}
 window.changed=[]
+let releaseFacts;
+window.releaseFacts=()=>releaseFacts?.();
+window.factsPending=false;
 const client={functions:{invoke:async(_, {body:b})=>{
  const {name,op}=b
  if(op==='open')return {data:{id:crypto.randomUUID(),mode:b.mode,assisted:b.assisted,recipient:'u',project:b.project,expires:new Date(Date.now()+900000)}}
@@ -33,6 +38,7 @@ const client={functions:{invoke:async(_, {body:b})=>{
   return {data:op==='profile'?{applied:['given_name'],pending:[]}:draft}
  }
  if(op==='saveDraft'){window.changed.push(op);draft.doc.stories.find(s=>s.id===b.payload.id).body=b.payload.body;return {data:draft}}
+ if(${personReopen}&&op==='select'&&name==='family_person_profile_facts'&&b.filters.some(([k,v])=>k==='person_id'&&v==='p')){window.factsPending=true;await new Promise(resolve=>releaseFacts=resolve);return {data:[]}}
  if(op==='select')return {data:structuredClone(tables[name]||[])}
  return {data:structuredClone(rpc[name]||[])}
 }}}
@@ -42,7 +48,7 @@ const server=createServer((req,res)=>{
  if(pathname==='/')res.setHeader('Content-Type','text/html; charset=utf-8')
  if(pathname==='/')return res.end('<meta charset="UTF-8"><div id="root"></div><script src="/qa.js"></script>')
  if(pathname==='/qa.js'){res.setHeader('content-type','application/javascript');return res.end(js.outputFiles[0].contents)}
- const file=path.resolve(stage,'.'+(pathname==='/app'?'/index.html':pathname))
+ const file=path.resolve(stage,'.'+(pathname==='/app'?appShell:pathname))
  if(!file.startsWith(path.resolve(stage)+'/')||!fs.existsSync(file)){res.statusCode=404;return res.end()}
  res.setHeader('content-type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'application/octet-stream')
  fs.createReadStream(file).pipe(res)
@@ -50,7 +56,36 @@ const server=createServer((req,res)=>{
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 const browser=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],executablePath:process.env.QA_CHROME_PATH})
 try{
- for(const width of [1305,390]){
+ if(personReopen){
+ for(const width of [1440,390]){
+  const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
+  page.setDefaultTimeout(6500);
+  await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
+  await page.goto('http://127.0.0.1:'+server.address().port);
+  await page.getByRole('button',{name:'制作代行',exact:true}).click();
+  const f=page.frameLocator('iframe[title="本人用アプリ"]');
+  await f.getByRole('button',{name:'家系図を開く'}).click();
+  const person=f.locator('.ft-node.is-center button').first();
+  const openPerson=async()=>{await person.click();await f.getByRole('button',{name:'人物ページを開く',exact:true}).click();};
+  await openPerson();
+  await page.waitForFunction(()=>window.factsPending);
+  await f.getByRole('tab',{name:'年表',exact:true}).click();
+  await f.getByText('人物ページを読み込んでいます…',{exact:true}).waitFor();
+  await f.getByRole('button',{name:'戻る',exact:true}).first().click();
+  await openPerson();
+  await page.evaluate(()=>window.releaseFacts());
+  for(const name of ['年表','年輪','本棚']){
+   await f.getByRole('tab',{name,exact:true}).click();
+   const tab=f.getByRole('tab',{name,exact:true});
+   await tab.waitFor();
+   assert.equal(await tab.getAttribute('aria-selected'),'true');
+   assert.equal(await f.getByText('人物ページを読み込んでいます…',{exact:true}).count(),0);
+  }
+  assert.deepEqual(await page.evaluate(()=>window.changed),[]);
+  console.log('PASS studio',width);
+  await page.close();
+ }
+ }else for(const width of [1305,390]){
  const page=await browser.newPage({viewport:{width,height:820},serviceWorkers:'block'})
  page.setDefaultTimeout(20000)
  await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort())

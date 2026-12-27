@@ -4,7 +4,7 @@ import BookLoading from './BookLoading.jsx';
 import BookShippingFields from './BookShippingFields.jsx';
 import StudioPreparationNotice, { isStudioPreparing } from './StudioPreparationNotice.jsx';
 import BookParticipantRoles from './BookParticipantRoles.jsx';
-import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPolishedStoryVariants, joinStoryPassages } from "./lib/storyParagraphs.js";
 import { paidConversationIndex, paidOnboardingApplies, paidOnboardingCheckpoint, resolvePaidOnboardingScene } from './lib/paidOnboarding.js';
 import { getThemeResumeContext } from './lib/themeResumeContext.js';
@@ -34,7 +34,7 @@ import { Bell, BookOpen, Camera, Check, ChevronLeft, ChevronRight, Files, Home, 
 import { createClient } from "@supabase/supabase-js";
 import { logActivity } from "./lib/activityLog.js";
 import { createSupportJourney } from './lib/supportJourney.js';
-import { inlineBookPhotoPreview, loadBookWork, measureBookPhotos } from "./lib/bookWork.js";
+import { inlineBookPhotoPreview, loadBookPhotoPreview, loadBookWork, measureBookPhotos } from "./lib/bookWork.js";
 import { editionFromBookWork } from "./lib/bookEditionAdapter.js";
 import { BOOK_EDITORIAL_TYPOGRAPHY, bookPrintProfile, buildBookPages, selectedBookText } from "./lib/bookEdition.js";
 import { renderBookPrintHtml } from "./lib/bookPrintHtml.js";
@@ -17889,13 +17889,34 @@ export function Scene_BookBuilder({
   const [bookStories, setBookStories] = useState([]);
   const [bookContributions, setBookContributions] = useState([]);
   const [bookMediaByAnswerId, setBookMediaByAnswerId] = useState({});
+  const [loadedPhotoPreviews, setLoadedPhotoPreviews] = useState(() => new Map());
+  const photoPreviewRequests = useRef(new Map());
+  useEffect(() => {
+    photoPreviewRequests.current = new Map();
+    setLoadedPhotoPreviews(new Map());
+  }, [bookProjectId, supabaseClient]);
+  const loadPreviewStories = useCallback(storyIds => {
+    const requests = photoPreviewRequests.current;
+    for (const storyId of storyIds) {
+      for (const item of bookMediaByAnswerId[storyId] || []) {
+        if (item.asset_type !== "photo" || !item.url || !item.storage_path || requests.has(item.url)
+          || item.meta_json?.book_layout?.placement === "excluded") continue;
+        const pending = loadBookPhotoPreview(supabaseClient, bookProjectId, item.storage_path).then(preview => {
+          if (photoPreviewRequests.current === requests) {
+            setLoadedPhotoPreviews(current => new Map(current).set(item.url, preview));
+          }
+        }).catch(() => requests.delete(item.url));
+        requests.set(item.url, pending);
+      }
+    }
+  }, [bookMediaByAnswerId, bookProjectId, supabaseClient]);
   const [paperPhotoSizes, setPaperPhotoSizes] = useState({});
   const [paperPhotoChoices, setPaperPhotoChoices] = useState({});
   const [paperEdit, setPaperEdit] = useState(null);
   const [paperEditError, setPaperEditError] = useState("");
   const [paperPickingRecords, setPaperPickingRecords] = useState(false);
   const [paperAdding, setPaperAdding] = useState(false);
-  const paperEditorHost = useRef(null);
+  const [paperEditView, setPaperEditView] = useState("editor");
   const paperLocalUrls = useRef([]);
   const stagedPaperPhotos = useRef(new Map());
   useEffect(() => () => paperLocalUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
@@ -18905,9 +18926,7 @@ export function Scene_BookBuilder({
       setPaperEditError("");
       setPaperEdit({storyId, photos: story.photos, sourceIds: story.photos.map(photo => photo.id),
         variant: story.photoLayout?.variant || "standard"});
-      requestAnimationFrame(() => {
-        if (window.matchMedia("(max-width: 859px)").matches) paperEditorHost.current?.scrollIntoView({block:"start"});
-      });
+      setPaperEditView("editor");
     } };
   };
   const addPaperFiles = async (files, records = []) => {
@@ -19020,14 +19039,18 @@ export function Scene_BookBuilder({
   };
   const previewPrintHtml = useMemo(() => {
     if (!editedEdition || (!paperPreviewOpen && stepIndex !== 2)) return "";
-    const urls = new Map();
+    const urls = new Map(loadedPhotoPreviews);
     for (const item of [...Object.values(bookMediaByAnswerId).flat(), ...(paperEdit?.photos || [])]) {
       if (item.url?.startsWith("blob:") && item.paperPreviewUrl) urls.set(item.url, item.paperPreviewUrl);
     }
     return renderBookPrintHtml(editedEdition, {allowPreviewImages:true}).replace(
-      /src="(blob:[^"]+)"/g, (attribute, url) => urls.has(url) ? `src="${urls.get(url)}"` : attribute
+      /src="((?:https:\/\/|blob:)[^"]+)"/g,
+      (attribute, url) => {
+        const preview = urls.get(url.replaceAll("&amp;", "&"));
+        return preview ? `src="${preview}"` : attribute;
+      }
     );
-  }, [editedEdition, paperPreviewOpen, stepIndex, bookMediaByAnswerId, paperEdit]);
+  }, [editedEdition, paperPreviewOpen, stepIndex, bookMediaByAnswerId, paperEdit, loadedPhotoPreviews]);
 
   const canDownloadDraftPdf = Boolean(bookProjectId) && !readOnly && import.meta.env.VITE_BOOK_PDF_ENABLED === "true"
     && (!supabaseClient.operator || supabaseClient.canDownloadDraftBookPdf);
@@ -19059,6 +19082,7 @@ export function Scene_BookBuilder({
         initialStoryId={inline ? null : paperPreviewStoryId}
         onClose={() => setPaperPreviewOpen(false)}
         onDownload={canDownloadDraftPdf ? downloadDraftPdf : null}
+        onPreviewStories={loadPreviewStories}
         onEditPhotos={inline ? openPaperEditor : null}
         editingPhotos={paperEdit?.storyId}
         downloading={draftPdfStatus === "loading"}
@@ -19120,7 +19144,7 @@ export function Scene_BookBuilder({
           {(viewerOnly || readOnly) && <span className="book-finishing__read-only">閲覧専用</span>}
           {!readOnly && operatorDraft?.save && <button type="button" className="book-finishing__control"
             onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:paperPhotoChoices})}>下書き保存</button>}
-          <button type="button" onClick={openPaperPreview} className="book-finishing__proof"
+          <button type="button" onClick={openPaperPreview} disabled={Boolean(paperEdit)} className="book-finishing__proof"
             aria-label="現在の紙面プレビューを開く">
             <BookOpen size={18} aria-hidden="true" />
             <span>紙面プレビュー</span>
@@ -19417,7 +19441,12 @@ export function Scene_BookBuilder({
           onAdd={addRecordPhoto} onClose={()=>setRecordPhotoAnswer(null)}/>}
 
         {stepIndex === 2 && (
-          <div className="book-finishing__paper-layout">
+          <>
+          {paperEdit && <div className="book-finishing__paper-edit-switch" role="group" aria-label="写真編集中の表示">
+            <button type="button" aria-pressed={paperEditView === "paper"} onClick={() => setPaperEditView("paper")}>紙面を見る</button>
+            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>写真を調整</button>
+          </div>}
+          <div className="book-finishing__paper-layout" data-edit-view={paperEdit ? paperEditView : undefined}>
             <div className="book-finishing__paper-panel">
               {previewEdition ? renderPaperViewer(true) : <p className="text-sm text-white/45">
                 「収録内容」で語りを選ぶと、ここで紙面を確認できます。
@@ -19425,13 +19454,13 @@ export function Scene_BookBuilder({
             </div>
             {!viewerOnly && (
               <aside className="book-finishing__paper-settings">
-                {paperEdit && editStory && <div ref={paperEditorHost}><BookPaperPhotoEditor
-                  story={editStory} photos={paperEdit.photos} variant={selectedBookPhotoLayout(editStory, editVariants)}
+                {paperEdit && editStory && <BookPaperPhotoEditor
+                  story={editStory} photos={paperEdit.photos} previewUrl={photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url} variant={selectedBookPhotoLayout(editStory, editVariants)}
                   variants={Object.keys(editVariants)} busy={workSaving || paperAdding} error={paperEditError}
                   onChange={(photos, variant) => setPaperEdit(current => ({ ...current, photos, variant }))}
                   onCancel={() => setPaperEdit(null)} onSave={savePaperEdit} onFiles={addPaperFiles}
                   onRecords={recordPhotoStore ? () => setPaperPickingRecords(true) : null}
-                /></div>}
+                />}
                 {paperEdit && paperPickingRecords && recordPhotoStore && <FamilyRecordPicker store={recordPhotoStore} personId={project.subject_person_id}
                   kind="photo" max={STORY_PHOTO_LIMIT - paperEdit.photos.length} onlyRelated
                   excludedIds={new Set([...(bookMediaByAnswerId[paperEdit.storyId] || []).map(item => item.recordAssetId),
@@ -19530,6 +19559,7 @@ export function Scene_BookBuilder({
               </div>
             )}
           </div>
+          </>
         )}
 
         {stepIndex === 3 && (
