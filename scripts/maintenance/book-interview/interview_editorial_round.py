@@ -254,6 +254,11 @@ def assess(case, models, expected=None, ask=None, task=None, output=None):
                     continue
                 data = materials[story["id"]]
                 if source_check := source_review(data):
+                    from interview_source_polish import polish_story
+
+                    polished = polish_story(story, data)
+                    if polished["edits"] and len(polished["paragraphs"]) == len(story.get("paragraphs", [])):
+                        source_check["proposal"] = {"title": story["title"], "paragraphs": polished["paragraphs"]}
                     run["stories"][story["id"]] = source_check
                     continue
                 curated = editorial_seed.get("stories", {}).get(story["id"], {})

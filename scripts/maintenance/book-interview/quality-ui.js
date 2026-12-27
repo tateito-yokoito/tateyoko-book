@@ -947,11 +947,17 @@ function storyEditionComparison(story){
    if(data.sourceFirst){
     const report=el('section');report.className='reference-group';
     report.append(el('h5','元発言からの再点検'),el('p',data.sourceFirst.summary));
+    if(data.sourceFirst.scores){
+     const scores=el('div');scores.append(el('strong','同じ基準での採点'));
+     for(const score of data.sourceFirst.scores)scores.append(el('p',score.label+'　'+score.before+' → '+score.after+'／'+score.max));
+     report.append(scores);
+    }
     if(data.sourceFirst.after){
      const comparison=el('details');comparison.open=true;
-     comparison.append(el('summary','作り直した初稿の変更前後'));
+     const finishing=data.sourceFirst.stage==='polish';
+     comparison.append(el('summary',finishing?'仕上げ案の変更前後':'作り直した初稿の変更前後'));
      const columns=el('div');columns.className='comparison-pair';
-     for(const [label,text] of [['変更前',data.sourceFirst.before],['確定文字起こしから作り直した初稿',data.sourceFirst.after]]){
+     for(const [label,text] of [['変更前',data.sourceFirst.before],[finishing?'元発言を戻した仕上げ案':'確定文字起こしから作り直した初稿',data.sourceFirst.after]]){
       const column=el('div');const body=el('p',text);body.className='body';
       column.append(el('h5',label),body);columns.append(column);
      }
