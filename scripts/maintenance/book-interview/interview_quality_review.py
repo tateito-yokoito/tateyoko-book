@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from interview_review_questions import review_questions
-from interview_test_worker import write
+from interview_test_worker import current_book_theme, write
 
 WORKING = "quality-review.json"
 STAGES = (
@@ -100,18 +100,35 @@ def humane(work, id_, title, standard, targets=()):
                   human=True, note=approval["note"] if approval else "")
 
 
-def evaluation(work, transcripts):
+def evaluation(work, transcripts, decisions=None):
     from interview_reference_terms import reference_term_candidates
+    from interview_test_editor import UNTITLED, contains_editing_instructions, draft_title
 
     draft = work["draft"]
     coverage = {row["id"]: row for row in draft.get("coverage", [])}
     stories = [row for row in draft["stories"] if row.get("include")]
     known = {row["id"] for row in draft["stories"]}
+    included_ids = {row["id"] for row in stories}
+    included_sources = {key for story in stories for key in story.get("sourceIds", [])}
+    eligible_sources = {
+        key for key, row in coverage.items()
+        if not (row["speaker"] == "interviewer" and row["status"] in {"context", "excluded"}
+                and key not in included_sources and not included_ids.intersection(row.get("storyIds", [])))
+    }
     questions = review_questions(draft)
     source_targets = {}
+    confirmed = {}
+    corrected = {repair["target"] for repair in work["repairs"]
+                 if repair["metric"] == "transcript" and repair["before"] != repair["after"]}
+    corrected.update(work.get("confirmedSources", []))
+    decisions = decisions or {}
     for item in reference_term_candidates(transcripts):
         for clip in item["clips"][:1]:
-            if clip["id"] in coverage:
+            if decisions.get(item["key"], {}).get("status") == "confirmed":
+                confirmed.setdefault(clip["id"], set()).add(item["term"])
+                continue
+            if (clip["id"] in eligible_sources and clip["id"] not in corrected
+                    and item["term"] in coverage[clip["id"]]["text"]):
                 target = source_target(coverage[clip["id"]], "asr")
                 target.update(title=item["term"], reason=item["reason"])
                 source_targets[target["id"]] = target
@@ -119,13 +136,11 @@ def evaluation(work, transcripts):
         if question["kind"] not in {"name", "date", "word", "relative"}:
             continue
         for key in question["sourceIds"][:1]:
-            if key in coverage and key not in source_targets:
+            if (key in eligible_sources and key not in source_targets and key not in corrected
+                    and question["term"] not in confirmed.get(key, set())):
                 target = source_target(coverage[key], "asr")
                 target.update(title=question["term"], reason=question["reason"])
                 source_targets[key] = target
-    if not source_targets and coverage:
-        row = next(iter(coverage.values()))
-        source_targets[row["id"]] = source_target(row, "asr")
     unassigned = [source_target(coverage[q["key"]], "speaker") for q in questions
                   if q["kind"] == "speaker" and q["key"] not in work["resolved"]]
     off_topic = [story_target(s, "exclude") for s in stories if length(s["body"])<=80 and
@@ -140,7 +155,7 @@ def evaluation(work, transcripts):
             titles.append(story_target(story, "title", title))
         else:
             valid_title += 1
-        if repeats[title] > 1 or title in WEAK_TITLE:
+        if repeats[title] > 1 or title in WEAK_TITLE or draft_title(title) == UNTITLED:
             weak.append(story_target(story, "title", title))
         has_fallback = False
         for index, paragraph in enumerate(paragraphs(story)):
@@ -154,7 +169,8 @@ def evaluation(work, transcripts):
                 large.append(story_target(story, "paragraph", paragraph["body"], id=f'{story["id"]}:{index}', index=index))
             if any(length(x)>100 for x in sent_slices):
                 lines.append(story_target(story, "paragraph", paragraph["body"], id=f'{story["id"]}:{index}', index=index))
-            if any(isinstance(check, str) and FALLBACK in check for check in paragraph.get("check", [])):
+            if (any(isinstance(check, str) and FALLBACK in check for check in paragraph.get("check", []))
+                    or contains_editing_instructions(paragraph["body"])):
                 has_fallback = True
                 unedited.append(story_target(story, "paragraph", paragraph["body"], id=f'{story["id"]}:{index}', index=index))
         if not has_fallback:
@@ -218,6 +234,11 @@ def evaluation(work, transcripts):
     result = []
     for (key,title), items in zip(STAGES,phases):
         scores = [m["points"] for m in items if m["points"] is not None]
+        for item in items:
+            for target in item["targets"]:
+                if target.get("sourceId") in coverage:
+                    target["storyIds"] = coverage[target["sourceId"]].get("storyIds", [])
+                target["resolved"] = target["id"] in work["exceptions"].get(item["id"], {})
         statuses = [m["status"] for m in items]
         status = next((s for s in ("fix","human","pending") if s in statuses),"pass")
         result.append({"id":key,"title":title,"items":items,"status":status,"checked":key in work["checked"],
@@ -232,18 +253,87 @@ def evaluation(work, transcripts):
 HUMAN_METRICS = {"transcript", "speaker", "extraction", "structure", "coverage"}
 
 
+def result_with_confirmed_spellings(console, pending, result):
+    """Keep current operator decisions when displaying or adopting a partial ASR result."""
+    target = pending["target"]
+    if target["action"] != "asr" or not isinstance(result.get("after"), str):
+        return result
+    from interview_reference_terms import contextual_corrections, reference_term_candidates, replace_names
+
+    transcripts = console.available_transcripts()
+    decisions = console.spelling_decisions(transcripts)
+    original = next((row for part in transcripts for row in part["segments"] if row["id"] == target["sourceId"]), None)
+    contextual = contextual_corrections(original, console.binding.get("label")) if original else {}
+    for item in reference_term_candidates(transcripts):
+        decision = decisions.get(item["key"])
+        if not decision or not any(clip["id"] == target["sourceId"] for clip in item["clips"]):
+            continue
+        if decision["status"] == "confirmed":
+            contextual[item["term"]] = decision["spelling"]
+        elif decision["status"] == "deferred":
+            contextual.pop(item["term"], None)
+    return {**result, "after": replace_names(result["after"], contextual)}
+
+
 def view(console):
     work = load_workspace(console.case)
-    phases, total = evaluation(work, console.available_transcripts())
+    transcripts = console.available_transcripts()
+    phases, total = evaluation(work, transcripts, console.spelling_decisions(transcripts))
     pending = work.get("pending")
     result = read(console.case / "quality-result.json") if pending else None
     if pending and (not result or result["id"] != pending["id"]):
         result = None if console.job == "quality" else {"error": "再処理が中断されました。案を閉じて再試行できます。"}
-    return {"bookRevision": book_revision(work), "version": work["version"], "baseHash": work["baseHash"], "baseRevision": work["baseRevision"],
+    if pending and result:
+        result = result_with_confirmed_spellings(console, pending, result)
+    from interview_editorial_round import REPORT, editorial_fingerprint, fingerprint
+
+    review_round = read(console.case / REPORT)
+    if review_round:
+        review_round["current"] = review_round.get("draftHash") == editorial_fingerprint(work)
+        if console.job != "editorial-round" and review_round["status"] in {"queued", "running"}:
+            review_round["status"] = "interrupted"
+    human_questions = [
+        {"metric": item["id"], "target": target}
+        for phase in phases for item in phase["items"] if item["id"] in {"transcript", "speaker-queue"}
+        for target in item["targets"] if not target["resolved"]
+    ]
+    from interview_chief_review import accepted_reviews, sections
+
+    chief = None
+    if console.transcript_confirmation and review_round and review_round.get("current"):
+        chief = sections(work, review_round, human_questions)
+        review_round["stories"] = accepted_reviews(work, review_round.get("stories", {}))
+    from interview_episode_ledger import audited_items, ledger_summary
+
+    episodes = audited_items(work)
+    summary = ledger_summary(episodes)
+    if chief:
+        chief["episodes"] = summary
+        for key, items in episodes.items():
+            pending_sources = [{"id": item["confirmationId"], "label": item["label"],
+                                "openingContext": item.get("openingContext", False)}
+                               for item in items if item["status"] == "pending"]
+            if pending_sources:
+                chief["stories"][key]["applicable"] = False
+                chief["stories"][key]["episodePending"] = True
+                chief["stories"][key]["pendingSources"] = pending_sources
+        if summary["pending"]:
+            chief["book"]["status"] = "再点検が必要"
+            chief["ready"] = sum(s["applicable"] for s in chief["stories"].values())
+    return {"chiefReview": chief, "chiefLastChange": work.get("chiefLastChange"),
+            "bookRevision": book_revision(work), "version": work["version"], "baseHash": work["baseHash"], "baseRevision": work["baseRevision"],
             "phases": phases, "total": total, "pending": pending, "result": result, "approved": work["approved"],
-            "stories": [{k: s[k] for k in ("id", "title", "theme", "body")} for s in work["draft"]["stories"] if s["include"]],
+            "stories": [{**{k: s[k] for k in ("id", "title", "body", "spans", "sourceIds", "questionIds", "listeningSpans") if k in s},
+                         "theme": current_book_theme(s["theme"]),
+                         "hasVoiceComparison": s["id"] in work.get("voiceComparison", {}),
+                         "narrativeAudit": work.get("narrativeAudit", {}).get(s["id"])
+                         if work.get("narrativeAudit", {}).get(s["id"], {}).get("fingerprint") == fingerprint(s)
+                         else None}
+                        for s in work["draft"]["stories"] if s["include"]],
             "canCompare": all((console.case / p).is_file() for p in ("comparison-reference.json", "first-editorial-draft.json")),
-            "repairs": work["repairs"]}
+            "repairs": work["repairs"], "editorialRound": review_round, "humanQuestions": human_questions,
+            "episodePendingStories": [key for key, items in episodes.items()
+                                      if any(item["status"] == "pending" for item in items)]}
 
 
 def book_revision(work):
@@ -264,7 +354,12 @@ def prepare_job(console, work, target):
         options = read(console.case / "options.json", {})
         job["notes"] = options.get("background", options.get("notes", ""))
         from interview_reference_terms import attach_confirmed_names
-        attach_confirmed_names(job["rows"], read(console.case / "preflight-names.json", {}))
+        from interview_reference_terms import reference_term_candidates
+        transcripts = console.available_transcripts()
+        decisions = console.spelling_decisions(transcripts)
+        candidates = reference_term_candidates(transcripts)
+        attach_confirmed_names(job["rows"], {item["key"]: {**item, **decisions[item["key"]]}
+                                              for item in candidates if item["key"] in decisions})
     if action == "recover":
         job["row"] = rows[target["sourceId"]]
         job["titles"] = [s["title"] for s in draft["stories"] if s["include"]]
@@ -426,15 +521,56 @@ def accept(work, target, result):
                             "before": target["before"], "after": result["after"], "note": result.get("note", "")})
 
 
+def apply_linked_spelling(work, target, spelling):
+    """Apply an explicit spelling answer only where its source is unambiguous."""
+    term, key = target["title"], target["sourceId"]
+    if term == spelling:
+        return
+    draft = work["draft"]
+    sources = {row["id"]: row for row in draft["coverage"]}
+    for story in draft["stories"]:
+        if not story.get("include") or key not in story.get("sourceIds", []):
+            continue
+        blocks = paragraphs(story)
+        changed = False
+        unresolved = False
+        for paragraph in blocks:
+            if term not in paragraph["body"]:
+                continue
+            ids = paragraph["sourceIds"]
+            if key not in ids or any(term in sources.get(id_, {}).get("text", "") for id_ in ids if id_ != key):
+                unresolved = True
+                continue
+            paragraph["body"] = paragraph["body"].replace(term, spelling)
+            changed = True
+        if changed:
+            story["paragraphs"] = blocks
+            story["body"] = "\n\n".join(p["body"] for p in blocks)
+        if term not in story["title"] and not unresolved:
+            stale = work.get("stale", {})
+            if story["id"] in stale:
+                stale[story["id"]] = [id_ for id_ in stale[story["id"]] if id_ != key]
+                if not stale[story["id"]]:
+                    stale.pop(story["id"])
+
+
 def change(console, data):
     case = console.case
     work = load_workspace(case)
     if (data.get("baseHash"), data.get("version")) != (work["baseHash"], work["version"]):
         raise ValueError("別の画面で原稿が更新されました。画面を開き直してください。")
-    if console.job:
-        raise ValueError("処理が終わってから操作してください。")
-    phases, total = evaluation(work, console.available_transcripts())
+    from interview_chief_review import ACTIONS, apply
+
     action, metric_id = data["action"], data.get("metric")
+    if console.job and (console.job != "editorial-round" or action not in ACTIONS):
+        raise ValueError("処理が終わってから操作してください。")
+    transcripts = console.available_transcripts()
+    phases, total = evaluation(work, transcripts, console.spelling_decisions(transcripts))
+    if action in ACTIONS:
+        if work.get("pending"):
+            raise ValueError("先に再処理案を閉じてください。")
+        apply(console, work, phases, data)
+        return view(console)
     if work.get("pending") and action not in {"adopt", "discard"}:
         raise ValueError("再処理案を採用するか、取り下げてください。")
     phase = next((p for p in phases if p["id"] == data.get("phase") or
@@ -442,7 +578,48 @@ def change(console, data):
     item = next((m for m in phase["items"] if m["id"] == metric_id), None) if phase else None
     target = next((t for t in item["targets"] if t["id"] == data.get("target")), None) if item else None
     note = str(data.get("note", "")).strip()[:600]
-    if action == "run":
+    if action == "editorial-round":
+        if read(case / "test-book.json", {}).get("confirmed"):
+            raise ValueError("完成確認済みの原稿です。")
+        console.run_editorial_round(work)
+        return view(console)
+    if action == "answer":
+        if not target or (metric_id, target["action"]) not in {("transcript", "asr"), ("speaker-queue", "speaker")}:
+            raise ValueError("回答する発言を選び直してください。")
+        answer = data.get("value")
+        if not isinstance(answer, str) or not answer.strip() or len(answer.strip()) > 64 or any(c in answer for c in "\r\n\t"):
+            raise ValueError("確認した内容を一行で入力してください。")
+        answer = answer.strip()
+        if target["action"] == "speaker":
+            role_label = {"narrator": "本人", "interviewer": "聞き手", "other": "同席者"}.get(answer)
+            if not role_label:
+                raise ValueError("発言者を選んでください。")
+            result = {"role": answer, "after": role_label}
+        else:
+            term = target["title"]
+            original = target["before"]
+            if term not in original:
+                raise ValueError("確認する語句と修正後の表記を確認してください。")
+            result = {"after": original.replace(term, answer)}
+            if term == answer:
+                work.setdefault("confirmedSources", []).append(target["sourceId"])
+            from interview_reference_terms import reference_term_candidates
+
+            matches = [
+                item for item in reference_term_candidates(transcripts)
+                if item["term"] == term and any(clip["id"] == target["sourceId"] for clip in item["clips"])
+            ]
+            if matches:
+                console.save_preflight_names({"decisions": {
+                    item["key"]: {"status": "confirmed", "spelling": answer} for item in matches
+                }})
+        accept(work, target, {**result, "metric": metric_id, "note": note or "運営が確認して入力"})
+        if target["action"] == "asr":
+            apply_linked_spelling(work, target, answer)
+        work["editorialInputRevision"] = work.get("editorialInputRevision", 0) + 1
+        clear_human(work, phases, phase["id"])
+        invalidate(work, phase["id"])
+    elif action == "run":
         if not target or not target["action"]:
             raise ValueError("再処理できる箇所を選択してください。")
         job = prepare_job(console, work, target)
@@ -456,6 +633,7 @@ def change(console, data):
             result = read(case / "quality-result.json", {})
             if result.get("id") != pending["id"] or result.get("error"):
                 raise ValueError("採用できる案がありません。")
+            result = result_with_confirmed_spellings(console, pending, result)
             accept(work, pending["target"], {**result, "metric": pending["metric"], "note": note})
             clear_human(work, phases, pending["phase"])
             invalidate(work, pending["phase"])
@@ -489,6 +667,10 @@ def change(console, data):
         if phase["id"] not in work["checked"]:
             work["checked"].append(phase["id"])
     elif action == "advance":
+        review = view(console) if console.transcript_confirmation else None
+        if review and ((review.get("editorialRound") or {}).get("status") != "complete"
+                       or (review.get("chiefReview") or {}).get("book", {}).get("status") != "入稿可"):
+            raise ValueError("編集長レビューでBOOK全体の判定を先に確認してください。")
         if not total["ready"] or work["approved"]:
             raise ValueError("すべての工程の判定を確認してください。")
         work["approved"] = True
@@ -498,7 +680,12 @@ def change(console, data):
     write(case / WORKING, work)
     if action == "run":
         console.run_quality_job()
-    return view(console)
+    updated = view(console)
+    if (action == "answer" and not updated["humanQuestions"] and updated["editorialRound"]
+            and not (case / "proposed-review.json").exists()):
+        console.run_editorial_round(work)
+        return view(console)
+    return updated
 
 
 def phase_index(id_):
