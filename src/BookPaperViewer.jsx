@@ -75,11 +75,19 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
 
   useEffect(() => {
     if (!open || !anchorRef.current) return;
+    if (editingPhotos) {
+      const visible = pages.slice(first - 1, last);
+      if (!visible.some(item => item.storyId === editingPhotos && item.photoPage?.figures?.length)) {
+        const withPhotos = pages.find(item => item.storyId === editingPhotos && item.photoPage?.figures?.length);
+        if (withPhotos) setPage(withPhotos.pageNumber);
+      }
+      return;
+    }
     const anchor = anchorRef.current;
     const found = pages.find(item => item.storyId === anchor.storyId && item.kind === anchor.kind && item.partIndex === anchor.partIndex)
       || (anchor.storyId && pages.find(item => item.storyId === anchor.storyId));
     if (found) setPage(found.pageNumber);
-  }, [pages, printHtml, open]);
+  }, [pages, printHtml, open, editingPhotos]);
 
   useEffect(() => {
     if (!open) return;

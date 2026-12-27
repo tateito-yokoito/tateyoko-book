@@ -19053,7 +19053,7 @@ export function Scene_BookBuilder({
         onClose={() => setPaperPreviewOpen(false)}
         onDownload={canDownloadDraftPdf ? downloadDraftPdf : null}
         onEditPhotos={inline ? openPaperEditor : null}
-        editingPhotos={Boolean(paperEdit)}
+        editingPhotos={paperEdit?.storyId}
         downloading={draftPdfStatus === "loading"}
         downloadError={draftPdfError}
       />);
