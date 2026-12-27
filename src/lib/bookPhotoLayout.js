@@ -50,6 +50,9 @@ export const LEGACY_PAPER_LAYOUT = "legacy-v1";
 export const PHOTO_FIRST_PAPER_LAYOUT = "photo-first-v1";
 export const BOOK_PHOTO_LAYOUT_LABELS = Object.freeze({
   standard: "標準",
+  side_by_side: "横に並べる",
+  stacked: "縦に並べる",
+  one_plus_two: "大1枚・小2枚",
   text_below: "最後の写真の下から本文",
   portrait_pair: "縦長2枚を横に並べる",
   portrait_page: "縦長写真を独立ページに大きく掲載"
@@ -170,6 +173,28 @@ export function planBookStoryPhotos(story, profile, bodyBottomMm = profile.bodyB
     index += pair ? 2 : 1;
   }
   if (photos.length > 3) return plans;
+  if (story.photoLayout?.order && photos.length >= 2 && photos.length <= 3) {
+    const top = PHOTO_CONTINUATION_TOP_MM;
+    const stackHeight = Math.min(PHOTO_STACK_HEIGHT_MM, profile.heightMm - 25 - top);
+    const fitBlock = (items, width, height) => items.map(photo => {
+      const figure = fitPhoto(photo, width, height);
+      const caption = captionHeight(figure);
+      return caption ? fitPhoto(photo, width, Math.max(16, height - caption)) : figure;
+    });
+    const select = (direction, figures, blockHeight) => ({
+      opening: null, continuation: [{ figures, direction, top, bottom: top + blockHeight }]
+    });
+    const stack = fitBlock(photos, 133, (stackHeight - PHOTO_GAP_MM * (photos.length - 1)) / photos.length);
+    plans.stacked = select("column", stack, stack.reduce((sum, figure) => sum + figureHeight(figure), PHOTO_GAP_MM * (photos.length - 1)));
+    if (photos.length === 2) {
+      const pair = fitBlock(photos, 68, stackHeight);
+      plans.side_by_side = select("row", pair, Math.max(...pair.map(figureHeight)));
+    } else {
+      const lead = fitBlock(photos.slice(0, 1), 132, (stackHeight - PHOTO_GAP_MM) * .54);
+      const pair = fitBlock(photos.slice(1), 68, (stackHeight - PHOTO_GAP_MM) * .46);
+      plans.one_plus_two = select("one-plus-two", [...lead, ...pair], figureHeight(lead[0]) + PHOTO_GAP_MM + Math.max(...pair.map(figureHeight)));
+    }
+  }
 
   if (isPortrait(photos[0])) {
     const page = singlePhotoPage(photos[0], profile);
@@ -215,4 +240,56 @@ export function selectedBookPhotoLayout(story, plans) {
   return setting && Object.hasOwn(plans, setting.variant) && Array.isArray(setting.photoIds)
     && setting.photoIds.length === ids.length && ids.every((id, index) => id === setting.photoIds[index])
     ? setting.variant : "standard";
+}
+
+const CORNER_DEFAULTS = [[0, 0], [100, 0], [100, 100], [0, 100]];
+const bounded = (value, minimum, maximum, fallback) =>
+  typeof value === "number" && Number.isFinite(value) ? Math.max(minimum, Math.min(maximum, value)) : fallback;
+
+export function normalizePaperPhotoAdjustment(value) {
+  const corners = CORNER_DEFAULTS.map(([x, y], index) => [
+    bounded(value?.corners?.[index]?.[0], x ? 60 : 0, x ? 100 : 40, x),
+    bounded(value?.corners?.[index]?.[1], y ? 60 : 0, y ? 100 : 40, y)
+  ]);
+  return {
+    x: bounded(value?.x, 0, 100, 50),
+    y: bounded(value?.y, 0, 100, 50),
+    zoom: bounded(value?.zoom, 1, 3, 1),
+    angle: bounded(value?.angle, -45, 45, 0),
+    corners
+  };
+}
+
+export function paperPhotoAdjustmentStyle(value, width, height) {
+  const { x, y, zoom, angle, corners } = normalizePaperPhotoAdjustment(value);
+  const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = corners.map(point => point.map(n => n / 100));
+  // Invert the map from a unit rectangle to the four selected source points.
+  const dx1 = x1 - x2, dy1 = y1 - y2, dx2 = x3 - x2, dy2 = y3 - y2;
+  const dx3 = x0 - x1 + x2 - x3, dy3 = y0 - y1 + y2 - y3;
+  const denominator = dx1 * dy2 - dx2 * dy1;
+  const g = (dx3 * dy2 - dx2 * dy3) / denominator;
+  const h = (dx1 * dy3 - dx3 * dy1) / denominator;
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3;
+  const d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
+  const inverse = [e - y0*h, y0*g - d, d*h - e*g, x0*h - b, a - x0*g,
+    b*g - a*h, b*y0 - x0*e, x0*d - a*y0, a*e - b*d];
+  const [i,j,k,l,m,n,o,p,q] = inverse.map(coefficient => coefficient / inverse[8]);
+  const ratio = width / height;
+  const perspective = `matrix3d(${[i,j/ratio,0,k/width,l*ratio,m,0,n/height,0,0,1,0,o*width,p*height,0,q].join(",")})`;
+  return {
+    perspective,
+    framing: `translate(${(x - 50) / 2}%, ${(y - 50) / 2}%) rotate(${angle}deg) scale(${zoom})`
+  };
+}
+
+export function applyPaperPhotoChoice(photos, choice) {
+  if (!Array.isArray(choice?.hiddenIds) && !Array.isArray(choice?.order) && !choice?.adjustments) return photos;
+  const hidden = new Set(Array.isArray(choice.hiddenIds) ? choice.hiddenIds : []);
+  const order = new Map((Array.isArray(choice.order) ? choice.order : []).map((id, index) => [id, index]));
+  return photos.filter(photo => !hidden.has(photo.id))
+    .sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity))
+    .map(photo => {
+      const value = choice.adjustments && Object.hasOwn(choice.adjustments, photo.id) && choice.adjustments[photo.id];
+      return value ? { ...photo, adjustment: normalizePaperPhotoAdjustment(value) } : photo;
+    });
 }
