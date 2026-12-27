@@ -7,7 +7,7 @@ const corners = ["左上", "右上", "右下", "左下"];
 const button = "rounded-lg border border-[var(--book-line)] px-3 py-2 text-xs disabled:opacity-40";
 const selectedStyle = " aria-pressed:bg-[var(--book-selected)] aria-pressed:font-semibold";
 
-function PhotoAdjustment({ photo, mode, value, onChange }) {
+function PhotoAdjustment({ photo, previewUrl, mode, value, onChange }) {
   const frame = useRef(null);
   const drag = useRef(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
@@ -47,7 +47,7 @@ function PhotoAdjustment({ photo, mode, value, onChange }) {
         <div className="absolute inset-0 overflow-hidden" style={{ touchAction: mode === "position" ? "none" : undefined }}
           onPointerDown={event => start(event, null)} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}>
           <div className="h-full w-full" style={{ transform: mode === "corners" ? undefined : style.framing }}>
-            <img className="h-full w-full object-fill" src={photo.url} alt="" draggable={false}
+            <img className="h-full w-full object-fill" src={previewUrl(photo)} alt="" draggable={false}
               style={{ transformOrigin: "top left", transform: mode === "corners" ? undefined : style.perspective }} />
           </div>
         </div>
@@ -74,7 +74,7 @@ function PhotoAdjustment({ photo, mode, value, onChange }) {
   </>;
 }
 
-export default function BookPaperPhotoEditor({ story, photos, variant, variants, onChange, onCancel, onSave, onFiles, onRecords, busy, error }) {
+export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo => photo.url, variant, variants, onChange, onCancel, onSave, onFiles, onRecords, busy, error }) {
   const [selectedId, setSelectedId] = useState(photos[0]?.id);
   const [mode, setMode] = useState("position");
   const [remove, setRemove] = useState(false);
@@ -99,7 +99,7 @@ export default function BookPaperPhotoEditor({ story, photos, variant, variants,
         {photos.map((photo, i) => <li key={photo.id}>
           <button className={button + selectedStyle + " flex w-full items-center gap-2 text-left"} type="button"
             onClick={() => choose(photo.id)} aria-pressed={current?.id === photo.id}>
-            <img src={photo.url} alt="" className="h-8 w-8 rounded object-cover" />{photo.caption || `写真 ${i + 1}`}
+            <img src={previewUrl(photo)} alt="" className="h-8 w-8 rounded object-cover" />{photo.caption || `写真 ${i + 1}`}
           </button>
         </li>)}
       </ol>
@@ -131,7 +131,7 @@ export default function BookPaperPhotoEditor({ story, photos, variant, variants,
           {Object.entries(modes).map(([key, label]) => <button type="button" key={key} className={button + selectedStyle}
             aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>)}
         </div>
-        <PhotoAdjustment key={current.id} photo={current} mode={mode} value={value} onChange={update} />
+        <PhotoAdjustment key={current.id} photo={current} previewUrl={previewUrl} mode={mode} value={value} onChange={update} />
         <button className={button} type="button" onClick={() => {
           const defaults = normalizePaperPhotoAdjustment();
           const fields = { position: ["x", "y"], crop: ["zoom"], angle: ["angle"], corners: ["corners"] }[mode];

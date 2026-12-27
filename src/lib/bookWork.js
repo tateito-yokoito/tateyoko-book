@@ -19,6 +19,20 @@ export async function inlineBookPhotoPreview(file, decoded = null) {
   }
 }
 
+// Fetch with a fresh signature only when the story is shown. Keep the signed
+// source on the edition so the PDF service can authorize and re-sign it.
+export async function loadBookPhotoPreview(client, projectId, path) {
+  const {data,error}=path.startsWith('book-record-snapshot/')
+    ? await client.functions.invoke('book-record-photo',{body:{action:'frozen',projectId,path}})
+    : await client.storage.from('photos').createSignedUrl(path,3600);
+  if(error) throw error;
+  const url=data?.signedUrl || data?.url;
+  if(!url) throw Error('写真を読み込めませんでした');
+  const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!response.ok) throw Error('写真を読み込めませんでした');
+  return inlineBookPhotoPreview(await response.blob());
+}
+
 // Shared source for paper preview, production rendering, and Web Book publication.
 export async function loadBookWork(client, projectId, recordPhotosEnabled = false) {
   const {data:work,error}=await client.rpc('get_book_work',{input_project_id:projectId});
