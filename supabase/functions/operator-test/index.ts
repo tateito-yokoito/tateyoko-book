@@ -506,7 +506,9 @@ async function request(actor:string,b:any,put:any){
     check(item&&b.source==='book'&&['audio/mp4','image/jpeg'].includes(b.file.type))
     const key=b.audio?'audio':'photos'
     const list=item[key]??=[]
-    check(list.length<(b.audio?5:3))
+    const hidden = doc.coverSettings?.paper_layout?.choices?.[item.id]?.hiddenIds
+    const active = !b.audio && Array.isArray(hidden) ? list.filter((photo:any)=>!hidden.includes(photo.path)) : list
+    check(active.length<(b.audio?5:3)&&list.length<30)
     const path='interview-work/'+d.project+'/'+crypto.randomUUID()+(b.audio?'.m4a':'.jpg')
     await put(b.audio?'audio':'photos',path,b.file)
     list.push({path,...b.meta})
@@ -580,8 +582,12 @@ async function request(actor:string,b:any,put:any){
        premium_cloth_color, premium_print_color, premium_cover_photo_mode,
        premium_cover_photo_path, premium_cover_photo_transform, paper_layout
       }).filter(([,value])=>value!==undefined))}
-      Object.assign(doc,{title:payload.title,subtitle:payload.subtitle,footerText:payload.footer_text,
-       color:payload.print_color??doc.color,transform:payload.cover_photo_transform,choices:paper_layout?.choices??doc.choices})
+      Object.assign(doc,{title:payload.title,
+       ...(Object.hasOwn(payload,'subtitle')?{subtitle:payload.subtitle}:{}),
+       ...(Object.hasOwn(payload,'footer_text')?{footerText:payload.footer_text}:{}),
+       color:payload.print_color??doc.color,
+       ...(Object.hasOwn(payload,'cover_photo_transform')?{transform:payload.cover_photo_transform}:{}),
+       choices:paper_layout?.choices??doc.choices})
      }
      return (await tx`select public.studio_desk(${d.account},'save',${d.project},${d.revision},${tx.json(doc)}) v`)[0].v
     }
@@ -727,7 +733,9 @@ async function request(actor:string,b:any,put:any){
      and (public.get_book_work(p.id)->>'confirmed_at') is null for update of a`
     check(answer)
     const kind=b.audio?'audio':'photo'
-    const [{n}]=await tx`select count(*)::int n from public.media_assets where answer_id=${answer.id} and asset_type=${kind}`
+    const [{n}]=await tx`select count(*)::int n from public.media_assets m where answer_id=${answer.id} and asset_type=${kind}
+     and (${b.audio} or not coalesce((select (c.paper_layout->'choices'->m.answer_id::text->'hiddenIds') ? m.id::text
+         from public.book_cover_settings c where c.book_project_id=m.book_project_id),false))`
     check(n<(b.audio?5:3))
     const path=s.recipient+'/'+answer.pid+'/'+answer.id+'/'+kind+'-'+crypto.randomUUID()+'.'+ext
     await put(bucket,path,b.file)

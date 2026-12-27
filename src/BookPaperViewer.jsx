@@ -35,7 +35,7 @@ function PageFrame({ html, scale, blank = false }) {
 }
 
 export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, onClose, onDownload, downloading, downloadError,
-  layoutLabel, onCycleLayout, layoutSaving, inline = false }) {
+  onEditPhotos, editingPhotos, inline = false }) {
   const stageRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const embedded = inline && !expanded;
@@ -51,9 +51,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   const spreadStart = n => n <= 1 ? 1 : Math.floor(n / 2) * 2;
   const first = desktop ? spreadStart(page) : page;
   const last = desktop && first > 1 ? Math.min(total, first + 1) : first;
-  const visibleOpener = desktop && pages[last - 1]?.kind === "story-opener" ? pages[last - 1] : null;
-  const storyId = visibleOpener?.storyId || pages[page - 1]?.storyId;
-  const currentLayout = storyId ? layoutLabel?.(storyId) : null;
+  const visibleStoryIds = [...new Set(pages.slice(first - 1, last).map(item => item.storyId).filter(Boolean))];
   const count = desktop ? 2 : 1;
   const fit = Math.min(.98, (size.width - 32 - (count - 1) * GAP) / (PAGE_WIDTH * count), (size.height - 24) / PAGE_HEIGHT);
   const scale = Math.max(.2, fit * zoom);
@@ -77,11 +75,19 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
 
   useEffect(() => {
     if (!open || !anchorRef.current) return;
+    if (editingPhotos) {
+      const visible = pages.slice(first - 1, last);
+      if (!visible.some(item => item.storyId === editingPhotos && item.photoPage?.figures?.length)) {
+        const withPhotos = pages.find(item => item.storyId === editingPhotos && item.photoPage?.figures?.length);
+        if (withPhotos) setPage(withPhotos.pageNumber);
+      }
+      return;
+    }
     const anchor = anchorRef.current;
     const found = pages.find(item => item.storyId === anchor.storyId && item.kind === anchor.kind && item.partIndex === anchor.partIndex)
       || (anchor.storyId && pages.find(item => item.storyId === anchor.storyId));
     if (found) setPage(found.pageNumber);
-  }, [pages, printHtml, open]);
+  }, [pages, printHtml, open, editingPhotos]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,7 +96,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   }, [open, page, pages]);
 
   const move = delta => {
-    if (zoom > 1) return;
+    if (zoom > 1 || editingPhotos) return;
     setPage(current => {
       const next = desktop ? (delta > 0 ? (current === 1 ? 2 : spreadStart(current) + 2) : (current <= 2 ? 1 : spreadStart(current) - 2)) : current + delta;
       return next >= 1 && next <= total ? next : current;
@@ -98,7 +104,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   };
 
   useEffect(() => {
-    if (!open || embedded) return;
+    if (!open || embedded || editingPhotos) return;
     const keydown = event => {
       if (event.key === "Escape") close();
       if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
@@ -106,13 +112,13 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [open, embedded, desktop, total, zoom, onClose]);
+  }, [open, embedded, desktop, total, zoom, onClose, editingPhotos]);
 
   if (!open) return null;
   const viewer = <div className={embedded ? "book-paper-embedded flex flex-col book-user-light" : "fixed inset-0 z-[10001] flex flex-col book-user-light pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"}
     role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-label="本の紙面を見る">
     <header className="flex flex-wrap items-center gap-3 border-b border-[var(--book-line)] px-4 py-3">
-      <button type="button" onClick={embedded ? () => setExpanded(true) : close}
+      <button type="button" disabled={editingPhotos} onClick={embedded ? () => setExpanded(true) : close}
         className="rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">{embedded ? "全画面" : "閉じる"}</button>
       <span className="flex-1 text-center text-sm" aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>
       <button type="button" onClick={() => setZoom(value => Math.max(1, value - .5))} aria-label="縮小" className="px-2">−</button>
@@ -130,16 +136,18 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
         <PageFrame html={viewerPages[first - 1]?.html || ""} scale={scale} />
         {desktop && first > 1 && last > first && <PageFrame html={viewerPages[last - 1]?.html || ""} scale={scale} />}
       </div>
-      <button type="button" onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
-      <button type="button" onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
+      <button type="button" disabled={editingPhotos} onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
+      <button type="button" disabled={editingPhotos} onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
     </div>
-    {(onDownload || currentLayout || downloadError) && <footer className="border-t border-[var(--book-line)] p-3 text-center">
-      {currentLayout && <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
-        <button type="button" onClick={() => onCycleLayout?.(storyId)} disabled={layoutSaving}
-          className="rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-4 py-2 text-sm disabled:opacity-50">写真配置を切り替える</button>
-        <span className="text-xs" aria-live="polite">{currentLayout}</span>
-      </div>}
-      {onDownload && <button type="button" onClick={onDownload} disabled={downloading} className="rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] px-5 py-2 text-xs">{downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）"}</button>}{downloadError && <p role="alert" className="mt-1 text-xs text-[var(--book-error)]">{downloadError}</p>}</footer>}
+    {(onDownload || onEditPhotos && embedded && visibleStoryIds.length > 0 || downloadError) && <footer className="border-t border-[var(--book-line)] p-3 text-center">
+      {onEditPhotos && embedded && !editingPhotos && visibleStoryIds.map(storyId => {
+        const edit = onEditPhotos(storyId);
+        return edit && <button type="button" key={storyId} onClick={edit.open}
+          className="m-1 rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">
+          {visibleStoryIds.length > 1 ? `${edit.title}の写真を編集` : "写真を編集"}
+        </button>;
+      })}
+      {onDownload && <button type="button" onClick={onDownload} disabled={downloading || editingPhotos} className="rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] px-5 py-2 text-xs">{downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）"}</button>}{downloadError && <p role="alert" className="mt-1 text-xs text-[var(--book-error)]">{downloadError}</p>}</footer>}
   </div>;
   return embedded ? viewer : createPortal(viewer, document.body);
 }

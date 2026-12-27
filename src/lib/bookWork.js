@@ -1,5 +1,24 @@
 import { bookPhotoDimensions } from "./bookPhotoLayout.js";
 
+// The sandboxed page iframe has an opaque origin. A small inline preview
+// avoids sharing object URLs with it while retaining the original for the PDF.
+export async function inlineBookPhotoPreview(file, decoded = null) {
+  const bitmap = decoded || await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .86);
+  } finally {
+    if (!decoded) bitmap.close();
+  }
+}
+
 // Shared source for paper preview, production rendering, and Web Book publication.
 export async function loadBookWork(client, projectId, recordPhotosEnabled = false) {
   const {data:work,error}=await client.rpc('get_book_work',{input_project_id:projectId});
@@ -42,14 +61,17 @@ export async function loadBookWork(client, projectId, recordPhotosEnabled = fals
     if(error) throw error;
     for(const ref of refs || []) {
       let url=null;
+      let paperPreviewUrl=null;
       if(ref.available) {
         const {data,error,response}=await client.functions.invoke('book-record-photo',{body:{action:'read',referenceId:ref.id}});
         if(!error && data instanceof Blob) {
-          url=URL.createObjectURL(data.slice(0,data.size,response?.headers.get('X-Media-Type') || 'image/jpeg'));
+          const file=data.slice(0,data.size,response?.headers.get('X-Media-Type') || 'image/jpeg');
+          url=URL.createObjectURL(file);
           recordUrls.push(url);
+          paperPreviewUrl=await inlineBookPhotoPreview(file).catch(()=>null);
         }
       }
-      (grouped[ref.answer_id]||=[]).push({id:ref.id,asset_type:'photo',url,caption:ref.caption,recordReference:true,recordAssetId:ref.asset_id});
+      (grouped[ref.answer_id]||=[]).push({id:ref.id,asset_type:'photo',url,paperPreviewUrl,caption:ref.caption,recordReference:true,recordAssetId:ref.asset_id});
     }
   }
   return {work,answers,mediaByAnswerId:grouped,recordUrls};
