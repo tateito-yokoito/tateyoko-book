@@ -347,7 +347,13 @@ export function familyPlaceTimeline(person, facts, photos = [], { people = [], r
     .map(fact => fact.person_id));
   for (const link of family.children.filter(confirmedParentage)) {
     const {person:child, relation} = link;
-    if (!child.birth_year || !child.display_name || shownBirths.has(child.id)) continue;
+    if (!child.birth_year || !child.display_name) continue;
+    if (shownBirths.has(child.id)) {
+      const linkedFact = entries.find(fact => fact.person_id===child.id && fact.fact_type==='birth' && fact.show_in_timeline!==false);
+      const linkedEvent = linkedFact && events.find(event => event.id===linkedFact.id);
+      if (linkedEvent) linkedEvent.sourcePersonId=child.id;
+      continue;
+    }
     shownBirths.add(child.id);
     const role = relation.parentage_kind === 'adoptive'
       ? (child.gender === 'female' ? '養女' : child.gender === 'male' ? '養子' : '子ども')

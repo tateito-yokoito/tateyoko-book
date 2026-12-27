@@ -141,9 +141,10 @@ export default function FamilyPersonPage({ person, onMemberRelativeAdded, storie
     publishedChapters.get(title).push(item);
   }
   const timeline = addTimelineRecordMedia(
-    facts.map(event => ({ ...event, photos:event.sourcePersonId
-      ? childBirthMedia?.get(event.sourcePersonId) || []
-      : timelinePhotosForEvent(timelinePhotos, event) })),
+    facts.map(event => {
+      const photos = [...timelinePhotosForEvent(timelinePhotos,event), ...(childBirthMedia?.get(event.sourcePersonId) || [])];
+      return {...event,photos:[...new Map(photos.map(photo=>[photo.record_asset_id || photo.record?.id || photo.id,photo])).values()]};
+    }),
     timelineRecords, loadTimelineRecord, openTimelineRecordVideo,
   );
   const photoEvents = recordsPreview ? [] : timeline.filter(event => (event.galleryPhotos || event.photos).length);

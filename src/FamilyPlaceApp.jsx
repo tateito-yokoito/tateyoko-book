@@ -424,7 +424,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     : {records:timelineSource?.peekTimeline?.()};
   const recordPickerEvents = (activeTab === 'memories' && currentRecordTimeline?.records?.length
     ? addTimelineRecordMedia(timelineEvents.map(event => ({ ...event, photos:[] })), currentRecordTimeline.records)
-    : timelineEvents).filter(event => !event.sourcePersonId).map(event => ({...event,
+    : timelineEvents).filter(event => !event.id.startsWith('child-birth:')).map(event => ({...event,
       factId:facts.some(fact => fact.id === event.id) ? event.id : event.mergedFactIds?.[0] || null,
       studioEditable:studioCanEditRecords && facts.some(fact => fact.id === event.id && fact.studio_project),
     }));
