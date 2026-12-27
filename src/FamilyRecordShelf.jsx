@@ -2,6 +2,7 @@ import { familyStorageFullMessage } from './lib/familyStorage.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Crop, ImagePlus, Images, Play } from 'lucide-react';
 import { PhotoCorrectionFlow } from './App.jsx';
+import { treeNeighbors } from './lib/familyTreeModel.js';
 import FamilyEventFields from './FamilyEventFields.jsx';
 import { FamilyRecordEditor, FamilyRecordMetadata } from './FamilyRecordEditor.jsx';
 import FamilyRecordTimelineTargets from './FamilyRecordTimelineTargets.jsx';
@@ -120,6 +121,14 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   const defaultTimelines = draft?.personIds.includes(person.id) ? [person.id] : [];
   const changeTimelineTargets = timelineTargets => setDraft(current=>({...current,timelineTargets}));
   const eventsById = new Map(timelineEvents.filter(item => item.factId).map(item => [item.factId,item]));
+  const birthEvents = store.supportsBirth ? timelinePeople.filter(child => child.birth_year).map(child => {
+    const parents = treeNeighbors(child.id,people,relations).parents.filter(({relation}) =>
+      !relation.archived_at && relation.parentage_kind !== 'unconfirmed').map(({person}) => person);
+    return {factId:'birth:'+child.id,birthPersonId:child.id,studioEditable:true,
+      label:child.display_name+'さんの誕生', year:child.birth_year,month:child.birth_month,day:child.birth_day,
+      timelineNames:[child,...parents].map(person=>person.display_name)};
+  }) : [];
+  for (const birth of birthEvents) eventsById.set(birth.factId,birth);
   for (const event of recentEvents) {
     if (!eventsById.has(event.factId)) eventsById.set(event.factId,event);
   }
@@ -136,8 +145,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
   };
   const quickSave = draft?.mode === 'add' && !eventChoice && !draft.publication;
   const linkableEvents = [
+    ...birthEvents,
     ...recentEvents.map(item => eventsById.get(item.factId)),
-    ...[...eventsById.values()].filter(item=>!recentEventIds.has(item.factId)),
+    ...[...eventsById.values()].filter(item=>!item.birthPersonId && !recentEventIds.has(item.factId)),
   ].filter(item => !store.studio || item.studioEditable);
   const matchingEvents = eventChoice?.mode === 'existing' ? linkableEvents.filter(item => {
     const searchable = `${item.label} ${dateLabel(item)}`.normalize('NFKC').toLowerCase();
@@ -330,7 +340,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
 
   const removeRecord = async () => {
     if (saving || draft?.mode!=='edit' || !store.remove) return;
-    if (!window.confirm('この記録をすべての人物ページから削除しますか？ BOOKに添えた写真は、BOOK側に残ります。')) return;
+    if (!window.confirm('この記録を削除しますか？ 添付先のすべての年表からも写真・動画が外れます。BOOKに添えた写真はBOOK側に残ります。')) return;
     setError('');setSaving(true);
     try {
       await store.remove(draft.record.id);
@@ -440,7 +450,7 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
       mode:'new',id:newEvent.id,label:newEvent.label,detail:newEvent.detail,
       year:Number(newEvent.event_year) || null,month:Number(newEvent.event_month) || null,
       day:Number(newEvent.event_day) || null,show:newEvent.show_in_timeline,audience:newEvent.audience,
-    } : eventChoice;
+    } : chosenEvent?.birthPersonId ? {mode:'birth',birthPersonId:chosenEvent.birthPersonId} : eventChoice;
     if (canSetTimeline && displayOnTimeline && !draft.personIds.includes(person.id)) {
       setError('年表に表示するには、このページの人物を「関連する人物」に追加してください。');
       return;
@@ -686,6 +696,9 @@ export default function FamilyRecordShelf({ person, people, relations = [], grou
           </select></label>
           {matchingEvents.length === 0 && <p role="status" className="frs-help">検索に一致する出来事がありません。</p>}
         </>)}
+        {chosenEvent?.birthPersonId && <p className="frs-help">
+          表示する年表 {chosenEvent.timelineNames.map(name=>name+'さん').join('、')}。写真・動画には記録の共有範囲が適用されます。
+        </p>}
         {newEvent && <>
           <FamilyEventFields value={newEvent} requireYear={newEvent.show_in_timeline}
             onChange={values => setDraft(current => ({...current,eventChoice:{...current.eventChoice,...values}}))}

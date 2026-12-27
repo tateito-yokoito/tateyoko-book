@@ -51,7 +51,7 @@ export default function FamilyProductionEntry({ client:source, projectId, return
           supportRole=membership?.support_role;
           if (actorId && actorId===project.owner_user_id) supportRole='facilitator';
         }
-        if (live) setReadyProject({ id:projectId,shelf,legacy:false,supportRole,deliveryAllowed: project.owner_user_id === actorId || supportRole === 'facilitator' });
+        if (live) setReadyProject({ id:projectId,shelf,legacy:false,familyId:project.family_id,supportRole,deliveryAllowed: project.owner_user_id === actorId || supportRole === 'facilitator' });
         return;
       }
       const { data: supported,error } = await client.rpc('list_supported_story_projects');
@@ -77,7 +77,7 @@ export default function FamilyProductionEntry({ client:source, projectId, return
   return <FamilyConnectionTest client={client} allowProduction familyAppEntry supportRole={readyProject.supportRole} deliveryAllowed={readyProject.deliveryAllowed} selectedProjectId={projectId} returnDestination="家族アプリ"
     returnHref={readyProject.shelf} onOwnStory={() => location.assign(readyProject.shelf)}
     renderBook={props => <FamilyBookFlow {...props} client={client} finishedBookHref={readyProject.shelf}/>}
-    renderRecording={({key,...props}) => <FamilyRecordingFlow key={key} {...props}/>}
+    renderRecording={({key,...props}) => <FamilyRecordingFlow key={key} {...props} recordFamilyId={readyProject.familyId}/>}
     renderSharedStories={({workspace,api,onBack}) => <FamilySharedStories
       key={workspace.project_id} api={api} projectId={workspace.project_id} onBack={onBack}/>}
     renderSubjectStories={props => <FamilySubjectStories

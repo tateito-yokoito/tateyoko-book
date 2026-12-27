@@ -30,6 +30,11 @@ export function validateFamilyMediaFiles(files) {
 }
 
 export async function familyBirthTimelineMedia(client, personId, recordStore) {
+  if(recordStore?.studio) {
+    const records=await recordStore.loadBirthRecords([]);
+    const [birth]=addTimelineRecordMedia([{id:'birth-year',photos:[]}],records,recordStore.loadMedia,recordStore.openVideo);
+    return birth.galleryPhotos || birth.photos;
+  }
   const { data, error } = await client.from('family_person_profile_facts').select('id')
     .eq('person_id',personId).eq('fact_type','birth').eq('show_in_timeline',true).is('removed_at',null);
   if (error) throw error;
@@ -138,6 +143,7 @@ export function addTimelineRecordMedia(events, records, loadRecord, openRecordVi
     if (!event.galleryPhotos.some(photo => photo.record_asset_id === record.id || photo.record?.id === record.id)) {
       event.galleryPhotos.push({
         id:'record-' + record.id, caption:record.memo, asset_type:record.kind,
+        ...(record.factId === 'birth-year' && {profile_record_link:true,record_asset_id:record.id}),
         record, loadRecord, openRecordVideo, file:record.adjustedFile || record.file,
       });
     }

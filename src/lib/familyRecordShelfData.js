@@ -53,6 +53,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
   }
 
   async function loadProfileEventRecords() {
+    if (studio?.birthRecords && !studio.support) return studio.birthRecords(personId);
     return contextual ? rpc('list_family_profile_event_records',{input_person:personId}) : [];
   }
 
@@ -62,6 +63,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
 
   return {
     contextual, personId, mediaCache, studio:Boolean(studio), supportPhotos:Boolean(studio?.support),
+    supportsBirth:contextual && !studio?.support && (!studio || Boolean(studio.birthRecords)),
     async loadBirthRecords(factIds) {
       const [profile, events] = await Promise.all([
         loadProfileEventRecords(), factIds.length ? loadEventRecords() : [],
@@ -167,11 +169,12 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     },
 
     async loadTimeline() {
-      const [events, profileEvents] = await Promise.all([loadEventRecords(), loadProfileEventRecords()]);
+      const listRelated = promise => relatedStudio ? promise.catch(()=>[]) : promise;
+      const [events, profileEvents] = await Promise.all([listRelated(loadEventRecords()), loadProfileEventRecords()]);
       const result = [...events.map(row => timelineRecord(row)),
         ...profileEvents.map(row => timelineRecord(row,row.profile_event))];
       for (let offset = 0;; offset += 100) {
-        const rows = await rpc('list_family_record_timeline',{input_person:personId,input_offset:offset});
+        const rows = await listRelated(rpc('list_family_record_timeline',{input_person:personId,input_offset:offset}));
         result.push(...rows.map(row => ({
           id:row.id, kind:row.asset_type, title:row.title, memo:row.caption,
           year:row.event_year, month:row.event_month, day:row.event_day,
@@ -235,7 +238,8 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
     },
 
     async unlinkProfileEvent(profileEvent, recordId) {
-      await rpc('unlink_family_profile_event_record',{input_person:personId,input_event:profileEvent,input_asset:recordId});
+      if (profileEvent==='birth-year' && studio?.unlinkBirth) await studio.unlinkBirth(personId,recordId);
+      else await rpc('unlink_family_profile_event_record',{input_person:personId,input_event:profileEvent,input_asset:recordId});
       mediaCache.clear();
     },
 
@@ -257,7 +261,11 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         });
       }
       const args = {input_records:updates, input_people:records[0].personIds, ...(personId ? {input_person:personId} : {})};
-      if (event?.mode === 'profile') {
+      if (event?.mode === 'birth') {
+        await write(studio ? 'save_family_record_shelf_with_scope' : 'save_family_records_for_birth',{
+          ...args,input_birth:event.birthPersonId,
+        });
+      } else if (event?.mode === 'profile') {
         await rpc('link_family_profile_event_record',{
           input_person:personId,input_event:event.id,input_asset:updates[0].id,input_records:updates,
         });
@@ -268,7 +276,7 @@ export function createFamilyRecordShelfStore(client, userId, familyId, personId,
         if (!client.operator && !record.existing) measureFamilyUsage(client, familyId, 'record_saved', 'record', record.id);
       }
       return records.map((record,index) => ({
-        ...record, ...(event && event.mode !== 'profile' && {eventId:event.id}), file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
+        ...record, ...(event && !['profile','birth'].includes(event.mode) && {eventId:event.id}), file:undefined, adjustedFile:undefined, adjustmentId:updates[index].adjustment_id, existing:true,
       }));
     },
   };

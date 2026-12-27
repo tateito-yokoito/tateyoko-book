@@ -347,15 +347,23 @@ export function familyPlaceTimeline(person, facts, photos = [], { people = [], r
     .map(fact => fact.person_id));
   for (const link of family.children.filter(confirmedParentage)) {
     const {person:child, relation} = link;
-    if (!child.birth_year || !child.display_name || shownBirths.has(child.id)) continue;
+    if (!child.birth_year || !child.display_name) continue;
+    if (shownBirths.has(child.id)) {
+      const linkedFact = entries.find(fact => fact.person_id===child.id && fact.fact_type==='birth' && fact.show_in_timeline!==false);
+      const linkedEvent = linkedFact && events.find(event => event.id===linkedFact.id);
+      if (linkedEvent) linkedEvent.sourcePersonId=child.id;
+      continue;
+    }
     shownBirths.add(child.id);
     const role = relation.parentage_kind === 'adoptive'
       ? (child.gender === 'female' ? '養女' : child.gender === 'male' ? '養子' : '子ども')
       : (child.gender === 'female' ? '娘' : child.gender === 'male' ? '息子' : '子ども');
     events.push({
       id:'child-birth:' + child.id, year:child.birth_year,
-      month:child.birth_month, day:child.birth_day, historicalDate:child.birth_historical_date,
-      label:`${role}・${child.display_name}の誕生`, detail:'',
+      month:child.birth_month, day:child.birth_day,
+      ...(child.birth_historical_date && {historicalDate:child.birth_historical_date}),
+      label:person.gender==='female' && relation.parentage_kind !== 'adoptive'
+        ? `${child.display_name}さんを出産` : `${role}・${child.display_name}の誕生`, detail:'',
       relatedPersonIds:[child.id], sourcePersonId:child.id,
     });
   }

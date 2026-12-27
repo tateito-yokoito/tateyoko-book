@@ -293,6 +293,21 @@ async function request(actor:string,b:any,put:any){
     check(book?.family_id&&book.family_id===a.input_family)
    }
    await tx`select set_config('book_studio.record_session',${s.id},true)`
+   if(op==='studioBirthRecords'||op==='studioUnlinkBirth'){
+    check(recordUuid.test(b.person))
+    const [book]=await tx`select family_id from public.book_projects where id=${d.project}`
+    const [live]=await tx`select id from public.persons where id=${b.person} and family_id=${book.family_id}`
+    check(live || d.family_setup?.people?.some((p:any)=>p.id===b.person))
+    if(op==='studioBirthRecords')return await tx`select a.id,'birth-year' profile_event,a.asset_type,a.title,a.caption
+      from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
+      where u.project=${d.project} and u.birth_person_id=${b.person} and u.verified_at is not null
+        and a.studio_pending and a.ready and a.removed_at is null order by a.created_at,a.id`
+    check(s.mode==='studio'&&d.stage==='editing'&&recordUuid.test(b.asset))
+    await tx`update book_studio.record_uploads set birth_person_id=null
+      where project=${d.project} and birth_person_id=${b.person} and asset_id=${b.asset}`
+    await audit(op,b.asset)
+    return true
+   }
    if(op==='studioRecordRpc'||op==='studioRecordDetails'){
     check(b.person===d.subject)
     const write=studioRecordWrites.has(name)
@@ -333,6 +348,17 @@ async function request(actor:string,b:any,put:any){
       // Pending relatives have no persons row until write_family runs at handoff.
       await tx`update book_studio.record_uploads set draft_people=array(select value::uuid from jsonb_array_elements_text(${tx.json(pending)}))
         where project=${d.project} and asset_id in ${tx(requiredAssets)}`
+      if(a.input_birth!==undefined){
+       check(name==='save_family_record_shelf_with_scope'&&recordUuid.test(a.input_birth)
+         &&a.input_people.includes(a.input_birth))
+       const [existing]=await tx`select count(*)::int count from book_studio.record_uploads u
+         join public.family_record_assets a on a.id=u.asset_id
+         where u.project=${d.project} and u.birth_person_id=${a.input_birth} and a.removed_at is null
+           and not (u.asset_id in ${tx(requiredAssets)})`
+       if(existing.count+new Set(requiredAssets).size>10)throw Error('写真・動画は1つの出来事につき、合わせて10件まで添付できます。')
+       await tx`update book_studio.record_uploads set birth_person_id=${a.input_birth}
+         where project=${d.project} and asset_id in ${tx(requiredAssets)}`
+      }
       a.input_people=a.input_people.filter((id:string)=>live.has(id))
       a.input_records=a.input_records.map((row:any)=>({...row,sharing:{scope:'private',groupIds:[],individual:true}}))
      }
