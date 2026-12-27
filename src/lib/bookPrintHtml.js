@@ -1,5 +1,5 @@
 import { renderBookPrintHtml as renderLegacyPrintHtml } from "./bookPrintHtmlLegacy.js";
-import { LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT } from "./bookPhotoLayout.js";
+import { LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, paperPhotoAdjustmentStyle } from "./bookPhotoLayout.js";
 import { bookPrintProfile, buildBookPages } from "./bookEdition.js";
 
 import { bookQuestionLines } from "./bookPagination.js";
@@ -23,11 +23,18 @@ const imageTag = (photo, className = "story-photo", eagerImages = false, pageNum
 const bodyMarkup = ({ paragraphs, continuesParagraph }, editorial) => `<div class="body-copy">${paragraphs.map((paragraph, index) =>
   `<p${index === 0 && continuesParagraph ? ' class="continued"' : editorial && paragraph.startsWith("――") ? ' class="interview-question"' : ""}>${escapeHtml(paragraph)}</p>`).join("")}</div>`;
 
-function paperPhotoMarkup(page, eagerImages) {
-  return `<div class="paper-photos ${page.direction}" style="top:${page.top}mm">${page.figures.map(({ photo, width, height }) =>
-    /^https:\/\//i.test(photo.url) ? `<figure style="width:${width}mm"><img src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}" style="height:${height}mm">${photo.caption
-      ? `<figcaption>${escapeHtml(photo.caption)}</figcaption>` : ""}</figure>` : ""
-  ).join("")}</div>`;
+function paperPhotoMarkup(page, eagerImages, allowPreviewImages) {
+  const pixelsPerMm = 96 / 25.4;
+  const imageSource = url => /^https:\/\//i.test(url) || (allowPreviewImages && /^blob:/i.test(url));
+  return `<div class="paper-photos ${page.direction}" style="top:${page.top}mm">${page.figures.map(({ photo, width, height }) => {
+    if (!imageSource(photo.url)) return "";
+    const attributes = `src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}"`;
+    const adjustment = photo.adjustment && paperPhotoAdjustmentStyle(photo.adjustment, width * pixelsPerMm, height * pixelsPerMm);
+    const image = adjustment
+      ? `<div class="paper-photo-window" style="height:${height}mm"><div class="paper-photo-frame" style="transform:${adjustment.framing}"><img ${attributes} style="height:100%;transform:${adjustment.perspective}"></div></div>`
+      : `<img ${attributes} style="height:${height}mm">`;
+    return `<figure style="width:${width}mm">${image}${photo.caption ? `<figcaption>${escapeHtml(photo.caption)}</figcaption>` : ""}</figure>`;
+  }).join("")}</div>`;
 }
 
 export const BOOK_BRAND_LOGO_PATH = "/site/hp-renewal/tateito-yokoito-wordmark.png";
@@ -46,7 +53,7 @@ const questionMarkup = (question, charsPerLine) => bookQuestionLines(question, c
   .map(line => `<span class="question-line">${escapeHtml(line)}</span>`).join("");
 
 export function renderBookPrintHtml(edition, { qrSvg = "", profile,
-  eagerImages = false, bleedMm = 0, cmykProfileUrl = "", brandLogoUrl = BOOK_BRAND_LOGO_PATH } = {}) {
+  eagerImages = false, allowPreviewImages = false, bleedMm = 0, cmykProfileUrl = "", brandLogoUrl = BOOK_BRAND_LOGO_PATH } = {}) {
   if (edition.paperLayout === LEGACY_PAPER_LAYOUT) {
     return renderLegacyPrintHtml(edition, { qrSvg, profile, eagerImages, bleedMm, cmykProfileUrl });
   }
@@ -100,9 +107,9 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
       ).join("")}</ol></div>`;
     } else if (page.photoFirst) {
       content = `<div class="story-heading"><h2>${questionMarkup(page.question, profile.questionCharsPerLine)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.photoPage
-        ? paperPhotoMarkup(page.photoPage, eagerImages) : (page.paragraphs?.length ? bodyMarkup(page, editorial) : "")}`;
+        ? paperPhotoMarkup(page.photoPage, eagerImages, allowPreviewImages) : (page.paragraphs?.length ? bodyMarkup(page, editorial) : "")}`;
     } else if (page.kind === "story-photos") {
-      content = `<span class="photo-running-title">${escapeHtml(page.question)}</span>${paperPhotoMarkup(page.photoPage, eagerImages)}${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
+      content = `<span class="photo-running-title">${escapeHtml(page.question)}</span>${paperPhotoMarkup(page.photoPage, eagerImages, allowPreviewImages)}${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
     } else if (page.kind === "story-opener") {
       content = `<div class="story-heading"><h2>${questionMarkup(page.question, profile.questionCharsPerLine)}</h2></div>${page.photo ? "" : '<div class="story-divider" aria-hidden="true"></div>'}${imageTag(page.photo, "story-photo", eagerImages, page.pageNumber)}${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
     } else if (page.kind === "contribution-divider") {
@@ -233,6 +240,11 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .page-even .paper-photos { left: 12mm; right: 20mm; }
     .paper-photos.row { flex-direction: row; justify-content: center; align-items: flex-start; }
     .paper-photos figure { flex: none; }
+    .paper-photos.one-plus-two { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: start; }
+    .paper-photos.one-plus-two figure:first-child { grid-column: 1 / -1; }
+    .paper-photo-window { overflow: hidden; }
+    .paper-photo-frame { width: 100%; height: 100%; }
+    .paper-photo-frame img { transform-origin: top left; }
     .paper-photos img { display: block; width: 100%; object-fit: contain; }
     .paper-photos figcaption { margin: 2mm 0 0; color: #536259; line-height: 1.45; overflow-wrap: anywhere; }
     .photo-running-title { position: absolute; top: 11mm; left: 20mm; right: 20mm; font-size: 9pt; color: #536259; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

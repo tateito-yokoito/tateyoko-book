@@ -1,22 +1,23 @@
 """Local TEST conversation for the currently selected manuscript story."""
+from difflib import SequenceMatcher
 import json
 import re
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unicodedata
 import uuid
 from pathlib import Path
 
+from interview_chat_runtime import (QUEUE_TIMEOUT, ChatStalled, begin, chat_clock, mark, snapshot, stop_process, timings,
+                                    wait_for_output)
 from interview_editorial_round import fingerprint, original_transcript_rows, story_material
 from interview_episode_ledger import audited_items
 from interview_quality_review import change, load_workspace, paragraphs, read, write
 
 HISTORY = "story-editing-chat.json"
 VERIFIED_REVIEWS = "story-directive-audits.json"
-CHAT_TIMEOUT = 240
 SOURCE_PREFIX = re.compile(r"^(?:出典を確認しました|出典を確認済み)[。.、,\s]*")
 OK_WORD = r"(?:ok|オッケー|オーケー|問題なし|問題ありません)"
 APPROVAL = re.compile(
@@ -71,20 +72,11 @@ def chat_view(console, story_id):
     work = load_workspace(console.case)
     story = current_story(work, story_id)
     history = read(console.case / HISTORY, {})
-    now = time.monotonic()
     messages = []
     for entry in history.get(story_id, [])[-30:]:
         job = console.story_chat_jobs.get(entry["id"])
         status = saved_status(entry)
-        progress = None
-        if job:
-            try:
-                progress = read(job["progress"], {}) if job.get("progress") else {}
-            except FileNotFoundError:
-                progress = {}
-            progress = {"phase": progress.get("phase", "queued"),
-                        "elapsed": int(now - job["queued"]),
-                        "sinceActivity": int(now - progress.get("at", job["queued"]))}
+        progress = snapshot(job) if job else None
         reply = entry.get("reply") or ("" if job else "処理が中断されました。コメントは保存済みです。")
         applied = bool(entry.get("applied") or entry["id"] in work.get("storyChatApplied", {}))
         messages.append({**entry, "applied": applied, "pending": bool(job), "status": progress["phase"] if job else status,
@@ -347,7 +339,8 @@ def submit(console, data):
         entries.append(entry)
     reviewed = (verified_proposal(console.case, story, material, body, eligible)
                 or opening_restoration(work, story, body, eligible)
-                or source_reply(work, story, body) or order_reply(console.case, work, story, material, body))
+                or source_reply(work, story, body) or order_reply(console.case, work, story, material, body)
+                or source_wording_proposal(story, material, body))
     if reviewed:
         entry.update(reviewed, status="answered")
         write(path, history)
@@ -356,14 +349,14 @@ def submit(console, data):
     entry.pop("status", None)
     entry.pop("sources", None)
     write(path, history)
-    queued = time.monotonic()
+    queued = chat_clock()
     job = {"storyId": story_id, "queued": queued}
     console.story_chat_jobs[entry["id"]] = job
     earlier = entries[:entries.index(entry)]
     prior = [{"コメント": e["message"], "回答": e.get("reply", "")} for e in earlier[-4:]]
-    deadline = queued + CHAT_TIMEOUT
 
     def respond():
+        measured = None
         reply = {"status": "failed", "reply": "回答を取得できませんでした。コメントは保存済みです。"}
         try:
             with tempfile.TemporaryDirectory(prefix="tateyoko-story-chat-") as folder:
@@ -371,24 +364,30 @@ def submit(console, data):
                 output = Path(folder)/"answer.json"
                 progress = Path(folder)/"progress.json"
                 write(request, {"material": expanded_material, "prior": prior, "message": body, "progressPath": str(progress), "focused": True})
-                with console.lock:
-                    job["progress"] = progress
-                if not console.editorial_model_lock.acquire(timeout=max(0, deadline - time.monotonic())):
-                    raise TimeoutError
+                if not console.editorial_model_lock.acquire(timeout=QUEUE_TIMEOUT):
+                    raise ChatStalled("編集モデルの順番待ちが15分を超えました。")
                 try:
-                    write(progress, {"phase": "loading", "at": time.monotonic()})
+                    begin(job, progress)
                     with (console.case / "story-chat.log").open("ab") as log:
-                        subprocess.run([sys.executable, __file__, str(console.models), str(request), str(output)],
-                                       stdout=log, stderr=log, check=True, timeout=max(0.1, deadline - time.monotonic()))
+                        with subprocess.Popen([sys.executable, __file__, str(console.models), str(request), str(output)],
+                                              stdout=log, stderr=log) as process:
+                            try:
+                                answer = wait_for_output(process, output, job)
+                            finally:
+                                stop_process(process)
+                    reply = parse_answer(answer, story, eligible)
+                    reply.setdefault("status", "answered")
                 finally:
+                    measured = timings(job)
                     console.editorial_model_lock.release()
-                reply = parse_answer(read(output, {}), story, eligible)
-                reply.setdefault("status", "answered")
-        except (subprocess.TimeoutExpired, TimeoutError):
-            reply = {"status": "timed-out", "reply": "制限時間を超えたため中断しました。コメントは保存済みです。"}
+        except ChatStalled as error:
+            reply = {"status": "timed-out", "reply": f"{error} コメントは保存済みです。"}
+        except RuntimeError as error:
+            reply = {"status": "failed", "reply": f"{error} コメントは保存済みです。"}
         except (subprocess.SubprocessError, OSError, ValueError):
             pass
         finally:
+            reply["timing"] = measured or timings(job)
             with console.lock:
                 latest = read(path, {})
                 saved = next((e for e in latest.get(story_id, []) if e["id"] == entry["id"]), None)
@@ -460,13 +459,38 @@ def exact_wording_proposal(message, story):
     return candidate if candidate.get("proposal") else None
 
 
+def source_wording_proposal(story, material, message):
+    """Restore a quoted phrase only when a near-exact source match is unique."""
+    if (not re.search(r"録音|元発言|本人", message) or "戻" not in message
+            or not re.search(r"口調|言い回し|言葉|表現", message)):
+        return None
+    quotes = re.findall(r"「([^」\n]{10,45})」", message)
+    if len(quotes) != 1:
+        return None
+    old = quotes[0]
+    blocks = material["段落別の資料"]
+    matches = [(i, block) for i, block in enumerate(blocks, 1) if old in block["本文"]]
+    if len(matches) != 1 or matches[0][1]["本文"].count(old) != 1:
+        return None
+    index, block = matches[0]
+    pattern = re.compile(re.escape(old[:3]) + r"[^。！？\n]{0,45}?" + re.escape(old[-3:]))
+    candidates = {m.group() for row in block["本人の元発言"] for m in pattern.finditer(row["発言"])}
+    if len(candidates) != 1:
+        return None
+    [wording] = candidates
+    if wording == old or SequenceMatcher(None, old, wording).ratio() < .86:
+        return None
+    return parse_answer({"reply": f"確定済みの元発言にある「{wording}」に戻す案です。",
+                         "edits": [{"paragraph": index, "before": old, "after": wording}]}, story)
+
+
 def parse_answer(answer, story, eligible=None):
     from interview_test_editor import contains_editing_instructions
 
     if not isinstance(answer, dict) or not isinstance(answer.get("reply"), str) or not answer["reply"].strip():
-        return {"status": "failed", "reply": "回答を取得できませんでした。コメントは保存済みです。"}
+        return {"status": "failed", "reply": "編集モデルの回答を所定の形式で読み取れませんでした。コメントは保存済みです。"}
     reply = {"reply": answer["reply"].strip()[:1000]}
-    if reply["reply"] in {"日本語の短い回答", "実際の回答", "回答", "string"}:
+    if reply["reply"] in {"日本語の短い回答", "実際の回答", "回答", "変更理由を一文で説明", "string"}:
         return {"status": "failed", "reply": "内容に沿った回答を取得できませんでした。コメントは保存済みです。"}
     edits = answer.get("edits")
     if not isinstance(edits, list) or not edits or len(edits) > 12:
@@ -647,7 +671,8 @@ def model_answer(data, ask):
         "出力はJSONオブジェクトのみ。reply に実際の回答を書き、edits には修正の配列を入れます。"
         "配列の各要素は paragraph（1から始まる段落番号）、before（変更箇所の原文そのもの）、"
         "after（置き換える文字列）を持ちます。指示文や項目の説明を回答本文に写さないでください。"
-        "修正が不要なら edits は空の配列です。"
+        '修正が不要なら edits は空の配列です。短い回答と必要な箇所だけを返します。'
+        '改稿を依頼されたら、実際に変更できる内容を edits に入れます。根拠が足りなければ、足りない資料を reply に書きます。'
     )
     if data.get("book"):
         instruction += (
@@ -670,7 +695,11 @@ def model_answer(data, ask):
     # Pass the full current manuscript and concentrate source excerpts around the question.
     terms = {data["message"][i:i+2] for i in range(len(data["message"])-1)}
     blocks = material["段落別の資料"]
-    chosen_blocks = focus_paragraphs(data["message"], blocks) if data.get("focused") else list(enumerate(blocks, 1))
+    quoted = re.findall(r"「([^」\n]{6,100})」", data["message"]) if data.get("focused") else []
+    matching = [(index, block) for index, block in enumerate(blocks, 1)
+                if any(quote in block["本文"] for quote in quoted)]
+    chosen_blocks = matching if len(matching) == 1 else (
+        focus_paragraphs(data["message"], blocks) if data.get("focused") else list(enumerate(blocks, 1)))
     if material.get("冒頭の質問") and all(index != 1 for index, _ in chosen_blocks):
         chosen_blocks = [(1, blocks[0]), *chosen_blocks]
     focused = len(chosen_blocks) < len(blocks)
@@ -699,39 +728,58 @@ def model_answer(data, ask):
                 len(context[i]["発言"])
             ), reverse=True)[:12]
             block["周辺の元発言"] = [context[i] for i in sorted(best)]
-    answer = ask(instruction, {"原稿と元発言": {**material, "段落別の資料": source},
-                               "これまで": data["prior"], "最新コメント": data["message"]}, 480 if focused else 500)
+    payload = {"原稿と元発言": {**material, "段落別の資料": source},
+               "これまで": data["prior"], "最新コメント": data["message"]}
+    answer = ask(instruction, payload, 480 if focused else 500)
+    if data.get("progressPath") and (not isinstance(answer, dict) or not answer.get("reply")):
+        answer = ask(instruction + " JSONの形式を守り、回答と根拠のある最小の修正案だけを書きます。",
+                     payload, 600)
     return recover_quoted_edit(answer, source, data["message"])
 
 
-if __name__ == "__main__":
+def run_model(models):
     from interview_test_editor import load_editor
 
+    progress = None
+    updated = 0
+    phase = None
+
+    def update(stage, **counts):
+        nonlocal updated, phase
+        if progress and (stage != phase or chat_clock() - updated >= 1):
+            mark(progress, stage, **counts)
+            phase, updated = stage, chat_clock()
+
+    def on_prefill(done, total):
+        update("prefill", done=done, total=total)
+
+    def on_token(count):
+        update("generating", done=count)
+
+    ask = None
+
+    def answer(request):
+        nonlocal ask, progress, phase
+        progress = Path(request["progressPath"]) if request.get("progressPath") else None
+        phase = None
+        if ask is None:
+            callbacks = {"on_token": on_token, "on_prefill": on_prefill} if progress else {}
+            ask = load_editor(models, **callbacks)
+        update("sources")
+        result = model_answer(request, ask)
+        update("checking")
+        return result
+
+    return answer
+
+
+if __name__ == "__main__":
     models = Path(sys.argv[1])
     if sys.argv[2] == "--book-worker":
-        ask = load_editor(models)
+        answer = run_model(models)
         for line in sys.stdin:
             task = json.loads(line)
-            write(Path(task["output"]), model_answer(task, ask))
-        sys.exit(0)
-    request = read(Path(sys.argv[2]))
-    progress = Path(request["progressPath"]) if request.get("progressPath") else None
-    last_update = None
-    last_phase = None
-
-    def update(phase):
-        global last_update, last_phase
-        last_update, last_phase = time.monotonic(), phase
-        if progress:
-            write(progress, {"phase": phase, "at": last_update})
-
-    def on_token(_):
-        if time.monotonic() - last_update >= 1 or last_phase != "generating":
-            update("generating")
-
-    preferred = "editor" if not request.get("fast") and (models / "editor/config.json").is_file() else None
-    ask = load_editor(models, preferred_model=preferred, on_token=on_token if progress else None)
-    update("sources")
-    answer = model_answer(request, ask)
-    update("checking")
-    write(Path(sys.argv[3]), answer)
+            write(Path(task["output"]), answer(task))
+    else:
+        request = read(Path(sys.argv[2]))
+        write(Path(sys.argv[3]), run_model(models)(request))

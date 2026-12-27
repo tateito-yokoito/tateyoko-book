@@ -293,6 +293,21 @@ async function request(actor:string,b:any,put:any){
     check(book?.family_id&&book.family_id===a.input_family)
    }
    await tx`select set_config('book_studio.record_session',${s.id},true)`
+   if(op==='studioBirthRecords'||op==='studioUnlinkBirth'){
+    check(recordUuid.test(b.person))
+    const [book]=await tx`select family_id from public.book_projects where id=${d.project}`
+    const [live]=await tx`select id from public.persons where id=${b.person} and family_id=${book.family_id}`
+    check(live || d.family_setup?.people?.some((p:any)=>p.id===b.person))
+    if(op==='studioBirthRecords')return await tx`select a.id,'birth-year' profile_event,a.asset_type,a.title,a.caption
+      from book_studio.record_uploads u join public.family_record_assets a on a.id=u.asset_id
+      where u.project=${d.project} and u.birth_person_id=${b.person} and u.verified_at is not null
+        and a.studio_pending and a.ready and a.removed_at is null order by a.created_at,a.id`
+    check(s.mode==='studio'&&d.stage==='editing'&&recordUuid.test(b.asset))
+    await tx`update book_studio.record_uploads set birth_person_id=null
+      where project=${d.project} and birth_person_id=${b.person} and asset_id=${b.asset}`
+    await audit(op,b.asset)
+    return true
+   }
    if(op==='studioRecordRpc'||op==='studioRecordDetails'){
     check(b.person===d.subject)
     const write=studioRecordWrites.has(name)
@@ -333,6 +348,17 @@ async function request(actor:string,b:any,put:any){
       // Pending relatives have no persons row until write_family runs at handoff.
       await tx`update book_studio.record_uploads set draft_people=array(select value::uuid from jsonb_array_elements_text(${tx.json(pending)}))
         where project=${d.project} and asset_id in ${tx(requiredAssets)}`
+      if(a.input_birth!==undefined){
+       check(name==='save_family_record_shelf_with_scope'&&recordUuid.test(a.input_birth)
+         &&a.input_people.includes(a.input_birth))
+       const [existing]=await tx`select count(*)::int count from book_studio.record_uploads u
+         join public.family_record_assets a on a.id=u.asset_id
+         where u.project=${d.project} and u.birth_person_id=${a.input_birth} and a.removed_at is null
+           and not (u.asset_id in ${tx(requiredAssets)})`
+       if(existing.count+new Set(requiredAssets).size>10)throw Error('写真・動画は1つの出来事につき、合わせて10件まで添付できます。')
+       await tx`update book_studio.record_uploads set birth_person_id=${a.input_birth}
+         where project=${d.project} and asset_id in ${tx(requiredAssets)}`
+      }
       a.input_people=a.input_people.filter((id:string)=>live.has(id))
       a.input_records=a.input_records.map((row:any)=>({...row,sharing:{scope:'private',groupIds:[],individual:true}}))
      }
@@ -480,7 +506,9 @@ async function request(actor:string,b:any,put:any){
     check(item&&b.source==='book'&&['audio/mp4','image/jpeg'].includes(b.file.type))
     const key=b.audio?'audio':'photos'
     const list=item[key]??=[]
-    check(list.length<(b.audio?5:3))
+    const hidden = doc.coverSettings?.paper_layout?.choices?.[item.id]?.hiddenIds
+    const active = !b.audio && Array.isArray(hidden) ? list.filter((photo:any)=>!hidden.includes(photo.path)) : list
+    check(active.length<(b.audio?5:3)&&list.length<30)
     const path='interview-work/'+d.project+'/'+crypto.randomUUID()+(b.audio?'.m4a':'.jpg')
     await put(b.audio?'audio':'photos',path,b.file)
     list.push({path,...b.meta})
@@ -554,8 +582,12 @@ async function request(actor:string,b:any,put:any){
        premium_cloth_color, premium_print_color, premium_cover_photo_mode,
        premium_cover_photo_path, premium_cover_photo_transform, paper_layout
       }).filter(([,value])=>value!==undefined))}
-      Object.assign(doc,{title:payload.title,subtitle:payload.subtitle,footerText:payload.footer_text,
-       color:payload.print_color??doc.color,transform:payload.cover_photo_transform,choices:paper_layout?.choices??doc.choices})
+      Object.assign(doc,{title:payload.title,
+       ...(Object.hasOwn(payload,'subtitle')?{subtitle:payload.subtitle}:{}),
+       ...(Object.hasOwn(payload,'footer_text')?{footerText:payload.footer_text}:{}),
+       color:payload.print_color??doc.color,
+       ...(Object.hasOwn(payload,'cover_photo_transform')?{transform:payload.cover_photo_transform}:{}),
+       choices:paper_layout?.choices??doc.choices})
      }
      return (await tx`select public.studio_desk(${d.account},'save',${d.project},${d.revision},${tx.json(doc)}) v`)[0].v
     }
@@ -701,7 +733,9 @@ async function request(actor:string,b:any,put:any){
      and (public.get_book_work(p.id)->>'confirmed_at') is null for update of a`
     check(answer)
     const kind=b.audio?'audio':'photo'
-    const [{n}]=await tx`select count(*)::int n from public.media_assets where answer_id=${answer.id} and asset_type=${kind}`
+    const [{n}]=await tx`select count(*)::int n from public.media_assets m where answer_id=${answer.id} and asset_type=${kind}
+     and (${b.audio} or not coalesce((select (c.paper_layout->'choices'->m.answer_id::text->'hiddenIds') ? m.id::text
+         from public.book_cover_settings c where c.book_project_id=m.book_project_id),false))`
     check(n<(b.audio?5:3))
     const path=s.recipient+'/'+answer.pid+'/'+answer.id+'/'+kind+'-'+crypto.randomUUID()+'.'+ext
     await put(bucket,path,b.file)

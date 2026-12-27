@@ -1059,6 +1059,18 @@ function storySourceDisposition(story){
 
 const storyChats=new Map();
 
+function chatProgressText(job){
+ const labels={
+  queued:'順番待ち',loading:'編集モデルを起動中',sources:'原稿と元発言を準備中',
+  prefill:'編集モデルに資料を読み込み中',generating:'回答を作成中',checking:'回答を確認中'
+ };
+ const count=job.total?(' ／ 資料 '+job.done+'／'+job.total):'';
+ const elapsed='　経過 '+Math.floor(job.elapsed)+'秒';
+ const idle=job.phase!=='queued'&&job.sinceActivity>=20
+  ?' ／ 更新を待っています（'+Math.floor(job.sinceActivity)+'秒）':'';
+ return (labels[job.phase]||'点検中')+elapsed+count+idle;
+}
+
 function storyEditingChat(story){
  const known=storyChats.get(story.id);
  if(known){void known.load();return known.panel;}
@@ -1119,18 +1131,10 @@ function storyEditingChat(story){
     return item;
    }));
   }
-  const stages={
-   queued:'順番待ち',loading:'編集モデルを起動中',sources:'原稿と元発言を確認中',
-   generating:'回答を作成中',checking:'回答を確認中'
-  };
   const jobs=new Map(data.messages.filter(entry=>entry.progress).map(entry=>[entry.id,entry.progress]));
   for(const status of history.querySelectorAll('[data-chat-progress]')){
    const job=jobs.get(status.dataset.chatProgress);
-   if(!job)continue;
-   const last=job.phase==='generating'
-    ?(job.sinceActivity<20?' ／ 生成を確認済み':' ／ 生成の更新なし '+job.sinceActivity+'秒')
-    :(job.phase!=='queued'&&job.sinceActivity>=30?' ／ 段階の移行なし '+job.sinceActivity+'秒':'');
-   status.textContent=stages[job.phase]+'　経過 '+job.elapsed+'秒'+last;
+   if(job)status.textContent=chatProgressText(job);
   }
   waiting=jobs.size>0;
   clearTimeout(refreshTimer);
@@ -1192,7 +1196,7 @@ function bookEditingChat(theme){
  const renderBookChat=(data)=>{
   waiting=data.messages.some(entry=>entry.status==='running');
   send.disabled=busy||waiting;
-  const signature=JSON.stringify(data);
+  const signature=JSON.stringify(data.messages.map(({progress,...entry})=>entry));
   if(signature!==rendered){
    rendered=signature;
    history.replaceChildren(...data.messages.slice().reverse().map(entry=>{
@@ -1207,6 +1211,9 @@ function bookEditingChat(theme){
     if(entry.scope)item.append(el('p','対象　'+entry.scope+'（'+entry.total+'話）'));
     item.append(el('p',counts+' ／ 改稿案 '+changes+'話'+(uncertain?' ／ 確認が残った話 '+uncertain+'話':'')
      +(unreviewed?' ／ 未点検 '+unreviewed+'話':'')));
+    if(entry.status==='running'){
+     const status=el('p');status.dataset.bookChatProgress=entry.id;item.append(status);
+    }
     if(entry.canRetry)item.append(button('この指示で再試行',()=>void submit('book-chat',{
      retryId:entry.id,message:entry.message
     }),waiting));
@@ -1248,6 +1255,11 @@ function bookEditingChat(theme){
     }
     return item;
    }));
+  }
+  const jobs=new Map(data.messages.filter(entry=>entry.progress).map(entry=>[entry.id,entry.progress]));
+  for(const status of history.querySelectorAll('[data-book-chat-progress]')){
+   const job=jobs.get(status.dataset.bookChatProgress);
+   status.textContent=job?chatProgressText(job):'対象の本文と出典を照合中';
   }
   clearTimeout(timer);
   if(waiting&&panel.isConnected)timer=setTimeout(load,1400);

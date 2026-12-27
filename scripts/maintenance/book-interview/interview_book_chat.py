@@ -6,10 +6,11 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import uuid
 from pathlib import Path
 
+from interview_chat_runtime import (QUEUE_TIMEOUT, ChatStalled, begin, chat_clock, snapshot, stop_process, timings,
+                                    wait_for_output)
 from interview_editorial_round import fingerprint, original_transcript_rows, story_material
 from interview_quality_review import change, load_workspace, paragraphs, read, write
 from interview_story_context import listening_spans
@@ -79,6 +80,8 @@ def book_history(console):
     for item in messages:
         if item["status"] == "running" and item["id"] != console.book_chat_job:
             item["status"] = "interrupted"
+        if item["status"] == "running" and console.book_chat_progress:
+            item["progress"] = snapshot(console.book_chat_progress)
         item["canRetry"] = item["status"] in {"failed", "interrupted", "incomplete"}
         for proposal in item["proposals"]:
             proposal["applied"] = f'{item["id"]}/{proposal["storyId"]}' in work.get("bookChatApplied", {})
@@ -184,6 +187,7 @@ def run_book_chat(console, data):
                         read(console.case / DIRECTIVE_AUDITS, {}).get(fingerprint(message), {}))
             for story in stories:
                 with console.lock:
+                    console.book_chat_progress = None
                     report["activeTitle"] = story["title"]
                     write(console.case / HISTORY, history)
                 material = story_material(work, story, originals)
@@ -204,7 +208,8 @@ def run_book_chat(console, data):
                     "改稿案あり" if blocks else "変更なし")
                 with console.lock:
                     report["findings"].append({"storyId": story["id"], "title": story["title"], "status": status,
-                                               "note": note, "sources": item.get("sources", [])})
+                                               "note": note, "sources": item.get("sources", []),
+                                               **({"timing": item["timing"]} if "timing" in item else {})})
                     if blocks:
                         report["proposals"].append({"storyId": story["id"], "title": story["title"],
                                                     "storyHash": fingerprint(story), "sourceHash": source_signature(work, story),
@@ -221,67 +226,63 @@ def run_book_chat(console, data):
                 report["activeTitle"] = None
                 write(console.case / HISTORY, history)
                 console.book_chat_job = None
+                console.book_chat_progress = None
 
     threading.Thread(target=run, daemon=True).start()
     return book_history(console)
 
 
 class BookModel:
-    """Keep the local model loaded across stories and stop a batch after a worker failure."""
+    """Reuse a running model and restart it for the next story after a failure."""
 
     def __init__(self, console):
         self.console = console
         self.process = None
         self.folder = None
         self.has_slot = False
-        self.disabled = False
+        self.timing = None
         self.fail_reason = None
 
     def answer(self, material, message):
-        if self.disabled:
-            return None
+        job = {"queued": chat_clock()}
+        self.console.book_chat_progress = job
+        self.fail_reason = None
+        self.timing = None
         try:
-            if self.process is None:
-                if not self.console.editorial_model_lock.acquire(timeout=20):
-                    raise TimeoutError("編集モデルの順番を確保できませんでした。")
+            fresh = self.process is None
+            if fresh:
+                if not self.console.editorial_model_lock.acquire(timeout=QUEUE_TIMEOUT):
+                    raise ChatStalled("編集モデルの順番待ちが15分を超えました。")
                 self.has_slot = True
                 self.folder = tempfile.TemporaryDirectory(prefix="tateyoko-book-chat-")
+            output = Path(self.folder.name) / f"{uuid.uuid4().hex}.json"
+            progress = output.with_suffix(".progress")
+            begin(job, progress, "loading" if fresh else "sources")
+            if fresh:
                 with (self.console.case / "book-chat.log").open("ab") as log:
                     self.process = subprocess.Popen(
                         [sys.executable, str(Path(__file__).with_name("interview_story_chat.py")),
                          str(self.console.models), "--book-worker"], stdin=subprocess.PIPE, stdout=log, stderr=log)
-            output = Path(self.folder.name)/f"{uuid.uuid4().hex}.json"
             command = {"material": material, "prior": [], "message": message,
-                       "output": str(output), "book": True}
-            self.process.stdin.write((json.dumps(command, ensure_ascii=False)+"\n").encode())
+                       "output": str(output), "progressPath": str(progress), "book": True}
+            self.process.stdin.write((json.dumps(command, ensure_ascii=False) + "\n").encode())
             self.process.stdin.flush()
-            deadline = time.monotonic()+150
-            while time.monotonic() < deadline:
-                if output.is_file():
-                    data = read(output)
-                    output.unlink()
-                    return data
-                if self.process.poll() is not None:
-                    raise RuntimeError("編集モデルが応答前に停止しました。")
-                time.sleep(.35)
-            raise TimeoutError("編集モデルが制限時間内に応答しませんでした。")
+            return wait_for_output(self.process, output, job)
         except (OSError, RuntimeError, ValueError) as exc:
-            self.fail_reason = str(exc) if isinstance(exc, (TimeoutError, RuntimeError)) else (
+            self.fail_reason = str(exc) if isinstance(exc, (ChatStalled, RuntimeError)) else (
                 "編集モデルとの通信が中断しました。")
-            self.disabled = True
-            self.close()
-            return None
+        finally:
+            self.timing = timings(job)
+            if job.get("progress"):
+                progress.unlink(missing_ok=True)
+                output.unlink(missing_ok=True)
+            if self.fail_reason:
+                self.close()
 
     def close(self):
         try:
             if self.process:
-                if self.process.poll() is None:
-                    self.process.terminate()
-                    try:
-                        self.process.wait(timeout=4)
-                    except subprocess.TimeoutExpired:
-                        self.process.kill()
-                        self.process.wait()
+                stop_process(self.process)
                 try:
                     self.process.stdin.close()
                 except OSError:
@@ -298,20 +299,22 @@ class BookModel:
 
 def ask_story(model, story, material, message):
     answer = model.answer(material, message)
-    if model.disabled:
-        return {"unreviewed": True, "note": model.fail_reason}
+    if model.fail_reason:
+        return {"unreviewed": True, "note": model.fail_reason, "timing": model.timing}
     from interview_story_chat import parse_answer
 
     parsed = parse_answer(answer, story)
+    if parsed.get("status") == "failed":
+        return {"unreviewed": True, "note": parsed["reply"], "timing": model.timing}
     proposal = parsed.get("proposal")
     if proposal:
         return {"blocks": [{**copy.deepcopy(block), "body": text, "check": [] if text != block["body"]
                             else block.get("check", [])}
                            for block, text in zip(paragraphs(story), proposal["paragraphs"])],
-                "note": parsed["reply"]}
+                "note": parsed["reply"], "timing": model.timing}
     if isinstance(answer, dict) and answer.get("verdict") == "unchanged" and parsed.get("status") != "failed":
-        return {"note": parsed["reply"]}
-    return {"uncertain": True, "note": parsed["reply"]}
+        return {"note": parsed["reply"], "timing": model.timing}
+    return {"uncertain": True, "note": parsed["reply"], "timing": model.timing}
 
 
 def apply_book_proposal(console, data):

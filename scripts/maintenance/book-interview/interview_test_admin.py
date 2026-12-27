@@ -43,6 +43,7 @@ class Console:
         self.editorial_model_lock = threading.Lock()
         self.story_chat_jobs = {}
         self.book_chat_job = None
+        self.book_chat_progress = None
         self.preview_lock = threading.Lock()
         self.preview_dir = None
         self.draft_page_cache = None
