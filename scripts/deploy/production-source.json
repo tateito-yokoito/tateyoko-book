@@ -2577,5 +2577,18 @@
     "testDeploymentId": "dpl_HoiAafq8JoSsSN6L3JeF2CnbNy5r",
     "services": "Vercel only",
     "verification": "Published app assets tested with isolated sample data across studio and customer at 1440, 1185, and 390px. Verified desktop save without scrolling, mobile paper/editor switching, theme boundaries, and unsaved photo adjustments during page turns. No customer data writes."
+  },
+  "macInterviewFinishingRelease": {
+    "date": "2026-12-27",
+    "service": "jp.tateito.interview-mac",
+    "sourceCommit": "42ea2a9a4a4d4a44e09fc156b274bf5f49187387",
+    "previousServiceSource": "16fe863258a187befd388838ee246c118904cea0",
+    "previousRegisteredRuntimeCommit": "16fe863258a187befd388838ee246c118904cea0",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/270",
+    "verification": "仕上げ基準と4項目の採点を運営Macに反映。3話を改稿、15話を現行原稿のまま収録した非公開の全18話と60ページの校正PDF、管理画面からのMac案件ルーティングを照合。本人公開・引き渡しなし。",
+    "vercelChanged": false,
+    "supabaseChanged": false,
+    "stripeChanged": false,
+    "productionCustomerWrites": "none; operator-only Mac working book and proof updated"
   }
 }
