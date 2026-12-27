@@ -45,6 +45,7 @@ import { LEGACY_STANDARD_IVORY, STANDARD_MIST_LAVENDER, STANDARD_REPRINT_COLORS,
 import { bookCoverFirstPaint } from "./lib/bookCoverFirstPaint.js";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import BookPaperPhotoEditor from "./BookPaperPhotoEditor.jsx";
+import BookPaperStoryEditor from "./BookPaperStoryEditor.jsx";
 import { bookPhotoDimensions, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, planBookStoryPhotos,
   selectedBookPhotoLayout } from "./lib/bookPhotoLayout.js";
 import { assertPublicTestEnvironment, TEST_SUPABASE_URL } from "./lib/publicTestSafety.js";
@@ -17913,6 +17914,16 @@ export function Scene_BookBuilder({
   const [paperPhotoSizes, setPaperPhotoSizes] = useState({});
   const [paperPhotoChoices, setPaperPhotoChoices] = useState({});
   const [paperEdit, setPaperEdit] = useState(null);
+  const [paperStoryEdits, setPaperStoryEdits] = useState({});
+  const [paperStoryDraft, setPaperStoryDraft] = useState(null);
+  const paperEditing = Boolean(paperEdit || paperStoryDraft);
+  const loadPaperAudio = useCallback(async (path, signal) => {
+    const { data, error } = await supabaseClient.storage.from("audio").createSignedUrl(path, 3600);
+    if (error || !data?.signedUrl) throw error || new Error("録音を読み込めませんでした。");
+    const response = await fetch(data.signedUrl, { signal, cache: "no-store" });
+    if (!response.ok) throw new Error("録音を読み込めませんでした。");
+    return response.blob();
+  }, [supabaseClient]);
   const [paperEditError, setPaperEditError] = useState("");
   const [paperPickingRecords, setPaperPickingRecords] = useState(false);
   const [paperAdding, setPaperAdding] = useState(false);
@@ -17920,7 +17931,7 @@ export function Scene_BookBuilder({
   const paperLocalUrls = useRef([]);
   const stagedPaperPhotos = useRef(new Map());
   useEffect(() => () => paperLocalUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
-  const paperSettings = { version: PHOTO_FIRST_PAPER_LAYOUT, typography: BOOK_EDITORIAL_TYPOGRAPHY, choices: paperPhotoChoices, photoSizes: paperPhotoSizes };
+  const paperSettings = { version: PHOTO_FIRST_PAPER_LAYOUT, typography: BOOK_EDITORIAL_TYPOGRAPHY, choices: paperPhotoChoices, photoSizes: paperPhotoSizes, storyEdits: paperStoryEdits };
   const [storiesLoading, setStoriesLoading] = useState(false);
   const [includedStoryIds, setIncludedStoryIds] = useState([]);
   const [bookWork, setBookWork] = useState(null);
@@ -17998,7 +18009,7 @@ export function Scene_BookBuilder({
   const [paperPreviewStoryId, setPaperPreviewStoryId] = useState(null);
   const [draftPdfError, setDraftPdfError] = useState("");
   const workSaveLock = useRef(false);
-  useBookHeaderGuard(() => workSaveLock.current || workSaving || coverPhotoSaving || v2AdditionalBusy ? 'busy' : null);
+  useBookHeaderGuard(() => workSaveLock.current || paperEditing || workSaving || coverPhotoSaving || v2AdditionalBusy ? 'busy' : null);
   const cancellationReleaseStarted = useRef(false);
   useEffect(() => {
     if (readOnly || !mayPay || !checkoutWasCancelled || !commerceV2Project || !bookProjectId || !user?.id
@@ -18314,6 +18325,7 @@ export function Scene_BookBuilder({
         const data=fixedCover ? {...liveCover,...fixedCover} : liveCover;
         savedPaperLayout.current = liveCover?.paper_layout ?? null;
         setPaperPhotoChoices(liveCover?.paper_layout?.choices || {});
+        setPaperStoryEdits(liveCover?.paper_layout?.storyEdits || {});
         const hasFinalCover = Boolean(fixedCover || coverWork?.confirmed_at || orderCompletedAt);
         const savedQrChoice = liveCover?.paper_layout?.webBookQrChoice;
         const qrChoice = typeof savedQrChoice === "boolean" ? savedQrChoice : null;
@@ -18842,7 +18854,7 @@ export function Scene_BookBuilder({
 
   const { title: displayedCoverTitle, subtitle: displayedCoverSubtitle,
     footerText: displayedCoverFooter } = displayedCoverPreview;
-  const previewEdition = useMemo(() => includedStories.some(answer => getStoryBody(answer).trim()
+  const previewEdition = useMemo(() => includedStories.some(answer => (answer.meta_json?.book_story_edit ?? paperStoryEdits[answer.id])?.body?.trim() || getStoryBody(answer).trim()
       || (bookMediaByAnswerId[answer.id] || []).some(media => media.asset_type === 'photo'
         && media.url && media.meta_json?.book_layout?.placement !== 'excluded'))
     ? editionFromBookWork({
@@ -18861,7 +18873,7 @@ export function Scene_BookBuilder({
       })
     : null,
   [includedStories, bookContributions, displayedCoverTitle, displayedCoverSubtitle, displayedCoverFooter, includeWebBookQr,
-    project?.subject_name, project?.person_name, bookMediaByAnswerId, bookWork?.confirmed_at, bookWork?.snapshot, questionSet, paperPhotoSizes, paperPhotoChoices]);
+    project?.subject_name, project?.person_name, bookMediaByAnswerId, bookWork?.confirmed_at, bookWork?.snapshot, questionSet, paperPhotoSizes, paperPhotoChoices, paperStoryEdits]);
   const previewPages = useMemo(() => previewEdition ? buildBookPages(previewEdition) : [], [previewEdition]);
   const paperStories = new Map((previewEdition?.stories ?? []).map((story, index) =>
     [story.id, { story, position: index + 1 }]));
@@ -18918,16 +18930,72 @@ export function Scene_BookBuilder({
     const bottom = references ? Math.max(profile.bodyBottomMm, 27 + references * 4.25) : profile.bodyBottomMm;
     return planBookStoryPhotos(editStory, profile, bottom);
   })();
+  const startPaperPhotoEditor = story => {
+    setPaperEditError("");
+    setPaperStoryDraft(null);
+    setPaperEdit({ storyId: story.id, photos: story.photos, sourceIds: story.photos.map(photo => photo.id),
+      variant: story.photoLayout?.variant || "standard" });
+    setPaperEditView("editor");
+  };
+  const canEditPaperStory = !supabaseClient.operator || supabaseClient.operator === "studio";
   const openPaperEditor = storyId => {
-    if (viewerOnly || readOnly || !coverSettingsReady || !bookProjectId || workSaving || paperEdit) return null;
+    if (viewerOnly || readOnly || !coverSettingsReady || !bookProjectId || workSaving || paperEditing) return null;
     const story = previewEdition?.stories.find(item => item.id === storyId);
     if (!story) return null;
+    if (!canEditPaperStory) return { title: story.question, open: () => startPaperPhotoEditor(story) };
     return { title: story.question, open: () => {
+      const baseline = bookStories.find(answer => answer.id === story.id)?.meta_json?.book_story_edit
+        ?? paperStoryEdits[story.id] ?? null;
       setPaperEditError("");
-      setPaperEdit({storyId, photos: story.photos, sourceIds: story.photos.map(photo => photo.id),
-        variant: story.photoLayout?.variant || "standard"});
+      setPaperStoryDraft({ id: story.id, question: story.question, body: story.body,
+        includeAudio: baseline?.includeAudio !== false, baseline, dirty: false });
       setPaperEditView("editor");
     } };
+  };
+  const savePaperStory = async () => {
+    if (!paperStoryDraft || readOnly || viewerOnly || completedBook || workSaveLock.current) return;
+    const { id, question, body, includeAudio } = paperStoryDraft;
+    const edit = { question: question.trim(), body: body.trim(), includeAudio };
+    if (!edit.question || !edit.body || edit.question.length > 200 || edit.body.length > 20000) return;
+    workSaveLock.current = true;
+    setWorkSaving(true);
+    setPaperEditError("");
+    try {
+      if (supabaseClient.operator === "studio") {
+        // The pre-handoff draft is stored in the private studio workspace.
+        const { data: cover, error } = await supabaseClient.from("book_cover_settings")
+          .select("paper_layout").eq("book_project_id", bookProjectId).maybeSingle();
+        if (error) throw error;
+        const layout = cover?.paper_layout || {};
+        const saved = layout.storyEdits?.[id];
+        const previous = paperStoryDraft.baseline;
+        if (saved?.question !== previous?.question || saved?.body !== previous?.body || saved?.includeAudio !== previous?.includeAudio) {
+          throw new Error("この語りが別の画面で更新されました。BOOKを開き直してください。");
+        }
+        const storyEdits = { ...layout.storyEdits, [id]: edit };
+        const paperLayout = { ...layout, storyEdits };
+        const { error: saveError } = await supabaseClient.from("book_cover_settings").upsert({
+          book_project_id: bookProjectId, title: bookTitle, paper_layout: paperLayout,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "book_project_id" }).select("paper_layout").single();
+        if (saveError) throw saveError;
+        savedPaperLayout.current = paperLayout;
+        setPaperStoryEdits(storyEdits);
+      } else {
+        const { data, error } = await supabaseClient.rpc("save_book_paper_story", {
+          p: bookProjectId, target: id, change: edit, expected: paperStoryDraft.baseline
+        });
+        if (error) throw error;
+        setBookStories(current => current.map(answer => answer.id === id
+          ? { ...answer, meta_json: { ...answer.meta_json, book_story_edit: data } } : answer));
+      }
+      setPaperStoryDraft(null);
+    } catch (error) {
+      setPaperEditError(error.message || "語りを保存できませんでした。");
+    } finally {
+      workSaveLock.current = false;
+      setWorkSaving(false);
+    }
   };
   const addPaperFiles = async (files, records = []) => {
     if (!paperEdit || paperAdding || !files.length) return;
@@ -19057,7 +19125,7 @@ export function Scene_BookBuilder({
   const openPaperPreview = () => { setPaperPreviewStoryId(null); setPaperPreviewOpen(true); };
 
   const downloadDraftPdf = async () => {
-    if (!canDownloadDraftPdf || !previewEdition || !bookProjectId || paperEdit || draftPdfStatus === "loading") return;
+    if (!canDownloadDraftPdf || !previewEdition || !bookProjectId || paperEditing || draftPdfStatus === "loading") return;
     setDraftPdfStatus("loading");
     setDraftPdfError("");
     try {
@@ -19083,7 +19151,9 @@ export function Scene_BookBuilder({
         onClose={() => setPaperPreviewOpen(false)}
         onDownload={canDownloadDraftPdf ? downloadDraftPdf : null}
         onPreviewStories={loadPreviewStories}
-        onEditPhotos={inline ? openPaperEditor : null}
+        onEditStory={inline && canEditPaperStory ? openPaperEditor : null}
+        onEditPhotos={inline && !canEditPaperStory ? openPaperEditor : null}
+        editingStory={paperStoryDraft?.id}
         editingPhotos={paperEdit?.storyId}
         downloading={draftPdfStatus === "loading"}
         downloadError={draftPdfError}
@@ -19144,7 +19214,7 @@ export function Scene_BookBuilder({
           {(viewerOnly || readOnly) && <span className="book-finishing__read-only">閲覧専用</span>}
           {!readOnly && operatorDraft?.save && <button type="button" className="book-finishing__control"
             onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:paperPhotoChoices})}>下書き保存</button>}
-          <button type="button" onClick={openPaperPreview} disabled={Boolean(paperEdit)} className="book-finishing__proof"
+          <button type="button" onClick={openPaperPreview} disabled={paperEditing} className="book-finishing__proof"
             aria-label="現在の紙面プレビューを開く">
             <BookOpen size={18} aria-hidden="true" />
             <span>紙面プレビュー</span>
@@ -19155,7 +19225,7 @@ export function Scene_BookBuilder({
         <nav className="book-finishing__steps book-finishing__width" aria-label="BOOKを仕上げる工程">
           {steps.map((step, index) => (
             <button key={step} type="button" data-admin-read-action
-              disabled={Boolean(paperEdit)} onClick={() => setStepIndex(index)} aria-current={index === stepIndex ? "step" : undefined}>
+              disabled={paperEditing} onClick={() => setStepIndex(index)} aria-current={index === stepIndex ? "step" : undefined}>
               <span aria-hidden="true">{index + 1}</span>{step}
             </button>
           ))}
@@ -19442,11 +19512,11 @@ export function Scene_BookBuilder({
 
         {stepIndex === 2 && (
           <>
-          {paperEdit && <div className="book-finishing__paper-edit-switch" role="group" aria-label="写真編集中の表示">
+          {paperEditing && <div className="book-finishing__paper-edit-switch" role="group" aria-label="編集中の表示">
             <button type="button" aria-pressed={paperEditView === "paper"} onClick={() => setPaperEditView("paper")}>紙面を見る</button>
-            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>写真を調整</button>
+            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>{paperStoryDraft ? "語りを編集" : "写真を調整"}</button>
           </div>}
-          <div className="book-finishing__paper-layout" data-edit-view={paperEdit ? paperEditView : undefined}>
+          <div className="book-finishing__paper-layout" data-edit-view={paperEditing ? paperEditView : undefined}>
             <div className="book-finishing__paper-panel">
               {previewEdition ? renderPaperViewer(true) : <p className="text-sm text-white/45">
                 「収録内容」で語りを選ぶと、ここで紙面を確認できます。
@@ -19454,6 +19524,13 @@ export function Scene_BookBuilder({
             </div>
             {!viewerOnly && (
               <aside className="book-finishing__paper-settings">
+                {paperStoryDraft && <BookPaperStoryEditor
+                  draft={paperStoryDraft} media={(bookMediaByAnswerId[paperStoryDraft.id] || []).filter(item => item.asset_type === "audio" && item.storage_path)}
+                  loadAudio={loadPaperAudio} busy={workSaving} error={paperEditError}
+                  onChange={patch => setPaperStoryDraft(current => ({ ...current, ...patch, dirty: true }))}
+                  onPhotos={() => startPaperPhotoEditor(previewEdition.stories.find(item => item.id === paperStoryDraft.id))}
+                  onSave={savePaperStory} onCancel={() => setPaperStoryDraft(null)}
+                />}
                 {paperEdit && editStory && <BookPaperPhotoEditor
                   story={editStory} photos={paperEdit.photos} previewUrl={photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url} variant={selectedBookPhotoLayout(editStory, editVariants)}
                   variants={Object.keys(editVariants)} busy={workSaving || paperAdding} error={paperEditError}
@@ -19471,7 +19548,7 @@ export function Scene_BookBuilder({
                     const id = await addPaperFiles(blobs, entries);
                     if (id) setPaperPickingRecords(false);
                   }}/>}
-                {!paperEdit && <><label className="glass-card book-finishing__paper-qr">
+                {!paperEditing && <><label className="glass-card book-finishing__paper-qr">
                   <input type="checkbox" disabled={readOnly} checked={includeWebBookQr}
                     onChange={event => {
                       setIncludeWebBookQr(event.target.checked);
@@ -19847,7 +19924,7 @@ export function Scene_BookBuilder({
         <div className="book-finishing__width book-finishing__footer-actions">
           <button
             type="button"
-            disabled={Boolean(paperEdit)}
+            disabled={paperEditing}
             onClick={stepIndex === 0 ? onBack : () => setStepIndex(prev => Math.max(prev - 1, 0))}
             className="book-finishing__control"
           >
@@ -19855,7 +19932,7 @@ export function Scene_BookBuilder({
           </button>
 
           {stepIndex < steps.length - 1 ? (
-            <button type="button" disabled={Boolean(paperEdit)} onClick={() => setStepIndex(prev => prev + 1)} className="book-finishing__primary">次へ</button>
+            <button type="button" disabled={paperEditing} onClick={() => setStepIndex(prev => prev + 1)} className="book-finishing__primary">次へ</button>
           ) : !completedBook && (
             <div className="book-finishing__order-footer">
               {displayedOrderAmount > 0 && (canSubmitOrder || studioShippingPreview) &&

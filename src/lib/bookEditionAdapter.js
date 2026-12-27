@@ -17,7 +17,8 @@ export function editionFromBookWork({
       const question = questionForAnswer(answer) || {};
       const theme = resolveBookTheme(question, answer);
       const heading = paper?.storyHeadings?.[answer.id];
-      const body = selectedBookText(answer);
+      const edit = answer.meta_json?.book_story_edit ?? paper?.storyEdits?.[answer.id];
+      const body = (typeof edit?.body === "string" && edit.body.trim()) || selectedBookText(answer);
       const questionText = [question.content, question.text, question.custom_question_text,
         question.question_text_snapshot, answer.question_text, answer.question_text_snapshot]
         .find(text => text?.trim());
@@ -26,14 +27,14 @@ export function editionFromBookWork({
       return {
         id: answer.id,
         sourceUserQuestionId: answer.user_question_id || question.user_question_id || "",
-        question: heading?.question ?? storyTitle,
+        question: (typeof edit?.question === "string" && edit.question.trim()) || (heading?.question ?? storyTitle),
         themeCode: heading?.themeCode ?? theme.themeCode,
         themeLabel: mode === "draft"
           ? currentBookThemeLabel(heading?.themeCode ?? theme.themeCode, heading?.themeLabel ?? theme.themeLabel)
           : heading?.themeLabel ?? theme.themeLabel,
         themeOrder: heading ? heading.themeOrder : theme.themeOrder,
         body,
-        hasAudio: media.some(item => item.asset_type === "audio" && (item.storage_path || item.url)),
+        hasAudio: edit?.includeAudio !== false && media.some(item => item.asset_type === "audio" && (item.storage_path || item.url)),
         photoLayout: paper?.choices?.[answer.id] || null,
         photos: photos.map((item, index) => ({
           id: item.id,
