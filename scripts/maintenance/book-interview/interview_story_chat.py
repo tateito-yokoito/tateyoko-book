@@ -14,6 +14,7 @@ from interview_chat_runtime import (QUEUE_TIMEOUT, ChatStalled, begin, chat_cloc
                                     wait_for_output)
 from interview_editorial_round import fingerprint, original_transcript_rows, story_material
 from interview_episode_ledger import audited_items
+from interview_voice_edits import voice_preserving_edits
 from interview_quality_review import change, load_workspace, paragraphs, read, write
 
 HISTORY = "story-editing-chat.json"
@@ -340,8 +341,10 @@ def submit(console, data):
     reviewed = (verified_proposal(console.case, story, material, body, eligible)
                 or opening_restoration(work, story, body, eligible)
                 or source_reply(work, story, body) or order_reply(console.case, work, story, material, body)
-                or source_wording_proposal(story, material, body))
+                or source_wording_proposal(story, material, body)
+                or voice_preserving_proposal(story, material, body))
     if reviewed:
+        entry.pop("timing", None)
         entry.update(reviewed, status="answered")
         write(path, history)
         return chat_view(console, story_id)
@@ -482,6 +485,17 @@ def source_wording_proposal(story, material, message):
         return None
     return parse_answer({"reply": f"確定済みの元発言にある「{wording}」に戻す案です。",
                          "edits": [{"paragraph": index, "before": old, "after": wording}]}, story)
+
+
+def voice_preserving_proposal(story, material, message):
+    edits = voice_preserving_edits(material, message)
+    if not edits:
+        return None
+    result = parse_answer({
+        "reply": f"確定済みの元発言と照合できた、語尾と言い回し{len(edits[:12])}か所を戻す案です。",
+        "edits": edits[:12],
+    }, story)
+    return result if result.get("proposal") else None
 
 
 def parse_answer(answer, story, eligible=None):
