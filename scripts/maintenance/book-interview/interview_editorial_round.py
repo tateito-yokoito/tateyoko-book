@@ -300,6 +300,9 @@ def assess(case, models, expected=None, ask=None, task=None, output=None):
                 write(case / CACHE, cache)
             run["done"] = len(run["stories"])
             save("running")
+        from interview_story_scores import score_stories
+
+        score_stories(case, targets, materials, inputs, model)
         for story in stories:
             if story["id"] not in run["stories"]:
                 continue

@@ -1462,6 +1462,16 @@ function renderChiefReview(){
   const title=el('h4',selected.title);title.tabIndex=-1;
   storyPanel.append(title,el('p',selected.theme+' ／ '+(review?.result||(inProgress?'再点検待ち':'判定保留'))),
    el('p',review?.reason||''),el('p',chief.stories[selected.id].improvement));
+  const grade=chief.scores?.[selected.id];
+  if(grade){
+   const score=el('details');
+   const total=grade.previousTotal===undefined?grade.total+'／100点':grade.previousTotal+' → '+grade.total+'／100点';
+   score.append(el('summary','仕上がり '+total),el('p',grade.reason));
+   const criteria=el('ul');
+   for(const item of grade.criteria)criteria.append(el('li',item.label+' '+item.points+'／'+item.max+'点'));
+   score.append(criteria);
+   storyPanel.append(score);
+  }
   addProposalButtons(storyPanel,chief.stories[selected.id].proposals);
   const manual=button('見出し・本文を編集',()=>showChiefProposal('edit-'+selected.id));
   manual.className='quality-link';storyPanel.append(manual);
