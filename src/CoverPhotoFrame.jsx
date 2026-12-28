@@ -1,4 +1,5 @@
 import React, {useEffect,useRef,useState} from 'react';
+import { normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle } from './lib/bookPhotoLayout.js';
 
 export function normalizeCoverPhotoTransform(value = {}) {
   const panX = Number(value?.pan_x);
@@ -18,7 +19,8 @@ export function normalizeCoverPhotoTransform(value = {}) {
     rotation: Number.isFinite(rotation) ? ((rotation % 360) + 360) % 360 : 0,
     brightness: Number.isFinite(brightness) ? Math.max(-35, Math.min(35, brightness)) : 0,
     contrast: Number.isFinite(contrast) ? Math.max(0.7, Math.min(1.35, contrast)) : 1,
-    fit_mode: fitMode
+    fit_mode: fitMode,
+    ...(Array.isArray(value?.corners) ? { corners: normalizePaperPhotoAdjustment(value).corners } : {})
   };
 }
 
@@ -44,13 +46,19 @@ export default function CoverPhotoFrame({ photo, showGrid = false, backgroundCol
     return () => observer.disconnect();
   }, []);
 
-  const rotated = transform.rotation % 180 !== 0;
-  const rotatedWidth = rotated ? imageSize.height : imageSize.width;
-  const rotatedHeight = rotated ? imageSize.width : imageSize.height;
+  const angle = transform.rotation * Math.PI / 180;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  const rotatedWidth = imageSize.width * cos + imageSize.height * sin;
+  const rotatedHeight = imageSize.width * sin + imageSize.height * cos;
   const scaleForFrame = transform.fit_mode === "contain" ? Math.min : Math.max;
   const baseScale = frameSize.width && frameSize.height && rotatedWidth && rotatedHeight
     ? scaleForFrame(frameSize.width / rotatedWidth, frameSize.height / rotatedHeight)
     : 1;
+  const sourceWidth = imageSize.width * baseScale;
+  const sourceHeight = imageSize.height * baseScale;
+  const perspective = transform.corners && sourceWidth && sourceHeight
+    ? paperPhotoAdjustmentStyle({ corners: transform.corners }, sourceWidth, sourceHeight).perspective : undefined;
   const renderedWidth = rotatedWidth * baseScale * transform.zoom;
   const renderedHeight = rotatedHeight * baseScale * transform.zoom;
   const maxX = Math.max(0, (renderedWidth - frameSize.width) / 2);
@@ -70,7 +78,8 @@ export default function CoverPhotoFrame({ photo, showGrid = false, backgroundCol
           style={{
             width: imageSize.width ? imageSize.width * baseScale : "100%",
             height: imageSize.height ? imageSize.height * baseScale : "100%",
-            transform: `translate(-50%, -50%) translate(${offsetX}px, ${offsetY}px)`
+            transform: `translate(-50%, -50%) translate(${offsetX}px, ${offsetY}px) rotate(${transform.rotation}deg) scale(${transform.zoom})`,
+            overflow: "hidden"
           }}
         >
           <img
@@ -85,8 +94,8 @@ export default function CoverPhotoFrame({ photo, showGrid = false, backgroundCol
             })}
             className="h-full w-full max-w-none select-none object-fill"
             style={{
-              transform: `rotate(${transform.rotation}deg) scale(${transform.zoom})`,
-              transformOrigin: "center",
+              transform: perspective,
+              transformOrigin: "top left",
               filter: `brightness(${100 + transform.brightness}%) contrast(${transform.contrast})`
             }}
           />
