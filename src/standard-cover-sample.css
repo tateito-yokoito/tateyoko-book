@@ -1,0 +1,17 @@
+.purchase-cover-palette {display:inline-flex;gap:3px}
+.purchase-cover-palette i {width:12px;height:12px;border:1px solid #0002;border-radius:3px}
+.tc-fast-products .standard-sample {
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  aspect-ratio:1.38;background:#f4f0e8;gap:5%;
+}
+.standard-sample-palette {display:grid;gap:4px;width:clamp(11px,7%,18px)}
+.standard-sample-palette i {aspect-ratio:1;border:1px solid #0001;border-radius:20%}
+/* The book starts at 17% of the original photo. Exclude the old printed key at left. */
+.standard-sample-photo {height:100%;aspect-ratio:0.58;overflow:hidden}
+.tc-fast-products .standard-sample-photo img {
+  height:100%;width:auto;max-width:none;aspect-ratio:auto;transform:translateX(-13%);
+}
+@media(max-width:700px){.tc-fast-products .standard-sample{aspect-ratio:1.12}}
+.standard-sample-photo {
+  mask-image:linear-gradient(to right,transparent,#000 5%,#000 79%,transparent);
+}
