@@ -55,8 +55,8 @@ function storyEditingPages(pages, storyId) {
   return { first: edge(-1), last: edge(1) };
 }
 
-export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, onClose, onDownload, downloading, downloadError,
-  onEditPhotos, onEditStory, onPreviewStories, editingPhotos, editingStory, inline = false }) {
+export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, initialPageNumber = null, startAtPhoto = false, onClose, onDownload, downloading, downloadError,
+  onEditPhotos, onEditStory, onPreviewStories, editingPhotos, editingStory, toolbarAction, inline = false }) {
   const stageRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const embedded = inline && !expanded;
@@ -99,9 +99,12 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   useEffect(() => {
     if (!open) return;
     anchorRef.current = null;
-    setPage(initialStoryId ? pages.find(item => item.storyId === initialStoryId)?.pageNumber || 1 : 1);
+    const firstStoryPage = initialStoryId && pages.find(item => item.storyId === initialStoryId);
+    const photoPage = startAtPhoto && initialStoryId
+      && pages.find(item => item.storyId === initialStoryId && item.photoPage?.figures.length);
+    setPage(initialPageNumber ?? (photoPage || firstStoryPage)?.pageNumber ?? 1);
     setZoom(1);
-  }, [open, initialStoryId]);
+  }, [open, initialStoryId, initialPageNumber, startAtPhoto]);
 
   useEffect(() => {
     if (!open) return;
@@ -169,7 +172,10 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
     <header className="flex flex-wrap items-center gap-3 border-b border-[var(--book-line)] px-4 py-3">
       <button type="button" disabled={Boolean(editingId)} onClick={embedded ? () => setExpanded(true) : close}
         className="rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">{embedded ? "全画面" : "閉じる"}</button>
-      <span className="flex-1 text-center text-sm" aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>
+      {toolbarAction ? <div className="flex flex-1 items-center justify-center gap-2 text-sm">
+        <span aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>
+        {toolbarAction}
+      </div> : <span className="flex-1 text-center text-sm" aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>}
       <button type="button" onClick={() => setZoom(value => Math.max(1, value - .5))} aria-label="縮小" className="px-2">−</button>
       <button type="button" onClick={() => setZoom(value => Math.min(3, value + .5))} aria-label="拡大" className="px-2">＋</button>
     </header>
@@ -189,19 +195,20 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
       <button type="button" disabled={pageInDirection(page, 1) === null} onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
     </div>
     {(onDownload || (onEditPhotos || onEditStory) && embedded && visibleStoryIds.length > 0 && !editingId || downloadError) && <footer className="border-t border-[var(--book-line)] p-3 text-center">
+      {onEditPhotos && embedded && !editingId && visibleStoryIds.map(storyId => {
+        const edit = onEditPhotos(storyId);
+        if (!edit) return null;
+        return <button type="button" key={storyId} onClick={edit.open}
+          className={edit.label ? "book-finishing__primary m-1 px-4 py-2 text-sm" : "m-1 rounded-full border border-[var(--book-line)] px-4 py-2 text-sm"}>
+          {edit.label ?? (visibleStoryIds.length > 1 ? `${edit.title}の写真を編集` : "写真を編集")}
+        </button>;
+      })}
       {onEditStory && embedded && !editingId && visibleStoryIds.map(storyId => {
         const edit = onEditStory(storyId);
         const side = visiblePages[0]?.storyId === storyId ? "左ページ" : "右ページ";
         return edit && <button type="button" key={storyId} onClick={edit.open} className="story-preview__pick">
-          <small>{visibleStoryIds.length > 1 ? side : "この語りを編集"}</small>
+          <small>{edit.label ?? (visibleStoryIds.length > 1 ? side : "この語りを編集")}</small>
           <span>{edit.title}</span>
-        </button>;
-      })}
-      {onEditPhotos && embedded && !editingId && visibleStoryIds.map(storyId => {
-        const edit = onEditPhotos(storyId);
-        return edit && <button type="button" key={storyId} onClick={edit.open}
-          className="m-1 rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">
-          {visibleStoryIds.length > 1 ? `${edit.title}の写真を編集` : "写真を編集"}
         </button>;
       })}
       {onDownload && <button type="button" onClick={onDownload} disabled={downloading || editingPhotos} className="rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] px-5 py-2 text-xs">{downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）"}</button>}{downloadError && <p role="alert" className="mt-1 text-xs text-[var(--book-error)]">{downloadError}</p>}</footer>}

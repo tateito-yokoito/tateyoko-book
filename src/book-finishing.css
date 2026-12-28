@@ -860,6 +860,23 @@
   margin-inline: auto;
   background: #edece5;
 }
+.book-paper-photo-editor__edge {
+  position: absolute;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  touch-action: none;
+}
+.book-paper-photo-editor__edge::before {
+  content: "";
+  width: 100%;
+  height: 9px;
+  border: 2px solid white;
+  border-radius: 999px;
+  background: var(--book-primary);
+  box-shadow: 0 1px 3px #0005;
+}
 .book-paper-photo-editor__values {
   min-width: 0;
   display: grid;
@@ -969,3 +986,120 @@
   font-weight: 600;
 }
 .story-preview__pick small { color: var(--book-muted); font-weight: 400; }
+
+.book-paper-photo-editor__photos .book-paper-photo-editor__select[aria-pressed="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-edit-surface);
+  box-shadow: inset 0 0 0 1px var(--book-primary);
+  color: var(--book-primary);
+  font-weight: 700;
+}
+.book-paper-photo-editor__thumb { position: relative; flex: none; }
+.book-paper-photo-editor__check {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border: 1px solid var(--book-surface);
+  border-radius: 50%;
+  background: var(--book-primary);
+  color: var(--book-on-primary);
+}
+
+.book-paper-photo-editor__tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.book-paper-photo-editor__tabs button {
+  min-height: 40px;
+  padding: 4px 2px;
+  white-space: nowrap;
+  color: var(--book-primary);
+}
+.book-paper-photo-editor__tabs button[aria-pressed="true"] {
+  background: var(--book-edit-surface);
+  border-color: var(--book-primary);
+  font-weight: 700;
+}
+.book-paper-photo-editor__panel { min-width: 0; }
+.book-paper-photo-editor__layout-controls { display: grid; gap: 8px; }
+
+.book-finishing__bar-space { flex: 1; }
+.book-finishing__stage-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 2vw, 24px);
+  padding-block: 3px;
+}
+.book-finishing__stage-heading h1 {
+  font-size: clamp(14px, 2.1vw, 23px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.book-finishing__stage-heading .book-finishing__steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 580px);
+  justify-self: center;
+  padding: 0;
+}
+.book-finishing__stage-heading .book-finishing__steps button {
+  gap: clamp(3px, 1vw, 8px);
+  white-space: nowrap;
+}
+.book-finishing__text-action { text-decoration: underline; text-underline-offset: 3px; }
+.book-finishing__photo-index { display: grid; gap: 8px; padding: 12px; }
+.book-finishing__photo-index :is(h2,h3) { font-weight: 700; }
+.book-finishing__photo-index h3 { font-size: 13px; }
+.book-finishing__photo-index ul { margin: 3px 0 0; padding: 0; list-style: none; }
+.book-finishing__photo-index li + li { border-top: 1px solid var(--book-line); }
+.book-finishing__photo-index li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 3px;
+  text-align: left;
+  font-size: 13px;
+}
+.book-finishing__photo-index li button:hover { background: var(--book-edit-surface); }
+.book-finishing__photo-index-thumbs { display: flex; align-items: center; gap: 3px; flex: none; color: var(--book-muted); }
+.book-finishing__photo-index-thumbs img { width: 26px; height: 24px; border-radius: 3px; object-fit: cover; }
+.book-finishing__photo-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  color: var(--book-primary);
+  background: var(--book-edit-surface);
+  font-size: 14px;
+  font-weight: 600;
+}
+.book-finishing__photo-progress strong { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.book-finishing__photo-draft-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 6px 0 2px;
+  background: var(--book-page);
+}
+.book-finishing__photo-draft-actions p { color: var(--book-muted); font-size: 12px; margin-bottom: 4px; }
+.book-finishing__photo-draft-actions p:empty { display: none; }
+.book-finishing__photo-draft-actions > div { display: flex; justify-content: space-between; gap: 6px; }
+.book-finishing__photo-camera { display: none; }
+@media (max-width: 650px), (hover: none) {
+  .book-finishing__photo-camera { display: inline-flex; }
+  .book-finishing__photo-index li button { min-height: 44px; }
+}
+@media (max-width: 420px) {
+  .book-finishing__stage-heading .book-finishing__steps { gap: 2px; }
+  .book-finishing__stage-heading .book-finishing__steps button span { width: 17px; height: 17px; }
+}

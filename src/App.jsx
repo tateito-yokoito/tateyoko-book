@@ -17914,6 +17914,12 @@ export function Scene_BookBuilder({
   const [paperPhotoSizes, setPaperPhotoSizes] = useState({});
   const [paperPhotoChoices, setPaperPhotoChoices] = useState({});
   const [paperEdit, setPaperEdit] = useState(null);
+  const [paperPhotoPanel, setPaperPhotoPanel] = useState("adjust");
+  const [paperPhotoFocus, setPaperPhotoFocus] = useState(null);
+  const [paperPhotoNotice, setPaperPhotoNotice] = useState("");
+  const paperDiscardDialog = useRef(null);
+  const paperDeviceInput = useRef(null);
+  const paperCameraInput = useRef(null);
   const [paperStoryEdits, setPaperStoryEdits] = useState({});
   const [paperStoryDraft, setPaperStoryDraft] = useState(null);
   const paperEditing = Boolean(paperEdit || paperStoryDraft);
@@ -17996,7 +18002,8 @@ export function Scene_BookBuilder({
     }
   }, [finishedBookHref,bookWork?.confirmed_at,showOrderReceipt]);
   const viewerOnly = completedBook || (Boolean(bookProjectId) && !bookWork);
-  const steps = ["表紙", "収録内容", "紙面確認", "注文"];
+  const steps = [[0, "表紙"], [2, "紙面"], [3, "注文"]];
+  const stepLabel = stepIndex === 1 ? "収録・共有の設定" : steps.find(([index]) => index === stepIndex)?.[1];
   const [workSaving, setWorkSaving] = useState(false);
   const [workError, setWorkError] = useState("");
   const [v2AdditionalCounts, setV2AdditionalCounts] = useState({ standard: 0, premium: 0 });
@@ -18922,6 +18929,18 @@ export function Scene_BookBuilder({
   const shownPaperPages = useMemo(() => editedEdition === previewEdition ? previewPages
     : buildBookPages(editedEdition), [editedEdition, previewEdition, previewPages]);
   const editStory = editedEdition?.stories.find(story => story.id === paperEdit?.storyId);
+  const paperPhotoChanged = Boolean(paperEdit && (paperEdit.photos !== paperEdit.savedPhotos || paperEdit.variant !== paperEdit.savedVariant));
+  const paperPhotoStories = previewEdition?.stories || [];
+  const paperPhotoGroups = paperPhotoStories.reduce((groups, story) => {
+    const theme = story.themeLabel || "その他の語り";
+    if (!groups.has(theme)) groups.set(theme, []);
+    groups.get(theme).push(story);
+    return groups;
+  }, new Map());
+  const paperPhotoPage = paperEdit && shownPaperPages.find(page => page.storyId === paperEdit.storyId
+    && page.photoPage?.figures.some(({photo}) => photo.id === paperEdit.selectedId))?.pageNumber;
+  const canEditPaperPhotos = !viewerOnly && !readOnly && !completedBook && coverSettingsReady && Boolean(bookProjectId);
+  const paperPhotoUrl = photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url;
   const editVariants = (() => {
     if (!editStory) return {};
     const references = editedEdition.contributions.filter(item => item.sourceUserQuestionId
@@ -18933,13 +18952,25 @@ export function Scene_BookBuilder({
   const startPaperPhotoEditor = story => {
     setPaperEditError("");
     setPaperStoryDraft(null);
-    setPaperEdit({ storyId: story.id, photos: story.photos, sourceIds: story.photos.map(photo => photo.id),
-      variant: story.photoLayout?.variant || "standard" });
+    const photos = story.photos ?? [];
+    const variant = story.photoLayout?.variant || "standard";
+    setPaperEdit({ storyId: story.id, photos, savedPhotos: photos, sourceIds: photos.map(photo => photo.id),
+      variant, savedVariant: variant, selectedId: photos[0]?.id });
+    setPaperPhotoFocus(story.id);
+    setPaperPhotoPanel(photos.length ? "adjust" : "add");
+    setPaperPhotoNotice("");
+    setPaperEditView("editor");
+  };
+  const returnToPaperPhotoList = () => {
+    paperDiscardDialog.current?.close();
+    setPaperPickingRecords(false);
+    setPaperEdit(null);
+    setPaperPhotoNotice("");
     setPaperEditView("editor");
   };
   const canEditPaperStory = !supabaseClient.operator || supabaseClient.operator === "studio";
   const openPaperEditor = storyId => {
-    if (viewerOnly || readOnly || !coverSettingsReady || !bookProjectId || workSaving || paperEditing) return null;
+    if (!canEditPaperPhotos || workSaving || paperStoryDraft || paperPhotoChanged) return null;
     const story = previewEdition?.stories.find(item => item.id === storyId);
     if (!story) return null;
     if (!canEditPaperStory) return { title: story.question, open: () => startPaperPhotoEditor(story) };
@@ -18947,6 +18978,8 @@ export function Scene_BookBuilder({
       const baseline = bookStories.find(answer => answer.id === story.id)?.meta_json?.book_story_edit
         ?? paperStoryEdits[story.id] ?? null;
       setPaperEditError("");
+      setPaperEdit(null);
+      setPaperPhotoFocus(story.id);
       setPaperStoryDraft({ id: story.id, question: story.question, body: story.body,
         includeAudio: baseline?.includeAudio !== false, baseline, dirty: false });
       setPaperEditView("editor");
@@ -18998,7 +19031,7 @@ export function Scene_BookBuilder({
     }
   };
   const addPaperFiles = async (files, records = []) => {
-    if (!paperEdit || paperAdding || !files.length) return;
+    if (!paperEdit || workSaveLock.current || paperAdding || !files.length) return;
     if (paperEdit.photos.length + files.length > STORY_PHOTO_LIMIT) {
       setPaperEditError(storyPhotoLimitMessage);
       return;
@@ -19018,7 +19051,9 @@ export function Scene_BookBuilder({
         paperLocalUrls.current.push(url);
         photos.push({ id: crypto.randomUUID(), url, paperPreviewUrl, width, height, file, record: records[index], caption: records[index]?.caption || "" });
       }
-      setPaperEdit(current => current?.storyId === paperEdit.storyId ? { ...current, photos: [...current.photos, ...photos] } : current);
+      setPaperEdit(current => current?.storyId === paperEdit.storyId
+        ? { ...current, photos: [...current.photos, ...photos], selectedId: photos[0].id } : current);
+      setPaperPhotoPanel("adjust");
       return photos[0].id;
     } catch (error) {
       setPaperEditError(error.message || "写真を開けませんでした。");
@@ -19027,7 +19062,7 @@ export function Scene_BookBuilder({
     }
   };
   const savePaperEdit = async () => {
-    if (!paperEdit || workSaveLock.current || workSaving || paperAdding || readOnly || viewerOnly) return;
+    if (!paperPhotoChanged || workSaveLock.current || workSaving || paperAdding || !canEditPaperPhotos) return;
     const storyId = paperEdit.storyId;
     const answer = includedStories.find(item => item.id === storyId);
     workSaveLock.current = true;
@@ -19045,6 +19080,7 @@ export function Scene_BookBuilder({
       }
       const photos = [];
       const uploadedMedia = [];
+      let selectedId = paperEdit.selectedId;
       for (const photo of paperEdit.photos) {
         if (!photo.file) { photos.push(photo); continue; }
         let saved = stagedPaperPhotos.current.get(photo.id);
@@ -19084,9 +19120,11 @@ export function Scene_BookBuilder({
           stagedPaperPhotos.current.set(photo.id, saved);
         }
         uploadedMedia.push(saved);
-        photos.push({ ...photo, id:saved.id });
+        if (selectedId === photo.id) selectedId = saved.id;
+        photos.push({ ...photo, url: saved.url, id:saved.id, storage_path:saved.storage_path, file:undefined });
       }
-      const choices = { ...paperPhotoChoices, [storyId]: choicesForPaperEdit(paperEdit, photos) };
+      const variant = selectedBookPhotoLayout(editStory, editVariants);
+      const choices = { ...paperPhotoChoices, [storyId]: choicesForPaperEdit({ ...paperEdit, variant }, photos) };
       const sizes = { ...paperPhotoSizes };
       for (const photo of photos) {
         const dimensions = bookPhotoDimensions(photo.width, photo.height);
@@ -19097,7 +19135,9 @@ export function Scene_BookBuilder({
       setPaperPhotoSizes(sizes);
       setPaperPhotoChoices(choices);
       for (const photo of paperEdit.photos) stagedPaperPhotos.current.delete(photo.id);
-      setPaperEdit(null);
+      setPaperEdit({ ...paperEdit, photos, savedPhotos: photos, variant, savedVariant: variant,
+        sourceIds: photos.map(photo => photo.id), selectedId });
+      setPaperPhotoNotice("写真の編集を確定しました。");
     } catch (error) {
       setPaperEditError(error.message || "写真の編集を保存できませんでした。");
     } finally {
@@ -19147,12 +19187,14 @@ export function Scene_BookBuilder({
         open={inline || paperPreviewOpen}
         printHtml={previewPrintHtml}
         pages={shownPaperPages}
-        initialStoryId={inline ? null : paperPreviewStoryId}
+        initialStoryId={inline ? paperPhotoFocus : paperPreviewStoryId}
+        initialPageNumber={inline ? paperPhotoPage : null}
+        startAtPhoto={inline && Boolean(paperPhotoFocus)}
+        toolbarAction={inline && <button type="button" className="book-finishing__text-action"
+          disabled={paperEditing || workSaving} onClick={() => setStepIndex(1)}>目次</button>}
         onClose={() => setPaperPreviewOpen(false)}
         onDownload={canDownloadDraftPdf ? downloadDraftPdf : null}
         onPreviewStories={loadPreviewStories}
-        onEditStory={inline && canEditPaperStory ? openPaperEditor : null}
-        onEditPhotos={inline && !canEditPaperStory ? openPaperEditor : null}
         editingStory={paperStoryDraft?.id}
         editingPhotos={paperEdit?.storyId}
         downloading={draftPdfStatus === "loading"}
@@ -19210,7 +19252,7 @@ export function Scene_BookBuilder({
             <ChevronLeft size={19} aria-hidden="true" />
             <span>BOOKホームへ</span>
           </button>
-          <h1>BOOKを仕上げる</h1>
+          <span className="book-finishing__bar-space" />
           {(viewerOnly || readOnly) && <span className="book-finishing__read-only">閲覧専用</span>}
           {!readOnly && operatorDraft?.save && <button type="button" className="book-finishing__control"
             onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:paperPhotoChoices})}>下書き保存</button>}
@@ -19222,14 +19264,17 @@ export function Scene_BookBuilder({
             <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
-        <nav className="book-finishing__steps book-finishing__width" aria-label="BOOKを仕上げる工程">
-          {steps.map((step, index) => (
-            <button key={step} type="button" data-admin-read-action
-              disabled={paperEditing} onClick={() => setStepIndex(index)} aria-current={index === stepIndex ? "step" : undefined}>
-              <span aria-hidden="true">{index + 1}</span>{step}
-            </button>
-          ))}
-        </nav>
+        <div className="book-finishing__stage-heading book-finishing__width">
+          <h1>BOOKを仕上げる</h1>
+          <nav className="book-finishing__steps" aria-label="BOOKを仕上げる工程">
+            {steps.map(([index, label], position) => (
+              <button key={index} type="button" data-admin-read-action disabled={paperEditing}
+                onClick={() => setStepIndex(index)} aria-current={(stepIndex === 1 ? 2 : stepIndex) === index ? "step" : undefined}>
+                <span aria-hidden="true">{position + 1}</span>{label}
+              </button>
+            ))}
+          </nav>
+        </div>
       </header>
 
       {paperPreviewOpen && previewEdition && renderPaperViewer(false)}
@@ -19247,7 +19292,7 @@ export function Scene_BookBuilder({
       </dialog>
 
       <div ref={stepPanelRef} className="book-finishing__scroll flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <section className="book-finishing__width book-finishing__content" aria-label={steps[stepIndex]}>
+        <section className="book-finishing__width book-finishing__content" aria-label={stepLabel}>
         {stepIndex === 0 && (
           <div className="book-finishing__cover-step">
             <div className="book-finishing__cover-layout">
@@ -19376,7 +19421,8 @@ export function Scene_BookBuilder({
         {stepIndex === 1 && (
           <div className="book-finishing__stories space-y-4">
             <div className="glass-card book-finishing__story-summary">
-              <h2 className="book-finishing__heading">語りの確認</h2>
+              <h2 className="book-finishing__heading">収録・共有の設定</h2>
+              <button type="button" className="book-finishing__control" onClick={() => setStepIndex(2)}>紙面に戻る</button>
 
               <p className="text-white/40 text-xs tracking-widest">
                 {includedStoryIds.length} / {bookStories.length} 件の語りを収録
@@ -19512,14 +19558,15 @@ export function Scene_BookBuilder({
 
         {stepIndex === 2 && (
           <>
-          {paperEditing && <div className="book-finishing__paper-edit-switch" role="group" aria-label="編集中の表示">
+          {(paperEditing || (canEditPaperPhotos && paperPhotoStories.length > 0)) && <div className="book-finishing__paper-edit-switch" role="group" aria-label="紙面の表示">
             <button type="button" aria-pressed={paperEditView === "paper"} onClick={() => setPaperEditView("paper")}>紙面を見る</button>
-            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>{paperStoryDraft ? "語りを編集" : "写真を調整"}</button>
+            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>{paperStoryDraft ? "語りを編集" : paperEdit ? "写真を編集" : "写真一覧"}</button>
           </div>}
-          <div className="book-finishing__paper-layout" data-edit-view={paperEditing ? paperEditView : undefined}>
+          <div className="book-finishing__paper-layout" data-edit-view={paperEditing || (canEditPaperPhotos && paperPhotoStories.length > 0) ? paperEditView : undefined}>
             <div className="book-finishing__paper-panel">
               {previewEdition ? renderPaperViewer(true) : <p className="text-sm text-white/45">
-                「収録内容」で語りを選ぶと、ここで紙面を確認できます。
+                収録する語りを選ぶと、ここで紙面を確認できます。
+                <button type="button" className="book-finishing__control ml-2" onClick={() => setStepIndex(1)}>語りを選ぶ</button>
               </p>}
             </div>
             {!viewerOnly && (
@@ -19534,10 +19581,61 @@ export function Scene_BookBuilder({
                 {paperEdit && editStory && <BookPaperPhotoEditor
                   story={editStory} photos={paperEdit.photos} previewUrl={photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url} variant={selectedBookPhotoLayout(editStory, editVariants)}
                   variants={Object.keys(editVariants)} busy={workSaving || paperAdding} error={paperEditError}
+                  initialSelectedId={paperEdit.selectedId}
+                  onPhotoSelect={selectedId => setPaperEdit(current => ({ ...current, selectedId }))}
+                  activePanel={paperPhotoPanel} onPanelChange={setPaperPhotoPanel} externalActions
                   onChange={(photos, variant) => setPaperEdit(current => ({ ...current, photos, variant }))}
-                  onCancel={() => setPaperEdit(null)} onSave={savePaperEdit} onFiles={addPaperFiles}
-                  onRecords={recordPhotoStore ? () => setPaperPickingRecords(true) : null}
+                  addPanel={<div className="flex flex-wrap gap-2">
+                    {recordPhotoStore && <button type="button" className="book-finishing__control" onClick={() => setPaperPickingRecords(true)}>記録から選ぶ</button>}
+                    <button type="button" className="book-finishing__control" onClick={() => paperDeviceInput.current.click()}>端末から選ぶ</button>
+                    <button type="button" className="book-finishing__control book-finishing__photo-camera" onClick={() => paperCameraInput.current.click()}>撮影する</button>
+                    {[{ ref: paperDeviceInput, multiple: true }, { ref: paperCameraInput, capture: "environment" }].map(({ref, multiple, capture}) =>
+                      <input key={capture || "device"} ref={ref} hidden type="file" accept="image/*" multiple={multiple} capture={capture}
+                        onChange={event => {
+                          const files = [...event.target.files];
+                          event.target.value = "";
+                          addPaperFiles(files);
+                        }} />)}
+                  </div>}
+                  afterEditor={canEditPaperStory && <button type="button" className="book-finishing__text-action"
+                    disabled={paperPhotoChanged || workSaving || paperAdding}
+                    onClick={() => openPaperEditor(paperEdit.storyId)?.open()}>語りを編集</button>}
                 />}
+                {paperEdit && editStory && <div className="book-finishing__photo-draft-actions">
+                  <p role="status">{paperPhotoChanged ? "紙面に仮反映しています。確定するまで保存されません。" : paperPhotoNotice}</p>
+                  <div>
+                    <button type="button" className="book-finishing__control" disabled={workSaving || paperAdding}
+                      onClick={() => paperPhotoChanged ? paperDiscardDialog.current.showModal() : returnToPaperPhotoList()}>リストに戻る</button>
+                    <button type="button" className="book-finishing__primary" disabled={!paperPhotoChanged || workSaving || paperAdding}
+                      onClick={savePaperEdit}>{workSaving ? "保存中…" : "編集を確定"}</button>
+                  </div>
+                </div>}
+                <dialog ref={paperDiscardDialog} className="book-finishing__binding-video" aria-labelledby="paper-discard-title">
+                  <h2 id="paper-discard-title">写真の編集を取り消しますか？</h2>
+                  <p>今回の編集は保存されず、紙面は確定済みの状態に戻ります。</p>
+                  <div className="flex flex-wrap justify-end gap-2 mt-4">
+                    <button type="button" className="book-finishing__control" autoFocus onClick={() => paperDiscardDialog.current.close()}>編集を続ける</button>
+                    <button type="button" className="book-finishing__primary" onClick={returnToPaperPhotoList}>変更を破棄して戻る</button>
+                  </div>
+                </dialog>
+                {!paperEditing && canEditPaperPhotos && paperPhotoStories.length > 0 && <section className="glass-card book-finishing__photo-index" aria-label="写真を添える">
+                  <h2>写真を添える</h2>
+                  <p className="book-finishing__photo-progress" role="status">
+                    <span>写真を添えた語り</span> <strong>{paperPhotoStories.filter(story => story.photos?.length).length} / {paperPhotoStories.length}話</strong>
+                  </p>
+                  {[...paperPhotoGroups].map(([theme, stories]) => <section key={theme}>
+                    <h3>{theme}</h3>
+                    <ul>{stories.map(story => <li key={story.id}>
+                      <button type="button" disabled={workSaving} onClick={() => startPaperPhotoEditor(story)}>
+                        <span>{story.question}</span>
+                        <span className="book-finishing__photo-index-thumbs">
+                          {story.photos?.length ? <>{story.photos.map(photo => <img key={photo.id} src={paperPhotoUrl(photo)} alt="" loading="lazy" />)}
+                            <span className="sr-only">{story.photos.length}枚</span></> : <small>写真なし</small>}
+                        </span>
+                      </button>
+                    </li>)}</ul>
+                  </section>)}
+                </section>}
                 {paperEdit && paperPickingRecords && recordPhotoStore && <FamilyRecordPicker store={recordPhotoStore} personId={project.subject_person_id}
                   kind="photo" max={STORY_PHOTO_LIMIT - paperEdit.photos.length} onlyRelated
                   excludedIds={new Set([...(bookMediaByAnswerId[paperEdit.storyId] || []).map(item => item.recordAssetId),
@@ -19925,14 +20023,14 @@ export function Scene_BookBuilder({
           <button
             type="button"
             disabled={paperEditing}
-            onClick={stepIndex === 0 ? onBack : () => setStepIndex(prev => Math.max(prev - 1, 0))}
+            onClick={stepIndex === 0 ? onBack : () => setStepIndex(stepIndex === 3 || stepIndex === 1 ? 2 : 0)}
             className="book-finishing__control"
           >
             戻る
           </button>
 
-          {stepIndex < steps.length - 1 ? (
-            <button type="button" disabled={paperEditing} onClick={() => setStepIndex(prev => prev + 1)} className="book-finishing__primary">次へ</button>
+          {stepIndex < 3 ? (
+            <button type="button" disabled={paperEditing} onClick={() => setStepIndex(stepIndex === 2 ? 3 : 2)} className="book-finishing__primary">次へ</button>
           ) : !completedBook && (
             <div className="book-finishing__order-footer">
               {displayedOrderAmount > 0 && (canSubmitOrder || studioShippingPreview) &&
