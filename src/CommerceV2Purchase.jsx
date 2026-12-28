@@ -1,3 +1,4 @@
+import { StandardSwatches } from './StandardCoverSample.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
 import { guestTrialClaimRequested, guestTrialReturnUrl } from './lib/guestTrialClaim.js';
@@ -347,11 +348,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
                 <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs">
                   {value === 'standard' ? <>
                     <span className="whitespace-nowrap">表紙は4色</span>
-                    <span className="inline-flex gap-0.5" aria-hidden="true">
-                      {['#e7dfd0', '#c99299', '#818e72', '#273c5f'].map(color => (
-                        <span key={color} className="h-3 w-3 rounded-sm border border-black/15" style={{ backgroundColor: color }} />
-                      ))}
-                    </span>
+                    <StandardSwatches className="purchase-cover-palette" />
                   </> : '箔押し'}
                 </span>
                 <span className="block pt-3 text-xl font-bold">{yen(catalogPrices?.[value])}<small className="ml-1 text-xs font-normal">税込</small></span>

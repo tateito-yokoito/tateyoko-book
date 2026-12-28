@@ -1,3 +1,4 @@
+import StandardCoverSample from './StandardCoverSample.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, BookOpen, Check, ChevronRight, Pause, Play, ShieldCheck, X } from 'lucide-react';
 import { STORY_THEMES } from './lib/storyThemes.js';
@@ -161,7 +162,7 @@ export default function TrialCompletionExperience({ stories = [], mode = 'self',
             {quote?.family_price && <p className="tc-small">ご家族向け特別価格を適用しています。お申し込み内容で総額をご確認ください。</p>}</div>
           <h4 className="tc-fast-included-title">基本料金に含まれるもの</h4>
           <div className="tc-fast-products" aria-label="基本料金に含まれる二つの作品">
-            <figure><img src="/site/hp-story-preview/price-book-rose-user.png" alt="たて糸♾️よこ糸ブックのダスティローズの表紙と色見本" loading="lazy" /><figcaption><strong>たて糸♾️よこ糸ブック</strong><span>出版社監修・B5判ソフトカバー1冊、80〜100ページ程度。語った文章と写真を、一冊に。</span></figcaption></figure>
+            <figure><StandardCoverSample /><figcaption><strong>たて糸♾️よこ糸ブック</strong><span>出版社監修・B5判ソフトカバー1冊、80〜100ページ程度。語った文章と写真を、一冊に。</span></figcaption></figure>
             <figure><img src="/site/hp-story-preview/web-book-user.png" alt="スマートフォンで見るWebブックのイメージ" loading="lazy" /><figcaption><strong>たて糸♾️よこ糸Webブック</strong><span>文章・写真、声と動画に触れられる作品。動画は任意で2本まで。家族とのシェアも。</span></figcaption></figure>
           </div>
           <p className="tc-fast-included">問いに声で語り、文章に整え、写真とともに作品へ。完成前に内容を確認できます。</p>

@@ -1,3 +1,4 @@
+import { StandardSwatches } from '../StandardCoverSample.jsx';
 import { interviews } from './published-interviews.js';
 import React, { useState } from 'react';
 import HpWordmark from '../HpWordmark.jsx';
@@ -207,9 +208,7 @@ function Pricing() {
         <p>軽やかで、手に取りやすい一冊。</p>
         <span className="binding">上質なソフトカバー</span>
         <span className="finish">表紙は4色
-          <span className="swatches" role="img" aria-label="アイボリー、ダスティローズ、セージグリーン、ネイビー">
-            {['#e7dfd0','#c99299','#818e72','#273c5f'].map(color=><i key={color} style={{backgroundColor:color}} />)}
-          </span>
+          <StandardSwatches className="swatches" />
         </span>
         <span><strong>35,000</strong>円<span className="tax">税込</span></span>
       </div>

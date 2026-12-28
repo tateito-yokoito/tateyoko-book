@@ -1,3 +1,4 @@
+import StandardCoverSample from './StandardCoverSample.jsx';
 import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import BrandLogo from './BrandLogo.jsx';
@@ -38,7 +39,7 @@ export default function GiftThreeCompletionExperience({
         <p>本編では、先ほどの3つの語りを引き継ぎ、テーマごとの問いに答えながら人生をたどっていきます。</p>
         <h3 className="g3-completion-products-title">語りは2つの作品に。</h3>
         <div className="tc-fast-products" aria-label="語りから生まれる二つの作品">
-          <figure><img src="/site/hp-story-preview/price-book-rose-user.png" alt="たて糸♾️よこ糸ブックの表紙イメージ" loading="lazy" />
+          <figure><StandardCoverSample />
             <figcaption><strong>たて糸♾️よこ糸ブック</strong><span>語った文章と写真を、一冊に。</span></figcaption></figure>
           <figure><img src="/site/hp-story-preview/web-book-user.png" alt="スマートフォンで見るWebブックのイメージ" loading="lazy" />
             <figcaption><strong>たて糸♾️よこ糸Webブック</strong><span>文章・写真、声と動画に触れられる作品。</span></figcaption></figure>

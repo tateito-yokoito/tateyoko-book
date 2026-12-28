@@ -1,8 +1,12 @@
+import { syncCoverFaq } from "./scripts/standard-cover-faq.mjs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), {
+    name: "standard-cover-faq",
+    buildStart() { syncCoverFaq("public/book-hp/index.html"); },
+  }],
   base: "/",
   build: {
     rollupOptions: {

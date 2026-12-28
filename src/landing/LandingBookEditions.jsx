@@ -1,12 +1,7 @@
 import React from 'react';
 import './book-editions.css';
 
-const COLORS = [
-  { id:'ivory', label:'アイボリー', color:'#e9e1d1', ink:'#28312c' },
-  { id:'rose', label:'ダスティローズ', color:'#bb8f8d', ink:'#292b29' },
-  { id:'sage', label:'セージグリーン', color:'#a5ad92', ink:'#28312c' },
-  { id:'navy', label:'ネイビー', color:'#182a43', ink:'#f4f0e5' },
-];
+import { STANDARD_REPRINT_COLORS as COLORS } from '../lib/bookReprints.js';
 
 function BookObject({ premium = false, color }) {
   return <div className={`hp-edition-scene ${premium ? 'hp-edition-scene-premium' : 'hp-edition-scene-standard'}`} role="img" aria-label={premium ? '深緑の布貼り、薄く端正なB5上製本の表紙デザイン見本。たて糸♾️よこ糸、紡木誠、2026年3月を金色で配置。ロゴマークなし。' : `${color.label}の薄いソフトカバーと写真表紙、本文の小口を見せるB5ブックの見本。`}>
@@ -36,7 +31,7 @@ export default function LandingBookEditions() {
       <section className="hp-edition hp-edition-standard" aria-labelledby="hp-standard-title">
         <header><p className="hp-label">標準の一冊</p><h3 id="hp-standard-title">たて糸♾️よこ糸ブック</h3></header>
         <div className="hp-edition-options" role="group" aria-label="表紙カラー4色の見本。掲載画像はセージグリーン。">
-          {COLORS.map(c=><span key={c.id} className="hp-edition-color"><span className="hp-edition-swatch" style={{backgroundColor:c.color}} /><span>{c.label}</span></span>)}
+          {COLORS.map(c=><span key={c.value} className="hp-edition-color"><span className="hp-edition-swatch" style={{backgroundColor:c.swatch ?? c.value}} /><span>{c.label}</span></span>)}
         </div>
         <div className="hp-edition-scene hp-edition-scene-approved">
           <img className="hp-edition-approved-image" src="/site/hp-renewal/standard-softcover-wide-photo-v6.webp" width="740" height="1180" loading="lazy" decoding="async" alt="セージグリーンのたて糸♾️よこ糸ブック。薄いソフトカバーと上部・側面の小口が見え、表紙には家族の自然なひとときの写真を大きく配置。" />
