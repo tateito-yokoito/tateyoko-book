@@ -19247,24 +19247,10 @@ export function Scene_BookBuilder({
         />
       )}
       <header className="book-finishing__header">
-        <div className="book-finishing__bar book-finishing__width">
-          <button type="button" onClick={onBack} aria-label="戻る" className="book-finishing__back">
-            <ChevronLeft size={19} aria-hidden="true" />
-            <span>BOOKホームへ</span>
-          </button>
-          <span className="book-finishing__bar-space" />
-          {(viewerOnly || readOnly) && <span className="book-finishing__read-only">閲覧専用</span>}
-          {!readOnly && operatorDraft?.save && <button type="button" className="book-finishing__control"
-            onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:paperPhotoChoices})}>下書き保存</button>}
-          <button type="button" onClick={openPaperPreview} disabled={paperEditing} className="book-finishing__proof"
-            aria-label="現在の紙面プレビューを開く">
-            <BookOpen size={18} aria-hidden="true" />
-            <span>紙面プレビュー</span>
-            {previewEdition && <small>B5・{previewPages.length}ページ</small>}
-            <ChevronRight size={16} aria-hidden="true" />
-          </button>
-        </div>
         <div className="book-finishing__stage-heading book-finishing__width">
+          <button type="button" onClick={onBack} aria-label="BOOKホームへ" title="BOOKホームへ" className="book-finishing__back">
+            <ChevronLeft size={19} aria-hidden="true" />
+          </button>
           <h1>BOOKを仕上げる</h1>
           <nav className="book-finishing__steps" aria-label="BOOKを仕上げる工程">
             {steps.map(([index, label], position) => (
@@ -19274,6 +19260,16 @@ export function Scene_BookBuilder({
               </button>
             ))}
           </nav>
+          <div className="book-finishing__heading-actions">
+            {(viewerOnly || readOnly) && <span className="book-finishing__read-only">閲覧専用</span>}
+            {!readOnly && operatorDraft?.save && <button type="button" className="book-finishing__control"
+              onClick={()=>operatorDraft.save({title:bookTitle,subtitle:bookSubtitle,footerText:bookFooterText,color:printCoverColor,cover:coverPhoto,ids:includedStoryIds,choices:paperPhotoChoices})}>下書き保存</button>}
+            {stepIndex !== 2 && previewEdition && <button type="button" onClick={openPaperPreview} className="book-finishing__proof"
+              aria-label="現在の紙面プレビューを開く" title="紙面プレビュー">
+              <BookOpen size={17} aria-hidden="true" />
+              <span>紙面プレビュー</span>
+            </button>}
+          </div>
         </div>
       </header>
 
