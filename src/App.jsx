@@ -45,6 +45,8 @@ import { LEGACY_STANDARD_IVORY, STANDARD_MIST_LAVENDER, STANDARD_REPRINT_COLORS,
 import { bookCoverFirstPaint } from "./lib/bookCoverFirstPaint.js";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import BookPaperPhotoEditor from "./BookPaperPhotoEditor.jsx";
+import CoverPhotoFrame, { normalizeCoverPhotoTransform } from "./CoverPhotoFrame.jsx";
+import CoverPhotoCorrectionFlow from "./CoverPhotoCorrectionFlow.jsx";
 import BookPaperStoryEditor from "./BookPaperStoryEditor.jsx";
 import { bookPhotoDimensions, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, planBookStoryPhotos,
   selectedBookPhotoLayout } from "./lib/bookPhotoLayout.js";
@@ -14569,15 +14571,6 @@ const LEGACY_IVORY_COVER = {
   softcoverImage: "/site/book-covers/softcover-paper-ivory.jpg"
 };
 
-const DEFAULT_COVER_PHOTO_TRANSFORM = {
-  pan_x: 0,
-  pan_y: 0,
-  zoom: 1,
-  rotation: 0,
-  brightness: 0,
-  contrast: 1,
-  fit_mode: "contain"
-};
 
 const DEFAULT_COVER_SUGGESTIONS = [
   { title: "未来へつなぐ記憶", subtitle: "これまでの歩みを、次の世代へ" },
@@ -14632,111 +14625,6 @@ function normalizeBookShippingAddress(value = {}) {
       key,
       typeof value?.[key] === "string" ? value[key] : ""
     ])
-  );
-}
-
-function normalizeCoverPhotoTransform(value = {}) {
-  const panX = Number(value?.pan_x);
-  const panY = Number(value?.pan_y);
-  const zoom = Number(value?.zoom);
-  const rotation = Number(value?.rotation);
-  const brightness = Number(value?.brightness);
-  const contrast = Number(value?.contrast);
-  // 既存の保存データは従来どおり枠いっぱいに表示し、新しく選ぶ写真だけ
-  // DEFAULT_COVER_PHOTO_TRANSFORM の contain から始めます。
-  const fitMode = value?.fit_mode === "contain" ? "contain" : "cover";
-
-  return {
-    pan_x: Number.isFinite(panX) ? Math.max(-2, Math.min(2, panX)) : 0,
-    pan_y: Number.isFinite(panY) ? Math.max(-2, Math.min(2, panY)) : 0,
-    zoom: Number.isFinite(zoom) ? Math.max(1, Math.min(3, zoom)) : 1,
-    rotation: Number.isFinite(rotation) ? ((rotation % 360) + 360) % 360 : 0,
-    brightness: Number.isFinite(brightness) ? Math.max(-35, Math.min(35, brightness)) : 0,
-    contrast: Number.isFinite(contrast) ? Math.max(0.7, Math.min(1.35, contrast)) : 1,
-    fit_mode: fitMode
-  };
-}
-
-function CoverPhotoFrame({ photo, showGrid = false, backgroundColor = "rgba(0,0,0,.1)", className = "" }) {
-  const frameRef = useRef(null);
-  const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
-  const [loadedImage, setLoadedImage] = useState({ url: null, width: 0, height: 0 });
-  const imageSize = loadedImage.url === photo?.url
-    ? loadedImage
-    : { width: 0, height: 0 };
-  const transform = normalizeCoverPhotoTransform(photo?.transform);
-
-  useEffect(() => {
-    const node = frameRef.current;
-    if (!node) return undefined;
-    const update = () => {
-      const rect = node.getBoundingClientRect();
-      setFrameSize({ width: rect.width, height: rect.height });
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  const rotated = transform.rotation % 180 !== 0;
-  const rotatedWidth = rotated ? imageSize.height : imageSize.width;
-  const rotatedHeight = rotated ? imageSize.width : imageSize.height;
-  const scaleForFrame = transform.fit_mode === "contain" ? Math.min : Math.max;
-  const baseScale = frameSize.width && frameSize.height && rotatedWidth && rotatedHeight
-    ? scaleForFrame(frameSize.width / rotatedWidth, frameSize.height / rotatedHeight)
-    : 1;
-  const renderedWidth = rotatedWidth * baseScale * transform.zoom;
-  const renderedHeight = rotatedHeight * baseScale * transform.zoom;
-  const maxX = Math.max(0, (renderedWidth - frameSize.width) / 2);
-  const maxY = Math.max(0, (renderedHeight - frameSize.height) / 2);
-  const offsetX = Math.max(-maxX, Math.min(maxX, transform.pan_x * frameSize.width));
-  const offsetY = Math.max(-maxY, Math.min(maxY, transform.pan_y * frameSize.height));
-
-  return (
-    <div
-      ref={frameRef}
-      className={`overflow-hidden ${className}`}
-      style={{ backgroundColor }}
-    >
-      {photo?.url && (
-        <div
-          className="absolute left-1/2 top-1/2"
-          style={{
-            width: imageSize.width ? imageSize.width * baseScale : "100%",
-            height: imageSize.height ? imageSize.height * baseScale : "100%",
-            transform: `translate(-50%, -50%) translate(${offsetX}px, ${offsetY}px)`
-          }}
-        >
-          <img
-            key={photo.url}
-            src={photo.url}
-            alt=""
-            draggable="false"
-            onLoad={event => setLoadedImage({
-              url: photo.url,
-              width: event.currentTarget.naturalWidth || 1,
-              height: event.currentTarget.naturalHeight || 1
-            })}
-            className="h-full w-full max-w-none select-none object-fill"
-            style={{
-              transform: `rotate(${transform.rotation}deg) scale(${transform.zoom})`,
-              transformOrigin: "center",
-              filter: `brightness(${100 + transform.brightness}%) contrast(${transform.contrast})`
-            }}
-          />
-        </div>
-      )}
-      {showGrid && (
-        <div className="pointer-events-none absolute inset-0">
-          <span className="absolute left-1/3 top-0 h-full w-px bg-white/35" />
-          <span className="absolute left-2/3 top-0 h-full w-px bg-white/35" />
-          <span className="absolute left-0 top-1/3 h-px w-full bg-white/35" />
-          <span className="absolute left-0 top-2/3 h-px w-full bg-white/35" />
-          <span className="absolute inset-0 border border-white/70" />
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -14810,265 +14698,6 @@ function CoverPerspectivePlane({ children, bindingType = "hardcover", planeClass
         {children}
       </div>
     </div>
-  );
-}
-
-function CoverPhotoCorrectionFlow({
-  open,
-  photo,
-  onClose,
-  onComplete,
-  onRemove,
-  busy = false
-}) {
-  const [draft, setDraft] = useState(null);
-  const draftRef = useRef(null);
-  const fileInputRef = useRef(null);
-  const frameRef = useRef(null);
-  const pointersRef = useRef(new Map());
-  const gestureRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const nextDraft = photo ? {
-      ...photo,
-      transform: normalizeCoverPhotoTransform(photo.transform)
-    } : null;
-    draftRef.current = nextDraft;
-    setDraft(nextDraft);
-    pointersRef.current.clear();
-    gestureRef.current = null;
-  }, [open, photo]);
-
-  if (!open) return null;
-
-  const selectFile = event => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file?.type?.startsWith("image/")) return;
-    if (draftRef.current?.url?.startsWith("blob:") && draftRef.current.url !== photo?.url) {
-      try { URL.revokeObjectURL(draftRef.current.url); } catch (_error) {}
-    }
-    const url = URL.createObjectURL(file);
-    const nextDraft = {
-      file,
-      url,
-      name: file.name || "cover-photo",
-      transform: { ...DEFAULT_COVER_PHOTO_TRANSFORM }
-    };
-    draftRef.current = nextDraft;
-    setDraft(nextDraft);
-  };
-
-  const updateTransform = patch => {
-    setDraft(current => {
-      if (!current) return current;
-      const nextDraft = {
-        ...current,
-        transform: normalizeCoverPhotoTransform({ ...current.transform, ...patch })
-      };
-      draftRef.current = nextDraft;
-      return nextDraft;
-    });
-  };
-
-  const pointerDistance = points => Math.hypot(
-    points[0].clientX - points[1].clientX,
-    points[0].clientY - points[1].clientY
-  );
-
-  const handlePointerDown = event => {
-    if (!draft) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    pointersRef.current.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
-    const points = [...pointersRef.current.values()];
-    if (points.length === 1) {
-      gestureRef.current = { type: "pan", x: event.clientX, y: event.clientY };
-    } else if (points.length === 2) {
-      gestureRef.current = {
-        type: "pinch",
-        distance: pointerDistance(points),
-        zoom: normalizeCoverPhotoTransform(draft.transform).zoom
-      };
-    }
-  };
-
-  const handlePointerMove = event => {
-    if (!pointersRef.current.has(event.pointerId) || !draft) return;
-    pointersRef.current.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
-    const points = [...pointersRef.current.values()];
-    const rect = frameRef.current?.getBoundingClientRect();
-    if (!rect?.width || !rect?.height) return;
-
-    if (points.length === 1 && gestureRef.current?.type === "pan") {
-      const current = normalizeCoverPhotoTransform(draftRef.current?.transform);
-      const dx = event.clientX - gestureRef.current.x;
-      const dy = event.clientY - gestureRef.current.y;
-      gestureRef.current = { type: "pan", x: event.clientX, y: event.clientY };
-      updateTransform({
-        pan_x: current.pan_x + dx / rect.width,
-        pan_y: current.pan_y + dy / rect.height
-      });
-    } else if (points.length === 2 && gestureRef.current?.type === "pinch") {
-      const distance = pointerDistance(points);
-      updateTransform({ zoom: gestureRef.current.zoom * distance / Math.max(1, gestureRef.current.distance) });
-    }
-  };
-
-  const handlePointerEnd = event => {
-    pointersRef.current.delete(event.pointerId);
-    const points = [...pointersRef.current.values()];
-    if (points.length === 1) {
-      gestureRef.current = { type: "pan", x: points[0].clientX, y: points[0].clientY };
-    } else {
-      gestureRef.current = null;
-    }
-  };
-
-  const transform = normalizeCoverPhotoTransform(draft?.transform);
-
-  return createPortal(
-    <div className="book-cover-photo-tone fixed inset-0 z-[120] flex items-center justify-center bg-[#020817]/95 px-4 py-5">
-      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={selectFile} />
-      <div className="book-cover-photo-sheet flex max-h-full w-full max-w-[720px] flex-col overflow-y-auto rounded-[28px] border border-white/10 bg-[#07101f] p-4 sm:p-6">
-        <div className="relative mb-5 flex h-10 items-center justify-center">
-          <p className="text-narrative text-[1rem] text-white/82">表紙の写真</p>
-          <button
-            type="button"
-            onClick={() => {
-              if (draftRef.current?.url?.startsWith("blob:") && draftRef.current.url !== photo?.url) {
-                try { URL.revokeObjectURL(draftRef.current.url); } catch (_error) {}
-              }
-              onClose();
-            }}
-            disabled={busy}
-            className="absolute right-0 h-10 rounded-full border border-white/10 px-4 text-xs text-white/55"
-          >
-            キャンセル
-          </button>
-        </div>
-
-        {!draft ? (
-          <div className="flex min-h-[360px] flex-col items-center justify-center rounded-[24px] border border-white/8 bg-black/20 px-6">
-            <ImageIcon size={34} className="mb-6 text-white/30" strokeWidth={1.4} />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="btn-quiet rounded-full bg-white/10 px-10 py-4 text-white/82"
-            >
-              写真を選ぶ
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="rounded-[22px] bg-black/55 p-3 sm:p-6">
-              <div
-                ref={frameRef}
-                className="relative mx-auto aspect-[4/3] w-full max-w-[600px] cursor-grab overflow-hidden rounded-[2px] bg-black active:cursor-grabbing touch-none"
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerEnd}
-                onPointerCancel={handlePointerEnd}
-              >
-                <CoverPhotoFrame
-                  photo={draft}
-                  showGrid
-                  backgroundColor="#000"
-                  className="absolute inset-0 h-full w-full"
-                />
-              </div>
-            </div>
-
-            <div className="mt-5 space-y-4 px-1 sm:px-4">
-              <div className="grid grid-cols-[auto_1fr_auto] items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => updateTransform({ rotation: transform.rotation + 90 })}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 text-white/60"
-                  aria-label="90度回転"
-                >
-                  <RotateCw size={18} strokeWidth={1.7} />
-                </button>
-                <input
-                  type="range"
-                  min="1"
-                  max="3"
-                  step="0.01"
-                  value={transform.zoom}
-                  onInput={event => updateTransform({ zoom: Number(event.currentTarget.value) })}
-                  onChange={event => updateTransform({ zoom: Number(event.target.value) })}
-                  aria-label="拡大率"
-                  className="w-full accent-[#d9a94f]"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const resetTransform = { ...DEFAULT_COVER_PHOTO_TRANSFORM };
-                    draftRef.current = draftRef.current
-                      ? { ...draftRef.current, transform: resetTransform }
-                      : draftRef.current;
-                    setDraft(current => current ? { ...current, transform: resetTransform } : current);
-                  }}
-                  className="h-10 rounded-full border border-white/12 px-3 text-[0.65rem] text-white/48"
-                >
-                  元に戻す
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <label className="text-[0.66rem] tracking-wider text-white/42">
-                  明るさ
-                  <input
-                    type="range"
-                    min="-35"
-                    max="35"
-                    step="1"
-                    value={transform.brightness}
-                    onInput={event => updateTransform({ brightness: Number(event.currentTarget.value) })}
-                    onChange={event => updateTransform({ brightness: Number(event.target.value) })}
-                    className="mt-2 block w-full accent-white/70"
-                  />
-                </label>
-                <label className="text-[0.66rem] tracking-wider text-white/42">
-                  濃さ
-                  <input
-                    type="range"
-                    min="0.7"
-                    max="1.35"
-                    step="0.01"
-                    value={transform.contrast}
-                    onInput={event => updateTransform({ contrast: Number(event.currentTarget.value) })}
-                    onChange={event => updateTransform({ contrast: Number(event.target.value) })}
-                    className="mt-2 block w-full accent-white/70"
-                  />
-                </label>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onComplete(draftRef.current)}
-              disabled={busy}
-              className="book-cover-photo-confirm btn-quiet mt-6 w-full rounded-full bg-white/10 py-4 text-white/88 disabled:opacity-40"
-            >
-              {busy ? "保存しています…" : "この配置を使う"}
-            </button>
-
-            <div className="mt-3 flex items-center justify-center gap-6 text-xs">
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="py-2 text-white/45">
-                別の写真を選ぶ
-              </button>
-              {photo && (
-                <button type="button" onClick={onRemove} className="py-2 text-rose-200/55">
-                  写真を外す
-                </button>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </div>,
-    document.body
   );
 }
 
@@ -17830,6 +17459,7 @@ export function Scene_BookBuilder({
   const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
   const [landscape, setLandscape] = useState(standardLandscapeChoices[0]);
   const [previewLandscape, setPreviewLandscape] = useState(false);
+  const [landscapeOpen, setLandscapeOpen] = useState(false);
   const [landscapeSaving, setLandscapeSaving] = useState(false);
   const showSamplePhoto = !coverPhoto || previewLandscape;
   const bindingVideoDialog = useRef(null);
@@ -18619,6 +18249,7 @@ export function Scene_BookBuilder({
       setPreviewLandscape(false);
       setCoverStyle("print");
       setCoverPhotoCorrectionOpen(false);
+      setLandscapeOpen(false);
 
       if (previousPhoto?.storagePath
         && previousPhoto.storagePath !== nextPhoto.storagePath
@@ -19311,7 +18942,7 @@ export function Scene_BookBuilder({
                     <Play size={16} aria-hidden="true" />動画で実物を見る
                   </button>
                   <p className="book-finishing__cover-hint" aria-hidden={shownCover === purchasedCover}
-                    style={{ visibility: shownCover === purchasedCover ? "hidden" : "visible" }}>4. 注文で増刷できます</p>
+                    style={{ visibility: shownCover === purchasedCover ? "hidden" : "visible" }}>注文で増刷できます</p>
                 </div>
               </div>
               <div className="book-finishing__cover-stage">
@@ -19337,16 +18968,16 @@ export function Scene_BookBuilder({
                 </div>
                 <fieldset disabled={readOnly} className="book-finishing__title-fields">
                   <label>タイトル
-                    <input type="text" value={displayedCoverTitle} className="quiet-input"
-                      onChange={event => setDisplayedCoverTitle(event.target.value)} />
+                    <textarea rows={2} value={displayedCoverTitle} className="quiet-input"
+                      onChange={event => setDisplayedCoverTitle(event.target.value.replace(/\n/g, " "))} />
                   </label>
                   <label>サブタイトル
-                    <input type="text" value={displayedCoverSubtitle} className="quiet-input"
-                      placeholder="任意" onChange={event => setDisplayedCoverSubtitle(event.target.value)} />
+                    <textarea rows={2} value={displayedCoverSubtitle} className="quiet-input"
+                      placeholder="任意" onChange={event => setDisplayedCoverSubtitle(event.target.value.replace(/\n/g, " "))} />
                   </label>
                   <label>表紙下部の一行
-                    <input type="text" value={displayedCoverFooter} className="quiet-input"
-                      placeholder="任意" maxLength={30} onChange={event => setDisplayedCoverFooter(event.target.value)} />
+                    <textarea rows={2} value={displayedCoverFooter} className="quiet-input"
+                      placeholder="任意" maxLength={30} onChange={event => setDisplayedCoverFooter(event.target.value.replace(/\n/g, " "))} />
                   </label>
                 </fieldset>
                 {!showingPremium && <div className="book-finishing__cover-colors">
@@ -19367,9 +18998,12 @@ export function Scene_BookBuilder({
                       onClick={() => setCoverPhotoCorrectionOpen(true)}>
                       {coverPhoto ? "表紙写真を変更" : "写真をアップロード"}
                     </button>
-                    <details>
-                      <summary>風景から選ぶ</summary>
-                      <div className="book-finishing__landscape-panel">
+                    <button type="button" className="book-finishing__control" aria-expanded={landscapeOpen}
+                      aria-controls="book-cover-landscapes" onClick={() => {
+                        setLandscapeOpen(!landscapeOpen);
+                        if (landscapeOpen) setPreviewLandscape(false);
+                      }}>風景から選ぶ</button>
+                    {landscapeOpen && <div id="book-cover-landscapes" className="book-finishing__landscape-panel">
                         <div role="group" aria-label="表紙に使う風景" className="book-finishing__landscapes">
                           {standardLandscapeChoices.map(choice => <button type="button" key={choice.url}
                             className="book-finishing__control" aria-pressed={showSamplePhoto && landscape === choice}
@@ -19379,10 +19013,9 @@ export function Scene_BookBuilder({
                         </div>
                         <button type="button" className="book-finishing__control mt-2" disabled={landscapeSaving || coverPhotoSaving}
                           onClick={applyLandscape}>この風景を表紙に使う</button>
-                        {coverPhoto && previewLandscape && <button type="button" className="book-finishing__control mt-2"
-                          onClick={() => setPreviewLandscape(false)}>写真に戻す</button>}
-                      </div>
-                    </details>
+                        <button type="button" className="book-finishing__control mt-2" disabled={landscapeSaving || coverPhotoSaving}
+                          onClick={() => { setPreviewLandscape(false); setLandscapeOpen(false); }}>閉じる</button>
+                      </div>}
                   </div>}
                 </div>}
                 {coverSettingsSaveError && !readOnly && <div className="mt-3 flex items-center justify-between gap-3">

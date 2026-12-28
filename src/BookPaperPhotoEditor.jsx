@@ -1,17 +1,10 @@
 import { Check } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { BOOK_PHOTO_LAYOUT_LABELS, normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle } from "./lib/bookPhotoLayout.js";
+import PhotoPerspectiveHandles from "./PhotoPerspectiveHandles.jsx";
 import { STORY_PHOTO_LIMIT } from "./lib/storyPhotoLimit.js";
 
 const modes = { position: "位置", crop: "切り抜き", angle: "角度", corners: "台形補正" };
-const corners = ["左上", "右上", "右下", "左下"];
-const edges = [
-  { label: "上辺", points: [0, 1], axis: 1, min: 0, max: 40 },
-  { label: "右辺", points: [1, 2], axis: 0, min: 60, max: 100 },
-  { label: "下辺", points: [3, 2], axis: 1, min: 60, max: 100 },
-  { label: "左辺", points: [0, 3], axis: 0, min: 0, max: 40 }
-];
-const arrowOffsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const button = "rounded-lg border border-[var(--book-line)] px-3 py-2 text-xs disabled:opacity-40";
 const selectedStyle = " aria-pressed:bg-[var(--book-selected)] aria-pressed:font-semibold";
 
@@ -28,30 +21,18 @@ function PhotoAdjustment({ photo, previewUrl, mode, value, onChange, children })
     return () => observer.disconnect();
   }, []);
   const style = paperPhotoAdjustmentStyle(value, size.width, size.height);
-  const changeCorner = (index, point) => onChange({ corners: value.corners.map((old, i) => i === index ? point : old) });
-  const changeEdge = ({ points, axis, min, max }, delta, startCorners) => {
-    const coordinates = points.map(index => startCorners[index][axis]);
-    // Limit both ends together so the edge keeps its angle at the boundary.
-    const shift = Math.max(min - Math.min(...coordinates), Math.min(max - Math.max(...coordinates), delta));
-    onChange({
-      corners: startCorners.map((point, index) => points.includes(index)
-        ? point.map((coordinate, i) => i === axis ? coordinate + shift : coordinate)
-        : point)
-    });
-  };
-  const start = (event, handle) => {
-    if (!event.isPrimary || event.button !== 0 || (handle === null && mode !== "position")) return;
+  const start = event => {
+    if (!event.isPrimary || event.button !== 0 || mode !== "position") return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { handle, x: event.clientX, y: event.clientY, start: value };
+    drag.current = { x: event.clientX, y: event.clientY, start: value };
   };
   const move = event => {
     if (!drag.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const { handle, x, y, start } = drag.current;
-    const dx = 100 * (event.clientX - x) / size.width;
-    const dy = 100 * (event.clientY - y) / size.height;
-    if (handle === null) onChange({ x: start.x + dx, y: start.y + dy });
-    else if (typeof handle === "number") changeCorner(handle, [start.corners[handle][0] + dx, start.corners[handle][1] + dy]);
-    else changeEdge(handle, handle.axis === 0 ? dx : dy, start.corners);
+    const { x, y, start } = drag.current;
+    onChange({
+      x: start.x + 100 * (event.clientX - x) / size.width,
+      y: start.y + 100 * (event.clientY - y) / size.height
+    });
   };
   const range = (key, label, min, max, step = 1) => <label className="flex items-center gap-2 text-xs">
     <span className="shrink-0">{label}</span>
@@ -65,48 +46,13 @@ function PhotoAdjustment({ photo, previewUrl, mode, value, onChange, children })
       <div ref={frame} className="book-paper-photo-editor__frame"
         style={{ aspectRatio, "--paper-photo-ratio": aspectRatio }}>
         <div className="absolute inset-0 overflow-hidden" style={{ touchAction: mode === "position" ? "none" : undefined }}
-          onPointerDown={event => start(event, null)} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}>
+          onPointerDown={start} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}>
           <div className="h-full w-full" style={{ transform: mode === "corners" ? undefined : style.framing }}>
             <img className="h-full w-full object-fill" src={previewUrl(photo)} alt="" draggable={false}
               style={{ transformOrigin: "top left", transform: mode === "corners" ? undefined : style.perspective }} />
           </div>
         </div>
-        {mode === "corners" && <>
-          <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100"
-            preserveAspectRatio="none" aria-hidden="true">
-            <polygon points={value.corners.map(point => point.join(",")).join(" ")} fill="none" stroke="white" strokeWidth="1" />
-          </svg>
-          {edges.map(edge => {
-            const [[x1, y1], [x2, y2]] = edge.points.map(index => value.corners[index]);
-            const dx = (x2 - x1) * size.width / 100;
-            const dy = (y2 - y1) * size.height / 100;
-            return <button key={edge.label} type="button" aria-label={edge.label + "を平行移動"}
-              className="book-paper-photo-editor__edge"
-              style={{
-                left: (x1 + x2) / 2 + "%",
-                top: (y1 + y2) / 2 + "%",
-                width: Math.min(62, Math.hypot(dx, dy) * .5),
-                transform: `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`,
-                cursor: edge.axis === 0 ? "ew-resize" : "ns-resize"
-              }}
-              onPointerDown={event => start(event, edge)} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}
-              onKeyDown={event => {
-                const delta = arrowOffsets[event.key]?.[edge.axis];
-                if (delta) {
-                  event.preventDefault();
-                  changeEdge(edge, delta, value.corners);
-                }
-              }} />;
-          })}
-          {value.corners.map(([x, y], index) => <button key={corners[index]} type="button" aria-label={corners[index] + "の角"}
-            className="absolute z-20 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#28493d]"
-            style={{ left: x + "%", top: y + "%", touchAction: "none" }}
-            onPointerDown={event => start(event, index)} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}
-            onKeyDown={event => {
-              const offset = arrowOffsets[event.key];
-              if (offset) { event.preventDefault(); changeCorner(index, [x + offset[0], y + offset[1]]); }
-            }} />)}
-        </>}
+        {mode === "corners" && <PhotoPerspectiveHandles corners={value.corners} size={size} onChange={corners => onChange({ corners })} />}
       </div>
     </div>
     <div className="book-paper-photo-editor__values">
