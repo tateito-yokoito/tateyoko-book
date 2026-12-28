@@ -1,9 +1,13 @@
+import { Download, Maximize, X } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 const PAGE_WIDTH = 688;
 const PAGE_HEIGHT = 971;
-const GAP = 12;
+const GAP = 8;
+const SIDE_GUTTER = 26;
+const MIN_SPREAD_PAGE_WIDTH = 198;
+const MIN_SPREAD_WIDTH = MIN_SPREAD_PAGE_WIDTH * 2 + GAP + SIDE_GUTTER * 2;
 
 // The viewer and PDF consume the same print HTML. Keep its CSS and render one
 // page per iframe; a srcDoc script would be blocked by the app's strict CSP.
@@ -66,13 +70,13 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   const touchRef = useRef(null);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(1);
-  const [size, setSize] = useState({ width: 1000, height: 1000 });
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const viewerPages = useMemo(() => open ? bookViewerPages(printHtml) : [], [open, printHtml]);
   const total = viewerPages.length;
   const editingId = editingStory || editingPhotos;
   const editingRange = useMemo(() => editingId ? storyEditingPages(pages, editingId) : null,
     [pages, editingId]);
-  const desktop = size.width >= (embedded ? (editingId ? 560 : 680) : 1000);
+  const desktop = size.width >= MIN_SPREAD_WIDTH;
   const spreadStart = n => n <= 1 ? 1 : Math.floor(n / 2) * 2;
   const first = desktop ? spreadStart(page) : page;
   const last = desktop && first > 1 ? Math.min(total, first + 1) : first;
@@ -83,14 +87,15 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
     if (open) onPreviewStories?.(JSON.parse(photoStoryScope));
   }, [open, photoStoryScope, onPreviewStories]);
   const count = desktop ? 2 : 1;
-  const fit = Math.min(.98, (size.width - 32 - (count - 1) * GAP) / (PAGE_WIDTH * count), (size.height - 24) / PAGE_HEIGHT);
-  const scale = Math.max(.2, fit * zoom);
+  const fit = Math.min(.98, (size.width - SIDE_GUTTER * 2 - (count - 1) * GAP) / (PAGE_WIDTH * count),
+    (size.height - 12) / PAGE_HEIGHT);
+  const scale = Math.max(.1, fit * zoom);
 
   useEffect(() => {
     if (!open || !stageRef.current) return;
     const observer = new ResizeObserver(entries => {
       const rect = entries[0]?.contentRect;
-      if (rect) setSize({ width: rect.width, height: rect.height });
+      if (rect?.width && rect.height) setSize({ width: rect.width, height: rect.height });
     });
     observer.observe(stageRef.current);
     return () => observer.disconnect();
@@ -167,17 +172,26 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   }, [open, embedded, desktop, total, zoom, onClose, editingId]);
 
   if (!open) return null;
-  const viewer = <div className={embedded ? "book-paper-embedded flex flex-col book-user-light" : "fixed inset-0 z-[10001] flex flex-col book-user-light pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"}
+  const fullScreenLabel = embedded ? "全画面" : "閉じる";
+  const downloadLabel = downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）";
+  const viewer = <div className={`book-paper-viewer ${embedded ? "book-paper-embedded flex flex-col book-user-light" : "fixed inset-0 z-[10001] flex flex-col book-user-light pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"}`}
     role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : "true"} aria-label="本の紙面を見る">
-    <header className="flex flex-wrap items-center gap-3 border-b border-[var(--book-line)] px-4 py-3">
-      <button type="button" disabled={Boolean(editingId)} onClick={embedded ? () => setExpanded(true) : close}
-        className="rounded-full border border-[var(--book-line)] px-4 py-2 text-sm">{embedded ? "全画面" : "閉じる"}</button>
-      {toolbarAction ? <div className="flex flex-1 items-center justify-center gap-2 text-sm">
-        <span aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>
+    <header className="book-paper-viewer__toolbar">
+      <button type="button" className="book-paper-viewer__action" aria-label={fullScreenLabel} title={fullScreenLabel}
+        disabled={Boolean(editingId)} onClick={embedded ? () => setExpanded(true) : close}>
+        {embedded ? <Maximize size={16} aria-hidden="true" /> : <X size={17} aria-hidden="true" />}
+        <span className="book-paper-viewer__action-text">{fullScreenLabel}</span>
+      </button>
+      <div className="book-paper-viewer__position">
+        <span aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}<span className="book-paper-viewer__action-text">ページ</span></span>
         {toolbarAction}
-      </div> : <span className="flex-1 text-center text-sm" aria-live="polite">{first === last ? first : `${first}–${last}`} / {total}ページ</span>}
-      <button type="button" onClick={() => setZoom(value => Math.max(1, value - .5))} aria-label="縮小" className="px-2">−</button>
-      <button type="button" onClick={() => setZoom(value => Math.min(3, value + .5))} aria-label="拡大" className="px-2">＋</button>
+      </div>
+      <button type="button" className="book-paper-viewer__action" aria-label="縮小" onClick={() => setZoom(value => Math.max(1, value - .5))}>−</button>
+      <button type="button" className="book-paper-viewer__action" aria-label="拡大" onClick={() => setZoom(value => Math.min(3, value + .5))}>＋</button>
+      {onDownload && <button type="button" className="book-paper-viewer__action" onClick={onDownload}
+        disabled={downloading || Boolean(editingId)} aria-label={downloadLabel} title={downloadLabel}>
+        <Download size={17} aria-hidden="true" /><span className="book-paper-viewer__action-text">{downloading ? "作成中…" : "校正用PDF"}</span>
+      </button>}
     </header>
     <div ref={stageRef} className="relative min-h-0 flex-1 overflow-auto" onTouchStart={event => { if (event.touches.length === 1) touchRef.current = [event.touches[0].clientX, event.touches[0].clientY]; }} onTouchEnd={event => {
       if (!touchRef.current || event.changedTouches.length !== 1) return;
@@ -186,7 +200,8 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
       if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) move(dx < 0 ? 1 : -1);
       touchRef.current = null;
     }}>
-      <div key={`${desktop ? "spread" : "single"}-${first}`} className="book-paper-turn flex min-h-full items-center justify-center" style={{ minWidth: count * PAGE_WIDTH * scale + (count - 1) * GAP + 24, minHeight: PAGE_HEIGHT * scale + 24, gap: GAP }}>
+      {downloadError && <p role="alert" className="book-paper-viewer__download-error">{downloadError}</p>}
+      <div key={`${desktop ? "spread" : "single"}-${first}`} className="book-paper-turn flex min-h-full items-center justify-center" style={{ minWidth: count * PAGE_WIDTH * scale + (count - 1) * GAP + SIDE_GUTTER * 2, minHeight: PAGE_HEIGHT * scale + 12, gap: GAP }}>
         {desktop && first === 1 && <PageFrame blank scale={scale} />}
         <PageFrame html={viewerPages[first - 1]?.html || ""} scale={scale} />
         {desktop && first > 1 && last > first && <PageFrame html={viewerPages[last - 1]?.html || ""} scale={scale} />}
@@ -194,7 +209,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
       <button type="button" disabled={pageInDirection(page, -1) === null} onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
       <button type="button" disabled={pageInDirection(page, 1) === null} onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
     </div>
-    {(onDownload || (onEditPhotos || onEditStory) && embedded && visibleStoryIds.length > 0 && !editingId || downloadError) && <footer className="border-t border-[var(--book-line)] p-3 text-center">
+    {(onEditPhotos || onEditStory) && embedded && visibleStoryIds.length > 0 && !editingId && <footer className="border-t border-[var(--book-line)] p-3 text-center">
       {onEditPhotos && embedded && !editingId && visibleStoryIds.map(storyId => {
         const edit = onEditPhotos(storyId);
         if (!edit) return null;
@@ -211,7 +226,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
           <span>{edit.title}</span>
         </button>;
       })}
-      {onDownload && <button type="button" onClick={onDownload} disabled={downloading || editingPhotos} className="rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] px-5 py-2 text-xs">{downloading ? "PDFを作成中…" : "校正用PDFをダウンロード（入稿不可）"}</button>}{downloadError && <p role="alert" className="mt-1 text-xs text-[var(--book-error)]">{downloadError}</p>}</footer>}
+    </footer>}
   </div>;
   return embedded ? viewer : createPortal(viewer, document.body);
 }

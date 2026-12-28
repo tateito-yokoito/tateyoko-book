@@ -894,7 +894,7 @@
 
 @media (min-width: 1040px) {
   .book-finishing__paper-layout[data-edit-view]:has(.book-finishing__paper-settings) {
-    grid-template-columns: minmax(0, 1fr) clamp(360px, 39%, 500px);
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 32%, 410px);
   }
   .book-finishing__paper-layout[data-edit-view] .book-finishing__paper-settings {
     min-width: 0;
@@ -1028,14 +1028,20 @@
 .book-paper-photo-editor__panel { min-width: 0; }
 .book-paper-photo-editor__layout-controls { display: grid; gap: 8px; }
 
-.book-finishing__bar-space { flex: 1; }
 .book-finishing__stage-heading {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: clamp(8px, 2vw, 24px);
+  gap: clamp(4px, 1.2vw, 16px);
   padding-block: 3px;
 }
+.book-finishing__stage-heading .book-finishing__back { padding-inline: 4px; }
+.book-finishing__heading-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.book-finishing__heading-actions:empty { display: none; }
 .book-finishing__stage-heading h1 {
   font-size: clamp(14px, 2.1vw, 23px);
   font-weight: 700;
@@ -1043,8 +1049,10 @@
 }
 .book-finishing__stage-heading .book-finishing__steps {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, 580px);
-  justify-self: center;
+  flex: 1;
+  max-width: 580px;
+  min-width: 0;
+  margin-inline: auto;
   padding: 0;
 }
 .book-finishing__stage-heading .book-finishing__steps button {
@@ -1099,7 +1107,88 @@
   .book-finishing__photo-camera { display: inline-flex; }
   .book-finishing__photo-index li button { min-height: 44px; }
 }
-@media (max-width: 420px) {
+@media (max-width: 650px) {
+  .book-finishing__heading-actions .book-finishing__proof span { display: none; }
+  .book-finishing__heading-actions .book-finishing__control { padding-inline: 5px; font-size: 11px; }
   .book-finishing__stage-heading .book-finishing__steps { gap: 2px; }
   .book-finishing__stage-heading .book-finishing__steps button span { width: 17px; height: 17px; }
+}
+@media (max-width: 420px) {
+  .book-finishing__stage-heading:has(.book-finishing__heading-actions:not(:empty)) .book-finishing__steps button span {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .book-finishing__stage-heading h1 { font-size: 12px; }
+  .book-finishing__stage-heading .book-finishing__steps button span { display: none; }
+}
+
+
+.book-paper-viewer { container-type: inline-size; }
+.book-paper-viewer__toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--book-line);
+  background: var(--book-surface);
+}
+.book-paper-viewer__position {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 2cqw, 10px);
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.book-paper-viewer__action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  min-width: 34px;
+  padding-inline: 5px;
+  border-radius: 7px;
+  color: var(--book-primary);
+  font-size: 13px;
+}
+.book-paper-viewer__action:enabled:hover,
+.book-paper-viewer__action:focus-visible { background: var(--book-edit-surface); }
+.book-paper-viewer__page-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  min-height: 44px;
+  width: 24px;
+  border: 1px solid var(--book-line);
+  border-radius: 999px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font-size: 18px;
+}
+.book-paper-viewer__page-arrow--previous { left: 2px; }
+.book-paper-viewer__page-arrow--next { right: 2px; }
+.book-paper-viewer__download-error {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  width: fit-content;
+  max-width: 100%;
+  height: 0;
+  margin-inline: auto;
+  color: var(--book-error);
+  font-size: 13px;
+}
+@container (max-width: 510px) {
+  .book-paper-viewer__action-text { display: none; }
+}
+@media (pointer: coarse) {
+  .book-paper-viewer__action { min-width: 40px; min-height: 40px; }
 }
