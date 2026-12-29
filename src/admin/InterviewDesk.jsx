@@ -10,6 +10,7 @@ import BookContents from '../home/BookContents.jsx';
 import WrittenAnswerEditor from '../WrittenAnswerEditor.jsx';
 import {Scene1_MyPage,Scene_BookBuilder} from '../App.jsx';
 import {readInterviewBundle} from './interviewBundle.js';
+import StudioBookRecordPicker from './StudioBookRecordPicker.jsx';
 import Placement from '../BookPhotoPlacementFlow.jsx';
 
 const labels={new:'未着手',editing:'運営制作中',ready:'準備完了・非公開',released:'引き渡し済み'};
@@ -33,6 +34,9 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  const [list,setList]=useState([]),[work,setWork]=useState(menuRequest?.work),[busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[urls,setUrls]=useState({});
  const [selected,setSelected]=useState(0),[placing,setPlacing]=useState(false),[dirty,setDirty]=useState(false);
  const doc=work?.doc, stories=doc?.stories||[],story=stories[selected],editing=work?.stage==='editing';
+ const renderRecordPicker = useOperator && editing && work?.id
+  ? props => <StudioBookRecordPicker client={client} account={accountId} project={work.id} {...props}/>
+  : null;
  const call=async(cmd,payload={},row=work)=>{
   if(cash){
     if(cmd==='list')return [cash.row];
@@ -181,7 +185,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
    },polish:async()=>{throw Error('制作代行中は自動編集を利用できません。')}}}/>:
  <BookContents studioRows={studioRows} initialTab={page} questions={builder.qs} client={client}
    onBack={()=>setPage('home')} onStory={a=>review(a.id)} onAnswer={q=>review(q.user_question_id)}/>}
- {page==='review'&&<Placement open={placing} photos={story.photos} initialPhoto={null} busy={!!busy} onClose={()=>setPlacing(false)}
+ {page==='review'&&<Placement renderRecordPicker={renderRecordPicker} open={placing} photos={story.photos} initialPhoto={null} busy={!!busy} onClose={()=>setPlacing(false)}
    onSave={({file,layout})=>run(async()=>{
      const {blob,width,height}=await jpeg(file);
      const path=await upload('photo',blob);
@@ -221,13 +225,13 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  {story.photos.map((f,i)=><div key={f.path}>{urls[f.path]&&<img alt="" style={{maxHeight:180}} src={urls[f.path]}/>}写真 {i+1}　<button disabled={!editing||!!busy} onClick={()=>change({photos:story.photos.filter(p=>p!==f)})}>外す</button></div>)}
  <button className={btn} disabled={!!busy||!editing||story.photos.length>=3} onClick={()=>setPlacing(true)}>写真を追加</button>
  </section></div>
- <Placement open={placing} photos={story.photos} initialPhoto={null} busy={!!busy} onClose={()=>setPlacing(false)}
+ <Placement renderRecordPicker={renderRecordPicker} open={placing} photos={story.photos} initialPhoto={null} busy={!!busy} onClose={()=>setPlacing(false)}
  onSave={({file,layout})=>run(async()=>{const {blob,width,height}=await jpeg(file);const path=await upload('photo',blob);change({photos:[...story.photos,{path,width,height,layout}]});setPlacing(false);await loadUrls([path])})}/>
  </>}
  </>}
  {!menuRequest&&canRelease&&<button className={btn} disabled={!!busy} onClick={release}>BOOKと家族アプリを一緒に解禁</button>}
  <p className="mt-6 text-sm">解禁するまで本人には見えません。通知・決済は行いません。</p>
- </main>:<Scene_BookBuilder operatorDraft={{...doc,cover:doc.coverPath?{url:urls[doc.coverPath],path:doc.coverPath,transform:doc.transform}:null,save:editing?v=>run(()=>finish(v)):null}}
+ </main>:<Scene_BookBuilder renderRecordPicker={renderRecordPicker} operatorDraft={{...doc,cover:doc.coverPath?{url:urls[doc.coverPath],path:doc.coverPath,transform:doc.transform}:null,save:editing?v=>run(()=>finish(v)):null}}
  project={{subject_name:doc.displayName}} initialBookStories={builder.rows} questionSet={builder.qs} initialBookMediaByAnswerId={builder.assets}
  mayPay={false} mayFinalize={false} readOnly={!editing} adminPreviewClient={{rpc:async()=>({error:new Error('代行画面の保存をご利用ください')})}} onBack={()=>setPreview(false)}/>}
  {(busy||error)&&<div style={{position:'fixed',bottom:18,left:'5%',maxWidth:'90%',zIndex:15000,padding:15,background:'#ffedcb'}} role="status">{busy||error} {!busy&&<button onClick={()=>setError('')}>閉じる</button>}</div>}

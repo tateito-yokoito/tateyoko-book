@@ -1,9 +1,11 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Scene_StoryPages} from './App.jsx';
+import { useBookRecordPhotos } from './BookRecordPhotoPicker.jsx';
 import FamilyRecordingFlow from './FamilyRecordingFlow.jsx';
 import {createFamilyStoryAccess} from './lib/familyStories.js';
 
-export default function FamilySubjectStories({client,api,workspace,session,initialAnswerId,onBack,onNext,onSaved,onOpenLifeOutline}) {
+export default function FamilySubjectStories({client,api,workspace,session,initialAnswerId,recordFamilyId,onBack,onNext,onSaved,onOpenLifeOutline}) {
+  const recordPhotos = useBookRecordPhotos(client,session.user.id,recordFamilyId,workspace.person_id);
   const access=useMemo(()=>createFamilyStoryAccess(client,api,workspace.project_id),[client,api,workspace.project_id]);
   const [editing,setEditing]=useState(null),[version,setVersion]=useState(0);
   const live=useRef(true),lock=useRef(false);
@@ -29,11 +31,11 @@ export default function FamilySubjectStories({client,api,workspace,session,initi
     return false;
   };
   if(editing)return <FamilyRecordingFlow key={`${editing.edit.answerId}:${editing.edit.revision}:${editing.edit.mode}`}
-    client={client} api={api} {...editing} onSaved={onSaved} onStories={returnToStories} onBack={returnToStories} onNext={returnToStories}/>;
+    client={client} api={api} recordFamilyId={recordFamilyId} {...editing} onSaved={onSaved} onStories={returnToStories} onBack={returnToStories} onNext={returnToStories}/>;
   return <div className="fixed inset-0 bg-[#0f172a] text-white pt-12 px-2">
     <Scene_StoryPages key={`${session.user.id}:${workspace.project_id}:${version}`} user={session.user}
       foundation={{project:{id:workspace.project_id},person:{id:workspace.person_id}}}
-      initialAnswerId={initialAnswerId} storyAccess={access} onBack={onBack} onTalkMore={onNext} onEditRecord={beginEdit} onOpenLifeOutline={onOpenLifeOutline}/>
+      initialAnswerId={initialAnswerId} storyAccess={access} recordPhotos={recordPhotos} onBack={onBack} onTalkMore={onNext} onEditRecord={beginEdit} onOpenLifeOutline={onOpenLifeOutline}/>
   </div>;
 }
 import {canProduce} from './lib/familyConnection.js';

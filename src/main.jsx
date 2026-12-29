@@ -369,7 +369,7 @@ function FamilyTestGate({params}) {
     renderRecording={({key,...props})=><FamilyRecordingFlow key={key} {...props}/>}
     renderSharedStories={({workspace,api,onBack})=><FamilySharedStories key={workspace.project_id} api={api} projectId={workspace.project_id} onBack={onBack}/>}
     renderSubjectStories={props=><FamilySubjectStories key={`${props.session.user.id}:${props.workspace.project_id}`} {...props}/>}
-    renderSupporterPhoto={({workspace,api,onBack})=><FamilyPhotoUpload key={workspace.project_id} api={api} projectId={workspace.project_id} onBack={onBack}/>}
+    renderSupporterPhoto={({workspace,api,session,onBack})=><FamilyPhotoUpload key={workspace.project_id} client={adminSupabaseClient} workspace={workspace} session={session} api={api} projectId={workspace.project_id} onBack={onBack}/>}
     renderPrivacy={props=><FamilyPrivacySettings {...props}/>}
     renderStarting={props=><FamilyStartingFlow key={props.workspace.project_id} {...props}/>}
     renderSubjectPhoto={props=><FamilyPhotoStoryFlow key={props.workspace.project_id} {...props}/>}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import CoverPhotoFrame, { normalizeCoverPhotoTransform } from "./CoverPhotoFrame.jsx";
+import BookRecordPhotoPicker from "./BookRecordPhotoPicker.jsx";
 import PhotoPerspectiveHandles from "./PhotoPerspectiveHandles.jsx";
 import { normalizePaperPhotoAdjustment } from "./lib/bookPhotoLayout.js";
 
@@ -12,12 +13,13 @@ const resetByMode = {
   tone: { brightness: 0, contrast: 1 }
 };
 
-export default function CoverPhotoCorrectionFlow({ open, photo, onClose, onComplete, onRemove, busy }) {
+export default function CoverPhotoCorrectionFlow({ open, photo, recordPhotos, renderRecordPicker, onClose, onComplete, onRemove, busy }) {
   const dialog = useRef(null);
   const input = useRef(null);
   const frame = useRef(null);
   const localUrl = useRef(null);
   const pointers = useRef(new Map());
+  const [pickingRecords, setPickingRecords] = useState(false);
   const [draft, setDraft] = useState(null);
   const [mode, setMode] = useState("position");
   const [sourceAspect, setSourceAspect] = useState(4 / 3);
@@ -28,7 +30,7 @@ export default function CoverPhotoCorrectionFlow({ open, photo, onClose, onCompl
       if (localUrl.current !== photo?.url) URL.revokeObjectURL(localUrl.current);
       localUrl.current = null;
     }
-    if (!open) return;
+    if (!open) { setPickingRecords(false); return; }
     const element = dialog.current;
     setDraft(photo ? { ...photo, transform: normalizeCoverPhotoTransform(photo.transform) } : null);
     setMode("position");
@@ -52,9 +54,7 @@ export default function CoverPhotoCorrectionFlow({ open, photo, onClose, onCompl
     if (!busy) setDraft(current => current && ({ ...current, transform: normalizeCoverPhotoTransform({ ...current.transform, ...patch }) }));
   };
 
-  const select = event => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  const select = file => {
     if (!file?.type.startsWith("image/")) return;
     if (localUrl.current) URL.revokeObjectURL(localUrl.current);
     localUrl.current = URL.createObjectURL(file);
@@ -103,7 +103,7 @@ export default function CoverPhotoCorrectionFlow({ open, photo, onClose, onCompl
         <h2 id="cover-photo-title">表紙の写真</h2>
         <button type="button" className="book-finishing__control" autoFocus disabled={busy} onClick={onClose}>表紙に戻る</button>
       </header>
-      <input ref={input} type="file" accept="image/*" hidden onChange={select} />
+      <input ref={input} type="file" accept="image/*" hidden onChange={event => { select(event.target.files?.[0]); event.target.value = ""; }} />
       <fieldset disabled={busy} className="book-cover-photo-editor__body">
         {draft && <>
           <div className="book-cover-photo-editor__modes" role="group" aria-label="調整項目">
@@ -155,9 +155,14 @@ export default function CoverPhotoCorrectionFlow({ open, photo, onClose, onCompl
         </>}
         <footer>
           <button type="button" className="book-finishing__control" onClick={() => input.current.click()}>{draft ? "別の写真を選ぶ" : "端末から選ぶ"}</button>
+          {(recordPhotos || renderRecordPicker) && <button type="button" disabled={busy} className="book-finishing__control"
+            onClick={() => setPickingRecords(true)}>記録から選ぶ</button>}
           {photo && <button type="button" className="book-finishing__control" onClick={onRemove}>表紙写真を外す</button>}
           {draft && <button type="button" className="book-finishing__primary" onClick={() => onComplete(draft)}>{busy ? "保存しています…" : "編集を確定"}</button>}
         </footer>
+      {pickingRecords && (recordPhotos ? <BookRecordPhotoPicker store={recordPhotos}
+        onFiles={([file]) => select(file)} onClose={() => setPickingRecords(false)}/>
+        : renderRecordPicker?.({onFiles:([file]) => select(file),onClose:() => setPickingRecords(false)}))}
       </fieldset>
     </>}
   </dialog>;

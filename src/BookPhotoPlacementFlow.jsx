@@ -18,7 +18,8 @@ function PlacementPage({ placement }) {
 }
 
 export default function BookPhotoPlacementFlow({ open, photos = [], initialPhoto = null,
-  onClose, onSave, onCorrectFile, busy = false }) {
+  onClose, onSave, onCorrectFile, renderRecordPicker, busy = false }) {
+  const [pickingRecords, setPickingRecords] = useState(false);
   const [step, setStep] = useState("placement");
   const [placement, setPlacement] = useState(BOOK_PHOTO_PLACEMENTS.OPENER);
   const [photo, setPhoto] = useState(null);
@@ -30,7 +31,7 @@ export default function BookPhotoPlacementFlow({ open, photos = [], initialPhoto
   const [objectUrl, setObjectUrl] = useState("");
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) { setPickingRecords(false); return; }
     const layout = photoBookLayout(initialPhoto, Math.max(0, photos.findIndex(item => item.id === initialPhoto?.id)));
     setPlacement(layout.placement === BOOK_PHOTO_PLACEMENTS.EXCLUDED ? BOOK_PHOTO_PLACEMENTS.OPENER : layout.placement);
     setFit(layout.fit);
@@ -53,6 +54,22 @@ export default function BookPhotoPlacementFlow({ open, photos = [], initialPhoto
     canPlaceBookPhoto(photos, value, initialPhoto?.id)), [photos, initialPhoto?.id]);
   const src = objectUrl || photo?.url || "";
   const full = placement === BOOK_PHOTO_PLACEMENTS.AFTER_FULL;
+
+  const selectFile = selected => {
+    if (!selected) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type) || selected.size > 25_000_000) { setError("JPEG・PNG・WebP形式で25MB以下の写真を選んでください。"); return; }
+    setError("");
+    if (onCorrectFile) {
+      // The correction screen includes the actual print frame and
+      // saves directly. Do not ask for a second crop afterwards.
+      onCorrectFile(selected, placement, async (corrected, layout) => {
+        await onSave({ file: corrected, photo: null, layout });
+        onClose();
+      });
+    } else {
+      setFile(selected); setPhoto(null); setStep("frame");
+    }
+  };
 
   if (!open) return null;
   return createPortal(<div className="fixed inset-0 z-[9999] book-user-light flex flex-col" role="dialog" aria-modal="true" aria-label="本に載せる写真の配置">
@@ -81,21 +98,15 @@ export default function BookPhotoPlacementFlow({ open, photos = [], initialPhoto
             端末から写真を選ぶ<input type="file" accept="image/*" className="sr-only" onChange={event => {
               const selected = event.target.files?.[0];
               event.target.value = "";
-              if (!selected) return;
-              if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type) || selected.size > 25_000_000) { setError("JPEG・PNG・WebP形式で25MB以下の写真を選んでください。"); return; }
-              setError("");
-              if (onCorrectFile) {
-                // The correction screen includes the actual print frame and
-                // saves directly. Do not ask for a second crop afterwards.
-                onCorrectFile(selected, placement, async (corrected, layout) => {
-                  await onSave({ file: corrected, photo: null, layout });
-                  onClose();
-                });
-              } else {
-                setFile(selected); setPhoto(null); setStep("frame");
-              }
+              selectFile(selected);
             }} />
           </label>
+          {renderRecordPicker && <button type="button" className="mt-3 underline"
+            onClick={() => setPickingRecords(true)}>記録から選ぶ</button>}
+          {pickingRecords && renderRecordPicker?.({
+            onFiles: ([file]) => selectFile(file),
+            onClose: () => setPickingRecords(false),
+          })}
         </>}
         <button type="button" onClick={() => setStep("placement")} className="mt-6 text-[var(--book-muted)] underline">配置に戻る</button>
       </>}

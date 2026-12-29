@@ -477,14 +477,14 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     onBack:()=>run(async()=>{await open(workspace.project_id);setScene(storyReturn);setContentsStory(null);setStoryReturn('home');}),onNext:goQuestion,
     onSaved:async()=>{const next=await api.workspace(workspace.project_id);if(identity.current===session.user.id)setWorkspace(next);},
   }));
-  if(session && !inviteToken && !install && workspace?.role==='supporter' && !producer && scene==='photo' && renderSupporterPhoto) return withSupporterContext(renderSupporterPhoto({workspace,api,onBack:()=>run(async()=>{setScene('home');await open(workspace.project_id);})}));
+  if(session && !inviteToken && !install && workspace?.role==='supporter' && !producer && scene==='photo' && renderSupporterPhoto) return withSupporterContext(renderSupporterPhoto({workspace,api,session,onBack:()=>run(async()=>{setScene('home');await open(workspace.project_id);})}));
   if(session && !inviteToken && !install && canManagePrivacy && scene==='privacy' && renderPrivacy) return withSupporterContext(renderPrivacy({workspace,api,session,onBack:()=>run(async()=>{await open(workspace.project_id);setScene('settings');})}));
   if(session && !inviteToken && !install && producer && scene==='startingConsent' && renderStarting) return withSupporterContext(renderStarting({workspace,api,onReady:async(next,questionId)=>{
     if(identity.current!==session.user.id)return;
     setWorkspace(next);setQuestion(questionId);setContinuation(null);
     setTogether(false);setScene('record');
   }}));
-  if(session && !inviteToken && !install && producer && scene==='photo' && renderSubjectPhoto) return withSupporterContext(renderSubjectPhoto({workspace,api,client,
+  if(session && !inviteToken && !install && producer && scene==='photo' && renderSubjectPhoto) return withSupporterContext(renderSubjectPhoto({workspace,api,client,session,
     onSaved:async()=>{const next=await api.workspace(workspace.project_id);if(identity.current===session.user.id)setWorkspace(next);},
     onBack:()=>run(async()=>{await open(workspace.project_id);setScene('home');}),
     onStories:()=>run(async()=>{await open(workspace.project_id);setScene('stories');}),
