@@ -96,6 +96,20 @@ export function paperPhotoDimensions(photo) {
   };
 }
 
+// Shared by the print document and the finishing screen. Round only once,
+// after zoom, to the pixels that actually cover the printed frame.
+export function paperFramePixels(width, height, zoom) {
+  return { width:Math.max(1, Math.round(width / zoom)), height:Math.max(1, Math.round(height / zoom)) };
+}
+
+export function paperPhotoQuality({photo, width, height}) {
+  const size = paperPhotoDimensions(photo);
+  if (!size || !(width>0 && height>0)) return null;
+  const pixels = paperFramePixels(size.width, size.height, normalizePaperPhotoAdjustment(photo.adjustment).zoom);
+  const ppi = Math.round(25.4 * Math.min(pixels.width/width, pixels.height/height));
+  return { ppi, low:ppi < MIN_PPI, minimum:MIN_PPI };
+}
+
 function fitPhoto(photo, maxWidth, maxHeight) {
   const dimensions = paperPhotoDimensions(photo);
   if (!dimensions) return { photo, width: maxWidth, height: maxHeight };
@@ -293,9 +307,17 @@ export function paperPhotoAdjustmentStyle(value, width, height) {
     b*g - a*h, b*y0 - x0*e, x0*d - a*y0, a*e - b*d];
   const [i,j,k,l,m,n,o,p,q] = inverse.map(coefficient => coefficient / inverse[8]);
   const ratio = width / height;
-  const perspective = `matrix3d(${[i,j/ratio,0,k/width,l*ratio,m,0,n/height,0,0,1,0,o*width,p*height,0,q].join(",")})`;
+  // A residual perspective coefficient as small as 1e-19 is enough to
+  // rasterize even a rectangular crop in Chromium. Test in unit space.
+  const projective = Math.max(Math.abs(g), Math.abs(h)) > 1e-12;
+  const perspective = `matrix3d(${[i,j/ratio,0,projective ? k/width : 0,l*ratio,m,0,projective ? n/height : 0,0,0,1,0,o*width,p*height,0,q].join(",")})`;
   return {
     perspective,
+    // Bake every non-identity frame, even affine crops. PDF clip paths
+    // otherwise leave the original photo extractable.
+    printWarp: x!==50 || y!==50 || zoom!==1 || angle!==0 ||
+      corners.some((pt,i) => pt.some((v,j) => v!==CORNER_DEFAULTS[i][j]))
+      ? { matrix:[a,b,x0,d,e,y0,g,h], x, y, angle, zoom, ratio } : null,
     framing: `translate(${(x - 50) / 2}%, ${(y - 50) / 2}%) rotate(${angle}deg) scale(${zoom})`
   };
 }

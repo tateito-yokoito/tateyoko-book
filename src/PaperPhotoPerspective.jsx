@@ -77,7 +77,7 @@ function PaperPhotoRangePreview({ canvas, url, value, dimensions, size, onChange
   </div>;
 }
 
-export default function PaperPhotoPerspective({ photo, url, value, onChange, onBack }) {
+export default function PaperPhotoPerspective({ qualityNotice, photo, url, value, onChange, onBack }) {
   const dialog = useRef(null);
   const sourceCanvas = useRef(null);
   const resultCanvas = useRef(null);
@@ -175,6 +175,7 @@ export default function PaperPhotoPerspective({ photo, url, value, onChange, onB
           onChange({ x, y, zoom, angle });
         }}>位置・倍率・傾きを戻す</button>
       </div>
+      {qualityNotice}
       <p className="paper-perspective__hint">{view === "source"
         ? "写真の角に点を合わせます。辺のバーは両端を一緒に動かせます。"
         : "写真をドラッグして移動。拡大・縮小はピンチ、または−／＋で調整できます。"}</p>
