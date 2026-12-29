@@ -843,19 +843,6 @@
 }
 .book-paper-photo-editor__photos img { width: 26px; height: 26px; }
 
-.book-paper-photo-editor__adjustment {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-}
-.book-paper-photo-editor__preview { padding: 10px; }
-.book-paper-photo-editor__frame {
-  position: relative;
-  width: min(100%, 260px, calc(var(--paper-photo-ratio) * clamp(110px, 38cqh, 270px)));
-  margin-inline: auto;
-  background: #edece5;
-}
 .book-paper-photo-editor__edge {
   position: absolute;
   z-index: 10;
@@ -873,18 +860,6 @@
   background: var(--book-primary);
   box-shadow: 0 1px 3px #0005;
 }
-.book-paper-photo-editor__values {
-  min-width: 0;
-  display: grid;
-  gap: 8px;
-}
-.book-paper-photo-editor__modes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-}
-.book-paper-photo-editor__values button { padding: 5px 2px; }
-.book-paper-photo-editor__values input[type="range"] { width: 0; accent-color: var(--book-primary); }
 .book-paper-photo-editor select { max-width: 100%; }
 .book-paper-photo-editor footer .book-finishing__primary { min-height: 36px; }
 
@@ -1007,7 +982,7 @@
 
 .book-paper-photo-editor__tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, .85fr);
   gap: 4px;
 }
 .book-paper-photo-editor__tabs button {
@@ -1016,6 +991,7 @@
   white-space: nowrap;
   color: var(--book-primary);
 }
+.book-paper-photo-editor__tabs button[aria-haspopup="dialog"] { white-space: normal; }
 .book-paper-photo-editor__tabs button[aria-pressed="true"] {
   background: var(--book-edit-surface);
   border-color: var(--book-primary);
@@ -1291,7 +1267,7 @@
 }
 
 .paper-perspective__toolbar { flex-wrap: wrap; font-size: .875rem; }
-.paper-perspective__switch { display: none; }
+.paper-perspective__toolbar .paper-perspective__show-result { display: none; }
 
 .paper-perspective__toolbar button,
 .paper-perspective__toolbar select {
@@ -1302,6 +1278,16 @@
 }
 
 .paper-perspective__toolbar select { margin-inline-start: 6px; }
+.paper-perspective__toolbar button:disabled { opacity: .45; }
+.paper-perspective__footer { display: grid; gap: 4px; }
+.paper-perspective__zoom,
+.paper-perspective__angle { display: flex; align-items: center; gap: 8px; }
+.paper-perspective__zoom button { min-width: 44px; }
+.paper-perspective__zoom output { min-width: 4ch; text-align: center; }
+.paper-perspective__angle input { width: clamp(76px, 20vw, 180px); }
+.paper-perspective__angle output { min-width: 3ch; text-align: end; }
+.paper-perspective__panes[data-view="result"] { grid-template-columns: minmax(0, 1fr); }
+.paper-perspective__panes[data-view="result"] > .paper-perspective__pane--source { display: none; }
 .paper-perspective__toolbar button[aria-pressed="true"] {
   background: var(--book-selected, #ebf0e8);
   font-weight: 600;
@@ -1356,7 +1342,15 @@
   object-fit: fill;
 }
 
-.paper-perspective__result { overflow: hidden; background: #fff; }
+.paper-perspective__result {
+  overflow: hidden;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.paper-perspective__result:active { cursor: grabbing; }
+.paper-perspective__result:focus-visible { outline: 2px solid #28493d; outline-offset: 2px; }
 .paper-perspective__framing img { transform-origin: top left; }
 
 .paper-perspective__corner {
@@ -1428,11 +1422,10 @@
     border-radius: 0;
   }
 
-  .paper-perspective__switch { display: flex; gap: 6px; flex-basis: 100%; }
-  .paper-perspective__switch button { flex: 1; }
+  .paper-perspective__toolbar .paper-perspective__show-result { display: inline-block; }
+  .paper-perspective:has(.paper-perspective__panes[data-view="source"]) .paper-perspective__framing-controls { display: none; }
   .paper-perspective__panes { grid-template-columns: minmax(0, 1fr); }
   .paper-perspective__pane { grid-template-rows: minmax(0, 1fr); }
   .paper-perspective__pane h3,
-  .paper-perspective__panes[data-view="source"] > .paper-perspective__pane--result,
-  .paper-perspective__panes[data-view="result"] > .paper-perspective__pane--source { display: none; }
+  .paper-perspective__panes[data-view="source"] > .paper-perspective__pane--result { display: none; }
 }
