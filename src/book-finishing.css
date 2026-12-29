@@ -831,7 +831,7 @@
 
 .book-paper-photo-editor__photos {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: max-content repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 0;
   list-style: none;
@@ -841,7 +841,22 @@
   gap: 5px;
   padding: 3px 5px;
 }
+.book-paper-photo-editor__photos li { min-width: 0; }
 .book-paper-photo-editor__photos img { width: 26px; height: 26px; }
+.book-paper-photo-editor__add button {
+  height: 100%;
+  min-height: 34px;
+  padding-inline: 7px;
+  white-space: nowrap;
+}
+.book-paper-photo-editor__add button[aria-expanded="true"] {
+  background: var(--book-edit-surface);
+  border-color: var(--book-primary);
+}
+@media (max-width: 390px) {
+  .book-paper-photo-editor__photos img { width: 18px; height: 18px; }
+  .book-paper-photo-editor__photos button { gap: 3px; }
+}
 
 .book-paper-photo-editor__edge {
   position: absolute;
@@ -982,7 +997,7 @@
 
 .book-paper-photo-editor__tabs {
   display: grid;
-  grid-template-columns: minmax(0, .85fr) minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, .85fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 .book-paper-photo-editor__tabs button {
@@ -999,6 +1014,15 @@
 }
 .book-paper-photo-editor__panel { min-width: 0; }
 .book-paper-photo-editor__layout-controls { display: grid; gap: 8px; }
+.book-paper-photo-editor__caption {
+  border-top: 1px solid var(--book-line);
+  padding-top: 4px;
+}
+.book-paper-photo-editor__caption summary {
+  padding-block: 7px;
+  font-size: .875rem;
+  cursor: pointer;
+}
 
 .book-finishing__stage-heading {
   display: flex;

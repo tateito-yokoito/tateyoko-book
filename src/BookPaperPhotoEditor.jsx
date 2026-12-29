@@ -61,6 +61,11 @@ export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo
     <p className="text-sm">{story.question}</p>
     <fieldset disabled={busy} className="book-paper-photo-editor__fields">
       <ol className="book-paper-photo-editor__photos">
+        {hasPanels && <li className="book-paper-photo-editor__add">
+          <button className={button} type="button" aria-expanded={activePanel === "add"} aria-controls={panelId}
+            disabled={photos.length >= STORY_PHOTO_LIMIT}
+            onClick={() => onPanelChange(activePanel === "add" ? "adjust" : "add")}>＋写真追加</button>
+        </li>}
         {photos.map((photo, i) => <li key={photo.id}>
           <button className={button + " book-paper-photo-editor__select flex w-full items-center gap-2 text-left"} type="button"
             onClick={() => choose(photo.id)} aria-pressed={current?.id === photo.id} title={photo.caption || undefined}>
@@ -68,24 +73,23 @@ export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo
               <img src={previewUrl(photo)} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />
               {current?.id === photo.id && <span className="book-paper-photo-editor__check" aria-hidden="true"><Check size={11} strokeWidth={3} /></span>}
             </span>
-            <span className="truncate">{photo.caption || `写真 ${i + 1}`}</span>
+            <span className="truncate">{`写真 ${i + 1}`}</span>
           </button>
         </li>)}
       </ol>
       {hasPanels ? <>
         <div className="book-paper-photo-editor__tabs" role="group" aria-label="写真の操作">
           {[
-            ["add", "追加", "写真を追加", photos.length >= STORY_PHOTO_LIMIT],
-            ["layout", "配置・順番", "配置・順番", !orderButtons && !layoutSelect],
-            ["adjust", "写真の範囲を調整", "写真の範囲を調整", !current],
-            ["remove", "はずす", "写真をはずす", !current || (photos.length === 1 && !story.body.trim())],
+            ["layout", "配置を変える", "配置を変える", !orderButtons && !layoutSelect],
+            ["adjust", "写真の調整", "写真の調整", !current],
+            ["remove", "はずす", "はずす", !current || (photos.length === 1 && !story.body.trim())],
           ].map(([key, label, accessibleLabel, disabled]) => <button type="button" className={button} key={key}
             aria-pressed={key === "adjust" ? undefined : activePanel === key} aria-controls={key === "adjust" ? undefined : panelId}
             aria-haspopup={key === "adjust" ? "dialog" : undefined} aria-label={accessibleLabel} disabled={disabled}
             onClick={() => key === "adjust" ? setPerspectiveOpen(true) : onPanelChange(key)}>{label}</button>)}
         </div>
         <div id={panelId} className="book-paper-photo-editor__panel">
-          {activePanel === "add" && addPanel}
+          {activePanel === "add" && photos.length < STORY_PHOTO_LIMIT && addPanel}
           {activePanel === "layout" && <div className="book-paper-photo-editor__layout-controls">{orderButtons}{layoutSelect}</div>}
           {activePanel === "remove" && removal}
         </div>
@@ -107,6 +111,17 @@ export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo
         {adjustment}
         {layoutSelect}
       </>}
+      {current && <details className="book-paper-photo-editor__caption">
+        <summary>キャプション</summary>
+        <label className="block text-xs">
+          <span>写真 {index + 1} の説明</span>
+          <input className={button + " mt-1 block w-full bg-[var(--book-surface)]"} type="text"
+            value={current.caption || ""} maxLength={240} onChange={event => {
+              const caption = event.target.value;
+              onChange(photos.map(photo => photo.id === current.id ? { ...photo, caption, bookCaption: caption } : photo), variant);
+            }} />
+        </label>
+      </details>}
     </fieldset>
     {error && <p className="text-xs text-[var(--book-error)]" role="alert">{error}</p>}
     {!externalActions && <footer className="flex justify-between gap-2">
