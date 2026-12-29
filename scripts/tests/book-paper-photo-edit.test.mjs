@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOOK_EDITORIAL_TYPOGRAPHY, buildBookPages, createBookEdition } from "../../src/lib/bookEdition.js";
-import { normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle } from "../../src/lib/bookPhotoLayout.js";
+import { normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle, paperPhotoDimensions } from "../../src/lib/bookPhotoLayout.js";
 import { renderBookPrintHtml } from "../../src/lib/bookPrintHtml.js";
 
 const photo = id => ({ id, url:`https://example.test/${id}.jpg`, width:1200, height:1600 });
@@ -42,4 +42,24 @@ test("malformed values are normalized before entering the print stylesheet", () 
   assert.deepEqual(adjustment.corners[0],[40,0]);
   assert.doesNotMatch(style.perspective,/NaN|Infinity/);
   assert.match(paperPhotoAdjustmentStyle(undefined,400,500).perspective,/matrix3d\(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1\)/);
+});
+
+test("a landscape selection from a portrait source keeps its ratio on the page and in print", () => {
+  const original = photo("scan");
+  const adjustment = { corners: [[10,25],[90,25],[90,70],[10,70]] };
+  const edition = createBookEdition({
+    title:"写真の縦横比", includeWebBookQr:false, paperLayout:"photo-first-v1",
+    stories:[{
+      id:"a", question:"写真の思い出", body:"昔の写真です。", photos:[original],
+      photoLayout:{ variant:"standard", photoIds:["scan"], adjustments:{ scan:adjustment } }
+    }]
+  });
+  const edited = edition.stories[0].photos[0];
+  assert.deepEqual([edited.width,edited.height],[1200,1600]);
+  assert.deepEqual(paperPhotoDimensions(edited),{ width:960, height:720 });
+  const reopened = createBookEdition(JSON.parse(JSON.stringify(edition)));
+  const figure = buildBookPages(reopened).find(page=>page.photoPage).photoPage.figures[0];
+  assert.ok(Math.abs(figure.width / figure.height - 4 / 3) < 1e-12);
+  assert.match(renderBookPrintHtml(reopened),/\.paper-photos \.paper-photo-frame img \{[^}]*object-fit: fill/);
+  assert.deepEqual(paperPhotoDimensions(original),{ width:1200, height:1600 });
 });
