@@ -67,13 +67,12 @@ export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo
             onClick={() => onPanelChange(activePanel === "add" ? "adjust" : "add")}>＋写真追加</button>
         </li>}
         {photos.map((photo, i) => <li key={photo.id}>
-          <button className={button + " book-paper-photo-editor__select flex w-full items-center gap-2 text-left"} type="button"
-            onClick={() => choose(photo.id)} aria-pressed={current?.id === photo.id} title={photo.caption || undefined}>
+          <button className={button + " book-paper-photo-editor__select flex w-full items-center justify-center"} type="button"
+            onClick={() => choose(photo.id)} aria-pressed={current?.id === photo.id} aria-label={`写真 ${i + 1}`}>
             <span className="book-paper-photo-editor__thumb">
-              <img src={previewUrl(photo)} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />
+              <img src={previewUrl(photo)} alt="" className="rounded object-contain" />
               {current?.id === photo.id && <span className="book-paper-photo-editor__check" aria-hidden="true"><Check size={11} strokeWidth={3} /></span>}
             </span>
-            <span className="truncate">{`写真 ${i + 1}`}</span>
           </button>
         </li>)}
       </ol>

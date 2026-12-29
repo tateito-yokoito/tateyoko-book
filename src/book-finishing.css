@@ -831,18 +831,21 @@
 
 .book-paper-photo-editor__photos {
   display: grid;
-  grid-template-columns: max-content repeat(3, minmax(0, 1fr));
+  grid-template-columns: max-content repeat(3, minmax(0, 52px));
   gap: 4px;
   padding: 0;
   list-style: none;
 }
 .book-paper-photo-editor__photos button {
   min-width: 0;
-  gap: 5px;
-  padding: 3px 5px;
+  padding: 4px;
 }
 .book-paper-photo-editor__photos li { min-width: 0; }
-.book-paper-photo-editor__photos img { width: 26px; height: 26px; }
+.book-paper-photo-editor__photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
 .book-paper-photo-editor__add button {
   height: 100%;
   min-height: 34px;
@@ -852,10 +855,6 @@
 .book-paper-photo-editor__add button[aria-expanded="true"] {
   background: var(--book-edit-surface);
   border-color: var(--book-primary);
-}
-@media (max-width: 390px) {
-  .book-paper-photo-editor__photos img { width: 18px; height: 18px; }
-  .book-paper-photo-editor__photos button { gap: 3px; }
 }
 
 .book-paper-photo-editor__edge {
@@ -980,7 +979,11 @@
   color: var(--book-primary);
   font-weight: 700;
 }
-.book-paper-photo-editor__thumb { position: relative; flex: none; }
+.book-paper-photo-editor__thumb {
+  position: relative;
+  width: 100%;
+  max-width: clamp(32px, 9vw, 36px);
+}
 .book-paper-photo-editor__check {
   position: absolute;
   right: -3px;
