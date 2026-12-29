@@ -9,7 +9,7 @@ const edges = [
 ];
 const arrowOffsets = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-export default function PhotoPerspectiveHandles({ corners, size, onChange }) {
+export default function PhotoPerspectiveHandles({ corners, size, onChange, onCornerDrag }) {
   const drag = useRef(null);
   const changeCorner = (index, point) => onChange(corners.map((old, i) => i === index ? point : old));
   const changeEdge = ({ points, axis, min, max }, delta, startCorners) => {
@@ -24,6 +24,11 @@ export default function PhotoPerspectiveHandles({ corners, size, onChange }) {
     if (!event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { handle, x: event.clientX, y: event.clientY, start: corners };
+    if (typeof handle === "number") onCornerDrag?.(handle);
+  };
+  const stop = () => {
+    drag.current = null;
+    onCornerDrag?.(null);
   };
   const move = event => {
     if (!drag.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
@@ -36,7 +41,8 @@ export default function PhotoPerspectiveHandles({ corners, size, onChange }) {
   return <>
     <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100"
       preserveAspectRatio="none" aria-hidden="true">
-      <polygon points={corners.map(point => point.join(",")).join(" ")} fill="none" stroke="white" strokeWidth="1" />
+      <polygon points={corners.map(point => point.join(",")).join(" ")} fill="none" stroke="white" strokeWidth={onCornerDrag ? "1.5" : "1"}
+        vectorEffect={onCornerDrag ? "non-scaling-stroke" : undefined} />
     </svg>
     {edges.map(edge => {
       const [[x1, y1], [x2, y2]] = edge.points.map(index => corners[index]);
@@ -51,7 +57,7 @@ export default function PhotoPerspectiveHandles({ corners, size, onChange }) {
           transform: `translate(-50%, -50%) rotate(${Math.atan2(dy, dx)}rad)`,
           cursor: edge.axis === 0 ? "ew-resize" : "ns-resize"
         }}
-        onPointerDown={event => start(event, edge)} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}
+        onPointerDown={event => start(event, edge)} onPointerMove={move} onLostPointerCapture={stop}
         onKeyDown={event => {
           const delta = arrowOffsets[event.key]?.[edge.axis];
           if (delta) {
@@ -61,9 +67,10 @@ export default function PhotoPerspectiveHandles({ corners, size, onChange }) {
         }} />;
     })}
     {corners.map(([x, y], index) => <button key={cornerLabels[index]} type="button" aria-label={cornerLabels[index] + "の角"}
-      className="absolute z-20 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#28493d]"
+      className={onCornerDrag ? "paper-perspective__corner"
+        : "absolute z-20 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#28493d]"}
       style={{ left: x + "%", top: y + "%", touchAction: "none" }}
-      onPointerDown={event => start(event, index)} onPointerMove={move} onLostPointerCapture={() => { drag.current = null; }}
+      onPointerDown={event => start(event, index)} onPointerMove={move} onLostPointerCapture={stop}
       onKeyDown={event => {
         const offset = arrowOffsets[event.key];
         if (offset) { event.preventDefault(); changeCorner(index, [x + offset[0], y + offset[1]]); }
