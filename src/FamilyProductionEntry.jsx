@@ -76,7 +76,7 @@ export default function FamilyProductionEntry({ client:source, projectId, return
   if (readyProject.legacy) return <App familyManagedBookId={projectId} familyManagedBookHref={readyProject.shelf}/>;
   return <FamilyConnectionTest client={client} allowProduction familyAppEntry supportRole={readyProject.supportRole} deliveryAllowed={readyProject.deliveryAllowed} selectedProjectId={projectId} returnDestination="家族アプリ"
     returnHref={readyProject.shelf} onOwnStory={() => location.assign(readyProject.shelf)}
-    renderBook={props => <FamilyBookFlow {...props} client={client} finishedBookHref={readyProject.shelf}/>}
+    renderBook={props => <FamilyBookFlow {...props} client={client} finishedBookHref={readyProject.shelf} recordFamilyId={readyProject.familyId}/>}
     renderRecording={({key,...props}) => <FamilyRecordingFlow key={key} {...props} recordFamilyId={readyProject.familyId}/>}
     renderSharedStories={({workspace,api,onBack}) => <FamilySharedStories
       key={workspace.project_id} api={api} projectId={workspace.project_id} onBack={onBack}/>}
