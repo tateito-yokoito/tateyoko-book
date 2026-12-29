@@ -6,7 +6,7 @@ import { STORY_PHOTO_LIMIT } from "./lib/storyPhotoLimit.js";
 
 const button = "rounded-lg border border-[var(--book-line)] px-3 py-2 text-xs disabled:opacity-40";
 
-export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo => photo.url, variant, variants, onChange, onCancel, onSave, onFiles, onRecords, busy, error, activePanel, onPanelChange, addPanel, initialSelectedId, onPhotoSelect, afterEditor, externalActions }) {
+export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, previewUrl = photo => photo.url, variant, variants, onChange, onCancel, onSave, onFiles, onRecords, busy, error, activePanel, onPanelChange, addPanel, initialSelectedId, onPhotoSelect, afterEditor, externalActions }) {
   const [selectedId, setSelectedId] = useState(initialSelectedId ?? photos[0]?.id);
   const [perspectiveOpen, setPerspectiveOpen] = useState(false);
   const [remove, setRemove] = useState(false);
@@ -20,6 +20,14 @@ export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo
   const files = useRef(null);
   const current = photos.find(photo => photo.id === selectedId) || photos[0];
   const index = photos.indexOf(current);
+  const quality = qualityByPhoto?.get(current?.id);
+  const qualityNotice = quality !== undefined && <p role="status" aria-atomic="true"
+    className={quality?.low ? "rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-900" : "text-xs"}>
+    {quality ? <>写真 {index+1} の印刷解像度　約{quality.ppi} ppi
+      {quality.low && <><strong>（目安 {quality.minimum} ppi 未満）</strong>
+        <br />印刷で粗く見える場合があります。倍率を下げるか、画素数の多い元写真をお試しください。</>}</>
+      : "写真の画素数が不明なため、印刷解像度を計算できません。"}
+  </p>;
   const value = normalizePaperPhotoAdjustment(current?.adjustment);
   const update = patch => onChange(photos.map(photo => photo.id === current.id
     ? { ...photo, adjustment: normalizePaperPhotoAdjustment({ ...value, ...patch }) } : photo), variant);
@@ -76,6 +84,7 @@ export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo
           </button>
         </li>)}
       </ol>
+      {!perspectiveOpen && qualityNotice}
       {hasPanels ? <>
         <div className="book-paper-photo-editor__tabs" role="group" aria-label="写真の操作">
           {[
@@ -129,7 +138,7 @@ export default function BookPaperPhotoEditor({ story, photos, previewUrl = photo
         {busy ? "保存中…" : "編集を反映"}
       </button>
     </footer>}
-    {perspectiveOpen && current && <PaperPhotoPerspective photo={current} url={previewUrl(current)}
+    {perspectiveOpen && current && <PaperPhotoPerspective qualityNotice={qualityNotice} photo={current} url={previewUrl(current)}
       value={value} onChange={update} onBack={() => setPerspectiveOpen(false)} />}
     {afterEditor}
   </section>;

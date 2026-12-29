@@ -49,7 +49,7 @@ import CoverPhotoFrame, { normalizeCoverPhotoTransform } from "./CoverPhotoFrame
 import CoverPhotoCorrectionFlow from "./CoverPhotoCorrectionFlow.jsx";
 import BookPaperStoryEditor from "./BookPaperStoryEditor.jsx";
 import { bookPhotoDimensions, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, planBookStoryPhotos,
-  selectedBookPhotoLayout } from "./lib/bookPhotoLayout.js";
+  paperPhotoQuality, selectedBookPhotoLayout } from "./lib/bookPhotoLayout.js";
 import { assertPublicTestEnvironment, TEST_SUPABASE_URL } from "./lib/publicTestSafety.js";
 import { findNextDeliveryQuestionIndex, resolveDeliveryEntry, withoutDeliveryToken } from "./lib/deliveryEntry.js";
 import { completePlaceholderLineProfile, hasLineIdentity, saveLineRegistrationDraft, startLineSignIn, takeLineNotificationReturn, takeLineRegistrationDraft } from "./lib/lineAuth.js";
@@ -18531,6 +18531,18 @@ export function Scene_BookBuilder({
   }, [paperEdit, previewEdition, paperPhotoChoices]);
   const shownPaperPages = useMemo(() => editedEdition === previewEdition ? previewPages
     : buildBookPages(editedEdition), [editedEdition, previewEdition, previewPages]);
+  const photoQualityByStory = useMemo(() => {
+    const byStory = new Map();
+    for (const page of shownPaperPages) {
+      if (!page.photoPage) continue;
+      const byPhoto = byStory.get(page.storyId) ?? new Map();
+      for (const figure of page.photoPage.figures) {
+        byPhoto.set(figure.photo.id, paperPhotoQuality(figure));
+      }
+      byStory.set(page.storyId, byPhoto);
+    }
+    return byStory;
+  }, [shownPaperPages]);
   const editStory = editedEdition?.stories.find(story => story.id === paperEdit?.storyId);
   const paperPhotoChanged = Boolean(paperEdit && (paperEdit.photos !== paperEdit.savedPhotos || paperEdit.variant !== paperEdit.savedVariant));
   const paperPhotoStories = previewEdition?.stories || [];
@@ -19182,6 +19194,7 @@ export function Scene_BookBuilder({
                   onSave={savePaperStory} onCancel={() => setPaperStoryDraft(null)}
                 />}
                 {paperEdit && editStory && <BookPaperPhotoEditor
+                  qualityByPhoto={photoQualityByStory.get(editStory.id)}
                   story={editStory} photos={paperEdit.photos} previewUrl={photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url} variant={selectedBookPhotoLayout(editStory, editVariants)}
                   variants={Object.keys(editVariants)} busy={workSaving || paperAdding} error={paperEditError}
                   initialSelectedId={paperEdit.selectedId}
@@ -19230,7 +19243,10 @@ export function Scene_BookBuilder({
                     <h3>{theme}</h3>
                     <ul>{stories.map(story => <li key={story.id}>
                       <button type="button" disabled={workSaving} onClick={() => startPaperPhotoEditor(story)}>
-                        <span>{story.question}</span>
+                        <span>{story.question}
+                          {story.photos?.some(photo => photoQualityByStory.get(story.id)?.get(photo.id)?.low) &&
+                            <strong className="block text-xs text-amber-900">写真の解像度が低めです</strong>}
+                        </span>
                         <span className="book-finishing__photo-index-thumbs">
                           {story.photos?.length ? <>{story.photos.map(photo => <img key={photo.id} src={paperPhotoUrl(photo)} alt="" loading="lazy" />)}
                             <span className="sr-only">{story.photos.length}枚</span></> : <small>写真なし</small>}

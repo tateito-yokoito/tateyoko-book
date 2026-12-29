@@ -1,5 +1,5 @@
 import { renderBookPrintHtml as renderLegacyPrintHtml } from "./bookPrintHtmlLegacy.js";
-import { LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, paperPhotoAdjustmentStyle } from "./bookPhotoLayout.js";
+import { LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, paperFramePixels, paperPhotoAdjustmentStyle } from "./bookPhotoLayout.js";
 import { bookPrintProfile, buildBookPages } from "./bookEdition.js";
 
 import { bookQuestionLines } from "./bookPagination.js";
@@ -23,6 +23,65 @@ const imageTag = (photo, className = "story-photo", eagerImages = false, pageNum
 const bodyMarkup = ({ paragraphs, continuesParagraph }, editorial) => `<div class="body-copy">${paragraphs.map((paragraph, index) =>
   `<p${index === 0 && continuesParagraph ? ' class="continued"' : editorial && paragraph.startsWith("――") ? ' class="interview-question"' : ""}>${escapeHtml(paragraph)}</p>`).join("")}</div>`;
 
+// Runs inside the isolated Chromium print document. A projective CSS transform
+// makes Chromium flatten the layer at 72 dpi. Rectify in source pixels instead;
+// Sample only the final visible window. Never print an underlying clipped image.
+function rectifyPrintPhotos(framePixels) {
+  for (const img of document.querySelectorAll("img[data-print-warp]")) {
+    const {matrix:[a,b,c,d,e,f,g,h], x:panX,y:panY,angle,zoom,ratio} = JSON.parse(img.dataset.printWarp);
+    const cos=Math.cos(angle*Math.PI/180)/zoom, sin=Math.sin(angle*Math.PI/180)/zoom;
+    const sw = img.naturalWidth, sh = img.naturalHeight;
+    if (!sw || !sh) throw new Error("Could not load print photo");
+    const point = (u,v) => [(a*u+b*v+c)*sw/(g*u+h*v+1), (d*u+e*v+f)*sh/(g*u+h*v+1)];
+    const length = (p,q) => Math.hypot(p[0]-q[0],p[1]-q[1]);
+    const tl=point(0,0), tr=point(1,0), bl=point(0,1), br=point(1,1);
+    const {width:w,height}=framePixels((length(tl,tr)+length(bl,br))/2,
+      (length(tl,bl)+length(tr,br))/2,zoom);
+    if (!(w>0 && height>0 && sw*sh<=48000000 && w*height<=48000000))
+      throw new Error("Invalid print photo dimensions");
+    const src = document.createElement("canvas");
+    src.width=sw; src.height=sh;
+    const read = src.getContext("2d", {willReadFrequently:true});
+    read.drawImage(img,0,0);
+    const pixels = read.getImageData(0,0,sw,sh).data;
+    src.width=src.height=0;
+    const output = document.createElement("canvas");
+    output.width=w; output.height=height;
+    const ctx=output.getContext("2d");
+    const strip=ctx.createImageData(w,32);
+    for (let row=0;row<height;row+=32) {
+      let offset=0;
+      for (let y=row;y<Math.min(row+32,height);y++) {
+        const dyFrame=(y+.5)/height-.5-(panY-50)/200;
+        for (let x=0;x<w;x++) {
+          const dxFrame=(x+.5)/w-.5-(panX-50)/200;
+          // Invert translation, rotation about the frame centre, and zoom.
+          const u=.5+cos*dxFrame+sin*dyFrame/ratio;
+          const v=.5-sin*dxFrame*ratio+cos*dyFrame;
+          if (u<0 || v<0 || u>1 || v>1) {
+            strip.data.fill(0,offset,offset+4);
+            offset+=4;
+            continue;
+          }
+          const z=1+g*u+h*v;
+          const sx=Math.max(0,Math.min(sw-1,(a*u+b*v+c)*sw/z-.5));
+          const sy=Math.max(0,Math.min(sh-1,(d*u+e*v+f)*sh/z-.5));
+          const ix=Math.floor(sx), iy=Math.floor(sy), dx=sx-ix, dy=sy-iy;
+          const left=4*(iy*sw+ix), right=ix+1<sw?4:0, below=iy+1<sh?4*sw:0;
+          for (let ch=0;ch<4;ch++) {
+            const i=left+ch,j=i+below;
+            strip.data[offset++]=(1-dy)*((1-dx)*pixels[i]+dx*pixels[i+right])+
+              dy*((1-dx)*pixels[j]+dx*pixels[j+right]);
+          }
+        }
+      }
+      ctx.putImageData(strip,0,row);
+    }
+    output.style.cssText="display:block;width:100%;height:100%";
+    img.parentElement.replaceWith(output);
+  }
+}
+
 function paperPhotoMarkup(page, eagerImages, allowPreviewImages) {
   const pixelsPerMm = 96 / 25.4;
   const imageSource = url => /^https:\/\//i.test(url) || (allowPreviewImages && /^blob:/i.test(url));
@@ -30,8 +89,10 @@ function paperPhotoMarkup(page, eagerImages, allowPreviewImages) {
     if (!imageSource(photo.url)) return "";
     const attributes = `src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}"`;
     const adjustment = photo.adjustment && paperPhotoAdjustmentStyle(photo.adjustment, width * pixelsPerMm, height * pixelsPerMm);
+    const warp = eagerImages && adjustment?.printWarp
+      ? ` hidden crossorigin="anonymous" data-print-warp="${escapeHtml(JSON.stringify(adjustment.printWarp))}"` : "";
     const image = adjustment
-      ? `<div class="paper-photo-window" style="height:${height}mm"><div class="paper-photo-frame" style="transform:${adjustment.framing}"><img ${attributes} style="height:100%;transform:${adjustment.perspective}"></div></div>`
+      ? `<div class="paper-photo-window" style="height:${height}mm"><div class="paper-photo-frame" style="transform:${adjustment.framing}"><img ${attributes}${warp} style="height:100%;transform:${adjustment.perspective}"></div></div>`
       : `<img ${attributes} style="height:${height}mm">`;
     return `<figure style="width:${width}mm">${image}${photo.caption ? `<figcaption>${escapeHtml(photo.caption)}</figcaption>` : ""}</figure>`;
   }).join("")}</div>`;
@@ -271,10 +332,11 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .draft-mark { position: absolute; bottom: 3mm; right: 6mm; font: 7pt sans-serif; color: #a1aaa5; }
     @media screen { body { padding: 16px 0; } .book-page { box-shadow: 0 6px 25px #0002; } }
     @media screen and (max-width: 720px) { .book-page { zoom: calc((100vw - 32px) / 688px); } }
-    @media print { html, body { background: white; } body { padding: 0; } .book-page { margin: 0; box-shadow: none; } }
+    @media print { body:has(img[data-print-warp]) { display:none !important; } html, body { background: white; } body { padding: 0; } .book-page { margin: 0; box-shadow: none; } }
     ${cmykCss}
   </style></head><body>${markup}<script>
     window.addEventListener('load', () => {
+      ${eagerImages ? `(${rectifyPrintPhotos.toString()})(${paperFramePixels.toString()});` : ""}
       const overflows = [...document.querySelectorAll('.body-copy, .contents-block, .paper-photos')].filter(el => {
         if (!el.matches('.paper-photos')) return el.scrollHeight > el.clientHeight + 2;
         const trim = el.closest('.trim-area');

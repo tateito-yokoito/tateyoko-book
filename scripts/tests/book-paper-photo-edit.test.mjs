@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BOOK_EDITORIAL_TYPOGRAPHY, buildBookPages, createBookEdition } from "../../src/lib/bookEdition.js";
-import { normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle, paperPhotoDimensions } from "../../src/lib/bookPhotoLayout.js";
+import { normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle, paperPhotoQuality, paperPhotoDimensions } from "../../src/lib/bookPhotoLayout.js";
 import { renderBookPrintHtml } from "../../src/lib/bookPrintHtml.js";
 
 const photo = id => ({ id, url:`https://example.test/${id}.jpg`, width:1200, height:1600 });
@@ -62,4 +62,32 @@ test("a landscape selection from a portrait source keeps its ratio on the page a
   assert.ok(Math.abs(figure.width / figure.height - 4 / 3) < 1e-12);
   assert.match(renderBookPrintHtml(reopened),/\.paper-photos \.paper-photo-frame img \{[^}]*object-fit: fill/);
   assert.deepEqual(paperPhotoDimensions(original),{ width:1200, height:1600 });
+});
+
+test("all non-identity frames are baked for print, including rectangular crops", () => {
+  const crop = { corners:[[100/6,0],[500/6,0],[500/6,100],[100/6,100]] };
+  const style = paperPhotoAdjustmentStyle(crop, 499, 499);
+  assert.equal(style.printWarp.matrix.length, 8);
+  assert.equal(paperPhotoAdjustmentStyle({},499,499).printWarp,null);
+  const matrix = style.perspective.slice(9,-1).split(",").map(Number);
+  assert.equal(matrix[3], 0);
+  assert.equal(matrix[7], 0);
+  assert.equal(paperPhotoAdjustmentStyle(framing, 500, 400).printWarp.matrix.length, 8);
+  const edition = createBookEdition(source);
+  assert.doesNotMatch(renderBookPrintHtml(edition), /data-print-warp=/);
+  const print = renderBookPrintHtml(edition, { eagerImages:true });
+  assert.match(print, /hidden crossorigin="anonymous" data-print-warp=/);
+  assert.ok(print.includes("body:has(img[data-print-warp]) { display:none !important; }"));
+});
+
+test("print resolution follows the actual photo box and zoom, without changing the layout", () => {
+  const shot = {width:1536, height:1024, adjustment:{corners:[[100/6,0],[500/6,0],[500/6,100],[100/6,100]]}};
+  const frame = {photo:shot, width:132, height:132};
+  assert.deepEqual(paperPhotoQuality(frame), {ppi:197,low:false,minimum:180});
+  shot.adjustment.zoom = 2;
+  assert.deepEqual(paperPhotoQuality(frame), {ppi:99,low:true,minimum:180});
+  assert.equal(paperPhotoQuality({...frame,width:66,height:66}).low,false);
+  assert.equal(paperPhotoQuality({...frame,photo:{}}),null);
+  for (const change of [{x:35},{y:60},{zoom:1.2},{angle:4}])
+    assert.ok(paperPhotoAdjustmentStyle(change,400,300).printWarp);
 });
