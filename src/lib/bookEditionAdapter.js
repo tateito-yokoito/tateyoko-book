@@ -9,7 +9,7 @@ export function editionFromBookWork({
   mediaByAnswerId = {}, contributions = [], webBookUrl = null, mode = "draft", includeWebBookQr = true, paper = null
 }) {
   return createBookEdition({
-    title, subtitle, subjectName, footerText, webBookUrl, mode, includeWebBookQr, contributions, paperLayout: paper?.version, typography: paper?.typography,
+    title, subtitle, subjectName, footerText, webBookUrl, mode, includeWebBookQr, contributions, paperLayout: paper?.version, photoBalance: paper?.photoBalance, typography: paper?.typography,
     stories: sortCurriculumStories(answers.map(answer => {
       const media = mediaByAnswerId[answer.id] || [];
       const photos = media.filter(item => item.asset_type === "photo" && item.url);
