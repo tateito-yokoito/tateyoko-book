@@ -301,13 +301,19 @@ export function paperPhotoAdjustmentStyle(value, width, height) {
 }
 
 export function applyPaperPhotoChoice(photos, choice) {
-  if (!Array.isArray(choice?.hiddenIds) && !Array.isArray(choice?.order) && !choice?.adjustments) return photos;
+  if (!Array.isArray(choice?.hiddenIds) && !Array.isArray(choice?.order) && !choice?.adjustments && !choice?.captions) return photos;
   const hidden = new Set(Array.isArray(choice.hiddenIds) ? choice.hiddenIds : []);
   const order = new Map((Array.isArray(choice.order) ? choice.order : []).map((id, index) => [id, index]));
   return photos.filter(photo => !hidden.has(photo.id))
     .sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity))
     .map(photo => {
       const value = choice.adjustments && Object.hasOwn(choice.adjustments, photo.id) && choice.adjustments[photo.id];
-      return value ? { ...photo, adjustment: normalizePaperPhotoAdjustment(value) } : photo;
+      const caption = choice.captions && Object.hasOwn(choice.captions, photo.id) && choice.captions[photo.id];
+      if (!value && typeof caption !== "string") return photo;
+      return {
+        ...photo,
+        ...(value ? { adjustment: normalizePaperPhotoAdjustment(value) } : {}),
+        ...(typeof caption === "string" ? { caption } : {})
+      };
     });
 }

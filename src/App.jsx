@@ -18513,7 +18513,10 @@ export function Scene_BookBuilder({
       photoIds: ids,
       order: ids,
       hiddenIds: [...new Set([...(choice.hiddenIds || []), ...edit.sourceIds])].filter(id => !ids.includes(id)),
-      adjustments: Object.fromEntries(photos.filter(photo => photo.adjustment).map(photo => [photo.id, photo.adjustment]))
+      adjustments: Object.fromEntries(photos.filter(photo => photo.adjustment).map(photo => [photo.id, photo.adjustment])),
+      captions: Object.fromEntries(photos
+        .map(photo => [photo.id, photo.bookCaption?.trim() ?? choice.captions?.[photo.id]])
+        .filter(([, caption]) => typeof caption === "string"))
     };
   };
   const editedEdition = useMemo(() => {
