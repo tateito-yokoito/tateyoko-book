@@ -14907,10 +14907,10 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
           <div className="book-cover-editor-dialog__edit">
             <div className="book-cover-editor-dialog__fields">
               {kind === "footer"
-                ? <label>表紙下部の一行<input value={draft.line} maxLength={30} onChange={event => change("line", event.target.value)} /></label>
+                ? <label>表紙下部の一行<textarea value={draft.line} rows={2} maxLength={30} onChange={event => change("line", event.target.value)} /></label>
                 : <>
-                  <label>タイトル<input value={draft.title} maxLength={40} onChange={event => change("title", event.target.value)} /></label>
-                  <label>サブタイトル<input value={draft.subtitle} maxLength={60} onChange={event => change("subtitle", event.target.value)} /></label>
+                  <label>タイトル<textarea value={draft.title} rows={3} maxLength={40} onChange={event => change("title", event.target.value)} /></label>
+                  <label>サブタイトル<textarea value={draft.subtitle} rows={4} maxLength={60} onChange={event => change("subtitle", event.target.value)} /></label>
                 </>}
             </div>
             <div className="book-cover-editor-dialog__bar justify-end">

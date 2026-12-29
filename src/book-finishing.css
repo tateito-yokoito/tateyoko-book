@@ -695,10 +695,33 @@
   overflow-wrap: anywhere;
   box-shadow: 0 1px 5px #24190d23;
 }
-.book-cover-editor-dialog__preview .book-cover-preview { max-width: min(100%, 315px, 48dvh); }
-.book-cover-editor-dialog__fields { display: flex; gap: 7px; margin-block: 6px; }
-.book-cover-editor-dialog__fields label { flex: 1; min-width: 0; font-size: 12px; }
-.book-cover-editor-dialog__fields input { display: block; width: 100%; margin-top: 3px; padding: 6px; border: 1px solid currentColor; border-radius: 6px; font-size: 16px; }
+.book-cover-editor-dialog__preview {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.book-cover-editor-dialog__preview > div { height: 100%; align-items: center; }
+.book-cover-editor-dialog__preview .book-cover-preview {
+  width: 142%;
+  max-width: none;
+  flex: none;
+}
+.book-cover-editor-dialog__fields { display: grid; gap: 8px; margin-block: 10px; }
+.book-cover-editor-dialog__fields label { min-width: 0; font-size: 13px; }
+.book-cover-editor-dialog__fields textarea {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 3px;
+  padding: 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font-size: 16px;
+  line-height: 1.4;
+  field-sizing: content;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
 @media (min-width: 768px) {
   .book-cover-editor-dialog { border-radius: 16px; }
 }
@@ -771,8 +794,7 @@
   .book-cover-editor-dialog > .book-cover-suggestions__control { justify-self: start; }
   .book-cover-editor-dialog :is(.book-cover-suggestions__control, .book-cover-suggestions__action) { min-height: 34px; }
   .book-cover-editor-dialog__choices { margin: 0; }
-  .book-cover-editor-dialog__preview .book-cover-preview { max-width: min(100%, 39dvh); }
-  .book-cover-editor-dialog__fields { display: grid; gap: 8px; margin: 0 0 10px; }
+  .book-cover-editor-dialog__fields { margin-top: 0; }
 }
 
 @media (min-width: 720px) and (max-width: 1100px) {
