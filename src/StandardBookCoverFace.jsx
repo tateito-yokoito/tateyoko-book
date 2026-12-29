@@ -4,7 +4,7 @@ import { standardReprintColor } from './lib/bookReprints.js';
 import './standard-book-cover.css';
 
 export default function StandardBookCoverFace({
-  title, subtitle, footerText, coverPhoto, coverColor, samplePhoto = false, titleHeading = false
+  title, subtitle, footerText, coverPhoto, coverColor, titleHeading = false
 }) {
   const color = coverColor?.toLowerCase();
   const standard = standardReprintColor(color);
@@ -27,7 +27,6 @@ export default function StandardBookCoverFace({
     </div>
     {coverPhoto?.url && <div className="standard-book-cover-face__photo" role="img" aria-label="BOOKの表紙写真">
       <CoverPhotoFrame photo={coverPhoto} backgroundColor="transparent" className="relative h-full w-full" />
-      {samplePhoto && <span className="book-cover-sample-label">sample</span>}
     </div>}
     {footerText && <p className="standard-book-cover-face__footer">{footerText}</p>}
   </div>;

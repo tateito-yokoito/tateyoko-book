@@ -188,7 +188,7 @@
   border: 1px solid var(--book-line);
   background: var(--book-surface);
 }
-.book-finishing__cover .book-cover-preview { max-width: 760px; }
+.book-finishing__cover .book-cover-preview { max-width: none; }
 .book-finishing__cover-settings {
   grid-area: settings;
   min-width: 0;
@@ -297,11 +297,10 @@
     grid-template-areas: "cover actions" "cover settings";
     grid-template-rows: auto 1fr;
   }
-  .book-finishing__scroll:has(.book-finishing__cover-layout) { container-type: size; }
+}
+
+@media (min-width: 720px) and (min-height: 720px) {
   .book-finishing__cover-stage { position: sticky; top: 10px; }
-  .book-finishing__cover .book-cover-preview {
-    width: min(100%, max(260px, calc((100cqh - 74px) * 1.32)));
-  }
 }
 
 @media (min-width: 860px) {
@@ -617,16 +616,6 @@
 .book-finishing__cover-notes { display: grid; justify-items: end; text-align: right; }
 .book-finishing__cover-hint { color: #97511e; font-size: 11px; line-height: 1.35; margin: 2px 0 0; }
 .book-finishing__cover-colors .book-finishing__cover-hint { margin: 5px 0; }
-.book-cover-sample-label {
-  position: absolute;
-  right: 5%;
-  bottom: 6%;
-  padding: 0 .4em;
-  border-radius: 2px;
-  background: #26352fdd;
-  color: white;
-  font-size: clamp(8px, 2cqw, 12px);
-}
 .book-finishing__cover-photo-tools { display: flex; flex-wrap: wrap; gap: 7px; }
 .book-finishing__landscape-panel {
   flex: 0 0 100%;
@@ -714,8 +703,6 @@
   .book-cover-editor-dialog { border-radius: 16px; }
 }
 @media (max-width: 620px) {
-  .book-finishing--compact-cover .book-finishing__cover { background: #ebd6bd; }
-  .book-finishing--compact-cover .book-finishing__cover .book-cover-preview { width: min(100%, 40dvh); }
   .book-finishing--compact-cover .book-finishing__cover-actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(80px, auto);
@@ -795,12 +782,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-}
-
-@media (min-width: 621px) and (max-width: 719px) {
-  .book-finishing--compact-cover .book-finishing__cover .book-cover-preview {
-    width: min(100%, 420px, 55dvh);
   }
 }
 
