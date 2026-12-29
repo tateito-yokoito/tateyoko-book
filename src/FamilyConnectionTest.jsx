@@ -176,6 +176,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const journey=workspace? familyJourney(workspace):null;
   const approvedHomeData=workspace?familyApprovedHomeData(workspace,journey):null;
   const producer=canProduce(workspace);
+  const canManagePrivacy=workspace?.role==='subject' && !client.operator && Boolean(renderPrivacy);
   const reviewMode=Boolean(producer && renderBook && familyBookReviewMode(workspace, journey));
   const confirmationProjectId=client.operator!=='view' && reviewMode && journey?.mainComplete && workspace.confirmation?.can_start
     && !workspace.confirmation?.started_at ? workspace.project_id : null;
@@ -266,7 +267,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   const withSupporterContext = content => {
     if (!session || inviteToken || install || !workspace) return content;
     if (showBookHeader) return <SupporterContextFrame
-      name={workspace.name} role={workspace.role==='supporter' ? supportRole || 'helper' : undefined}
+      name={workspace.name} role={client.operator==='studio' ? 'studio' : workspace.role==='supporter' ? supportRole || 'helper' : 'subject'}
       compactQuestion={scene==='record'} guardNavigation
       returnDestination={scene==='home' ? '家族アプリ' : 'BOOKホーム'}
       confirmBeforeReturn bookExitConfirmation
@@ -339,7 +340,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     setQuestion(following.id);setTogether(false);setScene('record');
   };
   const versioned = workspace?.curriculum_version === BOOK_CURRICULUM_VERSION;
-  const canRequestFromHome = Boolean(producer && workspace?.access?.paid && journey?.stage !== 'inactive');
+  const canRequestFromHome = Boolean(producer && !client.operator && workspace?.access?.paid && journey?.stage !== 'inactive');
   if (session && !inviteToken && !install && scene === 'storyRequest' && canRequestFromHome) {
     return withSupporterContext(<main className="app-container app-container--book-light">
       <StoryRequestComposer client={client} bookProjectId={workspace.project_id} delegated={workspace.role === 'supporter'}
@@ -477,7 +478,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     onSaved:async()=>{const next=await api.workspace(workspace.project_id);if(identity.current===session.user.id)setWorkspace(next);},
   }));
   if(session && !inviteToken && !install && workspace?.role==='supporter' && !producer && scene==='photo' && renderSupporterPhoto) return withSupporterContext(renderSupporterPhoto({workspace,api,session,onBack:()=>run(async()=>{setScene('home');await open(workspace.project_id);})}));
-  if(session && !inviteToken && !install && producer && scene==='privacy' && renderPrivacy) return withSupporterContext(renderPrivacy({workspace,api,session,onBack:()=>run(async()=>{await open(workspace.project_id);setScene('settings');})}));
+  if(session && !inviteToken && !install && canManagePrivacy && scene==='privacy' && renderPrivacy) return withSupporterContext(renderPrivacy({workspace,api,session,onBack:()=>run(async()=>{await open(workspace.project_id);setScene('settings');})}));
   if(session && !inviteToken && !install && producer && scene==='startingConsent' && renderStarting) return withSupporterContext(renderStarting({workspace,api,onReady:async(next,questionId)=>{
     if(identity.current!==session.user.id)return;
     setWorkspace(next);setQuestion(questionId);setContinuation(null);
@@ -501,17 +502,21 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
   if(sharedAccountHome) return <main className="fp-section">
     <h1>家族アプリ</h1><a className="fp-primary" href="/app">家族アプリを開く</a>
   </main>;
+  const invitationLinks = workspace?.role==='supporter' && workspace.can_invite && !client.operator && <>
+    <a href={familyInvitationEntry({projectId:workspace.project_id,kind:'self'})}>本人を招待</a>
+    <a href={familyInvitationEntry({projectId:workspace.project_id,kind:'collaborator'})}>共同制作に招待</a>
+  </>;
   if (familySupporterSettings) return withSupporterContext(<main className="book-delivery-page book-production-settings">
     <button type="button" className="book-delivery-back" onClick={returnToProductionHome}>‹ 戻る</button>
     <h1>設定</h1>
     <div className="book-production-settings-list">
       {canOpenDelivery && <button type="button" onClick={()=>openDelivery('settings')}>質問の配信設定 <span aria-hidden="true">›</span></button>}
-      <BookParticipantEntry client={client} projectId={workspace.project_id}/>
-      {canProduce(workspace) && interviewAddonHref(workspace.project_id) &&
+      {!client.operator && <BookParticipantEntry client={client} projectId={workspace.project_id}/>}{invitationLinks}
+      {!client.operator && canProduce(workspace) && interviewAddonHref(workspace.project_id) &&
         <a href={interviewAddonHref(workspace.project_id)}>聞き取り制作サポートを追加する <span aria-hidden="true">›</span></a>}
-      {workspace.role==='subject' && renderPrivacy && <button type="button" onClick={()=>setScene('privacy')}>語りごとの非公開設定 <span aria-hidden="true">›</span></button>}
+      {canManagePrivacy && <button type="button" onClick={()=>setScene('privacy')}>語りごとの非公開設定 <span aria-hidden="true">›</span></button>}
       <button type="button" onClick={()=>setInstall(true)}>ホーム画面への追加方法 <span aria-hidden="true">›</span></button>
-      <button type="button" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button>
+      {!client.operator && <button type="button" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button>}
     </div>
     {message && <p role="status">{message}</p>}
   </main>);
@@ -528,15 +533,11 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
     </section>}
     {home && <ApprovedHome {...approvedHomeData}
       productionConfirmation={reviewMode}
-      canReviewWhileContinuing={Boolean(producer && renderBook && workspace.confirmation?.started_at && !reviewMode)}
       onReviewContents={()=>{setContentsTab('stories');setScene('questions');}}
       onAddFromQuestions={openQuestions}
       onOpenStoryRequest={canRequestFromHome ? () => setScene('storyRequest') : undefined}
       onOpenJourneyEnd={reviewMode && journey.mainComplete ? goQuestion : undefined}
-      invitationCards={workspace.role === 'supporter' && workspace.can_invite && <section className="ah-group">
-        <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'self' })}>本人を招待</a>
-        <a className="secondary" href={familyInvitationEntry({ projectId: workspace.project_id, kind: 'collaborator' })}>共同制作に招待</a>
-      </section>}
+      hasFamilyHeader={showBookHeader}
       returnToFamilyHref={workspace.role==='subject' ? returnHref || '/app' : undefined}
       supportedActions={workspace.role==='supporter'?{record:producer,photo:producer,video:producer,questionList:true,stories:true,book:producer}:null}
       onStartTalking={goQuestion}
@@ -671,7 +672,7 @@ export default function FamilyConnectionTest({client, onOwnStory, returnDestinat
           <button className="secondary" onClick={()=>run(()=>navigator.clipboard.writeText(location.origin+'/?app=1&family=1'))}>入口のリンクをコピー</button>
         </>}</section>}
         {scene==='family' && workspace.role==='subject' && <section><h2>家族とのつながり</h2><label className="check"><input type="checkbox" checked={workspace.progress_enabled} onChange={e=>run(async()=>{await api.progress(workspace.project_id,e.target.checked);await open(workspace.project_id);})}/>見守り中の支援者に件数と最後に保存した日を伝える</label><p>制作を任せたサポーターは、この設定にかかわらず制作中の語り・素材を確認できます。一般の家族への内容共有は別に設定します。</p></section>}
-        {scene==='settings' && <section><h2>設定</h2><BookParticipantEntry client={client} projectId={workspace.project_id}/>{workspace.role==='subject' && renderPrivacy && <button className="secondary" onClick={()=>setScene('privacy')}>語りごとの非公開設定</button>}{workspace.role==='subject' && renderDelivery && <button className="secondary" onClick={()=>{setDeliveryReturn('settings');setScene('delivery');}}>問いの届け方</button>}<button className="secondary" onClick={()=>setInstall(true)}>ホーム画面への追加方法</button><button className="secondary" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button></section>}
+        {scene==='settings' && <section><h2>設定</h2><BookParticipantEntry client={client} projectId={workspace.project_id}/>{invitationLinks}{canManagePrivacy && <button className="secondary" onClick={()=>setScene('privacy')}>語りごとの非公開設定</button>}{workspace.role==='subject' && renderDelivery && <button className="secondary" onClick={()=>{setDeliveryReturn('settings');setScene('delivery');}}>問いの届け方</button>}<button className="secondary" onClick={()=>setInstall(true)}>ホーム画面への追加方法</button><button className="secondary" disabled={busy} onClick={()=>run(async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;})}>この端末からログアウト</button></section>}
         {home && producer && journey.stage==='starting' && journey.starting.filter(q=>q.group!=='starting_motivation' && q.answered).length>=3 && <button disabled={busy} onClick={()=>run(async()=>{await api.finishChapter(workspace.project_id);await open(workspace.project_id);setScene('mainConsent');})}>はじまりの章を終える</button>}
       </>}
     </>}

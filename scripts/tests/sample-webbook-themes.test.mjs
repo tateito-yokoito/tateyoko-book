@@ -16,7 +16,7 @@ test('demo uses the present themes without changing the sample publication or it
     ['好きなこと', [1]],
     ['仕事・役割', [7, 9, 11]],
     ['家族の記憶', [12, 13, 14, 15, 16]],
-    ['人生の転機', [6, 8, 20]],
+    ['人生の苦難と転機', [6, 8, 20]],
     ['今とこれから', [3, 10, 17, 18, 19, 21]],
   ]);
   const sequence = webBookStorySequence(grouped);

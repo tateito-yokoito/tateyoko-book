@@ -8310,7 +8310,7 @@ setScene(1);
         headerOnly
         compactQuestion={[1,3,3.5,'carried_answer','support_recording_assist'].includes(scene)}
         name={showSupportedStoryHeader ? supportContext.project.subject_name : user?.name}
-        role={showSupportedStoryHeader ? supportContext.project.support_role : undefined}
+        role={showSupportedStoryHeader ? supportContext.project.support_role : 'subject'}
         returnDestination={bookHeaderHome ? '家族アプリ' : 'BOOKホーム'}
         bookExitConfirmation
         confirmBeforeReturn={scene==='book_builder' || scene==='support_book_builder'}
@@ -9442,7 +9442,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
 )}
 
       {scene === "home" && (
-       <Scene_Home
+       <Scene_Home hasFamilyHeader={showBookHeader}
          bookProjectId={foundation?.project?.id || null}
          userName={user?.name || "あなた"}
          questionSet={questionsDB}
