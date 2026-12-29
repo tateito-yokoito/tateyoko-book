@@ -37,9 +37,6 @@ export function CustomerProductionHomePreview({book, onBack}) {
   supportedActions={workspace.role === 'supporter'
    ? {record:producer, questionList:true, stories:true, book:producer}
    : null}
-  invitationCards={workspace.role === 'supporter' && workspace.can_invite && <section className="ah-group">
-   <button disabled>本人を招待</button><button disabled>共同制作に招待</button>
-  </section>}
   onOpenSettings={() => {}}
  /></ReadOnlySurface>;
  return workspace.role === 'supporter'

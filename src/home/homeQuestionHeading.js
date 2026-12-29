@@ -1,3 +1,5 @@
+import { resolveBookTheme } from '../lib/bookTheme.js';
+
 // Match the question actually opened at currentIndex, not the next main theme.
 export function homeQuestionHeading(questionSet = [], currentIndex = 0, themeProgress = null) {
   const question = questionSet[currentIndex];
@@ -10,6 +12,9 @@ export function homeQuestionHeading(questionSet = [], currentIndex = 0, themePro
   };
   const introduction = introductions[question?.onboarding_group];
   if (introduction) return { eyebrow: introduction[0], title: introduction[1] };
-  if (!themeProgress?.currentTheme) return null;
-  return { eyebrow: `テーマ${themeProgress.currentTheme.order}`, title: themeProgress.currentTheme.label };
+  const resolved = resolveBookTheme(question);
+  const title = resolved.themeLabel || question?.theme_label || themeProgress?.currentTheme?.label || question?.chapter;
+  const order = resolved.themeOrder ?? question?.theme_order ?? themeProgress?.currentTheme?.order;
+  if (!title) return null;
+  return { eyebrow: order > 0 ? `テーマ${order}` : '現在の章', title };
 }

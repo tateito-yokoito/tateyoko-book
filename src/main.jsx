@@ -55,6 +55,7 @@ const IndividualApplication = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' |
   ? React.lazy(() => import('./BankTransferApplicationPreview.jsx')) : null;
 const BookUiReview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./BookUiReview.jsx')) : null;
+const BookHomeSample = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' ? React.lazy(()=>import('./BookHomeSample.jsx')) : null;
 const FamilyRecordsPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
   ? React.lazy(() => import('./FamilyRecordsPreview.jsx')) : null;
 const FamilyRingPreview = import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
@@ -199,6 +200,7 @@ function ResumeEmailEntry() {
 function RootScreen() {
   if(adminSupabaseClient.operator)return <React.Suspense fallback={<BookLoading/>}><FamilyPlaceApp/></React.Suspense>;
   const params = new URLSearchParams(window.location.search);
+  if (BookHomeSample && params.has('book_home_sample')) return <React.Suspense fallback={null}><BookHomeSample/></React.Suspense>;
   if (FamilyRecordsPreview && params.get('family_records_preview') === '1') {
     return <React.Suspense fallback={<BookLoading message="記録を準備しています…"/>}><FamilyRecordsPreview/></React.Suspense>;
   }
