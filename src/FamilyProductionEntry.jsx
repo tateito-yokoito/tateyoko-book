@@ -80,13 +80,14 @@ export default function FamilyProductionEntry({ client:source, projectId, return
     renderRecording={({key,...props}) => <FamilyRecordingFlow key={key} {...props} recordFamilyId={readyProject.familyId}/>}
     renderSharedStories={({workspace,api,onBack}) => <FamilySharedStories
       key={workspace.project_id} api={api} projectId={workspace.project_id} onBack={onBack}/>}
-    renderSubjectStories={props => <FamilySubjectStories
+    renderSubjectStories={props => <FamilySubjectStories recordFamilyId={readyProject.familyId}
       key={`${props.session.user.id}:${props.workspace.project_id}`} {...props}/>}
-    renderSupporterPhoto={({workspace,api,onBack}) => <FamilyPhotoUpload
-      key={workspace.project_id} api={api} projectId={workspace.project_id} onBack={onBack}/>}
+    renderSupporterPhoto={({workspace,api,session,onBack}) => <FamilyPhotoUpload
+      key={workspace.project_id} client={client} workspace={workspace} session={session} recordFamilyId={readyProject.familyId}
+      api={api} projectId={workspace.project_id} onBack={onBack}/>}
     renderPrivacy={props => <FamilyPrivacySettings {...props}/>}
     renderStarting={props => <FamilyStartingFlow key={props.workspace.project_id} {...props}/>}
-    renderSubjectPhoto={props => <FamilyPhotoStoryFlow key={props.workspace.project_id} {...props}/>}
+    renderSubjectPhoto={props => <FamilyPhotoStoryFlow recordFamilyId={readyProject.familyId} key={props.workspace.project_id} {...props}/>}
     renderTheme={props => <FamilyThemeFlow key={props.workspace.project_id} {...props}/>}
     renderDelivery={props => <FamilyDeliverySettings key={props.workspace.project_id} {...props}/>}
   />;

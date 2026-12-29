@@ -4,8 +4,7 @@ import {polishBookText} from './lib/polishBookText.js';
 import {chapterQuestions} from './lib/bookChapter.js';
 import React, {useEffect,useMemo,useRef,useState} from 'react';
 import {PhotoCorrectionFlow,Scene1_MyPage,Scene_Recording,Scene3_5_VoiceCheck,Scene6_Completion,Scene_EndToday,canWriteStoryQuestion,derivePhotoStoryTitle} from './App.jsx';
-import FamilyRecordPicker from './FamilyRecordPicker.jsx';
-import {createFamilyRecordShelfStore} from './lib/familyRecordShelfData.js';
+import { useBookRecordPhotos } from './BookRecordPhotoPicker.jsx';
 import {STORY_PHOTO_LIMIT, storyPhotoLimitMessage} from './lib/storyPhotoLimit.js';
 import {BookAnswerPhotoDraft} from './lib/bookAnswerPhotoDraft.js';
 import {createPortal} from 'react-dom';
@@ -53,16 +52,9 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
   const adapter=useMemo(()=>photoEnabled ? new BookAnswerPhotoDraft({client,userId,projectId:workspace.project_id,
     questionId:question.id}) : null,[client,userId,workspace.project_id,question.id,photoEnabled]);
   const [photos,setPhotos]=useState([]),[photoState,setPhotoState]=useState('loading'),[picker,setPicker]=useState(false);
-  const [recordPicker, setRecordPicker] = useState(false);
-  const [recordFiles, setRecordFiles] = useState(null);
   const [selectionLimit, setSelectionLimit] = useState(STORY_PHOTO_LIMIT);
   const nextPhotoPosition = useRef(0);
-  const recordStore = useMemo(() => {
-    if (!recordFamilyId || !workspace.person_id || !userId || workspace.role !== 'subject') return null;
-    if (client.operator && !client.studioRecords) return null;
-    return createFamilyRecordShelfStore(client, userId, recordFamilyId, workspace.person_id,
-      Boolean(client.studioRecords), client.studioRecords);
-  }, [client, userId, recordFamilyId, workspace.person_id, workspace.role]);
+  const recordStore = useBookRecordPhotos(client, userId, recordFamilyId, workspace.person_id);
   useBookHeaderGuard(() => {
     if (lock.current || photoState==='saving') return 'busy';
     if (parts.current.length || photos.length || photo) return 'unsaved';
@@ -250,24 +242,10 @@ export default function FamilyRecordingFlow({client,api,workspace,userId,questio
     } : undefined;
   const reviewPhotoProps={photos,onAddPhoto:choosePhoto,canCommitMedia:!adapter || photoState==='saved',
     photoSaveState:photoState,onPhotoRetry:retryPhoto,beforeProceed:draftPrivacyControl,saveLabel:voiceSaveLabel};
-  const photoPicker = picker && createPortal(recordPicker ? <FamilyRecordPicker
-    store={recordStore} personId={workspace.person_id} excludedIds={new Set()} max={selectionLimit}
-    kind="photo" onlyRelated
-    onClose={() => setRecordPicker(false)}
-    onAdd={async (records) => {
-      const files = await Promise.all(records.map(async record => {
-        const blob = await recordStore.loadMedia(record);
-        if (!blob?.size || !blob.type.startsWith('image/')) throw new Error('記録の写真を読み込めませんでした。');
-        return new File([blob], record.title || '記録の写真', {type:blob.type});
-      }));
-      setRecordFiles(files);
-      setRecordPicker(false);
-    }}
-  /> : <PhotoCorrectionFlow open answerGutters awaitCompletion
-    initialFiles={recordFiles} selectionLimit={selectionLimit}
-    onPickRecords={recordStore ? () => setRecordPicker(true) : null}
+  const photoPicker = picker && createPortal(<PhotoCorrectionFlow open answerGutters awaitCompletion
+    recordPhotos={recordStore} selectionLimit={selectionLimit}
     onSkipFailedPhoto={continueWithoutFailedPhoto}
-    onClose={() => { setPicker(false); setRecordFiles(null); }}
+    onClose={() => setPicker(false)}
     onComplete={file => changePhoto(async () => {
       const position = nextPhotoPosition.current;
       if (position >= STORY_PHOTO_LIMIT) throw new Error(storyPhotoLimitMessage);

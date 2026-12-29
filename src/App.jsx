@@ -3325,6 +3325,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const mayChooseAnswerPrivacy = Boolean(bookQuestionId && bookProjectId && privacyProjectId === bookProjectId);
   const privateBookAnswer = mayChooseAnswerPrivacy && privateQuestion === bookQuestionId;
   const chooseBookAnswerPrivacy = locked => setPrivateQuestion(locked ? bookQuestionId : null);
+  const bookRecordPhotos = useBookRecordPhotos(supabaseClient,user?.id,foundation?.project?.family_id,foundation?.project?.subject_person_id);
   const bookPhotoEnabled = Boolean(user?.id && bookProjectId && bookQuestionId
     && hasFullProjectAccess(foundation?.project)
     && canWriteStoryQuestion(questionsDB[progress.currentIndex]));
@@ -3431,6 +3432,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [supportReviewEntry,setSupportReviewEntry]=useState(null);
   const [supportQuestionId, setSupportQuestionId] = useState(null);
   const [supportContext, setSupportContext] = useState(null);
+  const supportRecordPhotos = useBookRecordPhotos(supabaseClient,user?.id,supportContext?.project?.family_id,supportContext?.project?.subject_person_id);
   const [supportVideoOpen, setSupportVideoOpen] = useState(false);
   const [supportVideoStories, setSupportVideoStories] = useState([]);
   const [roleInviteProjectId, setRoleInviteProjectId] = useState(null);
@@ -9686,7 +9688,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
       )}
 
       {scene === "photo_story_start" && (
-        <Scene_PhotoStoryStart onStart={startPhotoStory} onBack={() => setScene("home")} />
+        <Scene_PhotoStoryStart recordPhotos={bookRecordPhotos} onStart={startPhotoStory} onBack={() => setScene("home")} />
       )}
       {scene === 'family_photo_story_start' && familyPhotoContext && (
         <React.Suspense fallback={<p className="text-white">写真の画面を開いています…</p>}>
@@ -9695,6 +9697,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
             client={supabaseClient}
             api={familyPhotoContext.api}
             workspace={familyPhotoContext.workspace}
+            recordFamilyId={foundation?.project?.family_id} session={{user}}
             onBack={() => leaveFamilyPhotoStory()}
             onStories={() => leaveFamilyPhotoStory('story_pages')}
           />
@@ -9911,6 +9914,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
             if (error) throw error;
             await refreshSupportedProject();
           } : null}
+          recordPhotos={supportRecordPhotos}
           onAttachPhoto={supportContext.project.can_manage_photos ? async (answerId,file)=>{
             const question=supportContext.questionSet.find(q=>q.answer_id===answerId);
             if(!question)throw new Error('写真を添える問いを確認できませんでした。');
@@ -10103,7 +10107,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
         />
       )}
       <PhotoCorrectionFlow open={bookPhotoCorrectionOpen && (bookPhotoEnabled || scene==='carried_answer')}
-        awaitCompletion onClose={() => setBookPhotoCorrectionOpen(false)}
+        awaitCompletion recordPhotos={bookRecordPhotos} onClose={() => setBookPhotoCorrectionOpen(false)}
         onComplete={scene==='carried_answer' ? async file=>{
           const q=carriedReview.question;
           if(carriedPhotoDraftRef.current?.questionId!==q.user_question_id)carriedPhotoDraftRef.current=new BookAnswerPhotoDraft({
@@ -14926,7 +14930,7 @@ function CoverSuggestionPicker({ suggestions, status, message, footerOptions, pr
   );
 }
 
-export function Scene_PhotoStoryStart({ onStart, onBack }) {
+export function Scene_PhotoStoryStart({ onStart, onBack, recordPhotos }) {
   const [photo, setPhoto] = useState(null);
   const [photoCorrectionOpen, setPhotoCorrectionOpen] = useState(false);
   const choosePhoto = file => {
@@ -14938,7 +14942,7 @@ export function Scene_PhotoStoryStart({ onStart, onBack }) {
     <div className="h-full flex flex-col fade-enter px-4 py-8 overflow-y-auto">
       <PhotoCorrectionFlow
         open={photoCorrectionOpen}
-        title="写真から語る"
+        title="写真から語る" recordPhotos={recordPhotos}
         onClose={() => setPhotoCorrectionOpen(false)}
         onComplete={choosePhoto}
       />
@@ -16922,6 +16926,7 @@ export function Scene_SupportedStoryPages({
   onSaveStory = null,
   onAttachMedia = null,
   onAttachPhoto = null,
+  recordPhotos = null,
   readOnly = false,
   mode = "supporter",
   onBack
@@ -17023,7 +17028,7 @@ export function Scene_SupportedStoryPages({
             </article>
           );
         })}
-      <PhotoCorrectionFlow open={Boolean(photoTarget)} answerGutters awaitCompletion
+      <PhotoCorrectionFlow open={Boolean(photoTarget)} recordPhotos={readOnly ? null : recordPhotos} answerGutters awaitCompletion
         onClose={()=>setPhotoTarget(null)} onComplete={file=>onAttachPhoto(photoTarget,file)}/>
       </div>
     </div>
@@ -17081,7 +17086,7 @@ export function Scene_SupportRecordingAssist({user,project,questionSet=[],storyR
   const workspace = {project_id:project.book_project_id,name:project.subject_name,role:'supporter',questions:flowQuestions,
     answers:answer ? [{id:answer.id,question_id:id,text:answer.transcript_edited || answer.transcript_readable}] : []};
   return <>{failure && <p role="alert">{failure}</p>}<FamilyRecordingFlow key={id} client={supabaseClient}
-    workspace={workspace} userId={user.id} question={question} canWriteText={['facilitator','co_manager'].includes(project.support_role)}
+    workspace={{...workspace,person_id:project.subject_person_id}} recordFamilyId={project.family_id} userId={user.id} question={question} canWriteText={['facilitator','co_manager'].includes(project.support_role)}
     canEditSavedText={['facilitator','co_manager'].includes(project.support_role)} canAttachPhoto={Boolean(project.support_role === 'facilitator' || project.can_manage_photos)}
     onRefresh={onSaved}
     savedFinishLabel={inReview ? bookContentsReturnLabels[reviewEntry.tab] : undefined}
@@ -17404,6 +17409,7 @@ function SupportedVoiceCapture({user,project,nextQuestion,questionIndex,total,on
 
 export function Scene_BookBuilder({
   operatorDraft = null,
+  renderRecordPicker = null,
   productionContext = false,
   user,
   bookProjectId = null,
@@ -18833,6 +18839,8 @@ export function Scene_BookBuilder({
         <CoverPhotoCorrectionFlow
           open={coverPhotoCorrectionOpen}
           photo={coverPhoto}
+          recordPhotos={recordPhotoStore}
+          renderRecordPicker={renderRecordPicker}
           onClose={() => setCoverPhotoCorrectionOpen(false)}
           onComplete={handleCoverPhotoSelect}
           onRemove={clearCoverPhoto}
@@ -22044,6 +22052,7 @@ export function PhotoCorrectionFlow({
   initialFiles = null,
   selectionLimit = 1,
   onPickRecords = null,
+  recordPhotos = null,
   bookPlacement = null,
   answerGutters = false,
   onUseOriginal = null,
@@ -22056,6 +22065,7 @@ export function PhotoCorrectionFlow({
   const libraryInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const originalInputRef = useRef(null);
+  const [pickingRecords, setPickingRecords] = useState(false);
   const [savingOriginal, setSavingOriginal] = useState(false);
   const [originalError, setOriginalError] = useState('');
   const originalFileRef = useRef(null);
@@ -22099,6 +22109,7 @@ export function PhotoCorrectionFlow({
 
   useEffect(() => {
     if (!open) {
+      setPickingRecords(false);
       initializedFileRef.current = null;
       remainingFiles.current = [];
       setBatchProgress(null);
@@ -22455,6 +22466,8 @@ export function PhotoCorrectionFlow({
 
   return createPortal((
     <>
+      {pickingRecords && recordPhotos && <BookRecordPhotoPicker store={recordPhotos} max={selectionLimit}
+        onFiles={chooseLibraryPhotos} onClose={() => setPickingRecords(false)}/>}
       <input
         ref={libraryInputRef}
         type="file"
@@ -22505,11 +22518,11 @@ export function PhotoCorrectionFlow({
                 onClick={() => libraryInputRef.current?.click()}
                 className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white"
               >
-                {onPickRecords || selectionLimit > 1 ? '端末から写真を選ぶ' : '画像を選んで補正する'}
+                {onPickRecords || recordPhotos || selectionLimit > 1 ? '端末から写真を選ぶ' : '画像を選んで補正する'}
               </button>
-              {onPickRecords && <button type="button" disabled={savingOriginal} onClick={onPickRecords}
+              {(onPickRecords || recordPhotos) && <button type="button" disabled={savingOriginal} onClick={onPickRecords || (() => setPickingRecords(true))}
                 className="photo-correction-choice btn-quiet bg-white/10 w-full py-4 rounded-full text-white">
-                自分の記録から写真を選ぶ
+                記録から選ぶ
               </button>}
               {selectionError && <p role="alert">{selectionError}</p>}
 
@@ -22748,12 +22761,16 @@ export function Scene_StoryPages({
   onOpenBookend,
   onBack,
   storyAccess = null,
+  recordPhotos: suppliedRecordPhotos = null,
   adminPreview = null,
   renderRecordInfo,
   renderAudio,
   adminPreviewClient = null
 }) {
   const supabaseClient = adminPreviewClient || applicationSupabaseClient;
+  const ownRecordPhotos = useBookRecordPhotos(supabaseClient,user?.id,foundation?.project?.family_id,foundation?.project?.subject_person_id);
+  const recordPhotos = !adminPreview && (suppliedRecordPhotos || ownRecordPhotos);
+  const [photoRecordTarget,setPhotoRecordTarget] = useState(null);
   const [accessQuestions, setAccessQuestions] = useState([]);
   const questionSet = storyAccess ? accessQuestions : suppliedQuestionSet;
   const storyEpoch = useRef(0);
@@ -23425,6 +23442,10 @@ useEffect(() => {
 
 return (
   <div data-story-pages-scroll className={`h-full min-h-0 flex flex-col [&>*]:shrink-0 fade-enter px-4 pt-0 pb-4 overflow-y-auto ${adminPreview ? '' : 'answer-light-page'}`}>
+    {photoRecordTarget && recordPhotos && <BookRecordPhotoPicker store={recordPhotos}
+      onClose={() => setPhotoRecordTarget(null)} onFiles={async files => {
+        for (const file of files) await handleStoryPhotoSelect(file, photoRecordTarget);
+      }}/>}
     <VideoStoryFlow
       open={videoFlowOpen}
       user={user}
@@ -23769,6 +23790,9 @@ return (
           .catch(error => alert(error.message || "写真を保存できませんでした。"));
       }} />
   </label>
+  {recordPhotos && <button type="button" className="answer-light-secondary min-h-11"
+    disabled={Boolean(uploadingPhotoAnswerId) || photos.length >= STORY_PHOTO_LIMIT}
+    onClick={() => setPhotoRecordTarget(answer.id)}>記録から選ぶ</button>}
 
 
 </div>
