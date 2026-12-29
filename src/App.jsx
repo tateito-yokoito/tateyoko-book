@@ -65,6 +65,7 @@ import { AnswerBodyEditor, AnswerEntryChoices, AnswerPrivacyControl, AnswerPhoto
 import { saveBookAnswerWithPrivacy } from './lib/bookAnswerPrivacy.js';
 import { BookAnswerPhotoDraft } from './lib/bookAnswerPhotoDraft.js';
 import FamilyRecordPicker from './FamilyRecordPicker.jsx';
+import BookRecordPhotoPicker, { useBookRecordPhotos } from './BookRecordPhotoPicker.jsx';
 import { createFamilyRecordShelfStore } from './lib/familyRecordShelfData.js';
 import { draftStorageKey } from './lib/answerTextDraft.js';
 import QuestionFlowTopBar, { BookQuestionFlow } from "./QuestionFlowTopBar.jsx";
