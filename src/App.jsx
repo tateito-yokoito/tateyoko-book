@@ -19187,7 +19187,7 @@ export function Scene_BookBuilder({
           <>
           {(paperEditing || (canEditPaperPhotos && paperPhotoStories.length > 0)) && <div className="book-finishing__paper-edit-switch" role="group" aria-label="紙面の表示">
             <button type="button" aria-pressed={paperEditView === "paper"} onClick={() => setPaperEditView("paper")}>紙面を見る</button>
-            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>{paperStoryDraft ? "語りを編集" : paperEdit ? "写真を編集" : "写真一覧"}</button>
+            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>{paperStoryDraft ? "語りを編集" : "写真の挿入・編集"}</button>
           </div>}
           <div className="book-finishing__paper-layout" data-edit-view={paperEditing || (canEditPaperPhotos && paperPhotoStories.length > 0) ? paperEditView : undefined}>
             <div className="book-finishing__paper-panel">
