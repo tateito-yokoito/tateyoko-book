@@ -23,10 +23,10 @@ export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, pr
   const quality = qualityByPhoto?.get(current?.id);
   const qualityNotice = quality !== undefined && <p role="status" aria-atomic="true"
     className={quality?.low ? "rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-900" : "text-xs"}>
-    {quality ? <>写真 {index+1} の印刷解像度　約{quality.ppi} ppi
+    {quality ? <>印刷画質　<strong>{quality.low ? "低め" : quality.ppi >= 240 ? "良好" : "標準"}</strong>　約{quality.ppi} ppi
       {quality.low && <><strong>（目安 {quality.minimum} ppi 未満）</strong>
         <br />印刷で粗く見える場合があります。倍率を下げるか、画素数の多い元写真をお試しください。</>}</>
-      : "写真の画素数が不明なため、印刷解像度を計算できません。"}
+      : "印刷画質　確認できません（元写真の画素数が不明です）"}
   </p>;
   const value = normalizePaperPhotoAdjustment(current?.adjustment);
   const update = patch => onChange(photos.map(photo => photo.id === current.id

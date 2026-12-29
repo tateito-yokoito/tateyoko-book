@@ -43,6 +43,8 @@ import { resolveBookTheme } from "./lib/bookTheme.js";
 import { LEGACY_STANDARD_IVORY, STANDARD_MIST_LAVENDER, STANDARD_REPRINT_COLORS, newStandardReprintColor,
   standardReprintColor, standardReprintsFromSettings, standardReprintCount } from "./lib/bookReprints.js";
 import { bookCoverFirstPaint } from "./lib/bookCoverFirstPaint.js";
+import { paperVoiceQueue } from "./lib/paperVoiceQueue.js";
+import { PaperVoice, VoiceButton } from "./PaperVoice.jsx";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import BookPaperPhotoEditor from "./BookPaperPhotoEditor.jsx";
 import CoverPhotoFrame, { normalizeCoverPhotoTransform } from "./CoverPhotoFrame.jsx";
@@ -18546,6 +18548,32 @@ export function Scene_BookBuilder({
   const editStory = editedEdition?.stories.find(story => story.id === paperEdit?.storyId);
   const paperPhotoChanged = Boolean(paperEdit && (paperEdit.photos !== paperEdit.savedPhotos || paperEdit.variant !== paperEdit.savedVariant));
   const paperPhotoStories = previewEdition?.stories || [];
+  const voicePlayer = useRef(null);
+  const [voiceHost, setVoiceHost] = useState(null);
+  const [voiceId, setVoiceId] = useState(null);
+  const [continuousVoice, setContinuousVoice] = useState(false);
+  const [voicePlaying, setVoicePlaying] = useState(false);
+  const voiceQueue = useMemo(() => paperVoiceQueue(paperPhotoStories, bookMediaByAnswerId),
+    [paperPhotoStories, bookMediaByAnswerId]);
+  const voiceIndex = voiceQueue.findIndex(item => item.id === voiceId);
+  const closeVoice = () => {
+    setVoicePlaying(false);
+    setVoiceId(null);
+    setContinuousVoice(false);
+  };
+  useEffect(() => {
+    if (stepIndex !== 2 || voiceIndex < 0 || paperStoryDraft) closeVoice();
+  }, [stepIndex, voiceIndex, paperStoryDraft]);
+  const chooseVoice = (id, continuous) => {
+    setContinuousVoice(continuous);
+    setVoiceId(id);
+    if (!paperEditing) setPaperEditView("paper");
+  };
+  const resolveVoice = async path => {
+    const { data, error } = await supabaseClient.storage.from("audio").createSignedUrl(path, 3600);
+    if (error || !data?.signedUrl) throw error || new Error("音声を読み込めませんでした。");
+    return data.signedUrl;
+  };
   const paperPhotoGroups = paperPhotoStories.reduce((groups, story) => {
     const theme = story.themeLabel || "その他の語り";
     if (!groups.has(theme)) groups.set(theme, []);
@@ -18802,6 +18830,7 @@ export function Scene_BookBuilder({
         open={inline || paperPreviewOpen}
         printHtml={previewPrintHtml}
         pages={shownPaperPages}
+        voiceStoryId={inline && voiceIndex >= 0 ? voiceId : null}
         initialStoryId={inline ? paperPhotoFocus : paperPreviewStoryId}
         initialPageNumber={inline ? paperPhotoPage : null}
         startAtPhoto={inline && Boolean(paperPhotoFocus)}
@@ -19175,7 +19204,7 @@ export function Scene_BookBuilder({
           <>
           {(paperEditing || (canEditPaperPhotos && paperPhotoStories.length > 0)) && <div className="book-finishing__paper-edit-switch" role="group" aria-label="紙面の表示">
             <button type="button" aria-pressed={paperEditView === "paper"} onClick={() => setPaperEditView("paper")}>紙面を見る</button>
-            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>{paperStoryDraft ? "語りを編集" : "写真の挿入・編集"}</button>
+            <button type="button" aria-pressed={paperEditView === "editor"} onClick={() => setPaperEditView("editor")}>{paperStoryDraft ? "語りを編集" : voiceQueue.length && !paperEdit ? "語りと写真" : "写真の挿入・編集"}</button>
           </div>}
           <div className="book-finishing__paper-layout" data-edit-view={paperEditing || (canEditPaperPhotos && paperPhotoStories.length > 0) ? paperEditView : undefined}>
             <div className="book-finishing__paper-panel">
@@ -19186,6 +19215,7 @@ export function Scene_BookBuilder({
             </div>
             {!viewerOnly && (
               <aside className="book-finishing__paper-settings">
+                <div className="paper-voice-host" ref={setVoiceHost}/>
                 {paperStoryDraft && <BookPaperStoryEditor
                   draft={paperStoryDraft} media={(bookMediaByAnswerId[paperStoryDraft.id] || []).filter(item => item.asset_type === "audio" && item.storage_path)}
                   loadAudio={loadPaperAudio} busy={workSaving} error={paperEditError}
@@ -19236,14 +19266,21 @@ export function Scene_BookBuilder({
                     <button type="button" className="book-finishing__primary" onClick={returnToPaperPhotoList}>変更を破棄して戻る</button>
                   </div>
                 </dialog>
-                {!paperEditing && canEditPaperPhotos && paperPhotoStories.length > 0 && <section className="glass-card book-finishing__photo-index" aria-label="写真を添える">
-                  <h2>写真を添える</h2>
+                {!paperEditing && canEditPaperPhotos && paperPhotoStories.length > 0 && <section className="glass-card book-finishing__photo-index" aria-label={voiceQueue.length ? "語りと写真" : "写真を添える"}>
+                  <div className="paper-voice-line">
+                    <h2>{voiceQueue.length ? "語りと写真" : "写真を添える"}</h2>
+                    {voiceQueue.length > 0 && voiceIndex < 0 && <button type="button" className="book-finishing__primary"
+                      onClick={() => chooseVoice(voiceQueue[0].id, true)}>▶ 連続再生</button>}
+                  </div>
                   <p className="book-finishing__photo-progress" role="status">
                     <span>写真を添えた語り</span> <strong>{paperPhotoStories.filter(story => story.photos?.length).length} / {paperPhotoStories.length}話</strong>
                   </p>
                   {[...paperPhotoGroups].map(([theme, stories]) => <section key={theme}>
                     <h3>{theme}</h3>
-                    <ul>{stories.map(story => <li key={story.id}>
+                    <ul>{stories.map(story => <li key={story.id} aria-current={voiceId === story.id || undefined}>
+                      {voiceQueue.some(item => item.id === story.id) && <VoiceButton title={story.question}
+                        playing={voiceId === story.id && voicePlaying}
+                        onClick={() => voiceId === story.id ? voicePlayer.current?.togglePlayback() : chooseVoice(story.id, false)}/>}
                       <button type="button" disabled={workSaving} onClick={() => startPaperPhotoEditor(story)}>
                         <span>{story.question}
                           {story.photos?.some(photo => photoQualityByStory.get(story.id)?.get(photo.id)?.low) &&
@@ -19640,6 +19677,10 @@ export function Scene_BookBuilder({
         </section>
       </div>
       <footer className="book-finishing__footer">
+        {stepIndex === 2 && canEditPaperPhotos && !paperStoryDraft && voiceIndex >= 0 &&
+          <PaperVoice key={bookProjectId} player={voicePlayer} queue={voiceQueue} index={voiceIndex}
+            continuous={continuousVoice} setContinuous={setContinuousVoice} host={voiceHost}
+            choose={chooseVoice} close={closeVoice} resolve={resolveVoice} setPlaying={setVoicePlaying}/>}
         <div className="book-finishing__width book-finishing__footer-actions">
           <button
             type="button"

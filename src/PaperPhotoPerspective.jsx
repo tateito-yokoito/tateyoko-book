@@ -27,6 +27,24 @@ function photoGesture(points, frame) {
 function PaperPhotoRangePreview({ canvas, url, value, dimensions, size, onChange }) {
   const pointers = useRef(new Map());
   const start = useRef(null);
+  const lastTap = useRef(null);
+  const touchStart = useRef(null);
+  useEffect(() => {
+    const element = canvas.current;
+    const wheel = event => {
+      if (!event.deltaY || event.ctrlKey || event.metaKey || pointers.current.size) return;
+      event.preventDefault();
+      const zoom = Math.min(3, Math.max(1, value.zoom - Math.sign(event.deltaY) * .1));
+      const scale = zoom / value.zoom;
+      const frame = element.getBoundingClientRect();
+      const offset = (position, pointer, extent) =>
+        50 + (position - 50) * scale + (1 - scale) * 200 * (pointer / extent - .5);
+      onChange({ zoom, x: offset(value.x, event.clientX - frame.left, frame.width),
+        y: offset(value.y, event.clientY - frame.top, frame.height) });
+    };
+    element.addEventListener("wheel", wheel, { passive: false });
+    return () => element.removeEventListener("wheel", wheel);
+  }, [canvas, value, onChange]);
   const snapshot = (element, adjustment) => {
     const frame = element.getBoundingClientRect();
     start.current = { frame, adjustment, point: photoGesture(pointers.current, frame) };
@@ -34,6 +52,8 @@ function PaperPhotoRangePreview({ canvas, url, value, dimensions, size, onChange
   const move = event => {
     if (!pointers.current.has(event.pointerId)) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const tap = touchStart.current;
+    if (tap && Math.hypot(tap.x-event.clientX, tap.y-event.clientY)>8) touchStart.current = null;
     const { frame, adjustment, point } = start.current;
     const next = photoGesture(pointers.current, frame);
     const zoom = point.distance > 0
@@ -49,6 +69,15 @@ function PaperPhotoRangePreview({ canvas, url, value, dimensions, size, onChange
   };
   const stop = event => {
     if (!pointers.current.delete(event.pointerId)) return;
+    const tap = touchStart.current;
+    touchStart.current = null;
+    if (tap && event.type === "pointerup" && event.timeStamp - tap.time < 250) {
+      const prev = lastTap.current;
+      if (prev && tap.time - prev.time < 350 && Math.hypot(tap.x-prev.x, tap.y-prev.y)<24) {
+        onChange({ x:50, y:50, zoom:1 });
+        lastTap.current = null;
+      } else lastTap.current = tap;
+    } else lastTap.current = null;
     if (pointers.current.size) snapshot(event.currentTarget, value);
   };
   const style = paperPhotoAdjustmentStyle(value, size.width, size.height);
@@ -65,6 +94,8 @@ function PaperPhotoRangePreview({ canvas, url, value, dimensions, size, onChange
     }}
     onPointerDown={event => {
       if (event.button !== 0 || pointers.current.size >= 2) return;
+      touchStart.current = event.pointerType === "touch" && !pointers.current.size
+        ? { x:event.clientX, y:event.clientY, time:event.timeStamp } : null;
       event.currentTarget.setPointerCapture(event.pointerId);
       pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
       snapshot(event.currentTarget, value);
@@ -103,24 +134,13 @@ export default function PaperPhotoPerspective({ qualityNotice, photo, url, value
   return <dialog ref={dialog} className="paper-perspective" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); close(); }}>
     <header className="paper-perspective__header">
-      <h2 id={titleId} className="font-semibold">写真の範囲を調整</h2>
-      <button type="button" className="book-finishing__primary" onClick={close}>紙面に戻る</button>
+      <h2 id={titleId} className="font-semibold">写真の調整</h2>
+      <div className="paper-perspective__toolbar paper-perspective__modes" role="group" aria-label="調整方法">
+        <button type="button" aria-pressed={view === "result"} onClick={() => setView("result")}>切り抜き・傾き</button>
+        <button type="button" aria-pressed={view === "source"} onClick={() => setView("source")}>台形補正</button>
+      </div>
+      <button type="button" className="book-finishing__primary" onClick={close}>紙面で確認</button>
     </header>
-    <div className="paper-perspective__toolbar">
-      <button type="button" aria-pressed={view === "source"}
-        onClick={() => setView(view === "source" ? "result" : "source")}>四隅を合わせる</button>
-      {view === "source" && <>
-        <label>元写真の倍率
-          <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-            <option value={1}>100%</option>
-            <option value={1.5}>150%</option>
-            <option value={2}>200%</option>
-          </select>
-        </label>
-        <button type="button" onClick={() => onChange({ corners: normalizePaperPhotoAdjustment().corners })}>四隅をリセット</button>
-        <button type="button" className="paper-perspective__show-result" onClick={() => setView("result")}>補正後を見る</button>
-      </>}
-    </div>
     <div className="paper-perspective__panes" data-view={view}>
       <section className="paper-perspective__pane paper-perspective__pane--source">
         <h3>元写真</h3>
@@ -147,7 +167,7 @@ export default function PaperPhotoPerspective({ qualityNotice, photo, url, value
         </div>}
       </section>
       <section className="paper-perspective__pane paper-perspective__pane--result">
-        <h3>補正後</h3>
+        {view === "source" && <h3>仕上がり</h3>}
         <div className="paper-perspective__viewport">
           <div className="paper-perspective__mat">
             <PaperPhotoRangePreview canvas={resultCanvas} url={url} value={value}
@@ -157,7 +177,15 @@ export default function PaperPhotoPerspective({ qualityNotice, photo, url, value
       </section>
     </div>
     <div className="paper-perspective__footer">
-      <div className="paper-perspective__toolbar paper-perspective__framing-controls">
+      {view === "source" ? <div className="paper-perspective__toolbar">
+        <label>元写真の表示倍率
+          <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>
+            {[1, 1.5, 2].map(scale => <option key={scale} value={scale}>{scale*100}%</option>)}
+          </select>
+        </label>
+        <button type="button" onClick={() => onChange({ corners: normalizePaperPhotoAdjustment().corners })}>四隅をリセット</button>
+        <button type="button" className="paper-perspective__show-result" onClick={() => setView("result")}>仕上がりを見る</button>
+      </div> : <div className="paper-perspective__toolbar paper-perspective__framing-controls">
         <div className="paper-perspective__zoom" role="group" aria-label="写真の拡大・縮小">
           <button type="button" aria-label="縮小" disabled={value.zoom <= 1}
             onClick={() => onChange({ zoom: Math.round((value.zoom - .1) * 100) / 100 })}>−</button>
@@ -173,12 +201,13 @@ export default function PaperPhotoPerspective({ qualityNotice, photo, url, value
         <button type="button" onClick={() => {
           const { x, y, zoom, angle } = normalizePaperPhotoAdjustment();
           onChange({ x, y, zoom, angle });
-        }}>位置・倍率・傾きを戻す</button>
-      </div>
-      {qualityNotice}
+        }}>リセット</button>
+      </div>}
       <p className="paper-perspective__hint">{view === "source"
-        ? "写真の角に点を合わせます。辺のバーは両端を一緒に動かせます。"
-        : "写真をドラッグして移動。拡大・縮小はピンチ、または−／＋で調整できます。"}</p>
+        ? "斜めから撮った写真を正面から見た形に直します。点を写真の四隅に合わせ、辺はバーで動かします。"
+        : <><span className="paper-perspective__mouse">ドラッグで移動、ホイールで拡大・縮小できます。</span>
+          <span className="paper-perspective__touch">指で移動、ピンチで拡大・縮小、ダブルタップで等倍</span></>}</p>
+      {qualityNotice}
     </div>
   </dialog>;
 }
