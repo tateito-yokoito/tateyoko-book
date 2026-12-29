@@ -122,12 +122,14 @@ export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, pr
       {current && <details className="book-paper-photo-editor__caption">
         <summary>キャプション</summary>
         <label className="block text-xs">
-          <span>写真 {index + 1} の説明</span>
+          <span>写真 {index + 1} の説明（任意）</span>
           <input className={button + " mt-1 block w-full bg-[var(--book-surface)]"} type="text"
+            aria-label={`写真 ${index + 1} の説明`} placeholder="いつ頃、どこで、誰と撮った写真ですか？"
             value={current.caption || ""} maxLength={240} onChange={event => {
               const caption = event.target.value;
               onChange(photos.map(photo => photo.id === current.id ? { ...photo, caption, bookCaption: caption } : photo), variant);
             }} />
+        <small className="block mt-1">{Array.from(current.caption || "").length}文字 ／ 60文字程度がおすすめです</small>
         </label>
       </details>}
     </fieldset>

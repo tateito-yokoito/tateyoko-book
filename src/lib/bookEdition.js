@@ -1,6 +1,6 @@
 import { buildBookPages as buildLegacyPages } from "./bookEditionLegacy.js";
 import { bookQuestionLines, paginatePrintBody } from "./bookPagination.js";
-import { bookPhotoDimensions, bookPhotoSlots, photoBookLayout, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT,
+import { balancePhotoPage, bookPhotoDimensions, bookPhotoSlots, photoBookLayout, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT,
   applyPaperPhotoChoice, bookStoryDividerMm, normalizePaperPhotoAdjustment, planBookStoryPhotos, selectedBookPhotoLayout } from "./bookPhotoLayout.js";
 
 export const BOOK_EDITION_SCHEMA_VERSION = 1;
@@ -114,7 +114,7 @@ export function createBookEdition({
   confirmed_at = null,
   confirmedAt = confirmed_at,
   paperLayout = null,
-  typography = null
+  photoBalance = null, typography = null
 }) {
   if (!["draft", "proof", "final"].includes(mode)) throw new Error("Unknown edition mode");
   if (mode !== "draft" && includeWebBookQr && !/^https:\/\/(?:www\.tateito-yokoito\.jp|tateyoko-book-test\.vercel\.app)\/\?voice=[a-f0-9]{48}$/.test(webBookUrl || "")) {
@@ -169,6 +169,7 @@ export function createBookEdition({
   return {
     schemaVersion: BOOK_EDITION_SCHEMA_VERSION,
     editionId,
+    ...(["balanced-v1", "balanced-v2", "balanced-v3"].includes(photoBalance) && paperLayout === PHOTO_FIRST_PAPER_LAYOUT ? { photoBalance } : {}),
     paperLayout: [PHOTO_FIRST_PAPER_LAYOUT, LEGACY_PAPER_LAYOUT].includes(paperLayout) ? paperLayout : null,
     ...(typography === BOOK_EDITORIAL_TYPOGRAPHY && paperLayout === PHOTO_FIRST_PAPER_LAYOUT ? { typography } : {}),
     confirmedAt,
@@ -188,8 +189,14 @@ function photoFirstStoryPages(story, profile, referenceCount, kind, attributes) 
   const bodyBottomMm = referenceCount ? Math.max(profile.bodyBottomMm, 27 + referenceCount * 4.25)
     : profile.bodyBottomMm;
   const plans = planBookStoryPhotos(story, profile, bodyBottomMm);
-  const layout = plans[selectedBookPhotoLayout(story, plans)];
+  const layout = plans[selectedBookPhotoLayout(story, plans, profile.photoDefaults)];
   const dividerTopMm = bookStoryDividerMm(story.question, profile.questionCharsPerLine);
+  if (profile.balanced) {
+    if (layout.opening) layout.opening = balancePhotoPage(layout.opening, { profile, opening: true, divider: dividerTopMm });
+    layout.continuation = layout.continuation.map((page, index) => balancePhotoPage(page, {
+      profile, bodyTop: index === layout.continuation.length - 1 ? layout.bodyTop : null
+    }));
+  }
   const bodyTopMm = dividerTopMm + 13;
   const hasPhotos = Boolean(layout.opening || layout.continuation.length);
   const startsUnderPhoto = Boolean(layout.bodyTop);
@@ -222,6 +229,7 @@ function photoFirstStoryPages(story, profile, referenceCount, kind, attributes) 
 export function buildBookPages(edition, profile) {
   if (edition?.paperLayout === LEGACY_PAPER_LAYOUT) return buildLegacyPages(edition, profile);
   profile ??= bookPrintProfile(edition);
+  if (["balanced-v1", "balanced-v2", "balanced-v3"].includes(edition.photoBalance)) profile = { ...profile, balanced: true, photoDefaults: edition.photoBalance === "balanced-v3" };
   if (edition?.schemaVersion !== BOOK_EDITION_SCHEMA_VERSION) throw new Error("Unsupported book edition schema");
   const photoFirst = edition.paperLayout === PHOTO_FIRST_PAPER_LAYOUT;
   const pages = [];

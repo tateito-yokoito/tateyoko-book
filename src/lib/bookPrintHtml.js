@@ -85,7 +85,7 @@ function rectifyPrintPhotos(framePixels) {
 function paperPhotoMarkup(page, eagerImages, allowPreviewImages) {
   const pixelsPerMm = 96 / 25.4;
   const imageSource = url => /^https:\/\//i.test(url) || (allowPreviewImages && /^blob:/i.test(url));
-  return `<div class="paper-photos ${page.direction}" style="top:${page.top}mm">${page.figures.map(({ photo, width, height }) => {
+  return `<div class="paper-photos ${page.direction}${page.balanced ? " balanced" : ""}" style="top:${page.top}mm${page.balanced ? `;height:${page.height}mm` : ""}">${page.figures.map(({ photo, width, height, x, y, lines }) => {
     if (!imageSource(photo.url)) return "";
     const attributes = `src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}"`;
     const adjustment = photo.adjustment && paperPhotoAdjustmentStyle(photo.adjustment, width * pixelsPerMm, height * pixelsPerMm);
@@ -94,6 +94,11 @@ function paperPhotoMarkup(page, eagerImages, allowPreviewImages) {
     const image = adjustment
       ? `<div class="paper-photo-window" style="height:${height}mm"><div class="paper-photo-frame" style="transform:${adjustment.framing}"><img ${attributes}${warp} style="height:100%;transform:${adjustment.perspective}"></div></div>`
       : `<img ${attributes} style="height:${height}mm">`;
+    if (page.balanced) {
+      const captionStyle = page.largeCaptions ? ` style="font-size:10pt;text-align:${lines.length > 1 ? "left" : "center"}"` : "";
+      const caption = lines.length ? `<figcaption${captionStyle}>${lines.map(escapeHtml).join("<br>")}</figcaption>` : "";
+      return `<figure style="position:absolute;left:${x}mm;top:${y}mm;width:${width}mm">${image}${caption}</figure>`;
+    }
     return `<figure style="width:${width}mm">${image}${photo.caption ? `<figcaption>${escapeHtml(photo.caption)}</figcaption>` : ""}</figure>`;
   }).join("")}</div>`;
 }
@@ -203,11 +208,16 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     // changing story pagination or the theme heading.
     const themeIndexMark = Number.isInteger(page.themeOrder) && page.themeOrder >= 0 && page.themeOrder <= 9
       ? `<span class="theme-index-mark" style="top:${38 + (page.themeOrder - 1) * 14}mm" aria-hidden="true"></span>` : "";
+    // Only move short titles over a photo. Keep the divider and image fixed.
+    const refined = edition.photoBalance === "balanced-v3";
+    const lines = (refined || edition.photoBalance === "balanced-v2") && page.photoFirst && page.photoPage?.balanced
+      ? bookQuestionLines(page.question, profile.questionCharsPerLine).length : 0;
+    const titleDrop = lines === 1 ? (refined ? 11 : 7) : lines === 2 ? (refined ? 8 : 5) : 0;
     const openerStyle = page.bodyTopMm && !page.photo
-      ? ` style="--opener-body-top:${page.bodyTopMm}mm;--opener-body-bottom:${page.bodyBottomMm}mm;${page.dividerTopMm ? "--story-divider-top:" + page.dividerTopMm + "mm" : ""}"` : "";
+      ? ` style="${titleDrop ? `--title-drop:${titleDrop}mm;` : ""}--opener-body-top:${page.bodyTopMm}mm;--opener-body-bottom:${page.bodyBottomMm}mm;${page.dividerTopMm ? "--story-divider-top:" + page.dividerTopMm + "mm" : ""}"` : "";
     const bodyOnly = edition.paperLayout === PHOTO_FIRST_PAPER_LAYOUT
       && (page.kind === "story-body" || page.kind === "contribution-body");
-    return `<section class="book-page page-${page.pageNumber % 2 === 1 ? "odd" : "even"} kind-${page.kind}${page.photoFirst ? " story-title-centered" : ""}${bodyOnly ? " body-only-inset" : ""}" data-page="${page.pageNumber}" data-kind="${page.kind}"${openerStyle}><div class="trim-area">${content}${crossReferences}${themeHeading}${themeIndexMark}${pageNumber}${edition.mode !== "final"
+    return `<section class="book-page page-${page.pageNumber % 2 === 1 ? "odd" : "even"} kind-${page.kind}${page.photoPage?.balanced && page.photoFirst ? " balanced-opener" : ""}${page.photoFirst ? " story-title-centered" : ""}${bodyOnly ? " body-only-inset" : ""}" data-page="${page.pageNumber}" data-kind="${page.kind}"${openerStyle}><div class="trim-area">${content}${crossReferences}${themeHeading}${themeIndexMark}${pageNumber}${edition.mode !== "final"
       ? `<span class="draft-mark">校正用・入稿不可</span>` : ""}</div></section>`;
   }).join("\n");
 
@@ -308,6 +318,11 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .paper-photos img { display: block; width: 100%; object-fit: contain; }
     .paper-photos .paper-photo-frame img { transform-origin: top left; object-fit: fill; }
     .paper-photos figcaption { margin: 2mm 0 0; color: #536259; line-height: 1.45; overflow-wrap: anywhere; }
+    .book-page.balanced-opener .story-heading h2 {
+      top: calc((22mm + var(--opener-body-top) - 5mm) / 2 + 2mm + var(--title-drop, 0mm));
+    }
+    .paper-photos.balanced { display: block; }
+    .paper-photos.balanced figcaption { width: 100%; margin: 3mm 0 0; font-size: 9.5pt; line-height: 5mm; white-space: nowrap; }
     .photo-running-title { position: absolute; top: 11mm; left: 20mm; right: 20mm; font-size: 9pt; color: #536259; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .page-odd .photo-running-title { text-align: right; }
     .contributor-divider { position: absolute; top: 105mm; left: 18mm; right: 18mm; text-align: center; font-size: 18pt; letter-spacing: .12em; }
@@ -339,6 +354,9 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
       ${eagerImages ? `(${rectifyPrintPhotos.toString()})(${paperFramePixels.toString()});` : ""}
       const overflows = [...document.querySelectorAll('.body-copy, .contents-block, .paper-photos')].filter(el => {
         if (!el.matches('.paper-photos')) return el.scrollHeight > el.clientHeight + 2;
+        if (el.classList.contains('balanced') && [...el.querySelectorAll('figure')].some(f =>
+          f.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom + 2 ||
+          f.scrollWidth > f.clientWidth + 2)) return true;
         const trim = el.closest('.trim-area');
         const after = trim.querySelector('.body-copy, .cross-references, .page-number');
         return el.getBoundingClientRect().bottom > (after || trim).getBoundingClientRect()[after ? 'top' : 'bottom'] + 2;

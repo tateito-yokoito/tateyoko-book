@@ -205,7 +205,7 @@ export function planBookStoryPhotos(story, profile, bodyBottomMm = profile.bodyB
     index += pair ? 2 : 1;
   }
   if (photos.length > 3) return plans;
-  if (story.photoLayout?.order && photos.length >= 2 && photos.length <= 3) {
+  if ((profile.photoDefaults || story.photoLayout?.order) && photos.length >= 2 && photos.length <= 3) {
     const top = PHOTO_CONTINUATION_TOP_MM;
     const stackHeight = Math.min(PHOTO_STACK_HEIGHT_MM, profile.heightMm - 25 - top);
     const fitBlock = (items, width, height) => items.map(photo => {
@@ -266,12 +266,18 @@ export function planBookStoryPhotos(story, profile, bodyBottomMm = profile.bodyB
   return plans;
 }
 
-export function selectedBookPhotoLayout(story, plans) {
+export function selectedBookPhotoLayout(story, plans, photoDefaults = false) {
   const setting = story.photoLayout;
-  const ids = paperPhotos(story).map(photo => photo.id);
-  return setting && Object.hasOwn(plans, setting.variant) && Array.isArray(setting.photoIds)
-    && setting.photoIds.length === ids.length && ids.every((id, index) => id === setting.photoIds[index])
-    ? setting.variant : "standard";
+  const photos = paperPhotos(story);
+  const ids = photos.map(photo => photo.id);
+  if (setting && Object.hasOwn(plans, setting.variant) && Array.isArray(setting.photoIds)
+    && setting.photoIds.length === ids.length && ids.every((id, index) => id === setting.photoIds[index])) return setting.variant;
+  if (photoDefaults) {
+    if (photos.length === 3 && plans.one_plus_two) return "one_plus_two";
+    if (photos.length === 2 && plans.side_by_side && plans.stacked)
+      return photos.every(isPortrait) ? "side_by_side" : "stacked";
+  }
+  return "standard";
 }
 
 const CORNER_DEFAULTS = [[0, 0], [100, 0], [100, 100], [0, 100]];
@@ -338,4 +344,69 @@ export function applyPaperPhotoChoice(photos, choice) {
         ...(typeof caption === "string" ? { caption } : {})
       };
     });
+}
+
+// Keep pagination and the chosen photo pattern fixed. All distances are mm
+// from the trim edge or from the inside of the mirrored 150 mm photo area.
+export function balancePhotoPage(page, { opening, bodyTop, divider, profile }) {
+  const gap = 7;
+  const top = opening ? divider + 11 : PHOTO_CONTINUATION_TOP_MM;
+  const end = bodyTop ? bodyTop - 6 : Math.min(profile.heightMm - 19, opening ? 238 : top + 216);
+  const available = end - top;
+  const rows = page.direction === "row" ? [page.figures]
+    : page.direction === "one-plus-two" ? [page.figures.slice(0, 1), page.figures.slice(1)]
+    : page.figures.map(f => [f]);
+  const layout = (row, scale) => {
+    const widthLimit = (150 - gap * (row.length - 1)) / row.length;
+    const sizes = row.map(f => {
+      const width = Math.min(widthLimit, f.width * scale);
+      const height = f.height * width / f.width;
+      const lines = wrapCaption(f.photo.caption, width, profile.photoDefaults ? 10 : 9.5);
+      return { ...f, width, height, lines, captionMm: lines.length ? 3 + lines.length * 5 : 0 };
+    });
+    const h = Math.max(...sizes.map(f => f.height));
+    const total = sizes.reduce((sum, f) => sum + f.width, gap * (sizes.length - 1));
+    let x = (150 - total) / 2;
+    let bottom = 0;
+    for (const f of sizes) {
+      f.x = x;
+      f.y = (h - f.height) / 2;
+      bottom = Math.max(bottom, f.y + f.height + f.captionMm);
+      x += f.width + gap;
+    }
+    return { sizes, height: bottom };
+  };
+  const build = scale => {
+    let y = 0;
+    const figures = rows.flatMap(row => {
+      const { sizes, height } = layout(row, scale);
+      for (const f of sizes) f.y += y;
+      y += height + gap;
+      return sizes;
+    });
+    return { figures, height: y - gap };
+  };
+  let block = build(1);
+  // Scaling down can also create extra lines. Re-measure instead of assuming
+  // that a linear scale will fit. Never truncate a saved caption.
+  for (let i = 99; block.height > available && i >= 50; i--) block = build(i / 100);
+  if (block.height > available) return page;
+  const start = top + (opening || bodyTop ? 0 : (available - block.height) * .45);
+  return { ...page, ...block, balanced: true, largeCaptions: !!profile.photoDefaults, top: start, bottom: start + block.height };
+}
+
+function wrapCaption(text, width, points) {
+  if (!text?.trim()) return [];
+  const chars = Array.from(new Intl.Segmenter("ja").segment(text.trim()), s => s.segment);
+  const count = Math.max(1, Math.floor(width / (points * 25.4 / 72 + .04)));
+  const lines = [];
+  while (chars.length) {
+    let n = Math.min(chars.length, count);
+    // Avoid a final line containing just a verb ending and punctuation.
+    if (points === 10 && chars.length > count && chars.length < count + Math.min(6, count / 2))
+      n = Math.ceil(chars.length / 2);
+    while (n > 1 && chars[n] && (/[、。！？）」』】〕]/u.test(chars[n]) || /[（「『【〔]/u.test(chars[n - 1]))) n--;
+    lines.push(chars.splice(0, n).join(""));
+  }
+  return lines;
 }

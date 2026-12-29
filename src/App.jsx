@@ -17573,7 +17573,7 @@ export function Scene_BookBuilder({
   const paperLocalUrls = useRef([]);
   const stagedPaperPhotos = useRef(new Map());
   useEffect(() => () => paperLocalUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
-  const paperSettings = { version: PHOTO_FIRST_PAPER_LAYOUT, typography: BOOK_EDITORIAL_TYPOGRAPHY, choices: paperPhotoChoices, photoSizes: paperPhotoSizes, storyEdits: paperStoryEdits };
+  const paperSettings = { version: PHOTO_FIRST_PAPER_LAYOUT, photoBalance: "balanced-v3", typography: BOOK_EDITORIAL_TYPOGRAPHY, choices: paperPhotoChoices, photoSizes: paperPhotoSizes, storyEdits: paperStoryEdits };
   const [storiesLoading, setStoriesLoading] = useState(false);
   const [includedStoryIds, setIncludedStoryIds] = useState([]);
   const [bookWork, setBookWork] = useState(null);
@@ -18562,13 +18562,13 @@ export function Scene_BookBuilder({
       && item.sourceUserQuestionId === editStory.sourceUserQuestionId).length;
     const profile = bookPrintProfile(editedEdition);
     const bottom = references ? Math.max(profile.bodyBottomMm, 27 + references * 4.25) : profile.bodyBottomMm;
-    return planBookStoryPhotos(editStory, profile, bottom);
+    return planBookStoryPhotos(editStory, { ...profile, photoDefaults: true }, bottom);
   })();
   const startPaperPhotoEditor = story => {
     setPaperEditError("");
     setPaperStoryDraft(null);
     const photos = story.photos ?? [];
-    const variant = story.photoLayout?.variant || "standard";
+    const variant = selectedBookPhotoLayout(story, planBookStoryPhotos(story, { ...bookPrintProfile(previewEdition), photoDefaults: true }), true);
     setPaperEdit({ storyId: story.id, photos, savedPhotos: photos, sourceIds: photos.map(photo => photo.id),
       variant, savedVariant: variant, selectedId: photos[0]?.id });
     setPaperPhotoFocus(story.id);
@@ -18667,7 +18667,7 @@ export function Scene_BookBuilder({
         photos.push({ id: crypto.randomUUID(), url, paperPreviewUrl, width, height, file, record: records[index], caption: records[index]?.caption || "" });
       }
       setPaperEdit(current => current?.storyId === paperEdit.storyId
-        ? { ...current, photos: [...current.photos, ...photos], selectedId: photos[0].id } : current);
+        ? { ...current, variant: undefined, photos: [...current.photos, ...photos], selectedId: photos[0].id } : current);
       setPaperPhotoPanel("adjust");
       return photos[0].id;
     } catch (error) {
@@ -18738,7 +18738,7 @@ export function Scene_BookBuilder({
         if (selectedId === photo.id) selectedId = saved.id;
         photos.push({ ...photo, url: saved.url, id:saved.id, storage_path:saved.storage_path, file:undefined });
       }
-      const variant = selectedBookPhotoLayout(editStory, editVariants);
+      const variant = selectedBookPhotoLayout(editStory, editVariants, true);
       const choices = { ...paperPhotoChoices, [storyId]: choicesForPaperEdit({ ...paperEdit, variant }, photos) };
       const sizes = { ...paperPhotoSizes };
       for (const photo of photos) {
@@ -19195,12 +19195,14 @@ export function Scene_BookBuilder({
                 />}
                 {paperEdit && editStory && <BookPaperPhotoEditor
                   qualityByPhoto={photoQualityByStory.get(editStory.id)}
-                  story={editStory} photos={paperEdit.photos} previewUrl={photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url} variant={selectedBookPhotoLayout(editStory, editVariants)}
+                  story={editStory} photos={paperEdit.photos} previewUrl={photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url} variant={selectedBookPhotoLayout(editStory, editVariants, true)}
                   variants={Object.keys(editVariants)} busy={workSaving || paperAdding} error={paperEditError}
                   initialSelectedId={paperEdit.selectedId}
                   onPhotoSelect={selectedId => setPaperEdit(current => ({ ...current, selectedId }))}
                   activePanel={paperPhotoPanel} onPanelChange={setPaperPhotoPanel} externalActions
-                  onChange={(photos, variant) => setPaperEdit(current => ({ ...current, photos, variant }))}
+                  onChange={(photos, variant) => setPaperEdit(current => ({
+                    ...current, photos, variant: photos.length === current.photos.length ? variant : undefined
+                  }))}
                   addPanel={<div className="flex flex-wrap gap-2">
                     {recordPhotoStore && <button type="button" className="book-finishing__control" onClick={() => setPaperPickingRecords(true)}>記録から選ぶ</button>}
                     <button type="button" className="book-finishing__control" onClick={() => paperDeviceInput.current.click()}>端末から選ぶ</button>
