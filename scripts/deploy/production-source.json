@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
-  "deployedAt": "2026-12-28",
-  "vercelDeploymentId": "dpl_8eHTq3Ko1j54Haw8djWEbPU5SBPH",
-  "previousVercelDeploymentId": "dpl_GR8YMj5Vafkrkmfczd8dibNx24o5",
-  "sourceBranch": "codex/book-standard-palette-live",
-  "sourceCommit": "76ccd27c28888dabce7f60ce203880cd64969083",
+  "deployedAt": "2026-12-29",
+  "vercelDeploymentId": "dpl_CdHtv7U7Q374uz3Va5eNY45eua4e",
+  "previousVercelDeploymentId": "dpl_8eHTq3Ko1j54Haw8djWEbPU5SBPH",
+  "sourceBranch": "codex/service-news-1229",
+  "sourceCommit": "995f17fc6ca59884c7a7bc7f4ecf05e9dc8feb34",
   "mainJsAsset": "assets/app-CXkkSwbf.js",
   "mainJsSha256": "a21bf5ff526900b6ae8a81781e88d5a48e5164abe62b791eec44b06704605473",
   "entryJsAsset": "assets/app-CXkkSwbf.js",
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "home.html",
-  "htmlSha256": "b244376eaac90e49487e670a337a73b27f4fc51cec9aa9405fa5c22eaa52366b",
+  "htmlSha256": "4ebb07c086958cfe342da6f8ee94a280b1c4e19fcb72705f255efd94f173144f",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -1644,7 +1644,7 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "12d416d7791261d87212199649155291e91db6e56ce52a98ebb5bc6e4e38d352",
+  "hpV60HtmlSha256": "732ed2e7032a67c67a16277c2dd031ec3a5324735de9b3ea8afdee89be951480",
   "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
   "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
@@ -2640,5 +2640,17 @@
     "services": "Vercel",
     "productionCustomerWrites": "none",
     "verification": "FAQ and selection swatches, all 8 landing combinations at 390px and 1440px, shared trial sample component, ivory compatibility tests, static assets verified. No DB or checkout logic changes."
+  },
+  "hpNewsHtmlAsset": "book-hp/news.html",
+  "hpNewsHtmlSha256": "6fcbdd5e1ed5f72987d32ebf08141bfa6c61087cb4f3052d6bd495d72fef24b4",
+  "hpNewsCssAsset": "book-hp/news.css",
+  "hpNewsCssSha256": "64a73b6c3a6416b8cfb29b1f0bcd38e10abfb92d46861715a70701dd2b91fdc0",
+  "hpNewsJsAsset": "book-hp/news.js",
+  "hpNewsJsSha256": "b275e23b6b30aca2db4d6384a0e82b9c2a9f9225bb40c972b36bb78ae5b427cb",
+  "serviceNewsRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/277",
+    "testDeploymentId": "dpl_H2QkDigKqwK6CjVsvEAWM2JGnpUv",
+    "services": "Vercel only. No changes to DB, Edge, Stripe or feature configuration.",
+    "verification": "News, navigation, trial and order form presence at 12 widths. Header to archive and back at 390 and 1440. Unchanged app, legal and prior asset hashes verified."
   }
 }
