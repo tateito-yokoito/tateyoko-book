@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
-import { BOOK_PHOTO_LAYOUT_LABELS, normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle } from "./lib/bookPhotoLayout.js";
+import { BOOK_PHOTO_LAYOUT_LABELS, bookPhotoDimensions, normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle, paperPhotoDimensions } from "./lib/bookPhotoLayout.js";
 import PhotoPerspectiveHandles from "./PhotoPerspectiveHandles.jsx";
 import { STORY_PHOTO_LIMIT } from "./lib/storyPhotoLimit.js";
 
@@ -40,7 +40,9 @@ function PhotoAdjustment({ photo, previewUrl, mode, value, onChange, children })
       onChange={event => onChange({ [key]: Number(event.target.value) })} />
     <output className="min-w-[2ch] text-right tabular-nums">{value[key].toFixed(key === "zoom" ? 2 : 0)}</output>
   </label>;
-  const aspectRatio = photo.width && photo.height ? Math.min(2, Math.max(.72, photo.width / photo.height)) : 1;
+  const dimensions = mode === "corners" ? bookPhotoDimensions(photo.width, photo.height)
+    : paperPhotoDimensions({ ...photo, adjustment: value });
+  const aspectRatio = dimensions ? dimensions.width / dimensions.height : 1;
   return <div className="book-paper-photo-editor__adjustment">
     <div className="book-paper-photo-editor__preview">
       <div ref={frame} className="book-paper-photo-editor__frame"

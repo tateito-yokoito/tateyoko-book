@@ -244,8 +244,8 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .paper-photos.one-plus-two figure:first-child { grid-column: 1 / -1; }
     .paper-photo-window { overflow: hidden; }
     .paper-photo-frame { width: 100%; height: 100%; }
-    .paper-photo-frame img { transform-origin: top left; }
     .paper-photos img { display: block; width: 100%; object-fit: contain; }
+    .paper-photos .paper-photo-frame img { transform-origin: top left; object-fit: fill; }
     .paper-photos figcaption { margin: 2mm 0 0; color: #536259; line-height: 1.45; overflow-wrap: anywhere; }
     .photo-running-title { position: absolute; top: 11mm; left: 20mm; right: 20mm; font-size: 9pt; color: #536259; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .page-odd .photo-running-title { text-align: right; }

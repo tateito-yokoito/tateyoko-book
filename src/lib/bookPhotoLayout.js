@@ -81,14 +81,32 @@ export function compareBookPhotoOrder(a, b) {
     || String(a.id).localeCompare(String(b.id));
 }
 
+export function paperPhotoDimensions(photo) {
+  const source = bookPhotoDimensions(photo.width, photo.height);
+  if (!source || !photo.adjustment) return source;
+  const [topLeft, topRight, bottomRight, bottomLeft] =
+    normalizePaperPhotoAdjustment(photo.adjustment).corners;
+  // Estimate the rectified size from opposite edges in source-pixel space.
+  const length = ([ax, ay], [bx, by]) => Math.hypot(
+    (bx - ax) * source.width / 100, (by - ay) * source.height / 100
+  );
+  return {
+    width: (length(topLeft, topRight) + length(bottomLeft, bottomRight)) / 2,
+    height: (length(topLeft, bottomLeft) + length(topRight, bottomRight)) / 2
+  };
+}
+
 function fitPhoto(photo, maxWidth, maxHeight) {
-  const dimensions = bookPhotoDimensions(photo.width, photo.height);
+  const dimensions = paperPhotoDimensions(photo);
   if (!dimensions) return { photo, width: maxWidth, height: maxHeight };
   const scale = Math.min(maxWidth / dimensions.width, maxHeight / dimensions.height, 25.4 / MIN_PPI);
   return { photo, width: dimensions.width * scale, height: dimensions.height * scale };
 }
 
-const ratio = photo => photo.width / photo.height;
+const ratio = photo => {
+  const dimensions = paperPhotoDimensions(photo);
+  return dimensions ? dimensions.width / dimensions.height : NaN;
+};
 const isPortrait = photo => ratio(photo) < 0.93;
 const isSquare = photo => Math.abs(ratio(photo) - 1) < 0.07;
 const captionHeight = ({ photo, width }) => photo.caption
@@ -96,13 +114,13 @@ const captionHeight = ({ photo, width }) => photo.caption
 const figureHeight = figure => figure.height + captionHeight(figure);
 
 function verticalPage(photos) {
-  if (photos.length < 2 || photos.some(p => !bookPhotoDimensions(p.width, p.height) || isPortrait(p))) return null;
+  if (photos.length < 2 || photos.some(p => !paperPhotoDimensions(p) || isPortrait(p))) return null;
   const [first, second] = photos;
   // Near-identical formats share edges. Mixed formats share height, as in the
   // reference book. A low-resolution image limits the size of the pair.
   let figures;
   if (Math.abs(ratio(first) - ratio(second)) < 0.1) {
-    const width = Math.min(MAX_WIDTH_MM, first.width * 25.4 / MIN_PPI, second.width * 25.4 / MIN_PPI);
+    const width = Math.min(MAX_WIDTH_MM, paperPhotoDimensions(first).width * 25.4 / MIN_PPI, paperPhotoDimensions(second).width * 25.4 / MIN_PPI);
     figures = photos.map(photo => fitPhoto(photo, width, 181));
   } else {
     const height = Math.min(100, ...photos.map(photo => fitPhoto(photo, MAX_WIDTH_MM, 181).height));
@@ -205,7 +223,7 @@ export function planBookStoryPhotos(story, profile, bodyBottomMm = profile.bodyB
   }
   if (photos.length === 1) return plans;
 
-  if (story.body?.trim() && photos.every(p => bookPhotoDimensions(p.width, p.height))) {
+  if (story.body?.trim() && photos.every(p => paperPhotoDimensions(p))) {
     const continuation = standard.continuation.slice(0, -1);
     if (standard.continuation.at(-1).figures.length > 1)
       continuation.push(singlePhotoPage(photos.at(-2), profile));
@@ -219,7 +237,7 @@ export function planBookStoryPhotos(story, profile, bodyBottomMm = profile.bodyB
   }
 
   const pairIndex = photos.findIndex((photo, index) => index + 1 < photos.length
-    && [photo, photos[index + 1]].every(p => bookPhotoDimensions(p.width, p.height) && ratio(p) <= 0.8));
+    && [photo, photos[index + 1]].every(p => paperPhotoDimensions(p) && ratio(p) <= 0.8));
   if (pairIndex === 0) {
     const row = portraitRow(photos.slice(0, 2), openerTop,
       Math.min(139, profile.heightMm - bodyBottomMm - openerTop - 2));
