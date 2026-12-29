@@ -39,7 +39,7 @@ export default function SupporterContextFrame({ name, role, children, onReturn, 
   const [unsavedReturn, setUnsavedReturn] = useState(false);
   const guards = useBookHeaderGuards();
   const storyLabel = `${name || 'ご家族'}の物語`;
-  const roleLabel = supportRoleLabel(role);
+  const roleLabel = role==='subject' ? '本人' : role==='studio' ? '制作代行' : supportRoleLabel(role);
   const checkReturn = checkBeforeReturn || guards.check;
   const returnFromHeader = confirmed => {
     const state = guardNavigation || checkBeforeReturn ? checkReturn() : null;

@@ -31,19 +31,17 @@ function ApprovedHomeContent({ themeProgress, questionSet = [], currentIndex = 0
   onDevLogout,
   onOpenLineDelivery, supportedActions = null, settingsActions = [], bookPhase = 'editing',
   bookProjectId, supabaseClient, onOpenSeasonal, returnToFamilyHref,
-  productionConfirmation, canReviewWhileContinuing, onReviewContents, onAddFromQuestions, onOpenJourneyEnd, onOpenStoryRequest }) {
+  productionConfirmation, hasFamilyHeader, onReviewContents, onAddFromQuestions, onOpenJourneyEnd, onOpenStoryRequest }) {
   const liveSky = useDailySky('home', Boolean(skyOverride)), sky = skyOverride || liveSky, [failedSrc, setFailedSrc] = useState(null);
   const heading = homeQuestionHeading(questionSet, currentIndex, themeProgress);
   const canCreate = bookPhase === 'editing';
   const canReview = bookPhase === 'review';
   const publishedBook = bookPhase === 'published';
-  const renderQuestions = (onOpen, description) => {
-    const questions = <Row icon={List} onClick={onOpen}>質問と収録内容<small>{description}</small></Row>;
-    return onOpenStoryRequest ? <div className="ah-question-actions">
-      {questions}
-      <Row icon={Send} onClick={onOpenStoryRequest}>他の人にも質問を送る</Row>
-    </div> : questions;
-  };
+  const talk = productionConfirmation ? onAddFromQuestions : onStartTalking;
+  const canTalk = Boolean(talk && (!supportedActions || supportedActions.record));
+  const contents = productionConfirmation ? onReviewContents : onOpenQuestionLibrary;
+  const canSeeContents = Boolean(contents && (!supportedActions || supportedActions.questionList || supportedActions.stories));
+  const canBuild = Boolean(onOpenBookBuilder && (!supportedActions || supportedActions.book));
   return <div className="approved-home">
     <div className="ah-sky" data-sky={sky?.id || 'fallback'}>
       {sky && sky.src !== failedSrc && <img src={sky.src} style={{objectPosition:sky.homeObjectPosition, '--sky-phone-position':sky.homeObjectPosition, '--sky-pc-position':sky.pcHomeObjectPosition || sky.homeObjectPosition}} alt="" width="960" height="640" fetchPriority="high" onError={() => setFailedSrc(sky.src)} />}
@@ -52,27 +50,26 @@ function ApprovedHomeContent({ themeProgress, questionSet = [], currentIndex = 0
       {publishedBook && bookProjectId && <SeasonalHomeCards
         client={supabaseClient} projectId={bookProjectId} onOpen={onOpenSeasonal}
         onShelf={() => window.location.assign(returnToFamilyHref || '/app?tab=books')} />}
-      {canCreate && !productionConfirmation && (heading || !supportedActions || supportedActions.record) && <section className="ah-journey" aria-label="現在のテーマと次の問い">
-        {heading && <div className="ah-theme"><span>{heading.eyebrow}</span>{heading.progress && <span className="ah-trial-progress">{heading.progress}</span>}<h1>{heading.title}</h1></div>}
-        {(!supportedActions || supportedActions.record) && <button type="button" className="ah-primary" onClick={onStartTalking}><span><strong>人生を語る</strong><small>質問に答えながら、人生の歩みや想いを残す。</small></span><ArrowRight size={19} aria-hidden="true" /></button>}
-      </section>}
-      {productionConfirmation && <section className="ah-journey" aria-label="収録内容の確認と追記">
-        <button type="button" className="ah-primary" onClick={onReviewContents}>
-          <span><strong>収録内容を確認する</strong><small>これまでの語りや添付した写真を見返せます。</small></span><ArrowRight size={19} aria-hidden="true"/>
+      {canCreate && <section className="ah-journey" aria-label="現在のテーマと次の問い">
+        {heading && <div className="ah-theme"><span>{heading.eyebrow}</span><h1>{heading.title}</h1></div>}
+        <button type="button" className="ah-primary" disabled={!canTalk} onClick={talk}>
+          <span><strong>人生を語る</strong><small>{!canTalk ? 'この役割では新しい語りを録音できません。'
+            : productionConfirmation ? '質問を選んで、語りを足せます。' : '質問に答えながら、人生の歩みや想いを残す。'}</small></span>
+          {canTalk && <ArrowRight size={19} aria-hidden="true"/>}
         </button>
-        <div className="ah-rows">
-          {renderQuestions(onAddFromQuestions, '答えていない質問を選び、ここから語りを足せます。')}
-        </div>
-        {onOpenJourneyEnd && <button type="button" className="mt-3 min-h-11 text-sm underline underline-offset-4" onClick={onOpenJourneyEnd}>語りの旅は終えました</button>}
       </section>}
       {(canCreate || canReview) && <div className="ah-rows">
-        {canCreate && !productionConfirmation && (!supportedActions || supportedActions.questionList || supportedActions.stories) && renderQuestions(onOpenQuestionLibrary, '質問の確認・調整や、これまでの語りの編集をする。')}
-        {canReviewWhileContinuing && <Row icon={List} onClick={onReviewContents}>収録内容を確認する</Row>}
-        {(!supportedActions || supportedActions.book) && <Row icon={BookOpen} onClick={onOpenBookBuilder}>
-          BOOKを仕上げる<small>表紙・タイトル・装丁を編集し、仕上がりを確認できます。</small>
-        </Row>}
+        {canCreate && <div className="ah-question-actions">
+          <Row icon={List} onClick={contents} disabled={!canSeeContents}>質問と収録内容<small>{canSeeContents
+            ? '質問を選んだり、これまでの語りや写真を見返したりできます。' : 'この役割では内容を開けません。'}</small></Row>
+          <Row icon={Send} onClick={onOpenStoryRequest} disabled={!onOpenStoryRequest}>他の人にも質問を送る{!onOpenStoryRequest && <small>現在は送信できません。</small>}</Row>
+        </div>}
+        <Row icon={BookOpen} onClick={onOpenBookBuilder} disabled={!canBuild}>
+          BOOKを仕上げる<small>{canBuild ? '表紙や紙面を整えて、仕上がりを確認します。' : '制作権限のある方が操作できます。'}</small>
+        </Row>
+        {onOpenJourneyEnd && <button type="button" className="min-h-11 text-sm underline underline-offset-4" onClick={onOpenJourneyEnd}>語りの旅は終えました</button>}
       </div>}
-      {returnToFamilyHref && <div className="ah-rows"><Row icon={Users} href={returnToFamilyHref}>家族アプリへ</Row></div>}
+      {!hasFamilyHeader && returnToFamilyHref && <div className="ah-rows"><Row icon={Users} href={returnToFamilyHref}>家族アプリへ</Row></div>}
       {invitationCards}
       {onOpenLineDelivery && <Group title="問いの受け取り"><Row icon={Mail} onClick={onOpenLineDelivery}>LINEでも問いを受け取る</Row></Group>}
       {(onOpenSettings || settingsActions.length > 0) && <footer className="ah-footer">
