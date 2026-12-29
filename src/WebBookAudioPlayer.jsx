@@ -7,7 +7,7 @@ export const audioTotal=audio=>audio?.length&&audio.every(a=>seconds(a.durationS
 
 // One audio element / timeline per story. Sources remain separate and immutable.
 // Queue boundaries are not exposed as separate answers or playback actions.
-const WebBookAudioPlayer=forwardRef(function WebBookAudioPlayer({audio,queueKey,resolve,onPlayingChange,onFinished,onPrevious,onNext,continuous=false,controlsTarget},ref){
+const WebBookAudioPlayer=forwardRef(function WebBookAudioPlayer({audio,queueKey,resolve,onPlayingChange,onFinished,onPrevious,onNext,continuous=false,controlsTarget,renderControls,speed=1},ref){
   const element=useRef(null),generation=useRef(0),index=useRef(0),intent=useRef(true),finished=useRef(false),pendingSeek=useRef(0);
   const needsGesture=useRef(false);
   const callbacks=useRef({resolve,onPlayingChange,onFinished});callbacks.current={resolve,onPlayingChange,onFinished};
@@ -43,9 +43,11 @@ const WebBookAudioPlayer=forwardRef(function WebBookAudioPlayer({audio,queueKey,
   // Preserve the DOM media element across stories (important on mobile browsers).
   // Reading navigation never changes queueKey, so neither source nor time resets.
   useEffect(()=>{setLengths(audio.map(a=>seconds(a.durationSeconds)));begin(0);return()=>{generation.current++;intent.current=false;element.current?.pause();};},[queueKey]);
+  useEffect(()=>{if(element.current)element.current.playbackRate=speed;},[speed]);
   const loaded=()=>{
     const el=element.current;
     if(!el)return;
+    el.playbackRate=speed;
     if(Number.isFinite(el.duration)&&el.duration>0)setLengths(old=>old.map((n,i)=>i===index.current?el.duration:n));
     if(pendingSeek.current)el.currentTime=Math.min(pendingSeek.current,Number.isFinite(el.duration)?el.duration:pendingSeek.current);
     setBusy(false);
@@ -67,7 +69,12 @@ const WebBookAudioPlayer=forwardRef(function WebBookAudioPlayer({audio,queueKey,
   const controls=<><WebBookMediaControls playing={playing} current={elapsed} total={completeDurations?total:null} onToggle={toggle} onSeek={completeDurations&&!error?seek:null} continuous={continuous} onPrevious={onPrevious} onNext={onNext}/>{busy&&<span className="wb-audio-status" role="status">読み込んでいます…</span>}{error&&<p className="wb-audio-error" role="alert">{error}</p>}</>;
   return <>
     <audio style={{display:'none'}} ref={element} preload="auto" onLoadedMetadata={loaded} onTimeUpdate={e=>setPartTime(e.currentTarget.currentTime)} onPlay={()=>notify(true)} onPause={()=>notify(false)} onEnded={ended} onError={()=>{setBusy(false);notify(false);setError('音声を読み込めませんでした。もう一度再生してください。');}}/>
-    {controlsTarget?createPortal(controls,controlsTarget):null}
+    {renderControls ? renderControls({
+      playing, busy, error, toggle, part:index.current,
+      position: completeDurations ? elapsed : partTime,
+      duration: completeDurations ? total : lengths[index.current],
+      seek: completeDurations ? seek : value => { element.current.currentTime=value; setPartTime(value); }
+    }) : controlsTarget?createPortal(controls,controlsTarget):null}
   </>;
 });
 export default WebBookAudioPlayer;

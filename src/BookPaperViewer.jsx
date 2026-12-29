@@ -60,7 +60,7 @@ function storyEditingPages(pages, storyId) {
 }
 
 export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, initialPageNumber = null, startAtPhoto = false, onClose, onDownload, downloading, downloadError,
-  onEditPhotos, onEditStory, onPreviewStories, editingPhotos, editingStory, toolbarAction, inline = false }) {
+  onEditPhotos, onEditStory, onPreviewStories, voiceStoryId, editingPhotos, editingStory, toolbarAction, inline = false }) {
   const stageRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const embedded = inline && !expanded;
@@ -141,6 +141,16 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
     const item = pages[page - 1];
     if (item) anchorRef.current = { storyId: item.storyId, kind: item.kind, partIndex: item.partIndex };
   }, [open, page]);
+
+  // Follow story transitions only. Manual navigation and pending edits take priority.
+  useEffect(() => {
+    if (!open || !voiceStoryId || editingId) return;
+    const firstPage = pages.find(item => item.storyId === voiceStoryId);
+    if (firstPage) {
+      setZoom(1);
+      setPage(firstPage.pageNumber);
+    }
+  }, [open, voiceStoryId, editingId]);
 
   const pageInDirection = (current, delta) => {
     if (zoom > 1 || (editingId && !editingRange)) return null;
