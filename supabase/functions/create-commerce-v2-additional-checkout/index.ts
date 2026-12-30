@@ -287,6 +287,7 @@ serve(async (request) => {
           || order.amount_total !== quote.amount_total || order.discount_amount !== quote.discount_amount)
           throw new Error("割引後の金額を確認できません");
         form.set("line_items[0][price_data][currency]", "jpy");
+        form.set("line_items[0][price_data][tax_behavior]", "inclusive");
         form.set("line_items[0][price_data][product]", product.stripe_product_id);
         form.set("line_items[0][price_data][unit_amount]", String(order.amount_total));
       } else form.set(`line_items[${index}][price]`, product.stripe_price_id);
