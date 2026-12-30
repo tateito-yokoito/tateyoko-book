@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-31",
-  "vercelDeploymentId": "dpl_Fvp9f5L8YSqHMLx8gZEgorS2hCmm",
-  "previousVercelDeploymentId": "dpl_7PrjRPSEJqTmnSiyJdjjBwEEYrBR",
+  "vercelDeploymentId": "dpl_3edweWSPEfowJsYb2W6jBxmgNvQa",
+  "previousVercelDeploymentId": "dpl_Fvp9f5L8YSqHMLx8gZEgorS2hCmm",
   "sourceBranch": "codex/omakase-production-1231",
-  "sourceCommit": "92a809983ac4a10895d862752f4af7a074ec368f",
+  "sourceCommit": "3876d3b5aa34e3a7f3963a282336b65ab062a5b9",
   "mainJsAsset": "assets/app-DvQfmRTY.js",
   "mainJsSha256": "634c062357ef0a80275c753ac498a6bc635a254532903e119ef6dee055ac2cee",
   "entryJsAsset": "assets/app-DvQfmRTY.js",
@@ -2842,5 +2842,11 @@
     "flag": "VITE_BOOK_INTERVIEW_ADDON_ENABLED=true",
     "verification": "558 staged files matched. Live checkout 390/1366 35000/65000/35000, admin login, 6 asset hashes, edge parity and RPC grants. Sandbox new/ordinary/add-on 6 payments with admin verification. No live payments. Existing r2 archived links missing at switch.",
     "rollback": "Previous deployment with checkout 30, additional 25, consultation 21. Preserve intake data."
+  },
+  "checkoutR2ArchiveRestore": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/294",
+    "testDeploymentId": "dpl_5ydxTDcD7FMj8jpGYD4spZrD5RYn",
+    "original": "dpl_A5JdMPcpMkHhfUBRNq5yScxwDbz1",
+    "verification": "Approved restoration of the 4 book-2026-12-r2 HTML and text archives. Original file IDs verified, 558 existing files unchanged. Live public quote documents, simulated addon eligibility, 390/1366 checkout link clicks, 8 public file bodies and six application assets matched. No payment, API, DB or current legal text changes."
   }
 }
