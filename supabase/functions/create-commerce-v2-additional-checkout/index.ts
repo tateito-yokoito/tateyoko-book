@@ -108,6 +108,8 @@ serve(async (request) => {
       return json({ success: true, released: true });
     }
     const interviewAddon = ["interview_quote", "interview_checkout"].includes(body.action);
+    const code = typeof body.discountCode === "string" ? body.discountCode.trim() : "";
+    const retest = interviewAddon && !!code;
     const interviewPreviewOrigin = "https://tateyoko-book-purchase-contracts.vercel.app";
     const testInterview = url === "https://zpswxefgfabzvxdbtyvq.supabase.co"
       && request.headers.get("Origin") === interviewPreviewOrigin;
@@ -122,7 +124,7 @@ serve(async (request) => {
     if (!uuid.test(projectId) || !Number.isInteger(standardCount) || !Number.isInteger(premiumCount)
       || standardCount < 0 || premiumCount < 0 || standardCount > 30 || premiumCount > 30
       || (!initialCompletion && !interviewAddon && standardCount + premiumCount === 0)
-      || body.discountCode || body.includeGiftPackage) {
+      || (body.discountCode && !retest) || code.length > 64 || (retest && (standardCount || premiumCount)) || body.includeGiftPackage) {
       return json({ success: false, error: "追加冊子の選択を確認してください" }, 400);
     }
     const args = {
@@ -130,13 +132,18 @@ serve(async (request) => {
       input_standard_count: standardCount,
       input_premium_count: premiumCount,
     };
-    const { data: quote, error: quoteError } = interviewAddon
+    const { data: quote, error: quoteError } = retest
+      ? await admin.rpc("interview_addon_retest", {input_project:projectId,input_actor:auth.user.id,input_code:code})
+      : interviewAddon
       ? await admin.rpc("get_book_interview_addon_quote", { input_project: projectId, input_actor: auth.user.id })
       : initialCompletion
       ? await admin.rpc("get_commerce_v2_completion_quote", { ...args, input_actor_id: auth.user.id })
       : await admin.rpc("get_commerce_v2_additional_quote", { ...args, input_purchaser_user_id: auth.user.id });
+    if (retest && (quoteError || quote?.status !== "available" || quote.amount_total !== 1000
+      || quote.amount_subtotal !== prices.interviewSupport || quote.discount_amount !== prices.interviewSupport - 1000))
+      return json({success:false,error:"割引コードを確認してください"},409);
     if (quoteError) throw quoteError;
-    if (interviewAddon && quote.status === "available" && quote.amount_total !== prices.interviewSupport) {
+    if (interviewAddon && quote.status === "available" && !retest && quote.amount_total !== prices.interviewSupport) {
       return json({ success: false, error: "サポート料金を確認できませんでした" }, 503);
     }
     if (interviewAddon && (body.action === "interview_quote" || quote.status !== "available")) {
@@ -150,8 +157,8 @@ serve(async (request) => {
     const calculated = interviewAddon ? calculateInterviewAddonQuote(catalog || []) : initialCompletion
       ? calculateCommerceV2CompletionQuote(standardCount, premiumCount, catalog || [])
       : calculateCommerceV2AdditionalCopyQuote(standardCount, premiumCount, catalog || []);
-    if (calculated.totalJpy !== quote.amount_total || calculated.subtotalJpy !== quote.amount_subtotal
-      || quote.discount_amount !== 0 || calculated.lines.length !== quote.lines.length
+    if (calculated.totalJpy !== quote.amount_total + (retest ? quote.discount_amount : 0) || calculated.subtotalJpy !== quote.amount_subtotal
+      || (!retest && quote.discount_amount !== 0) || calculated.lines.length !== quote.lines.length
       || calculated.lines.some((line, index) =>
         line.productCode !== quote.lines[index].product_code
         || line.quantity !== quote.lines[index].quantity
@@ -173,7 +180,10 @@ serve(async (request) => {
       return json({ success: false, error: "お申し込み内容・金額が変更されました。再確認してください" }, 409);
     }
     const shippingAddress = body.shippingAddress;
-    const { data: created, error: createError } = interviewAddon
+    const { data: created, error: createError } = retest
+      ? await admin.rpc("interview_addon_retest", {input_project:projectId,input_actor:auth.user.id,input_code:code,
+          input_expected:quote,input_conditions:purchaseConditions})
+      : interviewAddon
       ? await admin.rpc("create_book_interview_addon_order", {
         input_project: projectId, input_actor: auth.user.id, input_quote: quote, input_conditions: purchaseConditions,
       })
@@ -272,7 +282,15 @@ serve(async (request) => {
       }
       const price = await stripeRequest(stripeKey, `prices/${encodeURIComponent(product.stripe_price_id)}`);
       assertStripePriceMatchesLine(line, price, commerceMode(), product.stripe_product_id);
-      form.set(`line_items[${index}][price]`, product.stripe_price_id);
+      if (retest) {
+        if (calculated.lines.length !== 1 || line.productCode !== "interview_support_v1" || line.quantity !== 1
+          || order.amount_total !== quote.amount_total || order.discount_amount !== quote.discount_amount)
+          throw new Error("割引後の金額を確認できません");
+        form.set("line_items[0][price_data][currency]", "jpy");
+        form.set("line_items[0][price_data][tax_behavior]", "inclusive");
+        form.set("line_items[0][price_data][product]", product.stripe_product_id);
+        form.set("line_items[0][price_data][unit_amount]", String(order.amount_total));
+      } else form.set(`line_items[${index}][price]`, product.stripe_price_id);
       form.set(`line_items[${index}][quantity]`, String(line.quantity));
     }
     const session = await stripeRequest(stripeKey, "checkout/sessions", form,
