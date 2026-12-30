@@ -2848,5 +2848,10 @@
     "testDeploymentId": "dpl_5ydxTDcD7FMj8jpGYD4spZrD5RYn",
     "original": "dpl_A5JdMPcpMkHhfUBRNq5yScxwDbz1",
     "verification": "Approved restoration of the 4 book-2026-12-r2 HTML and text archives. Original file IDs verified, 558 existing files unchanged. Live public quote documents, simulated addon eligibility, 390/1366 checkout link clicks, 8 public file bodies and six application assets matched. No payment, API, DB or current legal text changes."
+  },
+  "limitedCheckoutRetest": {
+    "migration": "20261230224826",
+    "scope": "Existing internal checkout test only, prior buyer, 10 additional uses through 2027-01-07 JST. No Vercel or Stripe change.",
+    "verification": "40 eligible quote cases, unrelated account denied. Ordinary and 12 other active code results identical before and after. Public endpoint initially returned errors, repeat with and without API key succeeded on both editions including mixed copies and interview. No orders or payments created."
   }
 }
