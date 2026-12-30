@@ -1,3 +1,4 @@
+import { prepareStorySharing, soloGroupHint } from './lib/prepareStorySharing.js';
 import React, { useEffect, useId, useState } from 'react';
 import { ArrowRight, BookOpen, KeyRound, Smartphone, UserRound, Users, Network } from 'lucide-react';
 import './book-nenrin-sharing.css';
@@ -25,7 +26,7 @@ export default function BookNenrinSharing({ client, personId, onSave, onUnavaila
     setSettings(null);
     setFailed(false);
     setSaved(false);
-    client.rpc('family_person_ring_area', { input_person: personId }).then(({ data, error }) => {
+    prepareStorySharing(client, personId).then(({ data, error }) => {
       if (!active) return;
       if (error) throw error;
       if (!data) {
@@ -57,6 +58,10 @@ export default function BookNenrinSharing({ client, personId, onSave, onUnavaila
     }
   }
 
+  const groupDetail = settings?.groups.length
+    ? (scope === 'group' && soloGroupHint(settings.groups, groupIds))
+    : '参加中のグループはありません。家系図アプリの設定から作成できます。';
+
   return <form className={`book-nenrin-sharing${compact ? ' book-nenrin-sharing--compact' : ''}`} onSubmit={submit}>
     {!compact && <>
       <header>
@@ -71,6 +76,10 @@ export default function BookNenrinSharing({ client, personId, onSave, onUnavaila
     </>}
     {settings ? <fieldset disabled={busy}>
       <legend>ふだんの共有範囲 <small>あとで変えられます</small></legend>
+      {settings.setupFailed && <div role="status">
+        家族グループの準備を確認できませんでした。
+        <button type="button" onClick={() => setAttempt(value => value + 1)}>再試行</button>
+      </div>}
       {choices.map(({ scope: value, label, detail, Icon }) => <React.Fragment key={value}>
         <label className="book-nenrin-choice">
           <input type="radio" name={fieldId} value={value} checked={scope === value}
@@ -78,7 +87,7 @@ export default function BookNenrinSharing({ client, personId, onSave, onUnavaila
             onChange={() => { setScope(value); setSaved(false); if (value === 'group' && !groupIds.length) setGroupIds([settings.groups[0].id]); }}/>
           <Icon aria-hidden="true"/>
           <span><strong>{label}{value === 'group' && settings.groups.length > 0 && <small>おすすめ</small>}</strong>
-            <span>{value === 'group' && !settings.groups.length ? '参加中の家族グループがありません' : detail}</span></span>
+            <span>{value === 'group' && groupDetail ? groupDetail : detail}</span></span>
         </label>
         {value === 'group' && scope === 'group' && <label className="book-nenrin-group">
           共有先
