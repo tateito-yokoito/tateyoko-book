@@ -1,3 +1,4 @@
+import { ContactWaiting } from "./BookIntake.jsx";
 import StandardBookCoverFace from './StandardBookCoverFace.jsx';
 import BookNenrinSharing, { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
 import BookLoading from './BookLoading.jsx';
@@ -8780,7 +8781,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
       )}
 
       {scene === "staff_contact_waiting" && (
-        <Scene_StaffContactWaiting preparing={foundation?.project?.interviewPreparing} />
+        <Scene_StaffContactWaiting projectId={foundation?.project?.id} preparing={foundation?.project?.interviewPreparing} />
       )}
 
       {scene === "gift_purchase_success" && (
@@ -12100,7 +12101,7 @@ export function Scene_TrialComplete({ status, error, familyInvitation, onPurchas
   );
 }
 
-function Scene_StaffContactWaiting({ preparing }) {
+function Scene_StaffContactWaiting({ preparing, projectId }) {
   if (preparing) return <div className="h-full flex flex-col items-center justify-center gap-4 px-6 text-center">
     <StudioPreparationNotice heading="h1"/>
   </div>;
@@ -12108,7 +12109,7 @@ function Scene_StaffContactWaiting({ preparing }) {
     <div className="h-full flex flex-col items-center justify-center fade-enter px-6 text-center">
       <p className="text-[0.9375rem] tracking-[0.08em] text-amber-100/78">お申し込みが完了しました</p>
       <h1 className="text-narrative mt-7 text-[1.55rem] leading-[1.9] text-white/92">
-        スタッフからのご連絡を<br />お待ちください
+        <ContactWaiting client={supabaseClient} projectId={projectId} />
       </h1>
       <p className="mt-7 max-w-[32rem] text-base leading-[1.8] text-white/78">
         おまかせプランの内容と日程をご案内します。

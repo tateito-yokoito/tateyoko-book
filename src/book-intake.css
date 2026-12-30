@@ -1,0 +1,11 @@
+fieldset.book-intake{min-width:0;width:100%;margin:1.6rem 0 1rem;padding:1rem;border:1px solid #d5ded3;border-radius:1rem;background:#fffefa;color:#243b31;text-align:left;line-height:1.6}
+.book-intake legend,.book-intake h3{font-size:1.06rem;font-weight:700}
+.book-intake legend{padding:0 .3rem;background:#fffefa;border-radius:.5rem}
+.book-intake h3{margin:1.3rem 0 .25rem;padding-top:1rem;border-top:1px solid #dae0d8}
+.book-intake .bi-item{margin-top:1rem}
+.book-intake small{display:block;color:#58695c;font-size:.875rem}
+.book-intake small[role=alert]{color:#973723}
+.book-intake label{display:block;font-weight:600;font-size:.96rem}
+.book-intake :is(input,select,textarea){display:block;width:100%;min-width:0;min-height:46px;font-size:16px;padding:.65rem;background:white;color:#233d32;border-radius:.55rem;border:1px solid #acbaae;margin-top:.35rem}
+.book-intake .bi-summary{display:flex;justify-content:space-between;gap:.5rem;align-items:center;overflow-wrap:anywhere}
+.book-intake .bi-summary button{flex:none;color:#22533e;min-width:48px;min-height:44px;text-decoration:underline;text-underline-offset:4px}

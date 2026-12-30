@@ -1,3 +1,4 @@
+import { consultationDefaults } from "../_shared/bookIntake.js";
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -25,6 +26,22 @@ serve(async (request) => {
   try {
     const body = await request.json();
     const id = String(body.consultationId || "");
+    if (body.action === "intake_defaults") {
+      const project = /^[0-9a-f-]{36}$/i.test(body.projectId) ? body.projectId : null;
+      const { data: history, error } = await admin.rpc("book_intake_defaults", {
+        input_actor: auth.user.id, input_project: project,
+      });
+      if (error) throw error;
+      if (body.statusOnly) return json({success:true,projectContact:history?.projectContact || null});
+      let defaults = history || {};
+      if (/^[0-9a-f-]{36}$/i.test(id)) {
+        const {data: row} = await admin.from("commerce_v2_consultations")
+          .select("contact_name,contact_phone,contact_email,consultation_text")
+          .eq("id", id).eq("requester_user_id",auth.user.id).maybeSingle();
+        defaults = {...defaults, ...consultationDefaults(row)};
+      }
+      return json({success:true,defaults});
+    }
     if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ success: false, error: "相談申込が見つかりません" }, 400);
     const { data, error } = await admin.from("commerce_v2_consultations")
       .select("id,order_type,agreed_edition,standard_extra_count,premium_extra_count,status,order_id,requester_user_id,family_invitation_id,gift_recipient_name,family_place_person_id,family_place_project_id")
