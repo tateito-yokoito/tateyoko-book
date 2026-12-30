@@ -2796,5 +2796,14 @@
     "productionCustomerWrites": "none",
     "rendererChanged": false,
     "verification": "390px・1440pxで個別・連続再生、紙面連動、写真編集中の継続と調整画面を検証。"
+  },
+  "checkoutSingleTestTotal": {
+    "pr": 291,
+    "integratedSource": "d8d61a15d80e218ea99427ec5b164b9982e11fb1",
+    "migration": "20261230134015_checkout_single_test_total",
+    "sourceMigration": "20261230133330_checkout_single_test_total.sql",
+    "scope": "DB only. One internal BOOK coupon, expires 2027-01-02 22:40 JST. No frontend, Edge or Stripe settings change.",
+    "verified": "TEST 36 quotes against regular totals. Live 3844 quote combinations all JPY 1000. No charge.",
+    "rollback": "Deactivate this campaign before restoring get_commerce_v2_quote from 20261213035504. Vercel unchanged."
   }
 }
