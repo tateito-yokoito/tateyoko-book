@@ -1,3 +1,4 @@
+import { prepareStorySharing, soloGroupHint } from './lib/prepareStorySharing.js';
 import { BOOK_CURRICULUM_VERSION, BOOK_FREE_QUESTIONS, curriculumThemeForQuestion } from './lib/bookCurriculum.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PhotoCorrectionFlow, QuestionAnswerSurface, Scene1_MyPage, Scene_Recording, ensureUserFoundation, ensureUserQuestions, supabaseClient } from './App.jsx';
@@ -165,23 +166,28 @@ function GuestTrialExperience() {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [savePeople, setSavePeople] = useState([]);
   const [selectedSavePerson, setSelectedSavePerson] = useState(trialPersonId || '');
+  const [sharingFailed,setSharingFailed]=useState(false);
+  const [sharingAttempt,retrySharing]=useState(0);
   const [ringSharing,setRingSharing]=useState(null);
   const [ringSharingOpen,setRingSharingOpen]=useState(false);
   const [ringScopeDraft,setRingScopeDraft]=useState(null);
   useEffect(()=>{
     if (!contextualSharing || !selectedSavePerson || screen!=='choose_person') return;
     let active=true;
-    supabaseClient.rpc('family_trial_story_sharing_choices',{input_person:selectedSavePerson}).then(({data,error})=>{
+    setSharingFailed(false);
+    setRingSharing(null);
+    setRingScopeDraft(null);
+    prepareStorySharing(supabaseClient,selectedSavePerson).then(({data,error})=>{
       if (!active) return;
-      if (error || !data) setError('共有範囲を読み込めませんでした。');
+      if (error || !data) setSharingFailed(true);
       else {
-        setRingSharing({personId:selectedSavePerson,groups:data.groups});
+        setRingSharing({personId:selectedSavePerson,groups:data.groups,setupFailed:data.setupFailed});
         setRingScopeDraft({scope:data.scope,groupIds:data.group_ids});
-        setRingSharingOpen(!data.configured);
+        setRingSharingOpen(!data.configured || data.setupFailed);
       }
-    });
+    }).catch(()=>{if(active) setSharingFailed(true);});
     return ()=>{active=false;};
-  },[selectedSavePerson,screen]);
+  },[selectedSavePerson,screen,sharingAttempt]);
 
   const [confirmReplace, setConfirmReplace] = useState(false);
   const pendingSaveOpen = useRef(false);
@@ -852,14 +858,18 @@ function GuestTrialExperience() {
           className="flex min-h-14 items-center gap-3 rounded-xl border border-white/30 px-5">
           <input type="radio" name="save-person" checked={selectedSavePerson===item.id}
             onChange={() => setSelectedSavePerson(item.id)}/>{item.display_name}</label>)}</div>
+        {contextualSharing && sharingFailed && <p role="alert">共有範囲を読み込めませんでした。
+          <button type="button" className="underline" onClick={()=>retrySharing(n=>n+1)}>再試行</button></p>}
         {contextualSharing && ringSharing?.personId===selectedSavePerson && ringScopeDraft && <>
+          {ringSharing.setupFailed && <p role="status">家族グループの準備を確認できませんでした。
+            <button type="button" disabled={busy} className="underline" onClick={()=>retrySharing(n=>n+1)}>再試行</button></p>}
           {!ringSharingOpen && <button type="button" className="mt-5 underline" onClick={()=>setRingSharingOpen(true)}>
             語りの共有範囲</button>}
           {ringSharingOpen && <FamilyRecordSharing label="語りの共有範囲"
             value={ringScopeDraft} onChange={setRingScopeDraft} groups={ringSharing.groups} saving={busy}
-            help={ringSharing.groups.length
+            help={(ringScopeDraft.scope==='group' && soloGroupHint(ringSharing.groups,ringScopeDraft.groupIds)) || (ringSharing.groups.length
               ? '保存する3問を読む相手を選べます。語りごとにあとから変更できます。'
-              : '家族グループがまだありません。非公開で残してから、設定でグループを作れます。'}/>}
+              : '家族グループがまだありません。非公開で残してから、設定でグループを作れます。')}/>}
         </>}
         <button type="button" disabled={busy || !selectedSavePerson || (contextualSharing && (
           ringSharing?.personId!==selectedSavePerson || !ringScopeDraft

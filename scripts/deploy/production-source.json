@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-30",
-  "vercelDeploymentId": "dpl_9tTNyk6NEjeuc9krbcZoPevBTp1b",
-  "previousVercelDeploymentId": "dpl_ASRSmzdLoCvAWiDGMHTcvKzjP9Ls",
-  "sourceBranch": "codex/paper-voice-and-photo",
-  "sourceCommit": "18f54841a851360e8f32cc0dde32bd48d27ccc5d",
+  "vercelDeploymentId": "dpl_C9FmBJgZEh6g48aed5eWi4P5Aicy",
+  "previousVercelDeploymentId": "dpl_9tTNyk6NEjeuc9krbcZoPevBTp1b",
+  "sourceBranch": "codex/service-terms-1230",
+  "sourceCommit": "112b06cd772f981ad3e12bf83f2aaf4ebb077c4a",
   "mainJsAsset": "assets/app-3SUijjeD.js",
   "mainJsSha256": "ed9e012e5774f3e4194315e5b381e8bee5b3d6253a51be216b45b47fc9e4f42b",
   "entryJsAsset": "assets/app-3SUijjeD.js",
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "home.html",
-  "htmlSha256": "4ebb07c086958cfe342da6f8ee94a280b1c4e19fcb72705f255efd94f173144f",
+  "htmlSha256": "9c5a7e8a6c3433778b961da7bd98b43076568765379dabfe963e944a6e9621b6",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -1644,9 +1644,9 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "732ed2e7032a67c67a16277c2dd031ec3a5324735de9b3ea8afdee89be951480",
+  "hpV60HtmlSha256": "a54e6fc1f263e7734fe344391c1990b5d979bb7a335a29050d84c7c2018ec63a",
   "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
-  "hpV60FamilySha256": "245f30a6af6087a8ac6e5b9d635be2b0862f9728db298d3d0ff926ad830e1d85",
+  "hpV60FamilySha256": "6897396d1f8237bbbedb35eb831c8a6d9b6f92187069b726c3b0b352f8b6f015",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
   "hpV60CssSha256": "08ca512c4e4563c41acf3ef893281a5a94ae600ced53e25c57c3e64b1673e55a",
   "hpV60Release": {
@@ -2805,5 +2805,15 @@
     "scope": "DB only. One internal BOOK coupon, expires 2027-01-02 22:40 JST. No frontend, Edge or Stripe settings change.",
     "verified": "TEST 36 quotes against regular totals. Live 3844 quote combinations all JPY 1000. No charge.",
     "rollback": "Deactivate this campaign before restoring get_commerce_v2_quote from 20261213035504. Vercel unchanged."
+  },
+  "serviceTermsRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/292",
+    "testDeploymentId": "dpl_p4pDf2qEWsjd9QJvTTYjmwnCJTmP",
+    "migrations": [],
+    "edgeChanged": false,
+    "stripeChanged": false,
+    "productionCustomerWrites": "none",
+    "rendererChanged": false,
+    "verification": "FAQ, terms 2026-12-30 and family line breaks at 5 widths. Prior checkout terms unchanged. No pickup feature."
   }
 }
