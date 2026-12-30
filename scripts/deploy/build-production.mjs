@@ -132,6 +132,17 @@ for(const compiled of filesUnder(outDir).filter(p=>/\.(?:html|js|css)$/.test(p))
 const config=JSON.parse(fs.readFileSync('scripts/deploy/public-test.vercel.json','utf8').replaceAll('zpswxefgfabzvxdbtyvq',ref));
 if(legalPublishOn)writeDraftLegalPages(outDir,{publishOn:legalPublishOn,versioned:newSales,
  purchaseConditionsVersion:process.env.RELEASE_BOOK_PURCHASE_CONDITIONS_VERSION});
+// Preserve the checkout links originally published in PR #102 regardless of the current edition.
+for (const key of ['terms', 'privacy', 'commerce', 'refunds']) {
+ const target = path.join(outDir, 'legal', key, 'versions', 'book-2026-12-r2');
+ fs.mkdirSync(target, {recursive:true});
+ for (const file of ['index.html', 'document.txt']) {
+  const original = path.join('legal/versions/book-2026-12-r2', key, file);
+  const dest = path.join(target, file);
+  if (fs.existsSync(dest)) assert.ok(fs.readFileSync(dest).equals(fs.readFileSync(original)), 'Archive mismatch: '+dest);
+  else fs.copyFileSync(original, dest);
+ }
+}
 config.rewrites=JSON.parse(fs.readFileSync('vercel.json','utf8')).rewrites;
 assert.equal(config.rewrites.find(route=>route.source==='/demo')?.destination,'/index.html',
  'The public demo must use the production app entrypoint');
