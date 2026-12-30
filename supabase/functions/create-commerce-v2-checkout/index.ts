@@ -1,3 +1,4 @@
+import { validateIntake } from "../_shared/bookIntake.js";
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import {
@@ -236,6 +237,9 @@ serve(async (request) => {
     if ((body.acceptedPurchaseConditionsVersion ?? null) !== acceptedVersion) {
       return json({ success: false, error: "最新の購入条件を確認し、同意してからお進みください" }, 409);
     }
+    const needsIntake = method === "interview_staff";
+    const intake = needsIntake ? validateIntake(body.intake).data : null;
+    if (needsIntake && !intake) return json({success:false,error:"おまかせプランの入力内容を確認してください"},400);
     const requestKey = String(body.requestKey || "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)) {
       return json({ success: false, error: "再試行キーが正しくありません" }, 400);
@@ -306,6 +310,12 @@ serve(async (request) => {
           order = current;
         }
       }
+    }
+    if (intake) {
+      const {error: intakeError} = await admin.rpc("save_book_intake", {
+        input_order: order.id, input_actor: auth.user.id, input_details: intake,
+      });
+      if (intakeError) return json({success:false,error:"お申し込み内容を保存できませんでした。もう一度ご確認ください。"},409);
     }
     const explicitSelfStart = orderType === "self" && method === "self_or_family" && !familyPersonId
       && (candidateTest || Deno.env.get("EXPERIENCE_EXPLICIT_SELF_START") === "true");

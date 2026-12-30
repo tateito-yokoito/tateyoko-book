@@ -1,3 +1,4 @@
+import BookIntake, {ContactWaiting} from './BookIntake.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { checkoutErrorMessage } from './lib/checkoutErrorMessage.js';
 
@@ -9,7 +10,7 @@ export function interviewAddonHref(projectId) {
 }
 
 const statusText = {
-  paid: 'お支払いを確認しました。運営から初回の日程をご案内します。',
+  paid: 'お支払いを確認しました。',
   included: 'このBOOKにはおまかせプランが含まれています。',
   refund_pending: 'キャンセル・返金のお手続き中です。',
   in_progress: 'このBOOKのおまかせプランは別の制作担当者がお申し込み中です。',
@@ -19,6 +20,7 @@ export default function BookInterviewAddon({ client, projectId, sessionId }) {
   const [offer, setOffer] = useState(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [intake,setIntake] = useState(null);
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -48,12 +50,12 @@ export default function BookInterviewAddon({ client, projectId, sessionId }) {
   useEffect(() => { void check(); }, [check]);
 
   const checkout = async () => {
-    if (!accepted || busy || !offer) return;
+    if (!intake || !accepted || busy || !offer) return;
     setBusy(true);
     setMessage('');
     try {
       const { data, error } = await client.functions.invoke('create-commerce-v2-additional-checkout', {
-        body: { action: 'interview_checkout', projectId, expectedQuote: offer.quote,
+        body: { action: 'interview_checkout', projectId, intake, expectedQuote: offer.quote,
           acceptedPurchaseConditionsVersion: offer.purchaseConditions.version },
       });
       if (error || !data?.success) throw new Error(await checkoutErrorMessage(error, data, '決済を準備できませんでした。'));
@@ -77,10 +79,11 @@ export default function BookInterviewAddon({ client, projectId, sessionId }) {
     {message && <p role="alert">{message}</p>}
     {loading ? <p role="status">購入情報を確認しています…</p> : !offer
       ? <button onClick={check} className="min-h-11 underline">もう一度確認する</button>
-      : offer.quote.status !== 'available' ? <p role="status">{statusText[offer.quote.status]}</p>
+      : offer.quote.status !== 'available' ? <p role="status">{statusText[offer.quote.status]}{offer.quote.status==='paid' && <ContactWaiting client={client} projectId={projectId} />}</p>
       : <>
         <p className="text-lg font-semibold">{offer.quote.amount_total.toLocaleString('ja-JP')}円（税込）</p>
         <p>{offer.purchaseConditions.addon}</p>
+        <BookIntake key={projectId} client={client} projectId={projectId} onChange={setIntake} busy={busy} />
         <p>{offer.purchaseConditions.statutory}</p>
         {offer.purchaseConditions.documents && <nav className="flex flex-wrap gap-x-4" aria-label="適用文書">
           {offer.purchaseConditions.documents.map(({key,title,path,version}) => <a key={key}
@@ -90,7 +93,7 @@ export default function BookInterviewAddon({ client, projectId, sessionId }) {
           <input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} />
           {offer.purchaseConditions.agreement || '購入条件に同意する'}
         </label>
-        <button disabled={!accepted || busy} onClick={checkout}
+        <button disabled={!intake || !accepted || busy} onClick={checkout}
           className="min-h-11 rounded-lg bg-[#315a49] px-5 text-white disabled:opacity-50">
           お支払いへ進む
         </button>

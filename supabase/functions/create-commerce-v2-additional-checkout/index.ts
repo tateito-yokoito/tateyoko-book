@@ -1,3 +1,4 @@
+import { validateIntake } from "../_shared/bookIntake.js";
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import {
@@ -163,6 +164,9 @@ serve(async (request) => {
     if (interviewAddon && body.acceptedPurchaseConditionsVersion !== purchaseConditions.version) {
       return json({ success: false, error: "購入条件を確認し、同意してからお進みください" }, 409);
     }
+    const needsIntake = interviewAddon;
+    const intake = needsIntake ? validateIntake(body.intake).data : null;
+    if (needsIntake && !intake) return json({success:false,error:"おまかせプランの入力内容を確認してください"},400);
     const requestKey = String(body.requestKey || "");
     if (!interviewAddon && !uuid.test(requestKey)) return json({ success: false, error: "再試行キーが正しくありません" }, 400);
     if (JSON.stringify(body.expectedQuote) !== JSON.stringify(quote)) {
@@ -193,6 +197,12 @@ serve(async (request) => {
     }
     if (order.status !== "checkout_pending") {
       return json({ success: false, error: "この注文は既に終了しています。注文履歴を確認してください" }, 409);
+    }
+    if (intake) {
+      const {error: intakeError} = await admin.rpc("save_book_intake", {
+        input_order: order.id, input_actor: auth.user.id, input_details: intake,
+      });
+      if (intakeError) return json({success:false,error:"お申し込み内容を保存できませんでした。もう一度ご確認ください。"},409);
     }
     const { error: prepareError } = interviewAddon ? { error: null }
       : await admin.rpc("prepare_book_order_work", { input_order_id: order.id });

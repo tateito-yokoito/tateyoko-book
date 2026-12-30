@@ -1,3 +1,4 @@
+import BookIntake from './BookIntake.jsx';
 import { StandardSwatches } from './StandardCoverSample.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { clearCommercePurchaseIntent, readCommercePurchaseIntent } from './lib/commercePurchaseIntent.js';
@@ -50,11 +51,11 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   const [approvedConsultation, setApprovedConsultation] = useState(null);
   const [consultationLoading, setConsultationLoading] = useState(Boolean(linkedConsultationId));
   const [intakeMode, setIntakeMode] = useState(null);
-  const intakePanel = useRef(null);
+  const [intake,setIntake] = useState(null);
   const [reviewNames, setReviewNames] = useState(null);
   const requestKey = useRef(newRequestKey());
   const orderType = approvedConsultation?.orderType || purchaseFor;
-  const needsOmakaseApplication = method === 'interview_staff' && !approvedConsultation && !isPreview;
+  const needsIntake = method === 'interview_staff' && isReview && !isPreview;
   const requiresGiftRecipient = isReview && !isPreview && orderType === 'gift';
   const recipient = normalizeGiftRecipientName(giftRecipientName);
   const recipientDisplayName = recipient ? [recipient.family_name, recipient.given_name].join(' ') : '';
@@ -135,10 +136,6 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
     document.head.appendChild(link);
     return () => link.remove();
   }, [isSelection, intakeMode]);
-
-  useEffect(() => {
-    if (intakeMode === 'application') intakePanel.current?.focus();
-  }, [intakeMode]);
 
   useEffect(() => {
     // Explicit LP choices must not be overwritten by a previous 24h order.
@@ -223,7 +220,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
   }, [client, orderType, projectId, familySubject?.id, edition, method, standardExtraCount, premiumExtraCount, discountCode, approvedConsultation?.id, isSelection, isPreview, alreadyPurchased]);
 
   const checkout = async () => {
-    if (!quote || busy || (!isPreview && !termsAccepted)) return;
+    if (!quote || (needsIntake && !intake) || busy || (!isPreview && !termsAccepted)) return;
     if (isPreview) { onPreviewCheckout?.({ ...selection, quotedAmountTotal: quote.amount_total }); return; }
     if (requiresGiftRecipient && !canConfirmGiftRecipient) {
       setError('贈る相手の姓名とふりがなを確認してください');
@@ -233,7 +230,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
     setError('');
     try {
       const { data, error: invokeError } = await client.functions.invoke('create-commerce-v2-checkout', { body: {
-        action: 'checkout', requestKey: requestKey.current,
+        action: 'checkout', ...(needsIntake ? {intake} : {}), requestKey: requestKey.current,
         acceptedPurchaseConditionsVersion: acceptedConditionsVersion,
         expectedQuote: quote, orderType, projectId,
         familyPersonId: familySubject?.id || null, edition,
@@ -378,7 +375,6 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
               <input type="checkbox" checked={method === 'interview_staff'} disabled={Boolean(approvedConsultation)}
                 onChange={event => {
                   setMethod(event.target.checked ? 'interview_staff' : 'self_or_family');
-                  if (!event.target.checked && intakeMode === 'application') setIntakeMode(null);
                   requestKey.current = newRequestKey();
                 }} />おまかせプランを追加
             </label>
@@ -389,7 +385,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
                 onClick={() => setIntakeMode(mode => mode === 'consultation' ? null : 'consultation')}>
                 {intakeMode === 'consultation' ? '相談フォームを閉じる' : <>{omakaseConsultationLabel} <span aria-hidden="true">›</span></>}
               </button>
-              {intakeMode && <div id="purchase-consultation-form" ref={intakePanel} tabIndex={-1} className="omakase-consult-panel">
+              {intakeMode && <div id="purchase-consultation-form" className="omakase-consult-panel">
                 <SupportConsultationInline key={intakeMode} purpose={intakeMode}
                   reviewOnly={import.meta.env.VITE_PUBLIC_TEST_MODE === 'true' && !familySubject}
                   purchaseSelection={selection} familySubject={familySubject} familyProjectId={projectId} client={client} />
@@ -405,18 +401,13 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           <p className="mt-2 flex justify-between gap-3 border-t border-[#c4d1c5] pt-4 text-lg font-bold"><span>お支払い合計</span><span>{quote ? `${Number(quote.amount_total).toLocaleString('ja-JP')}円` : error ? '確認できませんでした' : '確認中'}</span></p>
           <p className="mt-2 text-xs leading-6 text-[#65756b]">税込。正式な価格・割引は認証後に再確認します。</p>
         </div>
-        {needsOmakaseApplication && <p className="mt-3 text-sm leading-6 text-[#53645b]">お申し込み後、スタッフからご連絡します。お支払いは内容の確認後です。</p>}
+        {method === 'interview_staff' && <p className="mt-3 text-sm leading-6 text-[#53645b]">お支払い後、ご希望の方法でスタッフからご連絡します。</p>}
         <button type="button" className="mt-5 w-full rounded-full bg-[#244c3c] px-5 py-4 text-lg font-bold text-white disabled:opacity-50" disabled={busy || !quote || !catalogPrices} onClick={async () => {
-          if (needsOmakaseApplication) {
-            if (intakeMode === 'application') intakePanel.current?.focus();
-            else setIntakeMode('application');
-            return;
-          }
           setBusy(true); setError('');
           try { await onProceed?.({ ...selection, quotedAmountTotal: quote?.amount_total, quotedDiscountAmount: quote?.discount_amount }); }
           catch (cause) { setError(cause?.message || '購入内容を保存できませんでした。もう一度お試しください。'); setBusy(false); }
-        }}>{needsOmakaseApplication ? 'おまかせプランのお申し込みへ進む' : '購入手続きへ進む'}</button>
-        {!isPreview && !needsOmakaseApplication && <p className="mt-3 text-center text-sm text-[#65756b]">{canProceedWithoutLogin?.(selection)
+        }}>購入手続きへ進む</button>
+        {!isPreview && <p className="mt-3 text-center text-sm text-[#65756b]">{canProceedWithoutLogin?.(selection)
           ? 'お支払い後に、LINEまたはメールで家族アプリにBOOKを引き継げます。'
           : orderType === 'gift' ? 'ログイン後に、贈る相手のお名前を入力します。'
           : '購入手続きには登録またはログインが必要です。'}</p>}
@@ -473,6 +464,9 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
         && Number(quote.amount_total) !== initialSelection.quotedAmountTotal &&
         <p role="status" className="mt-5 rounded-xl border border-amber-200/50 p-4 text-sm leading-6 text-amber-100">認証後の割引条件または商品価格が変わりました。選択時のお支払い合計は{initialSelection.quotedAmountTotal.toLocaleString('ja-JP')}円、現在は{Number(quote.amount_total).toLocaleString('ja-JP')}円です。新しい金額を確認してからお進みください。</p>}
       {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
+      {needsIntake && <BookIntake key={[orderType,projectId,familySubject?.id,approvedConsultation?.id].join("/")} subjectName={orderType==='gift' ? linkedRecipient || recipientDisplayName : familySubject?.name || names?.subject} client={client} projectId={projectId} personId={familySubject?.id}
+        own={!familySubject && orderType==='self'} gift={orderType==='gift'} consultationId={approvedConsultation?.id}
+        purchaserName={purchaserName || names?.purchaser} onChange={setIntake} busy={busy} />}
       {!isPreview && purchaseConditions && <fieldset className="mt-6 space-y-3 rounded-xl border border-white/20 p-4 text-sm leading-7">
         <legend className="px-2">制作期間とキャンセル・返金</legend>
         <p>{purchaseConditions.production}</p>
@@ -491,7 +485,7 @@ export default function CommerceV2Purchase({ client, projectId, initialOrderType
           {purchaseConditions.agreement || '購入条件に同意する'}
         </label>
       </fieldset>}
-      <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || !quote || (!isPreview && !termsAccepted) || (requiresGiftRecipient && !canConfirmGiftRecipient)} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>
+      <button type="button" className="mt-8 w-full rounded-full bg-white py-4 text-slate-900 disabled:opacity-50" disabled={busy || (needsIntake && !intake) || !quote || (!isPreview && !termsAccepted) || (requiresGiftRecipient && !canConfirmGiftRecipient)} onClick={checkout}>{isPreview ? '模擬決済画面へ' : 'お支払いへ進む'}</button>
       <button type="button" className="mt-5 w-full text-sm text-white/70 underline" onClick={() => {
         if (isPreview || familySubject) { onPreviewBack?.(); return; }
         const url = new URL(window.location.href);

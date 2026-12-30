@@ -17,8 +17,8 @@ export default function OmakasePlan({ headingId, price, showGiftGuarantee = fals
       <section>
         <DetailHeading>サービスの流れ</DetailHeading>
         <ol>
-          <li>お申し込み</li>
-          <li>お電話で進め方のご説明・ご相談（5分程度）</li>
+          <li>お申し込み・お支払い</li>
+          <li>ご希望の方法で進め方のご説明・日程のご相談</li>
           <li>人生インタビュー（電話・オンライン・対面）</li>
           <li>AIを活用した原稿づくり、スタッフによる確認・調整、写真の挿入・仕上げ</li>
           <li>お客様による完成前のご確認（アプリまたはPDF）</li>
