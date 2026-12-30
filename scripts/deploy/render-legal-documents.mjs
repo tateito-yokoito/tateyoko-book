@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { purchaseConditionsR2 } from '../../supabase/functions/_shared/purchase-conditions.js';
 import { versionedPurchaseDocuments } from '../../supabase/functions/_shared/versioned-purchase-documents.js';
 
+const closure = JSON.parse(readFileSync(new URL('../../legal/service-closure.json', import.meta.url), 'utf8'));
 const previousDocuments = JSON.parse(readFileSync(new URL('../../legal/documents.json', import.meta.url), 'utf8'));
 const archivedDocuments = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-04-initial-draft.json', import.meta.url), 'utf8'));
 const archivedTermsR2 = JSON.parse(readFileSync(new URL('../../legal/versions/2026-12-04-r2-terms.json', import.meta.url), 'utf8'));
@@ -48,6 +49,19 @@ export function writeDraftLegalPages(outDir, { publishOn, versioned = true, purc
   const publishedArchives = revisedPolicy
     ? [...basePublishedArchives, ...versionedPurchaseDocuments(sourceDocuments, firstVersionPublishedOn)]
     : basePublishedArchives;
+  // Retain immutable checkout editions. Publish the service commitment separately.
+  if (versioned && publishOn) {
+    const terms = documents.find(d => d.key === 'terms');
+    const section = terms.sections.find(([heading]) => heading === closure.heading);
+    const paragraphs = section[1].split('\n\n');
+    if (!paragraphs.pop().startsWith('サービスを終了する場合は、事前に終了時期')) {
+      throw new Error('Review the changed service closure clause');
+    }
+    const replacement = [...paragraphs, ...closure.paragraphs].join('\n\n');
+    documents.push({...terms, version: terms.version + '-terms-20261230',
+      enactedDate: terms.enactedDate || publishOn, revisedDate: '2026-12-30', effectiveDate: '2026-12-30',
+      sections: terms.sections.map(s => s === section ? [closure.heading, replacement] : s)});
+  }
   const editions = publishOn ? [...publishedArchives, ...documents] : [...archivedDocuments, ...archivedTermsR2, ...archivedPrivacyR2,
     ...archivedCommerceR2, ...archivedCommerceAndRefund, ...archivedCommerceR4, ...publishedArchives, ...documents];
   for (const document of new Map(editions.map(document => [document.path + document.version, document])).values()) {

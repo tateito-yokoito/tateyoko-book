@@ -168,3 +168,7 @@ footer p{letter-spacing:.02em}
 #memory-seek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:12px;border:1px solid #dedfd7;background:white;box-shadow:0 1px 4px #233b301a;border-radius:12px}
 #sample #web-book blockquote{font:400 6.1cqi/1.72 "Hiragino Sans","Yu Gothic",sans-serif;letter-spacing:0;margin:2cqi 6cqi 0;padding:0}
 #memory-preview{display:block;margin:auto;background:#234e40;color:white;border-radius:5px;width:min(100%,282px);height:46px;font:600 15px/1.3 sans-serif}
+
+@media(max-width:600px){
+  .detail #family .familyText .family-line{display:block;text-wrap:balance}
+}
