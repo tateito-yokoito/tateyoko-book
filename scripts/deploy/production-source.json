@@ -2931,7 +2931,21 @@
       "Anonymous worker POST returns HTTP 401",
       "Isolated TEST accepted real QA notice and completed Chrome print-PDF upload, registration and download"
     ],
-    "liveQa": "Awaiting existing owner to issue a short-lived single-use no-charge code for the reserved QA-only buyer. No live purchase, customer notification or printing during deployment.",
+    "liveQa": {
+      "verifiedAt": "2026-12-31T08:24:27.061Z",
+      "environment": "production dedicated fictional fixture",
+      "ordersWithoutPayment": 2,
+      "couponRedemptions": 1,
+      "qaNoticeReceivedAt": "2026-12-31T08:17:48Z",
+      "printPdfPages": 4,
+      "printPdfSha256": "d59cbb9519900808ba2b9e092e0fe7fb56ce7782bdf74fadc3df7763c5627d2b",
+      "browserPrintReadyAndDownload": true,
+      "publicationAnonymousStatus": 404,
+      "customerNotificationSent": false,
+      "printingOrdered": false,
+      "cleanup": "Single-use code disabled, synthetic sessions and operator access revoked, early access removed, Web BOOK disabled. Private order/PDF and audit evidence retained.",
+      "followup": "The first zero-additional-payment completion returned statement timeout. The same request key succeeded on a single retry; verified one completion, zero Stripe payment intents."
+    },
     "recovery": "Redeploy saved original v32 worker bundle, verify JWT enforcement and source match, then remove BOOK_REVIEW_QA_EMAIL."
   }
 }
