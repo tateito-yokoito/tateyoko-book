@@ -2961,5 +2961,29 @@
     "qaFixtureRetired": true,
     "databaseMigration": false,
     "edgeFunctionChanges": false
+  },
+  "bookPhotoFirstVoiceSaveRelease": {
+    "issue": 305,
+    "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/306",
+    "dbSourceCommit": "ff7120881f8f9c3411bb87067a2cbe25982f9108",
+    "releasedOn": "2026-12-31",
+    "productionMigrationVersion": "20261231132400",
+    "testMigrationVersion": "20261231132506",
+    "testDeploymentId": "dpl_2gCHVcSB1LYaAPG9ZH2Pd56RK9tK",
+    "vercelDeploymentId": "dpl_6YjdV8mkNhcuNfye3wuAKEzy6CUP",
+    "testVerification": "https://github.com/tateito-yokoito/tateyoko-book/issues/305#issuecomment-8255343587",
+    "iphoneTest": [
+      "Original pending recording saved from same Safari screen",
+      "Original photo remained",
+      "Saved recording played on iPhone"
+    ],
+    "productionVerification": [
+      "Deployed function exactly matches tested function",
+      "Function owner, ACL and security settings unchanged",
+      "Seven public artifact hashes match existing deployment"
+    ],
+    "previousFunctionSha256": "e7330335246a25d749056d6a8fbd562a4d72197f82e267aa0f1c211ca2d6a748",
+    "functionSha256": "b63c0ed875d88beb67b6266b441e692411f778457eb61e4e289749913fbd3003",
+    "rollback": "Restore the previous append guard in family_private.save_book_recording with a reviewed corrective migration under the shared production release lock."
   }
 }
