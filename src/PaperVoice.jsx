@@ -1,30 +1,18 @@
-import React, { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useState } from "react";
+
 import { Play, Pause, SkipBack, SkipForward, RotateCcw, RotateCw, X } from "lucide-react";
 import WebBookAudioPlayer from "./WebBookAudioPlayer.jsx";
 const clock = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 
-export function VoiceButton({ title, playing, onClick }) {
-  return <button type="button" className="paper-voice-play" aria-label={title + (playing ? "を一時停止" : "を再生")} onClick={onClick}>
-    {playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}
-  </button>;
-}
-
-export function PaperVoice({ queue, index, player, host, resolve, continuous, setContinuous, choose, close, setPlaying }) {
-  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 1039px)").matches);
+export function PaperVoice({ editing, pinned, onReturn, queue, index, player, resolve, continuous, setContinuous, choose, close, setPlaying }) {
   const [speed, setSpeed] = useState(1);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 1039px)");
-    const resize = () => setMobile(query.matches);
-    query.addEventListener("change", resize);
-    return () => query.removeEventListener("change", resize);
-  }, []);
   const current = queue[index];
   const move = delta => choose(queue[index + delta].id, continuous);
   const controls = ({ playing, toggle, busy, error, position, duration, seek, part }) =>
     <section className="paper-voice" aria-label="語りの再生">
       <div className="paper-voice-line">
         <strong title={current.title} aria-live="polite">{current.title}</strong>
+        {onReturn && <button type="button" className="paper-return" onClick={onReturn}>再生中の話へ</button>}
         <button type="button" aria-label="再生を終了" onClick={close}><X size={18}/></button>
       </div>
       {error ? <div role="alert">{error}</div> : busy ? <div role="status">音声を読み込んでいます…</div> :
@@ -46,13 +34,15 @@ export function PaperVoice({ queue, index, player, host, resolve, continuous, se
       </div>
       <div className="paper-voice-line">
         <label>速度 <select aria-label="再生速度" value={speed} onChange={e => setSpeed(+e.target.value)}>
-          {[.75,1,1.25,1.5].map(rate => <option key={rate} value={rate}>{rate}倍</option>)}
+          {[.75,1,1.25,1.5,2].map(rate => <option key={rate} value={rate}>{rate}倍</option>)}
         </select></label>
         <label><input type="checkbox" checked={continuous} onChange={e => setContinuous(e.target.checked)}/> 連続再生</label>
       </div>
+
+      {editing && pinned && <small role="status">別の語りを再生中です。編集箇所はそのままです。</small>}
     </section>;
   return <WebBookAudioPlayer ref={player} queueKey={current.id} audio={current.audio} speed={speed}
     resolve={part => resolve(current.audio[part].path)}
     onPlayingChange={setPlaying} onFinished={() => continuous && index+1 < queue.length ? move(1) : close()}
-    renderControls={state => mobile ? controls(state) : host && createPortal(controls(state), host)}/>;
+    renderControls={controls}/>;
 }

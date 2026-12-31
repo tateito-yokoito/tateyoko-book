@@ -29,11 +29,11 @@ export function bookViewerPages(printHtml) {
   });
 }
 
-function PageFrame({ html, scale, blank = false }) {
+function PageFrame({ select, html, scale, blank = false }) {
   const width = PAGE_WIDTH * scale;
   const height = PAGE_HEIGHT * scale;
   if (blank) return <div aria-hidden="true" style={{ width, height, flex: "none" }} />;
-  return <div style={{ width, height, flex: "none", position: "relative", boxShadow: "0 8px 30px #0005", background: "white" }}>
+  return <div {...select} style={{ cursor:select ? "pointer" : undefined, width, height, flex: "none", position: "relative", boxShadow: "0 8px 30px #0005", background: "white" }}>
     <iframe title="本の紙面" srcDoc={html} sandbox="" style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT, border: 0, position: "absolute", left: 0, top: 0, transform: `scale(${scale})`, transformOrigin: "top left", pointerEvents: "none" }} />
   </div>;
 }
@@ -60,7 +60,7 @@ function storyEditingPages(pages, storyId) {
 }
 
 export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, initialPageNumber = null, startAtPhoto = false, onClose, onDownload, downloading, downloadError,
-  onEditPhotos, onEditStory, onPreviewStories, voiceStoryId, editingPhotos, editingStory, toolbarAction, inline = false }) {
+  onEditPhotos, onEditStory, onPreviewStories, jump, onSpread, onVisibleStory, editingPhotos, editingStory, toolbarAction, inline = false }) {
   const stageRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const embedded = inline && !expanded;
@@ -109,7 +109,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
       && pages.find(item => item.storyId === initialStoryId && item.photoPage?.figures.length);
     setPage(initialPageNumber ?? (photoPage || firstStoryPage)?.pageNumber ?? 1);
     setZoom(1);
-  }, [open, initialStoryId, initialPageNumber, startAtPhoto]);
+  }, [open, initialStoryId, initialPageNumber, startAtPhoto, jump]);
 
   useEffect(() => {
     if (!open) return;
@@ -142,15 +142,22 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
     if (item) anchorRef.current = { storyId: item.storyId, kind: item.kind, partIndex: item.partIndex };
   }, [open, page]);
 
-  // Follow story transitions only. Manual navigation and pending edits take priority.
+  const leftId = visiblePages[0]?.storyId || null;
+  const rightId = visiblePages[1]?.storyId || null;
+  useEffect(()=>{
+    if(open) onSpread?.({leftId,rightId});
+  },[open,leftId,rightId,onSpread]);
+  const selection = n => {
+    const item=pages[n-1];
+    if(!onVisibleStory || !item?.storyId || !desktop || leftId===rightId) return;
+    const select=()=>{ setPage(n); onVisibleStory(item.storyId); };
+    return {role:"button",tabIndex:0,"aria-label":n+"ページの語りを選択", onClick:select,
+      onKeyDown:e=>{if(e.key==="Enter" || e.key===" "){e.preventDefault();select();}}};
+  };
+  const visibleId = pages[page-1]?.storyId || visibleStoryIds[0];
   useEffect(() => {
-    if (!open || !voiceStoryId || editingId) return;
-    const firstPage = pages.find(item => item.storyId === voiceStoryId);
-    if (firstPage) {
-      setZoom(1);
-      setPage(firstPage.pageNumber);
-    }
-  }, [open, voiceStoryId, editingId]);
+    if (open && visibleId) onVisibleStory?.(visibleId);
+  }, [open, visibleId, onVisibleStory]);
 
   const pageInDirection = (current, delta) => {
     if (zoom > 1 || (editingId && !editingRange)) return null;
@@ -158,7 +165,10 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
     const next = desktop ? spread + (delta > 0 ? (spread === 1 ? 1 : 2) : (spread <= 2 ? -1 : -2))
       : current + delta;
     if (next < 1 || next > total) return null;
-    if (!editingRange) return next;
+    if (!editingRange) {
+      if (delta>0 && desktop && next>1 && pages[next]?.kind==="story-opener") return next+1;
+      return next;
+    }
     const nextEnd = desktop && next > 1 ? Math.min(total, next + 1) : next;
     if (nextEnd < editingRange.first || next > editingRange.last) return null;
     // At the chapter boundary a spread can straddle two themes. Anchor to the
@@ -211,10 +221,10 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
       touchRef.current = null;
     }}>
       {downloadError && <p role="alert" className="book-paper-viewer__download-error">{downloadError}</p>}
-      <div key={`${desktop ? "spread" : "single"}-${first}`} className="book-paper-turn flex min-h-full items-center justify-center" style={{ minWidth: count * PAGE_WIDTH * scale + (count - 1) * GAP + SIDE_GUTTER * 2, minHeight: PAGE_HEIGHT * scale + 12, gap: GAP }}>
+      <div key={`${desktop ? "spread" : "single"}-${first}`} className="book-paper-turn flex min-h-full items-center justify-center" style={{ minWidth: count * PAGE_WIDTH * scale + (count - 1) * GAP + SIDE_GUTTER * 2, minHeight: `max(100%, ${PAGE_HEIGHT * scale + 12}px)`, gap: GAP }}>
         {desktop && first === 1 && <PageFrame blank scale={scale} />}
-        <PageFrame html={viewerPages[first - 1]?.html || ""} scale={scale} />
-        {desktop && first > 1 && last > first && <PageFrame html={viewerPages[last - 1]?.html || ""} scale={scale} />}
+        <PageFrame select={selection(first)} html={viewerPages[first - 1]?.html || ""} scale={scale} />
+        {desktop && first > 1 && last > first && <PageFrame select={selection(last)} html={viewerPages[last - 1]?.html || ""} scale={scale} />}
       </div>
       <button type="button" disabled={pageInDirection(page, -1) === null} onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
       <button type="button" disabled={pageInDirection(page, 1) === null} onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>

@@ -41,30 +41,37 @@ function OriginalAudio({ media, loadAudio }) {
   </div>;
 }
 
-export default function BookPaperStoryEditor({ draft, media, loadAudio, onChange, onPhotos, onSave, onCancel, busy, error }) {
-  return <form className="glass-card book-paper-story-editor" aria-label="語りを編集"
-    onSubmit={event => { event.preventDefault(); onSave(); }}>
-    <header>
-      <h2>語りを編集</h2>
-      {draft.dirty && <span>未反映</span>}
-    </header>
-    <OriginalAudio media={media} loadAudio={loadAudio} />
-    <fieldset disabled={busy}>
-      <label>見出し<input value={draft.question} required maxLength={200}
-        onChange={event => onChange({ question: event.target.value })} /></label>
-      <label>BOOKの本文<textarea value={draft.body} required maxLength={20000} rows={6}
-        onChange={event => onChange({ body: event.target.value })} /></label>
-      {media.length > 0 && <label className="book-paper-story-editor__checkbox">
-        <input type="checkbox" checked={draft.includeAudio} onChange={event => onChange({ includeAudio: event.target.checked })} />
-        <span>Web BOOKに音声を載せる</span>
-      </label>}
-    </fieldset>
-    {error && <p role="alert" className="text-xs">{error}</p>}
-    <footer>
-      <button type="button" className="book-finishing__control" disabled={busy} onClick={onCancel}>キャンセル</button>
-      <button type="button" className="book-finishing__control" disabled={busy || draft.dirty} onClick={onPhotos}>写真を編集</button>
-      <button type="submit" className="book-finishing__primary"
-        disabled={busy || !draft.question.trim() || !draft.body.trim()}>{busy ? "保存中…" : "編集を反映"}</button>
-    </footer>
-  </form>;
+function WritingField({label,value,onChange,...props}) {
+  const ref = React.useRef(null);
+  React.useLayoutEffect(()=>{
+    const field = ref.current;
+    if (CSS.supports("field-sizing","content")) return;
+    const resize = () => {
+      if (!field.clientWidth) return;
+      field.style.height = "auto";
+      field.style.height = field.scrollHeight + 2 + "px";
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(field.parentElement);
+    return ()=>observer.disconnect();
+  },[value]);
+  return <textarea {...props} ref={ref} aria-label={label} value={value} rows={1}
+    onChange={event=>onChange(event.target.value)} />;
+}
+
+export default function BookPaperStoryEditor({story, draft, editable, media, hasPlayer, loadAudio, busy, error, onChange}) {
+  const {question, body, includeAudio=true} = draft || story;
+  return <article className="paper-reader" aria-label="語りの本文">
+    {error && <p role="alert">{error}</p>}
+    <WritingField label="見出し" className="paper-heading" maxLength={200} readOnly={!editable || busy}
+      value={question} onChange={question=>onChange({question})}/>
+    <WritingField label="BOOKの本文" className="paper-body" maxLength={20000} readOnly={!editable || busy}
+      value={body || ""} onChange={body=>onChange({body})}/>
+    {editable && media.length > 0 && <label className="paper-include">
+      <input type="checkbox" checked={draft ? includeAudio : story.hasAudio} disabled={busy}
+        onChange={event=>onChange({includeAudio:event.target.checked})}/> Web BOOKに音声を載せる
+    </label>}
+    {!hasPlayer && media.length>0 && <OriginalAudio media={media} loadAudio={loadAudio}/>}
+  </article>;
 }

@@ -136,9 +136,9 @@ test("all non-identity frames are baked for print, including rectangular crops",
 test("print resolution follows the actual photo box and zoom, without changing the layout", () => {
   const shot = {width:1536, height:1024, adjustment:{corners:[[100/6,0],[500/6,0],[500/6,100],[100/6,100]]}};
   const frame = {photo:shot, width:132, height:132};
-  assert.deepEqual(paperPhotoQuality(frame), {ppi:197,low:false,minimum:180});
+  assert.deepEqual(paperPhotoQuality(frame), {width:132,height:132,ppi:197,low:false,minimum:180});
   shot.adjustment.zoom = 2;
-  assert.deepEqual(paperPhotoQuality(frame), {ppi:99,low:true,minimum:180});
+  assert.deepEqual(paperPhotoQuality(frame), {width:132,height:132,ppi:99,low:true,minimum:180});
   assert.equal(paperPhotoQuality({...frame,width:66,height:66}).low,false);
   assert.equal(paperPhotoQuality({...frame,photo:{}}),null);
   for (const change of [{x:35},{y:60},{zoom:1.2},{angle:4}])
@@ -172,4 +172,24 @@ test("v3 caption wrapping is left aligned for multiple lines only and retains th
   const lines=buildBookPages(edition).find(p=>p.photoPage).photoPage.figures[2].lines;
   assert.equal(lines.join(""),caption);
   assert.ok(lines.at(-1).length>3);
+});
+
+test("v4 shifts body-only pages and preserves manual arrangements through PDF normalization", () => {
+  const layout = { ...source.stories[0].photoLayout, printSizes:{c:"max", a:"standard", d:"auto"} };
+  const edition = createBookEdition({...source, photoBalance:"balanced-v4",
+    stories:[{...source.stories[0],photoLayout:layout}]});
+  for (const mode of ["draft","proof","final"]) {
+    const copy=createBookEdition({...JSON.parse(JSON.stringify(edition)),mode,confirmedAt:"2026-12-01T00:00:00Z"});
+    assert.deepEqual(copy.stories[0].photos.map(p=>p.printSize),["max","standard","auto"]);
+    assert.equal(buildBookPages(copy).find(p=>p.photoPage)?.photoPage.direction,"one-plus-two");
+    assert.match(renderBookPrintHtml(copy),/body-only-inset .body-copy \{ top: 38mm/);
+  }
+});
+test("existing final v3 keeps automatic grouping and original text inset",()=>{
+  const stories=[{...source.stories[0],photos:["a","b"].map(photo),photoLayout:null}];
+  const frozen=createBookEdition({...source,stories,photoBalance:"balanced-v3",mode:"final",confirmedAt:"2026-12-01T00:00:00Z"});
+  assert.match(renderBookPrintHtml(frozen),/body-only-inset .body-copy \{ top: 30mm/);
+  assert.equal(buildBookPages(frozen).find(p=>p.photoPage)?.photoPage.direction,"row");
+  const next=createBookEdition({...source,stories,photoBalance:"balanced-v4"});
+  assert.equal(buildBookPages(next).find(p=>p.photoPage)?.photoPage.figures.length,1);
 });

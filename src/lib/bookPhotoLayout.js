@@ -49,7 +49,8 @@ export function canPlaceBookPhoto(photos, placement, movingId = null) {
 export const LEGACY_PAPER_LAYOUT = "legacy-v1";
 export const PHOTO_FIRST_PAPER_LAYOUT = "photo-first-v1";
 export const BOOK_PHOTO_LAYOUT_LABELS = Object.freeze({
-  standard: "標準",
+  standard: "1枚目をタイトル下に",
+  lead: "1枚目をタイトル下に・残り2枚をまとめる",
   side_by_side: "横に並べる",
   stacked: "縦に並べる",
   one_plus_two: "大1枚・小2枚",
@@ -107,7 +108,7 @@ export function paperPhotoQuality({photo, width, height}) {
   if (!size || !(width>0 && height>0)) return null;
   const pixels = paperFramePixels(size.width, size.height, normalizePaperPhotoAdjustment(photo.adjustment).zoom);
   const ppi = Math.round(25.4 * Math.min(pixels.width/width, pixels.height/height));
-  return { ppi, low:ppi < MIN_PPI, minimum:MIN_PPI };
+  return { width, height, ppi, low:ppi < MIN_PPI, minimum:MIN_PPI };
 }
 
 function fitPhoto(photo, maxWidth, maxHeight) {
@@ -222,6 +223,13 @@ export function planBookStoryPhotos(story, profile, bodyBottomMm = profile.bodyB
       const pair = fitBlock(photos, 68, stackHeight);
       plans.side_by_side = select("row", pair, Math.max(...pair.map(figureHeight)));
     } else {
+      if (profile.alignedOpening && standard.continuation.length > 1) {
+        const rest = photos.slice(1);
+        const across = rest.every(isPortrait);
+        const pair = fitBlock(rest, across ? 68 : 133, across ? stackHeight : (stackHeight - PHOTO_GAP_MM) / 2);
+        const height = across ? Math.max(...pair.map(figureHeight)) : pair.reduce((sum,f)=>sum+figureHeight(f),PHOTO_GAP_MM);
+        plans.lead = { ...select(across ? "row" : "column", pair, height), opening:standard.opening };
+      }
       const lead = fitBlock(photos.slice(0, 1), 132, (stackHeight - PHOTO_GAP_MM) * .54);
       const pair = fitBlock(photos.slice(1), 68, (stackHeight - PHOTO_GAP_MM) * .46);
       plans.one_plus_two = select("one-plus-two", [...lead, ...pair], figureHeight(lead[0]) + PHOTO_GAP_MM + Math.max(...pair.map(figureHeight)));
@@ -266,12 +274,13 @@ export function planBookStoryPhotos(story, profile, bodyBottomMm = profile.bodyB
   return plans;
 }
 
-export function selectedBookPhotoLayout(story, plans, photoDefaults = false) {
+export function selectedBookPhotoLayout(story, plans, photoDefaults = false, alignedOpening = false) {
   const setting = story.photoLayout;
   const photos = paperPhotos(story);
   const ids = photos.map(photo => photo.id);
   if (setting && Object.hasOwn(plans, setting.variant) && Array.isArray(setting.photoIds)
     && setting.photoIds.length === ids.length && ids.every((id, index) => id === setting.photoIds[index])) return setting.variant;
+  if (alignedOpening) return plans.lead ? "lead" : "standard";
   if (photoDefaults) {
     if (photos.length === 3 && plans.one_plus_two) return "one_plus_two";
     if (photos.length === 2 && plans.side_by_side && plans.stacked)
@@ -329,7 +338,7 @@ export function paperPhotoAdjustmentStyle(value, width, height) {
 }
 
 export function applyPaperPhotoChoice(photos, choice) {
-  if (!Array.isArray(choice?.hiddenIds) && !Array.isArray(choice?.order) && !choice?.adjustments && !choice?.captions) return photos;
+  if (!Array.isArray(choice?.hiddenIds) && !Array.isArray(choice?.order) && !choice?.adjustments && !choice?.captions && !choice?.printSizes) return photos;
   const hidden = new Set(Array.isArray(choice.hiddenIds) ? choice.hiddenIds : []);
   const order = new Map((Array.isArray(choice.order) ? choice.order : []).map((id, index) => [id, index]));
   return photos.filter(photo => !hidden.has(photo.id))
@@ -337,9 +346,11 @@ export function applyPaperPhotoChoice(photos, choice) {
     .map(photo => {
       const value = choice.adjustments && Object.hasOwn(choice.adjustments, photo.id) && choice.adjustments[photo.id];
       const caption = choice.captions && Object.hasOwn(choice.captions, photo.id) && choice.captions[photo.id];
-      if (!value && typeof caption !== "string") return photo;
+      const printSize = choice.printSizes?.[photo.id];
+      if (!value && typeof caption !== "string" && !printSize) return photo;
       return {
         ...photo,
+        ...(["auto","standard","large","max"].includes(printSize) ? { printSize } : {}),
         ...(value ? { adjustment: normalizePaperPhotoAdjustment(value) } : {}),
         ...(typeof caption === "string" ? { caption } : {})
       };
@@ -349,20 +360,31 @@ export function applyPaperPhotoChoice(photos, choice) {
 // Keep pagination and the chosen photo pattern fixed. All distances are mm
 // from the trim edge or from the inside of the mirrored 150 mm photo area.
 export function balancePhotoPage(page, { opening, bodyTop, divider, profile }) {
-  const gap = 7;
+  // Only change dedicated pages whose entire photo group uses automatic sizing.
+  const count=page.figures.length;
+  const autoGroup=profile.alignedOpening && !opening && !bodyTop && page.figures.every(f=>f.photo.printSize==="auto");
+  const verticalPair=autoGroup && page.direction==="column" && count===2;
+  const gap=verticalPair ? 14 : autoGroup && page.direction==="row" && count===2 ? 9
+    : autoGroup && page.direction==="column" && count===3 ? 10 : 7;
+  const groupWidth=verticalPair ? 123 : 150;
   const top = opening ? divider + 11 : PHOTO_CONTINUATION_TOP_MM;
   const end = bodyTop ? bodyTop - 6 : Math.min(profile.heightMm - 19, opening ? 238 : top + 216);
   const available = end - top;
   const rows = page.direction === "row" ? [page.figures]
     : page.direction === "one-plus-two" ? [page.figures.slice(0, 1), page.figures.slice(1)]
     : page.figures.map(f => [f]);
+  // Keep the original pagination, row order, and standard fit. Enlarge only
+  // requested photos, measuring captions again for each proposed width.
+  let wideCaption=false;
+  const widths = new Map();
   const layout = (row, scale) => {
-    const widthLimit = (150 - gap * (row.length - 1)) / row.length;
+    const widthLimit = (groupWidth - gap * (row.length - 1)) / row.length;
     const sizes = row.map(f => {
-      const width = Math.min(widthLimit, f.width * scale);
+      const width = widths.get(f) ?? Math.min(widthLimit, f.width * scale);
       const height = f.height * width / f.width;
-      const lines = wrapCaption(f.photo.caption, width, profile.photoDefaults ? 10 : 9.5);
-      return { ...f, width, height, lines, captionMm: lines.length ? 3 + lines.length * 5 : 0 };
+      const captionWidth=wideCaption ? Math.max(width,72) : width;
+      const lines = wrapCaption(f.photo.caption, captionWidth, profile.photoDefaults ? 10 : 9.5);
+      return { ...f, width, height, lines, captionWidth, captionMm: lines.length ? 3 + lines.length * 5 : 0 };
     });
     const h = Math.max(...sizes.map(f => f.height));
     const total = sizes.reduce((sum, f) => sum + f.width, gap * (sizes.length - 1));
@@ -386,13 +408,118 @@ export function balancePhotoPage(page, { opening, bodyTop, divider, profile }) {
     });
     return { figures, height: y - gap };
   };
-  let block = build(1);
+  let scale = 1, block = build(scale);
   // Scaling down can also create extra lines. Re-measure instead of assuming
   // that a linear scale will fit. Never truncate a saved caption.
-  for (let i = 99; block.height > available && i >= 50; i--) block = build(i / 100);
+  for (let i = 99; block.height > available && i >= 50; i--) block = build(scale = i / 100);
+  if(block.height>available && profile.alignedOpening && rows.every(row=>row.length===1)){
+    wideCaption=true;
+    block=build(scale=1);
+    for(let i=99;block.height>available && i>=40;i--)block=build(scale=i/100);
+  }
   if (block.height > available) return page;
-  const start = top + (opening || bodyTop ? 0 : (available - block.height) * .45);
-  return { ...page, ...block, balanced: true, largeCaptions: !!profile.photoDefaults, top: start, bottom: start + block.height };
+  const enlarging = page.figures.filter(f=>["large","max"].includes(f.photo.printSize));
+  if (enlarging.length) {
+    const standard = new Map(block.figures.map(f=>[f.photo.id,f.width]));
+    const grow = (targets, fraction) => {
+      const ranges = targets.map(f=>{
+        const row = rows.find(r=>r.includes(f));
+        const limit = (150-gap*(row.length-1))/row.length;
+        return {f, from:widths.get(f) ?? standard.get(f.photo.id), limit};
+      });
+      const propose = amount => {
+        for (const {f,from,limit} of ranges) widths.set(f,from+(limit-from)*amount);
+        return build(scale);
+      };
+      let low=0, high=1;
+      if (propose(1).height<=available) low=1;
+      else for(let pass=0;pass<14;pass++){
+        const mid=(low+high)/2;
+        if(propose(mid).height<=available) low=mid;
+        else high=mid;
+      }
+      const candidate=propose(low*fraction);
+      if(candidate.height<=available) block=candidate;
+      else propose(0);
+    };
+    grow(enlarging, .5);
+    const maximum=enlarging.filter(f=>f.photo.printSize==="max");
+    if(maximum.length) grow(maximum, 1);
+    for(const f of block.figures) f.atLimit = ["large","max"].includes(f.photo.printSize) && f.width-standard.get(f.photo.id)<.5;
+  }
+  // Only probe the current draft. Reflow the same block with all other
+  // settings fixed so captions and adjacent images count towards the limit.
+  // Fit only automatic figures, after honoring all manually sized neighbors.
+  // Keep the same rows, page breaks and caption wrapping rules.
+  const automatic = block.figures.filter(f=>f.photo.printSize==="auto");
+  if(automatic.length){
+    const original=block;
+    const targets=new Map();
+    const byId=new Map(original.figures.map(f=>[f.photo.id,f]));
+    const column=rows.every(row=>row.length===1);
+    const match=(items,axis)=>{
+      const bound=f=>Math.min((150-gap*(items.length-1))/items.length/f.width,1.35);
+      const upper=Math.min(...items.map(f=>f[axis]*(axis==="height"?bound(f):Math.min(1.35,150/f.width))));
+      const biggest=Math.max(...items.map(f=>f[axis]));
+      // Do not shrink a whole group to the size of a tiny outlier.
+      return Math.max(.80*biggest,Math.min(upper,biggest));
+    };
+    const sharedWidth=match(original.figures,"width");
+    for(const row of rows){
+      const height=match(row.map(f=>byId.get(f.photo.id)),"height");
+      for(const item of row){
+        const f=byId.get(item.photo.id);
+        if(f.photo.printSize!=="auto") continue;
+        const max=(groupWidth-gap*(row.length-1))/row.length;
+        const desired=row.length>1 ? height*f.width/f.height :
+          column && rows.length>1 ? sharedWidth : max;
+        targets.set(f.photo.id, Math.min(max,desired, f.width*1.35));
+      }
+    }
+    // Widths are keyed by the source figure, not the positioned copy.
+    const proposeAuto=t=>{
+      for(const f of page.figures){
+        const id=f.photo.id;
+        if(!targets.has(id))continue;
+        const from=byId.get(id).width;
+        const target=targets.get(id);
+        // In a full column the common width may need to decrease for captions.
+        const floor=column && rows.length>1 && automatic.length===original.figures.length ?
+          Math.min(target, Math.max(from*.80, Math.min(...automatic.map(a=>a.width)))) : Math.min(from,target);
+        widths.set(f,floor+(target-floor)*t);
+      }
+      return build(scale);
+    };
+    let candidate=proposeAuto(1);
+    if(candidate.height>available){
+      let lo=0,hi=1;
+      for(let i=0;i<14;i++){
+        const t=(lo+hi)/2;
+        if(proposeAuto(t).height<=available)lo=t;else hi=t;
+      }
+      candidate=proposeAuto(lo);
+    }
+    if(candidate.height<=available) block=candidate;
+  }
+  if (profile.checkPrintSizes) {
+    const options = { opening, bodyTop, divider, profile:{ ...profile, checkPrintSizes:false } };
+    for (const figure of block.figures) {
+      const id = figure.photo.id;
+      figure.resizable = ["standard","max","large"].some(printSize => {
+        if (printSize === (figure.photo.printSize || "standard")) return false;
+        const figures = page.figures.map(f => f.photo.id === id
+          ? { ...f, photo:{ ...f.photo, printSize } } : f);
+        const other = balancePhotoPage({ ...page, figures }, options).figures.find(f=>f.photo.id===id);
+        return Math.abs(other.width-figure.width) >= .5 || Math.abs(other.height-figure.height) >= .5;
+      });
+    }
+  }
+  // The divider sits 3 mm above the minimum photo top. Distribute the
+  // full space beneath the rule without sacrificing that minimum clearance.
+  const start = opening && profile.alignedOpening
+    ? top + Math.max(0, (available + 3 - block.height) * .35 - 3)
+    : top + (opening || bodyTop ? 0 : (available - block.height) * .45);
+  return { ...page, ...block, ...(gap!==7 ? {alignedGroup:true} : {}), balanced: true, largeCaptions: !!profile.photoDefaults, top: start, bottom: start + block.height };
 }
 
 function wrapCaption(text, width, points) {
