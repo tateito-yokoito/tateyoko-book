@@ -7,11 +7,6 @@
 }
 .hero-kicker,.sample-pc-title{display:none}
 @media(min-width:601px){
- .concept #sample .concept-title{display:none}
- #sample .sample-pc-title{display:block;text-align:left;margin:0 auto 24px}
- #sample .sample-pc-title .tag{margin:0 0 8px;display:flex;justify-content:flex-start}
- #sample .sample-pc-title .tag:before{display:block}
- #sample .sample-pc-title h2{font:500 clamp(26px,2.5vw,38px)/1.45 var(--serif);letter-spacing:.05em;margin:0;padding:0;text-align:left}
  #sample .digital{display:grid;grid-template-columns:38% minmax(0,1fr);gap:6%;text-align:left;align-items:center}
  #sample .phones{display:grid;grid-template-columns:45% 10% 45%;align-items:start;padding-bottom:0}
  #sample .phones a{grid-area:1/1/2/3}
@@ -36,7 +31,11 @@
  #sample #pages{margin-top:24px}
 }
 @media(min-width:601px) and (max-width:850px){
- #sample .sample-pc-title{max-width:540px}
+ /* Match the mobile introduction to the width of the book comparison. */
+ .concept #sample .concept-title{width:100%;max-width:540px}
+ .concept #sample .concept-pair{font-size:clamp(18px,3.1vw,21px)}
+ #sample .set .cols{margin-top:16px}
+ #sample .tax{margin-top:6px}
 }
 
 @media(min-width:851px) and (max-width:1120px){
@@ -104,7 +103,7 @@
 
 .product-name,.hero-product,.app-lead{display:none}
 @media(min-width:851px){
- .hero .hero-kicker,.hero .intro>p,.hero .next-sample,#sample .sample-pc-title,
+ .hero .hero-kicker,.hero .intro>p,.hero .next-sample,.concept #sample .concept-title,
  #sample .app-copy>small,#sample .app-copy>h3,#sample .app-copy>p,
  #sample .paper>.cols,#sample .paper>.tax,#sample .paper>.bundle-note{display:none}
  .hero .intro{container-type:inline-size;width:min(87%,534px);max-width:none;margin-inline:calc((100% - min(81%,492px)) / 4) auto}
@@ -192,7 +191,7 @@
  #sample #web-book #shortVoice{grid-area:2/1/3/3;justify-self:center;margin-top:16px;font-size:15px;min-height:46px}
  #sample #web-book .voice-cover,#sample #web-book .voice-devices .excerpt{border-width:2px}
 }
-@media(max-width:600px){
+@media(max-width:850px){
  #sample #web-book.voice-feature{display:flex;flex-direction:column;text-align:center}
  #sample #web-book .voice-devices{width:min(68vw,265px);margin:6px auto 0}
  #sample #web-book .voice-intro{width:100%}
@@ -287,7 +286,7 @@
 #story article:last-child .latest .ink{font-weight:600}
 
 #sample .mobile-book-label{display:none}
-@media(max-width:600px){
+@media(max-width:850px){
  #sample .wide-book-label,#sample #web-book .voice-intro .tag{display:none}
  #sample .mobile-book-label{display:inline}
  #sample .set>.paper{position:relative}
