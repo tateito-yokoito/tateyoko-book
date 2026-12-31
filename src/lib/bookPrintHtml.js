@@ -82,9 +82,9 @@ function rectifyPrintPhotos(framePixels) {
   }
 }
 
-function paperPhotoMarkup(page, eagerImages, allowPreviewImages) {
+function paperPhotoMarkup(page, eagerImages, allowPreviewImages, localJpeg) {
   const pixelsPerMm = 96 / 25.4;
-  const imageSource = url => /^https:\/\//i.test(url) || (allowPreviewImages && /^blob:/i.test(url));
+  const imageSource = url => /^https:\/\//i.test(url) || (localJpeg && /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(url)) || (allowPreviewImages && /^blob:/i.test(url));
   return `<div class="paper-photos ${page.direction}${page.alignedGroup ? " aligned-group" : ""}${page.balanced ? " balanced" : ""}" style="top:${page.top}mm${page.balanced ? `;height:${page.height}mm` : ""}">${page.figures.map(({ photo, width, height, x, y, lines, captionWidth }) => {
     if (!imageSource(photo.url)) return "";
     const attributes = `src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}"`;
@@ -123,7 +123,7 @@ const questionMarkup = (question, charsPerLine) => bookQuestionLines(question, c
   .map(line => `<span class="question-line">${escapeHtml(line)}</span>`).join("");
 
 export function renderBookPrintHtml(edition, { qrSvg = "", profile,
-  eagerImages = false, allowPreviewImages = false, bleedMm = 0, cmykProfileUrl = "", brandLogoUrl = BOOK_BRAND_LOGO_PATH } = {}) {
+  eagerImages = false, allowPreviewImages = false, localJpeg = false, bleedMm = 0, cmykProfileUrl = "", brandLogoUrl = BOOK_BRAND_LOGO_PATH } = {}) {
   if (edition.paperLayout === LEGACY_PAPER_LAYOUT) {
     return renderLegacyPrintHtml(edition, { qrSvg, profile, eagerImages, bleedMm, cmykProfileUrl });
   }
@@ -177,9 +177,9 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
       ).join("")}</ol></div>`;
     } else if (page.photoFirst) {
       content = `<div class="story-heading"><h2>${questionMarkup(page.question, profile.questionCharsPerLine)}</h2></div><div class="story-divider" aria-hidden="true"></div>${page.photoPage
-        ? paperPhotoMarkup(page.photoPage, eagerImages, allowPreviewImages) : (page.paragraphs?.length ? bodyMarkup(page, editorial) : "")}`;
+        ? paperPhotoMarkup(page.photoPage, eagerImages, allowPreviewImages, localJpeg) : (page.paragraphs?.length ? bodyMarkup(page, editorial) : "")}`;
     } else if (page.kind === "story-photos") {
-      content = `<span class="photo-running-title">${escapeHtml(page.question)}</span>${paperPhotoMarkup(page.photoPage, eagerImages, allowPreviewImages)}${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
+      content = `<span class="photo-running-title">${escapeHtml(page.question)}</span>${paperPhotoMarkup(page.photoPage, eagerImages, allowPreviewImages, localJpeg)}${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
     } else if (page.kind === "story-opener") {
       content = `<div class="story-heading"><h2>${questionMarkup(page.question, profile.questionCharsPerLine)}</h2></div>${page.photo ? "" : '<div class="story-divider" aria-hidden="true"></div>'}${imageTag(page.photo, "story-photo", eagerImages, page.pageNumber)}${page.paragraphs?.length ? bodyMarkup(page, editorial) : ""}`;
     } else if (page.kind === "contribution-divider") {

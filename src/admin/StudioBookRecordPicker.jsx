@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import BookRecordPhotoPicker from '../BookRecordPhotoPicker.jsx';
 
-export default function StudioBookRecordPicker({ client, account, project, onFiles, onClose }) {
+export default function StudioBookRecordPicker({ client, account, project, max = 1, onFiles, onClose }) {
   const [store, setStore] = useState(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -43,7 +43,7 @@ export default function StudioBookRecordPicker({ client, account, project, onFil
     return () => { active = false; close(); };
   },[client,account,project]);
 
-  return store ? <BookRecordPhotoPicker store={store} onFiles={onFiles} onClose={onClose}/>
+  return store ? <BookRecordPhotoPicker store={store} max={max} onFiles={onFiles} onClose={onClose}/>
     : <div className="mt-2 flex items-center gap-2" role="status">
       <span>{error ? 'この案件の記録を開けませんでした。' : '記録を読み込んでいます…'}</span>
       <button type="button" onClick={onClose}>閉じる</button>

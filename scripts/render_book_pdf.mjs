@@ -21,14 +21,14 @@ function run(binary, args, options = {}) {
   return result.stdout;
 }
 
-export function renderBookPdf(source, outputPath, { bleedMm = 0 } = {}) {
+export function renderBookPdf(source, outputPath, { bleedMm = 0, localJpeg = false } = {}) {
   const edition = createBookEdition(source);
   const logo = readFileSync(new URL(`../public${BOOK_BRAND_LOGO_PATH}`, import.meta.url));
   const brandLogoUrl = `data:image/png;base64,${logo.toString("base64")}`;
   const output = resolve(outputPath);
   const qrSvg = edition.webBookUrl ? run(pythonBinary,
     [new URL("./book_qr_svg.py", import.meta.url).pathname], { input: edition.webBookUrl }) : "";
-  const html = renderBookPrintHtml(edition, { qrSvg, brandLogoUrl, eagerImages: true, bleedMm });
+  const html = renderBookPrintHtml(edition, { qrSvg, brandLogoUrl, eagerImages: true, localJpeg, bleedMm });
   const folder = mkdtempSync(join(tmpdir(), "tateyoko-book-pdf-"));
   try {
     const htmlPath = join(folder, "book.html");

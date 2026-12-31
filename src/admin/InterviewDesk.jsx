@@ -1,3 +1,4 @@
+import { privateLayout, privateMedia, withPrivatePaper } from "./interviewPaper.js";
 import {currentBookThemeLabel} from "../lib/bookCurriculum.js";
 import OperatorEntry,{sharedOperator} from './OperatorEntry.jsx';
 import StudioStoryReview from './StudioStoryReview.jsx';
@@ -34,6 +35,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  const [list,setList]=useState([]),[work,setWork]=useState(menuRequest?.work),[busy,setBusy]=useState(''),[error,setError]=useState(''),[preview,setPreview]=useState(false),[urls,setUrls]=useState({});
  const [selected,setSelected]=useState(0),[placing,setPlacing]=useState(false),[dirty,setDirty]=useState(false);
  const doc=work?.doc, stories=doc?.stories||[],story=stories[selected],editing=work?.stage==='editing';
+ const editedText=doc?.coverSettings?.paper_layout?.storyEdits?.[story?.id];
  const renderRecordPicker = useOperator && editing && work?.id
   ? props => <StudioBookRecordPicker client={client} account={accountId} project={work.id} {...props}/>
   : null;
@@ -65,11 +67,19 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
      if(error)throw Error('素材を開けません。権限と保存状況を確認してください。');
      return [path,data.signedUrl];
    }));
-   setUrls(prev=>({...prev,...Object.fromEntries(pairs)}));
+   const loaded=Object.fromEntries(pairs);
+   setUrls(prev=>({...prev,...loaded}));
+   return loaded;
  };
  const save=async data=>{setWork(await call('save',data));setDirty(false)};
  const patch=data=>{setWork({...work,doc:{...doc,...data}});setDirty(true)};
  const change=data=>patch({stories:stories.map((s,i)=>i===selected?{...s,...data}:s)});
+ const changeText=patch=>{
+   if(!editedText)return change(patch);
+   const layout=privateLayout(doc);
+   setWork({...work,doc:withPrivatePaper(doc,{storyEdits:{...layout.storyEdits,[story.id]:{...editedText,...patch}}})});
+   setDirty(true);
+ };
  const open=async row=>{
    if(row.stage==='new'&&!confirm(row.name+' のBOOKを非公開で制作します。本人側の編集を停止しますか？'))return;
    setPage(cash||useOperator||row.stage==='new'?'desk':'home');
@@ -88,7 +98,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  const builder=useMemo(()=>!stories.length?null:{
     rows:stories.map((s,i)=>({id:s.id,user_question_id:s.id,sequence_order:i+1,question_text:s.question,transcript_edited:s.body})),
     qs:stories.map((s,i)=>({id:s.id,user_question_id:s.id,sequence_order:i+1,content:s.question,chapter:currentBookThemeLabel(s.themeCode,s.themeLabel),theme_code:s.themeCode,theme_label:currentBookThemeLabel(s.themeCode,s.themeLabel),theme_order:s.themeOrder})),
-    assets:Object.fromEntries(stories.map(s=>[s.id,s.photos.map(f=>({id:f.path,url:urls[f.path],asset_type:'photo',meta_json:{book_layout:f.layout,width:f.width,height:f.height}}))]))
+    assets:Object.fromEntries(stories.map(s=>[s.id,privateMedia(s,urls)]))
  },[stories,urls]);
  const studioRows=useMemo(()=>builder?.rows.map((row,i)=>({
    ...row,questionId:row.id,text:stories[i].body,photos:stories[i].photos,
@@ -96,8 +106,15 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
    included:!doc.ids||doc.ids.includes(row.id)
  })),[builder,doc]);
  const showBuilder=()=>run(async()=>{
-   await loadUrls([doc.coverPath,...stories.flatMap(s=>s.photos.map(f=>f.path))]);
-   setPreview(true);
+   if(dirty)throw Error('原稿の変更を保存してから開いてください。');
+   const loaded=await loadUrls([doc.coverPath,...stories.flatMap(s=>s.photos.map(f=>f.path))]);
+   // Freeze the initial props so saving a revision cannot restart playback or
+   // reinitialize the editor while it is open.
+   setPreview({...builder,layout:privateLayout(doc),
+     assets:Object.fromEntries(stories.map(s=>[s.id,privateMedia(s,loaded)])),
+     client:{storage:{from:kind=>client.storage.from(cash?'cash-studio':kind)},
+       rpc:async()=>({error:new Error('代行画面の保存をご利用ください')})}});
+
  });
  const review=id=>run(async()=>{
    const i=stories.findIndex(s=>s.id===id);
@@ -111,6 +128,18 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
    if(dirty&&!confirm('未保存の修正を破棄しますか？'))return;
    if(menuRequest){onMenuBack();return;}
    setWork(null);setError('');setUrls({});run(refresh);cash?.refresh();
+ };
+ const savePaper=async(layout,additions)=>{
+   if(!editing||busy||dirty)throw Error('原稿の保存状態を確認してください。');
+   await save(withPrivatePaper(doc,layout,additions));
+ };
+ const uploadPaperPhoto=async(storyId,file)=>{
+   if(!editing||!stories.some(s=>s.id===storyId))throw Error('対象の語りを確認してください。');
+   const {blob,width,height}=await jpeg(file);
+   const path=await upload('photo',blob);
+   const signed=await loadUrls([path]);
+   return {id:path,storage_path:path,url:signed[path],asset_type:'photo',meta_json:{width,height},
+     addition:{storyId,photo:{path,width,height}}};
  };
  const finish=async v=>{
    let coverPath=v.cover?.path||null;
@@ -210,18 +239,18 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  <div className="studio-actions">
    {!useOperator&&<button className={btn} disabled={!!busy||dirty} onClick={()=>setPage('home')}>BOOKホームへ</button>}
    {dirty && <button className="studio-action" disabled={!!busy||!editing} onClick={()=>run(()=>save(doc))}>変更を保存</button>}
-   <button className="studio-action" disabled={!!busy||dirty} onClick={showBuilder}>{menuRequest?'非公開BOOKをプレビュー':'BOOKを仕上げる'}</button>
+   <button className="studio-action" disabled={!!busy||dirty} onClick={showBuilder}>{editing?'BOOKを仕上げる':'非公開BOOKをプレビュー'}</button>
    <button className="studio-action studio-action--outline" disabled={!!busy||dirty} onClick={()=>run(async()=>{if(confirm(editing?'準備完了にしますか？ 本人にはまだ公開されません。':'編集に戻しますか？'))setWork(await call(editing?'ready':'edit'))})}>{editing?'引き渡し準備を完了する':'編集に戻す'}</button>
  </div>
  {!useOperator&&<><div className="grid md:grid-cols-[minmax(240px,1fr)_2fr] gap-4">
  <aside className="rounded-xl bg-white p-4">
  <label>家族アプリの表示名案<input className={field} disabled={!editing||!!busy} value={doc.displayName} onChange={e=>patch({displayName:e.target.value})}/></label>
- {stories.map((s,i)=><button key={s.id} disabled={!!busy} onClick={()=>setSelected(i)} className={'text-left w-full p-2 border-b '+(i===selected?'bg-green-100':'')}>{i+1}. {s.question} {doc.ids&&!doc.ids.includes(s.id)?'（収録外）':''}</button>)}</aside>
+ {stories.map((s,i)=><button key={s.id} disabled={!!busy} onClick={()=>setSelected(i)} className={'text-left w-full p-2 border-b '+(i===selected?'bg-green-100':'')}>{i+1}. {doc.coverSettings?.paper_layout?.storyEdits?.[s.id]?.question??s.question} {doc.ids&&!doc.ids.includes(s.id)?'（収録外）':''}</button>)}</aside>
  <section className="bg-white p-5 rounded-xl"><p>{currentBookThemeLabel(story.themeCode,story.themeLabel)}</p>
- <input aria-label="タイトル" className={field} disabled={!editing||!!busy} value={story.question} onChange={e=>change({question:e.target.value})}/>
+ <input aria-label="タイトル" className={field} disabled={!editing||!!busy} value={editedText?.question??story.question} onChange={e=>changeText({question:e.target.value})}/>
  <button className={btn} disabled={!!busy} onClick={()=>run(()=>loadUrls([...story.audio,...story.photos].map(f=>f.path)))}>肉声・写真を開く</button>
  {story.audio.map(f=>urls[f.path]&&<audio key={f.path} controls preload="none" src={urls[f.path]}/>)}
- <textarea aria-label="本文" className={field} rows={14} disabled={!editing||!!busy} value={story.body} onChange={e=>change({body:e.target.value})}/>
+ <textarea aria-label="本文" className={field} rows={14} disabled={!editing||!!busy} value={editedText?.body??story.body} onChange={e=>changeText({body:e.target.value})}/>
  {story.photos.map((f,i)=><div key={f.path}>{urls[f.path]&&<img alt="" style={{maxHeight:180}} src={urls[f.path]}/>}写真 {i+1}　<button disabled={!editing||!!busy} onClick={()=>change({photos:story.photos.filter(p=>p!==f)})}>外す</button></div>)}
  <button className={btn} disabled={!!busy||!editing||story.photos.length>=3} onClick={()=>setPlacing(true)}>写真を追加</button>
  </section></div>
@@ -231,9 +260,9 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  </>}
  {!menuRequest&&canRelease&&<button className={btn} disabled={!!busy} onClick={release}>BOOKと家族アプリを一緒に解禁</button>}
  <p className="mt-6 text-sm">解禁するまで本人には見えません。通知・決済は行いません。</p>
- </main>:<Scene_BookBuilder renderRecordPicker={renderRecordPicker} operatorDraft={{...doc,cover:doc.coverPath?{url:urls[doc.coverPath],path:doc.coverPath,transform:doc.transform}:null,save:editing?v=>run(()=>finish(v)):null}}
- project={{subject_name:doc.displayName}} initialBookStories={builder.rows} questionSet={builder.qs} initialBookMediaByAnswerId={builder.assets}
- mayPay={false} mayFinalize={false} readOnly={!editing} adminPreviewClient={{rpc:async()=>({error:new Error('代行画面の保存をご利用ください')})}} onBack={()=>setPreview(false)}/>}
+ </main>:<Scene_BookBuilder renderRecordPicker={renderRecordPicker} initialStepIndex={2} operatorDraft={{...doc,layout:preview.layout,savePaper:editing?savePaper:null,uploadPaperPhoto,cover:doc.coverPath?{url:urls[doc.coverPath],path:doc.coverPath,transform:doc.transform}:null,save:editing?v=>run(()=>finish(v)):null}}
+ project={{subject_name:doc.displayName}} initialBookStories={preview.rows} questionSet={preview.qs} initialBookMediaByAnswerId={preview.assets}
+ mayPay={false} mayFinalize={false} readOnly={!editing} adminPreviewClient={preview.client} onBack={()=>setPreview(false)}/>}
  {(busy||error)&&<div style={{position:'fixed',bottom:18,left:'5%',maxWidth:'90%',zIndex:15000,padding:15,background:'#ffedcb'}} role="status">{busy||error} {!busy&&<button onClick={()=>setError('')}>閉じる</button>}</div>}
  </div>,document.body)}
  </section>

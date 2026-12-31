@@ -1,3 +1,4 @@
+import { currentPaper, paperFields } from "../_shared/bookPaper.js";
 import { authorizedPhotoPaths, signedPhotoPath } from "./photo-access.mjs";
 
 export const draftPdfCors = {
@@ -38,15 +39,8 @@ export async function renderDraftBookProof({
   // Drafts may contain unsaved text, but never claim a permanent QR or a final print approval.
   edition.webBookUrl = null;
   edition.editionId = null;
-  if (work.confirmed_at) {
-    edition.paperLayout = work.snapshot?.cover?.paper_layout?.version === "photo-first-v1"
-      ? "photo-first-v1" : "legacy-v1";
-    edition.typography = work.snapshot?.cover?.paper_layout?.typography === "editorial-b5-v1"
-      ? "editorial-b5-v1" : null;
-  } else if (edition.paperLayout !== "photo-first-v1") {
-    // Cached pre-release clients request proofs without a layout version.
-    edition.paperLayout = "legacy-v1";
-  }
+  Object.assign(edition, paperFields(work.confirmed_at
+    ? work.snapshot?.cover?.paper_layout : currentPaper()));
   const allowedIds = new Set(work.answer_ids || []);
   if (edition.stories.some((story: { id: string; body: string; photos?: { id: string; url: string }[] }) =>
     !story || !allowedIds.has(story.id) || typeof story.body !== "string" || story.body.length > 250_000
