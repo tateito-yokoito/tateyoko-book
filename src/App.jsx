@@ -55,7 +55,7 @@ import BookPaperStoryEditor from "./BookPaperStoryEditor.jsx";
 import { bookPhotoDimensions, LEGACY_PAPER_LAYOUT, PHOTO_FIRST_PAPER_LAYOUT, planBookStoryPhotos,
   normalizePaperPhotoAdjustment, paperPhotoQuality, selectedBookPhotoLayout } from "./lib/bookPhotoLayout.js";
 import { assertPublicTestEnvironment, TEST_SUPABASE_URL } from "./lib/publicTestSafety.js";
-import { findNextDeliveryQuestionIndex, resolveDeliveryEntry, withoutDeliveryToken } from "./lib/deliveryEntry.js";
+import { findNextDeliveryQuestionIndex, readDeliverySession, resolveDeliveryEntry, withoutDeliveryToken } from "./lib/deliveryEntry.js";
 import { completePlaceholderLineProfile, hasLineIdentity, saveLineRegistrationDraft, startLineSignIn, takeLineNotificationReturn, takeLineRegistrationDraft } from "./lib/lineAuth.js";
 import { createRecordingClock, mergeRecordingDuration, RECORDING_LIMIT_SECONDS, RECORDING_WARNING_SECONDS, RECORDING_LIMIT_NOTICE } from "./lib/recordingTime.js";
 import { scheduleScrollReset } from "./lib/scrollReset.js";
@@ -3684,11 +3684,14 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
     const initApp = async () => {
       try {
         const checkoutReturn = getCheckoutReturnFromUrl();
-        const { data: { session } } = await supabaseClient.auth.getSession();
-
-  const initialDeliveryToken = getDeliveryTokenFromUrl();
-  if (initialDeliveryToken) journeyRef.current.emit('link_access', {once:true});
-  const deliveryEntry = await resolveDeliveryEntry({ token: initialDeliveryToken, session, resolveToken: resolveDeliveryToken });
+        const initialDeliveryToken = getDeliveryTokenFromUrl();
+        if (initialDeliveryToken) journeyRef.current.emit('link_access', {once:true});
+        const { session, unavailable } = initialDeliveryToken
+          ? await readDeliverySession(() => supabaseClient.auth.getSession())
+          : { session: (await supabaseClient.auth.getSession()).data.session };
+        const deliveryEntry = unavailable
+          ? { kind: "unavailable" }
+          : await resolveDeliveryEntry({ token: initialDeliveryToken, session, resolveToken: resolveDeliveryToken });
   if (deliveryEntry.kind === "invalid" || deliveryEntry.kind === "unavailable") {
     setDeliveryLinkIssue(deliveryEntry.kind);
     setScene("token_invalid");

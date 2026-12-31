@@ -1,3 +1,15 @@
+// A temporary refresh failure is not evidence that the user is signed out.
+export async function readDeliverySession(getSession) {
+  let result = await getSession();
+  if (result.error?.name === "AuthRetryableFetchError") {
+    result = await getSession();
+  }
+  return {
+    session: result.data.session,
+    unavailable: result.error?.name === "AuthRetryableFetchError",
+  };
+}
+
 // Resolve the recipient before loading or creating any account-specific data.
 // A valid link for another account requires verification, not an invalid-link error.
 export async function resolveDeliveryEntry({ token, session, resolveToken }) {
