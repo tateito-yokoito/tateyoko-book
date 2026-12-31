@@ -1,3 +1,4 @@
+import { bookReviewNoticeDestination } from "../_shared/bookReviewNotice.js";
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -204,36 +205,53 @@ serve(async request => {
         publication_id: publication.publicationId, public_url: permanentUrl,
         pdf_storage_path: storagePath, pdf_page_count: pageCount,
         lease_until: null, completed_at: new Date().toISOString(), error_message: null });
-      const { data: monitorSettings } = await admin.from("ops_monitor_settings")
-        .select("alert_email").eq("singleton", true).maybeSingle();
-      const alertEmail = Deno.env.get("OPS_ALERT_EMAIL")?.trim()
-        || monitorSettings?.alert_email?.trim();
-      const resendKey = Deno.env.get("RESEND_API_KEY")?.trim();
-      if (alertEmail && resendKey) {
-        try {
-          const response = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json",
-              "Idempotency-Key": `book-review/${orderId}/${opsCase.current_revision_id}` },
-            body: JSON.stringify({
-              from: Deno.env.get("OPS_ALERT_FROM")?.trim()
-                || "たて糸♾️よこ糸 運営 <hello@tateito-yokoito.jp>",
-              to: alertEmail,
-              subject: "【たて糸♾️よこ糸】BOOKの仕上がり確認待ち",
-              text: `BOOKの校正データができました。\n注文ID: ${orderId}\n作品ID: ${job.book_project_id}\n管理画面: https://www.tateito-yokoito.jp/?admin=1&book_ops_order=${orderId}\n本文や個人情報は管理画面で確認してください。`
-            })
-          });
-          if (!response.ok) throw new Error(`Mail service returned ${response.status}`);
-          await admin.from("book_ops_cases").update({ notification_sent_at: new Date().toISOString(),
-            notification_error: null }).eq("order_id", orderId);
-        } catch (notificationError) {
-          await admin.from("book_ops_cases").update({ notification_error:
-            String(notificationError instanceof Error ? notificationError.message : notificationError).slice(0, 200)
-          }).eq("order_id", orderId);
+      try {
+        const { data: project, error: projectError } = await admin.from("book_projects")
+          .select("owner_user_id").eq("id", job.book_project_id).single();
+        if (projectError || !project?.owner_user_id) throw new Error("通知先を確定できませんでした");
+        const { data: owner, error: ownerError } = await admin.auth.admin.getUserById(project.owner_user_id);
+        if (ownerError || !owner?.user) throw new Error("通知先を確定できませんでした");
+        const destination = bookReviewNoticeDestination(
+          owner.user, job.book_project_id, Deno.env.get("BOOK_REVIEW_QA_EMAIL"),
+        );
+        if (destination.kind === "blocked") throw new Error("QA通知設定または対象作品を確認してください");
+
+        let alertEmail = destination.kind === "qa" ? destination.to : Deno.env.get("OPS_ALERT_EMAIL")?.trim();
+        if (destination.kind === "operations" && !alertEmail) {
+          const { data: settings, error: settingsError } = await admin.from("ops_monitor_settings")
+            .select("alert_email").eq("singleton", true).maybeSingle();
+          if (settingsError) throw new Error("運営通知の設定を取得できませんでした");
+          alertEmail = settings?.alert_email?.trim();
         }
-      } else {
-        await admin.from("book_ops_cases").update({ notification_error: "運営通知の送信先またはメール設定がありません" })
-          .eq("order_id", orderId);
+        const resendKey = Deno.env.get("RESEND_API_KEY")?.trim();
+        if (!alertEmail || !resendKey) throw new Error("通知の送信先またはメール設定がありません");
+
+        const reviewUrl = new URL("/", destination.kind === "qa"
+          ? publicWebBookBase(supabaseUrl) : "https://www.tateito-yokoito.jp/");
+        reviewUrl.searchParams.set("admin", "1");
+        reviewUrl.searchParams.set("book_ops_order", orderId);
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST", signal: AbortSignal.timeout(10000),
+          headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json",
+            "Idempotency-Key": `book-review/${orderId}/${opsCase.current_revision_id}` },
+          body: JSON.stringify({
+            from: Deno.env.get("OPS_ALERT_FROM")?.trim()
+              || "たて糸♾️よこ糸 運営 <hello@tateito-yokoito.jp>",
+            to: alertEmail,
+            subject: destination.kind === "qa"
+              ? "【QA・たて糸♾️よこ糸】BOOKの仕上がり確認待ち"
+              : "【たて糸♾️よこ糸】BOOKの仕上がり確認待ち",
+            text: `BOOKの校正データができました。\n注文ID: ${orderId}\n作品ID: ${job.book_project_id}\n管理画面: ${reviewUrl}\n本文や個人情報は管理画面で確認してください。`
+          })
+        });
+        if (!response.ok) throw new Error(`Mail service returned ${response.status}`);
+        await response.body?.cancel().catch(() => {});
+        await admin.from("book_ops_cases").update({ notification_sent_at: new Date().toISOString(),
+          notification_error: null }).eq("order_id", orderId);
+      } catch (notificationError) {
+        await admin.from("book_ops_cases").update({ notification_error:
+          String(notificationError instanceof Error ? notificationError.message : "運営通知を送れませんでした").slice(0, 200)
+        }).eq("order_id", orderId);
       }
       return json({ success: true, orderId, pageCount,
         publicationId: publication.publicationId, awaitingApproval: true });
