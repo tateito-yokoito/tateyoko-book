@@ -5,10 +5,12 @@ import { storyPhotoLimitMessage } from './storyPhotoLimit.js';
 // acknowledged in a draft row. Neither step creates an answer or advances
 // question progress. A later RPC commits answer + media rows atomically.
 export class BookAnswerPhotoDraft {
-  constructor({ client, userId, projectId, questionId }) {
+  constructor({ client, userId, projectId, questionId, deviceDraft = null }) {
     if (!client || !userId || !projectId || !questionId) throw new Error('写真の下書き先を確認できません');
     Object.assign(this, { client, userId, projectId, questionId });
     this.pending = null;
+    this.deviceDraft = deviceDraft;
+    this.draftKey = [userId, projectId, questionId].join(':');
   }
 
   async list() {
@@ -24,39 +26,90 @@ export class BookAnswerPhotoDraft {
     }));
   }
 
-  async add(file, sortOrder = 0) {
+  validatePhoto(file) {
     if (!file || file.type !== 'image/jpeg' || file.size <= 0 || file.size > 25_000_000) {
       throw new Error('補正した25MB以下のJPEG写真を選んでください');
     }
+  }
+
+  async add(file, sortOrder = 0) {
+    this.validatePhoto(file);
+    if (this.deviceDraft) return this.stage(file, sortOrder);
     const pending = this.pending?.file === file ? this.pending : {
       file, id: crypto.randomUUID(), uploaded: false,
     };
-    // The database trigger enforces the shared three-photo limit under a lock.
-    pending.path = `${this.userId}/${this.projectId}/draft/${pending.id}.jpg`;
     this.pending = pending;
-    try {
-      if (!pending.uploaded) {
-        const { error } = await this.client.storage.from('photos').upload(pending.path, file, {
-          contentType: 'image/jpeg', upsert: false,
-        });
-        // The server may have stored an object before the response was lost.
-        // The random, stable ID is retained for this exact file on retry.
-        if (error && String(error.statusCode || error.status) !== '409') throw error;
-        pending.uploaded = true;
-      }
-      const { data, error } = await this.client.rpc('register_shared_question_photo', {
-        input_project_id: this.projectId, input_question_id: this.questionId,
-        input_photo_id: pending.id, input_storage_path: pending.path,
-        input_sort_order: sortOrder, input_meta: { content_type: 'image/jpeg' },
-      });
-      if (error || data?.status !== 'saved') throw error || new Error('写真を登録できませんでした');
-      this.pending = null;
-      return { id: pending.id, path: pending.path };
-    } catch (error) {
-      // Keep the same file and ID for an explicit retry. Never claim saved.
-      if (error?.message?.includes('Too many photos')) throw new Error(storyPhotoLimitMessage);
-      throw error;
+    await this.register(pending, sortOrder);
+    this.pending = null;
+    return { id: pending.id, path: pending.path };
+  }
+
+  async restore() {
+    if (this.deviceDraft) this.pending = await this.deviceDraft.load(this.draftKey);
+    return this.pending;
+  }
+
+  async stage(file, sortOrder, answerId = null) {
+    if (this.pending?.file === file && this.pending.answerId === answerId) return this.retry();
+    const draft = { id: crypto.randomUUID(), file, sortOrder, answerId, registered: false };
+    const pending = await this.deviceDraft.create(this.draftKey, draft);
+    this.pending = pending;
+    if (pending.id !== draft.id) {
+      throw new Error('この問いに送信前の写真があります。先にその写真を再送してください。');
     }
+    return this.retry();
+  }
+
+  retry() {
+    if (!this.pending) return Promise.resolve(null);
+    if (!this.sending) this.sending = this.sendPending(this.pending).finally(() => { this.sending = null; });
+    return this.sending;
+  }
+
+  async sendPending(pending) {
+    if (!pending.registered) {
+      await this.register(pending, pending.sortOrder);
+      // If attachment acknowledgement is lost, retry the idempotent attach RPC
+      // directly. A registered photo may have already been committed remotely.
+      if (pending.answerId && !await this.deviceDraft.markRegistered(this.draftKey, pending.id)) {
+        throw new Error('端末の写真の下書きを確認できません。');
+      }
+      pending.registered = true;
+    }
+    if (pending.answerId) await this.attachRegisteredPhoto(pending.answerId, pending.id);
+    await this.deviceDraft.clear(this.draftKey, pending.id);
+    if (this.pending?.id === pending.id) this.pending = null;
+    return { id: pending.id, path: this.storagePath(pending.id), answerId: pending.answerId };
+  }
+
+  storagePath(photoId) {
+    return `${this.userId}/${this.projectId}/draft/${photoId}.jpg`;
+  }
+
+  async register(pending, sortOrder) {
+    pending.path = this.storagePath(pending.id);
+    if (!pending.uploaded) {
+      const { error } = await this.client.storage.from('photos').upload(pending.path, pending.file, {
+        contentType: 'image/jpeg', upsert: false,
+      });
+      // A retry can find its immutable object if the first response was lost.
+      if (error && String(error.statusCode || error.status) !== '409') throw error;
+      pending.uploaded = true;
+    }
+    const { data, error } = await this.client.rpc('register_shared_question_photo', {
+      input_project_id: this.projectId, input_question_id: this.questionId,
+      input_photo_id: pending.id, input_storage_path: pending.path,
+      input_sort_order: sortOrder, input_meta: { content_type: 'image/jpeg' },
+    });
+    if (error?.message?.includes('Too many photos')) throw new Error(storyPhotoLimitMessage);
+    if (error || data?.status !== 'saved') throw error || new Error('写真を登録できませんでした');
+  }
+
+  async attachRegisteredPhoto(answerId, photoId) {
+    const { error } = await this.client.rpc('attach_book_question_photo', {
+      p: this.projectId, q: this.questionId, target: answerId, photo: photoId,
+    });
+    if (error) throw error;
   }
 
   async attachToAnswer(file, answerId, sortOrder) {
@@ -66,12 +119,13 @@ export class BookAnswerPhotoDraft {
       this.attachment=null;
       return result;
     }
+    if (this.deviceDraft) {
+      this.validatePhoto(file);
+      return this.stage(file, sortOrder, answerId);
+    }
     const draft = this.attachment?.file === file ? this.attachment.draft : await this.add(file, sortOrder);
     this.attachment = {file, draft};
-    const {error} = await this.client.rpc('attach_book_question_photo', {
-      p:this.projectId, q:this.questionId, target:answerId, photo:draft.id,
-    });
-    if(error) throw error;
+    await this.attachRegisteredPhoto(answerId, draft.id);
     this.attachment = null;
     return draft;
   }
