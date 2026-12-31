@@ -85,7 +85,7 @@ function rectifyPrintPhotos(framePixels) {
 function paperPhotoMarkup(page, eagerImages, allowPreviewImages) {
   const pixelsPerMm = 96 / 25.4;
   const imageSource = url => /^https:\/\//i.test(url) || (allowPreviewImages && /^blob:/i.test(url));
-  return `<div class="paper-photos ${page.direction}${page.balanced ? " balanced" : ""}" style="top:${page.top}mm${page.balanced ? `;height:${page.height}mm` : ""}">${page.figures.map(({ photo, width, height, x, y, lines }) => {
+  return `<div class="paper-photos ${page.direction}${page.alignedGroup ? " aligned-group" : ""}${page.balanced ? " balanced" : ""}" style="top:${page.top}mm${page.balanced ? `;height:${page.height}mm` : ""}">${page.figures.map(({ photo, width, height, x, y, lines, captionWidth }) => {
     if (!imageSource(photo.url)) return "";
     const attributes = `src="${escapeHtml(photo.url)}" alt="" loading="${eagerImages ? "eager" : "lazy"}"`;
     const adjustment = photo.adjustment && paperPhotoAdjustmentStyle(photo.adjustment, width * pixelsPerMm, height * pixelsPerMm);
@@ -97,6 +97,10 @@ function paperPhotoMarkup(page, eagerImages, allowPreviewImages) {
     if (page.balanced) {
       const captionStyle = page.largeCaptions ? ` style="font-size:10pt;text-align:${lines.length > 1 ? "left" : "center"}"` : "";
       const caption = lines.length ? `<figcaption${captionStyle}>${lines.map(escapeHtml).join("<br>")}</figcaption>` : "";
+      if(lines.length && captionWidth>width){
+        const pad=(captionWidth-width)/2;
+        return `<figure style="box-sizing:border-box;position:absolute;left:${x-pad}mm;top:${y}mm;width:${captionWidth}mm"><div style="width:${width}mm;margin:auto">${image}</div>${caption}</figure>`;
+      }
       return `<figure style="position:absolute;left:${x}mm;top:${y}mm;width:${width}mm">${image}${caption}</figure>`;
     }
     return `<figure style="width:${width}mm">${image}${photo.caption ? `<figcaption>${escapeHtml(photo.caption)}</figcaption>` : ""}</figure>`;
@@ -280,7 +284,7 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .story-photo img, .half-photo img { width: 100%; flex: 1; min-height: 0; object-fit: contain; }
     figcaption { font-size: ${editorial ? 9 : 8}pt; line-height: 1.6; margin-top: 3mm; align-self: center; text-align: center; max-width: 100%; }
     .body-copy { position: absolute; top: 25mm; left: 20mm; right: 20mm; bottom: 24mm; overflow: hidden; font-size: ${editorial ? 12 : 16}pt; line-height: ${editorial ? "20pt" : "1.65"}; overflow-wrap: anywhere;${editorial ? " line-break: strict;" : ""} }
-    .book-page.body-only-inset .body-copy { top: 30mm; }
+    .book-page.body-only-inset .body-copy { top: ${edition.photoBalance === "balanced-v4" ? 38 : 30}mm; }
     .book-page.page-odd .body-copy { left: 30mm; right: 18mm; }
     .book-page.page-even .body-copy { left: 18mm; right: 30mm; }
     .kind-story-opener .body-copy, .kind-contribution-opener .body-copy { top: var(--opener-body-top); bottom: var(--opener-body-bottom); }
@@ -309,6 +313,8 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .kind-story-photos .body-copy { top: var(--opener-body-top); bottom: var(--opener-body-bottom); }
     .paper-photos { position: absolute; left: 20mm; right: 12mm; display: flex; flex-direction: column; align-items: center; gap: 10mm; }
     .page-even .paper-photos { left: 12mm; right: 20mm; }
+    .page-odd .paper-photos.aligned-group { left:23mm; right:9mm }
+    .page-even .paper-photos.aligned-group { left:9mm; right:23mm }
     .paper-photos.row { flex-direction: row; justify-content: center; align-items: flex-start; }
     .paper-photos figure { flex: none; }
     .paper-photos.one-plus-two { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: start; }
@@ -321,6 +327,17 @@ export function renderBookPrintHtml(edition, { qrSvg = "", profile,
     .book-page.balanced-opener .story-heading h2 {
       top: calc((22mm + var(--opener-body-top) - 5mm) / 2 + 2mm + var(--title-drop, 0mm));
     }
+    ${edition.photoBalance === "balanced-v4" ? `
+    .book-page.story-title-centered .story-heading h2 {
+      top: calc(59mm + (var(--story-divider-top) - 80mm) / 2);
+    }
+    .book-page.page-odd.story-title-centered .story-heading h2 { left:38mm;right:24mm }
+    .book-page.page-even.story-title-centered .story-heading h2 { left:24mm;right:38mm }
+    .book-page.page-odd.story-title-centered .story-divider { left:43mm }
+    .book-page.page-even.story-title-centered .story-divider { left:29mm }
+    .book-page.page-odd.story-title-centered .paper-photos { left:23mm;right:9mm }
+    .book-page.page-even.story-title-centered .paper-photos { left:9mm;right:23mm }
+    ` : ""}
     .paper-photos.balanced { display: block; }
     .paper-photos.balanced figcaption { width: 100%; margin: 3mm 0 0; font-size: 9.5pt; line-height: 5mm; white-space: nowrap; }
     .photo-running-title { position: absolute; top: 11mm; left: 20mm; right: 20mm; font-size: 9pt; color: #536259; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

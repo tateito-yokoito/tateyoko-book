@@ -169,7 +169,7 @@ export function createBookEdition({
   return {
     schemaVersion: BOOK_EDITION_SCHEMA_VERSION,
     editionId,
-    ...(["balanced-v1", "balanced-v2", "balanced-v3"].includes(photoBalance) && paperLayout === PHOTO_FIRST_PAPER_LAYOUT ? { photoBalance } : {}),
+    ...(["balanced-v1", "balanced-v2", "balanced-v3", "balanced-v4"].includes(photoBalance) && paperLayout === PHOTO_FIRST_PAPER_LAYOUT ? { photoBalance } : {}),
     paperLayout: [PHOTO_FIRST_PAPER_LAYOUT, LEGACY_PAPER_LAYOUT].includes(paperLayout) ? paperLayout : null,
     ...(typography === BOOK_EDITORIAL_TYPOGRAPHY && paperLayout === PHOTO_FIRST_PAPER_LAYOUT ? { typography } : {}),
     confirmedAt,
@@ -189,9 +189,10 @@ function photoFirstStoryPages(story, profile, referenceCount, kind, attributes) 
   const bodyBottomMm = referenceCount ? Math.max(profile.bodyBottomMm, 27 + referenceCount * 4.25)
     : profile.bodyBottomMm;
   const plans = planBookStoryPhotos(story, profile, bodyBottomMm);
-  const layout = plans[selectedBookPhotoLayout(story, plans, profile.photoDefaults)];
+  const layout = plans[selectedBookPhotoLayout(story, plans, profile.photoDefaults, profile.alignedOpening)];
   const dividerTopMm = bookStoryDividerMm(story.question, profile.questionCharsPerLine);
   if (profile.balanced) {
+    if (story.checkPrintSizes) profile = { ...profile, checkPrintSizes:true };
     if (layout.opening) layout.opening = balancePhotoPage(layout.opening, { profile, opening: true, divider: dividerTopMm });
     layout.continuation = layout.continuation.map((page, index) => balancePhotoPage(page, {
       profile, bodyTop: index === layout.continuation.length - 1 ? layout.bodyTop : null
@@ -229,7 +230,7 @@ function photoFirstStoryPages(story, profile, referenceCount, kind, attributes) 
 export function buildBookPages(edition, profile) {
   if (edition?.paperLayout === LEGACY_PAPER_LAYOUT) return buildLegacyPages(edition, profile);
   profile ??= bookPrintProfile(edition);
-  if (["balanced-v1", "balanced-v2", "balanced-v3"].includes(edition.photoBalance)) profile = { ...profile, balanced: true, photoDefaults: edition.photoBalance === "balanced-v3" };
+  if (["balanced-v1", "balanced-v2", "balanced-v3", "balanced-v4"].includes(edition.photoBalance)) profile = { ...profile, balanced: true, photoDefaults: ["balanced-v3","balanced-v4"].includes(edition.photoBalance), alignedOpening: edition.photoBalance === "balanced-v4" };
   if (edition?.schemaVersion !== BOOK_EDITION_SCHEMA_VERSION) throw new Error("Unsupported book edition schema");
   const photoFirst = edition.paperLayout === PHOTO_FIRST_PAPER_LAYOUT;
   const pages = [];

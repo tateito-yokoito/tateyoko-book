@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-31",
-  "vercelDeploymentId": "dpl_6tSCHnqy42PxHsyToeCBa86MoHNu",
-  "previousVercelDeploymentId": "dpl_Dsg17J54nVr5FtuSK91gMB917jw4",
-  "sourceBranch": "codex/voice-life-copy",
-  "sourceCommit": "ee0e6a3ba133d7c8469abe65120e4e16141039f0",
+  "vercelDeploymentId": "dpl_9RBMVzEUfxLUirw6anXJXNRNW1jT",
+  "previousVercelDeploymentId": "dpl_6tSCHnqy42PxHsyToeCBa86MoHNu",
+  "sourceBranch": "codex/mid-width-hp",
+  "sourceCommit": "04801eac750a7816c0984a4e66b510ee783a1d05",
   "mainJsAsset": "assets/app-4uuPwXje.js",
   "mainJsSha256": "8c3df9b3671315a94873ea14dc8b6fb30d644b7bd938ebee9d440f4360e68dfe",
   "entryJsAsset": "assets/app-4uuPwXje.js",
@@ -1668,7 +1668,7 @@
     "verification": "TEST widths 320–1440, media, trial and all eight purchase quotes, build tests, live unauthenticated mobile/desktop and asset hashes. No actual payment or customer notification. Live 601/768/820/844/850 single frame centered, 851 desktop columns. Live all 8 quotes with gift-only guarantee, 30s voice, video, family demo, legal, per-route indexing, OG and GA4 page_view initialization (collector intercepted)."
   },
   "hpV60LayoutAsset": "book-hp/pc.css",
-  "hpV60LayoutSha256": "ab9c127b41d3a62bb6f4a323d638076434c6f54bb088c98f61d5ae2d90f7584a",
+  "hpV60LayoutSha256": "1d5671044faef320e8a3dd1302cb672e1b84e6cf87aaa2e2732d861e38ce8da3",
   "hpWebBookCopyRelease": {
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/205",
     "testDeploymentId": "dpl_9TcXFw21egUPGnvhysrKiwpfT5gV",
@@ -2881,5 +2881,14 @@
       "dpl_Dsg17J54nVr5FtuSK91gMB917jw4",
       "dpl_8QtuzsWDNqwqqaKgqNuDuvjqPng4"
     ]
+  },
+  "midWidthBookRelease": {
+    "pr": 298,
+    "testDeploymentId": "dpl_7pdbQuWxyE9Vz4QmB9GmvhzEEvBu",
+    "commit": "04801eac750a7816c0984a4e66b510ee783a1d05",
+    "deployment": "dpl_9RBMVzEUfxLUirw6anXJXNRNW1jT",
+    "rollback": "dpl_6tSCHnqy42PxHsyToeCBa86MoHNu",
+    "scope": "601–850px product and voice sample CSS only. No DB, Edge or settings changes.",
+    "verified": "Chrome 390/600/601/705/768/850/851/1440, public responses, Vercel file manifests, SEO and analytics tests"
   }
 }

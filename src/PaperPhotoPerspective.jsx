@@ -1,3 +1,4 @@
+import { X, RotateCcw } from "lucide-react";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { bookPhotoDimensions, normalizePaperPhotoAdjustment, paperPhotoAdjustmentStyle, paperPhotoDimensions } from "./lib/bookPhotoLayout.js";
 import PhotoPerspectiveHandles from "./PhotoPerspectiveHandles.jsx";
@@ -108,7 +109,7 @@ function PaperPhotoRangePreview({ canvas, url, value, dimensions, size, onChange
   </div>;
 }
 
-export default function PaperPhotoPerspective({ qualityNotice, photo, url, value, onChange, onBack }) {
+export default function PaperPhotoPerspective({ inline, expanded, surface, setSurface, expandButton, qualityNotice, photo, url, value, onChange, onBack }) {
   const dialog = useRef(null);
   const sourceCanvas = useRef(null);
   const resultCanvas = useRef(null);
@@ -116,30 +117,34 @@ export default function PaperPhotoPerspective({ qualityNotice, photo, url, value
   const sourceSize = useCanvasSize(sourceCanvas);
   const resultSize = useCanvasSize(resultCanvas);
   const [naturalSize, setNaturalSize] = useState(null);
-  const [zoom, setZoom] = useState(1);
-  const [view, setView] = useState("result");
+
+  const [localView, setLocalView] = useState("result");
+  const view=surface ?? localView, setView=setSurface ?? setLocalView;
   const [activeCorner, setActiveCorner] = useState(null);
   useEffect(() => {
-    dialog.current.showModal();
+    if (!inline) dialog.current.showModal();
+    else dialog.current.focus({preventScroll:true});
   }, []);
 
   const dimensions = bookPhotoDimensions(photo.width, photo.height) ?? naturalSize;
   const result = dimensions && paperPhotoDimensions({ ...dimensions, adjustment: value });
   const loupePoint = activeCorner === null ? null : value.corners[activeCorner];
   const close = () => {
-    dialog.current.close();
+    if (!inline) dialog.current.close();
     onBack();
   };
 
-  return <dialog ref={dialog} className="paper-perspective" aria-labelledby={titleId}
+  const Container=inline ? "div" : "dialog";
+  return <Container ref={dialog} tabIndex={inline ? -1 : undefined} onKeyDown={e=>{if(inline && !expanded && e.key==="Escape"){e.stopPropagation();close();}}} className={inline ? "paper-perspective inline-adjust" : "paper-perspective"} aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); close(); }}>
     <header className="paper-perspective__header">
-      <h2 id={titleId} className="font-semibold">写真の調整</h2>
-      <div className="paper-perspective__toolbar paper-perspective__modes" role="group" aria-label="調整方法">
-        <button type="button" aria-pressed={view === "result"} onClick={() => setView("result")}>切り抜き・傾き</button>
-        <button type="button" aria-pressed={view === "source"} onClick={() => setView("source")}>台形補正</button>
+      {expandButton}
+      <h2 style={{marginRight:"auto"}} id={titleId} className="font-semibold">写真の調整</h2>
+      {!expanded && <button type="button" className="photo-close" aria-label="調整を閉じる" title="調整を閉じる" onClick={close}><X size={21} aria-hidden="true"/></button>}
+      <div role="group" aria-label="調整方法" className="adjust-switch">
+        <button type="button" aria-pressed={view==="result"} onClick={()=>setView("result")}>ズーム・傾き</button>
+        <button type="button" aria-pressed={view==="source"} onClick={()=>setView("source")}>台形補正</button>
       </div>
-      <button type="button" className="book-finishing__primary" onClick={close}>紙面で確認</button>
     </header>
     <div className="paper-perspective__panes" data-view={view}>
       <section className="paper-perspective__pane paper-perspective__pane--source">
@@ -147,7 +152,7 @@ export default function PaperPhotoPerspective({ qualityNotice, photo, url, value
         <div className="paper-perspective__viewport">
           <div className="paper-perspective__mat">
             <div ref={sourceCanvas} className="paper-perspective__canvas"
-              style={{ "--photo-ratio": dimensions ? dimensions.width / dimensions.height : 1, "--photo-zoom": zoom }}>
+              style={{ "--photo-ratio": dimensions ? dimensions.width / dimensions.height : 1 }}>
               <img src={url} alt="元写真" draggable={false} onLoad={event => {
                 const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
                 if (width && height) setNaturalSize({ width, height });
@@ -178,13 +183,7 @@ export default function PaperPhotoPerspective({ qualityNotice, photo, url, value
     </div>
     <div className="paper-perspective__footer">
       {view === "source" ? <div className="paper-perspective__toolbar">
-        <label>元写真の表示倍率
-          <select value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-            {[1, 1.5, 2].map(scale => <option key={scale} value={scale}>{scale*100}%</option>)}
-          </select>
-        </label>
-        <button type="button" onClick={() => onChange({ corners: normalizePaperPhotoAdjustment().corners })}>四隅をリセット</button>
-        <button type="button" className="paper-perspective__show-result" onClick={() => setView("result")}>仕上がりを見る</button>
+        <button type="button" className="photo-reset" aria-label="四隅をリセット" onClick={() => onChange({ corners: normalizePaperPhotoAdjustment().corners })}><RotateCcw size={15} aria-hidden="true"/>リセット</button>
       </div> : <div className="paper-perspective__toolbar paper-perspective__framing-controls">
         <div className="paper-perspective__zoom" role="group" aria-label="写真の拡大・縮小">
           <button type="button" aria-label="縮小" disabled={value.zoom <= 1}
@@ -198,16 +197,12 @@ export default function PaperPhotoPerspective({ qualityNotice, photo, url, value
             onChange={event => onChange({ angle: Number(event.target.value) })} />
           <output aria-label="傾きの角度">{value.angle}°</output>
         </label>
-        <button type="button" onClick={() => {
+        <button type="button" className="photo-reset" aria-label="ズーム・位置・傾きをリセット" onClick={() => {
           const { x, y, zoom, angle } = normalizePaperPhotoAdjustment();
           onChange({ x, y, zoom, angle });
-        }}>リセット</button>
+        }}><RotateCcw size={15} aria-hidden="true"/>リセット</button>
       </div>}
-      <p className="paper-perspective__hint">{view === "source"
-        ? "斜めから撮った写真を正面から見た形に直します。点を写真の四隅に合わせ、辺はバーで動かします。"
-        : <><span className="paper-perspective__mouse">ドラッグで移動、ホイールで拡大・縮小できます。</span>
-          <span className="paper-perspective__touch">指で移動、ピンチで拡大・縮小、ダブルタップで等倍</span></>}</p>
       {qualityNotice}
     </div>
-  </dialog>;
+  </Container>;
 }
