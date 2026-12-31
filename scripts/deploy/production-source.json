@@ -1,10 +1,10 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2026-12-31",
-  "vercelDeploymentId": "dpl_3R9rAMsS1R54ujpgfGEB3TsP85YN",
-  "previousVercelDeploymentId": "dpl_3edweWSPEfowJsYb2W6jBxmgNvQa",
-  "sourceBranch": "codex/addon-retest-1231",
-  "sourceCommit": "935f7d1fc71e2b6dcb03f9f4781d7fa2a2ba1f31",
+  "vercelDeploymentId": "dpl_Dsg17J54nVr5FtuSK91gMB917jw4",
+  "previousVercelDeploymentId": "dpl_3R9rAMsS1R54ujpgfGEB3TsP85YN",
+  "sourceBranch": "codex/seo-public-pages-1231",
+  "sourceCommit": "3a19f7d91e739ca06c47bd16f7f9c2eeaa836b46",
   "mainJsAsset": "assets/app-CXG7FJjH.js",
   "mainJsSha256": "62cc7545fa7906bbc30af35ed292983bdb047ab7eb80d26f0fe3aeb97738f69c",
   "entryJsAsset": "assets/app-CXG7FJjH.js",
@@ -123,7 +123,7 @@
     }
   },
   "htmlAsset": "home.html",
-  "htmlSha256": "9c5a7e8a6c3433778b961da7bd98b43076568765379dabfe963e944a6e9621b6",
+  "htmlSha256": "cd5702c201b33f04055e1add1d347cf392908f92e67ac261eb9c9087af2320b1",
   "bookFinalizationAndNoticeRelease": {
     "migrationVersion": "20261210120717",
     "edgeFunctions": [
@@ -1644,9 +1644,9 @@
   "hpV60FamilyAsset": "book-hp/family.html",
   "hpV60AnalyticsAsset": "book-hp/measure.js",
   "hpV60CssAsset": "book-hp/home.css",
-  "hpV60HtmlSha256": "a54e6fc1f263e7734fe344391c1990b5d979bb7a335a29050d84c7c2018ec63a",
+  "hpV60HtmlSha256": "cd810f13976f15e8d4a718f36a6cff98a305674e96cee969ada64675202b4c87",
   "hpV60JsSha256": "70a392d522ded0d767000ace86b67c54b90030b5c0b7e4c5a1c8717cb00d9d78",
-  "hpV60FamilySha256": "6897396d1f8237bbbedb35eb831c8a6d9b6f92187069b726c3b0b352f8b6f015",
+  "hpV60FamilySha256": "e9f8f81bbac3e778169fa39d532c329ddc70941e262a9342672af7156ce24309",
   "hpV60AnalyticsSha256": "6541d2b06df501b9f99936f80a6d5b956c7a499ffe3ff4feefcd9424e0838cba",
   "hpV60CssSha256": "08ca512c4e4563c41acf3ef893281a5a94ae600ced53e25c57c3e64b1673e55a",
   "hpV60Release": {
@@ -1889,7 +1889,7 @@
     "verification": "Production Safari confirmed the existing uploaded video shows its thumbnail in the record list and playback time advances in both delegation and read-only modes. No customer records or settings were changed. Deployed asset digests and public legal page parity verified."
   },
   "appShellAsset": "app-shell.html",
-  "appShellSha256": "bbedcfdc6eab2a58890cff30adea1bb294a56a3101cd835dc1fc08574b9176d7",
+  "appShellSha256": "6f4bbd1fdc5698f1a02ea2edffa3cbbfa0f92d64c41f5d2e31d8fe1722910cc3",
   "hpRootMeasureAsset": "book-hp/root-measure.js",
   "hpRootMeasureSha256": "26c3962d675c94f4cedabd3c9b1f6dd0e862dbd0152cea45acabb761f0b5aba8",
   "hpEntryAsset": "hp-entry.js",
@@ -1897,7 +1897,7 @@
   "robotsAsset": "robots.txt",
   "robotsSha256": "f0756995c96e41f5e5fdad6a0bda7fb7113782311a3126e14a4d09ce6b652b51",
   "sitemapAsset": "sitemap.xml",
-  "sitemapSha256": "56f25db9b09ac456c6561947395e9c6a648e59c94f283b4165fce4a4ed53db2d",
+  "sitemapSha256": "1131963bffe2c9ab1c721e239a8f882589a2f6a225736a0ed920ebb9f314916e",
   "hpSearchDirectRelease": {
     "testDeploymentId": "dpl_14WSgmpAvZZfos2HwN33DE2V14d3",
     "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/225",
@@ -2041,17 +2041,17 @@
   "saltLightCorporate": {
     "domain": "saltlight.co.jp",
     "source": "independent local Git / corporate-philosophy",
-    "commit": "52227ac7c3496f4ae02d5171859cb147200e44a1",
-    "deployment": "dpl_Bzr7kfb3VdbfcZMZ868PCmGXraoN",
-    "previous": "dpl_CRQZytPjPeAwmmGJtwWPviTRAPZx",
-    "previousCommit": "6c660ec94547ffb21d48430efcc428c4227a976c",
-    "priorLedgerDeployment": "dpl_FGQTzo4vjJVwiFPRcmzwC8VLZNMq",
-    "test": "dpl_8EAfCFmB1UxBmbwVP3JJ4kgJHcrN",
-    "date": "2026-12-29",
-    "verified": "Existing external PR TIMES release moved to News below hero. Previous unrecorded deployment matched local publish directory. Sitemap unchanged. 5 widths, menu, 12 files verified. No app, DB, auth or payment changes.",
+    "commit": "2a8eebdb4f5bc7277dba11dfcb52c997b4035371",
+    "deployment": "dpl_8QtuzsWDNqwqqaKgqNuDuvjqPng4",
+    "previous": "dpl_Bzr7kfb3VdbfcZMZ868PCmGXraoN",
+    "previousCommit": "52227ac7c3496f4ae02d5171859cb147200e44a1",
+    "priorLedgerDeployment": "dpl_Bzr7kfb3VdbfcZMZ868PCmGXraoN",
+    "test": "dpl_HaVKvq9bEaGPprzZEmnk81xoRxFe",
+    "date": "2026-12-31",
+    "verified": "12 Vercel files matched; live files verified. Only index.html changed. SEO, published news schema and service link. News and SEO tests passed.",
     "files": {
       "saltlight-mark.svg": "311c654cd0c2a9b34a8c08956ae2ac9bcc3fa3fcf3f608242d0efc6063873857",
-      "index.html": "e8202d6dffc14157140a1a4dd8578119613bc8bf3bee9844bb35cbc5882ab13e",
+      "index.html": "ab3ec07b54722c3ede103b7af3a43b44c2339da8923767834347e7ed0cea9a59",
       "styles.css": "d6d22ec3ffadfac60c98d051cd6b380a82a924d2884985ddcf86203bfc1baec1",
       "sitemap.xml": "b1809bf0b3177ff5bde50f376dbd22a718f40417e5d61f81e937f814a8e57dbe",
       "site.js": "1a1ef1bc92d3964987996942c87053a6c6ed6c014db1998df2dc2c86cc9d4e5f",
@@ -2642,7 +2642,7 @@
     "verification": "FAQ and selection swatches, all 8 landing combinations at 390px and 1440px, shared trial sample component, ivory compatibility tests, static assets verified. No DB or checkout logic changes."
   },
   "hpNewsHtmlAsset": "book-hp/news.html",
-  "hpNewsHtmlSha256": "6fcbdd5e1ed5f72987d32ebf08141bfa6c61087cb4f3052d6bd495d72fef24b4",
+  "hpNewsHtmlSha256": "b8def8e046140613e7e183caa1691009b254eb64748eba2580180fdd45d2cddd",
   "hpNewsCssAsset": "book-hp/news.css",
   "hpNewsCssSha256": "64a73b6c3a6416b8cfb29b1f0bcd38e10abfb92d46861715a70701dd2b91fdc0",
   "hpNewsJsAsset": "book-hp/news.js",
@@ -2863,5 +2863,12 @@
     },
     "verification": "566 files matched. Live browser 390/1366 regular 35000/65000/35000, admin login, simulated add-on quote apply/remove and invalid code. Production RPC rolled back: shared reservation, retry, expiry, 12 unrelated codes rejected. 40 initial quotes each discounted and normal; other codes baseline identical. Mock Stripe only. No settings changed.",
     "rollback": "Restore previous Vercel deployment and Edge v26. Keep redemption history and additive RPC."
+  },
+  "publicSeoRelease": {
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/296",
+    "previousSource": "935f7d1fc71e2b6dcb03f9f4781d7fa2a2ba1f31",
+    "testDeploymentId": "dpl_4PX9k6PFjsFYxjRNjhEikZH6q2qP",
+    "verification": "All 566 files checked against Vercel. Only home.html, book-hp/family.html, book-hp/news.html, sitemap.xml and vercel.json changed. Refreshed stale HTML hashes against verified artifacts. App, login, trial, demo routes excluded. No DB, Edge, auth, Stripe, PDF or sales settings changed.",
+    "rollback": "Restore previousVercelDeploymentId and saltLightCorporate.previous."
   }
 }
