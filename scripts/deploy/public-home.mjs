@@ -4,18 +4,78 @@ import assert from 'node:assert/strict';
 
 const site = 'https://www.tateito-yokoito.jp/';
 const brand = 'たて糸∞よこ糸';
-const title = brand + '｜声も聴ける人生史の本と家系図アプリ';
-const description = 'スマホの質問に声や文字で答え、写真と一緒に人生史を一冊の本に。家系図アプリのWeb BOOKでは本人の声も聴けます。大切な人への贈り物にも。無料の3問からお試しください。';
+const title = brand + '｜声も残せる自分史・人生史の本と家系図アプリ';
+const description = '親や自分の人生を、声と写真とともに一冊の本に。スマホで手軽に作れる自分史・人生史と、家族で育てる無料の家系図アプリ。35,000円から、月額料金不要。無料の3問体験もご用意しています。';
+const aliases = ['たて糸よこ糸','たて糸 よこ糸','たていとよこいと','縦糸横糸','たてよこ'];
+const org = {'@id':'https://saltlight.co.jp/#organization'};
+const website = {'@id':site+'#website'};
+const companyLink = html => html.replace('>運営会社</a>', '>運営会社｜株式会社SaltLight（ソルトライト）</a>');
+const pages = [
+  {
+    path:'book-hp/family.html', name:'家系図アプリ',
+    title:'家族で育てる無料の家系図アプリ｜'+brand,
+    description:'家系図に家族を招き、写真や声で思い出を残せます。一人ひとりの歩みを年表で振り返り、ご先祖をたどれます。BOOK購入前も家族で合計1GBまで無料。デモで体験できます。',
+  },
+  {
+    path:'book-hp/news.html', name:'お知らせ',
+    title:'お知らせ・プレスリリース｜'+brand,
+    description:brand+'の公式お知らせ一覧。声も聴ける人生史の本と家系図アプリのサービス開始情報や、株式会社SaltLightのプレスリリースをご覧いただけます。',
+  },
+];
+
+function publishDetail(file, page) {
+  const url = site + page.path;
+  const image = site+'og-share-20261009.jpg';
+  let html = companyLink(fs.readFileSync(file(page.path),'utf8'))
+    .replaceAll('href="./index.html','href="/')
+    .replace('広告なしで1GBまで', '広告なしで1GBまで無料')
+    .replace(/<meta name="robots"[^>]*>/g,'');
+  const family = page.path === 'book-hp/family.html';
+  const releases = [...html.matchAll(/<a class="news-row"[^>]+href="(https:[^"]+)"[^>]*>.*?<time datetime="([^"]+)".*?<span class="news-title">([^<]+)<\/span>/gs)];
+  if (!family) assert.ok(releases.length, 'Missing press release');
+  const entity = family ? {
+    '@type':'WebApplication',name:brand+' 家系図アプリ',url,publisher:org,
+    operatingSystem:'Web',applicationCategory:'LifestyleApplication',
+    offers:{'@type':'Offer',price:0,priceCurrency:'JPY',description:'家族で合計1GBまで無料'}
+  } : {
+    '@type':'ItemList',itemListElement:releases.map(([,link,datePublished,headline],i)=>({
+      '@type':'ListItem',position:i+1,item:{'@type':'Article',headline,datePublished,url:link,author:org}
+    }))
+  };
+  const pageData = {
+    '@context':'https://schema.org','@type':family?'WebPage':'CollectionPage',
+    name:page.title,url,description:page.description,inLanguage:'ja',
+    publisher:{...org,'@type':'Organization',name:'株式会社SaltLight'},
+    isPartOf:{...website,'@type':'WebSite',name:brand,url:site},mainEntity:entity,
+    breadcrumb:{'@type':'BreadcrumbList',itemListElement:[
+      {'@type':'ListItem',position:1,name:brand,item:site},
+      {'@type':'ListItem',position:2,name:page.name,item:url}
+    ]}
+  };
+  html = html.replace(/<title>.*?<\/title>/, `<title>${page.title}</title>
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="${url}">
+<meta name="description" content="${page.description}">
+<meta property="og:title" content="${page.title}">
+<meta property="og:description" content="${page.description}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${brand}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${image}">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${JSON.stringify(pageData).replaceAll('<','\\u003c')}</script>`);
+  assert.ok(html.includes('href="'+url+'"') && !html.includes('noindex'));
+  fs.writeFileSync(file(page.path),html);
+}
 
 function schema() {
-  const org = {'@id':'https://saltlight.co.jp/#organization'};
   return {'@context':'https://schema.org','@graph':[
-    {...org,'@type':'Organization',name:'株式会社SaltLight',url:'https://saltlight.co.jp/'},
-    {'@type':'WebSite','@id':site+'#website',url:site,name:brand,publisher:org,inLanguage:'ja'},
+    {...org,'@type':'Organization',name:'株式会社SaltLight',alternateName:['株式会社ソルトライト','ソルトライト','SaltLight'],logo:'https://saltlight.co.jp/og-saltlight.png',url:'https://saltlight.co.jp/'},
+    {'@type':'WebSite',...website,url:site,name:brand,alternateName:aliases,publisher:org,inLanguage:'ja'},
     ...[['スタンダード','写真入りソフトカバー',35000],['プレミアム','布張り・箔押し上製本',65000]]
       .map(([name,binding,price])=>({'@type':'Product',name:brand+' 人生史 '+name,
         description:'B5判1冊、'+binding+'。家系図アプリ（Web BOOK）付き。',
-        image:site+'book-hp/assets/poster-5086b0e3da.jpg',brand:{'@type':'Brand',name:brand},
+        image:site+'book-hp/assets/poster-5086b0e3da.jpg',brand:{'@type':'Brand','@id':site+'#brand',name:brand},
         offers:{'@type':'Offer',price,priceCurrency:'JPY',url:site+'#book',seller:org}}))
   ]};
 }
@@ -35,7 +95,10 @@ export function stagePublicHome(out,config,{production=false,gaId}={}) {
   assert.equal(robots.length,1);
   if(production){
     all.headers=all.headers.filter(h=>h.key!=='X-Robots-Tag');
-    config.headers.push({source:'/(.+)',headers:robots});
+    // Deny every non-root route except these exact public documents.
+    const allowed = pages.map(page=>page.path.replaceAll('.', '[.]')).join('|');
+    config.headers.push({source:'/((?!(?:' + allowed + ')$).+)',headers:robots});
+    for (const page of pages) publishDetail(file,page);
 
     if(gaId){
       const policy=config.headers.find(h=>h.source==='/book-hp/index.html');
@@ -46,7 +109,9 @@ export function stagePublicHome(out,config,{production=false,gaId}={}) {
   }
   const legacy=fs.readFileSync(file('book-hp/index.html'),'utf8');
   // Absolute media paths keep same-document anchors and query routes intact.
-  let html=legacy.replace(/(src|href|poster)="(?![a-z]+:|\/|#)([^"]+)"/g,'$1="/book-hp/$2"')
+  let html=companyLink(legacy)
+    .replace('たて糸∞よこ糸</span>は、人生を', 'たて糸∞よこ糸</span>（たて糸よこ糸）は、人生を')
+    .replace(/(src|href|poster)="(?![a-z]+:|\/|#)([^"]+)"/g,'$1="/book-hp/$2"')
     .replace(/<title>.*?<\/title>/,'<title>'+title+'</title>')
     .replace(/(<meta property="og:title" content=")[^"]+/, '$1'+title)
     .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]+/g,'$1'+description)
@@ -59,7 +124,7 @@ export function stagePublicHome(out,config,{production=false,gaId}={}) {
   assert.ok(!/<img\b(?![^>]*\balt=)/i.test(html));
   fs.writeFileSync(file('home.html'),html);
   fs.writeFileSync(file('robots.txt'),production?'User-agent: *\nAllow: /\nSitemap: '+site+'sitemap.xml\n':'User-agent: *\nDisallow: /\n');
-  if(production)fs.writeFileSync(file('sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+site+'</loc></url></urlset>\n');
+  if(production)fs.writeFileSync(file('sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[site,...pages.map(page=>site+page.path)].map(url=>'<url><loc>'+url+'</loc></url>').join('')+'</urlset>\n');
   fs.copyFileSync('public/hp-entry.js',file('hp-entry.js'));
   fs.writeFileSync(file('vercel.json'),JSON.stringify(config,null,2));
 }
