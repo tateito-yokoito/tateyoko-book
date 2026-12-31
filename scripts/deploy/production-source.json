@@ -2911,5 +2911,27 @@
     ],
     "databaseChanges": false,
     "edgeChanges": false
+  },
+  "bookReviewQaNoticeRelease": {
+    "recordedAt": "2026-12-31T07:47:42.792Z",
+    "sourceCommit": "df6ccd8801a054d3c7f656291df35074be964a40",
+    "review": "https://github.com/tateito-yokoito/tateyoko-book/pull/302",
+    "edge": {
+      "slug": "book-production-worker",
+      "version": 34,
+      "previousVersion": 32,
+      "verifyJwt": true
+    },
+    "setting": "BOOK_REVIEW_QA_EMAIL",
+    "frontendDeploymentUnchanged": "dpl_9EAmYri3suPT77vFtgGqxLFvWtMy",
+    "databaseMigrations": [],
+    "verified": [
+      "Deployed worker and QA routing helper byte-for-byte match candidate",
+      "Three live frontend asset SHA-256 hashes match published deployment",
+      "Anonymous worker POST returns HTTP 401",
+      "Isolated TEST accepted real QA notice and completed Chrome print-PDF upload, registration and download"
+    ],
+    "liveQa": "Awaiting existing owner to issue a short-lived single-use no-charge code for the reserved QA-only buyer. No live purchase, customer notification or printing during deployment.",
+    "recovery": "Redeploy saved original v32 worker bundle, verify JWT enforcement and source match, then remove BOOK_REVIEW_QA_EMAIL."
   }
 }
