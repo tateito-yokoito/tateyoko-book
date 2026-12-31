@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const site = 'https://www.tateito-yokoito.jp/';
 const brand = 'たて糸∞よこ糸';
-const title = brand + '｜声も残せる自分史・人生史の本と家系図アプリ';
+const title = brand + '｜声も残せる人生史・自分史の本と家系図アプリ';
 const description = '親や自分の人生を、声と写真とともに一冊の本に。スマホで手軽に作れる自分史・人生史と、家族で育てる無料の家系図アプリ。35,000円から、月額料金不要。無料の3問体験もご用意しています。';
 const aliases = ['たて糸よこ糸','たて糸 よこ糸','たていとよこいと','縦糸横糸','たてよこ'];
 const org = {'@id':'https://saltlight.co.jp/#organization'};
@@ -19,7 +19,7 @@ const pages = [
   {
     path:'book-hp/news.html', name:'お知らせ',
     title:'お知らせ・プレスリリース｜'+brand,
-    description:brand+'の公式お知らせ一覧。声も聴ける人生史の本と家系図アプリのサービス開始情報や、株式会社SaltLightのプレスリリースをご覧いただけます。',
+    description:brand+'の公式お知らせ一覧。声も残せる人生史の本と家系図アプリのサービス開始情報や、株式会社SaltLightのプレスリリースをご覧いただけます。',
   },
 ];
 

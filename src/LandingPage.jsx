@@ -23,7 +23,7 @@ const TRIAL = import.meta.env.VITE_GUEST_TRIAL_ENABLED === 'true'
 const PURCHASE = publicPurchaseHref;
 const GIFT_PURCHASE = PURCHASE;
 const COMPANY_SITE = "https://saltlight.co.jp/";
-const PRODUCT_DESCRIPTION = '声も残る、スマホで育つ人生史・家系図';
+const PRODUCT_DESCRIPTION = '声も残せる人生史と、スマホで育つ家系図';
 const EMAIL = "sugawara@saltlight.co.jp";
 const GA4_MEASUREMENT_ID = import.meta.env.VITE_GA4_MEASUREMENT_ID;
 const GA4_CONFIGURED = /^G-[A-Z0-9]+$/.test(GA4_MEASUREMENT_ID || '');
