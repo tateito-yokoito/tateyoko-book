@@ -14,6 +14,7 @@ execFileSync('node',['--test',
  'scripts/tests/story-request-book.test.mjs',
  'scripts/tests/theme-extra-selection.test.mjs'],{stdio:'inherit'});
 execFileSync('npm',['run','test:family-demo'],{stdio:'inherit'});
+execFileSync(process.execPath,['--test','scripts/tests/public-seo.test.mjs'],{stdio:'inherit'});
 const ref='wquxjeqkumossjxehdop';
 assert.equal(process.env.RELEASE_PRODUCTION_REF,ref);
 const enableBookProduction=process.env.RELEASE_ENABLE_BOOK_V2==='true';
@@ -152,7 +153,7 @@ for(const route of config.headers||[])for(const header of route.headers||[]){
  if(header.key==='X-Tateyoko-Environment')header.value=webBookPreview?'preview':'production';
  if(header.key==='Content-Security-Policy')header.value=header.value.replace("frame-ancestors 'none'","frame-ancestors 'self'");
 }
-// Publish only the public homepage. The shared React entry also serves
+// Publish only the marketing pages. The shared React entry also serves
 // private, query-based routes, which must retain their robots exclusion.
 await import('./stage-hp.mjs').then(m=>m.stageHp(outDir));
 const all=config.headers.find(rule=>rule.source==='/(.*)');
