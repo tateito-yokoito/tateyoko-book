@@ -14,6 +14,7 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
   const [chooseError, setChooseError] = useState('');
   const [choosing, setChoosing] = useState(false);
   const [projectId, setProjectId] = useState(checkoutProjectId || initialProjectId);
+  const [pendingCheckout, setPendingCheckout] = useState(null);
   const [setupConsent, setSetupConsent] = useState(false);
   const [joinSubject, setJoinSubject] = useState(true);
   const [consentLink, setConsentLink] = useState('');
@@ -23,11 +24,11 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
   const subjectLabel = subjectAddress?.(selectedPerson) || (subject ? subject + 'さん' : 'ご本人');
   const canTryFree = onTryFree && trialPersonId && trialPersonId === selfPersonId;
   const steps = { choose: '主人公を選ぶ', selection: '商品選択', review: '注文内容確認',
-    payment: '模擬決済', setup: '制作セットアップ', home: '制作ホーム', 'subject-consent': 'ご本人の確認' };
+    payment: '模擬決済', resume: 'お支払いの再開', setup: '制作セットアップ', home: '制作ホーム', 'subject-consent': 'ご本人の確認' };
   const back = () => {
     if (step === 'intro' || (livePurchase && step === 'setup')) onBack();
     else setStep(({ choose: 'intro', 'subject-consent': person ? 'intro' : 'choose',
-      selection: person ? 'intro' : 'choose', review: 'selection', payment: 'review',
+      selection: person ? 'intro' : 'choose', resume: person ? 'intro' : 'choose', review: 'selection', payment: 'review',
       setup: 'payment', home: 'setup' })[step]);
   };
   const proceed = () => {
@@ -56,8 +57,18 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
         const { data: reservedId, error: reserveError } = await client.rpc(
           'family_place_prepare_book_purchase',{input_person_id:item.id});
         if (reserveError || !reservedId) throw reserveError || new Error('作品を準備できませんでした');
+        const checkout = await client.functions.invoke('create-commerce-v2-checkout', {
+          body: { action: 'family_checkout_state', projectId: reservedId, familyPersonId: item.id },
+        });
+        if (checkout.error || !checkout.data?.success) {
+          const detail = await checkout.error?.context?.json?.().catch(() => null);
+          throw new Error(detail?.error || '前のお支払い状況を確認できませんでした。');
+        }
         setProjectId(reservedId);
-        setSelectedPerson(item); setStep('selection'); return;
+        setSelectedPerson(item);
+        setPendingCheckout(checkout.data.pending);
+        setStep(checkout.data.pending ? 'resume' : 'selection');
+        return;
       }
       // A missing visible project is not permission to start checkout. This
       // read only guard keeps the preview honest; the eventual checkout must
@@ -75,6 +86,28 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
       setSelectedPerson(item);
       setStep('selection');
     } catch (error) { setChooseError(error.message || 'BOOKの状態を確認できませんでした。'); }
+    finally { setChoosing(false); }
+  };
+  const resumeCheckout = async () => {
+    setChoosing(true); setChooseError('');
+    try {
+      const { data, error } = await client.functions.invoke('create-commerce-v2-checkout', {
+        body: { action: 'resume_family_checkout', projectId, familyPersonId: selectedPerson.id },
+      });
+      if (error || !data?.success) {
+        const detail = await error?.context?.json?.().catch(() => null);
+        throw new Error(detail?.error || 'お支払いを再開できませんでした。');
+      }
+      if (data.retryRequired) {
+        setPendingCheckout(null);
+        setChooseError(data.message);
+        setStep('selection');
+        return;
+      }
+      const url = new URL(data.url);
+      if (url.origin !== 'https://checkout.stripe.com') throw new Error('お支払い画面を確認できませんでした。');
+      window.location.assign(url.href);
+    } catch (error) { setChooseError(error.message); }
     finally { setChoosing(false); }
   };
   const requestConsent = async () => {
@@ -107,6 +140,7 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
         <p>声も残り、家族の中で物語が生き続ける。</p>
       </div>
       <button type="button" className="book-journey-primary" onClick={proceed}>BOOKを作る<ChevronRight aria-hidden="true"/></button>
+      {chooseError && <p role="alert" className="book-journey-note">{chooseError}</p>}
       {canTryFree && <>
         <button type="button" className="book-journey-secondary" onClick={() => onTryFree(trialPersonId)}>まずは無料3問を試す</button>
         <p className="book-journey-note">無料3問は購入の必須条件ではありません。</p>
@@ -144,6 +178,16 @@ export default function BookPurchaseJourneyPreview({ person, people = [], client
         onClick={requestConsent}>ご本人への確認リンクを作る</button>}
       {chooseError && <p role="alert">{chooseError}</p>}
     </section>}
+    {step === 'resume' && pendingCheckout && <section className="book-journey-content">
+      <h1>前のお支払いを再開できます</h1>
+      <p>{pendingCheckout.edition === 'premium' ? 'プレミアム' : 'スタンダード'}　{pendingCheckout.amount.toLocaleString('ja-JP')}円（税込）</p>
+      <button type="button" className="book-journey-primary" disabled={choosing} onClick={resumeCheckout}>
+        前のお支払いを再開する<ChevronRight aria-hidden="true"/>
+      </button>
+      {chooseError && <p role="alert" className="book-journey-note">{chooseError}</p>}
+    </section>}
+
+    {step === 'selection' && chooseError && <p role="status" className="book-journey-note">{chooseError}</p>}
     {step === 'selection' && <CommerceV2Purchase key="preview-selection" client={client}
       phase="selection" projectId={projectId} previewSubjectName={livePurchase ? null : subject}
       onSelectionBack={back}
