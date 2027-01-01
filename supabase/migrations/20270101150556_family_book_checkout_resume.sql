@@ -92,7 +92,7 @@ begin
     if pending.edition_v2 is distinct from input_edition
        or pending.production_method_v2 is distinct from input_production_method
        or pending.standard_extra_copy_count is distinct from input_standard_extra_count
-       or pending.premium_extra_copy_count is distinct from input_premium_extra_count
+       or pending.premium_copy_count is distinct from input_premium_extra_count
        or pending.consultation_id_v2 is distinct from input_consultation_id
        or input_family_invitation_id is distinct from (
          select i.id from public.family_story_invitations i where i.commerce_order_id = pending.id limit 1
