@@ -1,4 +1,5 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { createPublicKey, verify } from "node:crypto";
 import { mkdir, readFile, lstat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -61,11 +62,13 @@ async function ensurePrivate(path) {
   if (!info.isDirectory() || info.mode & 0o077) throw new Error("案件フォルダのアクセス権を確認してください。");
 }
 
-async function openWorker(caseDir, paths) {
+async function openWorker(caseDir, paths, editorialWorkflow) {
   return new Promise((resolveWorker, reject) => {
-    const child = spawn(paths.python, [
-      join(room, "interview_test_admin.py"), "--case", caseDir, "--models", paths.models,
-    ], { detached: true, stdio: ["ignore", "pipe", "ignore"], env: {
+    const editor = !editorialWorkflow && paths.legacyEditor
+      ? paths.legacyEditor : join(room, "interview_test_admin.py");
+    const args = [editor, "--case", caseDir, "--models", paths.models];
+    if (editorialWorkflow) args.push("--transcript-confirmation");
+    const child = spawn(paths.python, args, { detached: true, stdio: ["ignore", "pipe", "ignore"], env: {
       PATH: process.env.PATH, LANG: "ja_JP.UTF-8", BOOK_CHROME_BINARY: process.env.BOOK_CHROME_BINARY,
     } });
     const timeout = setTimeout(() => {
@@ -86,6 +89,48 @@ async function openWorker(caseDir, paths) {
       else { child.kill(); reject(new Error("処理サービスの起動先を確認できません。")); }
     });
   });
+}
+
+// A registered editorial workspace is private to this Mac and is opened only
+// after the existing production ticket has been validated.
+export async function openRegisteredEditorialWorker(paths, target, caseKey, {
+  fetchWorker = fetch, startWorker = promisify(execFile),
+} = {}) {
+  if (paths.mode !== "live") return null;
+  const config = join(paths.root, "live", "editorial-workspaces.json");
+  let records;
+  try {
+    const info = await lstat(config);
+    if (!info.isFile() || info.mode & 0o077) throw new Error("案件接続ファイルのアクセス権を確認してください。");
+    records = JSON.parse(await readFile(config, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  if (!Object.hasOwn(records, caseKey)) return null;
+  const record = records[caseKey];
+  const worker = new URL(record.worker);
+  if (record.bookId !== target.bookId || worker.protocol !== "http:" || worker.hostname !== "127.0.0.1"
+      || !worker.port || !/^\/[\w-]{32,}\/$/.test(worker.pathname) || worker.search || worker.hash
+      || worker.username || worker.password || typeof record.launcher !== "string"
+      || !record.launcher.startsWith("/") || !record.launcher.endsWith(".py")) {
+    throw new Error("保存済みの制作案件と一致しません。");
+  }
+  async function matches() {
+    const response = await fetchWorker(new URL("identity", worker), { signal: AbortSignal.timeout(2500) })
+      .catch(() => null);
+    if (!response) return false;
+    const identity = response.ok ? await response.json() : null;
+    if (identity?.caseId !== target.orderId || identity?.bookId !== target.bookId) {
+      throw new Error("保存済みの制作案件と一致しません。");
+    }
+    return true;
+  }
+  if (!await matches()) {
+    await startWorker(paths.python, [record.launcher], { timeout: 20000 });
+    if (!await matches()) throw new Error("保存済みの制作画面を起動できませんでした。");
+  }
+  return worker.href;
 }
 
 export async function start(paths) {
@@ -115,20 +160,24 @@ export async function start(paths) {
       return pending.task;
     }
     const task = (async () => {
+      const editorial = await openRegisteredEditorialWorker(paths, target, caseKey);
+      if (editorial) return editorial;
       const path = join(data, caseKey);
       await privateDirectory(path).catch(error => { if (error.code !== "EEXIST") throw error; });
       await ensurePrivate(path);
       const meta = join(path, "case.json");
+      let editorialWorkflow = true;
       try {
-        await writeFile(meta, JSON.stringify({ caseId: target.orderId, bookId: target.bookId, batch: "main",
+        await writeFile(meta, JSON.stringify({ editorialWorkflow, caseId: target.orderId, bookId: target.bookId, batch: "main",
           label: target.subject, bookTitle: target.bookTitle, curriculumVersion: target.curriculumVersion, targetLabel: "運営用Macの作業用BOOK" }),
         { mode: 0o600, flag: "wx" });
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
         const saved = JSON.parse(await readFile(meta, "utf8"));
         if (saved.caseId !== target.orderId || saved.bookId !== target.bookId) throw new Error("保存済みのBOOKと一致しません。");
+        editorialWorkflow = saved.editorialWorkflow === true;
       }
-      const worker = await openWorker(path, paths);
+      const worker = await openWorker(path, paths, editorialWorkflow);
       workers.set(caseKey, { bookId: target.bookId, worker });
       return worker;
     })();
@@ -167,8 +216,11 @@ export async function start(paths) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [mode, root, publicKey, python, models] = process.argv.slice(2);
+  const [mode, root, publicKey, python, models, legacyEditor] = process.argv.slice(2);
   if (!models) throw new Error("引数は環境、案件フォルダ、公開鍵JWK、Python、モデルフォルダの順です。");
-  const result = await start({ mode, root: resolve(root), publicKey: resolve(publicKey), python: resolve(python), models: resolve(models) });
+  const result = await start({
+    mode, root: resolve(root), publicKey: resolve(publicKey), python: resolve(python), models: resolve(models),
+    legacyEditor: legacyEditor && resolve(legacyEditor),
+  });
   result.on("listening", () => console.log("運営用Macの案件接続を開始しました。"));
 }
