@@ -15,10 +15,25 @@ export default function VersionedBookRefundReview({ client }) {
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const set = (key, value) => { setDraft(current => ({ ...current, [key]: value })); setReview(null); setMessage(''); };
+  const [subjectEmail, setSubjectEmail] = useState('');
+  const [subjectNote, setSubjectNote] = useState('');
+  const [subjectMatch, setSubjectMatch] = useState(null);
+  const set = (key, value) => {
+    setDraft(current => ({ ...current, [key]: value }));
+    if (key === 'note') return;
+    setReview(null);
+    setSubjectEmail('');
+    setSubjectNote('');
+    setSubjectMatch(null);
+    setMessage('');
+  };
+  const subjectWaiting = review?.subject?.status === 'required';
+  const subjectUnavailable = review?.subject?.status === 'unavailable';
 
   const run = async action => {
     if (busy) return;
+    const subjectAction = action === 'lookup_subject' || action === 'confirm_subject';
+    if (action === 'lookup_subject') setSubjectMatch(null);
     if (action === 'refund' && !window.confirm(`注文 ${draft.orderNumber} の返金 ${yen(amount)} を処理しますか？`)) return;
     setBusy(true);
     setMessage('');
@@ -28,10 +43,22 @@ export default function VersionedBookRefundReview({ client }) {
         requestedAt: toTimestamp(draft.requestedAt), amount: Number(amount),
         evidence: { delivered_at: toTimestamp(draft.deliveredAt), booking_confirmed_at: toTimestamp(draft.bookingConfirmedAt),
           scheduled_at: toTimestamp(draft.scheduledAt), no_booking: draft.noBooking, note: draft.note.trim() },
+        ...(subjectAction ? { subjectEmail: subjectEmail.trim(), subjectId: subjectMatch?.id, subjectNote: subjectNote.trim() } : {}),
       } });
       if (error || data?.error) throw new Error(await checkoutErrorMessage(error, data, '返金条件を確認できませんでした。'));
-      setReview(data);
-      setAmount(String(data.amount ?? data.maximum ?? ''));
+      if (subjectAction) {
+        if (data.subject.status === 'matched') setSubjectMatch(data.subject);
+        else {
+          setReview(current => ({ ...current, subject: data.subject }));
+          setSubjectEmail('');
+          setSubjectNote('');
+          setSubjectMatch(null);
+        }
+      } else {
+        setReview(data);
+        setSubjectMatch(null);
+        setAmount(String(data.amount ?? data.maximum ?? ''));
+      }
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -41,6 +68,7 @@ export default function VersionedBookRefundReview({ client }) {
 
   return <section className="max-w-xl space-y-4 rounded-xl bg-white p-5 text-slate-900">
     <h2 className="text-lg font-medium">新しい契約のキャンセル・返金</h2>
+    <fieldset disabled={busy} className="space-y-4">
     <label className="block">注文番号<input className="ml-2 rounded border p-2" value={draft.orderNumber}
       onChange={event => set('orderNumber', event.target.value)} /></label>
     <label className="block">返金する明細<select className="ml-2 rounded border p-2" value={draft.scope}
@@ -56,14 +84,37 @@ export default function VersionedBookRefundReview({ client }) {
       onChange={event => set('noBooking', event.target.checked)} /> 初回が未予約であることを確認した</label>}
     <label className="block">確認した根拠・申し出内容<textarea className="mt-1 block w-full rounded border p-2" maxLength={1000}
       value={draft.note} onChange={event => set('note', event.target.value)} /></label>
+    </fieldset>
     <button type="button" disabled={busy || !draft.orderNumber.trim() || !draft.requestedAt}
       onClick={() => run('quote')} className="min-h-11 rounded border px-4 disabled:opacity-50">返金条件を確認する</button>
     {message && <p role="alert">{message}</p>}
     {review && <div className="space-y-3 border-t pt-4">
-      <p role="status">{states[review.status]}</p>
+      <p role="status">{subjectWaiting ? '主人公の本人確認を終えると、未贈呈のままこの注文の返金を進められます。'
+        : subjectUnavailable ? 'この注文は主人公を個別に確認してください。' : states[review.status]}</p>
+      {review.maximum !== undefined && (subjectWaiting || subjectUnavailable) && <p>条件上の返金対象額 {yen(review.maximum)}</p>}
+      {subjectWaiting && <fieldset disabled={busy} className="space-y-3 rounded border p-3">
+        <legend>未贈呈ギフトの主人公確認</legend>
+        <p>購入者から確認した主人公の登録メールと、注文の贈り先氏名を照合します。確認資料の写しやメールアドレスを確認記録に貼り付けないでください。</p>
+        <label className="block">主人公の登録メール
+          <input type="email" autoComplete="off" className="ml-2 rounded border p-2" value={subjectEmail}
+            onChange={event => { setSubjectEmail(event.target.value); setSubjectMatch(null); }} />
+        </label>
+        <button type="button" disabled={!subjectEmail.trim()} onClick={() => run('lookup_subject')}>登録済みの主人公を照合する</button>
+        {subjectMatch && <>
+          <p role="status">照合結果 {subjectMatch.name}</p>
+          <label className="block">本人確認の方法・照合記録
+            <textarea className="mt-1 block w-full rounded border p-2" maxLength={1000}
+              value={subjectNote} onChange={event => setSubjectNote(event.target.value)} />
+          </label>
+          <button type="button" disabled={subjectNote.trim().length < 8} onClick={() => run('confirm_subject')}>
+            主人公の確認を記録する
+          </button>
+        </>}
+      </fieldset>}
+      {review.subject?.status === 'confirmed' && <p role="status">主人公確認済み {review.subject.name}</p>}
       {review.deadline && <p>保証の期限 {new Date(review.deadline).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}</p>}
-      {review.maximum !== undefined && <p>返金対象額 {yen(review.maximum)}</p>}
-      {['eligible', 'approved', 'pending'].includes(review.status) && <>
+      {review.maximum !== undefined && !subjectWaiting && !subjectUnavailable && <p>返金対象額 {yen(review.maximum)}</p>}
+      {!subjectWaiting && !subjectUnavailable && ['eligible', 'approved', 'pending'].includes(review.status) && <>
         <label className="block">返金する額（円）<input type="number" min="1" max={review.maximum || review.amount}
           readOnly={review.status !== 'eligible' || draft.scope === 'book'} value={amount}
           onChange={event => setAmount(event.target.value)} className="ml-2 rounded border p-2" /></label>
