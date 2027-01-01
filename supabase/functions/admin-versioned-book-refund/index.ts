@@ -17,7 +17,8 @@ Deno.serve(async request => {
   const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") || "";
   const body = await request.json().catch(() => null);
-  if (!url || !secret || !stripeKey || !body || !["quote", "refund"].includes(body.action)) {
+  const subjectAction = body && ["lookup_subject", "confirm_subject"].includes(body.action);
+  if (!url || !secret || !stripeKey || !body || (!["quote", "refund"].includes(body.action) && !subjectAction)) {
     return json({ error: "返金手続きの内容を確認してください" }, 400);
   }
   try {
@@ -31,6 +32,9 @@ Deno.serve(async request => {
     if (!jwt) return json({ error: "ログインが必要です" }, 401);
     const { data: auth, error: authError } = await admin.auth.getUser(jwt);
     if (authError || !auth.user || auth.user.is_anonymous) return json({ error: "ログインを確認してください" }, 401);
+    if (subjectAction && (body.scope !== "book" || body.evidence?.delivered_at)) {
+      return json({ error: "この画面から照合できるのは未贈呈ギフトのBOOK代金です" }, 400);
+    }
     if (body.action === "refund" && (!Number.isInteger(body.amount) || body.amount < 1)) {
       return json({ error: "返金する金額を確認してください" }, 400);
     }
@@ -41,6 +45,19 @@ Deno.serve(async request => {
     });
     if (reviewError) return json({ error: reviewError.message }, reviewError.code === "42501" ? 403 : 409);
     const { payment_intent_id: paymentIntent, stripe_refund_id: priorRefund, ...display } = review;
+    if (subjectAction || (body.action === "quote" && body.scope === "book" && review.status === "eligible")) {
+      if (review.status !== "eligible") return json({ error: "返金審査が開始済みです。同じ注文から処理状況をご確認ください" }, 409);
+      const action = body.action === "lookup_subject" ? "lookup" : body.action === "confirm_subject" ? "confirm" : "state";
+      const { data: subject, error } = await admin.rpc("versioned_book_refund_subject", {
+        input_actor: auth.user.id, input_order_number: body.orderNumber || "", input_action: action,
+        input_email: body.subjectEmail || null, input_subject: body.subjectId || null,
+        input_note: body.subjectNote || null,
+      });
+      if (error) return json({ error: error.message }, error.code === "42501" ? 403 : 409);
+      const quoteSubject = subject?.status === "required" && body.evidence?.delivered_at
+        ? { status: "unavailable" } : subject;
+      return json(subjectAction ? { subject } : { ...display, subject: quoteSubject });
+    }
     if (body.action === "quote" || ["succeeded", "failed"].includes(review.status)) return json(display);
 
     // Look up an existing refund before writing. This also recovers a Stripe
