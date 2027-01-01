@@ -68,7 +68,7 @@ import { checkedBookTranscription } from './lib/bookTranscriptionResult.js';
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerPrivacyControl, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, SavedAnswerPrivacyControl, VoiceAnswerOptions } from './AnswerInputUI.jsx';
 import { saveBookAnswerWithPrivacy } from './lib/bookAnswerPrivacy.js';
 import { BookAnswerPhotoDraft } from './lib/bookAnswerPhotoDraft.js';
-import { BookPhotoDeviceSaveError, bookPhotoDeviceDraft } from "./lib/bookPhotoDeviceDraft.js";
+import { BookPhotoDeviceSaveError, bookPhotoDeviceDraft, createBookPhotoFile } from "./lib/bookPhotoDeviceDraft.js";
 import FamilyRecordPicker from './FamilyRecordPicker.jsx';
 import BookRecordPhotoPicker, { useBookRecordPhotos } from './BookRecordPhotoPicker.jsx';
 import { createFamilyRecordShelfStore } from './lib/familyRecordShelfData.js';
@@ -3275,13 +3275,10 @@ if (perspectivePoints) {
 
   ctx.putImageData(imageData, 0, 0);
 
+  const fileName = file.name ? file.name.replace(/\.[^.]+$/, ".jpg") : "scanned-photo.jpg";
+  if (options.prepareDeviceDraft) return createBookPhotoFile(canvas, fileName);
   const blob = await canvasToBlob(canvas, "image/jpeg", 0.92);
-
-  return new File(
-    [blob],
-    file.name ? file.name.replace(/\.[^.]+$/, ".jpg") : "scanned-photo.jpg",
-    { type: "image/jpeg" }
-  );
+  return new File([blob], fileName, { type: "image/jpeg" });
 }
 
 function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
@@ -10143,7 +10140,8 @@ if (getProjectRoleInviteTokenFromUrl()) {
         />
       )}
       <PhotoCorrectionFlow open={bookPhotoCorrectionOpen && (bookPhotoEnabled || scene==='carried_answer')}
-        awaitCompletion recordPhotos={bookRecordPhotos} onClose={() => setBookPhotoCorrectionOpen(false)}
+        awaitCompletion prepareDeviceDraft={scene !== 'carried_answer'} recordPhotos={bookRecordPhotos}
+        onClose={() => setBookPhotoCorrectionOpen(false)}
         onComplete={scene==='carried_answer' ? async file=>{
           const q=carriedReview.question;
           if(carriedPhotoDraftRef.current?.questionId!==q.user_question_id)carriedPhotoDraftRef.current=new BookAnswerPhotoDraft({
@@ -22326,6 +22324,7 @@ export function PhotoCorrectionFlow({
   onComplete,
   onSkipFailedPhoto,
   awaitCompletion = false,
+  prepareDeviceDraft = false,
   portalTarget = null
 }) {
   const libraryInputRef = useRef(null);
@@ -22591,6 +22590,7 @@ export function PhotoCorrectionFlow({
           maxWidth: 2200,
           cropMode: nextCropMode,
           cropRect: current.perspectiveEnabled ? null : nextCropRect,
+          prepareDeviceDraft,
           perspectivePoints: current.perspectiveEnabled ? nextPerspectivePoints : null,
           rotationDegrees: nextRotationDegrees
         });
