@@ -120,6 +120,9 @@ serve(async (request) => {
     if (disposition === "retire_and_retry") {
       const { error } = await admin.rpc("expire_commerce_order", { input_order_id: order.id });
       if (error) throw error;
+      const { error: unlinkError } = await admin.from("family_story_invitations")
+        .update({ commerce_order_id: null, updated_at: new Date().toISOString() }).eq("commerce_order_id", order.id);
+      if (unlinkError) throw unlinkError;
       return json({ success: true, retryRequired: true,
         message: "前のお支払い期限が切れました。購入内容を確認してからお進みください" });
     }
@@ -313,6 +316,7 @@ serve(async (request) => {
     const { data: created, error: createError } = familyPersonId
       ? await admin.rpc("create_family_place_checkout_order", {
         ...orderInput, input_actor: auth.user.id, input_person_id: familyPersonId, input_project_id: projectId,
+        input_family_invitation_id: familyInvitationId,
       })
       : await admin.rpc("create_commerce_v2_order", {
         ...orderInput, input_purchaser_user_id: auth.user.id, input_book_project_id: projectId,
@@ -330,6 +334,10 @@ serve(async (request) => {
       || order.quote_snapshot_v2?.production_method !== quote.production_method
       || JSON.stringify(order.quote_snapshot_v2?.lines) !== JSON.stringify(quote.lines)) {
       throw new Error("注文内容を確認できません");
+    }
+    if (familyPersonId && order.status !== "checkout_pending") {
+      return json({ success: true, retryRequired: true,
+        message: "前のお支払いは終了しました。購入内容を確認してからお進みください" });
     }
     if (orderType === "gift") {
       const persistedMode = order.metadata?.gift_mode;
@@ -395,10 +403,6 @@ serve(async (request) => {
     }
     if (familyPersonId && order.stripe_checkout_session_id) {
       return await resolveFamilyCheckout(order, stripeKey!);
-    }
-    if (familyPersonId && order.status !== "checkout_pending") {
-      return json({ success: true, retryRequired: true,
-        message: "前のお支払いは終了しました。購入内容を確認してからお進みください" });
     }
     if (order.stripe_checkout_session_id) {
       const session = await stripeRequest(stripeKey,

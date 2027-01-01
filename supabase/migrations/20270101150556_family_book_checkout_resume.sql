@@ -18,7 +18,7 @@ as $$
        and (u.banned_until is null or u.banned_until <= now())
        and p.id = input_person_id and b.id = input_project_id
        and b.project_type = 'koebook' and b.status = 'active'
-       and b.access_status in ('trial', 'checkout_pending')
+       and b.access_status not in ('paid', 'gifted', 'legacy')
        and b.onboarding_preferences->>'family_place_person_id' = p.id::text
        and not exists (
          select 1 from public.voice_publications v
@@ -77,7 +77,7 @@ create function public.create_family_place_checkout_order(
   input_actor uuid, input_person_id uuid, input_project_id uuid,
   input_edition text, input_production_method text, input_standard_extra_count integer,
   input_premium_extra_count integer, input_discount_code text, input_consultation_id uuid,
-  input_request_key uuid, input_expected_quote jsonb
+  input_request_key uuid, input_expected_quote jsonb, input_family_invitation_id uuid
 ) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -94,6 +94,9 @@ begin
        or pending.standard_extra_copy_count is distinct from input_standard_extra_count
        or pending.premium_extra_copy_count is distinct from input_premium_extra_count
        or pending.consultation_id_v2 is distinct from input_consultation_id
+       or input_family_invitation_id is distinct from (
+         select i.id from public.family_story_invitations i where i.commerce_order_id = pending.id limit 1
+       )
        or pending.quote_snapshot_v2 is distinct from input_expected_quote then
       raise exception 'このBOOKには別の内容のお支払い手続きがあります。先に前のお支払い状況をご確認ください'
         using errcode = 'P0001';
@@ -112,18 +115,18 @@ begin
   return public.create_commerce_v2_order(
     input_actor, input_project_id, 'self', input_edition, input_production_method,
     input_standard_extra_count, input_premium_extra_count, input_discount_code,
-    input_consultation_id, input_request_key, input_expected_quote, '{}'::jsonb, null
+    input_consultation_id, input_request_key, input_expected_quote, '{}'::jsonb, input_family_invitation_id
   );
 end;
 $$;
 
 revoke all on function public.family_place_checkout_guard_v2(uuid,uuid,uuid),
   public.get_family_place_pending_checkout(uuid,uuid,uuid),
-  public.create_family_place_checkout_order(uuid,uuid,uuid,text,text,integer,integer,text,uuid,uuid,jsonb)
+  public.create_family_place_checkout_order(uuid,uuid,uuid,text,text,integer,integer,text,uuid,uuid,jsonb,uuid)
   from public, anon, authenticated;
 grant execute on function public.family_place_checkout_guard_v2(uuid,uuid,uuid),
   public.get_family_place_pending_checkout(uuid,uuid,uuid),
-  public.create_family_place_checkout_order(uuid,uuid,uuid,text,text,integer,integer,text,uuid,uuid,jsonb)
+  public.create_family_place_checkout_order(uuid,uuid,uuid,text,text,integer,integer,text,uuid,uuid,jsonb,uuid)
   to service_role;
 
 commit;
