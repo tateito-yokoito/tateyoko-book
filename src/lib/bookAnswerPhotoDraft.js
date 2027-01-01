@@ -89,7 +89,11 @@ export class BookAnswerPhotoDraft {
   async register(pending, sortOrder) {
     pending.path = this.storagePath(pending.id);
     if (!pending.uploaded) {
-      const { error } = await this.client.storage.from('photos').upload(pending.path, pending.file, {
+      // The storage client wraps blobs in multipart. Safari can send an
+      // empty multipart body for an image restored from IndexedDB.
+      const body = this.deviceDraft ? await pending.file.arrayBuffer() : pending.file;
+      if (this.deviceDraft && !body.byteLength) throw new Error('端末の写真データを読み込めませんでした。');
+      const { error } = await this.client.storage.from('photos').upload(pending.path, body, {
         contentType: 'image/jpeg', upsert: false,
       });
       // A retry can find its immutable object if the first response was lost.

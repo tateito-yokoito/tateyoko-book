@@ -52,7 +52,8 @@ test('a reopened question resends its cropped JPEG with the original upload ID',
     storage: { from: () => ({
       upload: async (path, file) => {
         assert.equal(rows.size, 1, 'The corrected image must be durable before upload');
-        uploaded.push({ path, bytes: await file.text() });
+        assert.ok(file instanceof ArrayBuffer);
+        uploaded.push({ path, bytes: new TextDecoder().decode(file) });
         attempts += 1;
         return { error: attempts === 1 ? new Error('response lost') : { statusCode: 409 } };
       },

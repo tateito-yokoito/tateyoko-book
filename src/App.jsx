@@ -3297,6 +3297,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
   const [bookAnswerPhotos, setBookAnswerPhotos] = useState([]);
   const [bookPhotoSaveState, setBookPhotoSaveState] = useState('idle');
   const [bookPendingPhoto, setBookPendingPhoto] = useState(null);
+  const [bookPhotoRetryError, setBookPhotoRetryError] = useState(false);
   const [bookPhotoCorrectionOpen, setBookPhotoCorrectionOpen] = useState(false);
   const [bookPhotoFinishing, setBookPhotoFinishing] = useState(false);
   const [indexEntry,setIndexEntry]=useState(null);
@@ -3340,6 +3341,7 @@ function App({ familyManagedBookId = null, familyManagedBookHref = null }) {
     bookPhotoDraftRef.current = null;
     setBookAnswerPhotos([]);
     setBookPendingPhoto(null);
+    setBookPhotoRetryError(false);
     setBookPhotoSaveState(bookPhotoEnabled ? 'loading' : 'idle');
     setBookPhotoCorrectionOpen(false);
     setBookVoiceCarryText(null);
@@ -8162,8 +8164,9 @@ setScene(1);
   const retryBookAnswerPhoto = async () => {
     const adapter = bookPhotoDraftRef.current;
     if (!adapter || bookPhotoSaveState === 'saving') return;
+    setBookPhotoRetryError(false);
     try { await saveBookAnswerPhoto(adapter, () => adapter.retry()); }
-    catch { /* Save state and the recoverable image are updated above. */ }
+    catch { if (bookPhotoDraftRef.current === adapter && adapter.pending) setBookPhotoRetryError(true); }
   };
   const removeBookAnswerPhoto = async photo => {
     const adapter = bookPhotoDraftRef.current;
@@ -10118,6 +10121,7 @@ if (getProjectRoleInviteTokenFromUrl()) {
           onPhoto={bookPhotoEnabled ? () => setBookPhotoCorrectionOpen(true) : null}
           photoDisabled={Boolean(bookPendingPhoto) || ['loading','saving'].includes(bookPhotoSaveState)}
           pendingPhoto={bookPendingPhoto}
+          photoRetryError={bookPhotoRetryError}
           photos={narrationWasReset ? currentBookReview.photos : bookAnswerPhotos}
           photoSaveState={bookPhotoSaveState}
           onPhotoRetry={retryBookAnswerPhoto}
@@ -20011,7 +20015,7 @@ function getSavedBody(answer) {
   return answer?.transcript_edited || answer?.transcript_readable || answer?.transcript_clean || answer?.transcript_raw || answer?.snippet || '';
 }
 
-function PendingBookAnswerPhoto({ file, saving, onRetry }) {
+function PendingBookAnswerPhoto({ file, saving, failed, onRetry }) {
   const [preview, setPreview] = useState(null);
   useEffect(() => {
     const url = URL.createObjectURL(file);
@@ -20025,6 +20029,7 @@ function PendingBookAnswerPhoto({ file, saving, onRetry }) {
     <button type="button" className="voice-review-secondary min-h-11" onClick={onRetry} disabled={saving}>
       {saving ? '写真を送信しています…' : '写真を再試行する'}
     </button>
+    {failed && <p role="alert">写真を送信できませんでした。写真はこの端末に残っています。通信を確認して再試行してください。</p>}
   </section>;
 }
 
@@ -20043,6 +20048,7 @@ export function Scene1_MyPage({
   photos = [],
   photoSaveState = 'idle',
   pendingPhoto = null,
+  photoRetryError = false,
   onPhotoRetry,
   onPhotoRemove,
   onSavedPhotoRemove,
@@ -20109,7 +20115,7 @@ export function Scene1_MyPage({
       photos={brightAnswer && !savedAnswer && <AnswerPhotoStrip photos={photos}
         onOpen={photo => window.open(photo.url, '_blank', 'noopener,noreferrer')} onRemove={onPhotoRemove} />}>
       {pendingPhoto && <PendingBookAnswerPhoto file={pendingPhoto.file}
-        saving={photoSaveState === 'saving'} onRetry={onPhotoRetry} />}
+        saving={photoSaveState === 'saving'} failed={photoRetryError} onRetry={onPhotoRetry} />}
       {savedAnswer?.loading && !savedAnswer.unavailable
         ? <p className="question-guidance-line" role="status">語りと添付を読み込んでいます…</p>
         : savedAnswer ? <div className="recording-control-dock recording-control-dock--start recording-control-dock--choice">
