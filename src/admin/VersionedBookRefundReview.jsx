@@ -15,20 +15,27 @@ export default function VersionedBookRefundReview({ client }) {
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [intake, setIntake] = useState(null);
+  const [subjectMethod, setSubjectMethod] = useState('email');
+  const [subjectBirthDate, setSubjectBirthDate] = useState('');
   const [subjectEmail, setSubjectEmail] = useState('');
   const [subjectNote, setSubjectNote] = useState('');
   const [subjectMatch, setSubjectMatch] = useState(null);
   const set = (key, value) => {
     setDraft(current => ({ ...current, [key]: value }));
     if (key === 'note') return;
+    if (key === 'orderNumber' || key === 'scope') setIntake(null);
     setReview(null);
     setSubjectEmail('');
+    setSubjectBirthDate('');
     setSubjectNote('');
     setSubjectMatch(null);
     setMessage('');
   };
   const subjectWaiting = review?.subject?.status === 'required';
   const subjectUnavailable = review?.subject?.status === 'unavailable';
+  const canRecordIntake = draft.scope === 'book' && !draft.deliveredAt && !intake && !['linked', 'unavailable'].includes(review?.subject?.status);
+  const useTree = subjectMethod === 'tree';
 
   const run = async action => {
     if (busy) return;
@@ -40,12 +47,21 @@ export default function VersionedBookRefundReview({ client }) {
     try {
       const { data, error } = await client.functions.invoke('admin-versioned-book-refund', { body: {
         action, orderNumber: draft.orderNumber, scope: draft.scope,
-        requestedAt: toTimestamp(draft.requestedAt), amount: Number(amount),
+        requestedAt: intake?.requestedAt || toTimestamp(draft.requestedAt), amount: Number(amount),
         evidence: { delivered_at: toTimestamp(draft.deliveredAt), booking_confirmed_at: toTimestamp(draft.bookingConfirmedAt),
           scheduled_at: toTimestamp(draft.scheduledAt), no_booking: draft.noBooking, note: draft.note.trim() },
-        ...(subjectAction ? { subjectEmail: subjectEmail.trim(), subjectId: subjectMatch?.id, subjectNote: subjectNote.trim() } : {}),
+        ...(subjectAction ? {
+          subjectEmail: useTree ? null : subjectEmail.trim(), subjectBirthDate: useTree ? subjectBirthDate : null,
+          subjectId: subjectMatch?.id, subjectNote: subjectNote.trim(),
+        } : {}),
       } });
-      if (error || data?.error) throw new Error(await checkoutErrorMessage(error, data, '返金条件を確認できませんでした。'));
+      if (error || data?.error) {
+        const recorded = data?.intake || await error?.context?.clone?.().json().then(result => result.intake).catch(() => null);
+        if (recorded) setIntake(recorded);
+        throw new Error(await checkoutErrorMessage(error, data, '返金条件を確認できませんでした。'));
+      }
+      if (data.intake) setIntake(data.intake);
+      if (action === 'record_intake') return;
       if (subjectAction) {
         if (data.subject.status === 'matched') setSubjectMatch(data.subject);
         else {
@@ -79,13 +95,18 @@ export default function VersionedBookRefundReview({ client }) {
       ['bookingConfirmedAt', '初回日程を双方で確定した日時（任意）'],
       ['scheduledAt', '合意済みの初回予定日時（任意）']].map(([key, label]) =>
       <label className="block" key={key}>{label}（日本時間）<input type="datetime-local"
-        className="mt-1 block rounded border p-2" value={draft[key]} onChange={event => set(key, event.target.value)} /></label>)}
+        className="mt-1 block rounded border p-2" value={key === 'requestedAt' && intake ? '' : draft[key]}
+          disabled={key === 'requestedAt' && Boolean(intake)} onChange={event => set(key, event.target.value)} /></label>)}
     {draft.scope === 'support' && <label className="block"><input className="mr-2" type="checkbox" checked={draft.noBooking}
       onChange={event => set('noBooking', event.target.checked)} /> 初回が未予約であることを確認した</label>}
     <label className="block">確認した根拠・申し出内容<textarea className="mt-1 block w-full rounded border p-2" maxLength={1000}
       value={draft.note} onChange={event => set('note', event.target.value)} /></label>
     </fieldset>
-    <button type="button" disabled={busy || !draft.orderNumber.trim() || !draft.requestedAt}
+    {intake && <p role="status">記録した申出日時 {new Date(intake.requestedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}（日本時間）
+      {(!review || subjectWaiting) && ' · 本人確認待ち'}</p>}
+    {canRecordIntake && <button type="button" disabled={busy || !draft.orderNumber.trim() || !draft.requestedAt}
+      onClick={() => run('record_intake')} className="min-h-11 rounded border px-4 disabled:opacity-50">申出日時を記録する</button>}
+    <button type="button" disabled={busy || !draft.orderNumber.trim() || (draft.scope !== 'book' && !draft.requestedAt)}
       onClick={() => run('quote')} className="min-h-11 rounded border px-4 disabled:opacity-50">返金条件を確認する</button>
     {message && <p role="alert">{message}</p>}
     {review && <div className="space-y-3 border-t pt-4">
@@ -94,12 +115,24 @@ export default function VersionedBookRefundReview({ client }) {
       {review.maximum !== undefined && (subjectWaiting || subjectUnavailable) && <p>条件上の返金対象額 {yen(review.maximum)}</p>}
       {subjectWaiting && <fieldset disabled={busy} className="space-y-3 rounded border p-3">
         <legend>未贈呈ギフトの主人公確認</legend>
-        <p>購入者から確認した主人公の登録メールと、注文の贈り先氏名を照合します。確認資料の写しやメールアドレスを確認記録に貼り付けないでください。</p>
-        <label className="block">主人公の登録メール
+        <label className="block">照合方法<select className="ml-2 rounded border p-2" value={subjectMethod}
+          onChange={event => { setSubjectMethod(event.target.value); setSubjectMatch(null); }}>
+          <option value="email">認証済みの登録メール</option>
+          <option value="tree">購入者の家系図にある既存の人物</option>
+        </select></label>
+        {useTree ? <>
+          <p>購入者に確認した生年月日と、注文の贈り先氏名を購入者本人が管理する家系図で照合します。</p>
+          {!intake && <p>照合する前に上の「申出日時を記録する」で申し出た日時を保存してください。</p>}
+          <label className="block">確認した主人公の生年月日
+            <input type="date" className="ml-2 rounded border p-2" value={subjectBirthDate}
+              onChange={event => { setSubjectBirthDate(event.target.value); setSubjectMatch(null); }} />
+          </label>
+        </> : <label className="block">主人公の登録メール
           <input type="email" autoComplete="off" className="ml-2 rounded border p-2" value={subjectEmail}
             onChange={event => { setSubjectEmail(event.target.value); setSubjectMatch(null); }} />
-        </label>
-        <button type="button" disabled={!subjectEmail.trim()} onClick={() => run('lookup_subject')}>登録済みの主人公を照合する</button>
+        </label>}
+        <button type="button" disabled={useTree ? !intake || !subjectBirthDate : !subjectEmail.trim()}
+          onClick={() => run('lookup_subject')}>主人公を照合する</button>
         {subjectMatch && <>
           <p role="status">照合結果 {subjectMatch.name}</p>
           <label className="block">本人確認の方法・照合記録
