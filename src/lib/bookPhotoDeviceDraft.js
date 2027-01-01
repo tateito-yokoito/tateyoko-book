@@ -1,5 +1,18 @@
 const databaseName = 'tateyoko-book-photo-drafts';
 const storeName = 'pending-uploads';
+const preparedPhotoBytes = new WeakMap();
+
+export function createBookPhotoFile(canvas, fileName) {
+  // Generate bytes directly. WebKit can reject a later File.arrayBuffer()
+  // read for a canvas-produced photo when the device has gone offline.
+  const prefix = 'data:image/jpeg;base64,';
+  const encoded = canvas.toDataURL('image/jpeg', 0.92);
+  if (!encoded.startsWith(prefix)) throw new Error('写真をJPEGに変換できませんでした。');
+  const bytes = Uint8Array.from(atob(encoded.slice(prefix.length)), character => character.charCodeAt(0)).buffer;
+  const file = new File([bytes], fileName, { type: 'image/jpeg' });
+  preparedPhotoBytes.set(file, bytes);
+  return file;
+}
 
 async function withStore(mode, action) {
   const database = await new Promise((resolve, reject) => {
@@ -34,8 +47,7 @@ export class BookPhotoDeviceSaveError extends Error {
 
 function restoreFile(draft) {
   if (!draft?.bytes) return draft;
-  const { bytes, ...metadata } = draft;
-  return { ...metadata, file: new Blob([bytes], { type: 'image/jpeg' }) };
+  return { ...draft, file: new Blob([draft.bytes], { type: 'image/jpeg' }) };
 }
 
 export const bookPhotoDeviceDraft = {
@@ -51,7 +63,7 @@ export const bookPhotoDeviceDraft = {
     try {
       // Persist the JPEG bytes without depending on File/Blob cloning in Safari.
       const { file, ...metadata } = draft;
-      const bytes = await file.arrayBuffer();
+      const bytes = preparedPhotoBytes.get(file) ?? await file.arrayBuffer();
       if (!bytes.byteLength) throw new Error('Empty cropped photo');
       const saved = await withStore('readwrite', (store, result) => {
         const read = store.get(key);
@@ -64,7 +76,7 @@ export const bookPhotoDeviceDraft = {
           }
         };
       });
-      return saved ? restoreFile(saved) : draft;
+      return saved ? restoreFile(saved) : { ...draft, bytes };
     } catch (cause) {
       throw new BookPhotoDeviceSaveError(cause);
     }

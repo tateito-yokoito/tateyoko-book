@@ -91,7 +91,7 @@ export class BookAnswerPhotoDraft {
     if (!pending.uploaded) {
       // The storage client wraps blobs in multipart. Safari can send an
       // empty multipart body for an image restored from IndexedDB.
-      const body = this.deviceDraft ? await pending.file.arrayBuffer() : pending.file;
+      const body = this.deviceDraft ? (pending.bytes ?? await pending.file.arrayBuffer()) : pending.file;
       if (this.deviceDraft && !body.byteLength) throw new Error('端末の写真データを読み込めませんでした。');
       const { error } = await this.client.storage.from('photos').upload(pending.path, body, {
         contentType: 'image/jpeg', upsert: false,
