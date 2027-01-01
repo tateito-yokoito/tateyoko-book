@@ -104,10 +104,32 @@ serve(async (request) => {
     } });
   }
 
+  const familyCheckoutAction = body.action === "family_checkout_state" || body.action === "resume_family_checkout";
+  const resolveFamilyCheckout = async (order: {
+    id: string; amount_total: number; stripe_checkout_session_id: string; quote_snapshot_v2: unknown;
+  }, key: string) => {
+    const session = await stripeRequest(key, `checkout/sessions/${encodeURIComponent(order.stripe_checkout_session_id)}`);
+    if (session.metadata?.order_id !== order.id || session.amount_total !== order.amount_total
+      || session.currency !== "jpy" || session.metadata?.order_type !== "self") {
+      throw new Error("Family Checkout does not match the pending order");
+    }
+    const disposition = checkoutSessionDisposition(session.status, Boolean(session.url));
+    if (disposition === "resume") {
+      return json({ success: true, url: session.url, orderId: order.id, quote: order.quote_snapshot_v2 });
+    }
+    if (disposition === "retire_and_retry") {
+      const { error } = await admin.rpc("expire_commerce_order", { input_order_id: order.id });
+      if (error) throw error;
+      return json({ success: true, retryRequired: true,
+        message: "前のお支払い期限が切れました。購入内容を確認してからお進みください" });
+    }
+    return json({ success: false, error: "前のお支払い状況を購入履歴でご確認ください" }, 409);
+  };
+
   // An authenticated quote is read-only and remains available while new
   // Checkout sessions are stopped. The payment gate still runs before auth,
   // order creation or Stripe work for every checkout request.
-  if (body.action !== "quote") {
+  if (body.action !== "quote" && !familyCheckoutAction) {
     if (!stripeKey) return json({ success: false, error: "決済の準備が完了していません" }, 503);
     try {
       // The public BOOK application remains paused. A family-app request may
@@ -128,6 +150,27 @@ serve(async (request) => {
   if (authError || !auth.user) return json({ success: false, error: "ログインが必要です" }, 401);
 
   try {
+    if (familyCheckoutAction) {
+      if (typeof body.projectId !== "string" || typeof body.familyPersonId !== "string") {
+        return json({ success: false, error: "主人公と作品の対応を確認できません" }, 400);
+      }
+      const { data, error } = await admin.rpc("get_family_place_pending_checkout", {
+        input_actor: auth.user.id, input_person_id: body.familyPersonId, input_project_id: body.projectId,
+      });
+      if (error?.code === "42501") return json({ success: false, error: "主人公と作品の対応を確認できません" }, 403);
+      if (error?.code === "P0001") return json({ success: false, error: error.message }, 409);
+      if (error) throw error;
+      const order = Array.isArray(data) ? data[0] : data;
+      if (body.action === "family_checkout_state") {
+        return json({ success: true, pending: order?.stripe_checkout_session_id
+          ? { amount: order.amount_total, edition: order.edition_v2 } : null });
+      }
+      if (!order?.stripe_checkout_session_id || !stripeKey) {
+        return json({ success: false, error: "再開できるお支払いが見つかりません" }, 409);
+      }
+      return await resolveFamilyCheckout(order, stripeKey);
+    }
+
     const edition = body.edition;
     const method = body.productionMethod;
     const standardCount = integer(body.standardExtraCount ?? 0);
@@ -170,7 +213,7 @@ serve(async (request) => {
       if (orderType !== "self" || !projectId) {
         return json({ success: false, error: "主人公と購入内容を確認してください" }, 400);
       }
-      const { data: allowed, error: guardError } = await admin.rpc("family_place_checkout_guard", {
+      const { data: allowed, error: guardError } = await admin.rpc("family_place_checkout_guard_v2", {
         input_actor: auth.user.id, input_person_id: familyPersonId, input_project_id: projectId,
       });
       if (guardError || !allowed) {
@@ -257,10 +300,7 @@ serve(async (request) => {
     }
     const recipientNameParts = recipientName === undefined ? null
       : Object.fromEntries(nameFields.map(field => [field, recipientName[field]]));
-    const { data: created, error: createError } = await admin.rpc("create_commerce_v2_order", {
-      input_purchaser_user_id: auth.user.id,
-      input_book_project_id: projectId,
-      input_order_type: orderType,
+    const orderInput = {
       input_edition: edition,
       input_production_method: method,
       input_standard_extra_count: standardCount,
@@ -269,9 +309,19 @@ serve(async (request) => {
       input_consultation_id: consultationId,
       input_request_key: requestKey,
       input_expected_quote: body.expectedQuote,
-      input_gift: gift,
-      input_family_invitation_id: familyInvitationId,
-    });
+    };
+    const { data: created, error: createError } = familyPersonId
+      ? await admin.rpc("create_family_place_checkout_order", {
+        ...orderInput, input_actor: auth.user.id, input_person_id: familyPersonId, input_project_id: projectId,
+      })
+      : await admin.rpc("create_commerce_v2_order", {
+        ...orderInput, input_purchaser_user_id: auth.user.id, input_book_project_id: projectId,
+        input_order_type: orderType, input_gift: gift, input_family_invitation_id: familyInvitationId,
+      });
+    if (familyPersonId && createError?.code === "42501") {
+      return json({ success: false, error: "主人公と作品の対応を確認できません" }, 403);
+    }
+    if (familyPersonId && createError?.code === "P0001") return json({ success: false, error: createError.message }, 409);
     if (createError) throw createError;
     let order = created?.order;
     if (!order || order.purchaser_user_id !== auth.user.id
@@ -343,6 +393,13 @@ serve(async (request) => {
       return json({ success: true, completed: true, orderId: order.id, quote,
         order: finalized.order, gift: finalized.gift || null });
     }
+    if (familyPersonId && order.stripe_checkout_session_id) {
+      return await resolveFamilyCheckout(order, stripeKey!);
+    }
+    if (familyPersonId && order.status !== "checkout_pending") {
+      return json({ success: true, retryRequired: true,
+        message: "前のお支払いは終了しました。購入内容を確認してからお進みください" });
+    }
     if (order.stripe_checkout_session_id) {
       const session = await stripeRequest(stripeKey,
         `checkout/sessions/${encodeURIComponent(order.stripe_checkout_session_id)}`);
@@ -394,7 +451,9 @@ serve(async (request) => {
       : returnUrl({ app: "1", entry: "purchase", purchase_for: orderType,
         checkout_context: "purchase", checkout: "cancelled" }, appUrl));
     if (auth.user.email?.trim()) form.set("customer_email", auth.user.email.trim());
-    form.set("expires_at", String(Math.floor(Date.now() / 1000) + 60 * 60));
+    // Cross-device retries share the order's Stripe idempotency key and expiry.
+    const checkoutStartedAt = familyPersonId ? Date.parse(order.created_at) : Date.now();
+    form.set("expires_at", String(Math.floor(checkoutStartedAt / 1000) + 60 * 60));
     form.set("client_reference_id", order.id);
     form.set("metadata[order_id]", order.id);
     form.set("metadata[user_id]", auth.user.id);
@@ -432,8 +491,14 @@ serve(async (request) => {
     const { data: linked, error: linkError } = await admin.from("commerce_orders")
       .update({ stripe_checkout_session_id: session.id, stripe_mode: commerceMode() })
       .eq("id", order.id).eq("status", "checkout_pending")
-      .is("stripe_checkout_session_id", null).select("id").single();
-    if (linkError || !linked) throw new Error("決済の紐付けを確認できません");
+      .is("stripe_checkout_session_id", null).select("id").maybeSingle();
+    if (linkError) throw new Error("決済の紐付けを確認できません");
+    if (!linked) {
+      const { data: concurrent, error } = await admin.from("commerce_orders")
+        .select("stripe_checkout_session_id,stripe_mode").eq("id", order.id).single();
+      if (!familyPersonId || error || concurrent?.stripe_checkout_session_id !== session.id
+        || concurrent.stripe_mode !== commerceMode()) throw new Error("決済の紐付けを確認できません");
+    }
     return json({ success: true, url: session.url, orderId: order.id, quote });
   } catch (error) {
     console.error("create commerce v2 checkout error", error);
