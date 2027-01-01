@@ -68,7 +68,7 @@ import { checkedBookTranscription } from './lib/bookTranscriptionResult.js';
 import { AnswerBodyEditor, AnswerEntryChoices, AnswerPrivacyControl, AnswerPhotoStrip, AnswerReview, AnswerSaveStatus, SavedAnswerPrivacyControl, VoiceAnswerOptions } from './AnswerInputUI.jsx';
 import { saveBookAnswerWithPrivacy } from './lib/bookAnswerPrivacy.js';
 import { BookAnswerPhotoDraft } from './lib/bookAnswerPhotoDraft.js';
-import { bookPhotoDeviceDraft } from "./lib/bookPhotoDeviceDraft.js";
+import { BookPhotoDeviceSaveError, bookPhotoDeviceDraft } from "./lib/bookPhotoDeviceDraft.js";
 import FamilyRecordPicker from './FamilyRecordPicker.jsx';
 import BookRecordPhotoPicker, { useBookRecordPhotos } from './BookRecordPhotoPicker.jsx';
 import { createFamilyRecordShelfStore } from './lib/familyRecordShelfData.js';
@@ -8165,7 +8165,12 @@ setScene(1);
     const adapter = bookPhotoDraftRef.current;
     if (!adapter || bookPhotoSaveState === 'saving') return;
     setBookPhotoRetryError(false);
-    try { await saveBookAnswerPhoto(adapter, () => adapter.retry()); }
+    try {
+      await saveBookAnswerPhoto(adapter, async () => {
+        if (!adapter.pending) await adapter.restore();
+        return adapter.retry();
+      });
+    }
     catch { if (bookPhotoDraftRef.current === adapter && adapter.pending) setBookPhotoRetryError(true); }
   };
   const removeBookAnswerPhoto = async photo => {
@@ -22679,8 +22684,10 @@ export function PhotoCorrectionFlow({
           positionX: bookPositionX, positionY: bookPositionY
         } : undefined);
       } catch (error) {
-        const saveError = error?.message === storyPhotoLimitMessage ? storyPhotoLimitMessage : "写真の保存を確認できませんでした。";
-        setScanPreview(prev => prev ? {...prev, processing: false, saveError} : prev);
+        const deviceSaveFailed = error instanceof BookPhotoDeviceSaveError;
+        const saveError = deviceSaveFailed || error?.message === storyPhotoLimitMessage
+          ? error.message : "写真の保存を確認できませんでした。";
+        setScanPreview(prev => prev ? {...prev, processing: false, saveError, deviceSaveFailed} : prev);
         confirmationLock.current = false;
         return;
       }
@@ -22995,8 +23002,14 @@ export function PhotoCorrectionFlow({
               </div>
               {scanPreview.saveError && <div role="alert" className="text-center mt-3">
                 <p>{scanPreview.saveError}</p>
+                {scanPreview.deviceSaveFailed && <a className="block underline min-h-11" href={scanPreview.url}
+                  download="切り抜いた写真.jpg">切り抜いた写真をダウンロード</a>}
                 <button type="button" disabled={scanPreview.processing} className="min-h-11 underline"
-                  onClick={()=>{onSkipFailedPhoto?.();closeFlow();}}>
+                  onClick={() => {
+                    if (scanPreview.deviceSaveFailed && !window.confirm('下書きは端末に保存されていません。写真の編集画面を閉じますか？')) return;
+                    onSkipFailedPhoto?.();
+                    closeFlow();
+                  }}>
                   {onSkipFailedPhoto ? "この写真を後にして語りに戻る" : "閉じる"}
                 </button>
               </div>}
