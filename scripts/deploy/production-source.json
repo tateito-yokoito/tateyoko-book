@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2027-01-02",
-  "vercelDeploymentId": "dpl_9a9L86WrDDzRjgpXDufpQL78oNZG",
-  "previousVercelDeploymentId": "dpl_HCZRkQMaPMLw8gEqesmT52d262md",
-  "sourceBranch": "codex/login-mail-ux-test",
-  "sourceCommit": "10002170656d2401427b2c78e2420f49759f1d4f",
-  "mainJsAsset": "assets/app-DM8MLsR4.js",
-  "mainJsSha256": "3c8bb47b3ecb0cd5cd065aa6f1465eb34a028649f1c77747a86b5998e91751d4",
-  "entryJsAsset": "assets/app-DM8MLsR4.js",
-  "entryJsSha256": "3c8bb47b3ecb0cd5cd065aa6f1465eb34a028649f1c77747a86b5998e91751d4",
-  "familyJsAsset": "assets/FamilyPlaceApp-CtLEzRb6.js",
-  "familyJsSha256": "8b1620060df4a0ec1958e63d56d51aa3e904b81118bfe4fd834f297116e51b33",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-D6g3AfVi.js",
-  "bookProductionJsSha256": "0e23ea26750c4b163a2042bb5daac1aafb91d972da91eb8ecea6db2e5863e1c1",
+  "vercelDeploymentId": "dpl_99GpNjPgZZKMXD8n7RPYc75yT7Ur",
+  "previousVercelDeploymentId": "dpl_9a9L86WrDDzRjgpXDufpQL78oNZG",
+  "sourceBranch": "codex/family-shelf-private-media-323",
+  "sourceCommit": "74a26e2ac5fda5c6d40ee99ae9e702f5f340cf9e",
+  "mainJsAsset": "assets/app-GsRdZWiq.js",
+  "mainJsSha256": "6ce3e313267bd820ba202ba5078789a01f7da80edd613b5e97dfbd542d083def",
+  "entryJsAsset": "assets/app-GsRdZWiq.js",
+  "entryJsSha256": "6ce3e313267bd820ba202ba5078789a01f7da80edd613b5e97dfbd542d083def",
+  "familyJsAsset": "assets/FamilyPlaceApp-CoKZTDtG.js",
+  "familyJsSha256": "f1f8cc4c8f1082c4614048bba02918308e9e04f799c8827e65539f79b454b01e",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-Bu0XtUOW.js",
+  "bookProductionJsSha256": "a55f7c4d2e27e853c65d1ab011009e907caec83997194c68506f06321c7f8350",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -49,7 +49,7 @@
     },
     {
       "slug": "public-voice",
-      "version": 58,
+      "version": 66,
       "status": "ACTIVE",
       "verify_jwt": false
     },
@@ -160,8 +160,8 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-Bgz1j5PL.js",
-  "adminJsSha256": "60a7a3d94e2272b6eb3c0780730c120f17781f6f27c53fe547ec8bd551bb81ce",
+  "adminJsAsset": "assets/AdminReview-BfiVc2nu.js",
+  "adminJsSha256": "e049746dd52637e266df5451c13511f82aee2a7c2e5925f222cef1b1b6dd712e",
   "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CCc7pp-X.js",
   "guestCheckoutJsSha256": "f46354815aeaf0eef688985438cf1550e5dcbd81fbe516f342d2bc51a4c25f14",
   "familyDesktopRelease": {
@@ -3246,8 +3246,8 @@
     "actualRefundOrExternalNotification": false,
     "rollback": "Remove the single flag under the release lock; preserve orders, processor/refund records and any manual intake; reconcile previously submitted refunds."
   },
-  "individualJsAsset": "assets/BankTransferApplicationPreview-ZE52VeDd.js",
-  "individualJsSha256": "26d81da3f486f7f3a38011f3ea204429132b07e9cd0108048aef87273fefc624",
+  "individualJsAsset": "assets/BankTransferApplicationPreview-rX5UbJEA.js",
+  "individualJsSha256": "cf16edd9c44d7ed1907114114f9f136a29df36cbfc9ea430550ee7e1d89f884a",
   "studioPhotoIdentityRelease": {
     "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/321",
     "testDeploymentId": "dpl_21AzPRGf4C5TGeyiG7uVWzi46Xki",
@@ -3274,6 +3274,33 @@
       "Mocked email and LINE at 390/1440 widths. No real send.",
       "TEST app hash, staged and live app/family/BOOK/admin/individual hashes, public HP, terms and privacy, app/demo/admin/individual routes"
     ],
+    "customerDataWritten": false
+  },
+  "familyShelfAuthorizedMediaRelease": {
+    "issue": 323,
+    "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/324",
+    "testDeploymentId": "dpl_EDzF4gvjxL4zQU9YMsnrBQBePdYp",
+    "testSourceCommit": "9d952832619ec15cecc5f720e72745926aa978d0",
+    "testEvidence": "https://github.com/tateito-yokoito/tateyoko-book/issues/323#issuecomment-8302630684",
+    "deploymentId": "dpl_99GpNjPgZZKMXD8n7RPYc75yT7Ur",
+    "commit": "74a26e2ac5fda5c6d40ee99ae9e702f5f340cf9e",
+    "edgeFunctions": {
+      "public-voice": {
+        "version": 66,
+        "verifyJwt": false,
+        "sha256": "19bb3145820bb63d32d29281e9081d99fe391b07e1522606f0f4743ef18b8d0c"
+      }
+    },
+    "rollback": {
+      "deploymentId": "dpl_9a9L86WrDDzRjgpXDufpQL78oNZG",
+      "publicVoiceVersion": 65,
+      "publicVoiceSha256": "d2447a741899f17db3ec447c45855829c5f58ed23cdc29553a66510065543e8c"
+    },
+    "verification": [
+      "Isolated TEST: immediate photo, cover and audio re-fetch denial after exit, continued photo display and audio playback for a remaining member, printed QR regressions and 11 existing tests",
+      "Production: 115 build regression tests passed; staged and live bundle asset hashes match; public sample illustration downloads; anonymous family-only metadata and asset requests are rejected; Edge bundle hash matches source"
+    ],
+    "databaseMigrationOrStripeChanges": false,
     "customerDataWritten": false
   }
 }
