@@ -1,3 +1,4 @@
+import { retryFamilyRead, readHomeRoster } from './lib/familyHomeReads.js';
 import { watchFamilyLogin } from './lib/loginFeedback.js';
 import { interviewRing, mergeInterviewRing } from './lib/privateInterviewRing.js';
 import { isStudioPreparing } from './StudioPreparationNotice.jsx';
@@ -505,7 +506,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   }, [profileSaveStatus]);
   useEffect(() => () => { portraitUrlsRef.current.forEach(url => URL.revokeObjectURL(url)); }, []);
 
-  const loadHome = useCallback(async (currentUser, registeredPersonId = null) => {
+  const [reloadHome,setReloadHome] = useState(0);
+  const [rosterOnly,setRosterOnly] = useState(false);
+  const [detailFailed,setDetailFailed] = useState(false);
+  const homeEpoch = useRef(0);
+  const loadHome = useCallback(async (currentUser, registeredPersonId = null, initial = false) => {
+    const epoch = ++homeEpoch.current;
     // Scene_Login handles both email OTP and LINE. On an OAuth return the
     // session can exist before Scene_Login mounts, so finish the same profile
     // initialization here without creating a legacy BOOK project.
@@ -516,6 +522,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       const accountName = [profile.display_name, profile.name, metadata?.display_name, metadata?.full_name]
         .map(name => typeof name === 'string' ? name.trim() : '')
         .find(name => name && name !== 'あなた');
+      if (epoch !== homeEpoch.current) return;
       setAccountIdentity({ userId: currentUser.id, name: accountName });
       const returnBook = window.location.pathname === '/login' ? params.get('return_book') : null;
       if (/^[a-f0-9]{48}$/i.test(returnBook || '')) {
@@ -524,7 +531,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }
     }
     const { data: groups, error: groupsError } = publicDemo ? { data: [] }
-      : await dataClient.rpc(householdPicker ? 'list_family_household_picker_registered_people' : 'list_family_place_households');
+      : await retryFamilyRead(() => dataClient.rpc(householdPicker ? 'list_family_household_picker_registered_people' : 'list_family_place_households'));
+    if (epoch !== homeEpoch.current) return;
     if (groupsError) throw groupsError;
     const available = groups || [];
     setHouseholds(available);
@@ -555,11 +563,14 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       const {error} = await dataClient.rpc('ensure_initial_family_group',{input_family:id});
       if (error) throw error;
     }
+    const light = initial && householdPicker && selected && !dataClient.operator && !renderRecords
+      && !params.has('group_setup') && !params.has('return_trial');
+    const full = () => retryFamilyRead(() => familyPlacePeople(dataClient,id));
     const [persons, links, nextRelations, relationReview] = await Promise.all([
-      familyPlacePeople(dataClient, id),
+      light ? readHomeRoster(dataClient,id,full) : full(),
       dataClient.from('user_person_links').select('person_id')
         .eq('user_id', currentUser.id).eq('role', 'self'),
-      familyPlaceRelations(dataClient, id),
+      retryFamilyRead(() => familyPlaceRelations(dataClient, id)),
       (publicDemo || !selected || selected.can_manage) ? Promise.all([
         familyRelationDecisions(dataClient,id),
         publicDemo ? [] : readOwnFamilyRelationInputs(dataClient,id)
@@ -574,18 +585,13 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       setHomeGroups(groups);
       setRecentlyRegisteredSelf({ familyId:id, groupId:initialGroup.id });
     }
-    const portraits = await Promise.all(persons.map(async item => {
-      const path = item.portrait_storage_path;
-      if (!path) return null;
-      if (portraitUrlsRef.current.has(path)) return portraitUrlsRef.current.get(path);
-      const url = await familyPlacePortraitUrl(dataClient, path);
-      if (url) portraitUrlsRef.current.set(path, url);
-      return url;
-    }));
+    if (epoch !== homeEpoch.current) return;
+    setRosterOnly(Boolean(light));
+    setDetailFailed(false);
     if (!publicDemo && (requested || !selected)) rememberFamilyPlaceHome(currentUser.id, id);
     setInitialRegistrationRequired(!publicDemo && (!selected || selected.can_manage) && !links.data?.length);
     setFamilyId(id);
-    setPeople(persons.map((item, index) => ({ ...item, portrait_url: portraits[index] })));
+    setPeople(persons.map(item => ({ ...item, portrait_url:portraitUrlsRef.current.get(item.portrait_storage_path) || null })));
     setRelations(nextRelations);
     const [nextDecisions,nextOwnInputs] = relationReview;
     setRelationDecisions(nextDecisions);
@@ -603,12 +609,50 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         `/app${window.location.search}${window.location.hash}`);
     }
   }, [publicDemo,dataClient,renderRecords,householdPicker]);
+
+  // Do not let an old account, or a late response after a save, replace newer data.
+  useEffect(() => {
+    if (!rosterOnly || !familyId || (screen === 'home' && !initialRegistrationRequired) || detailFailed) return;
+    let active = true;
+    const epoch = homeEpoch.current;
+    retryFamilyRead(() => familyPlacePeople(dataClient,familyId)).then(rows => {
+      if (!active || epoch !== homeEpoch.current) return;
+      setPeople(rows.map(p => ({...p,portrait_url:portraitUrlsRef.current.get(p.portrait_storage_path) || null})));
+      setRosterOnly(false);
+    }).catch(() => { if (active && epoch === homeEpoch.current) setDetailFailed(true); });
+    return () => {active=false;};
+  }, [familyId,user?.id,screen,rosterOnly,dataClient,detailFailed,initialRegistrationRequired]);
+
+  // Fetch portraits independently, with bounded concurrency. One missing photo
+  // must not prevent the family from opening.
+  const portraitPaths = JSON.stringify(people.filter(p => p.portrait_storage_path).map(p => p.portrait_storage_path));
+  useEffect(() => {
+    if (!familyId) return;
+    let active=true;
+    const cache=portraitUrlsRef.current;
+    const queue=JSON.parse(portraitPaths).filter(path => !cache.has(path));
+    void (async () => {
+      while (active && queue.length) {
+        await Promise.all(queue.splice(0,6).map(async path => {
+          const url=await familyPlacePortraitUrl(dataClient,path).catch(() => null);
+          if (!url) return;
+          if (!active || cache.has(path)) URL.revokeObjectURL(url);
+          else cache.set(path,url);
+        }));
+        if (active) setPeople(rows => rows.map(p => !p.portrait_url && cache.has(p.portrait_storage_path)
+          ? {...p,portrait_url:cache.get(p.portrait_storage_path)} : p));
+      }
+    })();
+    return () => {active=false;};
+  },[portraitPaths,familyId,dataClient,user?.id]);
   useEffect(() => {
     if (publicDemo || !familyId || !user?.id || !initialRegistrationRequired) return;
     void dataClient.rpc('record_family_self_registration_opened', { input_family:familyId }).then(({error}) => {
       if (error) console.warn('Family registration measurement failed', error.code);
     });
   }, [publicDemo, familyId, user?.id, initialRegistrationRequired, dataClient]);
+  // Portrait downloads must not restart group and book queries.
+  const homeNames = screen === 'home' ? JSON.stringify(people.map(p => [p.id,p.display_name])) : '[]';
   useEffect(() => {
     if (!familyId || screen !== 'home') return;
     let active = true;
@@ -623,9 +667,9 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         setOfferGroupSetup(joinedWithoutGroup && selfId && !data?.length);
       }
       setHomeGroupsScope(bookScope);
-    }).catch(() => { if (active) setHomeGroupsScope(bookScope); });
+    }).catch(() => { if (active && homeGroupsScope !== bookScope) { setHomeGroups([]); setHomeGroupsScope(bookScope); } });
     if (!publicDemo) void (async () => {
-      const ids = new Set(people.map(item => item.id));
+      const ids = new Map(JSON.parse(homeNames));
       const [direct, supported] = await Promise.all([
         dataClient.from('book_projects').select('id,subject_person_id,owner_user_id,access_status,status,created_at')
           .eq('project_type','koebook').eq('family_id',familyId).eq('status','active').order('created_at',{ascending:false}),
@@ -649,7 +693,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         const own = book.owner_user_id === user.id && book.subject_person_id === selfId;
         if (phase !== 'producing' || (!allowed && !own)) return null;
         return {
-          id:book.id, personId:book.subject_person_id, name:people.find(item => item.id === book.subject_person_id)?.display_name,
+          id:book.id, personId:book.subject_person_id, name:ids.get(book.subject_person_id),
           createdAt:book.created_at || '',
           producedAt:Math.max(Date.parse(latest?.created_at) || 0, Date.parse(latest?.user_questions?.answered_at) || 0),
         };
@@ -658,7 +702,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
         b.producedAt - a.producedAt || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : a.id.localeCompare(b.id)))});
     })().catch(() => { if (active) setHomeBooks(previous => previous?.scope === bookScope ? previous : {scope:bookScope,books:[]}); });
     return () => { active = false; };
-  }, [dataClient, familyId, groupPreview, homePreview, people, publicDemo, screen, selfId, user?.id]);
+  }, [dataClient, familyId, groupPreview, homePreview, homeNames, publicDemo, screen, selfId, user?.id]);
 
   const homeGrowth = useFamilyHomeGrowth(dataClient, familyId, user?.id,
     !publicDemo && !renderRecords && !initialRegistrationRequired && screen === 'home');
@@ -787,6 +831,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       return;
     }
     let live = true;
+    setError('');
     setAccessState('checking');
     setVerifiedUserId(null);
     setFamilyId(null);
@@ -796,7 +841,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     // existing authenticated family RLS remains the access boundary here.
     const accessCheck = publicDemo || import.meta.env.VITE_PUBLIC_TEST_MODE === 'true'
       ? Promise.resolve({ data: true, error: null })
-      : dataClient.rpc('family_place_access_allowed');
+      : retryFamilyRead(() => dataClient.rpc('family_place_access_allowed'));
     accessCheck.then(({ data, error: accessError }) => {
       if (!live) return;
       if (accessError) throw accessError;
@@ -810,12 +855,12 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
       }
       setVerifiedUserId(user.id);
       setAccessState('allowed');
-      return loadHome(user);
+      return loadHome(user,null,true);
     }).catch(cause => {
-      if (live) { setAccessState('error'); setError(cause.message || '家族の場所を開けませんでした'); }
+      if (live) { setAccessState('error'); setError(cause?.code === '57014' ? '読み込みに時間がかかっています。' : '通信状況を確認して、もう一度お試しください。'); }
     });
-    return () => { live = false; };
-  }, [user?.id, loadHome, publicDemo, showingInviteSetup, acceptingInvite, shelfProjectId]);
+    return () => { live = false; ++homeEpoch.current; };
+  }, [user?.id, loadHome, publicDemo, showingInviteSetup, acceptingInvite, shelfProjectId,reloadHome]);
   useEffect(() => {
     if (!selectedId) return;
     let active = true;
@@ -2047,7 +2092,8 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     <button type="button" onClick={openAccountSwitch}>別のアカウントで開く</button></main>;
   if (accessState !== 'allowed' || verifiedUserId !== user.id) return <main className="fp-app fp-access-message">
     <p>{accessState === 'error' ? '家族の場所を開けませんでした。' : '利用権限を確認しています…'}</p>
-    {error && <p role="alert">{error}</p>}</main>;
+    {accessState === 'error' && <><p role="alert">{error}</p>
+      <button type="button" onClick={() => setReloadHome(n => n+1)}>もう一度読み込む</button></>}</main>;
   if (!publicDemo && entryParams.get('family_change')) return <FamilyChangeReview client={dataClient}
     id={entryParams.get('family_change')} userId={user.id}/>;
   const openHousehold = id => {
@@ -2099,6 +2145,11 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     </main></div>;
   }
   if (!familyId) return <main className="fp-app"><p>家族の場所を準備しています…</p>{error && <p role="alert">{error}</p>}</main>;
+  if (rosterOnly && (screen !== 'home' || initialRegistrationRequired)) return <main className="fp-app fp-access-message">
+    {detailFailed ? <><p role="alert">家族の情報を読み込めませんでした。</p>
+      <button onClick={() => setDetailFailed(false)}>もう一度読み込む</button>
+      <button onClick={() => {setDetailFailed(false); setScreen('home');}}>ホームへ戻る</button></>
+      : <p role="status">家族の情報を読み込んでいます…</p>}</main>;
   if (initialRegistrationRequired || (!selfId && screen === 'onboarding')) return <main className="fp-app fp-onboarding"><section className="fp-section">
     <h1>あなたのことを教えてください</h1>
     {!initialRegistrationRequired && <button type="button" className="fp-outline" onClick={() => setScreen('home')}>ホームへ戻る</button>}
@@ -2262,12 +2313,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
           if (!refreshed.error) setHomeGroups((refreshed.data || []).map(g => g.id === created.data ? {...g,is_initial:true} : g));
         }}/>;
     })()}
-    {screen === 'home' && <FamilyStart people={people} selfId={selfId} groups={homeGroups}
+    {screen === 'home' && <FamilyStart people={people} selfId={selfId} groups={homeGroupsScope === personAccountScope || publicDemo ? homeGroups : []}
       initialOpenGroup={recentlyRegisteredSelf?.familyId === familyId ? recentlyRegisteredSelf.groupId : null}
       onHome={goHome} onStories={goHome}
       accountName={accountName}
-      loading={!publicDemo && !renderRecords && (homeGroupsScope !== personAccountScope
-        || homeBooks?.scope !== personAccountScope || homeGrowth.status === 'loading')}
       books={homeBooks?.scope === personAccountScope ? homeBooks.books : []}
       growth={isPublicDemoHome ? { ...demo.homeGrowth(people), onActivity:openHomeActivityEntry }
         : !publicDemo && !renderRecords && familyId ? {

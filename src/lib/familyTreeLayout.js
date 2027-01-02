@@ -142,18 +142,19 @@ function alignParentLanes(forks) {
       const aligned = Math.min(latest,Math.max(earliest,row[0].preferredY));
       for (const fork of row) fork.y = fork.preferredY = aligned;
     }
-    const intersects = (x,a,b) => x > a.left+3 && x < a.right-3 && a.y > Math.min(...b)+3 && a.y < Math.max(...b)-3;
-    const verticals = fork => [[fork.x,[fork.trunkTop,fork.y]],
-      ...fork.children.map(child => [child.x,[fork.y,child.top]])];
-    const cost = (fork,y) => {
-      const candidate = { ...fork,y };
+    // Horizontal spans are fixed while we try different heights. Do not
+    // rebuild vertical segment arrays for every candidate on a wide row.
+    const crosses = (x,top,bottom,rail,y) => x>rail.left+3 && x<rail.right-3
+      && y>Math.min(top,bottom)+3 && y<Math.max(top,bottom)-3;
+    const cost = (fork,y,neighbors) => {
       let crossings = 0, overlaps = 0;
-      for (const other of row) {
-        if (other === fork || fork.left > other.right+4 || fork.right < other.left-4) continue;
+      for (const other of neighbors) {
         if (fork.left < other.right+4 && fork.right > other.left-4
           && fork.right > fork.left && other.right > other.left && Math.abs(y-other.y)<parentLaneGap(fork,other)-.001) overlaps++;
-        crossings += verticals(candidate).filter(([x,range]) => intersects(x,other,range)).length;
-        crossings += verticals(other).filter(([x,range]) => intersects(x,candidate,range)).length;
+        if (crosses(fork.x,fork.trunkTop,y,other,other.y)) crossings++;
+        if (crosses(other.x,other.trunkTop,other.y,fork,y)) crossings++;
+        for (const child of fork.children) if (crosses(child.x,y,child.top,other,other.y)) crossings++;
+        for (const child of other.children) if (crosses(child.x,other.y,child.top,fork,y)) crossings++;
       }
       return [overlaps,crossings,Math.abs(y-fork.preferredY)];
     };
@@ -162,10 +163,12 @@ function alignParentLanes(forks) {
       if (fork.minY > fork.maxY || fork.left === fork.right) continue;
       const choices = [fork.y,fork.preferredY,fork.minY,fork.maxY,
         ...row.flatMap(other => [other.y,other.y-parentLaneGap(fork,other),other.y+parentLaneGap(fork,other)])];
-      let best = cost(fork,fork.y);
-      for (const y of choices) {
+      const neighbors = row.filter(other => other!==fork && fork.left<=other.right+4 && fork.right>=other.left-4);
+      let best = cost(fork,fork.y,neighbors);
+      for (const y of new Set(choices)) {
+        if (best.every(value=>value===0)) break;
         if (y < fork.minY || y > fork.maxY) continue;
-        const score = cost(fork,y);
+        const score = cost(fork,y,neighbors);
         if (better(score,best)) { fork.y = y; best = score; }
       }
     }
@@ -225,7 +228,10 @@ function collectParentPaths() {
     }
     paths.push({ id,kind:'parent_child',parentage,d,points,lines,...(junction !== undefined && { junction }) });
   };
-  const finish = () => paths.map(({ points,lines,...path }) => {
+  const finish = () => {
+    // Only rails immediately above the jump can constrain its height.
+    const rails=segments.filter(l=>!l.vertical).map(l=>({y:l.at,x1:l.from,x2:l.to}));
+    return paths.map(({ points,lines,...path }) => {
     if (!lines.some(line => line.crossings.length)) return path;
     const bridges = [];
     let d = `M ${points[0].x} ${points[0].y}`;
@@ -235,7 +241,7 @@ function collectParentPaths() {
       if (!line.vertical) {
         const dir = end.x > previous.x ? 1 : -1;
         const jumps=railJumps(y,from,to,crossings.map(c=>({x:c.at,half:c.parentage==='adoptive'?2.25:0})),
-          segments.filter(l=>!l.vertical).map(l=>({y:l.at,x1:l.from,x2:l.to})),8);
+          rails.filter(r=>r.y<y && y-r.y<8/.64),8);
         for(const jump of dir===1?jumps:jumps.reverse()){
           const arc=jumpPath(jump,y,dir);
           d+=' H '+(jump.x-dir*jump.radius)+' '+arc.slice(arc.indexOf('A'));
@@ -246,7 +252,8 @@ function collectParentPaths() {
       previous = end;
     }
     return { ...path,d,bridges };
-  });
+    });
+  };
   return { add,finish };
 }
 
@@ -679,6 +686,14 @@ const bridgeCount = plan => plan.paths.reduce((count,path) => count+(path.bridge
 
 // A whole tree has one geography. The selected person is the viewport
 // target, not a reason to reorder older generations on every click.
+export function familyGenerationLevels(people,relations,selfId,centerId) {
+  if (!people.length) return new Map();
+  const levels=buildTree(people,relations,{centerId:selfId || people[0].id,levelsOnly:true},true,new Map(),null);
+  const offset=levels.get(centerId) || 0;
+  for(const [id,value] of levels) levels.set(id,value-offset);
+  return levels;
+}
+
 export function layoutTreeOverview(people, relations, { selfId,style,spacing,era,life,printGap } = {}) {
   const incoming = new Map(people.map(p => [p.id,new Set()]));
   for (const r of relations) {
@@ -690,7 +705,7 @@ export function layoutTreeOverview(people, relations, { selfId,style,spacing,era
   const anchors = new Set([incoming.has(selfId) ? selfId : people[0]?.id]);
   const seen = new Set();
   for (const [id,parents] of [...incoming].sort((a,b) => b[1].size-a[1].size)) {
-    if (parents.size < 2 || anchors.size >= 3) break;
+    if (people.length >= 120 || parents.size < 2 || anchors.size >= 3) break;
     const key = JSON.stringify([...parents].sort());
     if (seen.has(key)) continue;
     seen.add(key);
@@ -1071,6 +1086,12 @@ function separatedColumns(plan,clearance) {
 }
 
 export function layoutWholeFamily(people, relations, options = {}) {
+  // Large charts still route every link (including adoptive paths and
+  // collisions), but skip the iterative cosmetic alternatives.
+  if (people.length >= 120) {
+    const {placement,siblingGapCount,...result}=buildTree(people,relations,options,true,new Map(),{side:'both'});
+    return result;
+  }
   const candidate = preferCurrent => {
     let placement = {side:'both'};
     let best = buildTree(people,relations,options,preferCurrent,new Map(),placement);
@@ -1481,6 +1502,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
   }
   if (generations) level = new Map([...groups].map(([id]) => [id,generations.get(id) ?? level.get(id)]));
   else if (known.has(centerId)) level = centeredLevels(root(centerId),[...groups.keys()],groupEdges,queue);
+  if (options.levelsOnly) return new Map(people.map(p => [p.id,level.get(root(p.id))]));
   // Invalid old cycles remain visible rather than disappearing from the chart.
   const rows = new Map();
   groups.forEach((_members, id) => {
@@ -2050,6 +2072,7 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
   separateParentLanes(forks);
   if (!rowPadding.size) {
     const occupied = [];
+    const laneCounts=new Map();
     for (const fork of forks) {
       const xs = fork.children.map(child => child.entry);
       const left = Math.min(fork.x,...xs), right = Math.max(fork.x,...xs);
@@ -2057,9 +2080,13 @@ function buildTree(people, relations, options, preferCurrent, rowPadding, placem
       if (occupied.some(other => other.generation === fork.generation && left < other.right+4
         && right > other.left-4 && Math.abs(other.y-fork.y) < parentLaneGap(fork,other)-.001)) {
         // Parallel families share a lane. Reserve height for overlapping spans only.
-        const spans=forks.filter(f=>f.generation===fork.generation && f.left!==f.right);
-        const count=classic ? forks.filter(f=>f.generation===fork.generation).length :
+        if (!laneCounts.has(fork.generation)) {
+          const spans=forks.filter(f=>f.generation===fork.generation && f.left!==f.right);
+          const count=classic ? forks.filter(f=>f.generation===fork.generation).length :
           Math.max(2,...spans.map(a=>spans.filter(b=>b.left<=a.left && b.right+4>a.left).length));
+          laneCounts.set(fork.generation,count);
+        }
+        const count=laneCounts.get(fork.generation);
         const gap = forks.some(other => other.generation === fork.generation
           && parentLaneGap(fork,other) === MIXED_PARENT_GAP) ? MIXED_PARENT_GAP : PARENT_LANE_GAP;
         rowPadding.set(fork.generation, Math.max(rowPadding.get(fork.generation) || 0, gap*count));
