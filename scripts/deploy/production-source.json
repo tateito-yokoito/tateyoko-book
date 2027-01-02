@@ -3195,5 +3195,55 @@
       "available": false,
       "followup": "https://github.com/tateito-yokoito/tateyoko-book/issues/320"
     }
+  },
+  "versionedBookRefundIntakeActivation": {
+    "issue": "https://github.com/tateito-yokoito/tateyoko-book/issues/320",
+    "appliedDate": "2027-01-02",
+    "supabaseFlag": {
+      "name": "BOOK_VERSIONED_REFUNDS_ENABLED",
+      "enabled": true,
+      "previouslyConfigured": false
+    },
+    "preflightEvidence": "https://github.com/tateito-yokoito/tateyoko-book/issues/320#issuecomment-8301262993",
+    "deploymentId": "dpl_FzRD5FHkRVrxFgTaocdB1jttE7Sa",
+    "sourceCommit": "7972ae56d256db0862b86b16e26b6352f39e423f",
+    "edgeVersionsBefore": [
+      {
+        "slug": "admin-versioned-book-refund",
+        "version": 6,
+        "verify_jwt": true,
+        "status": "ACTIVE"
+      },
+      {
+        "slug": "stripe-webhook",
+        "version": 71,
+        "verify_jwt": false,
+        "status": "ACTIVE"
+      }
+    ],
+    "edgeVersionsVerified": [
+      {
+        "slug": "admin-versioned-book-refund",
+        "version": 7,
+        "verify_jwt": true,
+        "status": "ACTIVE"
+      },
+      {
+        "slug": "stripe-webhook",
+        "version": 72,
+        "verify_jwt": false,
+        "status": "ACTIVE"
+      }
+    ],
+    "edgeSourceChanged": false,
+    "verification": [
+      "Production flag before/after, other settings fingerprint unchanged",
+      "Anonymous gift and support quotes denied by the Edge after activation; missing gift and support order and unauthorized role rejected by existing DB procedures in a rollback-only transaction",
+      "Zero open reviews before and after, #318 trigger enabled, public deployment and three asset hashes matched",
+      "Environment rollout refreshed Edge versions; deployed refund and webhook bundles match their pre-change versions byte-for-byte"
+    ],
+    "operatorSignedInBrowserQuoteChecked": false,
+    "actualRefundOrExternalNotification": false,
+    "rollback": "Remove the single flag under the release lock; preserve orders, processor/refund records and any manual intake; reconcile previously submitted refunds."
   }
 }
