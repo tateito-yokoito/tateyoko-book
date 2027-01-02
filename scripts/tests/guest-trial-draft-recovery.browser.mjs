@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 
@@ -75,8 +76,7 @@ async function verify(type) {
     let first, resent;
     // Simulate a lost reply after the server has already stored the photo.
     // The retry must reuse the same photo ID and leave just one attachment.
-    if (useWebKit) await context.setOffline(true);
-    else await page.route(request, async route => {
+    if (!useWebKit) await page.route(request, async route => {
       first = await readMultipart(route.request());
       if (type === 'photo') {
         const accepted = await route.fetch();
@@ -89,14 +89,17 @@ async function verify(type) {
     if (type === 'text') {
       await button('書き込む').click();
       await page.getByRole('textbox').fill(text);
+      if (useWebKit) await context.setOffline(true);
       await button('回答を確認する').click();
       await page.getByRole('alert').waitFor();
     } else if (type === 'photo') {
       await button('写真を添える').click();
       const chooser = page.waitForEvent('filechooser');
       await button('画像を選んで補正する').click();
-      await (await chooser).setFiles(samplePhoto);
+      await (await chooser).setFiles({ name: 'qa-photo.jpg', mimeType: 'image/jpeg', buffer: readFileSync(samplePhoto) });
       await button('切り抜きを完了').click();
+      await button('この写真を使う').waitFor();
+      if (useWebKit) await context.setOffline(true);
       await button('この写真を使う').click();
       await button('写真を再試行する').waitFor();
     } else {

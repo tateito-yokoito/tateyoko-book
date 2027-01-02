@@ -994,7 +994,7 @@ function GuestTrialExperience() {
           {error && <p role="alert" className="mt-5 text-[#a6472d]">{error}</p>}
           {deviceDraftWarning}
         </div>}/>}
-      <PhotoCorrectionFlow open={photoOpen} answerGutters awaitCompletion
+      <PhotoCorrectionFlow open={photoOpen} answerGutters awaitCompletion prepareDeviceDraft
         onClose={closePhotoEditor} onComplete={attachPhoto} />
       {screen === 'finished' && <main className="guest-trial-finished">
         <h1>３問の体験が終わりました。</h1>
