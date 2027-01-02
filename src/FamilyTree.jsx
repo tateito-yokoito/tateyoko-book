@@ -1,3 +1,4 @@
+import {flushSync} from 'react-dom';
 import {unionMark} from './lib/treeUnion.js';
 import {useTreePreferences} from './useTreePreferences.js';
 import { formalTree, photoPrintGap, treeLegend } from './lib/treePaper.js';
@@ -10,7 +11,7 @@ import FamilyTreeMenu from './FamilyTreeMenu.jsx';
 import { FamilyRelationQuestion } from './FamilyRelationshipEditor.jsx';
 import { familyTreeScope, familyTreeViews, nextMatchingRelationSuggestion, familyRelationPrompt, parentageLabel, treeNeighbors } from './lib/familyTreeModel.js';
 import { personLifeCaption, personTreeLifeCaption } from './lib/personAge.js';
-import { ancestorBranchOrder, layoutWholeFamily, layoutTreeOverview, centerTreeOverview, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
+import { familyGenerationLevels, ancestorBranchOrder, layoutWholeFamily, layoutTreeOverview, centerTreeOverview, TREE_NODE_WIDTH, TREE_STEM_JOIN } from './lib/familyTreeLayout.js';
 import { createFamilyTreeBranches } from './lib/familyTreeBranches.js';
 import { familyTreeBranchMarks } from './lib/familyTreeBranchMarks.js';
 import './family-tree.css';
@@ -102,7 +103,7 @@ function RelationLine({path, improved, mark}) {
     {path.junction && !trimmed && <circle cx={path.junction.x} cy={path.junction.y} r="3" fill="#788875"/>}</g>;
 }
 
-function TreeConnections({ plan, improved, showUnion=true }) {
+const TreeConnections = React.memo(function TreeConnections({ plan, improved, showUnion=true }) {
   const pairs=plan.paths.filter(path=>path.kind==='spouse');
   const marks=new Map(pairs.map(path=>[path.id,unionMark(path.union || {spouse_end_reason:path.endReason},path.leftId,showUnion)]));
   const parentPaths = plan.paths.filter(path => path.kind === 'parent_child');
@@ -110,10 +111,16 @@ function TreeConnections({ plan, improved, showUnion=true }) {
     {pairs.map(path => <RelationLine key={path.id} mark={marks.get(path.id)} path={path} improved={improved}/>)}
     {parentPaths.map(path => <path key={path.id} d={improved && path.spouseD || path.d} className="ft-crossing-gap"/>)}
     {parentPaths.map(path => <RelationLine key={path.id} path={path} improved={improved}/>)}
-    {parentPaths.flatMap(path => path.bridges?.map(bridge => <g key={`${path.id}:${bridge.d}`} data-bridge-edge={path.id}>
-      <path d={bridge.gap} className="ft-crossing-gap ft-bridge-clearance" style={path.parentage==='adoptive'?{strokeWidth:8}:undefined}/>
-      {(path.parentage==='adoptive'?[-2.25,2.25]:[0]).map(dy=><path key={dy} d={bridge.d} transform={`translate(0 ${dy})`} className="ft-connection"/>) }
-    </g>) || [])}
+    {parentPaths.map(path => {
+      if (!path.bridges?.length) return null;
+      // One SVG path per rail instead of a separate DOM subtree per crossing.
+      const d=path.bridges.map(bridge=>bridge.d).join(' ');
+      const gap=path.bridges.map(bridge=>bridge.gap).join(' ');
+      return <g key={path.id} data-bridge-edge={path.id}>
+        <path d={gap} className="ft-crossing-gap ft-bridge-clearance" style={path.parentage==='adoptive'?{strokeWidth:8}:undefined}/>
+        {(path.parentage==='adoptive'?[-2.25,2.25]:[0]).map(dy=><path key={dy} d={d} transform={`translate(0 ${dy})`} className="ft-connection"/>)}
+      </g>;
+    })}
     {pairs.map(path=>{
       const mark=marks.get(path.id);
       return <g key={path.id} transform={'translate('+path.x+' '+path.y+')'}>
@@ -123,7 +130,7 @@ function TreeConnections({ plan, improved, showUnion=true }) {
       </g>;
     })}
   </svg>;
-}
+});
 
 function PersonLifeDates({ birth, death, id }) {
   if (!birth && !death) return null;
@@ -270,13 +277,25 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const { parents, spouses, siblings, children, partnerParents } = treeNeighbors(centerId, people, relations);
   const branchOrder = useMemo(() => improved ? ancestorBranchOrder(people,relations,centerId) : null,
     [people,relations,centerId,improved]);
-  const overview = useMemo(() => improved
+  // Native printing needs the entire board synchronously, but focus mode
+  // only needs generation numbers, not a second invisible chart.
+  const [printing,setPrinting]=useState(false);
+  useLayoutEffect(()=>{
+    const before=()=>flushSync(()=>setPrinting(true));
+    const after=()=>setPrinting(false);
+    window.addEventListener('beforeprint',before);
+    window.addEventListener('afterprint',after);
+    return ()=>{window.removeEventListener('beforeprint',before);window.removeEventListener('afterprint',after);};
+  },[]);
+  const needWhole=!improved || viewMode==='whole' || (printing && !printMenuOpen && printScope==='whole');
+  const overview = useMemo(() => improved && needWhole
     ? layoutTreeOverview(people,relations,{ selfId,style,spacing,life }) : null,
-    [improved,people,relations,selfId,style,spacing,life]);
-  const whole = useMemo(() => overview ? centerTreeOverview(overview,centerId)
+    [improved,needWhole,people,relations,selfId,style,spacing,life]);
+  const whole = useMemo(() => !needWhole ? null : overview ? centerTreeOverview(overview,centerId)
     : layoutWholeFamily(people,relations,{ centerId,branchOrder }),
-    [overview,people,relations,centerId,branchOrder]);
-  const generations = useMemo(() => new Map(whole.nodes.map(node => [node.person.id,node.generation])),[whole]);
+    [needWhole,overview,people,relations,centerId,branchOrder]);
+  const generations = useMemo(() => whole ? new Map(whole.nodes.map(node => [node.person.id,node.generation]))
+    : familyGenerationLevels(people,relations,selfId,centerId),[whole,people,relations,selfId,centerId]);
   const branchModel = useMemo(() => createFamilyTreeBranches(people,relations),[people,relations]);
   const base = useMemo(() => familyTreeScope(viewMode,centerId,people,relations),[viewMode,centerId,people,relations]);
   const visible = useMemo(() => branchModel.resolve(viewMode,centerId,branchChanges,base),[branchModel,viewMode,centerId,branchChanges,base]);
@@ -310,7 +329,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
   const boardHeight = branches.reduce((height,branch) => branch.captionClearance === undefined ? height
     : Math.max(height,branch.y+branch.captionClearance/2),plan.height);
   const printPlan = useMemo(()=>{
-    if (!printMenuOpen) return printScope==='current'?screenPlan:whole;
+    if (!printMenuOpen) return printScope==='current' || !whole ? screenPlan : whole;
     const options={style:paper.style,life:paper,spacing,selfId};
     const build=printGap=>{
       const opts={...options,printGap};
@@ -342,11 +361,12 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         area.style.setProperty('--ft-paper-scale', String(scale));
       }
     };
+    fitPaper();
     const observer = new ResizeObserver(fitPaper);
     observer.observe(area);
     window.addEventListener('beforeprint', fitPaper);
     return () => { observer.disconnect(); window.removeEventListener('beforeprint', fitPaper); };
-  }, [printPlan,center,printDetails]);
+  }, [printPlan,center,printDetails,printing,printMenuOpen]);
   // A4 landscape with 8 mm margins; used before the print viewport is measured.
   const paperFallback = Math.min(1060 / (printPlan.width || 1), (printDetails ? 540 : 630) / (printPlan.height || 1));
   const familyName = people.find(item => item.id === selfId)?.family_name || center?.family_name || '';
@@ -700,7 +720,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
       {viewMode==='focus' && previewTools && canAddFamily && parents.length<2 && <button className="tree-parent-slot ft-parent-action" onClick={()=>onAdd(centerId,'parent')} aria-label={center.display_name+'さんの親を追加'}>＋ {center.display_name}さんの親を追加</button>}
       {!selfId && <p className="ft-hint">自分が未登録です。通常の人物登録から「自分」を登録できます。</p>}
     </>}
-    {center && <section className="ft-print-sheet" aria-label="印刷用の家系図">
+    {center && (printing || printMenuOpen) && <section className="ft-print-sheet" aria-label="印刷用の家系図">
       <header><h1>{familyName ? `${familyName}家の家系図` : '家族の家系図'}</h1>
         <time>{new Intl.DateTimeFormat('ja-JP', { year:'numeric', month:'long', day:'numeric' }).format(new Date())}</time></header>
       <div className="ft-print-board-wrap" ref={printArea} style={{'--ft-paper-default':paperFallback}}>
@@ -723,7 +743,7 @@ export default function FamilyTree({ people, relations, selfId, centerId, onCent
         <fieldset className="ft-print-scope">
           <legend>出力範囲</legend>
           <label><input type="radio" name="tree-print-scope" checked={printScope === 'current'} onChange={() => setPrintScope('current')}/> 現在の表示（{plan.nodes.length}人）</label>
-          <label><input type="radio" name="tree-print-scope" checked={printScope === 'whole'} onChange={() => setPrintScope('whole')}/> 家系図全体（{whole.nodes.length}人）</label>
+          <label><input type="radio" name="tree-print-scope" checked={printScope === 'whole'} onChange={() => setPrintScope('whole')}/> 家系図全体（{people.length}人）</label>
         </fieldset>
         </TreePaper>
       </div>

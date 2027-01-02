@@ -148,12 +148,21 @@ export async function updateFamilyPlacePerson(client, personId, fields,
 }
 
 export async function familyPlaceRelations(client, familyId) {
-  const { data, error } = await client.from('family_person_relations')
+  const query = () => client.from('family_person_relations')
     .select('id,family_id,person_a_id,person_b_id,relation_type,spouse_end_reason,parentage_kind,created_at'
       +(supportsUnionDetails(client)?',union_kind,union_order_a,union_order_b':''))
     .eq('family_id', familyId).order('created_at');
-  if (error) throw error;
-  return data || [];
+  // Relations can exceed the API row cap even with fewer than 500 people.
+  const rows = [];
+  const size = 500;
+  for (;;) {
+    const request = query();
+    const paged = !client.operator && !client.localFamilyDemo && typeof request.range === 'function';
+    const {data,error} = await (paged ? request.order('id').range(rows.length,rows.length+size-1) : request);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!paged || data?.length !== size) return rows;
+  }
 }
 
 export async function readOwnFamilyRelationInputs(client, familyId) {
