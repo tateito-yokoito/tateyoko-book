@@ -3151,5 +3151,49 @@
     ],
     "productionFinancialActions": false,
     "customerNotifications": false
+  },
+  "resumeBookAfterSupportRefundRelease": {
+    "issue": "https://github.com/tateito-yokoito/tateyoko-book/issues/318",
+    "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/319",
+    "appliedDate": "2027-01-02",
+    "migration": {
+      "version": "20270102024057",
+      "name": "resume_book_after_support_refund",
+      "sourceCommit": "3ed7bfc4491c70861d7c1372aed8793cd44f2867"
+    },
+    "frontendDeploymentId": "dpl_FzRD5FHkRVrxFgTaocdB1jttE7Sa",
+    "frontendSourceCommit": "7972ae56d256db0862b86b16e26b6352f39e423f",
+    "eligibleExistingCasesAtRelease": 0,
+    "edgeVersionsVerified": [
+      {
+        "slug": "admin-versioned-book-refund",
+        "version": 6,
+        "status": "ACTIVE",
+        "verify_jwt": true
+      },
+      {
+        "slug": "stripe-webhook",
+        "version": 71,
+        "status": "ACTIVE",
+        "verify_jwt": false
+      }
+    ],
+    "verification": [
+      "Production migration checksum matched isolated TEST",
+      "Refund-success trigger enabled, restricted grants and existing refund/start RPC definitions verified",
+      "Operations RPC present and executes",
+      "Anonymous request rejected by gateway with HTTP 401; live refund intake gate returned HTTP 503 before order lookup",
+      "Current Vercel and three public asset hashes matched before and after"
+    ],
+    "isolatedTestEvidence": [
+      "https://github.com/tateito-yokoito/tateyoko-book/issues/301#issuecomment-8297189586",
+      "https://github.com/tateito-yokoito/tateyoko-book/issues/301#issuecomment-8298778480"
+    ],
+    "rollback": "With no converted BOOKs, remove the review trigger and restore the previous operations RPC. Keep recorded refunds, contracts and production dates. If a BOOK has converted, preserve that transition and repair only the failing component.",
+    "actualRefundOrExternalNotification": false,
+    "productionRefundIntakeGate": {
+      "available": false,
+      "followup": "https://github.com/tateito-yokoito/tateyoko-book/issues/320"
+    }
   }
 }
