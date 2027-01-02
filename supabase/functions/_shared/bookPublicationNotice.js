@@ -11,10 +11,10 @@ export function bookPublicationNoticeText(shelfUrl) {
 }
 
 // A pending -> sending claim is the delivery boundary. Provider idempotency
-// keys also cover a repeated request after a network timeout. A failed or
-// uncertain send is never automatically retried, avoiding duplicate notices.
+// keys also cover a repeated request after a network timeout. Only an operator
+// who has verified non-delivery can claim a specific failed attempt again.
 export async function notifyBookPublished(db, orderId, projectId, publicationId, {
-  env = name => Deno.env.get(name), request = fetch, now = () => new Date().toISOString()
+  env = name => Deno.env.get(name), request = fetch, now = () => new Date().toISOString(), retry
 } = {}) {
   const { data: review, error: reviewError } = await db.from('book_ops_cases')
     .select('status,approved_revision_id').eq('order_id', orderId).eq('book_project_id', projectId).single();
@@ -26,14 +26,27 @@ export async function notifyBookPublished(db, orderId, projectId, publicationId,
   if (publicationError) throw publicationError;
   if (publication?.status !== 'published'
     || publication.snapshot_metadata?.revisionId !== review.approved_revision_id) return 'not-published';
-  const { data: claim, error: claimError } = await db.from('book_ops_cases')
-    .update({ publication_notice_state: 'sending', publication_notice_attempted_at: now() })
-    .eq('order_id', orderId).eq('book_project_id', projectId)
-    .eq('publication_notice_state', 'pending').select('order_id').maybeSingle();
+  const initialAttemptAt = now();
+  const { data: claim, error: claimError } = retry
+    ? await db.rpc('claim_book_publication_notice_retry', {
+      input_order_id: orderId,
+      input_publication_id: publicationId,
+      input_failed_attempt_at: retry.failedAttemptAt,
+      input_actor: retry.actorId,
+      input_reason: retry.reason
+    })
+    : await db.from('book_ops_cases')
+      .update({ publication_notice_state: 'sending', publication_notice_attempted_at: initialAttemptAt })
+      .eq('order_id', orderId).eq('book_project_id', projectId)
+      .eq('publication_notice_state', 'pending').select('order_id').maybeSingle();
   if (claimError) throw claimError;
   if (!claim) return 'unchanged';
 
+  const attemptAt = retry ? claim.attemptedAt : initialAttemptAt;
+  const deliveryKey = retry ? claim.retryId : orderId;
+  const emailKey = retry ? `book-published/${orderId}/${deliveryKey}` : `book-published/${orderId}`;
   let channel = null;
+  let providerAccepted = false;
   try {
     const { data: project, error: projectError } = await db.from('book_projects')
       .select('owner_user_id').eq('id', projectId).single();
@@ -53,11 +66,12 @@ export async function notifyBookPublished(db, orderId, projectId, publicationId,
         const response = await request('https://api.line.me/v2/bot/message/push', {
           method: 'POST', signal: AbortSignal.timeout(10000),
           headers: { Authorization: `Bearer ${lineToken}`, 'Content-Type': 'application/json',
-            'X-Line-Retry-Key': orderId },
+            'X-Line-Retry-Key': deliveryKey },
           body: JSON.stringify({ to: connection.line_user_id, messages: [{ type: 'text', text: message }] })
         });
         if (!response.ok && !(response.status === 409 && response.headers.get('x-line-accepted-request-id')))
           throw Error(`LINE ${response.status}`);
+        providerAccepted = true;
       }
     }
     // A completion notice is transactional. New accounts without a preference
@@ -70,11 +84,12 @@ export async function notifyBookPublished(db, orderId, projectId, publicationId,
         const response = await request('https://api.resend.com/emails', {
           method: 'POST', signal: AbortSignal.timeout(10000),
           headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`,
-            'Content-Type': 'application/json', 'Idempotency-Key': `book-published/${orderId}` },
+            'Content-Type': 'application/json', 'Idempotency-Key': emailKey },
           body: JSON.stringify({ from: env('SUPPORTER_INVITE_FROM') || 'たて糸♾️よこ糸 <hello@tateito-yokoito.jp>',
             to: account.user.email, subject: '【たて糸♾️よこ糸】Webブックを公開しました', text: message })
         });
         if (!response.ok) throw Error(`Email ${response.status}`);
+        providerAccepted = true;
       }
     }
     const { error: updateError } = await db.from('book_ops_cases').update({
@@ -82,14 +97,19 @@ export async function notifyBookPublished(db, orderId, projectId, publicationId,
       publication_notice_channel: channel,
       publication_notice_sent_at: channel ? now() : null,
       publication_notice_error: null
-    }).eq('order_id', orderId).eq('publication_notice_state', 'sending');
+    }).eq('order_id', orderId).eq('publication_notice_state', 'sending')
+      .eq('publication_notice_attempted_at', attemptAt);
     if (updateError) throw updateError;
     return channel || 'unavailable';
-  } catch {
+  } catch (error) {
+    // A provider acceptance followed by a database error is still a send.
+    // Leave the attempt claimed; never make it eligible for another send.
+    if (providerAccepted) throw error;
     await db.from('book_ops_cases').update({ publication_notice_state: 'failed',
       publication_notice_channel: channel,
       publication_notice_error: 'Delivery failed'
-    }).eq('order_id', orderId).eq('publication_notice_state', 'sending');
+    }).eq('order_id', orderId).eq('publication_notice_state', 'sending')
+      .eq('publication_notice_attempted_at', attemptAt);
     return 'failed';
   }
 }
