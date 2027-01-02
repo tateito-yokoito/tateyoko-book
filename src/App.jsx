@@ -35,6 +35,7 @@ import { List as ListIcon, Bell, BookOpen, Camera, Check, ChevronLeft, ChevronRi
 import { createClient } from "@supabase/supabase-js";
 import { logActivity } from "./lib/activityLog.js";
 import { createSupportJourney } from './lib/supportJourney.js';
+import { attachedPaperPhoto } from "./lib/paperPhotoIdentity.js";
 import { inlineBookPhotoPreview, loadBookPhotoPreview, loadBookWork, measureBookPhotos } from "./lib/bookWork.js";
 import { editionFromBookWork } from "./lib/bookEditionAdapter.js";
 import { currentPaper } from "../supabase/functions/_shared/bookPaper.js";
@@ -18902,11 +18903,11 @@ export function Scene_BookBuilder({
             saved = { id: data, asset_type:"photo", url:photo.url, paperPreviewUrl:photo.paperPreviewUrl, recordReference:true, recordAssetId:photo.record.id, caption:photo.caption };
           } else if (supabaseClient.attachMedia) {
             const result = await supabaseClient.attachMedia(storyId, photo.file);
-            const path = result.path || result.doc?.stories?.find(item => item.id === storyId)?.photos?.at(-1)?.path;
+            const { path, id: attachedId } = attachedPaperPhoto(result, storyId);
             if (!path) throw Error("追加した写真を確認できませんでした。");
             const { data, error } = await supabaseClient.storage.from("photos").createSignedUrl(path, 3600);
             if (error || !data?.signedUrl) throw error || Error("写真を開けませんでした。");
-            let mediaId = result.id;
+            let mediaId = attachedId;
             if (!mediaId && !result.doc) {
               const lookup = await supabaseClient.from("media_assets").select("id").eq("answer_id",storyId).eq("storage_path",path).single();
               if (lookup.error || !lookup.data?.id) throw lookup.error || Error("追加した写真を確認できませんでした。");
@@ -18934,6 +18935,7 @@ export function Scene_BookBuilder({
         if (selectedId === photo.id) selectedId = saved.id;
         photos.push({ ...photo, url: saved.url, id:saved.id, storage_path:saved.storage_path, file:undefined });
       }
+      if (new Set(photos.map(p => p.id)).size !== photos.length) throw Error("写真を区別できないため、保存を中止しました。");
       const variant = selectedBookPhotoLayout(editStory, editVariants, true, true);
       const choices = { ...paperPhotoChoices, [storyId]: choicesForPaperEdit({ ...paperEdit, variant }, photos) };
       const sizes = { ...paperPhotoSizes };
@@ -19437,7 +19439,7 @@ export function Scene_BookBuilder({
                   qualityByPhoto={photoQualityByStory.get(editStory.id)}
                   story={editStory} photos={paperEdit.photos} previewUrl={photo => loadedPhotoPreviews.get(photo.url) || photo.paperPreviewUrl || photo.url} variant={selectedBookPhotoLayout(editStory, editVariants, true, true)}
                   variants={Object.keys(editVariants)} busy={workSaving || paperAdding} error={paperEditError}
-                  initialSelectedId={paperEdit.selectedId}
+                  selectedId={paperEdit.selectedId}
                   onPhotoSelect={selectedId => setPaperEdit(current => ({ ...current, selectedId }))}
                   draftActions={<div className="book-finishing__photo-draft-actions">
                     {paperPhotoChanged ? <div className="wide-save photo-save">

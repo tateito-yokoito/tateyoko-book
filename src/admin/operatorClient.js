@@ -1,3 +1,4 @@
+import { studioPaperLayout } from "../lib/paperPhotoIdentity.js";
 // No customer credentials, refresh tokens, local drafts or global admin client in the app frame.
 export function createOperatorClient(session, send, notify, {supabaseUrl,readDailySky,uploadStudioRecord,saveDraftBookPdf} = {}) {
  const {recipient,mode,project}=session
@@ -291,7 +292,7 @@ export function createOperatorClient(session, send, notify, {supabaseUrl,readDai
    if(name==='book_cover_settings'){
     const pid=filters.find(([k])=>k==='book_project_id')?.[1]
     if(pid)covers.set(pid,data[0]?.updated_at??null)
-    if(d&&project===pid)data=[{...d.doc.coverSettings,book_project_id:pid,title:d.doc.title,subtitle:d.doc.subtitle,footer_text:d.doc.footerText,cloth_color:d.doc.coverSettings?.cloth_color ?? d.doc.color,cover_photo_path:d.doc.coverPath,cover_photo_transform:d.doc.transform,paper_layout:{...d.doc.coverSettings?.paper_layout,choices:d.doc.choices}}]
+    if(d&&project===pid)data=[{...d.doc.coverSettings,book_project_id:pid,title:d.doc.title,subtitle:d.doc.subtitle,footer_text:d.doc.footerText,cloth_color:d.doc.coverSettings?.cloth_color ?? d.doc.color,cover_photo_path:d.doc.coverPath,cover_photo_transform:d.doc.transform,paper_layout:studioPaperLayout(d.doc,project)}]
    }
    if(d&&name==='family_person_relations'){
     const family=filters.find(([key,,type])=>key==='family_id'&&type==='eq')?.[1]
