@@ -3396,5 +3396,31 @@
     "realRecipientNotificationSentByQA": false,
     "customerDataWritten": false,
     "stripeOrPrintingChanges": false
+  },
+  "databaseMaintenance20270102": {
+    "completedAt": "2027-01-02T14:01:22Z",
+    "command": "VACUUM (ANALYZE, SKIP_LOCKED, TRUNCATE OFF, PARALLEL 0, INDEX_CLEANUP ON) net._http_response",
+    "nightly": {
+      "name": "ops-pg-net-response-maintenance",
+      "scheduleUTC": "7 18 * * *",
+      "activeVerified": true,
+      "testCronSucceeded": true,
+      "testScheduleRemoved": true,
+      "rollback": "select cron.unschedule('ops-pg-net-response-maintenance')"
+    },
+    "verification": {
+      "expiryBefore20CallsMeanMs": 74642.55,
+      "expiryAfter22CallsTotalMsRounded": 1,
+      "expiryAfterSharedBlocksRead": 0,
+      "pendingAt140714UTC": 0,
+      "lockWaitsAt140714UTC": 0,
+      "rest140123To140635UTC": {
+        "requests": 65,
+        "503": 0
+      },
+      "schemaReloadCauseConfirmed": false
+    },
+    "customerDataWritten": false,
+    "applicationDeploymentChanged": false
   }
 }
