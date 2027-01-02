@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2027-01-02",
-  "vercelDeploymentId": "dpl_J7tvnKMtuW21uGyyWZiYFTWgtt7k",
-  "previousVercelDeploymentId": "dpl_Dw9EQoaJE77VsQTwyLYsHu6ohMVw",
-  "sourceBranch": "codex/family-profile-name-input",
-  "sourceCommit": "f08e04e95e4f00f8fe2c2d32baba04faaf1f256d",
-  "mainJsAsset": "assets/app-Yad-gk9e.js",
-  "mainJsSha256": "08412d8c4cd88d2c8bb2fd1af733d913acbf74fc8cc4c1bac004ab1164debad4",
-  "entryJsAsset": "assets/app-Yad-gk9e.js",
-  "entryJsSha256": "08412d8c4cd88d2c8bb2fd1af733d913acbf74fc8cc4c1bac004ab1164debad4",
-  "familyJsAsset": "assets/FamilyPlaceApp-imkU1aKS.js",
-  "familyJsSha256": "e36df6e5c35b1590fbbd131ea40ea71002d5d6b7b6169a32f9fb2e8ba7581bd3",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-BX6Jy4g1.js",
-  "bookProductionJsSha256": "2f74581375f01693af172e063476ab5901253bdefda3762d5abd4a8ba716764b",
+  "vercelDeploymentId": "dpl_6bzv36B2UaiuddmKhPai8pjGwKEn",
+  "previousVercelDeploymentId": "dpl_J7tvnKMtuW21uGyyWZiYFTWgtt7k",
+  "sourceBranch": "codex/family-home-fast-20270102",
+  "sourceCommit": "fe975d0a62158a04d584c12234035b84d356bb9e",
+  "mainJsAsset": "assets/app-Nh8Ujatu.js",
+  "mainJsSha256": "e4a632ae6f8bf1a434a78587707610aa2305e3400bde9d365a2b0a42e990c372",
+  "entryJsAsset": "assets/app-Nh8Ujatu.js",
+  "entryJsSha256": "e4a632ae6f8bf1a434a78587707610aa2305e3400bde9d365a2b0a42e990c372",
+  "familyJsAsset": "assets/FamilyPlaceApp-Cdcw_o6T.js",
+  "familyJsSha256": "aa1e14ea77980f90f83df311c411cb83a9e69b48d175cd8b2081171cf05fbe54",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-BbyJAPR5.js",
+  "bookProductionJsSha256": "703a72ec7f72b0b420c3f05d2c0b8729dee20380af7fa18c343c5a06d03cae91",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -160,8 +160,8 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-Di4N7bOJ.js",
-  "adminJsSha256": "fa247cdd80c2db3a41057af1305aa02e59c00ffffc5e06ac590926f4aaac27be",
+  "adminJsAsset": "assets/AdminReview-euIK4cBm.js",
+  "adminJsSha256": "7f5d985c6955aa6a7422623dbb82b465a0b6b2b455d241bb960ac61868fca904",
   "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CCc7pp-X.js",
   "guestCheckoutJsSha256": "f46354815aeaf0eef688985438cf1550e5dcbd81fbe516f342d2bc51a4c25f14",
   "familyDesktopRelease": {
@@ -3246,8 +3246,8 @@
     "actualRefundOrExternalNotification": false,
     "rollback": "Remove the single flag under the release lock; preserve orders, processor/refund records and any manual intake; reconcile previously submitted refunds."
   },
-  "individualJsAsset": "assets/BankTransferApplicationPreview-CCA2KRR1.js",
-  "individualJsSha256": "8bf72ee539441e5d178b7326fe8e0abb916df4e6e4065d3c11606262f330040d",
+  "individualJsAsset": "assets/BankTransferApplicationPreview-rrE8tOdp.js",
+  "individualJsSha256": "4dd888088dad221f9edce3b245a5f1bcf0d35f054a84327dca485a34e05a0c17",
   "studioPhotoIdentityRelease": {
     "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/321",
     "testDeploymentId": "dpl_21AzPRGf4C5TGeyiG7uVWzi46Xki",
@@ -3333,6 +3333,28 @@
       "asset": "assets/family-place-Bl6EFJl3.js",
       "sha256": "3b81e4a8d3675601a741ca06f60cb100128a0da752c9f4e11662cd47c944cf4c"
     },
+    "customerDataWritten": false
+  },
+  "familyHomeFastReadsRelease": {
+    "pullRequests": [
+      328,
+      330
+    ],
+    "testDeploymentId": "dpl_B9jwUCoVNUsqKUw7s9gWC2ociJcM",
+    "deploymentId": "dpl_6bzv36B2UaiuddmKhPai8pjGwKEn",
+    "commit": "fe975d0a62158a04d584c12234035b84d356bb9e",
+    "rollbackDeploymentId": "dpl_J7tvnKMtuW21uGyyWZiYFTWgtt7k",
+    "additionalDatabaseOnlyCommit": "113a03abf45bc81c786da548c5e536961fb13ed3",
+    "migrations": [
+      "20270102131709 family_home_fast_reads",
+      "20270102132112 family_home_growth_source_candidates"
+    ],
+    "changes": "Home roster, scoped tree reads, pagination and layout. Candidate filtering for home activity. No Edge, billing, auth settings or renderer changes. Both DB migrations backward compatible with prior web bundle.",
+    "verification": [
+      "Family tests 122 passed with local JSX loader; isolated scale check 146, 500, 800. Authenticated TEST app/demo parity 390/768/1024/1440/1920 passed.",
+      "Production asset hashes matched staging. Site, legal, app, demo, admin and individual entry points verified.",
+      "Read-only production check: summary stats/news digests identical after follow-up SQL. Cold activity aggregate exceeded 8s during migration. Transient PGRST002/503 during API schema reload recovered. Mac Safari web app normal and narrow layout opened near family and all 146. No physical phone test. Successful read RPCs 200, tree 318-558ms, asynchronous activity 2929-3122ms."
+    ],
     "customerDataWritten": false
   }
 }
