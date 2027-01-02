@@ -1,3 +1,4 @@
+import { watchFamilyLogin } from './lib/loginFeedback.js';
 import { interviewRing, mergeInterviewRing } from './lib/privateInterviewRing.js';
 import { isStudioPreparing } from './StudioPreparationNotice.jsx';
 import {unionFields,supportsUnionDetails} from './lib/treeUnion.js';
@@ -102,6 +103,7 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   const treeReturnKey = treePreview ? 'tateyoko.familyTreePreview.return.v1'
     : publicDemo ? 'tateyoko.publicDemo.familyTreeReturn.v1'
     : 'tateyoko.familyTreeReturn.v1';
+  const [loginUnavailable, setLoginUnavailable] = useState(false);
   const [user, setUser] = useState(() => publicDemo ? publicDemoUser : undefined);
   const [accountIdentity, setAccountIdentity] = useState(null);
   const [demoLoginOpen, setDemoLoginOpen] = useState(false);
@@ -759,18 +761,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
   }, [selfId,publicDemo,dataClient,demo,treePreview,personAccountScope,user?.id,contextualRecords,canPublishTsumugi]);
   useEffect(() => {
     if (publicDemo) return undefined;
-    let live = true;
-    let sessionChanged = false;
-    dataClient.auth.getSession().then(({ data }) => {
-      if (live && !sessionChanged) setUser(data?.session?.user || null);
-    }).catch(() => {
-      if (live && !sessionChanged) setUser(null);
-    });
-    const { data } = dataClient.auth.onAuthStateChange((_event, session) => {
-      sessionChanged = true;
-      if (live) setUser(session?.user || null);
-    });
-    return () => { live = false; data.subscription.unsubscribe(); };
+    return watchFamilyLogin(dataClient.auth, next => {
+      setLoginUnavailable(false);
+      setUser(next);
+    }, () => { setLoginUnavailable(true); setUser(null); });
   }, [publicDemo,dataClient]);
   useEffect(() => {
     if (publicDemo || !user?.id) { setAccountBookStarted(null); return undefined; }
@@ -2007,6 +2001,10 @@ export default function FamilyPlaceApp({ publicDemo = false, demo = publicFamily
     ? <FamilyPlaceDemoLogin client={dataClient} onBack={() => setDemoLoginOpen(false)}
         onAuthenticated={setUser}/>
     : <><div className="fp-auth-navigation"><a href="/"><ChevronLeft aria-hidden="true"/>公式サイトへ戻る</a></div>
+      {loginUnavailable && <div className="px-4 py-2 text-center text-sm" role="status">
+        ログイン状態を確認できませんでした。
+        <button type="button" className="underline py-2" onClick={() => window.location.reload()}>もう一度確認する</button>
+      </div>}
       <Scene_Login familyPlaceLogin familyLineInvite={lineVerificationInvite}
       familyTrialSave={entryParams.get("return_trial") === "1"} onLogin={() =>
       dataClient.auth.getUser().then(({ data }) => setUser(data.user))} />
