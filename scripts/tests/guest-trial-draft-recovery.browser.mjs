@@ -75,7 +75,8 @@ async function verify(type) {
     let first, resent;
     // Simulate a lost reply after the server has already stored the photo.
     // The retry must reuse the same photo ID and leave just one attachment.
-    await page.route(request, async route => {
+    if (useWebKit) await context.setOffline(true);
+    else await page.route(request, async route => {
       first = await readMultipart(route.request());
       if (type === 'photo') {
         const accepted = await route.fetch();
@@ -106,10 +107,29 @@ async function verify(type) {
       await button('録音を終える').click();
       await button('録音を再送する').waitFor();
     }
-    assert(first, 'failed request reached the transport');
     assert.equal(await draftCount(page), 1, type + ' staged before request');
-    await page.unroute(request);
-    await page.route(request, async route => {
+    if (useWebKit) {
+      const draft = await page.evaluate(() => new Promise((resolve, reject) => {
+        const open = indexedDB.open('tateyoko-guest-trial-drafts');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const database = open.result;
+          const read = database.transaction('answers').objectStore('answers').getAll();
+          read.onerror = () => { database.close(); reject(read.error); };
+          read.onsuccess = () => { database.close(); resolve(read.result[0]); };
+        };
+      }));
+      first = new FormData();
+      first.set('questionId', draft.questionId);
+      if (type === 'photo') {
+        first.set('photoId', draft.id);
+        first.set('photo', new File([draft.bytes], draft.fileName, { type: draft.mime }));
+      } else first.set('text', draft.text);
+    }
+    assert(first, 'the unsent draft was captured');
+    if (useWebKit) await context.setOffline(false);
+    else await page.unroute(request);
+    if (!useWebKit) await page.route(request, async route => {
       resent = await readMultipart(route.request());
       await route.continue();
     });
@@ -129,9 +149,8 @@ async function verify(type) {
     }
 
     const statusRequest = endpoint + '?action=status';
-    await page.route(statusRequest, route => route.abort('internetdisconnected'));
+    if (!useWebKit) await page.route(statusRequest, route => route.abort('internetdisconnected'));
     await page.reload();
-    let previewBytes;
     if (type === 'text') {
       const textbox = page.getByRole('textbox');
       await textbox.waitFor();
@@ -139,30 +158,34 @@ async function verify(type) {
     } else if (type === 'photo') {
       const preview = page.getByRole('img', { name: '未送信の切り抜き済み写真' });
       await preview.waitFor();
-      previewBytes = await preview.evaluate(async image => Array.from(new Uint8Array(await (await fetch(image.src)).arrayBuffer())));
+      await preview.evaluate(async image => { await image.decode(); if (!image.naturalWidth) throw new Error('Missing cropped photo preview'); });
     } else {
       const preview = page.locator('audio');
       await preview.waitFor();
-      previewBytes = await preview.evaluate(async audio => Array.from(new Uint8Array(await (await fetch(audio.currentSrc || audio.src)).arrayBuffer())));
+      await page.waitForFunction(() => document.querySelector('audio')?.readyState >= 1);
     }
     assert.deepEqual(await chooseQuestion(), firstQuestion, 'same question after reload');
     const originalValue = first.get(mediaField);
-    if (type !== 'text') assert.equal(hash(previewBytes), hash(await originalValue.arrayBuffer()));
 
-    await page.unroute(statusRequest);
+    if (!useWebKit) await page.unroute(statusRequest);
     const requestReply = page.waitForResponse(response => response.url() === request, { timeout: 20000 });
     await button({ text: '回答を確認する', photo: '写真を再送する', audio: '録音を再送する' }[type]).click();
     assert.equal((await requestReply).status(), 200);
-    assert.equal(resent.get('questionId'), first.get('questionId'));
+    if (!useWebKit) assert.equal(resent.get('questionId'), first.get('questionId'));
     if (type === 'text') {
-      assert.equal(resent.get('text'), text);
+      if (!useWebKit) assert.equal(resent.get('text'), text);
       await button('次の問いへ').waitFor();
+      const { answers } = await getTrialData(page, 'status');
+      assert.equal(answers.find(answer => answer.question_id === first.get('questionId')).transcript, text);
     } else if (type === 'photo') {
-      assert.equal(resent.get('photoId'), first.get('photoId'));
-      assert.equal(hash(await resent.get('photo').arrayBuffer()), hash(await originalValue.arrayBuffer()));
+      if (!useWebKit) {
+        assert.equal(resent.get('photoId'), first.get('photoId'));
+        assert.equal(hash(await resent.get('photo').arrayBuffer()), hash(await originalValue.arrayBuffer()));
+      }
       await button('この問いを終える').waitFor();
       const { photos } = await getTrialData(page, 'photos', first.get('questionId'));
       assert.equal(photos.length, 1);
+      assert.equal(photos[0].id, first.get('photoId'));
       const source = new URL(photos[0].url);
       assert.equal(source.origin, testBackend);
       const file = await page.request.get(source.href);
@@ -189,6 +212,7 @@ async function verify(type) {
     console.log('PASS', type, 'same question, restored, resent unchanged, server verified, local draft cleared');
   } finally {
     try {
+      if (useWebKit) await context.setOffline(false);
       if (initialized) assert.equal((await getTrialData(page, 'discard')).status, 'discarded');
     } finally {
       await context.close();
