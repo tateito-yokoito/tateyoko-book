@@ -8,13 +8,13 @@ import {createRoot} from 'react-dom/client'
 import {Scene_BookBuilder} from './src/App.jsx'
 window.mount = (operator, initialStepIndex) => {
   window.signs = 0
-  const q = { order:async()=>({data:[]}), select:()=>q, eq:()=>q, maybeSingle:async()=>({data:{title:'テスト',cover_photo_path:'test.jpg'}}) }
+  const q = { order:async()=>({data:[]}), select:()=>q, eq:()=>q, maybeSingle:async()=>({data:{title:'テスト',shipping_address:{recipient_name:'架空のお届け先'},cover_photo_path:'test.jpg'}}) }
   const client = { operator, from:()=>q, functions:{invoke:async()=>({data:{success:true,contributions:[]}})}, rpc:async name=>({data:name==='get_book_work'?{answer_ids:[]}:[]}), storage:{from:()=>({
     createSignedUrl:async()=>({data:{signedUrl:'https://cover.test/image/'+ ++window.signs}})
   })}}
   createRoot(document.querySelector('main')).render(<Scene_BookBuilder adminPreviewClient={client}
     user={{id:'test'}} bookProjectId="test" project={{purchased_edition_v2:'premium'}}
-    initialBookStories={[]} initialStepIndex={initialStepIndex} mayPay={!operator} onBack={()=>{}}/>)
+    initialBookStories={[]} initialStepIndex={initialStepIndex} mayPay={true} onBack={()=>{}}/>)
 }`},jsx:"automatic",bundle:true,write:false,platform:'browser',outfile:'bundle.js',loader:{'.wav':'empty','.wasm':'empty','.css':'empty'},
 banner:{js:'const testGlob=()=>({});'},define:{'import.meta.glob':'testGlob','import.meta.env':JSON.stringify({VITE_SUPABASE_ANON_KEY:'test',VITE_SUPABASE_URL:'https://cover.test'}),'process.env.NODE_ENV':'"production"'}})
 const browser = await chromium.launch({executablePath:process.env.CHROME_PATH})
@@ -41,9 +41,17 @@ try {
     const steps = p.locator('.book-finishing__steps button')
     await steps.first().waitFor()
     if(operator){
-      assert.equal(await steps.count(),2)
-      assert.equal(await p.locator('.book-finishing__shipping, .book-finishing__order-footer').count(),0)
-      assert.equal(await p.getByText('次へ',{exact:true}).count(),0)
+      assert.equal(await steps.count(),3)
+      const order = p.locator('.book-finishing__order')
+      await order.getByText('郵便番号',{exact:true}).waitFor()
+      assert.equal(await order.locator('.book-finishing__shipping-fields span').count(),6)
+      assert.equal(await order.locator('input,select:enabled,button:enabled,a[href]').count(),0)
+      assert.ok(await order.locator('select:disabled').count() >= 2)
+      assert.ok(await p.locator('.book-finishing__order-footer button').isDisabled())
+      assert.ok(!(await order.innerText()).includes('架空のお届け先'))
+      await steps.nth(1).click()
+      await p.getByText('次へ',{exact:true}).click()
+      await order.getByText('郵便番号',{exact:true}).waitFor()
       if(operator!=='support'){
         await p.waitForFunction(()=>window.signs===1)
         expired = true
@@ -61,7 +69,10 @@ try {
       assert.equal(await p.evaluate(()=>window.signs),operator==='support'?2:1)
     } else {
       assert.equal(await steps.count(),3)
-      await p.locator('.book-finishing__shipping input').first().waitFor()
+      const name = p.locator('.book-finishing__shipping input').first()
+      await name.fill('テスト本人')
+      assert.equal(await name.inputValue(),'テスト本人')
+      assert.ok(await p.locator('.book-finishing__order select:enabled').count() >= 2)
     }
     assert.deepEqual(errors,[])
     console.log(width,operator||'customer','passed')

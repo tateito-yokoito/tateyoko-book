@@ -1,10 +1,3 @@
-// Administrative sessions can prepare a book but never enter customer order details.
-export function builderSteps(client, operatorDraft) {
-  const steps = [[0, "表紙"], [2, "紙面"]];
-  if (!client?.operator && !operatorDraft && !client?.adminReadOnly) steps.push([3, "注文"]);
-  return steps;
-}
-
 // Operator URLs expire after 45s. Consume the URL immediately, keeping the
 // decoded source local to the mounted editor even when the cover tab closes.
 export async function loadOperatorCover(storage, path, signal) {

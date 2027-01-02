@@ -52,7 +52,7 @@ import PaperStoryIndex from "./PaperStoryIndex.jsx";
 import { PaperVoice } from "./PaperVoice.jsx";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import BookPaperPhotoEditor from "./BookPaperPhotoEditor.jsx";
-import { builderSteps, loadOperatorCover } from "./lib/bookBuilderAccess.js";
+import { loadOperatorCover } from "./lib/bookBuilderAccess.js";
 import CoverPhotoFrame, { normalizeCoverPhotoTransform } from "./CoverPhotoFrame.jsx";
 import CoverPhotoCorrectionFlow from "./CoverPhotoCorrectionFlow.jsx";
 import BookPaperStoryEditor from "./BookPaperStoryEditor.jsx";
@@ -17509,8 +17509,8 @@ export function Scene_BookBuilder({
   const [unconfirmedReprints, setUnconfirmedReprints] = useState(null);
   const paidStandardReprints = project?.ordered_standard_extra_copy_count;
   const paidPremiumReprints = project?.ordered_premium_copy_count;
-  const steps = builderSteps(supabaseClient, operatorDraft);
-  const operatorWorkspace = !steps.some(([index]) => index === 3);
+  const steps = [[0, "表紙"], [2, "紙面"], [3, "注文"]];
+  const operatorWorkspace = Boolean(supabaseClient?.operator || operatorDraft || supabaseClient?.adminReadOnly);
   const mayPay = !operatorWorkspace && allowPayment;
   const mayFinalize = !operatorWorkspace && allowFinalize;
   const mayViewShipping = !operatorWorkspace && allowShipping;
@@ -17528,7 +17528,7 @@ export function Scene_BookBuilder({
   // of whether its creator bought it for themselves or received it as a gift.
   const [stepIndex, setStepIndex] = useState(() => Math.max(
     0,
-    Math.min(Number(initialStepIndex || 0), operatorWorkspace ? 2 : 3)
+    Math.min(Number(initialStepIndex || 0), 3)
   ));
   const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
   const [coverAttempt, retryCover] = useState(0);
@@ -17708,7 +17708,7 @@ export function Scene_BookBuilder({
       '記録から添えた写真を固定できませんでした。紙面をご確認ください。'));
   };
 
-  const shouldLoadOrderQuote = !readOnly && mayPay &&
+  const shouldLoadOrderQuote = !readOnly && (mayPay || (commerceV2Project && supabaseClient?.operator === "studio")) &&
     (onPurchase || commerceV2Project) && bookProjectId && !completedBook;
   const orderQuoteKey = shouldLoadOrderQuote ? JSON.stringify([
     bookProjectId, commerceV2Project, standardExtraCopyCount, premiumCopyCount,
@@ -19149,7 +19149,7 @@ export function Scene_BookBuilder({
                   onClick={()=>switchPaperMode(mode)}><Icon size={17} aria-hidden="true" style={{display:"inline-block",verticalAlign:"-0.18em",marginRight:4}}/>{label}{dirty && <span className="edit-dot" aria-hidden="true"/>}</button>)}
             </div>
           </div> : <h1>BOOKを仕上げる</h1>}
-          <nav className="book-finishing__steps" aria-label="BOOKを仕上げる工程" style={operatorWorkspace ? {gridTemplateColumns:"repeat(2,minmax(0,1fr))"} : undefined}>
+          <nav className="book-finishing__steps" aria-label="BOOKを仕上げる工程">
             {steps.map(([index, label], position) => (
               <button key={index} type="button" data-admin-read-action disabled={paperEditing}
                 onClick={() => setStepIndex(index)} aria-current={(stepIndex === 1 ? 2 : stepIndex) === index ? "step" : undefined}>
@@ -19207,8 +19207,8 @@ export function Scene_BookBuilder({
                     }}>
                     <Play size={16} aria-hidden="true" />動画で実物を見る
                   </button>
-                  {!operatorWorkspace && <p className="book-finishing__cover-hint" aria-hidden={shownCover === purchasedCover}
-                    style={{ visibility: shownCover === purchasedCover ? "hidden" : "visible" }}>注文で増刷できます</p>}
+                  <p className="book-finishing__cover-hint" aria-hidden={shownCover === purchasedCover}
+                    style={{ visibility: shownCover === purchasedCover ? "hidden" : "visible" }}>注文で増刷できます</p>
                 </div>
               </div>
               <div className="book-finishing__cover-stage">
@@ -19262,7 +19262,7 @@ export function Scene_BookBuilder({
                       <span style={{backgroundColor: standardReprintColor(color.value).swatch ?? color.value}} aria-hidden="true" />{color.shortLabel}
                     </button>)}
                   </div>
-                  {!operatorWorkspace && <p className="book-finishing__cover-hint">増刷時に、複数の色も追加できます。</p>}
+                  <p className="book-finishing__cover-hint">増刷時に、複数の色も追加できます。</p>
                   {!readOnly && <div className="book-finishing__cover-photo-tools">
                     <button type="button" className="book-finishing__control"
                       onClick={() => setCoverPhotoCorrectionOpen(true)}>
@@ -19639,7 +19639,7 @@ export function Scene_BookBuilder({
           </>
         )}
 
-        {!operatorWorkspace && stepIndex === 3 && (
+        {stepIndex === 3 && (
           orderCompleted || orderCompletedAt ? (
             <div className="glass-card p-7 text-center">
               <p className="text-white/82 text-[1.05rem] text-narrative">注文を受け付けました</p>
@@ -19661,6 +19661,7 @@ export function Scene_BookBuilder({
           ) : (
             <div className="book-finishing__order">
               <div className="book-finishing__order-inputs">
+                {operatorWorkspace && <p className="text-sm">注文画面のプレビューです。入力・注文はできません。</p>}
                 {unconfirmedReprints && <div className="glass-card space-y-2 p-4 text-sm">
                   <p>旧設定に確認が必要な増刷冊数があります。今回の金額には含めていません。</p>
                   {canSubmitOrder && <button type="button" className="book-finishing__control"
@@ -19783,7 +19784,7 @@ export function Scene_BookBuilder({
                     <p className="book-finishing__reprint-inquiry text-xs leading-relaxed text-white/45">
                       31冊以上をご希望の場合は、お気軽にご連絡ください。
                       <a
-                        href={bulkReprintInquiryHref}
+                        href={operatorWorkspace ? undefined : bulkReprintInquiryHref}
                         className="ml-2 text-white/55 underline decoration-white/25 underline-offset-4"
                       >
                         メール
@@ -19801,10 +19802,10 @@ export function Scene_BookBuilder({
                     </p>
                   </div>
                 )}
-                {mayViewShipping && <fieldset
+                {(operatorWorkspace || mayViewShipping) && <fieldset
                   disabled={readOnly || viewerOnly || !mayPay || !mayFinalize} className="glass-card book-finishing__shipping">
                   <h2 className="book-finishing__heading">お届け先</h2>
-                  <BookShippingFields address={shippingAddress}
+                  <BookShippingFields previewOnly={operatorWorkspace} address={shippingAddress}
                     setAddress={setShippingAddress} />
                 </fieldset>}
               </div>
@@ -19905,7 +19906,7 @@ export function Scene_BookBuilder({
                         <button type="button" onClick={retryCoverSettingsSave} className="book-finishing__control">もう一度保存</button>
                       </div>
                     )}
-                    {!canSubmitOrder && <p className="mt-2 text-xs">ご注文は制作管理者または共同管理者が行えます。</p>}
+                    {!operatorWorkspace && !canSubmitOrder && <p className="mt-2 text-xs">ご注文は制作管理者または共同管理者が行えます。</p>}
                     {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
                   </div>
                 </div>
@@ -19950,15 +19951,15 @@ export function Scene_BookBuilder({
             戻る
           </button>
 
-          {operatorWorkspace && stepIndex >= 2 ? null : stepIndex < 3 ? (
+          {stepIndex < 3 ? (
             <button type="button" disabled={paperEditing} onClick={() => setStepIndex(stepIndex === 2 ? 3 : 2)} className="book-finishing__primary">次へ</button>
           ) : !completedBook && (
             <div className="book-finishing__order-footer">
               {displayedOrderAmount > 0 && canSubmitOrder &&
                 <p className="text-xs text-right">次にお支払い画面が開きます</p>}
-              {canSubmitOrder && <button type="button" className="book-finishing__primary"
+              {(canSubmitOrder || operatorWorkspace) && <button type="button" className="book-finishing__primary"
                 disabled={!canSubmitOrder || orderActionDisabled}
-                onClick={purchaseStatus === "checkout_opened" && onReopenCheckout ? onReopenCheckout : submitBookOrder}>
+                onClick={!canSubmitOrder ? undefined : purchaseStatus === "checkout_opened" && onReopenCheckout ? onReopenCheckout : submitBookOrder}>
                 {canCancelCheckout || purchaseStatus === "checkout_opened" ? "決済画面を開き直す"
                   : workSaving || purchaseStatus === "starting" || purchaseStatus === "checking" ? "注文を準備しています…"
                   : "たて糸♾️よこ糸BOOKを注文する"}

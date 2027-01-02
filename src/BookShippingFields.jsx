@@ -17,7 +17,7 @@ const shippingFields = [
 
 const normalizePostalCode = value => value.normalize("NFKC").replace(/[\s\-−‐‑]/g, "");
 
-export default function BookShippingFields({ address, setAddress }) {
+export default function BookShippingFields({ address, setAddress, previewOnly = false }) {
   const [request, setRequest] = useState(null);
   const [result, setResult] = useState(null);
 
@@ -31,7 +31,7 @@ export default function BookShippingFields({ address, setAddress }) {
   };
 
   useEffect(() => {
-    if (!request) return undefined;
+    if (previewOnly || !request) return undefined;
     const controller = new AbortController();
     const search = async () => {
       try {
@@ -48,7 +48,7 @@ export default function BookShippingFields({ address, setAddress }) {
     };
     search();
     return () => controller.abort();
-  }, [request, setAddress]);
+  }, [request, setAddress, previewOnly]);
 
   const update = (key, value) => {
     setAddress(current => ({ ...current, [key]: value }));
@@ -61,6 +61,13 @@ export default function BookShippingFields({ address, setAddress }) {
       setResult(null);
     }
   };
+
+  // No form controls in the operator preview, including autofill targets.
+  if (previewOnly) return <div className="book-finishing__shipping-fields">
+    {shippingFields.map(([key, label]) => (
+      <span key={key} className="quiet-input flex items-center">{label}</span>
+    ))}
+  </div>;
 
   return <div className="book-finishing__shipping-fields">
     {shippingFields.map(([key, label, autoComplete]) => (
