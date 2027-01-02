@@ -64,7 +64,12 @@ export default function PersonNameFields({ value, onChange, people = [], firstRe
         if (imeEligibleRef.current[key]) rememberReading(key, event.data);
       } : undefined}
       onCompositionEnd={nameField ? event => {
-        if (imeEligibleRef.current[key]) changeName(key,event.currentTarget.value);
+        // A keyboard can commit the final text without another input event.
+        // Existing kanji only limit reading suggestions, not the name edit.
+        const committed = event.currentTarget.value;
+        if (imeEligibleRef.current[key] || committed !== (value[key] ?? '')) {
+          changeName(key,committed);
+        }
         composingRef.current[key] = false;
         imeEligibleRef.current[key] = false;
       } : undefined}

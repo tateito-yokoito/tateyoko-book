@@ -115,7 +115,9 @@ export default function FamilyProfileEditor({studio,client,person,userId,people,
         input_revision:revision.current,input_portrait:portrait,...(copyId && {input_record:copyId}),
       });
       const notice=[r.applied.length?'保存済み：'+r.applied.map(k=>labels[k]).join('、'):'',
-        r.pending.length?'承認待ち：'+r.pending.map(k=>labels[k]).join('、'):''].filter(Boolean).join('　');
+        r.pending.length?'承認待ち：'+r.pending.map(k=>
+          k==='family_name'||k==='given_name' ? labels[k]+'「'+(value[k]||'削除')+'」' : labels[k]
+        ).join('、')+'。承認されるまでは変更前の情報が表示されます。':''].filter(Boolean).join('　');
       setReceipt(notice);setLeaving(false);install(await rpc('family_profile_editor',{}));await onSaved();
       if(back){if(r.pending.length)window.alert(notice);onBack();}
     }catch(e){setError(e.message);}finally{setBusy(false);}
