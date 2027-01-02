@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2027-01-02",
-  "vercelDeploymentId": "dpl_Dw9EQoaJE77VsQTwyLYsHu6ohMVw",
-  "previousVercelDeploymentId": "dpl_99GpNjPgZZKMXD8n7RPYc75yT7Ur",
-  "sourceBranch": "codex/operator-cover-order",
-  "sourceCommit": "fe67f7c26957528780c9b6ae679d4f1feb184d38",
-  "mainJsAsset": "assets/app-swgk6_T4.js",
-  "mainJsSha256": "ab6e41dcec1d4b927eca47ae0e6fa93710c8fb7fc5d02802730008b6ff888c20",
-  "entryJsAsset": "assets/app-swgk6_T4.js",
-  "entryJsSha256": "ab6e41dcec1d4b927eca47ae0e6fa93710c8fb7fc5d02802730008b6ff888c20",
-  "familyJsAsset": "assets/FamilyPlaceApp-CMwdoB-1.js",
-  "familyJsSha256": "f957483b0456bd151ea4cdf33b24d0ec71815f16996d529d00402462294d4c6e",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-9pEggjNH.js",
-  "bookProductionJsSha256": "6bdd5879718a80e16e2a32f5590a3b3b7219c8208291ca57b90bf8cbcfe47277",
+  "vercelDeploymentId": "dpl_J7tvnKMtuW21uGyyWZiYFTWgtt7k",
+  "previousVercelDeploymentId": "dpl_Dw9EQoaJE77VsQTwyLYsHu6ohMVw",
+  "sourceBranch": "codex/family-profile-name-input",
+  "sourceCommit": "f08e04e95e4f00f8fe2c2d32baba04faaf1f256d",
+  "mainJsAsset": "assets/app-Yad-gk9e.js",
+  "mainJsSha256": "08412d8c4cd88d2c8bb2fd1af733d913acbf74fc8cc4c1bac004ab1164debad4",
+  "entryJsAsset": "assets/app-Yad-gk9e.js",
+  "entryJsSha256": "08412d8c4cd88d2c8bb2fd1af733d913acbf74fc8cc4c1bac004ab1164debad4",
+  "familyJsAsset": "assets/FamilyPlaceApp-imkU1aKS.js",
+  "familyJsSha256": "e36df6e5c35b1590fbbd131ea40ea71002d5d6b7b6169a32f9fb2e8ba7581bd3",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-BX6Jy4g1.js",
+  "bookProductionJsSha256": "2f74581375f01693af172e063476ab5901253bdefda3762d5abd4a8ba716764b",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -160,8 +160,8 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-Cmygka5i.js",
-  "adminJsSha256": "2873d0ffbd1842349f2a8a4764011955f13a9c8ed3a2b622d0b82bc0a1318d0e",
+  "adminJsAsset": "assets/AdminReview-Di4N7bOJ.js",
+  "adminJsSha256": "fa247cdd80c2db3a41057af1305aa02e59c00ffffc5e06ac590926f4aaac27be",
   "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CCc7pp-X.js",
   "guestCheckoutJsSha256": "f46354815aeaf0eef688985438cf1550e5dcbd81fbe516f342d2bc51a4c25f14",
   "familyDesktopRelease": {
@@ -3246,8 +3246,8 @@
     "actualRefundOrExternalNotification": false,
     "rollback": "Remove the single flag under the release lock; preserve orders, processor/refund records and any manual intake; reconcile previously submitted refunds."
   },
-  "individualJsAsset": "assets/BankTransferApplicationPreview-W07LTmsP.js",
-  "individualJsSha256": "7e4abd7baa0bb9a5645a05b48f3c1044e7ed2e78009965b82c99f82637ed1675",
+  "individualJsAsset": "assets/BankTransferApplicationPreview-CCA2KRR1.js",
+  "individualJsSha256": "8bf72ee539441e5d178b7326fe8e0abb916df4e6e4065d3c11606262f330040d",
   "studioPhotoIdentityRelease": {
     "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/321",
     "testDeploymentId": "dpl_21AzPRGf4C5TGeyiG7uVWzi46Xki",
@@ -3315,6 +3315,24 @@
       "Synthetic studio, support, view and customer at 390/1440. Cover expiry, retry and order preview. No real order.",
       "TEST app hash, staged and live app/family/BOOK/admin/individual hashes, public HP, terms and privacy, app/demo/admin/individual routes"
     ],
+    "customerDataWritten": false
+  },
+  "familyProfileNameInputRelease": {
+    "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/326",
+    "testDeploymentId": "dpl_F7SN1hEUfVbjGwxiaLfKoY8mBqVx",
+    "deploymentId": "dpl_J7tvnKMtuW21uGyyWZiYFTWgtt7k",
+    "commit": "f08e04e95e4f00f8fe2c2d32baba04faaf1f256d",
+    "rollbackDeploymentId": "dpl_Dw9EQoaJE77VsQTwyLYsHu6ohMVw",
+    "changes": "Frontend only. Keep IME commits over existing kanji names and show requested names pending approval. No DB, Edge, rate limits, auth configuration, payment or PDF service changes.",
+    "verification": [
+      "9 name tests passed",
+      "Three synthetic profiles at 390/1440. IME commit, draft separation, reopen, save and pending state.",
+      "TEST app and profile hashes, staged and live app/family/BOOK/admin/individual hashes, public HP, terms and privacy, app/demo/admin/individual routes"
+    ],
+    "profileAsset": {
+      "asset": "assets/family-place-Bl6EFJl3.js",
+      "sha256": "3b81e4a8d3675601a741ca06f60cb100128a0da752c9f4e11662cd47c944cf4c"
+    },
     "customerDataWritten": false
   }
 }
