@@ -634,18 +634,18 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
     (body.action === "confirm_bank" && (!Number.isSafeInteger(body.amount) || body.amount > 2147483647))) {
     return json({ error: "振込金額、入金日、入金照合番号をご確認ください。" }, 400);
   }
-  const { error } = await admin.rpc("manage_individual_bank_payment", {
+  const { error: bankError } = await admin.rpc("manage_individual_bank_payment", {
     input_actor: auth.user.id, input_id: row.id, input_action: body.action,
     input_amount: body.action === "confirm_bank" ? body.amount : null,
     input_day: body.receivedOn ?? null,
     input_reference: typeof body.reference === "string" ? body.reference : null,
     input_note: typeof body.note === "string" ? body.note : null,
   });
-  if (error?.code === "22023") return json({ error: error.message }, 400);
-  if (error?.code === "42501") return json({ error: error.message }, 403);
-  if (error?.code === "23514") return json({ error: error.message }, 409);
-  if (error?.code === "23505") return json({ error: "この照合番号は既に使用されています。" }, 409);
-  if (error) throw error;
+  if (bankError?.code === "22023") return json({ error: bankError.message }, 400);
+  if (bankError?.code === "42501") return json({ error: bankError.message }, 403);
+  if (bankError?.code === "23514") return json({ error: bankError.message }, 409);
+  if (bankError?.code === "23505") return json({ error: "この照合番号は既に使用されています。" }, 409);
+  if (bankError) throw bankError;
   row = (await getRow(admin, "id", row.id))!;
   return json({ receipt: receipt(row, (await bankReviews(admin, [row.id]))[row.id]) });
 }
