@@ -97,6 +97,7 @@ async function verify(type) {
       const chooser = page.waitForEvent('filechooser');
       await button('画像を選んで補正する').click();
       await (await chooser).setFiles({ name: 'qa-photo.jpg', mimeType: 'image/jpeg', buffer: readFileSync(samplePhoto) });
+      await button('右に回転').click();
       await button('切り抜きを完了').click();
       await button('この写真を使う').waitFor();
       if (useWebKit) await context.setOffline(true);
@@ -119,14 +120,18 @@ async function verify(type) {
           const database = open.result;
           const read = database.transaction('answers').objectStore('answers').getAll();
           read.onerror = () => { database.close(); reject(read.error); };
-          read.onsuccess = () => { database.close(); resolve(read.result[0]); };
+          read.onsuccess = () => {
+            database.close();
+            const { id, questionId, bytes, fileName, mime, text } = read.result[0];
+            resolve({ id, questionId, bytes: bytes && Array.from(new Uint8Array(bytes)), fileName, mime, text });
+          };
         };
       }));
       first = new FormData();
       first.set('questionId', draft.questionId);
       if (type === 'photo') {
         first.set('photoId', draft.id);
-        first.set('photo', new File([draft.bytes], draft.fileName, { type: draft.mime }));
+        first.set('photo', new File([Uint8Array.from(draft.bytes)], draft.fileName, { type: draft.mime }));
       } else first.set('text', draft.text);
     }
     assert(first, 'the unsent draft was captured');
@@ -186,6 +191,7 @@ async function verify(type) {
         assert.equal(hash(await resent.get('photo').arrayBuffer()), hash(await originalValue.arrayBuffer()));
       }
       await button('この問いを終える').waitFor();
+      assert.notEqual(hash(await originalValue.arrayBuffer()), hash(readFileSync(samplePhoto)), 'transformed photo');
       const { photos } = await getTrialData(page, 'photos', first.get('questionId'));
       assert.equal(photos.length, 1);
       assert.equal(photos[0].id, first.get('photoId'));
