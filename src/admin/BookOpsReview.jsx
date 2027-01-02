@@ -8,6 +8,10 @@ const statusLabels = {
   ordered: "印刷会社へ発注済み", printing: "印刷中",
   shipped: "発送済み", delivered: "納品完了"
 };
+const publicationNoticeLabels = {
+  pending: "送信待ち", sending: "配信結果を確認中", sent: "送信済み",
+  failed: "送信失敗", unavailable: "送信可能な宛先なし"
+};
 const next = { approved: "print_ready", print_ready: "ordered", ordered: "printing",
   printing: "shipped", shipped: "delivered" };
 const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900";
@@ -38,6 +42,8 @@ export default function BookOpsReview({ client, role, initialOrderId }) {
   const [shippingAddress, setShippingAddress] = useState("");
   const [printerReference, setPrinterReference] = useState("");
   const [trackingReference, setTrackingReference] = useState("");
+  const [noticeReason, setNoticeReason] = useState("");
+  const [confirmedUndelivered, setConfirmedUndelivered] = useState(false);
   const writable = role === "owner" || role === "operator";
 
   const call = useCallback(async body => {
@@ -59,6 +65,11 @@ export default function BookOpsReview({ client, role, initialOrderId }) {
     }
   }, [call, selected]);
   useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  const noticeAttemptAt = detail?.review.publication_notice_attempted_at;
+  useEffect(() => {
+    setNoticeReason("");
+    setConfirmedUndelivered(false);
+  }, [selected, noticeAttemptAt]);
 
   const run = async (action, fields = {}) => {
     setBusy(true); setError("");
@@ -71,6 +82,7 @@ export default function BookOpsReview({ client, role, initialOrderId }) {
   const photos = (detail?.revision?.snapshot?.media || []).filter(m => m.asset_type === "photo");
   const currentAnswer = answers.find(a => a.id === answerId);
   const nextStatus = detail && next[detail.review.status];
+  const noticeState = detail?.review.publication_notice_state;
 
   return <div className="space-y-5 text-slate-900">
     <header className="flex items-center justify-between gap-3">
@@ -88,7 +100,8 @@ export default function BookOpsReview({ client, role, initialOrderId }) {
           <strong className="block">注文 {c.order_id.slice(0, 8)}</strong>
           <span className="block text-sm">{statusLabels[c.status] || c.status}</span>
           <span className="block text-xs text-slate-600">{formatDate(c.created_at)}</span>
-          {c.notification_error && <span className="block text-xs text-red-700">通知失敗・一覧で確認可</span>}
+          {c.notification_error && <span className="block text-xs text-red-700">運営への校正通知に失敗</span>}
+          {c.publication_notice_state === "failed" && <span className="block text-xs text-red-700">顧客への完成通知に失敗</span>}
         </button>)}
       </section>
       {!detail ? <section className="rounded-xl bg-white p-5">作品を選択してください。</section> :
@@ -167,6 +180,27 @@ export default function BookOpsReview({ client, role, initialOrderId }) {
           {writable && ["pending_review","awaiting_customer","approved"].includes(detail.review.status) &&
             <button className={buttonClass} disabled={busy || detail.review.proof_revision_id !== detail.review.current_revision_id}
               onClick={()=>run("approve")}>BOOK・Webブックを最終承認してWeb公開</button>}
+          {noticeState && <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+            <h4 className="font-semibold">顧客への完成通知</h4>
+            <p className={noticeState === "failed" ? "text-red-700" : ""}>{publicationNoticeLabels[noticeState]}</p>
+            {noticeAttemptAt && <p className="text-sm">送信を試みた日時 {formatDate(noticeAttemptAt)}</p>}
+            {detail.review.publication_notice_sent_at &&
+              <p className="text-sm">送信日時 {formatDate(detail.review.publication_notice_sent_at)}</p>}
+            {writable && noticeState === "failed" && noticeAttemptAt && <>
+              <p className="text-sm">配信事業者の履歴などで未達が確認できた場合に、同じ案件から再送できます。</p>
+              <label className="block">未達を確認した根拠
+                <textarea className={inputClass} rows={2} maxLength={500}
+                  value={noticeReason} onChange={e=>setNoticeReason(e.target.value)} />
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={confirmedUndelivered} onChange={e=>setConfirmedUndelivered(e.target.checked)} />
+                完成通知が届いていないことを確認しました
+              </label>
+              <button type="button" className={buttonClass} disabled={busy || !confirmedUndelivered || !noticeReason.trim()}
+                onClick={()=>run("retry_publication_notice",{failedAttemptAt:noticeAttemptAt,
+                  confirmedUndelivered,reason:noticeReason.trim()})}>完成通知を再送する</button>
+            </>}
+          </div>}
           {detail.review.status === "approved" && <>
             <p className="text-sm text-amber-800">校正PDFは入稿不可。印刷会社の仕様確認と別途作成した入稿用PDFが必要です。</p>
             <label className="block">入稿仕様の確認記録<textarea className={inputClass} value={printSpec} onChange={e=>setPrintSpec(e.target.value)} /></label>
@@ -198,7 +232,7 @@ export default function BookOpsReview({ client, role, initialOrderId }) {
               shippingAddress:address,printerReference,trackingReference});
           }}>{statusLabels[nextStatus]}を記録</button>}
           <details><summary className="cursor-pointer">操作履歴</summary><ul>{detail.events.map((e,i)=><li key={i} className="border-t py-2 text-sm">
-            {formatDate(e.created_at)} {e.event_type} {e.note}</li>)}</ul></details>
+            {formatDate(e.created_at)} {e.event_type === "publication_notice_retry" ? "完成通知を再送" : e.event_type} {e.note}</li>)}</ul></details>
         </section>
       </div>}
     </div>

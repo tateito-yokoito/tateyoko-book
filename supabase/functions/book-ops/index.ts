@@ -41,7 +41,7 @@ serve(async request => {
 
     if (action === "list") {
       const { data: cases, error } = await admin.from("book_ops_cases")
-        .select("order_id,book_project_id,status,current_revision_id,proof_revision_id,approved_at,created_at,updated_at,notification_sent_at,notification_error")
+        .select("order_id,book_project_id,status,current_revision_id,proof_revision_id,approved_at,created_at,updated_at,notification_sent_at,notification_error,publication_notice_state")
         .order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       return json({ success: true, cases });
@@ -186,6 +186,25 @@ serve(async request => {
         note: confirmation || "顧客へ確認依頼",actor_user_id:authData.user.id });
       if (eventError) throw eventError;
       return json({ success: true });
+    }
+
+    if (action === "retry_publication_notice") {
+      const failedAttemptAt = body.failedAttemptAt;
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (body.confirmedUndelivered !== true || typeof failedAttemptAt !== "string"
+        || !Number.isFinite(Date.parse(failedAttemptAt)) || !reason || reason.length > 500) {
+        throw new HttpError("未達の確認と根拠の入力が必要です");
+      }
+      const { data: job, error } = await admin.from("book_production_jobs")
+        .select("publication_id").eq("order_id", orderId).maybeSingle();
+      if (error) throw error;
+      if (!job?.publication_id) throw new HttpError("承認済みのWebブックを確認できません", 409);
+      const outcome = await notifyBookPublished(admin, orderId, review.book_project_id, job.publication_id, {
+        retry: { actorId: authData.user.id, failedAttemptAt, reason }
+      });
+      if (outcome === "unchanged" || outcome === "not-published")
+        throw new HttpError("通知の状態が変わりました。画面を更新して確認してください", 409);
+      return json({ success: true, outcome });
     }
 
     if (action === "approve") {
