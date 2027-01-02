@@ -37,6 +37,20 @@ export default function PublishedWebBook({ supabaseClient, publicId, demo = fals
   const [state, setState] = useState({ status: 'loading', publication: null, invalidCode: false });
   const [code, setCode] = useState('');
   const assetCache = useRef(new Map());
+  const privateAssetUrls = useRef(new Map());
+  const assetRequests = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const urls = privateAssetUrls.current;
+    assetRequests.current = controller;
+    return () => {
+      controller.abort();
+      urls.forEach(url => URL.revokeObjectURL(url));
+      urls.clear();
+      assetCache.current.clear();
+    };
+  }, [publicId, supabaseClient]);
 
   const load = useCallback(async (accessCode = '') => {
     setState(previous => ({ ...previous, status: 'loading' }));
@@ -71,11 +85,23 @@ export default function PublishedWebBook({ supabaseClient, publicId, demo = fals
     const key = kind.startsWith('video') ? `${kind}:${videoIndex}` : `${kind}:${itemOrder}:${assetIndex}`;
     const cached = assetCache.current.get(key);
     if (cached && cached.expiresAt > Date.now()) return cached.url;
-    const { data, error } = await supabaseClient.functions.invoke('public-voice', {
+    const signal = assetRequests.current?.signal;
+    const { data, error, response } = await supabaseClient.functions.invoke('public-voice', {
+      signal,
       body: { action: 'asset', publicId, kind, itemOrder, assetIndex, videoIndex,
         accessToken: readAccess(publicId).token || '' }
     });
-    if (error || !data?.success || !data.asset?.url) throw Error('素材を取得できませんでした。');
+    if (error || signal?.aborted) throw Error('素材を取得できませんでした。');
+    if (data instanceof Blob) {
+      const mime = response?.headers.get('X-Media-Type') || '';
+      const safeMime = /^(?:audio\/[\w.+-]+|video\/(?:mp4|webm)|image\/(?:jpeg|png|gif|webp|avif|heic|heif|bmp|tiff))(?:\s*;.*)?$/i.test(mime) ? mime : '';
+      const url = URL.createObjectURL(data.slice(0, data.size, safeMime));
+      const previous = privateAssetUrls.current.get(key);
+      if (previous) URL.revokeObjectURL(previous);
+      privateAssetUrls.current.set(key, url);
+      return url;
+    }
+    if (!data?.success || !data.asset?.url) throw Error('素材を取得できませんでした。');
     const lifetime = Math.max(30, Number(data.asset.expiresInSeconds || 0) - 60);
     assetCache.current.set(key, { url: data.asset.url, expiresAt: Date.now() + lifetime * 1000 });
     return data.asset.url;

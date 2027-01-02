@@ -94,7 +94,12 @@ serve(async (req) => {
     }
 
     if (action === "asset") {
-      return await createAssetResponse({ admin, body, publication, familyShelf:Boolean(shelfPublicationId) });
+      return await createAssetResponse({
+        admin, body, publication, familyShelf: Boolean(shelfPublicationId),
+        readPrivateAsset: (bucket: string, path: string) => readFamilyShelfAsset({
+          supabaseUrl, serviceRoleKey, bucket, path, signal: req.signal,
+        }),
+      });
     }
 
     const { data: itemRows, error: itemsError } = await admin
@@ -198,7 +203,7 @@ serve(async (req) => {
   }
 });
 
-async function createAssetResponse({ admin, body, publication, familyShelf }: any) {
+async function createAssetResponse({ admin, body, publication, familyShelf, readPrivateAsset }: any) {
   const signedLifetime = familyShelf ? 60 : SIGNED_URL_LIFETIME_SECONDS;
   const kind = String(body.kind || "").trim().toLowerCase();
   const videoKinds = new Set(["video", "video_audio", "video_poster"]);
@@ -209,6 +214,7 @@ async function createAssetResponse({ admin, body, publication, familyShelf }: an
   if (kind === "cover") {
     const storagePath = String(publication.snapshot_metadata?.cover?.cover_photo_path || "").trim();
     if (!storagePath.startsWith(`published/${publication.id}/cover/`)) throw new HttpError("Not found", 404);
+    if (familyShelf) return readPrivateAsset(PHOTO_BUCKET, storagePath);
     const { data: signed, error: signedError } = await admin.storage
       .from(PHOTO_BUCKET)
       .createSignedUrl(storagePath, signedLifetime);
@@ -233,6 +239,7 @@ async function createAssetResponse({ admin, body, publication, familyShelf }: an
       throw new HttpError("Not found", 404);
     }
 
+    if (familyShelf && kind !== "video") return readPrivateAsset(VIDEO_BUCKET, storagePath);
     const lifetimeSeconds = kind === "video" && !familyShelf ? 10 * 60 : signedLifetime;
     const { data: signed, error: signedError } = await admin.storage
       .from(VIDEO_BUCKET)
@@ -274,6 +281,7 @@ async function createAssetResponse({ admin, body, publication, familyShelf }: an
   if (!storagePath.startsWith(`published/${publication.id}/`)) throw new HttpError("Not found", 404);
 
   const bucket = kind === "audio" ? AUDIO_BUCKET : PHOTO_BUCKET;
+  if (familyShelf) return readPrivateAsset(bucket, storagePath);
   const { data: signed, error: signedError } = await admin.storage
     .from(bucket)
     .createSignedUrl(storagePath, signedLifetime);
@@ -291,6 +299,37 @@ async function createAssetResponse({ admin, body, publication, familyShelf }: an
       url: signed.signedUrl,
       expiresInSeconds: signedLifetime
     }
+  });
+}
+
+async function readFamilyShelfAsset({ supabaseUrl, serviceRoleKey, bucket, path, signal }: {
+  supabaseUrl: string;
+  serviceRoleKey: string;
+  bucket: string;
+  path: string;
+  signal: AbortSignal;
+}) {
+  const objectPath = [bucket, ...path.split("/")].map(encodeURIComponent).join("/");
+  const object = await fetch(`${supabaseUrl}/storage/v1/object/authenticated/${objectPath}`, {
+    headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
+    signal,
+  }).catch(() => null);
+  if (!object) throw new HttpError("Playback unavailable", 503);
+  if (!object.ok || !object.body) {
+    await object.body?.cancel();
+    if (object.status >= 500 || object.status === 429) throw new HttpError("Playback unavailable", 503);
+    throw new HttpError("Not found", 404);
+  }
+
+  return new Response(object.body, {
+    headers: {
+      ...corsHeaders,
+      "Cache-Control": "private, no-store",
+      "Content-Type": "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
+      "X-Media-Type": object.headers.get("Content-Type") || "",
+      "Access-Control-Expose-Headers": "X-Media-Type",
+    },
   });
 }
 
