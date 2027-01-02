@@ -52,6 +52,7 @@ import PaperStoryIndex from "./PaperStoryIndex.jsx";
 import { PaperVoice } from "./PaperVoice.jsx";
 import BookPaperViewer from "./BookPaperViewer.jsx";
 import BookPaperPhotoEditor from "./BookPaperPhotoEditor.jsx";
+import { loadOperatorCover } from "./lib/bookBuilderAccess.js";
 import CoverPhotoFrame, { normalizeCoverPhotoTransform } from "./CoverPhotoFrame.jsx";
 import CoverPhotoCorrectionFlow from "./CoverPhotoCorrectionFlow.jsx";
 import BookPaperStoryEditor from "./BookPaperStoryEditor.jsx";
@@ -17484,9 +17485,9 @@ export function Scene_BookBuilder({
   finishedBookHref = null,
   onOpenStories = null,
   readOnly = false,
-  mayFinalize = true,
-  mayPay = true,
-  mayViewShipping = mayPay,
+  mayFinalize: allowFinalize = true,
+  mayPay: allowPayment = true,
+  mayViewShipping: allowShipping = allowPayment,
   purchaseStatus = "idle",
   purchaseError = "",
   orderCompletedAt = null,
@@ -17508,7 +17509,11 @@ export function Scene_BookBuilder({
   const [unconfirmedReprints, setUnconfirmedReprints] = useState(null);
   const paidStandardReprints = project?.ordered_standard_extra_copy_count;
   const paidPremiumReprints = project?.ordered_premium_copy_count;
-  const studioShippingPreview = supabaseClient?.operator === "studio" && !readOnly;
+  const steps = [[0, "表紙"], [2, "紙面"], [3, "注文"]];
+  const operatorWorkspace = Boolean(supabaseClient?.operator || operatorDraft || supabaseClient?.adminReadOnly);
+  const mayPay = !operatorWorkspace && allowPayment;
+  const mayFinalize = !operatorWorkspace && allowFinalize;
+  const mayViewShipping = !operatorWorkspace && allowShipping;
   const coverNames = { standard: "スタンダード冊子", premium: "プレミアム冊子" };
   const standardPreviewColor = purchasedCover === "premium" && comparisonStandardColor
     ? comparisonStandardColor : null;
@@ -17526,6 +17531,27 @@ export function Scene_BookBuilder({
     Math.min(Number(initialStepIndex || 0), 3)
   ));
   const [coverPhoto, setCoverPhoto] = useState(operatorDraft?.cover ?? null);
+  const [coverAttempt, retryCover] = useState(0);
+  const [coverFailed, setCoverFailed] = useState(false);
+  const pendingCover = supabaseClient?.operator && !coverPhoto?.url ? coverPhoto?.storagePath : null;
+  const loadedCoverUrl = useRef(null);
+  useEffect(() => () => {
+    if (loadedCoverUrl.current) URL.revokeObjectURL(loadedCoverUrl.current);
+  }, []);
+  useEffect(() => {
+    setCoverFailed(false);
+    if (!pendingCover) return;
+    const controller = new AbortController();
+    loadOperatorCover(supabaseClient.storage.from("photos"), pendingCover, controller.signal)
+      .then(url => {
+        if (controller.signal.aborted) return URL.revokeObjectURL(url);
+        if (loadedCoverUrl.current) URL.revokeObjectURL(loadedCoverUrl.current);
+        loadedCoverUrl.current = url;
+        setCoverPhoto(current => current?.storagePath === pendingCover && !current.url ? {...current, url} : current);
+      })
+      .catch(() => { if (!controller.signal.aborted) setCoverFailed(true); });
+    return () => controller.abort();
+  }, [pendingCover, coverAttempt, supabaseClient]);
   const [landscape, setLandscape] = useState(standardLandscapeChoices[0]);
   const [previewLandscape, setPreviewLandscape] = useState(false);
   const [landscapeOpen, setLandscapeOpen] = useState(false);
@@ -17565,7 +17591,6 @@ export function Scene_BookBuilder({
   const savedPaperLayout = useRef(null);
   const [coverPhotoCorrectionOpen, setCoverPhotoCorrectionOpen] = useState(false);
   const [shippingAddress, setShippingAddress] = useState(() => normalizeBookShippingAddress());
-  const [previewShippingAddress, setPreviewShippingAddress] = useState(() => normalizeBookShippingAddress());
   const [showCheckoutCancelled, setShowCheckoutCancelled] = useState(checkoutWasCancelled);
   const [orderCompleted, setOrderCompleted] = useState(false);
   const [completionReleaseKey, setCompletionReleaseKey] = useState(0);
@@ -17683,7 +17708,7 @@ export function Scene_BookBuilder({
       '記録から添えた写真を固定できませんでした。紙面をご確認ください。'));
   };
 
-  const shouldLoadOrderQuote = !readOnly && (mayPay || (commerceV2Project && studioShippingPreview)) &&
+  const shouldLoadOrderQuote = !readOnly && (mayPay || (commerceV2Project && supabaseClient?.operator === "studio")) &&
     (onPurchase || commerceV2Project) && bookProjectId && !completedBook;
   const orderQuoteKey = shouldLoadOrderQuote ? JSON.stringify([
     bookProjectId, commerceV2Project, standardExtraCopyCount, premiumCopyCount,
@@ -17708,7 +17733,6 @@ export function Scene_BookBuilder({
     }
   }, [finishedBookHref,bookWork?.confirmed_at,showOrderReceipt]);
   const viewerOnly = completedBook || (Boolean(bookProjectId) && !bookWork);
-  const steps = [[0, "表紙"], [2, "紙面"], [3, "注文"]];
   const stepLabel = stepIndex === 1 ? "収録・共有の設定" : steps.find(([index]) => index === stepIndex)?.[1];
   const [workSaving, setWorkSaving] = useState(false);
   const [workError, setWorkError] = useState("");
@@ -17850,8 +17874,8 @@ export function Scene_BookBuilder({
   useEffect(() => {
     if (!orderCompletedAt) return;
     setOrderCompleted(true);
-    setStepIndex(steps.length - 1);
-  }, [orderCompletedAt, steps.length]);
+    setStepIndex(2);
+  }, [orderCompletedAt]);
 
   const coverColor = printCoverColor;
   const colors = PRINT_COVER_COLORS;
@@ -17934,7 +17958,7 @@ export function Scene_BookBuilder({
       premium_cover_photo_mode: "none",
       cover_photo_path: nextPhoto?.storagePath || null,
       cover_photo_transform: normalizeCoverPhotoTransform(nextPhoto?.transform),
-      ...(studioShippingPreview ? {} : {
+      ...(operatorWorkspace ? {} : {
         shipping_address: normalizeBookShippingAddress(overrides.shippingAddress ?? shippingAddress)
       }),
       suggestions: Object.prototype.hasOwnProperty.call(overrides, "suggestions")
@@ -18063,7 +18087,7 @@ export function Scene_BookBuilder({
             : Number(data.premium_copy_count || paidPremiumReprints || 0));
           setIncludeGiftPackage(!commerceV2Project && Boolean(data.include_gift_package || project?.gift_package_purchased));
           legacyPremiumPhotoPath.current = data.premium_cover_photo_path ?? null;
-          if (!studioShippingPreview) setShippingAddress(normalizeBookShippingAddress(data.shipping_address));
+          if (!operatorWorkspace) setShippingAddress(normalizeBookShippingAddress(data.shipping_address));
           if (Array.isArray(data.suggestions) && data.suggestions.length) {
             setCoverSuggestions(data.suggestions.slice(0, 10));
             const isWholeStory = data.suggestions.some(item => item.direction);
@@ -18071,7 +18095,12 @@ export function Scene_BookBuilder({
             if (isWholeStory) setCoverSuggestionStatus("ready");
           }
 
-          if (data.cover_photo_path) {
+          if (data.cover_photo_path && supabaseClient?.operator) {
+            if (!cancelled) setCoverPhoto({
+              name: "cover-photo", storagePath: data.cover_photo_path,
+              transform: normalizeCoverPhotoTransform(data.cover_photo_transform)
+            });
+          } else if (data.cover_photo_path) {
             const { data: signed, error: signedError } = await supabaseClient.storage
               .from("photos")
               .createSignedUrl(data.cover_photo_path, 60 * 60 * 24);
@@ -18356,17 +18385,16 @@ export function Scene_BookBuilder({
     setShippingAddress(current => ({ ...current, [key]: value }));
   };
 
-  const displayedShippingAddress = studioShippingPreview ? previewShippingAddress : shippingAddress;
   const shippingAddressComplete = [
-    displayedShippingAddress.recipient_name,
-    displayedShippingAddress.postal_code,
-    displayedShippingAddress.prefecture,
-    displayedShippingAddress.city,
-    displayedShippingAddress.line1
+    shippingAddress.recipient_name,
+    shippingAddress.postal_code,
+    shippingAddress.prefecture,
+    shippingAddress.city,
+    shippingAddress.line1
   ].every(value => String(value || "").trim());
 
   const reprintCount = standardExtraCopyCount + premiumCopyCount;
-  const canSubmitOrder = !readOnly && !viewerOnly && !studioShippingPreview && mayPay && mayFinalize;
+  const canSubmitOrder = !readOnly && !viewerOnly && !operatorWorkspace && mayPay && mayFinalize;
   const checkoutKey = bookProjectId && user?.id ? `${bookProjectId}:${user.id}` : null;
   const canCancelCheckout = canSubmitOrder && commerceV2Project && checkoutKey !== null && pendingCheckoutKey === checkoutKey;
 
@@ -18404,7 +18432,7 @@ export function Scene_BookBuilder({
     !bookWork || purchaseStatus === "starting" || purchaseStatus === "checking";
 
   const submitBookOrder = async () => {
-    if (readOnly || studioShippingPreview || unconfirmedReprints || !mayPay || !shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
+    if (readOnly || operatorWorkspace || unconfirmedReprints || !mayPay || !shippingAddressComplete || !orderQuote || (!onPurchase && !commerceV2Project)
       || (commerceV2Project && !mayFinalize) || workSaving || workError || !bookWork) return;
     if (commerceV2Project) {
       if (!previewEdition || bookWork.confirmed_at || !window.confirm(
@@ -18433,7 +18461,7 @@ export function Scene_BookBuilder({
         if (error || !data?.success) throw error || new Error(data?.error || "完成手続きを開始できませんでした");
         if (data.completed) {
           setOrderCompleted(true);
-          setStepIndex(steps.length - 1);
+          setStepIndex(2);
         } else if (data.url) {
           setPendingCheckoutKey(checkoutKey);
           if (checkoutWindow) checkoutWindow.location.replace(data.url);
@@ -19190,6 +19218,10 @@ export function Scene_BookBuilder({
                 </div>
                 <div className="book-finishing__cover" aria-label={`${coverNames[shownCover]}の完成イメージ`}>
                   <BookCoverPreview {...displayedCoverPreview} sharedWebCover={!showingPremium} priority />
+                  {pendingCover && !showingPremium && !previewLandscape && <div role="status" style={{position:"relative", zIndex:1, textAlign:"center"}}>
+                    {coverFailed ? <button type="button" data-admin-read-action className="book-finishing__control"
+                      onClick={() => retryCover(n => n + 1)}>表紙写真を再読み込み</button> : "表紙写真を読み込み中…"}
+                  </div>}
                 </div>
               </div>
               {!viewerOnly && <div className="glass-card book-finishing__cover-settings">
@@ -19629,6 +19661,7 @@ export function Scene_BookBuilder({
           ) : (
             <div className="book-finishing__order">
               <div className="book-finishing__order-inputs">
+                {operatorWorkspace && <p className="text-sm">注文画面のプレビューです。入力・注文はできません。</p>}
                 {unconfirmedReprints && <div className="glass-card space-y-2 p-4 text-sm">
                   <p>旧設定に確認が必要な増刷冊数があります。今回の金額には含めていません。</p>
                   {canSubmitOrder && <button type="button" className="book-finishing__control"
@@ -19639,7 +19672,7 @@ export function Scene_BookBuilder({
                     <span>冊子の増刷</span>
                     <span>{reprintCount > 0 ? `追加 ${reprintCount}冊` : "増刷なし"}</span>
                   </summary>
-                  <fieldset disabled={readOnly || viewerOnly || Boolean(unconfirmedReprints) || (!mayPay && !studioShippingPreview)}
+                  <fieldset disabled={readOnly || viewerOnly || Boolean(unconfirmedReprints) || !mayPay}
                     className="book-finishing__extras">
                     <div className="book-finishing__reprint-panel divide-y divide-white/[0.07]">
                       {!commerceV2Project && <button
@@ -19751,7 +19784,7 @@ export function Scene_BookBuilder({
                     <p className="book-finishing__reprint-inquiry text-xs leading-relaxed text-white/45">
                       31冊以上をご希望の場合は、お気軽にご連絡ください。
                       <a
-                        href={bulkReprintInquiryHref}
+                        href={operatorWorkspace ? undefined : bulkReprintInquiryHref}
                         className="ml-2 text-white/55 underline decoration-white/25 underline-offset-4"
                       >
                         メール
@@ -19769,14 +19802,11 @@ export function Scene_BookBuilder({
                     </p>
                   </div>
                 )}
-                {(mayViewShipping || studioShippingPreview) && <fieldset
-                  disabled={readOnly || viewerOnly || (!studioShippingPreview && (!mayPay || !mayFinalize))} className="glass-card book-finishing__shipping">
+                {(operatorWorkspace || mayViewShipping) && <fieldset
+                  disabled={readOnly || viewerOnly || !mayPay || !mayFinalize} className="glass-card book-finishing__shipping">
                   <h2 className="book-finishing__heading">お届け先</h2>
-                  <BookShippingFields address={displayedShippingAddress}
-                    setAddress={studioShippingPreview ? setPreviewShippingAddress : setShippingAddress} />
-                  {studioShippingPreview && <p className="mt-2 text-xs leading-relaxed text-white/45">
-                    確認用の入力欄です。入力した住所は保存されません。
-                  </p>}
+                  <BookShippingFields previewOnly={operatorWorkspace} address={shippingAddress}
+                    setAddress={setShippingAddress} />
                 </fieldset>}
               </div>
               <div className="book-finishing__order-review space-y-4">
@@ -19876,7 +19906,7 @@ export function Scene_BookBuilder({
                         <button type="button" onClick={retryCoverSettingsSave} className="book-finishing__control">もう一度保存</button>
                       </div>
                     )}
-                    {!canSubmitOrder && !studioShippingPreview && <p className="mt-2 text-xs">ご注文は制作管理者または共同管理者が行えます。</p>}
+                    {!operatorWorkspace && !canSubmitOrder && <p className="mt-2 text-xs">ご注文は制作管理者または共同管理者が行えます。</p>}
                     {purchaseStatus === "error" && purchaseError && <p className="mt-4 text-[0.7rem] leading-relaxed text-rose-100/65">{purchaseError}</p>}
                   </div>
                 </div>
@@ -19925,11 +19955,11 @@ export function Scene_BookBuilder({
             <button type="button" disabled={paperEditing} onClick={() => setStepIndex(stepIndex === 2 ? 3 : 2)} className="book-finishing__primary">次へ</button>
           ) : !completedBook && (
             <div className="book-finishing__order-footer">
-              {displayedOrderAmount > 0 && (canSubmitOrder || studioShippingPreview) &&
+              {displayedOrderAmount > 0 && canSubmitOrder &&
                 <p className="text-xs text-right">次にお支払い画面が開きます</p>}
-              {(canSubmitOrder || studioShippingPreview) && <button type="button" className="book-finishing__primary"
+              {(canSubmitOrder || operatorWorkspace) && <button type="button" className="book-finishing__primary"
                 disabled={!canSubmitOrder || orderActionDisabled}
-                onClick={purchaseStatus === "checkout_opened" && onReopenCheckout ? onReopenCheckout : submitBookOrder}>
+                onClick={!canSubmitOrder ? undefined : purchaseStatus === "checkout_opened" && onReopenCheckout ? onReopenCheckout : submitBookOrder}>
                 {canCancelCheckout || purchaseStatus === "checkout_opened" ? "決済画面を開き直す"
                   : workSaving || purchaseStatus === "starting" || purchaseStatus === "checking" ? "注文を準備しています…"
                   : "たて糸♾️よこ糸BOOKを注文する"}
