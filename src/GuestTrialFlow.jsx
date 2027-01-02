@@ -19,6 +19,7 @@ import {
   ensureGuestTrialStorage, readGuestTrialSession, storeGuestTrialSession,
   guestTrialResumeUrl, guestTrialCanonicalUrl, takeGuestTrialResumeToken, guestTrialRingLoginUrl,
 } from './lib/guestTrialApi.js';
+import { clearGuestTrialDeviceDraft, listGuestTrialDeviceDrafts, saveGuestTrialDeviceDraft } from './lib/guestTrialDeviceDraft.js';
 import { clearGuestTrialPending, guestTrialPurchaseUrl } from './lib/guestTrialClaim.js';
 import GuestTrialResumeChoice from './GuestTrialResumeChoice.jsx';
 import { familyPlaceStories } from './lib/familyPlaceData.js';
@@ -149,7 +150,11 @@ function GuestTrialExperience() {
   const [photos, setPhotos] = useState([]);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoLoading, setPhotoLoading] = useState(false);
-  const photoUploadIds = useRef(new WeakMap());
+  const pendingDeviceDraft = useRef(null);
+  const [photoRecovery, setPhotoRecovery] = useState(null);
+  const [photoRecoveryUrl, setPhotoRecoveryUrl] = useState('');
+  const [deviceSaveFailed, setDeviceSaveFailed] = useState(false);
+  const photoRetryInProgress = useRef(false);
   const [locked, setLocked] = useState(false);
   const [uploadDone, setUploadDone] = useState(false);
   const [canRetryTranscription, setCanRetryTranscription] = useState(true);
@@ -200,6 +205,39 @@ function GuestTrialExperience() {
   const questions = questionsFor(questionVersion || session?.questionVersion);
   const trialToken = session?.token;
   const currentQuestionId = questions[index].id;
+
+  useEffect(() => {
+    if (!photoRecovery?.blob) {
+      setPhotoRecoveryUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(photoRecovery.blob);
+    setPhotoRecoveryUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoRecovery]);
+
+  useEffect(() => {
+    if (pendingAudioUrl) return () => URL.revokeObjectURL(pendingAudioUrl);
+  }, [pendingAudioUrl]);
+
+  async function keepDeviceDraft(fields) {
+    const draft = { questionId: currentQuestionId, id: crypto.randomUUID(), ...fields };
+    pendingDeviceDraft.current = draft;
+    try {
+      await saveGuestTrialDeviceDraft(session, draft);
+      setDeviceSaveFailed(false);
+    } catch {
+      setDeviceSaveFailed(true);
+    }
+    return draft;
+  }
+
+  async function finishDeviceDraft(draft) {
+    if (!draft) return;
+    // An acknowledgement clears only the exact draft that was sent.
+    await clearGuestTrialDeviceDraft(session, draft).catch(() => {});
+    if (pendingDeviceDraft.current === draft) pendingDeviceDraft.current = null;
+  }
   useEffect(() => {
     setPhotos([]);
     if (!trialToken || !['choice', 'review'].includes(screen)) {
@@ -245,8 +283,54 @@ function GuestTrialExperience() {
     setScreen('paid');
   }
 
+  const restoreDeviceDraft = useCallback(async (currentSession, version, rows, serverUnavailable = false) => {
+    const questions = questionsFor(version);
+    const drafts = await listGuestTrialDeviceDrafts(currentSession).catch(() => []);
+    const draft = drafts.find(item => questions.some(question => question.id === item.questionId));
+    if (draft) {
+      const row = rows.find(answer => answer.question_id === draft.questionId);
+      pendingDeviceDraft.current = draft;
+      setQuestionVersion(version);
+      setIndex(questions.findIndex(question => question.id === draft.questionId));
+      setTranscript(draft.text ?? row?.transcript ?? '');
+      setLocked(draft.locked ?? (row?.private_requested === true));
+      setDeviceSaveFailed(false);
+      setError('');
+      if (draft.kind === 'photo') {
+        setPhotoRecovery(draft);
+        setScreen('photo_recovery');
+        return 'photo_recovery';
+      }
+      if (draft.kind === 'audio' || draft.kind === 'edit') {
+        const sent = Boolean(draft.uploaded && (serverUnavailable || row?.audio_path));
+        setPendingBlob(draft.blob || null);
+        setPendingAudioUrl(draft.blob ? URL.createObjectURL(draft.blob) : '');
+        setUploadDone(sent);
+        setCanRetryTranscription(!sent || (row?.transcription_retryable !== false
+          && Number(row?.transcription_attempts || 0) < 3));
+        setScreen('save_error');
+        return 'save_error';
+      }
+      const destination = draft.kind === 'confirm' ? 'review' : 'write';
+      setScreen(destination);
+      return destination;
+    }
+    return null;
+  }, []);
+
   const refresh = useCallback(async (currentSession, { state: loaded, offerResume = false } = {}) => {
-    const state = loaded || await guestTrialRequest(TRIAL_API, 'status', { sessionToken: currentSession.token });
+    let state = loaded;
+    if (!state) {
+      try {
+        state = await guestTrialRequest(TRIAL_API, 'status', { sessionToken: currentSession.token });
+      } catch (cause) {
+        if (!cause.status || cause.status >= 500) {
+          const recovered = await restoreDeviceDraft(currentSession, currentSession.questionVersion, [], true);
+          if (recovered) return recovered;
+        }
+        throw cause;
+      }
+    }
     setQuestionVersion(state.questionVersion);
     const questions = questionsFor(state.questionVersion);
     const rows = state.answers || [];
@@ -259,6 +343,10 @@ function GuestTrialExperience() {
     if (state.status === 'paid_unclaimed') {
       await showPaidHandoff();
       return 'paid';
+    }
+    if (state.status === 'active') {
+      const recovered = await restoreDeviceDraft(currentSession, state.questionVersion, rows);
+      if (recovered) return recovered;
     }
     if (offerResume && (state.status === 'completed' || rows.length)) {
       setRingReview(state.status === 'completed');
@@ -273,7 +361,7 @@ function GuestTrialExperience() {
         && row.transcription_state === 'complete'));
       setIndex(next < 0 ? 2 : next);
       const savedRow = next >= 0 ? rows.find(row => row.question_id === questions[next].id) : null;
-      const savedAudio = Boolean(savedRow);
+      const savedAudio = Boolean(savedRow?.audio_path);
       setUploadDone(savedAudio);
       setCanRetryTranscription(savedRow?.transcription_retryable !== false
         && Number(savedRow?.transcription_attempts || 0) < 3);
@@ -286,7 +374,7 @@ function GuestTrialExperience() {
       }
       return next < 0 ? 'review' : savedAudio ? 'save_error' : 'choice';
     }
-  }, []);
+  }, [restoreDeviceDraft]);
 
   useEffect(() => {
     let live = true;
@@ -359,6 +447,7 @@ function GuestTrialExperience() {
             }
             if (purchase.status === 'refunded') { setScreen('refunded'); return; }
           } catch { /* An expired/invalid ticket is handled below. */ }
+          await clearGuestTrialDeviceDraft(saved).catch(() => {});
           try { localStorage.removeItem(nextKey); } catch { /* No persistent token remains usable. */ }
           setSession(null);
         }
@@ -379,6 +468,9 @@ function GuestTrialExperience() {
     try {
       const current = restart ? retainRingSession(key, await requestAccountTrial('start')) : session;
       if (restart) {
+        if (session && session.token !== current.token) await clearGuestTrialDeviceDraft(session).catch(() => {});
+        pendingDeviceDraft.current = null;
+        setPhotoRecovery(null);
         setSession(current);
         setTranscript('');
         setLocked(false);
@@ -433,10 +525,11 @@ function GuestTrialExperience() {
     setPendingAudioUrl(audioUrl);
     setUploadDone(false);
     setCanRetryTranscription(true);
-    await uploadAndTranscribe(blob, false);
+    const draft = await keepDeviceDraft({ kind: 'audio', blob, uploaded: false });
+    await uploadAndTranscribe(blob, false, draft);
   }
 
-  async function uploadAndTranscribe(blob, alreadyUploaded) {
+  async function uploadAndTranscribe(blob, alreadyUploaded, draft = pendingDeviceDraft.current) {
     try {
       const currentId = questions[index].id;
       if (!alreadyUploaded) {
@@ -444,10 +537,14 @@ function GuestTrialExperience() {
           sessionToken: session.token, questionId: currentId, audio: blob,
         });
         setUploadDone(true);
+        if (draft) {
+          draft = await keepDeviceDraft({ ...draft, uploaded: true });
+        }
       }
       const result = await guestTrialRequest(TRIAL_API, 'transcribe', {
         sessionToken: session.token, questionId: currentId,
       });
+      await finishDeviceDraft(draft);
       setTranscript(result.transcript || '');
       setAnswers(previous => [...previous.filter(row => row.question_id !== currentId), {
         question_id: currentId, transcript: result.transcript || '', transcription_state: 'complete',
@@ -463,9 +560,11 @@ function GuestTrialExperience() {
   async function next() {
     setBusy(true); setError('');
     try {
+      const draft = await keepDeviceDraft({ kind: 'confirm', text: transcript, locked });
       const saved = await guestTrialRequest(TRIAL_API, 'confirm-answer', {
         sessionToken: session.token, questionId: currentQuestionId, text: transcript, locked,
       });
+      await finishDeviceDraft(draft);
       const previousAnswer = answers.find(row => row.question_id === currentQuestionId);
       setAnswers(previous => [...previous.filter(row => row.question_id !== currentQuestionId), {
         ...previousAnswer, question_id: currentQuestionId, transcript: saved.transcript,
@@ -485,12 +584,62 @@ function GuestTrialExperience() {
     finally { setBusy(false); }
   }
 
+  async function sendPhotoDraft(draft) {
+    if (photoRetryInProgress.current) return;
+    photoRetryInProgress.current = true;
+    try {
+      const result = await guestTrialRequest(TRIAL_API, 'add-photo', {
+        sessionToken: trialToken, questionId: draft.questionId, photo: draft.blob, photoId: draft.id,
+      });
+      await finishDeviceDraft(draft);
+      setPhotos(previous => [...previous.filter(item => item.id !== result.photo.id), result.photo]);
+      return result.photo;
+    } finally {
+      photoRetryInProgress.current = false;
+    }
+  }
+
   async function attachPhoto(photo) {
-    if (!photoUploadIds.current.has(photo)) photoUploadIds.current.set(photo, crypto.randomUUID());
-    const result = await guestTrialRequest(TRIAL_API, 'add-photo', {
-      sessionToken: trialToken, questionId: currentQuestionId, photo, photoId: photoUploadIds.current.get(photo),
-    });
-    setPhotos(previous => [...previous.filter(item => item.id !== result.photo.id), result.photo]);
+    const existing = pendingDeviceDraft.current;
+    const draft = existing?.kind === 'photo' && existing.blob === photo
+      ? existing : await keepDeviceDraft({ kind: 'photo', blob: photo, returnScreen: screen, text: transcript, locked });
+    try {
+      await sendPhotoDraft(draft);
+      setPhotoRecovery(null);
+    } catch (cause) {
+      if (pendingDeviceDraft.current === draft) setPhotoRecovery(draft);
+      throw cause;
+    }
+  }
+
+  async function retryRecoveredPhoto() {
+    if (busy || !photoRecovery) return;
+    setBusy(true);
+    setError('');
+    try {
+      await sendPhotoDraft(photoRecovery);
+      setScreen(photoRecovery.returnScreen === 'review' ? 'review' : 'choice');
+      setPhotoRecovery(null);
+    } catch (cause) { setError(cause.message || '写真を保存できませんでした。'); }
+    finally { setBusy(false); }
+  }
+
+  async function discardRecoveredPhoto() {
+    if (busy || !photoRecovery || !window.confirm('未送信の写真を削除しますか？')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await clearGuestTrialDeviceDraft(session, photoRecovery);
+      pendingDeviceDraft.current = null;
+      setScreen(photoRecovery.returnScreen === 'review' ? 'review' : 'choice');
+      setPhotoRecovery(null);
+    } catch { setError('未送信の写真を削除できませんでした。'); }
+    finally { setBusy(false); }
+  }
+
+  function closePhotoEditor() {
+    setPhotoOpen(false);
+    if (pendingDeviceDraft.current?.kind === 'photo') setScreen('photo_recovery');
   }
 
   async function removePhoto(photo) {
@@ -509,9 +658,11 @@ function GuestTrialExperience() {
     if (!words) { setError('文章を入力してください'); return; }
     setBusy(true); setError('');
     try {
+      const draft = await keepDeviceDraft({ kind: 'text', text: transcript });
       const saved = await guestTrialRequest(TRIAL_API, 'write', {
         sessionToken: session.token, questionId: questions[index].id, text: words,
       });
+      await finishDeviceDraft(draft);
       setAnswers(previous => [...previous.filter(row => row.question_id !== questions[index].id), {
         question_id: questions[index].id, transcript: saved.transcript,
         transcription_state: 'complete', audio_path: null,
@@ -527,9 +678,11 @@ function GuestTrialExperience() {
     if (!words) { setError('お話しした内容を入力してください'); return; }
     setBusy(true); setError('');
     try {
+      const draft = await keepDeviceDraft({ kind: 'edit', text: transcript, blob: pendingBlob, uploaded: true });
       const saved = await guestTrialRequest(TRIAL_API, 'edit', {
         sessionToken: session.token, questionId: questions[index].id, text: words,
       });
+      await finishDeviceDraft(draft);
       setTranscript(saved.transcript);
       setAnswers(previous => {
         const next = previous.filter(row => row.question_id !== questions[index].id);
@@ -629,6 +782,7 @@ function GuestTrialExperience() {
     try {
       const result = await guestTrialRequest(TRIAL_API, 'discard', { sessionToken: session.token });
       if (result.status !== 'discarded') throw new Error('削除を確認できませんでした');
+      await clearGuestTrialDeviceDraft(session).catch(() => {});
       localStorage.removeItem(key);
       clearGuestTrialPending(localStorage);
       window.location.replace(fromRing ? ringUrl : '/');
@@ -709,6 +863,10 @@ function GuestTrialExperience() {
     };
   });
 
+  const deviceDraftWarning = deviceSaveFailed && <p role="alert" className="my-3 text-sm text-[#a6472d]">
+    この端末に一時保存できませんでした。画面を閉じずに再試行してください。
+  </p>;
+
   return <div className="app-container app-container--book-light guest-trial-flow min-h-[100dvh]" style={{ maxWidth: 'none', padding: 0 }}>
     <div className="min-h-[100dvh] w-full">
       {screen === 'loading' && <p className="px-7 py-20">体験を確認しています…</p>}
@@ -752,12 +910,13 @@ function GuestTrialExperience() {
       />}
       {screen === 'write' && <QuestionAnswerSurface question={questions[index]} userName="あなた"
         sectionLabel={questions[index].chapter_label} compactHint reviewingAnswer brightAnswer
-        storyProgress={{currentIndex:index,total:3}} onBack={()=>setScreen('choice')}>
+        storyProgress={{currentIndex:index,total:3}} onBack={pendingDeviceDraft.current?.kind === 'text' ? undefined : ()=>setScreen('choice')}>
         <div className="inline-story-editor book-answer-writing">
           <GuestTrialPolishControls key={questions[index].id} session={session} question={questions[index]}
             text={transcript} onUse={setTranscript} disabled={busy} onSave={saveWrittenAnswer} boxBody />
         </div>
-        {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
+        {error && <p role="alert" className="mt-5 text-[#a6472d]">{error}</p>}
+        {deviceDraftWarning}
       </QuestionAnswerSurface>}
       {screen === 'record' && <Scene_Recording key={questions[index].id} question={questions[index]}
         lightMode pairedQuestion
@@ -774,18 +933,41 @@ function GuestTrialExperience() {
         sectionLabel={questions[index].chapter_label} brightAnswer storyProgress={{currentIndex:index,total:3}}>
         <p role="status">文字起こし中…</p>
       </QuestionAnswerSurface>}
-      {screen === 'save_error' && <main className="answer-flow-column py-20 text-center">
-        <h1 className="text-2xl">声は保存されています</h1>
-        <p role="alert" className="mt-6 leading-loose text-rose-200">{error}</p>
-        {canRetryTranscription && <button type="button" disabled={busy} onClick={() => { setBusy(true); setError(''); setScreen('saving'); uploadAndTranscribe(pendingBlob, uploadDone); }} className="btn-quiet mt-9 rounded-full bg-[#e9e5d9] px-7 py-4 text-[#15243a]">もう一度試す</button>}
-        <p className="mt-9 text-sm leading-loose text-white/60">文字起こしがうまくいかないときは、<br />話した内容を入力して進めます。</p>
-        <textarea value={transcript} onChange={event => setTranscript(event.target.value)} rows={5}
-          placeholder="話したことをここに入力" aria-label="話した内容"
-          className="mt-4 w-full rounded-2xl border border-white/25 bg-white/[0.06] p-4 text-white outline-none" />
-        <button type="button" disabled={busy || !transcript.trim()} onClick={useWrittenWords}
-          className="mt-4 w-full rounded-full border border-white/35 px-6 py-4 disabled:opacity-40">入力した文章で進む</button>
-        <button type="button" onClick={() => setScreen('record')} className="mt-6 block w-full text-white/60 underline">録音し直す</button>
-      </main>}
+      {screen === 'save_error' && <QuestionAnswerSurface question={questions[index]} userName="あなた"
+        sectionLabel={questions[index].chapter_label} brightAnswer storyProgress={{currentIndex:index,total:3}}>
+        <div className="w-full space-y-4 text-center">
+          <p role="status">{uploadDone ? '録音は保存されています。' : '未送信の録音があります。'}</p>
+          {pendingAudioUrl && <audio controls preload="metadata" src={pendingAudioUrl} className="w-full" />}
+          {error && <p role="alert" className="text-[#a6472d]">{error}</p>}
+          {deviceDraftWarning}
+          {canRetryTranscription && <button type="button" disabled={busy}
+            onClick={() => { setBusy(true); setError(''); setScreen('saving'); void uploadAndTranscribe(pendingBlob, uploadDone); }}
+            className="answer-review__finish">{uploadDone ? '文字起こしを再試行する' : '録音を再送する'}</button>}
+          {uploadDone && <>
+            <textarea value={transcript} onChange={event => setTranscript(event.target.value)} rows={5}
+              placeholder="話したことをここに入力" aria-label="話した内容"
+              className="w-full rounded-xl border border-[#6e817c] bg-white p-4" />
+            <button type="button" disabled={busy || !transcript.trim()} onClick={useWrittenWords}
+              className="btn-quiet w-full py-4">入力した文章で進む</button>
+          </>}
+          <button type="button" disabled={busy} onClick={() => setScreen('record')}
+            className="w-full py-3 underline">録音し直す</button>
+        </div>
+      </QuestionAnswerSurface>}
+      {screen === 'photo_recovery' && photoRecovery && <QuestionAnswerSurface question={questions[index]} userName="あなた"
+        sectionLabel={questions[index].chapter_label} brightAnswer storyProgress={{currentIndex:index,total:3}}>
+        <div className="w-full space-y-4 text-center">
+          <p role="status">この端末に未送信の写真があります。</p>
+          {photoRecoveryUrl && <img src={photoRecoveryUrl} alt="未送信の切り抜き済み写真"
+            className="mx-auto max-h-64 rounded-xl object-contain" />}
+          {error && <p role="alert" className="text-[#a6472d]">{error}</p>}
+          {deviceDraftWarning}
+          <button type="button" disabled={busy} onClick={retryRecoveredPhoto}
+            className="answer-review__finish">{busy ? '送信しています…' : '写真を再送する'}</button>
+          <button type="button" disabled={busy} onClick={discardRecoveredPhoto} className="w-full py-3 underline">未送信の写真を取り消す</button>
+          <button type="button" disabled={busy} onClick={openExit} className="w-full py-3 underline">今日はここまで</button>
+        </div>
+      </QuestionAnswerSurface>}
       {screen === 'review' && <Scene1_MyPage question={questions[index]} userName="あなた" sectionLabel={questions[index].chapter_label}
         storyProgress={{currentIndex:index,total:3}} lightMode expandSavedBody
         onBack={()=>editing ? setEditing(false) : setScreen('choice')}
@@ -809,10 +991,11 @@ function GuestTrialExperience() {
               {index===2 ? '三つの問いを終える' : '次の問いへ'}
             </button>
           </GuestTrialPolishControls>
-          {error && <p role="alert" className="mt-5 text-rose-200">{error}</p>}
+          {error && <p role="alert" className="mt-5 text-[#a6472d]">{error}</p>}
+          {deviceDraftWarning}
         </div>}/>}
       <PhotoCorrectionFlow open={photoOpen} answerGutters awaitCompletion
-        onClose={() => setPhotoOpen(false)} onComplete={attachPhoto} />
+        onClose={closePhotoEditor} onComplete={attachPhoto} />
       {screen === 'finished' && <main className="guest-trial-finished">
         <h1>３問の体験が終わりました。</h1>
         {!giftToken && <>

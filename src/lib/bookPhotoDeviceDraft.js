@@ -14,6 +14,10 @@ export function createBookPhotoFile(canvas, fileName) {
   return file;
 }
 
+export function readBookPhotoBytes(file) {
+  return preparedPhotoBytes.get(file) ?? file.arrayBuffer();
+}
+
 async function withStore(mode, action) {
   const database = await new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
@@ -63,7 +67,7 @@ export const bookPhotoDeviceDraft = {
     try {
       // Persist the JPEG bytes without depending on File/Blob cloning in Safari.
       const { file, ...metadata } = draft;
-      const bytes = preparedPhotoBytes.get(file) ?? await file.arrayBuffer();
+      const bytes = await readBookPhotoBytes(file);
       if (!bytes.byteLength) throw new Error('Empty cropped photo');
       const saved = await withStore('readwrite', (store, result) => {
         const read = store.get(key);
