@@ -139,12 +139,27 @@ async function getRow(admin: Admin, column: string, value: string): Promise<Row 
   return data;
 }
 
-function receipt(row: Row) {
+const bankActions = ["confirm_bank", "cancel_bank", "accept_late_bank", "record_bank_refund"];
+
+async function bankReviews(admin: Admin, ids: string[]): Promise<Record<string, Row>> {
+  if (!ids.length) return {};
+  const { data, error } = await admin.rpc("individual_bank_reviews", { input_ids: ids });
+  if (error) throw error;
+  return data;
+}
+
+function bankStatus(row: Row, review?: Row) {
+  if (row.payment_method !== "bank" || row.paid_at) return null;
+  return review?.status ?? (row.due_date < dateInJapan.format(new Date()) ? "overdue" : null);
+}
+
+function receipt(row: Row, bankReview?: Row) {
+  const status = bankStatus(row, bankReview);
   return {
     id: row.id, receptionNumber: row.reception_number, offer: row.snapshot.offer, versions: row.snapshot.documents,
     accepted: row.snapshot.consents, paymentTerms: row.snapshot.paymentTerms, applicant: row.applicant,
     paymentKey: row.payment_method, acceptedAt: row.accepted_at, dueDate: row.due_date,
-    paidAt: row.paid_at, bank: row.bank_snapshot, dataNotice: row.snapshot.dataNotice,
+    paidAt: row.paid_at, bankStatus: status, bank: status ? null : row.bank_snapshot, dataNotice: row.snapshot.dataNotice,
     confirmationEmail: live ? row.applicant.email : row.snapshot.deliveryCheck ? operatorMailbox : null,
     confirmationEmailSent: Boolean(row.customer_mail_id),
   };
@@ -419,7 +434,9 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       .range(page * size, (page + 1) * size);
     if (error) throw error;
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY") || "";
-    const rows = await Promise.all((data || []).slice(0, size).map(async (item: Row) => {
+    const visible = (data || []).slice(0, size);
+    const reviews = await bankReviews(admin, visible.filter((item: Row) => item.payment_method === "bank").map((item: Row) => item.id));
+    const rows = await Promise.all(visible.map(async (item: Row) => {
       // The buyer normally confirms payment on returning from Stripe. Also reconcile cards that did not return.
       const current = item.payment_method === "card" && item.stripe_session_id && !item.paid_at
         ? await getRow(admin, "id", item.id).then(async row => row && (await refreshCardPayment(admin, row, stripeKey)).row).catch(() => null)
@@ -427,7 +444,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       return {
         id: item.id, receptionNumber: item.reception_number, name: item.applicant.name, company: item.applicant.company_name ?? null,
         acceptedAt: item.accepted_at, amount: item.amount, paymentKey: item.payment_method, dueDate: item.due_date,
-        paidAt: (current ?? item).paid_at,
+        paidAt: (current ?? item).paid_at, bankStatus: bankStatus(item, reviews[item.id]),
       };
     }));
     return json({ rows, hasMore: (data?.length ?? 0) > size });
@@ -494,6 +511,10 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
   if (typeof body.id !== "string" || !uuidPattern.test(body.id)) return json({ error: "申込みが見つかりません。" }, 404);
   let row = await getRow(admin, "id", body.id);
   if (!row?.accepted_at) return json({ error: "確定済みの申込みが見つかりません。" }, 404);
+  const bankReview = row.payment_method === "bank" ? (await bankReviews(admin, [row.id]))[row.id] : undefined;
+  if (bankReview?.cancelledAt && ["resend_customer_mail", "retry_mail"].includes(body.action)) {
+    return json({ error: "取消済みのため承諾メールは再送できません。" }, 409);
+  }
   if (body.action === "status") {
     if (row.payment_method === "card" && row.stripe_session_id && !row.paid_at) {
       ({ row } = await refreshCardPayment(admin, row, Deno.env.get("STRIPE_SECRET_KEY") || ""));
@@ -514,7 +535,7 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
         interview = data;
       }
     }
-    return json({ receipt: receipt(row), receivedOn: receivedDate(row),
+    return json({ receipt: receipt(row, bankReview), receivedOn: receivedDate(row), bankReview,
       customerMailId: row.customer_mail_id, operatorMailId: row.operator_mail_id, interview });
   }
   if (body.action === "book_setup_link") {
@@ -608,21 +629,25 @@ async function ownerAction(admin: Admin, request: Request, body: Row, secret: st
       ].join("\n"),
     });
   }
-  if (row.payment_method !== "bank" || body.amount !== row.snapshot.offer.total ||
-    typeof body.reference !== "string" || !/^[a-zA-Z0-9_-]{3,100}$/.test(body.reference) ||
-    (body.receivedOn != null && !isReceivedDate(body.receivedOn, row, dateInJapan.format(new Date())))) {
+  if (!bankActions.includes(body.action)) return json({ error: "管理操作をご確認ください。" }, 400);
+  if ((body.receivedOn != null && !isReceivedDate(body.receivedOn, row, dateInJapan.format(new Date()))) ||
+    (body.action === "confirm_bank" && (!Number.isSafeInteger(body.amount) || body.amount > 2147483647))) {
     return json({ error: "振込金額、入金日、入金照合番号をご確認ください。" }, 400);
   }
-  const paymentReference = `bank:${body.reference}`;
-  const { error: updateError } = await applications(admin).update({
-    paid_at: new Date().toISOString(), payment_reference: paymentReference,
-    ...(body.receivedOn ? { bank_snapshot: { ...row.bank_snapshot, receivedOn: body.receivedOn } } : {}),
-  }).eq("id", row.id).is("paid_at", null);
-  if (updateError?.code === "23505") return json({ error: "この入金照合番号は既に使用されています。" }, 409);
-  if (updateError) throw updateError;
+  const { error } = await admin.rpc("manage_individual_bank_payment", {
+    input_actor: auth.user.id, input_id: row.id, input_action: body.action,
+    input_amount: body.action === "confirm_bank" ? body.amount : null,
+    input_day: body.receivedOn ?? null,
+    input_reference: typeof body.reference === "string" ? body.reference : null,
+    input_note: typeof body.note === "string" ? body.note : null,
+  });
+  if (error?.code === "22023") return json({ error: error.message }, 400);
+  if (error?.code === "42501") return json({ error: error.message }, 403);
+  if (error?.code === "23514") return json({ error: error.message }, 409);
+  if (error?.code === "23505") return json({ error: "この照合番号は既に使用されています。" }, 409);
+  if (error) throw error;
   row = (await getRow(admin, "id", row.id))!;
-  if (row.payment_reference !== paymentReference) return json({ error: "この申込みは別の照合番号で入金済みです。" }, 409);
-  return json({ receipt: receipt(row) });
+  return json({ receipt: receipt(row, (await bankReviews(admin, [row.id]))[row.id]) });
 }
 
 export async function handleIndividualApplication(request: Request, checkoutReturnOrigin = app) {
@@ -641,11 +666,11 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
     if (!body || typeof body !== "object") return json({ error: "申込み情報をご確認ください。" }, 400);
     const { action, token, receiptToken } = body;
     const candidate = checkoutReturnOrigin !== app;
-    if (candidate && !["checkout", "submit", "list", "issue", "status", "confirm_bank", "resend_customer_mail", "send_book_setup", "book_setup_link", "receipt_book", "payment_notice"].includes(action))
+    if (candidate && !["checkout", "submit", "list", "issue", "status", ...bankActions, "resend_customer_mail", "send_book_setup", "book_setup_link", "receipt_book", "payment_notice"].includes(action))
       return json({ error: "このTEST経路は利用できません。" }, 404);
 
     if (action === "receipt_book") return await receiptBookAction(admin, request, body, key);
-    if (["list", "issue", "confirm_bank", "status", "retry_mail", "resend_customer_mail", "send_book_setup", "book_setup_link", "payment_notice"].includes(action)) {
+    if (["list", "issue", ...bankActions, "status", "retry_mail", "resend_customer_mail", "send_book_setup", "book_setup_link", "payment_notice"].includes(action)) {
       return await ownerAction(admin, request, body, key, checkoutReturnOrigin);
     }
     const receiptAction = action === "receipt" || action === "checkout";
@@ -664,7 +689,8 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
       if (action === "checkout") return await openCheckout(admin, row, stripeKey, key, checkoutReturnOrigin);
       const current = row.payment_method === "card" && row.stripe_session_id && !row.paid_at
         ? (await refreshCardPayment(admin, row, stripeKey)).row : row;
-      return json({ receipt: receipt(current) });
+      const review = current.payment_method === "bank" ? (await bankReviews(admin, [current.id]))[current.id] : undefined;
+      return json({ receipt: receipt(current, review) });
     }
 
     const expired = Date.parse(row.valid_until) <= Date.now();
@@ -723,9 +749,11 @@ export async function handleIndividualApplication(request: Request, checkoutRetu
     if (acceptedRow.receipt_hash !== receiptHash) {
       return json({ error: "この申込みリンクの受付は終了しました。申込みの控えをご確認ください。" }, 409);
     }
+    const review = acceptedRow.payment_method === "bank" ? (await bankReviews(admin, [acceptedRow.id]))[acceptedRow.id] : undefined;
+    if (review?.cancelledAt) return json({ receipt: receipt(acceptedRow, review) });
     await sendReceipts(admin, acceptedRow, receiptToken, undefined, checkoutReturnOrigin);
     const updated = await getRow(admin, "id", acceptedRow.id).catch(() => null);
-    return json({ receipt: receipt(updated ?? acceptedRow) });
+    return json({ receipt: receipt(updated ?? acceptedRow, review) });
   } catch {
     return json({ error: "処理できませんでした。時間をおいて再度お試しください。" }, 503);
   }

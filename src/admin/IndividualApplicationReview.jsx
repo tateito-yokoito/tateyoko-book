@@ -114,9 +114,56 @@ function LinkedInterview({ client, interview, onChange }) {
   </section>;
 }
 
-function PaymentStatus({ paidAt }) {
+const bankStatusLabels = {
+  overdue: '期限経過', late_review: '期限後着金・確認待ち', cancelled: '取消済み',
+  refund_pending: '取消済み・返金待ち', refunded: '返金済み',
+};
+
+function PaymentStatus({ paidAt, bankStatus }) {
+  const label = bankStatusLabels[bankStatus] || (paidAt ? '入金済み' : '入金待ち');
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${paidAt
-    ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{paidAt ? '入金済み' : '入金待ち'}</span>;
+    ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>{label}</span>;
+}
+
+function BankReviewActions({ receipt, review, busy, run }) {
+  const cancelled = Boolean(review?.cancelledAt);
+  const reasonForm = (action, label, heading) => <form className="grid gap-2 border-t border-slate-100 pt-4" onSubmit={event => {
+    event.preventDefault();
+    const { note } = Object.fromEntries(new FormData(event.currentTarget));
+    run(action, { note }, label + '操作を記録しました。');
+  }}>
+    <h4 className="text-sm font-medium">{heading}</h4>
+    <label className="grid gap-1 text-sm">理由<textarea name="note" className={input} required maxLength={500}/></label>
+    <button type="submit" className={button} disabled={busy}>{label}</button>
+  </form>;
+
+  return <>
+    {review?.reference && <DetailFields fields={[
+      ['着金額', yen(review.amount)], ['着金日', dateLabel(review.receivedOn)],
+      ['入金照合番号', review.reference.slice(5)],
+      ...(review.refundedOn ? [
+        ['返金日', dateLabel(review.refundedOn)], ['返金照合番号', review.refundReference],
+      ] : []),
+    ]}/>}
+    {cancelled && <p className="text-sm">取消理由　{review.cancelNote}</p>}
+    {receipt.bankStatus === 'late_review' && review.amount === receipt.offer.total &&
+      reasonForm('accept_late_bank', '期限後の着金を受理する', '期限後着金の受理')}
+    {!cancelled && !receipt.paidAt &&
+      reasonForm('cancel_bank', '申込みを取り消す', '銀行振込申込みの取消')}
+    {receipt.bankStatus === 'refund_pending' && <form className="grid gap-2 border-t border-slate-100 pt-4" onSubmit={event => {
+      event.preventDefault();
+      const { receivedOn, reference } = Object.fromEntries(new FormData(event.currentTarget));
+      run('record_bank_refund', { receivedOn, reference:reference.trim() }, '手動返金の完了を記録しました。');
+    }}>
+      <h4 className="text-sm font-medium">手動返金の完了記録</h4>
+      <p className="text-sm">{yen(review.amount)}の全額返金が完了した後に記録してください。</p>
+      <label className="grid gap-1 text-sm">返金日<input name="receivedOn" type="date" className={input} required
+        min={review.receivedOn} max={today.format(new Date())}/></label>
+      <label className="grid gap-1 text-sm">返金照合番号<input name="reference" className={input} required
+        minLength={3} maxLength={100} pattern={'[a-zA-Z0-9_\\-]{3,100}'}/></label>
+      <button type="submit" className={primary} disabled={busy}>返金済みを記録する</button>
+    </form>}
+  </>;
 }
 
 function DetailFields({ fields }) {
@@ -179,6 +226,7 @@ function ApplicationDetail({ id, request, client, onBack }) {
   const receipt = detail?.receipt;
   const applicant = receipt?.applicant;
   const confirmedDate = detail?.receivedOn;
+  const bankReview = detail?.bankReview;
   async function approveInterviewBook() {
     setBusy(true);
     setError('');
@@ -224,7 +272,7 @@ function ApplicationDetail({ id, request, client, onBack }) {
           ['メールアドレス', applicant.email], ['電話番号', applicant.phone],
           ['申込日時', dateTime.format(new Date(receipt.acceptedAt))],
           ['申込金額（税込）', yen(receipt.offer.total)], ['支払方法', methodLabel(receipt.paymentKey)],
-          ['支払期限', dateLabel(receipt.dueDate)], ['支払状況', <PaymentStatus paidAt={receipt.paidAt}/>],
+          ['支払期限', dateLabel(receipt.dueDate)], ['支払状況', <PaymentStatus paidAt={receipt.paidAt} bankStatus={receipt.bankStatus}/>],
           ['入金日', confirmedDate ? dateLabel(confirmedDate) : receipt.paidAt ? '未記録' : '—'],
           ['承諾メール', detail.customerMailId ? '送信済み' : '送信確認なし'],
         ]}/>
@@ -258,22 +306,23 @@ function ApplicationDetail({ id, request, client, onBack }) {
         <h3 id="individual-actions" className="font-medium">管理操作</h3>
         <div className="space-y-2">
           <p className="text-sm">承諾メールの送信先 {candidate ? 'TESTメール受信先' : receipt.confirmationEmail || applicant.email}</p>
-          <button type="button" className={button} disabled={busy} onClick={() => {
+          <button type="button" className={button} disabled={busy || Boolean(bankReview?.cancelledAt)} onClick={() => {
             resendKey.current ??= crypto.randomUUID();
             run('resend_customer_mail', { requestKey:resendKey.current }, '承諾メールを再送しました。');
           }}>承諾メールを再送する</button>
           {testReceiptUrl && <a className="block text-sm underline" href={testReceiptUrl}>再送したTEST控えを開く</a>}
         </div>
-        {isBank && !receipt.paidAt && <form className="grid gap-3 border-t border-slate-100 pt-4" onSubmit={event => {
+        {isBank && <BankReviewActions receipt={receipt} review={bankReview} busy={busy} run={run}/>}
+        {isBank && !receipt.paidAt && !bankReview?.reference && <form className="grid gap-3 border-t border-slate-100 pt-4" onSubmit={event => {
           event.preventDefault();
-          run('confirm_bank', {amount:Number(amount),receivedOn,reference:reference.trim()}, '銀行振込の入金を記録しました。');
+          run('confirm_bank', {amount:Number(amount),receivedOn,reference:reference.trim()}, '銀行振込の着金を記録しました。');
         }}>
           <h4 className="text-sm font-medium">銀行振込の入金確認</h4>
           <label className="grid gap-1 text-sm">実際の入金額（円）<input className={input} type="number" min="0" step="1" required value={amount} onChange={event=>setAmount(event.target.value)} /></label>
           <label className="grid gap-1 text-sm">入金日<input className={input} type="date" required min={minDate} max={latestDate} value={receivedOn} onChange={event=>setReceivedOn(event.target.value)} /></label>
           <label className="grid gap-1 text-sm">入金照合番号（半角英数字・ハイフン・アンダースコア）<input className={input} required
             minLength={3} maxLength={100} pattern={'[a-zA-Z0-9_\\-]{3,100}'} value={reference} onChange={event=>setReference(event.target.value)} /></label>
-          <button className={primary} disabled={busy}>入金を確認する</button>
+          <button className={primary} disabled={busy}>{receipt.bankStatus ? '着金を記録する' : '入金を確認する'}</button>
         </form>}
         {receipt.paidAt && <form className="grid gap-3 border-t border-slate-100 pt-4" onSubmit={event => {
           event.preventDefault();
@@ -364,7 +413,7 @@ export default function IndividualApplicationReview({ client, initialId }) {
             <td className="whitespace-nowrap px-2 py-3">{dateTime.format(new Date(row.acceptedAt))}</td>
             <td className="whitespace-nowrap px-2 py-3">{yen(row.amount)}</td><td className="px-2 py-3">{methodLabel(row.paymentKey)}</td>
             <td className="whitespace-nowrap px-2 py-3">{dateLabel(row.dueDate)}</td>
-            <td className="px-2 py-3"><PaymentStatus paidAt={row.paidAt}/></td>
+            <td className="px-2 py-3"><PaymentStatus paidAt={row.paidAt} bankStatus={row.bankStatus}/></td>
           </tr>)}</tbody>
       </table>
     </div> : <p className={card}>申込みはまだありません。</p>)}

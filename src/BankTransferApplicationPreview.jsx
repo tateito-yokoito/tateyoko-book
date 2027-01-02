@@ -323,7 +323,15 @@ export default function BankTransferApplicationPreview({ transactional = false }
   }
 
   const hpCheckout = canUseBookHandoff && isGuestBookOffer(offer);
-  const title = { application:'お申込み内容', bank_receipt:application?.paidAt ? 'お支払いを確認しました' : 'お申込みを受け付けました',
+  const bankMessages = {
+    overdue: ['お支払い期限を過ぎています', '振り込み前に、申込みの案内元へご連絡ください。'],
+    late_review: ['お振り込みを確認しています', '運営で確認しています。追加のお振り込みはお控えください。'],
+    cancelled: ['お申込みは取消済みです', 'このお申込みへのお振り込みはお控えください。'],
+    refund_pending: ['お申込みは取消済みです', '着金を確認し、返金手続きを確認しています。'],
+    refunded: ['返金済みです', '取消済みのお申込みについて、返金が完了しました。'],
+  };
+  const bankMessage = bankMessages[application?.bankStatus];
+  const title = { application:'お申込み内容', bank_receipt:bankMessage?.[0] || (application?.paidAt ? 'お支払いを確認しました' : 'お申込みを受け付けました'),
     card_checkout:'クレジットカード決済', card_pending:'お申込みを受け付けました', card_paid:'お支払いを確認しました' }[step];
 
   return <main className="book-user-light transfer-preview">
@@ -385,10 +393,10 @@ export default function BankTransferApplicationPreview({ transactional = false }
           <small className="transfer-preview-company">株式会社ＳａｌｔＬｉｇｈｔ</small>
         </form>}
         {step === 'bank_receipt' && <>
-          <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · {application?.paidAt ? '入金済み' : '入金待ち'}</p>
-          <ConfirmationEmailNotice application={application} transactional={transactional}/>
-          {transactional && <p>当社が申込みを承諾する旨のメールがお客様に届いた時点で、契約が成立します。</p>}
-          {application.paidAt ? canUseBookHandoff && (test || liveBankHandoff) && isIndividualInterviewQuote(offer)
+          <p className="transfer-preview-receipt"><Check size={19} aria-hidden="true"/>受付番号　{receiptNumber} · {bankMessage?.[0] || (application?.paidAt ? '入金済み' : '入金待ち')}</p>
+          {!bankMessage && <ConfirmationEmailNotice application={application} transactional={transactional}/>}
+          {transactional && !bankMessage && <p>当社が申込みを承諾する旨のメールがお客様に届いた時点で、契約が成立します。</p>}
+          {bankMessage ? <p>{bankMessage[1]}</p> : application.paidAt ? canUseBookHandoff && (test || liveBankHandoff) && isIndividualInterviewQuote(offer)
             && (!liveBankHandoff || isVersionedPurchaseConditions(application.paymentTerms?.purchaseConditions?.version)) ? (
             <IndividualBookHandoff receiptToken={capability.current.get('receipt')} applicant={application.applicant}/>
           ) : <p>制作の進め方を別途ご案内します。</p> : <>
