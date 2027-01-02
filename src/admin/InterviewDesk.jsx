@@ -1,3 +1,4 @@
+import {ProofDeskEntry} from "../BookProofReview.jsx";
 import { privateLayout, privateMedia, withPrivatePaper } from "./interviewPaper.js";
 import {currentBookThemeLabel} from "../lib/bookCurriculum.js";
 import OperatorEntry,{sharedOperator} from './OperatorEntry.jsx';
@@ -183,6 +184,7 @@ export default function InterviewDesk({client,accountId,projectId,onRelease,cash
  {list.filter(row=>!projectId||row.id===projectId).map(row=><div key={row.id} className="mt-3">{row.name}　{row.title}　{labels[row.stage]}
  <button className={btn} disabled={!!busy||row.stage==='released'} onClick={()=>run(()=>open(row))}>{cash?'非公開の原稿を開く':useOperator?'原稿の取込・引き渡し':'制作を代行する'}</button>
  {!cash&&(useOperator ? ['editing','ready'].includes(row.stage)&&<OperatorEntry client={client} account={accountId} name={row.name} project={row.id} editing={row.stage==='editing'} onClose={refresh}/> : <button className={btn} disabled={!!busy||row.stage==='new'||row.stage==='released'} onClick={()=>setFamily(row)}>家族アプリを代行する</button>)}
+ {row.stage==='released'&&<ProofDeskEntry client={client} pid={row.id}/>}
  {row.stage==='released'&&<StudioStoryReview client={client} pid={row.id} recipient={accountId}/>}</div>)}
  {family&&createPortal(<InterviewFamily client={client} pid={family.id} recipient={accountId}
  onOpenBook={()=>{setFamily(null);run(()=>open(family))}} onClose={()=>{setFamily(null);run(refresh)}}/>,document.body)}
