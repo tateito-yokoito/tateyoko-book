@@ -1,5 +1,5 @@
 import { Check, ChevronDown, TriangleAlert, X } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { BOOK_PHOTO_LAYOUT_LABELS, normalizePaperPhotoAdjustment } from "./lib/bookPhotoLayout.js";
 import PaperPhotoPerspective from "./PaperPhotoPerspective.jsx";
 import { STORY_PHOTO_LIMIT } from "./lib/storyPhotoLimit.js";
@@ -12,16 +12,10 @@ function SizeArrows({inward=false}) {
 
 const button = "rounded-lg border border-[var(--book-line)] px-3 py-2 text-xs disabled:opacity-40";
 
-export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, previewUrl = photo => photo.url, variant, variants, onChange, onCancel, onSave, onFiles, onRecords, busy, error, activePanel, onPanelChange, addPanel, initialSelectedId, onPhotoSelect, afterEditor, inlineAdjustment, draftActions, externalActions }) {
-  const [selectedId, setSelectedId] = useState(initialSelectedId ?? photos[0]?.id);
+export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, previewUrl = photo => photo.url, variant, variants, onChange, onCancel, onSave, onFiles, onRecords, busy, error, activePanel, onPanelChange, addPanel, selectedId, onPhotoSelect, afterEditor, inlineAdjustment, draftActions, externalActions }) {
   const [perspectiveOpen, setPerspectiveOpen] = useState(false);
   const panelId = React.useId();
   const hasPanels = Boolean(onPanelChange);
-  useEffect(() => {
-    if (initialSelectedId) {
-      setSelectedId(initialSelectedId);
-    }
-  }, [initialSelectedId]);
   const files = useRef(null);
   const current = photos.find(photo => photo.id === selectedId) || photos[0];
   const index = photos.indexOf(current);
@@ -33,11 +27,10 @@ export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, pr
     </details> :
     quality !== undefined && <p role="status" className="text-xs">{quality ? <>印刷画質　<strong>{quality.ppi >= 240 ? "良好" : "標準"}</strong>　約{quality.ppi} ppi</> : "印刷画質　確認できません（元写真の画素数が不明です）"}</p>;
   const value = normalizePaperPhotoAdjustment(current?.adjustment);
-  const update = patch => onChange(photos.map(photo => photo.id === current.id
+  const update = patch => onChange(photos.map(photo => photo === current
     ? { ...photo, adjustment: normalizePaperPhotoAdjustment({ ...value, ...patch }) } : photo), variant);
   const choose = id => {
     setSurface("result");
-    setSelectedId(id);
     onPhotoSelect?.(id);
   };
   const reorder = offset => {
@@ -81,7 +74,7 @@ export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, pr
           {[...(photos.length>1?[["auto","おまかせ"]]:[]),["standard","標準"],["large","大きく"],["max","最大"]].map(([size,label])=>
             <button disabled={busy} key={size} type="button" aria-pressed={(current.printSize || "standard")===size}
               onClick={()=>{if((current.printSize || "standard")!==size)
-                onChange(photos.map(item=>item.id===current.id ? {...item, printSize:size} : item),variant);
+                onChange(photos.map(item=>item===current ? {...item, printSize:size} : item),variant);
               }}>{label}</button>)}
         </div>}
       </div>;
@@ -109,7 +102,7 @@ export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, pr
       placeholder="いつ頃、どこで、誰と撮った写真ですか？" maxLength={240}
       value={current.caption || ""} onChange={event=>{
         const caption=event.target.value.replace(/[\r\n]+/g," ");
-        onChange(photos.map(item=>item.id===current.id ? {...item,caption,bookCaption:caption} : item),variant);
+        onChange(photos.map(item=>item===current ? {...item,caption,bookCaption:caption} : item),variant);
       }}/>
   </label>;
   const adjustView=current && <PaperPhotoPerspective key={current.id} inline expanded={expanded}
@@ -149,10 +142,10 @@ export default function BookPaperPhotoEditor({ story, photos, qualityByPhoto, pr
         </li>}
         {photos.map((photo, i) => <li key={photo.id}>
           <button className={button + " book-paper-photo-editor__select flex w-full items-center justify-center"} type="button"
-            onClick={() => choose(photo.id)} aria-pressed={current?.id === photo.id} aria-label={`写真 ${i + 1}`}>
+            onClick={() => choose(photo.id)} aria-pressed={i === index} aria-label={`写真 ${i + 1}`}>
             <span className="book-paper-photo-editor__thumb">
               <img src={previewUrl(photo)} alt="" className="rounded object-contain" />
-              {current?.id === photo.id && <span className="book-paper-photo-editor__check" aria-hidden="true"><Check size={11} strokeWidth={3} /></span>}
+              {i === index && <span className="book-paper-photo-editor__check" aria-hidden="true"><Check size={11} strokeWidth={3} /></span>}
             </span>
           </button>
         </li>)}

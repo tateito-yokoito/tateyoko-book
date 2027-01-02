@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2027-01-02",
-  "vercelDeploymentId": "dpl_Hnmpxd7UohUGsn1BGWak3UJvwuEN",
-  "previousVercelDeploymentId": "dpl_CTNexiiVXYj5MRLTL4HbAYH6h66x",
-  "sourceBranch": "codex/proof-review-release",
-  "sourceCommit": "c560242f8457a9df111c72f0ced9b0a894a92037",
-  "mainJsAsset": "assets/app-CDItDwGj.js",
-  "mainJsSha256": "983cdd785e5e4e00cdd6dc5bd924c0d2c74dc469d317bb9bdc2a71f6a4bda891",
-  "entryJsAsset": "assets/app-CDItDwGj.js",
-  "entryJsSha256": "983cdd785e5e4e00cdd6dc5bd924c0d2c74dc469d317bb9bdc2a71f6a4bda891",
-  "familyJsAsset": "assets/FamilyPlaceApp-CmX_3Ru5.js",
-  "familyJsSha256": "e087577068363e955fb0de7767fce6487b4cf7581e7f024423f979c53736d45f",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-DomsHn38.js",
-  "bookProductionJsSha256": "1b31c37fd0007594c5d17dd08dd3c60c53dca819663af76f5e7f2baa47ce8059",
+  "vercelDeploymentId": "dpl_FzRD5FHkRVrxFgTaocdB1jttE7Sa",
+  "previousVercelDeploymentId": "dpl_Hnmpxd7UohUGsn1BGWak3UJvwuEN",
+  "sourceBranch": "codex/individual-bank-payment-review-315-integrated",
+  "sourceCommit": "7972ae56d256db0862b86b16e26b6352f39e423f",
+  "mainJsAsset": "assets/app-DXfS2H6t.js",
+  "mainJsSha256": "1b2b429339594014296f92a4a31b5b564750650deb5ca7a88f4c1a51ce42b45c",
+  "entryJsAsset": "assets/app-DXfS2H6t.js",
+  "entryJsSha256": "1b2b429339594014296f92a4a31b5b564750650deb5ca7a88f4c1a51ce42b45c",
+  "familyJsAsset": "assets/FamilyPlaceApp-B7_w97N8.js",
+  "familyJsSha256": "e5a6547a51d9c230bf8dd67e7d5478a0a13bbc3d0ddc9152c6bd59933378cf43",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-C6JMYt-q.js",
+  "bookProductionJsSha256": "176b30ff8a2080ea070eb96749a33c2116c3e056acea46ea777cfe5ee6bd968b",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -3124,5 +3124,126 @@
     ],
     "rollbackVercelDeploymentId": "dpl_CTNexiiVXYj5MRLTL4HbAYH6h66x",
     "rollbackDatabase": "Additive RPC only. Preserve all feedback and notes on rollback."
+  },
+  "individualBankPaymentReviewRelease": {
+    "issue": "https://github.com/tateito-yokoito/tateyoko-book/issues/315",
+    "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/316",
+    "testDeploymentId": "dpl_2piwPS4rsHbMnjz82wQtye4t4QbA",
+    "testEvidence": "https://github.com/tateito-yokoito/tateyoko-book/issues/315#issuecomment-8295308723",
+    "preflightEvidence": "https://github.com/tateito-yokoito/tateyoko-book/pull/316#issuecomment-8296207119",
+    "migration": "20270102005336_individual_bank_payment_review",
+    "edge": {
+      "slug": "individual-application",
+      "version": 26,
+      "previousVersion": 25,
+      "verifyJwt": false,
+      "sharedCommerceV2Blob": "0e0588e7c07d31e71d4e7b1879f766591547756b"
+    },
+    "rollbackVercelDeploymentId": "dpl_Hnmpxd7UohUGsn1BGWak3UJvwuEN",
+    "rollbackFrontendSourceCommit": "c560242f8457a9df111c72f0ced9b0a894a92037",
+    "rollbackEdgeBundleManifestSha256": "5da525a88d5473f912d898f12508e4a58eaacfebb51caa37f8c1557ed8011236",
+    "rollbackDatabase": "Preserve cancellation, bank and refund records and the guarded transition. Revert only compatible UI/Edge or use a forward fix.",
+    "verification": [
+      "Staged and live asset SHA-256 parity (app, family, BOOK, admin, individual receipt)",
+      "Public HP and legal contents preserved, app/demo/admin/individual shell available",
+      "Migration ledger and #317 preserved, private RLS, restricted RPC grants, DB transition guard enabled",
+      "Edge ready, synthetic missing receipt returned 404 and unauthenticated cancellation 401"
+    ],
+    "productionFinancialActions": false,
+    "customerNotifications": false
+  },
+  "resumeBookAfterSupportRefundRelease": {
+    "issue": "https://github.com/tateito-yokoito/tateyoko-book/issues/318",
+    "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/319",
+    "appliedDate": "2027-01-02",
+    "migration": {
+      "version": "20270102024057",
+      "name": "resume_book_after_support_refund",
+      "sourceCommit": "3ed7bfc4491c70861d7c1372aed8793cd44f2867"
+    },
+    "frontendDeploymentId": "dpl_FzRD5FHkRVrxFgTaocdB1jttE7Sa",
+    "frontendSourceCommit": "7972ae56d256db0862b86b16e26b6352f39e423f",
+    "eligibleExistingCasesAtRelease": 0,
+    "edgeVersionsVerified": [
+      {
+        "slug": "admin-versioned-book-refund",
+        "version": 6,
+        "status": "ACTIVE",
+        "verify_jwt": true
+      },
+      {
+        "slug": "stripe-webhook",
+        "version": 71,
+        "status": "ACTIVE",
+        "verify_jwt": false
+      }
+    ],
+    "verification": [
+      "Production migration checksum matched isolated TEST",
+      "Refund-success trigger enabled, restricted grants and existing refund/start RPC definitions verified",
+      "Operations RPC present and executes",
+      "Anonymous request rejected by gateway with HTTP 401; live refund intake gate returned HTTP 503 before order lookup",
+      "Current Vercel and three public asset hashes matched before and after"
+    ],
+    "isolatedTestEvidence": [
+      "https://github.com/tateito-yokoito/tateyoko-book/issues/301#issuecomment-8297189586",
+      "https://github.com/tateito-yokoito/tateyoko-book/issues/301#issuecomment-8298778480"
+    ],
+    "rollback": "With no converted BOOKs, remove the review trigger and restore the previous operations RPC. Keep recorded refunds, contracts and production dates. If a BOOK has converted, preserve that transition and repair only the failing component.",
+    "actualRefundOrExternalNotification": false,
+    "productionRefundIntakeGate": {
+      "available": false,
+      "followup": "https://github.com/tateito-yokoito/tateyoko-book/issues/320"
+    }
+  },
+  "versionedBookRefundIntakeActivation": {
+    "issue": "https://github.com/tateito-yokoito/tateyoko-book/issues/320",
+    "appliedDate": "2027-01-02",
+    "supabaseFlag": {
+      "name": "BOOK_VERSIONED_REFUNDS_ENABLED",
+      "enabled": true,
+      "previouslyConfigured": false
+    },
+    "preflightEvidence": "https://github.com/tateito-yokoito/tateyoko-book/issues/320#issuecomment-8301262993",
+    "deploymentId": "dpl_FzRD5FHkRVrxFgTaocdB1jttE7Sa",
+    "sourceCommit": "7972ae56d256db0862b86b16e26b6352f39e423f",
+    "edgeVersionsBefore": [
+      {
+        "slug": "admin-versioned-book-refund",
+        "version": 6,
+        "verify_jwt": true,
+        "status": "ACTIVE"
+      },
+      {
+        "slug": "stripe-webhook",
+        "version": 71,
+        "verify_jwt": false,
+        "status": "ACTIVE"
+      }
+    ],
+    "edgeVersionsVerified": [
+      {
+        "slug": "admin-versioned-book-refund",
+        "version": 7,
+        "verify_jwt": true,
+        "status": "ACTIVE"
+      },
+      {
+        "slug": "stripe-webhook",
+        "version": 72,
+        "verify_jwt": false,
+        "status": "ACTIVE"
+      }
+    ],
+    "edgeSourceChanged": false,
+    "verification": [
+      "Production flag before/after, other settings fingerprint unchanged",
+      "Anonymous gift and support quotes denied by the Edge after activation; missing gift and support order and unauthorized role rejected by existing DB procedures in a rollback-only transaction",
+      "Zero open reviews before and after, #318 trigger enabled, public deployment and three asset hashes matched",
+      "Environment rollout refreshed Edge versions; deployed refund and webhook bundles match their pre-change versions byte-for-byte"
+    ],
+    "operatorSignedInBrowserQuoteChecked": false,
+    "actualRefundOrExternalNotification": false,
+    "rollback": "Remove the single flag under the release lock; preserve orders, processor/refund records and any manual intake; reconcile previously submitted refunds."
   }
 }
