@@ -1,3 +1,4 @@
+import { emailFeedback, secondsLeft } from './lib/loginFeedback.js';
 import { ContactWaiting } from "./BookIntake.jsx";
 import StandardBookCoverFace from './StandardBookCoverFace.jsx';
 import BookNenrinSharing, { bookNenrinSharingEnabled } from './BookNenrinSharing.jsx';
@@ -10775,7 +10776,6 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   const authReturnUrl = authReturnUrlOverride || getAuthReturnUrlFromCurrentLocation();
   const preferEmailCode = familyPlaceLogin &&
     (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
-  const emailSendLabel = preferEmailCode ? "認証コードを送る" : "ログイン用メールを送る";
   const isSupporterInviteLogin = Boolean(supporterInvitationUrl);
   const isTrialEntry = getEntryModeFromUrl() === "trial";
   const isGiftEntry = Boolean(getGiftClaimTokenFromUrl()) && Boolean(
@@ -10802,6 +10802,27 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   const [givenName, setGivenName] = useState("");
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
+  const sending = useRef(false);
+  const [delivery, setDelivery] = useState(null);
+  const [remaining, setRemaining] = useState(0);
+  const waitingForCode = remaining > 0 && delivery?.mode === mode && delivery.address === email.trim().toLowerCase();
+  const emailSendLabel = waitingForCode ? "認証コードの入力に戻る"
+    : preferEmailCode ? "認証コードを送る" : "ログイン用メールを送る";
+  useEffect(() => {
+    if (!delivery?.until) return;
+    const tick = () => {
+      const left = secondsLeft(delivery.until);
+      setRemaining(left);
+      if (!left) clearInterval(timer);
+    };
+    const timer = setInterval(tick, 1000);
+    const refresh = () => { if (!document.hidden) tick(); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [delivery]);
   const [loginPhone, setLoginPhone] = useState("");
   const [phoneCodeSent, setPhoneCodeSent] = useState(false);
   const [phoneLoginError, setPhoneLoginError] = useState("");
@@ -10836,7 +10857,7 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
   const canVerifyPin = /^\d{6,8}$/.test(pin) && !loading;
 
   const handleReturningLineLogin = async () => {
-    setLoading(true);
+    setLoading("line");
     try {
       // Returning sign-in must not reuse an abandoned registration draft.
       takeLineRegistrationDraft(window.sessionStorage);
@@ -10853,7 +10874,7 @@ export function Scene_Login({ onLogin, giftPreview, familyInvitePreview,
       alert("お名前を入力してください。");
       return;
     }
-    setLoading(true);
+    setLoading("line");
     try {
       if (familyPlaceLogin) takeLineRegistrationDraft(window.sessionStorage);
       else saveLineRegistrationDraft(window.sessionStorage, { familyName, givenName });
@@ -10970,7 +10991,6 @@ const checkExistingProfileByEmail = async (targetEmail) => {
     if (existingAccountOnly && isNewMode) return;
     const isSupporterMode = targetMode === "supporter";
     const isReturningMode = targetMode === "returning" || isSupporterMode;
-    const isResumeResend = recoveringEmailLink && targetMode === "returning";
     setEmailSendError('');
 
     if (!normalizedEmail) {
@@ -10983,118 +11003,118 @@ const checkExistingProfileByEmail = async (targetEmail) => {
       return;
     }
 
-    setLoading(true);
-
-// A family-app Auth user can exist before the required profile is complete.
-    // Verify the contact first and let the authenticated family app resume the form.
-if (isNewMode && !familyPlaceLogin) {
-  const exists = await checkExistingProfileByEmail(normalizedEmail);
-
-  if (exists === null) {
-    setLoading(false);
-    alert("メールアドレスの確認ができませんでした。少し時間をおいてから、もう一度お試しください。");
-    return;
-  }
-
-  if (exists === true) {
-    setLoading(false);
-    setEmail(normalizedEmail);
-    setMode("returning");
-    alert("このメールアドレスは、すでに登録されています。前回の続きを開くからお進みください。");
-    return;
-  }
-}
-
+    if (sending.current || loading) return;
+    if (delivery?.address === normalizedEmail && delivery.mode === targetMode && secondsLeft(delivery.until)) {
+      setAuthMode(targetMode);
+      setMode("pin");
+      return;
+    }
+    sending.current = true;
+    setLoading("email");
     try {
-      await bindPurchaseHandoffEmail(supabaseClient, purchaseHandoffToken(), normalizedEmail);
-    } catch (cause) {
-      setLoading(false);
-      alert(cause?.message || '購入手続きを確認できませんでした。もう一度お試しください。');
-      return;
-    }
+      // A family-app Auth user can exist before the required profile is complete.
+      // Verify the contact first and let the authenticated family app resume the form.
+      if (isNewMode && !familyPlaceLogin) {
+        const exists = await checkExistingProfileByEmail(normalizedEmail);
 
-    let returningRedirect = authReturnUrl;
-    if (targetMode === 'returning' && !familyTrialSave && !familyLineInvite && !authReturnUrlOverride
-      && !isTrialEntry && !isGiftEntry && !isFamilyInviteEntry && canPrepareResumeEmailRetry(authReturnUrl)) {
-      try {
-        const { data } = await supabaseClient.functions.invoke('resume-email-retry', {
-          body: { action: 'prepare', email: normalizedEmail, returnUrl: authReturnUrl },
-        });
-        const ticket = activeResumeEmailRetryTicket(data?.ticket);
-        if (ticket) {
-          const url = new URL(authReturnUrl);
-          url.searchParams.set(resumeEmailRetryParam, ticket);
-          returningRedirect = url.href;
+        if (exists === null) {
+          alert("メールアドレスの確認ができませんでした。少し時間をおいてから、もう一度お試しください。");
+          return;
         }
-      } catch {
-        // Email login remains available if the optional retry service is down.
-      }
-    }
 
-    const { error } = await supabaseClient.auth.signInWithOtp({
-      email: normalizedEmail,
-      options: isNewMode
-        ? familyPlaceLogin ? { emailRedirectTo: authReturnUrl } : {
-            emailRedirectTo: authReturnUrl,
-            data: {
-              family_name: familyName.trim(),
-              given_name: givenName.trim(),
-              display_name: `${familyName.trim()} ${givenName.trim()}`.trim(),
-              preferred_name: `${givenName.trim()}さん`
-            }
+        if (exists === true) {
+          setEmail(normalizedEmail);
+          setMode("returning");
+          alert("このメールアドレスは、すでに登録されています。前回の続きを開くからお進みください。");
+          return;
+        }
+      }
+
+      try {
+        await bindPurchaseHandoffEmail(supabaseClient, purchaseHandoffToken(), normalizedEmail);
+      } catch (cause) {
+        alert(cause?.message || '購入手続きを確認できませんでした。もう一度お試しください。');
+        return;
+      }
+
+      let returningRedirect = authReturnUrl;
+      if (targetMode === 'returning' && !familyTrialSave && !familyLineInvite && !authReturnUrlOverride
+        && !isTrialEntry && !isGiftEntry && !isFamilyInviteEntry && canPrepareResumeEmailRetry(authReturnUrl)) {
+        try {
+          const { data } = await supabaseClient.functions.invoke('resume-email-retry', {
+            body: { action: 'prepare', email: normalizedEmail, returnUrl: authReturnUrl },
+          });
+          const ticket = activeResumeEmailRetryTicket(data?.ticket);
+          if (ticket) {
+            const url = new URL(authReturnUrl);
+            url.searchParams.set(resumeEmailRetryParam, ticket);
+            returningRedirect = url.href;
           }
-        : isReturningMode
-          ? {
-            shouldCreateUser: false,
-            emailRedirectTo:
-              isSupporterMode && supporterInvitationUrl
-                ? supporterInvitationUrl
-                : returningRedirect
+        } catch {
+          // Email login remains available if the optional retry service is down.
+        }
+      }
+
+      const { error } = await supabaseClient.auth.signInWithOtp({
+        email: normalizedEmail,
+        options: isNewMode
+          ? familyPlaceLogin ? { emailRedirectTo: authReturnUrl } : {
+              emailRedirectTo: authReturnUrl,
+              data: {
+                family_name: familyName.trim(),
+                given_name: givenName.trim(),
+                display_name: `${familyName.trim()} ${givenName.trim()}`.trim(),
+                preferred_name: `${givenName.trim()}さん`
+              }
             }
-            : targetMode === "paid_receipt"
-              ? { emailRedirectTo: authReturnUrl }
-              : undefined
-    });
+          : isReturningMode
+            ? {
+              shouldCreateUser: false,
+              emailRedirectTo:
+                isSupporterMode && supporterInvitationUrl
+                  ? supporterInvitationUrl
+                  : returningRedirect
+              }
+              : targetMode === "paid_receipt"
+                ? { emailRedirectTo: authReturnUrl }
+                : undefined
+      }).catch(error => ({ error }));
 
-    setLoading(false);
+      const feedback = emailFeedback(error);
+      if (!feedback) {
+        const message = String(error.message || "").toLowerCase();
+        if (mode === "pin" || recoveringEmailLink) {
+          setEmailSendError("メールを送れませんでした。宛先を確認して、もう一度お試しください。");
+          return;
+        }
+        if (
+          isReturningMode &&
+          (
+            message.includes("not found") ||
+            message.includes("signup") ||
+            message.includes("signups")
+          )
+        ) {
+          alert("このメールアドレスの登録が見つかりませんでした。はじめて利用する方は、そちらからお進みください。");
+          setMode("entry");
+          return;
+        }
 
-    if (error) {
-      const message = String(error?.message || "").toLowerCase();
-      const rateLimited = error?.status === 429 || message.includes("rate limit");
-      if (isResumeResend) {
-        setEmailSendError(rateLimited
-          ? "送信回数が上限に達しました。少し時間をおいてから、もう一度お試しください。"
-          : "メールを送れませんでした。登録したメールアドレスを確認して、もう一度お試しください。");
+        alert("認証メールを送れませんでした。メールアドレスをご確認のうえ、もう一度お試しください。");
         return;
       }
-      console.error(error);
 
-      if (rateLimited) {
-        alert("認証メールの送信回数が一時的に上限に達しました。少し時間をおいてから、もう一度お試しください。");
-        return;
-      }
-
-      if (
-        isReturningMode &&
-        (
-          message.includes("not found") ||
-          message.includes("signup") ||
-          message.includes("signups")
-        )
-      ) {
-        alert("このメールアドレスの登録が見つかりませんでした。はじめて利用する方は、そちらからお進みください。");
-        setMode("entry");
-        return;
-      }
-
-      alert("認証メールを送れませんでした。メールアドレスをご確認のうえ、もう一度お試しください。");
-      return;
+      setDelivery({ address: normalizedEmail, mode: targetMode, kind: feedback.kind,
+        until: feedback.seconds ? Date.now() + feedback.seconds * 1000 : 0 });
+      setRemaining(feedback.seconds);
+      setEmail(normalizedEmail);
+      setAuthMode(targetMode);
+      if (mode !== "pin" || feedback.kind === "sent") setPin("");
+      setMode("pin");
+    } finally {
+      sending.current = false;
+      setLoading(false);
     }
-
-    setEmail(normalizedEmail);
-    setAuthMode(targetMode);
-    setPin("");
-    setMode("pin");
   };
 
   const handleUseSupporterCode = () => {
@@ -11105,6 +11125,7 @@ if (isNewMode && !familyPlaceLogin) {
       return;
     }
 
+    if (delivery?.address !== normalizedEmail || delivery.mode !== "supporter") setDelivery(null);
     setEmail(normalizedEmail);
     setAuthMode("supporter");
     setPin("");
@@ -11207,7 +11228,7 @@ if (isNewMode && !familyPlaceLogin) {
         <h1>家族からの招待</h1>
         <p>LINEでログインして、招待を受け取ります。</p>
         <button type="button" className="fp-primary" onClick={handleReturningLineLogin} disabled={loading}>
-          {loading ? 'LINEを開いています…' : 'LINEで続ける'}
+          {loading === 'line' ? 'LINEを開いています…' : 'LINEで続ける'}
         </button>
         <button type="button" className="fp-secondary" onClick={() => setMode('returning')} disabled={loading}>
           既存アカウントでログイン
@@ -11442,7 +11463,7 @@ if (isNewMode && !familyPlaceLogin) {
               disabled={(!familyPlaceLogin && (!familyName.trim() || !givenName.trim())) || loading}
               className={`btn-quiet bg-white/10 w-full py-4 rounded-full text-white ${(!familyPlaceLogin && (!familyName.trim() || !givenName.trim())) || loading ? "opacity-40" : ""}`}
             >
-              {loading ? "LINEを開いています..." : "LINEで続ける"}
+              {loading === "line" ? "LINEを開いています..." : "LINEで続ける"}
             </button>
           )}
 
@@ -11464,7 +11485,7 @@ if (isNewMode && !familyPlaceLogin) {
               !email || (!familyPlaceLogin && (!familyName || !givenName)) || loading ? "opacity-40" : ""
             }`}
           >
-            {loading ? "送信中..." : emailSendLabel}
+            {loading === "email" ? "送信中..." : emailSendLabel}
           </button>
 
           {!existingAccountOnly && <button
@@ -11513,7 +11534,7 @@ if (isNewMode && !familyPlaceLogin) {
             <div className="space-y-3">
               <button type="button" onClick={handleReturningLineLogin} disabled={loading}
                 className={`btn-quiet bg-white/10 w-full py-4 rounded-full text-white ${loading ? "opacity-40" : ""}`}>
-                {loading ? "LINEを開いています..." : "LINEで続ける"}
+                {loading === "line" ? "LINEを開いています..." : "LINEで続ける"}
               </button>
               <p className="ui-small">{familyPlaceLogin
                 ? 'LINEをご利用の方はこちら。PCでもLINEの認証画面から進めます。'
@@ -11536,7 +11557,7 @@ if (isNewMode && !familyPlaceLogin) {
             disabled={(!email && !resumeEmailTicket) || loading}
             className="btn-quiet w-full py-4 rounded-full text-sm disabled:opacity-40"
           >
-            {loading ? "送信中..." : resumeEmailTicket ? "同じメールアドレスに送る"
+            {loading && loading !== "line" ? "送信中..." : resumeEmailTicket ? "同じメールアドレスに送る"
               : recoveringEmailLink ? "新しいログインリンクを送る" : emailSendLabel}
           </button>}
 
@@ -11579,11 +11600,16 @@ if (isNewMode && !familyPlaceLogin) {
         <div className="w-full max-w-[280px] space-y-8 py-10 fade-enter">
           <div className="space-y-4 text-narrative">
             <p className="text-[1.1rem] text-white/90">
-              {recoveringEmailLink ? "新しいログインメールを送りました" : "認証コードを入力"}
+              {delivery?.kind === "uncertain" ? "メールは届いていますか？"
+                : delivery?.kind === "limited" ? "受信メールをご確認ください"
+                : recoveringEmailLink ? "新しいログインメールを送りました"
+                : delivery?.kind === "sent" && familyPlaceLogin ? "認証メールを送りました" : "認証コードを入力"}
             </p>
 
             <p className="ui-small">
-              {recoveringEmailLink && !preferEmailCode
+              {delivery?.kind === "uncertain" ? "送信の確認に時間がかかっています。届いた場合は認証コードを入力してください。"
+                : delivery?.kind === "limited" ? "届いている最新の認証コードを入力できます。"
+                : recoveringEmailLink && !preferEmailCode
                 ? "この端末で、いま届いたメールのボタンを押してください。メールに記載された認証コードも使えます。"
                 : authMode === "supporter"
                 ? "お手伝いの依頼メールに記載された認証コードを入力してください"
@@ -11621,7 +11647,7 @@ if (isNewMode && !familyPlaceLogin) {
               !canVerifyPin ? "opacity-40" : ""
             }`}
           >
-            {loading
+            {loading && loading !== "email"
               ? "確認中..."
               : authMode === "supporter"
                 ? "依頼を確認する"
@@ -11636,24 +11662,26 @@ if (isNewMode && !familyPlaceLogin) {
                     : "物語をはじめる"}
           </button>
 
-          <button
+          {delivery && <div className="space-y-2">
+            {emailSendError && <p role="alert" className="ui-small">{emailSendError}</p>}
+            {delivery.kind === "limited" && !delivery.until && <p className="ui-small">届かない場合は、少し待ってから再送してください。</p>}
+            <button type="button" className="w-full py-3 text-sm disabled:opacity-70"
+              disabled={Boolean(loading || remaining)} onClick={() => handleSendPin(authMode)}>
+              {loading === "email" ? "送信中…" : remaining ? `再送まであと${remaining}秒` : "認証メールを再送する"}
+            </button>
+          </div>}
+          {authMode !== "paid_receipt" && <button
             type="button"
-            onClick={() =>
-              setMode(
-                authMode === "supporter"
-                  ? "supporter"
-                  : authMode === "paid_receipt"
-                    ? "paid_receipt"
-                  : authMode === "returning"
-                    ? "returning"
-                    : "new"
-              )
-            }
-            disabled={loading}
+            onClick={() => {
+              setEmailSendError("");
+              setPin("");
+              setMode(authMode);
+            }}
+            disabled={Boolean(loading)}
             className="w-full py-3 text-white/45 text-sm underline underline-offset-4"
           >
-            {authMode === "paid_receipt" ? "認証メールを送り直す" : "メールアドレスを修正する"}
-          </button>
+            {familyPlaceLogin && authMode === "returning" ? "メールアドレス・ログイン方法を変更" : "メールアドレスを修正する"}
+          </button>}
 
           {isDevMode() && (
             <button
