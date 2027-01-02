@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2027-01-02",
-  "vercelDeploymentId": "dpl_99GpNjPgZZKMXD8n7RPYc75yT7Ur",
-  "previousVercelDeploymentId": "dpl_9a9L86WrDDzRjgpXDufpQL78oNZG",
-  "sourceBranch": "codex/family-shelf-private-media-323",
-  "sourceCommit": "74a26e2ac5fda5c6d40ee99ae9e702f5f340cf9e",
-  "mainJsAsset": "assets/app-GsRdZWiq.js",
-  "mainJsSha256": "6ce3e313267bd820ba202ba5078789a01f7da80edd613b5e97dfbd542d083def",
-  "entryJsAsset": "assets/app-GsRdZWiq.js",
-  "entryJsSha256": "6ce3e313267bd820ba202ba5078789a01f7da80edd613b5e97dfbd542d083def",
-  "familyJsAsset": "assets/FamilyPlaceApp-CoKZTDtG.js",
-  "familyJsSha256": "f1f8cc4c8f1082c4614048bba02918308e9e04f799c8827e65539f79b454b01e",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-Bu0XtUOW.js",
-  "bookProductionJsSha256": "a55f7c4d2e27e853c65d1ab011009e907caec83997194c68506f06321c7f8350",
+  "vercelDeploymentId": "dpl_Dw9EQoaJE77VsQTwyLYsHu6ohMVw",
+  "previousVercelDeploymentId": "dpl_99GpNjPgZZKMXD8n7RPYc75yT7Ur",
+  "sourceBranch": "codex/operator-cover-order",
+  "sourceCommit": "fe67f7c26957528780c9b6ae679d4f1feb184d38",
+  "mainJsAsset": "assets/app-swgk6_T4.js",
+  "mainJsSha256": "ab6e41dcec1d4b927eca47ae0e6fa93710c8fb7fc5d02802730008b6ff888c20",
+  "entryJsAsset": "assets/app-swgk6_T4.js",
+  "entryJsSha256": "ab6e41dcec1d4b927eca47ae0e6fa93710c8fb7fc5d02802730008b6ff888c20",
+  "familyJsAsset": "assets/FamilyPlaceApp-CMwdoB-1.js",
+  "familyJsSha256": "f957483b0456bd151ea4cdf33b24d0ec71815f16996d529d00402462294d4c6e",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-9pEggjNH.js",
+  "bookProductionJsSha256": "6bdd5879718a80e16e2a32f5590a3b3b7219c8208291ca57b90bf8cbcfe47277",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -160,8 +160,8 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-BfiVc2nu.js",
-  "adminJsSha256": "e049746dd52637e266df5451c13511f82aee2a7c2e5925f222cef1b1b6dd712e",
+  "adminJsAsset": "assets/AdminReview-Cmygka5i.js",
+  "adminJsSha256": "2873d0ffbd1842349f2a8a4764011955f13a9c8ed3a2b622d0b82bc0a1318d0e",
   "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CCc7pp-X.js",
   "guestCheckoutJsSha256": "f46354815aeaf0eef688985438cf1550e5dcbd81fbe516f342d2bc51a4c25f14",
   "familyDesktopRelease": {
@@ -3246,8 +3246,8 @@
     "actualRefundOrExternalNotification": false,
     "rollback": "Remove the single flag under the release lock; preserve orders, processor/refund records and any manual intake; reconcile previously submitted refunds."
   },
-  "individualJsAsset": "assets/BankTransferApplicationPreview-rX5UbJEA.js",
-  "individualJsSha256": "cf16edd9c44d7ed1907114114f9f136a29df36cbfc9ea430550ee7e1d89f884a",
+  "individualJsAsset": "assets/BankTransferApplicationPreview-W07LTmsP.js",
+  "individualJsSha256": "7e4abd7baa0bb9a5645a05b48f3c1044e7ed2e78009965b82c99f82637ed1675",
   "studioPhotoIdentityRelease": {
     "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/321",
     "testDeploymentId": "dpl_21AzPRGf4C5TGeyiG7uVWzi46Xki",
@@ -3301,6 +3301,20 @@
       "Production: 115 build regression tests passed; staged and live bundle asset hashes match; public sample illustration downloads; anonymous family-only metadata and asset requests are rejected; Edge bundle hash matches source"
     ],
     "databaseMigrationOrStripeChanges": false,
+    "customerDataWritten": false
+  },
+  "operatorCoverOrderPreviewRelease": {
+    "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/325",
+    "testDeploymentId": "dpl_3hMt2sFGYiWdRtm8UX29ZfN6kKJY",
+    "deploymentId": "dpl_Dw9EQoaJE77VsQTwyLYsHu6ohMVw",
+    "commit": "fe67f7c26957528780c9b6ae679d4f1feb184d38",
+    "rollbackDeploymentId": "dpl_99GpNjPgZZKMXD8n7RPYc75yT7Ur",
+    "changes": "Frontend only. Load short-lived operator cover photos into editor memory. Preview orders without editable controls, address autofill or payment. No DB, Edge, rate limits, auth configuration, payment or PDF service changes.",
+    "verification": [
+      "19 operator and cover tests passed",
+      "Synthetic studio, support, view and customer at 390/1440. Cover expiry, retry and order preview. No real order.",
+      "TEST app hash, staged and live app/family/BOOK/admin/individual hashes, public HP, terms and privacy, app/demo/admin/individual routes"
+    ],
     "customerDataWritten": false
   }
 }
