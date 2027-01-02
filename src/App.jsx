@@ -19005,6 +19005,9 @@ export function Scene_BookBuilder({
         open={inline || paperPreviewOpen}
         printHtml={previewPrintHtml}
         pages={shownPaperPages}
+        proof={inline && !photoMode && !reading && !adminPreviewClient && !operatorDraft && !viewerOnly
+          && !readOnly && project?.interviewReleased && project.id===bookProjectId
+          ? {client:supabaseClient,pid:bookProjectId,stories:paperPhotoStories}:null}
         jump={inline ? jump : 0}
         onSpread={inline && !reading ? setSpread : undefined}
         onVisibleStory={inline && !reading && !paperEditing && !photoMode ? setVisibleStory : undefined}

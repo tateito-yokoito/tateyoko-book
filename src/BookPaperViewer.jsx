@@ -1,3 +1,4 @@
+import {ProofBar} from "./BookProofReview.jsx";
 import { Download, Maximize, X } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -25,7 +26,7 @@ export function bookViewerPages(printHtml) {
     const html = `<!DOCTYPE html>${document.documentElement.outerHTML}`;
     page.remove();
     // Preserve the original page order even when two half photos share one page.
-    return { number: index + 1, html };
+    return { number: index + 1, html, proofText: section.textContent.trim() };
   });
 }
 
@@ -60,7 +61,7 @@ function storyEditingPages(pages, storyId) {
 }
 
 export default function BookPaperViewer({ open, printHtml, pages = [], initialStoryId = null, initialPageNumber = null, startAtPhoto = false, onClose, onDownload, downloading, downloadError,
-  onEditPhotos, onEditStory, onPreviewStories, jump, onSpread, onVisibleStory, editingPhotos, editingStory, toolbarAction, inline = false }) {
+  onEditPhotos, onEditStory, onPreviewStories, jump, onSpread, onVisibleStory, editingPhotos, editingStory, proof, toolbarAction, inline = false }) {
   const stageRef = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const embedded = inline && !expanded;
@@ -183,6 +184,7 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
   useEffect(() => {
     if (!open || embedded || editingId) return;
     const keydown = event => {
+      if (event.target.closest?.(".proof-dialog")) return;
       if (event.key === "Escape") close();
       if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
       if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
@@ -229,6 +231,9 @@ export default function BookPaperViewer({ open, printHtml, pages = [], initialSt
       <button type="button" disabled={pageInDirection(page, -1) === null} onClick={() => move(-1)} aria-label="前のページ" className="absolute left-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">‹</button>
       <button type="button" disabled={pageInDirection(page, 1) === null} onClick={() => move(1)} aria-label="次のページ" className="absolute right-1 top-1/2 rounded-full border border-[var(--book-line)] bg-[var(--book-surface)] text-[var(--book-primary)] px-3 py-3 text-xl">›</button>
     </div>
+    {proof && !editingId && visiblePages.length>0 && <ProofBar key={proof.pid} {...proof}
+      first={first} desktop={desktop} last={last===total}
+      pages={visiblePages.map((item,i)=>({...item,pageNumber:first+i,proofText:viewerPages[first+i-1]?.proofText||""}))}/>}
     {(onEditPhotos || onEditStory) && embedded && visibleStoryIds.length > 0 && !editingId && <footer className="border-t border-[var(--book-line)] p-3 text-center">
       {onEditPhotos && embedded && !editingId && visibleStoryIds.map(storyId => {
         const edit = onEditPhotos(storyId);
