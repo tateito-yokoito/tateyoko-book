@@ -1,18 +1,18 @@
 {
   "site": "https://www.tateito-yokoito.jp/",
   "deployedAt": "2027-01-02",
-  "vercelDeploymentId": "dpl_FzRD5FHkRVrxFgTaocdB1jttE7Sa",
-  "previousVercelDeploymentId": "dpl_Hnmpxd7UohUGsn1BGWak3UJvwuEN",
-  "sourceBranch": "codex/individual-bank-payment-review-315-integrated",
-  "sourceCommit": "7972ae56d256db0862b86b16e26b6352f39e423f",
-  "mainJsAsset": "assets/app-DXfS2H6t.js",
-  "mainJsSha256": "1b2b429339594014296f92a4a31b5b564750650deb5ca7a88f4c1a51ce42b45c",
-  "entryJsAsset": "assets/app-DXfS2H6t.js",
-  "entryJsSha256": "1b2b429339594014296f92a4a31b5b564750650deb5ca7a88f4c1a51ce42b45c",
-  "familyJsAsset": "assets/FamilyPlaceApp-B7_w97N8.js",
-  "familyJsSha256": "e5a6547a51d9c230bf8dd67e7d5478a0a13bbc3d0ddc9152c6bd59933378cf43",
-  "bookProductionJsAsset": "assets/FamilyProductionEntry-C6JMYt-q.js",
-  "bookProductionJsSha256": "176b30ff8a2080ea070eb96749a33c2116c3e056acea46ea777cfe5ee6bd968b",
+  "vercelDeploymentId": "dpl_HCZRkQMaPMLw8gEqesmT52d262md",
+  "previousVercelDeploymentId": "dpl_FzRD5FHkRVrxFgTaocdB1jttE7Sa",
+  "sourceBranch": "codex/isolated-photo-edit-test3",
+  "sourceCommit": "550e7994fe7efc5070c34099f4b4f93d4b03da0c",
+  "mainJsAsset": "assets/app-Bbiylg7u.js",
+  "mainJsSha256": "cf2fd9ebc44768a33982673ce938eb5e28aa778d097ecd6d2f0580f76fc6b919",
+  "entryJsAsset": "assets/app-Bbiylg7u.js",
+  "entryJsSha256": "cf2fd9ebc44768a33982673ce938eb5e28aa778d097ecd6d2f0580f76fc6b919",
+  "familyJsAsset": "assets/FamilyPlaceApp-DS1kUTrw.js",
+  "familyJsSha256": "e7c206163a6c29b2789ca4f188f0a6725b768b49efdcbbce34947c4c5f5b86da",
+  "bookProductionJsAsset": "assets/FamilyProductionEntry-_Q0C-8G2.js",
+  "bookProductionJsSha256": "2da591128c4018c24f70f3131149c9c9580cba81d6ddd54e681d1a0499240997",
   "supabaseMigrationVersion": "20261211064145",
   "bookWrittenAnswerHotfixMigrationVersion": "20261205073957",
   "polishTranscriptVersion": 77,
@@ -160,8 +160,8 @@
     "testCompletedBook": true
   },
   "recoveryTestDeploymentId": "dpl_7RVA64RJbPTPGDw5u1422LuJJErG",
-  "adminJsAsset": "assets/AdminReview-DKOeM99j.js",
-  "adminJsSha256": "0594c655aac10118f23cbbee5d90f1b9f4bee47a167417d647a09bc8b1539c27",
+  "adminJsAsset": "assets/AdminReview-BGH9v-pG.js",
+  "adminJsSha256": "b742571632d0a6c10f0c2276bd57716fd4efb11b90469ce14ef109a18471f39c",
   "guestCheckoutJsAsset": "assets/GuestBookCheckoutEntry-CCc7pp-X.js",
   "guestCheckoutJsSha256": "f46354815aeaf0eef688985438cf1550e5dcbd81fbe516f342d2bc51a4c25f14",
   "familyDesktopRelease": {
@@ -3245,5 +3245,21 @@
     "operatorSignedInBrowserQuoteChecked": false,
     "actualRefundOrExternalNotification": false,
     "rollback": "Remove the single flag under the release lock; preserve orders, processor/refund records and any manual intake; reconcile previously submitted refunds."
+  },
+  "individualJsAsset": "assets/BankTransferApplicationPreview-VTST9aBx.js",
+  "individualJsSha256": "31512475c6befa7f86e756284943e48fc7c1acb5f6010ff53c95832565de3f48",
+  "studioPhotoIdentityRelease": {
+    "pullRequest": "https://github.com/tateito-yokoito/tateyoko-book/pull/321",
+    "testDeploymentId": "dpl_21AzPRGf4C5TGeyiG7uVWzi46Xki",
+    "deploymentId": "dpl_HCZRkQMaPMLw8gEqesmT52d262md",
+    "commit": "550e7994fe7efc5070c34099f4b4f93d4b03da0c",
+    "rollbackDeploymentId": "dpl_FzRD5FHkRVrxFgTaocdB1jttE7Sa",
+    "changes": "Frontend only. Scope studio photo selection and layout by image path. No DB, Edge, PDF service or billing changes.",
+    "verification": [
+      "39 regression tests passed",
+      "Synthetic mixed orientations at 390 and 1440 px, proof and final HTML printed through Chrome",
+      "TEST app hash, staged and live app/family/BOOK/admin/individual hashes, public HP, terms and privacy, app/demo/admin/individual routes"
+    ],
+    "customerDataWritten": false
   }
 }
